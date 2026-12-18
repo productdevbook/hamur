@@ -29,6 +29,7 @@ import { HAMUR_E5315 } from "./diagnostics/HAMUR_E5315.ts"
 import { HAMUR_E5316 } from "./diagnostics/HAMUR_E5316.ts"
 import { HAMUR_E5317 } from "./diagnostics/HAMUR_E5317.ts"
 import { HAMUR_E5391 } from "./diagnostics/HAMUR_E5391.ts"
+import { HAMUR_E5398 } from "./diagnostics/HAMUR_E5398.ts"
 
 export { defineCollection, defineContentConfig, defineLiveCollection, defineTransformer } from "./define.ts"
 
@@ -68,6 +69,7 @@ export function checkConfig(value: unknown): LoadedContentConfig {
     if (store !== undefined && store !== "db")
       throw new DiagnosticError(HAMUR_E5391, { name, shown: JSON.stringify(store) ?? String(store) })
     if (source && loader) throw new DiagnosticError(HAMUR_E5304, { name })
+    if (store !== undefined && loader) throw new DiagnosticError(HAMUR_E5398, { name })
     if (!source && !loader && store === undefined) throw new DiagnosticError(HAMUR_E5305, { name })
     if (loader) {
       const { name: loaderName, load } = collection.loader as Partial<ContentLoader>

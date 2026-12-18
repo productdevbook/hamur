@@ -249,7 +249,7 @@ export function setupDev(
       const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined
       if (!collection || collection.expose === false || (kind === "search" && !search.includes(name))) return undefined
       const isPublic = publicIn(hamur)
-      const entries = (await index.read())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur)))
+      const entries = ((await index.read())[name] ?? []).filter((entry) => isPublic(entry, chunkFile(hamur)))
       return Response.json(kind === "chunks" ? entries : searchIndexOf(entries), {
         headers: { "cache-control": "no-store" },
       })

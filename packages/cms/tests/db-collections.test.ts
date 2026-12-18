@@ -6,7 +6,7 @@ import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
-import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
+import { runDbCommand } from "../../db/src/cli.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const FIXTURE = join(import.meta.dir, "fixtures/db-collections")
@@ -133,12 +133,9 @@ test(
   TIMEOUT,
 )
 
-/** The CMS tables with a published page, a draft and a page of another tenant. */
+/** A published page, a draft and a page of another tenant, in the migrated CMS tables. */
 async function seed(root: string): Promise<void> {
-  await mkdir(join(root, ".data"), { recursive: true })
   const db = new Database(join(root, ".data/site.sqlite"))
-  const dir = join(MIGRATIONS_DIR, "sqlite")
-  for (const file of (await readdir(dir)).sort()) db.exec(await Bun.file(join(dir, file)).text())
   const now = new Date().toISOString()
   const body = JSON.stringify(["root", {}, ["p", {}, "Written in the admin."]])
   const insert = db.prepare(
@@ -157,12 +154,23 @@ async function seed(root: string): Promise<void> {
 }
 
 test(
-  "on the static preset nothing is refused, and the build writes the base site's published rows as files",
+  "on the static preset a fresh database reads no row until the build: hamur dev and hamur db start, migrate runs, and the build writes the base site's published rows as files",
   async () => {
     const app = await appOf({
       content: `{ raw: true, prerender: false, search: { collections: ["docs"] }, ${LLMS.slice(1, -1)} }`,
       config: `preset: "static", ${SITE}`,
     })
+    await mkdir(join(app.root, ".data"), { recursive: true })
+    const dev = await createContext({ rootDir: app.root, dev: true })
+    const command = await createContext({ rootDir: app.root, dev: false })
+    expect(await dev.vfs.source("#hamur/content/store", "server")).toContain(
+      '"docs": {"type":"page","expose":true,"store":"db"},',
+    )
+    expect(await dev.vfs.source("#hamur/content/client", "client")).toContain('"docs": {"type":"page","expose":true},')
+    const lines: string[] = []
+    expect(await runDbCommand({ command: "migrate", out: (line) => lines.push(line) }, dev)).toBe(0)
+    expect(lines.at(-1)).toMatch(/^\d+ migrations? applied to "default"$/)
+    await Promise.all([dev.hooks.callHook("close"), command.hooks.callHook("close")])
     await seed(app.root)
     const hamur = await createContext({ rootDir: app.root })
     await build(hamur)

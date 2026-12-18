@@ -237,14 +237,9 @@ test("a collection read from rows has no chunk in the store module: its queries 
   expect(text).toContain('  "posts": {"type":"page","expose":true,"order":["date","DESC"],"store":"db"},')
 })
 
-test('the index reads a collection with store: "db" only through rows, which the static preset\'s build gives', async () => {
+test('the index of files leaves out a collection with store: "db" and no source', async () => {
   const config = { collections: { posts: { type: "page" as const, store: "db" as const } } }
   expect(await buildIndex(config, ctx())).toEqual({})
-  const rows = [{ collection: "posts", id: "a", stem: "a", extension: "", path: "/a" }]
-  const asked: string[] = []
-  const read = async (name: string) => (asked.push(name), rows)
-  expect(await buildIndex(config, ctx(false, { rows: read }))).toEqual({ posts: rows })
-  expect(asked).toEqual(["posts"])
 })
 
 test("splitChunks cuts source order into chunks of the size and rangesOf names each one's first and last id", () => {

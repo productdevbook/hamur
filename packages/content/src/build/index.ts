@@ -14,7 +14,7 @@ import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
 import { dataModule } from "./data-module.ts"
-import { buildsRows, rowsAtBuild, rowsOnly } from "./db.ts"
+import { rowsAtBuild, rowsOnly, runTimeRows } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
 import type {
   CollectionDefinition,
@@ -81,8 +81,6 @@ export interface IndexContext {
   files?: Map<string, string>
   /** Filled with each entry's loader body, by `<collection>\0<id>`, for `content.raw: "body"`. */
   bodies?: Map<string, string>
-  /** Reads the rows of a collection with `store: "db"` and no `source`; without it such a collection is not in the index. */
-  rows?: (name: string, collection: CollectionDefinition) => Promise<ContentEntry[]>
   /** The `content:file:*` hooks. */
   hooks?: {
     beforeParse(file: ContentFile, collection: string): Promise<void>
@@ -386,13 +384,11 @@ export async function collectionEntries(
   return kept.map(({ entry }) => entry)
 }
 
-/** Every collection's entries, built once per build context. */
+/** Every collection's entries read from files or a loader, built once per build context; a collection of rows only is not in it. */
 export async function buildIndex(config: ContentConfig, ctx: IndexContext): Promise<Record<string, ContentEntry[]>> {
   const index: Record<string, ContentEntry[]> = {}
-  for (const [name, collection] of Object.entries(config.collections)) {
+  for (const [name, collection] of Object.entries(config.collections))
     if (!rowsOnly(collection)) index[name] = await collectionEntries(name, collection, ctx)
-    else if (ctx.rows) index[name] = await ctx.rows(name, collection)
-  }
   return index
 }
 
@@ -508,17 +504,25 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
         markdown,
         ...(site?.url === undefined ? {} : { siteUrl: site.url }),
         dev,
-        ...(buildsRows(hamur) ? { rows: rowsAtBuild } : {}),
         log: (message: string) => logger.info(message),
         logger,
         parseMarkdown: parse,
       }
     })())
+  const rowNames = runTimeRows(config, hamur)
   let index: Promise<Record<string, ContentEntry[]>> | undefined
-  const read = () =>
+  const readFiles = () =>
     (index ??= (async () => {
       const entries = await buildIndex(config, await contextOf())
       if (dev) for (const [name, list] of Object.entries(entries)) await writeDevChunk(buildDir, name, list)
+      return entries
+    })())
+  let withRows: Promise<Record<string, ContentEntry[]>> | undefined
+  const read = () =>
+    (withRows ??= (async () => {
+      const entries = { ...(await readFiles()) }
+      for (const [name, collection] of Object.entries(config.collections))
+        if (rowsOnly(collection) && !rowNames.has(name)) entries[name] = await rowsAtBuild(name, collection)
       return entries
     })())
   const rebuild = async (name: string): Promise<ContentEntry[]> => {
@@ -532,13 +536,6 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
     await read()
   })
   if (dev) read().catch(() => {})
-  const rowNames = new Set(
-    buildsRows(hamur)
-      ? []
-      : Object.entries(config.collections)
-          .filter(([, collection]) => rowsOnly(collection))
-          .map(([name]) => name),
-  )
   for (const name of Object.keys(config.collections)) {
     if (rowNames.has(name)) continue
     addTemplate({
@@ -549,7 +546,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   const ranges: Record<string, ChunkRange[]> = {}
   if (!dev) {
     hamur.hooks.hook("templates:extend", async () => {
-      for (const [name, entries] of Object.entries(await read())) {
+      for (const [name, entries] of Object.entries(await readFiles())) {
         const chunks = splitChunks(entries, chunkSize)
         ranges[name] = chunkRangesOf(chunks)
         chunks.forEach((chunk, at) =>
@@ -574,7 +571,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
     rebuild,
     file: (collection, id) => files.get(fileKey(collection, id)),
     body: (collection, id) => bodies.get(fileKey(collection, id)),
-    reset: () => void (index = undefined),
+    reset: () => void (index = withRows = undefined),
   }
 }
 

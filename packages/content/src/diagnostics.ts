@@ -613,4 +613,11 @@ export const DIAGNOSTICS = {
     cause: '`content.prerender` is on, on a server preset, and a page collection sets `store: "db"`.',
     fix: "Turn `content.prerender` off, or cache the pages with `swr` or `cache` route rules.",
   },
+  HAMUR_E5398: {
+    title: "A collection sets both store db and loader",
+    message: 'content.config.ts: collection "{name}" sets store: "db" and loader; set one',
+    cause:
+      'A collection sets `store: "db"` and `loader`. A loader reads the entries at build; the rows of `store: "db"` are read at run time, so one collection cannot take both.',
+    fix: 'Keep `store: "db"` for entries kept in `@hamur/cms`, or `loader` for entries read at build; only `source` joins `store`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

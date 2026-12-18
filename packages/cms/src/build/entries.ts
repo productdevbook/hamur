@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { setDbStore } from "@hamur/content/db"
+import { setDbStore, type DbStore } from "@hamur/content/db"
 import { addServer, addTemplate, createResolver, importPath, runtimeName, type HamurContext } from "hamur/kit"
 import { createEntryStore } from "../server/entries.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
@@ -21,25 +21,26 @@ export function entriesDoor(connection: string, install: string): string {
 }
 
 /**
- * On a server preset the rows are read at run time, through the door's plugin. On the static preset the build reads the base
- * site's published rows through the connection as the prerender opens it, and `@hamur/content` writes them as files.
+ * On a server preset and under `hamur dev` the rows are read at run time, through the door's plugin. A static build reads the
+ * base site's published rows through the connection as the prerender opens it, at the first query `@hamur/content` runs for its
+ * outputs, once the build's migrations ran; a context that only runs a command opens nothing.
  */
 export function setupEntries({ connection }: ResolvedCmsOptions, hamur: HamurContext): void {
-  if (runtimeName(hamur.options.preset) === "static") {
-    hamur.hooks.hook("modules:done", async () => {
-      const { prerenderDatabases } = (await import(dbCli(hamur))) as {
-        prerenderDatabases(hamur: HamurContext): Databases | undefined
-      }
-      const databases = prerenderDatabases(hamur)
-      if (!databases) return
-      setDbStore(
-        createEntryStore({
+  if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) {
+    let rows: Promise<DbStore> | undefined
+    const open = () =>
+      (rows ??= (async () => {
+        const { prerenderDatabases } = (await import(dbCli(hamur))) as {
+          prerenderDatabases(hamur: HamurContext): Promise<Databases | undefined>
+        }
+        const databases = (await prerenderDatabases(hamur))!
+        hamur.hooks.hook("build:done", () => databases.close())
+        return createEntryStore({
           database: () => databases.use(connection),
           request: async () => ({ tenant: "base", drafts: false, now: new Date() }),
-        }),
-      )
-      hamur.hooks.hook("build:done", () => databases.close())
-    })
+        })
+      })())
+    setDbStore({ query: async (name, query, event) => (await open()).query(name, query, event) })
     return
   }
   const doorDir = join(hamur.options.buildDir, FOLDER)

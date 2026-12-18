@@ -118,7 +118,7 @@ interface CollectionBase {
 export type CollectionDefinition = CollectionBase &
   (
     | { source: CollectionSource; loader?: never }
-    | { loader: ContentLoader; source?: never }
+    | { loader: ContentLoader; source?: never; store?: never }
     | { store: "db"; source?: never; loader?: never }
   )
 

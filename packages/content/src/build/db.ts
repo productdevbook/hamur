@@ -14,6 +14,16 @@ export const rowsOnly = (collection: CollectionDefinition): boolean =>
 /** On a server preset the build writes nothing of a db collection; on the static preset it reads the rows at build. */
 export const buildsRows = (hamur: HamurContext): boolean => runtimeName(hamur.options.preset) === "static"
 
+/** The rows-only collections read at run time: every one but in a static build; `hamur dev` reads them from its server. */
+export const runTimeRows = (config: ContentConfig, hamur: HamurContext): Set<string> =>
+  new Set(
+    buildsRows(hamur) && !hamur.options.dev
+      ? []
+      : Object.entries(config.collections)
+          .filter(([, collection]) => rowsOnly(collection))
+          .map(([name]) => name),
+  )
+
 /** Every entry of a rows-only collection, in its order, as the build reads it for the static preset. */
 export async function rowsAtBuild(name: string, { order }: CollectionDefinition): Promise<ContentEntry[]> {
   const store = dbStore()

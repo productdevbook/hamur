@@ -16,7 +16,7 @@ import { resolveRaw } from "./raw.ts"
 import { HAMUR_E5332 } from "../diagnostics/HAMUR_E5332.ts"
 import { HAMUR_E5333 } from "../diagnostics/HAMUR_E5333.ts"
 import { HAMUR_E5393 } from "../diagnostics/HAMUR_E5393.ts"
-import { buildsRows, dbCollections } from "./db.ts"
+import { buildsRows, dbCollections, runTimeRows } from "./db.ts"
 
 const SERVER = "@hamur/content/server"
 
@@ -68,10 +68,13 @@ export function clientModule(
   ].join("\n")
 }
 
-/** The module's one door: `POST /_hamur/content/query` except on a static preset, and in `hamur dev` the refresh route. */
-export function doorOf(preset: string, dev: boolean): string {
+/**
+ * The module's one door: `POST /_hamur/content/query` except on a static preset, and in `hamur dev` the refresh route. Under
+ * `hamur dev` a static preset keeps the endpoint when `rows`, the rows of a collection, are read at run time.
+ */
+export function doorOf(preset: string, dev: boolean, rows = false): string {
   const isStatic = runtimeName(preset) === "static"
-  if (dev) return isStatic ? "../server/door-dev-static.ts" : "../server/door-dev.ts"
+  if (dev) return isStatic && !rows ? "../server/door-dev-static.ts" : "../server/door-dev.ts"
   return isStatic ? "../server/door-static.ts" : "../server/door.ts"
 }
 
@@ -91,8 +94,9 @@ export function setupQuery(
   ;(client.deny ??= []).push(SERVER)
   const api = resolveApi(options.api, preset, hamur.options.server.graphql !== false)
   if (api.graphql) setupGraphQL(config, hamur)
+  const rows = runTimeRows(config, hamur)
   if (api.rest) setupRest(config, hamur)
-  else addServer(createResolver(import.meta.url).resolve(doorOf(preset, hamur.options.dev)))
+  else addServer(createResolver(import.meta.url).resolve(doorOf(preset, hamur.options.dev, rows.size > 0)))
   const devLoad = hamur.options.dev ? createResolver(import.meta.url).resolve("../runtime/dev-client.ts") : undefined
   const r = createResolver(import.meta.url)
   addAppPlugin({
@@ -104,7 +108,7 @@ export function setupQuery(
     filename: "content/client",
     getContents: async () => {
       const raw = resolveRaw(options.raw) ? hamur.options.app.baseURL : undefined
-      if (runtimeName(preset) === "static") return clientModule(config, mode, devLoad, raw)
+      if (runtimeName(preset) === "static") return clientModule(config, mode, devLoad, raw, rows)
       const all = Object.entries(await entries())
       const names = (test: (entry: ContentEntry) => boolean) =>
         new Set(all.filter(([, list]) => list.some(test)).map(([name]) => name))

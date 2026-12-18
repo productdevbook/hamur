@@ -1607,6 +1607,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5395](/errors/HAMUR_E5395) | content.raw with a page collection of store db |  |
 | [HAMUR_E5396](/errors/HAMUR_E5396) | content.llms reads a collection of store db |  |
 | [HAMUR_E5397](/errors/HAMUR_E5397) | content.prerender with a page collection of store db |  |
+| [HAMUR_E5398](/errors/HAMUR_E5398) | A collection sets both store db and loader |  |
 
 ## @hamur/css (5401 – 5500)
 

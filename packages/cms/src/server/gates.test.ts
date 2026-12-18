@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { answerTags, cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
+import { runHandler } from "../../../hamur/src/server/handler.ts"
+import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
+import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
@@ -62,12 +66,12 @@ beforeAll(async () => {
   await insert("a", "trashed", { trashed_at: at(-DAY / 2) })
   await insert("a", "note", { collection: "notes" })
   await insert("b", "theirs")
-  setDbStore(
-    createEntryStore({
-      database: () => db,
-      request: async (event) => ({ ...asked.get(event!)!, event, now: new Date() }),
-    }),
-  )
+  setDbStore(byRequest)
+})
+
+const byRequest = createEntryStore({
+  database: () => db,
+  request: async (event) => ({ ...asked.get(event!)!, event, now: new Date() }),
 })
 
 afterAll(() => db.close())
@@ -154,4 +158,42 @@ test("a prerender that reads the collection fails, since its file would never sh
   await expect(queryStore(store, "posts", {}, event)).rejects.toThrow(
     '/docs/a was prerendered and read collection "posts", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr',
   )
+})
+
+test("a cached answer that read the collection carries cms:<tenant>:<collection>, a lookup its entry's tag too, and revalidating them after a write drops it", async () => {
+  mountStorage("cache", memoryDriver())
+  mountStorage("db-collection-answers", memoryDriver())
+  setDbStore(
+    createEntryStore({
+      database: () => db,
+      request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
+    }),
+  )
+  try {
+    const options = { maxAge: 60, base: "db-collection-answers" }
+    const list = cachedHandler(async (event) => idsOf(await queryStore(store, "posts", {}, event)).join(","), options)
+    const byPath = { where: [{ join: "AND", field: "path", operator: "=", value: "/pub" }] }
+    const page = cachedHandler(async (event) => {
+      const found = (await queryStore(store, "posts", byPath, event)) as Array<{ title: string }>
+      return found.map(({ title }) => title).join(",")
+    }, options)
+    const answer = async (handler: typeof list, path: string) => {
+      const event = createEvent(new Request(`http://a.test${path}`))
+      const text = await (await runHandler(handler, event)).text()
+      return { text, tags: [...(answerTags(event) ?? [])].sort() }
+    }
+    expect(await answer(list, "/posts")).toEqual({ text: "pub", tags: ["cms:a:posts", "path:/posts"] })
+    expect(await answer(page, "/pub")).toEqual({ text: "pub", tags: ["cms:a:posts", "cms:a:posts:pub", "path:/pub"] })
+    await insert("a", "written")
+    await db.run`update cms_entries set data = ${JSON.stringify({ collection: "posts", id: "pub", path: "/pub", title: "edited" })} where tenant_id = ${"a"} and id = ${"pub"}`
+    expect((await answer(list, "/posts")).text).toBe("pub")
+    expect((await answer(page, "/pub")).text).toBe("pub")
+    await revalidateTag(["cms:a:posts", "cms:a:posts:pub"])
+    expect((await answer(list, "/posts")).text).toBe("pub,written")
+    expect((await answer(page, "/pub")).text).toBe("edited")
+  } finally {
+    await db.run`delete from cms_entries where tenant_id = ${"a"} and id = ${"written"}`
+    await db.run`update cms_entries set data = ${JSON.stringify({ collection: "posts", id: "pub", path: "/pub", title: "pub" })} where tenant_id = ${"a"} and id = ${"pub"}`
+    setDbStore(byRequest)
+  }
 })
