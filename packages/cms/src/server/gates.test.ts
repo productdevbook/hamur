@@ -2,26 +2,37 @@ import { afterAll, beforeAll, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { answerTags, cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
-import { createEvent } from "../../../hamur/src/server/event.ts"
+import { createEvent, eventInternals } from "../../../hamur/src/server/event.ts"
+import { defineEntities, setAuthz } from "../../../hamur/src/server/authz/define.ts"
+import { parsePolicies } from "../../../hamur/src/authz/parse.ts"
+import { parseSchema } from "../../../hamur/src/authz/schema.ts"
+import { resolveSchema } from "../../../hamur/src/authz/validate.ts"
+import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import openD1 from "../../../db/src/connectors/d1.ts"
+import { fakeD1 } from "../../../db/src/connectors/d1-fake.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
-import { answerQuery, createQuery, queryStore } from "../../../content/src/runtime/query.ts"
+import { answerQuery, createQuery, QueryError, queryStore } from "../../../content/src/runtime/query.ts"
 import { accessFor } from "../../../content/src/server/access.ts"
 import { answerRest } from "../../../content/src/server/rest.ts"
 import { contentItem, contentList } from "../../../content/src/server/graphql.ts"
+import type { Database } from "@hamur/db"
 import type { HamurEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { createEntryStore, MAX_BOUND_VALUES, type EntryRequest } from "./entries.ts"
+import { createEntryStore, type EntryRequest } from "./entries.ts"
 
 const db = createDatabase("default", "sqlite", () =>
   openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
+)
+const d1 = createDatabase("d1", "sqlite", () =>
+  openD1({ name: "d1", dialect: "sqlite", binding: "DB" }, async () => ({ DB: fakeD1() })),
 )
 const DAY = 86_400_000
 const at = (offset: number) => new Date(Date.now() + offset).toISOString()
@@ -39,7 +50,7 @@ const neighbour = requestOf({ tenant: "b", drafts: false })
 
 const store = createStore({ posts: { type: "page", expose: true, store: "db" } })
 
-async function insert(tenant: string, id: string, row: Record<string, unknown> = {}) {
+async function insert(tenant: string, id: string, row: Record<string, unknown> = {}, target: Database = db) {
   const fields = {
     status: "published",
     published_at: at(-DAY),
@@ -50,14 +61,18 @@ async function insert(tenant: string, id: string, row: Record<string, unknown> =
     ...row,
   }
   const data = JSON.stringify({ collection: fields.collection, id, path: `/${id}`, title: id })
-  await db.run`insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, unpublish_at, hidden, trashed_at, created_at, updated_at)
+  await target.run`insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, unpublish_at, hidden, trashed_at, created_at, updated_at)
     values (${tenant}, ${id}, ${fields.collection as string}, ${`/${id}`}, ${fields.status as string}, ${data}, ${JSON.stringify(["root", {}])}, ${fields.published_at as string | null}, ${fields.unpublish_at as string | null}, ${fields.hidden as number}, ${fields.trashed_at as string | null}, ${at(-2 * DAY)}, ${at(-2 * DAY)})`
 }
 
 beforeAll(async () => {
   setFileAccess(undefined)
   const dir = join(MIGRATIONS_DIR, "sqlite")
-  for (const file of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, file)).text())
+  for (const file of (await readdir(dir)).sort()) {
+    const text = await Bun.file(join(dir, file)).text()
+    await db.exec(text)
+    await d1.exec(text)
+  }
   await insert("a", "draft", { status: "draft", published_at: null })
   await insert("a", "due", { published_at: at(DAY) })
   await insert("a", "gone", { unpublish_at: at(-DAY / 2) })
@@ -66,6 +81,7 @@ beforeAll(async () => {
   await insert("a", "trashed", { trashed_at: at(-DAY / 2) })
   await insert("a", "note", { collection: "notes" })
   await insert("b", "theirs")
+  await insert("a", "pub", {}, d1)
   setDbStore(byRequest)
 })
 
@@ -74,7 +90,7 @@ const byRequest = createEntryStore({
   request: async (event) => ({ ...asked.get(event!)!, event, now: new Date() }),
 })
 
-afterAll(() => db.close())
+afterAll(() => Promise.all([db.close(), d1.close()]))
 
 const idsOf = (found: unknown) => (found as Array<{ id: string }>).map(({ id }) => id)
 
@@ -143,21 +159,132 @@ test("select picks the fields of the rows the gates let through", async () => {
   ).toEqual([{ id: "pub", title: "pub" }])
 })
 
-test(`a query that would bind more than ${MAX_BOUND_VALUES} values is refused before it runs`, async () => {
-  const query = createQuery((query) => queryStore(store, "posts", query, visitor))
-  for (let index = 0; index < MAX_BOUND_VALUES; index++) query.orWhere("title", "=", `t${index}`)
-  await expect(query.all()).rejects.toThrow(/^queryCollection\("posts"\): the query binds \d+ values, over the 100/)
+/** 100 conditions, the most a query takes, each on a field of its own with a value of its own. */
+const widest = (join: "AND" | "OR") =>
+  Array.from({ length: 100 }, (_, index) => ({ join, field: `f${index}`, operator: "=", value: `v${index}` }))
+
+test("on bun-sqlite the widest query a collection takes runs", async () => {
+  expect(idsOf(await queryStore(store, "posts", { where: widest("OR") }, visitor))).toEqual([])
   const fits = createQuery((query) => queryStore(store, "posts", query, visitor))
-  for (let index = 0; index < 40; index++) fits.orWhere("title", "=", `t${index}`)
+  for (let index = 0; index < 99; index++) fits.orWhere("title", "=", `t${index}`)
   expect(idsOf(await fits.orWhere("title", "=", "pub").all())).toEqual(["pub"])
 })
 
-test("a prerender that reads the collection fails, since its file would never show a publish", async () => {
-  const event = createEvent(markPrerender(new Request("http://a.test/docs/a")))
-  asked.set(event, { tenant: "a", drafts: false })
-  await expect(queryStore(store, "posts", {}, event)).rejects.toThrow(
-    '/docs/a was prerendered and read collection "posts", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr',
+test("on D1 a query over 100 bound values is refused on every route before it runs, and one under it runs", async () => {
+  setDbStore(
+    createEntryStore({
+      database: () => d1,
+      request: async (event) => ({ ...asked.get(event!)!, event, now: new Date() }),
+      maxValues: 100,
+    }),
   )
+  try {
+    const too =
+      /^queryCollection\("posts"\): this query is too large for D1 \((\d+) bound values, at most 100\); use fewer conditions$/
+    const refused = (await queryStore(store, "posts", { where: widest("OR") }, visitor).catch(
+      (error) => error,
+    )) as Error
+    expect(refused).toBeInstanceOf(QueryError)
+    expect(refused.message).toMatch(too)
+    expect(Number(too.exec(refused.message)![1])).toBeGreaterThan(100)
+    const door = await answerQuery(
+      store,
+      { collection: "posts", query: { where: widest("AND") } },
+      accessFor(visitor),
+      visitor,
+    ).catch((error: Error) => error)
+    expect(door).toBeInstanceOf(QueryError)
+    expect((door as Error).message).toMatch(too)
+    const where = Object.fromEntries(widest("AND").map(({ field, value }) => [`where[${field}]`, value]))
+    const rest = await answerRest(store, "posts", where, visitor).catch(
+      (error: { status: number; message: string }) => error,
+    )
+    expect((rest as { status: number }).status).toBe(400)
+    expect((rest as { message: string }).message).toMatch(too)
+    const fits = createQuery((query) => queryStore(store, "posts", query, visitor))
+    for (let index = 0; index < 40; index++) fits.orWhere("title", "=", `t${index}`)
+    expect(idsOf(await fits.orWhere("title", "=", "pub").all())).toEqual(["pub"])
+  } finally {
+    setDbStore(byRequest)
+  }
+})
+
+const SCHEMA = resolveSchema([
+  parseSchema(
+    `entity User;
+entity Tenant;
+action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
+    "server/policies/cms.cedarschema",
+  ),
+]).schema
+
+/** Policies that allow `User::"editor"` `cms:readDrafts` on every tenant, or, with `declared` false, a schema without the action. */
+function policiesOf(declared: boolean) {
+  const policies = declared
+    ? parsePolicies(
+        `@id("editor-drafts")
+permit (principal == User::"editor", action == Action::"cms:readDrafts", resource is Tenant);`,
+        "server/policies/cms.cedar",
+      )
+    : []
+  const set = {
+    policies: policies.map((policy) => ({ id: "editor-drafts", source: "cms.cedar:1", policy })),
+    index: declared ? { "cms:readDrafts|User|Tenant": [0] } : {},
+    contexts: declared ? { "cms:readDrafts": { kind: "record" as const, attributes: new Map() } } : {},
+    entityTypes: SCHEMA.entityTypes,
+    actions: declared ? { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } } : {},
+  }
+  const known = (ids: readonly string[]) => ids.map((id) => ({ id, attrs: {} }))
+  setAuthz({
+    engine: () => import("../../../hamur/src/server/authz/check.ts"),
+    policies: async () => ({ default: set }),
+    entities: async () => ({
+      default: defineEntities({
+        principal: (event) => {
+          const id = event.url.searchParams.get("user")
+          return id === null ? null : { type: "User", id }
+        },
+        sources: { User: known, Tenant: known },
+      }),
+    }),
+  })
+}
+
+/** A request of tenant `a` in draft mode, signed in as `user` when one is given. */
+function draftRequest(user?: string): HamurEvent {
+  const event = createEvent(new Request(`http://a.test/${user === undefined ? "" : `?user=${user}`}`))
+  eventInternals(event).tenant = { tenant: "a" } as SiteConfig
+  eventInternals(event).draft = { buildId: "build", dev: false, path: "/", enabled: true }
+  return event
+}
+
+test("in draft mode the request's own check decides: an editor the policies allow cms:readDrafts reads drafts, anyone else and an app that declares no such action or has no policies read what a visitor reads", async () => {
+  setDbStore(createEntryStore({ database: () => db }))
+  try {
+    const ids = async (event: HamurEvent) => idsOf(await queryStore(store, "posts", {}, event))
+    expect(await ids(draftRequest("editor"))).toEqual(["pub"])
+    policiesOf(true)
+    expect(await ids(draftRequest("editor"))).toEqual(["draft", "due", "gone", "pub"])
+    expect(await ids(draftRequest("author"))).toEqual(["pub"])
+    expect(await ids(draftRequest())).toEqual(["pub"])
+    policiesOf(false)
+    expect(await ids(draftRequest("editor"))).toEqual(["pub"])
+  } finally {
+    setAuthz(undefined)
+    setDbStore(byRequest)
+  }
+})
+
+test("a prerender that reads the collection fails, since its file would never show a publish", async () => {
+  setDbStore(createEntryStore({ database: () => db }))
+  try {
+    const event = createEvent(markPrerender(new Request("http://a.test/docs/a")))
+    await expect(queryStore(store, "posts", {}, event)).rejects.toThrow(
+      '/docs/a was prerendered and read collection "posts", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr',
+    )
+  } finally {
+    setDbStore(byRequest)
+  }
 })
 
 test("a cached answer that read the collection carries cms:<tenant>:<collection>, a lookup its entry's tag too, and revalidating them after a write drops it", async () => {

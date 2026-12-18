@@ -5,3 +5,8 @@ declare module "#hamur/cms/tag-index" {
     inProcess?: string
   }
 }
+
+interface ImportMeta {
+  /** `true` in the server bundle while the build prerenders. */
+  readonly prerender?: boolean
+}

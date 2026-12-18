@@ -9,6 +9,7 @@ import {
   changedIds,
   collectionsOf,
   createContentUpdater,
+  devRouteServes,
   fileIds,
   type ContentFailure,
   type ContentFixed,
@@ -350,4 +351,44 @@ test("refresh runs a loader collection again and sends content:update for each c
     },
   ])
   await instance.refresh([])
+})
+
+test("refresh of every collection, or of one of rows only, reads no rows and reports nothing: the rows are read at run time", async () => {
+  const config: ContentConfig = {
+    collections: { ...CONFIG.collections, posts: { type: "page", store: "db" } },
+  }
+  await files({ "content/blog/a.md": '---\ndate: "2026-01-01"\n---\n# A\n' })
+  const index = devIndex(config)
+  expect(Object.keys(await index.read())).not.toContain("posts")
+  const updates: ContentUpdate[] = []
+  const failures: ContentFailure[] = []
+  const instance = createContentUpdater({
+    config,
+    rootDir: root,
+    index,
+    update: (update) => void updates.push(update),
+    fail: (failure) => void failures.push(failure),
+    fixed: () => {},
+  })
+  await instance.refresh(Object.keys(config.collections))
+  await instance.refresh(["posts"])
+  expect(failures).toEqual([])
+  expect(updates).toEqual([])
+  expect(Object.keys(await index.read())).not.toContain("posts")
+})
+
+test("the dev route serves the chunk of a collection the index holds, never one of rows only, and a search index only where one is built", () => {
+  const config: ContentConfig = {
+    collections: {
+      ...CONFIG.collections,
+      hidden: { type: "data", source: "hidden/*.yml", expose: false },
+      posts: { type: "page", store: "db" },
+    },
+  }
+  expect(devRouteServes(config, "chunks", "blog", [])).toBe(true)
+  expect(devRouteServes(config, "search", "blog", [])).toBe(false)
+  expect(devRouteServes(config, "search", "blog", ["blog"])).toBe(true)
+  expect(devRouteServes(config, "chunks", "posts", [])).toBe(false)
+  expect(devRouteServes(config, "chunks", "hidden", [])).toBe(false)
+  expect(devRouteServes(config, "chunks", "nope", [])).toBe(false)
 })

@@ -18,6 +18,7 @@ import type {
 } from "../types.ts"
 import { parseRefreshBody } from "../runtime/refresh-body.ts"
 import { chunkFile, publicIn } from "./access.ts"
+import { rowsOnly } from "./db.ts"
 import { DEV_ROUTE, REFRESH_ROUTE } from "./dev-route.ts"
 import type { ContentIndex } from "./index.ts"
 import { searchIndexOf } from "./search.ts"
@@ -126,7 +127,7 @@ export interface ContentUpdaterOptions {
 export interface ContentUpdater {
   /** Queues `file`; resolves when every queued file is handled, `undefined` when no collection reads it. */
   changed(file: string): Promise<void> | undefined
-  /** Queues `names` to be read again, loaders run again; resolves when every queued collection is handled. */
+  /** Queues `names` to be read again, loaders run again; a collection of rows only, read at run time, is skipped. Resolves when every queued collection is handled. */
   refresh(names: readonly string[]): Promise<void>
   /** The errors still standing, one per collection and file, for a page that loads after they were sent. */
   errors(): ContentFailure[]
@@ -206,11 +207,24 @@ export function createContentUpdater({
       return (running ??= drain())
     },
     refresh(names) {
-      if (!names.length) return Promise.resolve()
-      for (const name of names) if (!pending.has(name)) pending.set(name, new Set())
+      const read = names.filter((name) => !rowsOnly(config.collections[name]!))
+      if (!read.length) return Promise.resolve()
+      for (const name of read) if (!pending.has(name)) pending.set(name, new Set())
       return (running ??= drain())
     },
   }
+}
+
+/** Whether the dev route answers `<kind>/<name>.json`: an exposed collection the index holds, and for `search` one with a search index. */
+export function devRouteServes(
+  config: ContentConfig,
+  kind: "chunks" | "search",
+  name: string,
+  search: readonly string[],
+): boolean {
+  const collection = Object.hasOwn(config.collections, name) ? config.collections[name]! : undefined
+  if (!collection || collection.expose === false || rowsOnly(collection)) return false
+  return kind === "chunks" || search.includes(name)
 }
 
 /** Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
@@ -244,12 +258,11 @@ export function setupDev(
         return Response.json(updater.errors(), { headers: { "cache-control": "no-store" } })
       const match = /\/(chunks|search)\/([^/]+)\.json$/.exec(pathname)
       if (!match) return undefined
-      const kind = match[1]
+      const kind = match[1] as "chunks" | "search"
       const name = match[2]!
-      const collection = Object.hasOwn(config.collections, name) ? config.collections[name] : undefined
-      if (!collection || collection.expose === false || (kind === "search" && !search.includes(name))) return undefined
+      if (!devRouteServes(config, kind, name, search)) return undefined
       const isPublic = publicIn(hamur)
-      const entries = ((await index.read())[name] ?? []).filter((entry) => isPublic(entry, chunkFile(hamur)))
+      const entries = (await index.read())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur)))
       return Response.json(kind === "chunks" ? entries : searchIndexOf(entries), {
         headers: { "cache-control": "no-store" },
       })

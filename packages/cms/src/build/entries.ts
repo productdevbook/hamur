@@ -3,19 +3,21 @@ import { setDbStore, type DbStore } from "@hamur/content/db"
 import { addServer, addTemplate, createResolver, importPath, runtimeName, type HamurContext } from "hamur/kit"
 import { createEntryStore } from "../server/entries.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
-import { dbCli } from "./db.ts"
+import { connectionOf, dbCli } from "./db.ts"
 
 type Databases = { use(name: string): import("@hamur/db").Database; close(): Promise<void> }
 
 const FOLDER = "cms/server"
+const D1_MAX_VALUES = 100
 
 /** `.hamur/cms/server/door.ts`: the server plugin that sets the store of the collections with `store: "db"`. */
-export function entriesDoor(connection: string, install: string): string {
+export function entriesDoor(connection: string, install: string, maxValues?: number): string {
+  const args = [JSON.stringify(connection), ...(maxValues === undefined ? [] : [String(maxValues)])]
   return [
     `import { defineServer } from "hamur/server";`,
     `import { installEntries } from ${JSON.stringify(install)};`,
     "",
-    `export default defineServer({ plugins: [installEntries(${JSON.stringify(connection)})] });`,
+    `export default defineServer({ plugins: [installEntries(${args.join(", ")})] });`,
     "",
   ].join("\n")
 }
@@ -48,7 +50,12 @@ export function setupEntries({ connection }: ResolvedCmsOptions, hamur: HamurCon
   addTemplate({
     filename: `${FOLDER}/door.ts`,
     write: true,
-    getContents: () => entriesDoor(connection, importPath(join(doorDir, "door.ts"), install)),
+    getContents: async () =>
+      entriesDoor(
+        connection,
+        importPath(join(doorDir, "door.ts"), install),
+        (await connectionOf(hamur, connection)).connector === "d1" ? D1_MAX_VALUES : undefined,
+      ),
   })
   addServer(join(doorDir, "door.ts"))
 }

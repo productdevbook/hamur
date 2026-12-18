@@ -32,16 +32,24 @@ interface Setup {
   cms?: boolean
   config?: string
   files?: Record<string, string>
+  /** The `default` connection, with `DATABASE` the path of `.data/site.sqlite` and `DEV` of `.data/dev.sqlite`. */
+  connection?: string
 }
 
 /** The fixture on the html adapter, with `content(<content>)`, a sqlite `db()`, `auth()`, `blob()` and `cms()`, and `config` beside `use`. */
-async function appOf({ content = "", cms = true, config = "", files = {} }: Setup): Promise<FakeApp> {
+async function appOf({
+  content = "",
+  cms = true,
+  config = "",
+  files = {},
+  connection = '{ connector: "bun-sqlite", path: DATABASE }',
+}: Setup): Promise<FakeApp> {
   const imports = ["content", "db", "auth", "blob", "cms"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   const use = [
     `content(${content})`,
-    'db({ connections: { default: { connector: "bun-sqlite", path: DATABASE } } })',
+    `db({ connections: { default: ${connection} } })`,
     "auth()",
     "blob()",
     ...(cms ? ["cms()"] : []),
@@ -53,6 +61,7 @@ async function appOf({ content = "", cms = true, config = "", files = {} }: Setu
     `${imports}
 import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
 const DATABASE = ${JSON.stringify(join(app.root, ".data/site.sqlite"))}
+const DEV = ${JSON.stringify(join(app.root, ".data/dev.sqlite"))}
 export default defineConfig(() => ({ framework: "html", ${config} use: [${use.join(", ")}] }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -133,6 +142,33 @@ test(
   TIMEOUT,
 )
 
+const QUERY = JSON.stringify(join(PACKAGES, "content/src/server/index.ts"))
+
+test.each([
+  [
+    "a cached function",
+    `import { queryCollection } from ${QUERY};
+import { defineCachedFunction, useEvent } from "hamur/server";
+const docs = defineCachedFunction(() => queryCollection(useEvent(), "docs").all(), { maxAge: 60, getKey: () => "docs" });
+export default () => docs();`,
+  ],
+  ["an in-process $fetch", `import { $fetch } from "hamur/server";\nexport default () => $fetch("/api/rows");`],
+])(
+  "on a server preset a prerendered route whose %s reads a db collection fails the prerender",
+  async (_, source) => {
+    const app = await appOf({
+      config: 'routeRules: { "/api/docs": { prerender: true } },',
+      files: {
+        "GET /api/docs": source,
+        "GET /api/rows": `import { queryCollection } from ${QUERY};\nexport default (event) => queryCollection(event, "docs").all();`,
+      },
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    expect(await failure(build(hamur))).toContain("/api/docs: 500")
+  },
+  TIMEOUT,
+)
+
 /** A published page, a draft and a page of another tenant, in the migrated CMS tables. */
 async function seed(root: string): Promise<void> {
   const db = new Database(join(root, ".data/site.sqlite"))
@@ -152,6 +188,28 @@ async function seed(root: string): Promise<void> {
   }
   db.close()
 }
+
+test(
+  "on the static preset a build on a fresh database applies the migrations to the dev connection before it reads the rows",
+  async () => {
+    const app = await appOf({
+      content: `{ raw: true, prerender: false, ${LLMS.slice(1, -1)} }`,
+      config: `preset: "static", ${SITE}`,
+      connection: '{ connector: "bun-sqlite", path: DATABASE, dev: { connector: "bun-sqlite", path: DEV } }',
+    })
+    await mkdir(join(app.root, ".data"), { recursive: true })
+    await build(await createContext({ rootDir: app.root }))
+    const output = join(app.root, ".output/public")
+    expect(await Bun.file(join(output, "llms.txt")).text()).not.toContain("/docs/")
+    const dev = new Database(join(app.root, ".data/dev.sqlite"))
+    try {
+      expect(dev.query("select count(*) as n from cms_entries").get()).toEqual({ n: 0 })
+    } finally {
+      dev.close()
+    }
+  },
+  TIMEOUT,
+)
 
 test(
   "on the static preset a fresh database reads no row until the build: hamur dev and hamur db start, migrate runs, and the build writes the base site's published rows as files",

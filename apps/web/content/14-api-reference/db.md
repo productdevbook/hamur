@@ -338,10 +338,12 @@ The view of the `database` tab of `@hamur/devtools`, which the module registers 
 ### `connectionsOf`
 
 ```ts
-function connectionsOf(hamur: HamurContext): Record<string, { dialect: "sqlite" | "postgres" | "mysql" }> | undefined
+function connectionsOf(
+  hamur: HamurContext,
+): Record<string, { connector: string; dialect: "sqlite" | "postgres" | "mysql" }> | undefined
 ```
 
-For a module that needs a connection's dialect in the build (`@hamur/cms` picks its migrations by it): the connections `db()` resolved, each with its `dialect`, or `undefined` when `db()` is not in use.
+For a module that needs a connection's dialect or connector in the build (`@hamur/cms` picks its migrations by the dialect, and its query limit by the connector): the connections `db()` resolved, each with its `connector` and `dialect`, or `undefined` when `db()` is not in use.
 
 ### `prerenderDatabases`
 

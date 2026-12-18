@@ -473,7 +473,8 @@ export function runQuery(
 
 /**
  * A query of a collection with `store: "db"`, run by the store `setDbStore` set: the collection's `order` when the query
- * has none, then `select` over the entries it found. A page query by path is refused as the page is.
+ * has none, then `select` over the entries it found. A page query by path is refused as the page is, and a `QueryError` of the
+ * store names the collection.
  */
 export async function queryRows(
   name: string,
@@ -489,7 +490,11 @@ export async function queryRows(
   const path = page ? askedPath(query) : undefined
   if (path !== undefined) await access!.enforce(path)
   const ordered = query.order || query.count || !collection.order ? query : { ...query, order: [collection.order] }
-  const found = await rows.query(name, ordered, event)
+  const found = await rows.query(name, ordered, event).catch((error: unknown) => {
+    throw error instanceof QueryError && !error.message.startsWith("queryCollection(")
+      ? new QueryError(`queryCollection(${shown(name)}): ${error.message}`)
+      : error
+  })
   if (typeof found === "number") return found
   const visible = page ? await access!.visible(found) : undefined
   const readable = visible ? found.filter(visible) : found

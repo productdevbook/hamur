@@ -676,15 +676,15 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `DbStore`
 
-`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number> }`: the entries in the query's order, or their number with `count`. `event` is the request a handler names; without it the query is for the request in context, or for the build.
+`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number> }`: the entries in the query's order, or their number with `count`. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
 
 ### `toSql`
 
-`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once.
+`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once. With `table.maxValues` a query that would bind more values throws a `QueryError`, `this query is too large for D1 (140 bound values, at most 100); use fewer conditions`, which `@hamur/content` prefixes with `queryCollection("posts"): `.
 
 ### `SqlTable`
 
-`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[] }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, and the conditions added with `AND` to every query.
+`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, and the most values one statement may bind (`@hamur/cms` sets `100` on a `d1` connection).
 
 ### `QueryError`
 
