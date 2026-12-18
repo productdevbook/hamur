@@ -4050,6 +4050,117 @@ describe("bypassCache", () => {
     },
   )
 
+  /** What the storage of an entry and of the tag versions holds and is asked; `bypass` runs as operation `at` answers, which `fails` makes an error. */
+  function sweeping(base: string, at: number, fails: boolean, bypass: () => void) {
+    const seen = { count: 0, on: false, bypassed: false, stored: false, late: [] as string[] }
+    for (const name of [base, "cache"]) {
+      const driver = memoryDriver()
+      const step =
+        <T>(method: string, run: (key: string, ...rest: never[]) => Promise<T>) =>
+        async (key: string, ...rest: never[]): Promise<T> => {
+          const write = method !== "getItem" && !key.startsWith("tags:")
+          if (write && skipsCaches()) seen.late.push(`${method} ${key.split(":")[0]}`)
+          const index = seen.on ? seen.count++ : -1
+          if (index !== -1 && write && method === "setItem" && !seen.bypassed) seen.stored = true
+          const found = await run(key, ...rest)
+          if (index !== at) return found
+          seen.bypassed = true
+          bypass()
+          if (fails) throw new Error("storage down")
+          return found
+        }
+      mountStorage(name, {
+        ...driver,
+        getItem: step("getItem", driver.getItem),
+        setItem: step("setItem", driver.setItem as never) as never,
+        removeItem: step("removeItem", driver.removeItem),
+        increment: step("increment", driver.increment as never) as never,
+      })
+    }
+    return seen
+  }
+
+  test.each(["miss", "hit", "expired", "stale", "rescue", "seed"] as const)(
+    "called during any one storage operation of a lookup (%s), it lets no entry answer the request or a waiter get its value, and no write begin",
+    async (state) => {
+      context()
+      for (const kind of state === "seed" ? ["handler"] : ["function", "handler"])
+        for (const fails of [false, true])
+          for (let n = 0; ; n++) {
+            at(0)
+            const base = `cache-test-${++mounts}`
+            const waits: Promise<unknown>[] = []
+            const secret = event("/p", { waits })
+            const seen = sweeping(base, n, fails, () => bypassCache(secret))
+            let runs = 0
+            const run = async () => {
+              const value = `${++runs}`
+              await Promise.resolve()
+              if (state === "rescue" && runs > 1) throw new Error("down")
+              return value
+            }
+            const options = {
+              maxAge: 10,
+              swr: state === "stale",
+              base,
+              tags: ["posts"],
+              ...(state === "rescue" ? { staleIfError: 600 } : {}),
+            }
+            const fn = defineCachedFunction(run, { ...options, getKey: () => "k" })
+            const seed = async () => ({
+              status: 200,
+              headers: [] as [string, string][],
+              body: new TextEncoder().encode("seed"),
+              mtime: Date.now(),
+            })
+            const page = cachedHandler(run, options, undefined, state === "seed" ? seed : undefined)
+            const ask = (e: HamurEvent) =>
+              context()
+                .run({ event: e }, async () => (kind === "function" ? fn() : (await runHandler(page, e)).text()))
+                .catch((error: Error) => error.message)
+            if (state !== "miss" && state !== "seed") expect(await ask(event("/p"))).toBe("1")
+            at(state === "hit" ? 5 : 11)
+            seen.on = true
+            let before = false
+            const first = ask(secret).then((value) => ((before = seen.bypassed), value))
+            const second = ask(event("/p", { waits }))
+            const [own, other] = await Promise.all([first, second])
+            await Promise.all(waits)
+            if (!seen.bypassed) {
+              expect(n).toBeGreaterThan(0)
+              break
+            }
+            const where = [state, kind, fails, n]
+            expect([...where, seen.late]).toEqual([...where, []])
+            if (!before || seen.stored) continue
+            const entries = state === "miss" ? [] : [state === "seed" ? "seed" : "1"]
+            expect([...where, entries.includes(own)]).toEqual([...where, false])
+            if (state !== "rescue") expect([...where, other === own]).toEqual([...where, false])
+          }
+    },
+  )
+
+  test("called by getMaxAge or serialize, it leaves the fill unstored", async () => {
+    for (const hook of ["getMaxAge", "serialize"] as const) {
+      let secret: HamurEvent | undefined = event("/p")
+      let runs = 0
+      const leave = () => {
+        if (secret) bypassCache(secret)
+        secret = undefined
+      }
+      const fn = defineCachedFunction(async () => ++runs, {
+        maxAge: 60,
+        base: freshBase(),
+        getKey: () => "k",
+        ...(hook === "getMaxAge"
+          ? { getMaxAge: () => (leave(), 60) }
+          : { serialize: (value: number) => (leave(), value) }),
+      })
+      const ask = (e: HamurEvent) => context().run({ event: e }, () => fn())
+      expect([hook, await ask(secret), await ask(event("/p")), await ask(event("/p"))]).toEqual([hook, 1, 2, 2])
+    }
+  })
+
   test("called by parallel code while the request's own fill runs, it leaves the fill unstored, and a request that waited for it runs its own", async () => {
     for (const kind of ["function", "handler"]) {
       const base = freshBase()

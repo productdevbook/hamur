@@ -275,6 +275,8 @@ type Answered<T> = {
   life?: CacheLife
   status?: "HIT" | "STALE" | "MISS"
   rescued?: true
+  /** The fill of the request that asks made it: it answers that request even when the request left the caches since. */
+  own?: true
 }
 
 /** What a lookup gives a request that left the caches while it read or waited: nothing of it is used, and the caller runs uncached. */
@@ -1219,6 +1221,7 @@ export function createCache<T>(
     seed: Seed<T>,
     known: string[],
     fail: Fail,
+    event: HamurEvent | undefined,
   ): Promise<Entry<T> | undefined> {
     let entry: Entry<T> | undefined
     try {
@@ -1236,7 +1239,7 @@ export function createCache<T>(
       await settle(fill)
       await createCounters(fill)
       const tags = storedVersions(fill)
-      if (!tags) return undefined
+      if (!tags || skipsCaches(event)) return undefined
       entry = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
     } catch (error) {
       fail(error)
@@ -1379,7 +1382,7 @@ export function createCache<T>(
             : undefined
         // a back-fill of the entry this fill replaces must land first, or it would put the older copy back over the new one
         await lateWritesSettled()
-        if (tags && !run.detached && !skipped()) {
+        if (!skipped() && tags && !run.detached) {
           const mtime = Date.now()
           const life = lifeOf(
             fill,
@@ -1389,7 +1392,8 @@ export function createCache<T>(
           if (life) fill.life = life
           written = { value, mtime, ...(tags.length ? { tags } : {}), ...(life ? { life } : {}) }
           const stored = stash(value, fail)
-          if (stored) {
+          // `getMaxAge` and `serialize` are the app's code, which may have called `bypassCache`
+          if (!skipped() && stored) {
             const ttl = lifeTtl(s, life)
             const change = beginChange((other) => other === key)
             run.writing = Promise.all(
@@ -1404,7 +1408,7 @@ export function createCache<T>(
         } else unstorable = true
       } else if (evict) {
         await lateWritesSettled()
-        if (!run.detached && !skipped()) {
+        if (!skipped() && !run.detached) {
           const change = beginChange((other) => other === key)
           run.writing = Promise.all(tiers().map((base) => useStorage(base).removeItem(key).catch(fail))).finally(() =>
             endChange(change),
@@ -1490,8 +1494,9 @@ export function createCache<T>(
     }
     /** The entry past its stale window that `staleIfError` still serves when the fill fails. */
     let rescue: Entry<T> | undefined
-    const entry = found?.entry ?? (seed ? await planted(s, key, seed, known, fail) : undefined)
-    const state = entry ? await tagState(entry.tags, fail) : undefined
+    const planting = seed && !found && !skipsCaches(event)
+    const entry = found?.entry ?? (planting ? await planted(s, key, seed, known, fail, event) : undefined)
+    const state = entry && !skipsCaches(event) ? await tagState(entry.tags, fail) : undefined
     if (skipsCaches(event)) {
       watcher.end()
       return SKIPPED
@@ -1550,12 +1555,12 @@ export function createCache<T>(
     }
     try {
       const filled = await call
-      return filled === SKIPPED ? filled : { ...filled, status: "MISS" }
+      return filled === SKIPPED ? filled : { ...filled, status: "MISS", ...(joined ? {} : { own: true as const }) }
     } catch (error) {
       // an invalidate, expire or newer write of the key since the read means the entry may no longer be served, and a request that left the caches gets none
       if (!rescue || watcher.moved(key) || skipsCaches(event)) throw error
       // a revalidateTag during the fill moves no key, only the tag's version
-      if ((await tagState(rescue.tags, fail)) === "expired") throw error
+      if ((await tagState(rescue.tags, fail)) === "expired" || skipsCaches(event)) throw error
       reportOnce(call, fail)(error)
       return { ...stale(rescue), rescued: true }
     } finally {
@@ -1593,7 +1598,7 @@ export function createCache<T>(
       : await inSpan(trace, `cache ${name}`, { "hamur.cache.name": name }, (span) =>
           lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed, event),
         )
-    if (answered === SKIPPED) return SKIPPED
+    if (answered === SKIPPED || (!answered.own && skipsCaches(event))) return SKIPPED
     join(outer, answered)
     onAnswer?.(
       answered.life,
