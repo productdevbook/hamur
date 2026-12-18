@@ -330,6 +330,9 @@ test("every site.tenants error has its message", () => {
   expect(problems([{ hosts: [], url: "https://a.com" }])).toEqual([
     "site.tenants[0].hosts must be a non-empty array of host names (got [])",
   ])
+  expect(problems([{ hosts: Object.assign(new Array<string>(2), { 1: "a.com" }), url: "https://a.com" }])).toEqual([
+    "site.tenants[0].hosts[0] undefined must be a host name in lower case, without a port or wildcard",
+  ])
   for (const host of ["*.a.com", "A.com", "a.com:8080", "a.com.", "a.com/x", "[::1]", ""]) {
     expect(problems([{ hosts: ["a.com", host], url: "https://a.com" }])).toEqual([
       `site.tenants[0].hosts[1] ${JSON.stringify(host)} must be a host name in lower case, without a port or wildcard`,

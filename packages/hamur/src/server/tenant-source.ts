@@ -40,6 +40,8 @@ const MISS_MAX_AGE = 5
 const KEPT_HOSTS = 10_000
 /** The misses one instance keeps, apart from the tenants, so random `Host` values push out only other misses. */
 const MISSED_HOSTS = 1_000
+/** Milliseconds a lookup has to answer before it counts as failed. */
+const LOOKUP_TIMEOUT = 5_000
 
 const seconds = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback
@@ -96,13 +98,24 @@ export function createTenantResolver(options: {
 
   async function ask(from: TenantSource, host: string): Promise<SiteConfig | undefined> {
     let answer: unknown
+    let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      answer = await from.lookup(host)
+      answer = await Promise.race([
+        from.lookup(host),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`the lookup did not answer in ${LOOKUP_TIMEOUT / 1000} seconds`)),
+            LOOKUP_TIMEOUT,
+          )
+        }),
+      ])
     } catch (cause) {
       error(
         `site.tenants: the tenant source failed for host ${JSON.stringify(host)}: ${cause instanceof Error ? cause.message : String(cause)}`,
       )
       throw cause
+    } finally {
+      clearTimeout(timer)
     }
     if (answer === undefined || answer === null) return miss(host)
     const problems = tenantEntryProblems(answer, "the tenant source answered", true)

@@ -234,20 +234,59 @@ test("readSqlTables names the tables after from, join, into, update, table, usin
   expect(tables("drop table if exists cms_audit")).toEqual(["cms_audit"])
   expect(tables("truncate table cms_audit", "postgres")).toEqual(["cms_audit"])
   expect(tables("select * from only cms_audit", "postgres")).toEqual(["cms_audit"])
-  expect(tables("select * from public.cms_audit", "postgres")).toEqual(["public", "cms_audit"])
+  expect(tables("select * from public.cms_audit", "postgres")).toEqual(["cms_audit"])
 })
 
 test("readSqlTables reads the whole comma list of a from clause and not a column list", () => {
   expect(tables("select * from todos, cms_entries e, (select 1) as s where e.id = 1")).toEqual(["todos", "cms_entries"])
   expect(tables("select cms_id, a, b from todos where cms_flag = 1 order by cms_id")).toEqual(["todos"])
-  expect(tables("select * from generate_series(1, 2), cms_entries", "postgres")).toEqual([
-    "generate_series",
-    "cms_entries",
-  ])
+  expect(tables("select * from generate_series(1, 2), cms_entries", "postgres")).toEqual(["cms_entries"])
   expect(tables("select * from (select * from cms_entries) x join tags on x.id = tags.id")).toEqual([
     "cms_entries",
     "tags",
   ])
+})
+
+test("readSqlTables does not read the from of a function as a table", () => {
+  expect(tables("select extract(year from cms_id) from todos", "postgres")).toEqual(["todos"])
+  expect(tables("select substring(note from 2), trim(both 'x' from cms_note) from todos", "postgres")).toEqual([
+    "todos",
+  ])
+  expect(tables("select extract(year from created) from cms_entries", "postgres")).toEqual(["cms_entries"])
+})
+
+test("readSqlTables keeps the outer from list after a subquery", () => {
+  expect(tables("select * from todos, (select * from tags) x, cms_entries")).toEqual(["todos", "tags", "cms_entries"])
+  expect(tables("select * from (select * from tags) x, (select 1 from notes) y join cms_media on 1")).toEqual([
+    "tags",
+    "notes",
+    "cms_media",
+  ])
+})
+
+test("readSqlTables reads a function, a common table expression and a schema as no table", () => {
+  expect(tables("select * from cms_rows(1)", "postgres")).toEqual([])
+  expect(tables("select * from cms_schema.cms_fn(1) f join cms_entries e on 1", "postgres")).toEqual(["cms_entries"])
+  expect(tables("insert into cms_entries (id) values (1)")).toEqual(["cms_entries"])
+  expect(tables("create table cms_audit (id integer)")).toEqual(["cms_audit"])
+  expect(tables("with cms_view as (select 1 as id) select * from cms_view")).toEqual([])
+  expect(
+    tables("with a as (select 1), cms_view(id) as materialized (select 1) select * from a, cms_view", "postgres"),
+  ).toEqual([])
+  expect(
+    tables("with recursive cms_tree as (select 1 union all select n from cms_tree) select * from cms_tree", "postgres"),
+  ).toEqual([])
+  expect(tables("with cms_entries as (select * from cms_entries) select * from cms_entries")).toEqual(["cms_entries"])
+  expect(tables("select * from cms_reporting.todos")).toEqual(["todos"])
+  expect(tables("select * from cms_reporting.cms_entries")).toEqual(["cms_entries"])
+  expect(tables("select * from todos join tags using (cms_id)")).toEqual(["todos", "tags"])
+})
+
+test("readSqlTables reads a table in parentheses", () => {
+  expect(tables("select * from (cms_entries)")).toEqual(["cms_entries"])
+  expect(tables("select * from ((cms_entries) e join tags t on t.id = e.id)")).toEqual(["cms_entries", "tags"])
+  expect(tables("select * from todos, (cms_media) m")).toEqual(["todos", "cms_media"])
+  expect(tables("select * from (select 1) x")).toEqual([])
 })
 
 test("readSqlTables skips strings, comments and a value that is a bound parameter", () => {
