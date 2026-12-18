@@ -129,6 +129,8 @@ interface Active {
   hook?: RunningHook
   /** The label of the adapter whose hook is running. */
   adapter?: string
+  /** The module whose setup or hook is running: its `meta.name`, else its `use` entry. */
+  module?: string
 }
 
 /** Holds the context per async chain: builds, hooks and devtools calls overlap in one process, so a shared variable would be restored out of order. */
@@ -199,6 +201,16 @@ export function kitState(hamur: HamurContext): KitState {
 
 export async function withHamur<T>(hamur: HamurContext, fn: () => T | Promise<T>, hook?: RunningHook): Promise<T> {
   return scoped.run({ hamur, hook }, async () => await fn())
+}
+
+/** Runs `fn` as code of `module`: its setup, or a hook it registered, whose kit calls are then its own. */
+export function asModule<T>(hamur: HamurContext, module: string, fn: () => T): T {
+  return scoped.run({ ...(current() ?? { hamur }), module }, fn)
+}
+
+/** The module whose setup or hook is running, as `asModule` named it, else the one whose setup `kitState` records. */
+export function runningModule(state: KitState): string | undefined {
+  return current()?.module ?? state.currentModule ?? state.currentEntry
 }
 
 const PLUGIN_CALLBACKS = new Set<string | symbol>(["onStart", "onEnd", "onResolve", "onLoad"])

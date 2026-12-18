@@ -44,7 +44,15 @@ import { mapImport } from "../build/imports.ts"
 import { pagesDirs } from "../build/layers.ts"
 import { layerName } from "../config/layers.ts"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../adapter/load.ts"
-import { activeHamur, assertNotAfterRead, extending, kitState, useHamur, type TypeContext } from "./context.ts"
+import {
+  activeHamur,
+  assertNotAfterRead,
+  extending,
+  kitState,
+  runningModule,
+  useHamur,
+  type TypeContext,
+} from "./context.ts"
 import { moduleRuleKeys } from "./module.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
@@ -760,7 +768,7 @@ export function addAppEvents(file: string): void {
         problem: "is added twice",
       }),
     )
-  state.appEvents.push({ file: added, module: state.currentModule ?? state.currentEntry ?? "hamur.config.ts" })
+  state.appEvents.push({ file: added, module: runningModule(state) ?? "hamur.config.ts" })
 }
 
 /** A module's SDL file and resolvers module, merged with the app's `server/graphql/` while `server.graphql` is on. */

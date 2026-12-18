@@ -322,3 +322,23 @@ test("every error of a module's app events has its message", async () => {
     await expect(run()).rejects.toThrow(typeof message === "string" ? message : message(app.root))
   }
 })
+
+test("addAppEvents in a modules:done hook of a named module records that module, not hamur.config.ts", async () => {
+  for (const register of ["setup", "hooks"] as const) {
+    const app = await createApp({
+      "app/pages/index.ts": PAGE,
+      "server/events.ts": moduleEvents(["shop.shipped"]),
+      "modules/shop/events.ts": moduleEvents(["shop.shipped"]),
+    })
+    apps.push(app)
+    const add = () => kit.addAppEvents(join(app.root, "modules/shop/events.ts"))
+    const shop = kit.defineModule(
+      register === "setup"
+        ? { meta: { name: "@acme/shop" }, setup: (_options, hamur) => void hamur.hooks.hook("modules:done", add) }
+        : { meta: { name: "@acme/shop" }, hooks: { "modules:done": add } },
+    )()
+    await expect(createContext({ rootDir: app.root, overrides: { use: [shop] } }), register).rejects.toThrow(
+      'server/events.ts: HAMUR_E1490 app event "shop.shipped" is declared by the module "@acme/shop" (modules/shop/events.ts) already',
+    )
+  }
+})
