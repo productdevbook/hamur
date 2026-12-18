@@ -172,7 +172,7 @@ Server code reads one with `queryCollection(event, name)` of `@hamur/content/ser
 
 The name has to be given with its `event`: `queryCollection(name)`, `POST /_hamur/content/query`, `/api/_content/` and GraphQL hold the collections of `content.config.ts` only. The definitions of a site are read once and kept in the cache, tagged `cms:<tenant>:settings`, which every save of one revalidates.
 
-`hamur cms pull` writes `.hamur/types/cms.d.ts`, the type of each collection of the base site from its stored schema, so `queryCollection(event, "events")` knows its fields. A name that neither it nor `content.config.ts` holds is a type error, so run it after a new collection. It only reads, on the connection `hamur cms migrate` writes: a `dev` connection of `cms.connection` is read in its place, and no migration is applied. With `cms.tenancy` each site has collections of its own, so every other name is typed as a `CmsEntry` without it. With tenants the command fails with `hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site`.
+`hamur cms pull` writes `.hamur/types/cms.d.ts`, the type of each collection of the base site from its stored schema, so `queryCollection(event, "events")` knows its fields. A name that neither it nor `content.config.ts` holds is a type error, so run it after a new collection. It only reads, and applies no migration: without a flag from the `dev` of `cms.connection` when it has one, and with `hamur cms pull --prod` from the connection a build uses, with the production config and `.env.production`, as `hamur db --prod` does. A `d1` connection is read only through its `dev`: with `--prod` the command fails with the binding's name. With `cms.tenancy` each site has collections of its own, so every other name is typed as a `CmsEntry` without it. With tenants the command fails with `hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site`.
 
 #### `GET /api/_cms/<collection>`
 
@@ -428,7 +428,7 @@ function runCmsCommand(
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

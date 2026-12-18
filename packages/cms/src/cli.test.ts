@@ -31,22 +31,29 @@ async function hamur(...args: string[]) {
 
 const DB = '{ connections: { default: { connector: "bun-sqlite", path: ".data/site.sqlite" } } }'
 
-const config = (framework: string, calls: string[], cms: string, db: string) => {
+const config = (framework: string, calls: string[], cms: string, db: string, rest: string) => {
   const imports = calls
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   return `${imports}
 import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
-export default defineConfig(() => ({ framework: "${framework}", use: [${calls.map((name) => `${name}(${name === "db" ? db : name === "cms" ? cms : ""})`).join(", ")}] }))`
+export default defineConfig(() => ({ ${rest}framework: "${framework}", use: [${calls.map((name) => `${name}(${name === "db" ? db : name === "cms" ? cms : ""})`).join(", ")}] }))`
 }
 
-async function appOf(calls: string[], installed: boolean, framework = "html", cms = "", db = DB): Promise<FakeApp> {
+async function appOf(
+  calls: string[],
+  installed: boolean,
+  framework = "html",
+  cms = "",
+  db = DB,
+  rest = "",
+): Promise<FakeApp> {
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,
       "content.config.ts": 'export default { collections: { blog: { type: "page", source: "blog/**/*.md" } } }',
     },
-    config(framework, calls, cms, db),
+    config(framework, calls, cms, db, rest),
   )
   apps.push(app)
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -178,6 +185,67 @@ test(
     expect([result.err, result.out]).toEqual(["", "Wrote .hamur/types/cms.d.ts: events"])
     expect(later).toEqual([])
     expect(await Bun.file(join(app.root, ".data/site.sqlite")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)
+
+test(
+  "--prod uses the connection of a build, with the production config and .env.production",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "",
+      '{ connections: { default: { connector: "bun-sqlite", path: process.env.SITE_DB ?? ".data/unset.sqlite", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }',
+    )
+    await app.write(".env.production", "SITE_DB=.data/live.sqlite\n")
+    for (const [flags, file, name] of [
+      [[], "dev", "drafts"],
+      [["--prod"], "live", "events"],
+    ] as const) {
+      const migrated = await hamur("cms", "migrate", ...flags, app.root)
+      expect([migrated.err, migrated.code]).toEqual(["", 0])
+      const sqlite = new Database(join(app.root, `.data/${file}.sqlite`))
+      sqlite.run(
+        "insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values ('base', ?, 'page', 0, '{}', 1, '', '')",
+        [name],
+      )
+      sqlite.close()
+    }
+    await app.write("server/db/migrations/0001_later.sql", "create table later (id integer);\n")
+    expect(await hamur("cms", "pull", "--prod", app.root)).toEqual({
+      code: 0,
+      err: "",
+      out: "Wrote .hamur/types/cms.d.ts: events",
+    })
+    expect(await Bun.file(join(app.root, ".hamur/types/cms.d.ts")).text()).toContain("events")
+    const live = new Database(join(app.root, ".data/live.sqlite"), { readonly: true })
+    expect(live.query("select name from sqlite_master where name = 'later'").all()).toEqual([])
+    live.close()
+    expect((await hamur("cms", "pull", app.root)).out).toBe("Wrote .hamur/types/cms.d.ts: drafts")
+    expect(await Bun.file(join(app.root, ".data/unset.sqlite")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)
+
+test(
+  "hamur cms pull --prod of a d1 connection names the binding; migrate names wrangler",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "",
+      '{ connections: { default: { connector: "d1", binding: "DB", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }',
+      'preset: "cloudflare", ',
+    )
+    const pulled = await hamur("cms", "pull", "--prod", app.root)
+    expect(pulled.code).toBe(1)
+    expect(pulled.err).toContain('db.connections.default uses the d1 binding "DB"')
+    expect((await hamur("cms", "migrate", "--prod", app.root)).out).toBe(
+      "db.connections.default uses d1; run wrangler d1 migrations apply or list",
+    )
   },
   TIMEOUT,
 )

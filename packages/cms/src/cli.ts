@@ -15,7 +15,7 @@ type RunDbCommand = (
 ) => Promise<number>
 
 /**
- * The body of `hamur cms`, on a context `createContext` made with the dev config.
+ * The body of `hamur cms`, on a context `createContext` made with the dev config (or the production one for `--prod`).
  * Resolves to the exit code; a failure rejects with the message the CLI prints.
  */
 export async function runCmsCommand(args: CmsCommand, hamur: HamurContext): Promise<number> {

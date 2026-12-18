@@ -11,13 +11,13 @@ type RunCmsCommand = (args: { command: string; out(line: string): void }, hamur:
 export const cms = defineCommand({
   name: "cms",
   summary: "Run the commands of @hamur/cms",
-  usage: "hamur cms <migrate|pull> [root] [--mode <name>] [--debug]",
+  usage: "hamur cms <migrate|pull> [root] [--prod] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 2,
   subcommands: SUBCOMMANDS,
   rootOf: (positionals) => positionals[1],
   loadsConfig: true,
-  options: { mode: { type: "string" } },
+  options: { prod: { type: "boolean" }, mode: { type: "string" } },
   async run({ positionals, values, debug, config, out }) {
     const [command = "", ...rest] = positionals
     if (!SUBCOMMANDS.includes(command))
@@ -25,10 +25,11 @@ export const cms = defineCommand({
         "HAMUR_E0073",
         diagnostic("HAMUR_E0073", { group: "cms", sub: command ? ` ${command}` : "", commands: "migrate or pull" }),
       )
+    const prod = values.prod === true
     const hamur = await createContext({
       rootDir: rest[0] ?? ".",
-      dev: true,
-      mode: values.mode,
+      dev: !prod,
+      mode: values.mode ?? (prod ? "production" : undefined),
       debug,
       ...config,
     })
