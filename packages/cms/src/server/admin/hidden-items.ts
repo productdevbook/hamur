@@ -1,5 +1,5 @@
 import { isHamurError, type HamurEvent } from "hamur/server"
-import { sealFor, unsealFor } from "hamur/server/internal"
+import { sealFor, sha256Hex, unsealFor } from "hamur/server/internal"
 import type { CmsMenuItem } from "../../types.ts"
 import {
   menuItemsAt,
@@ -14,13 +14,12 @@ import { allow } from "./access.ts"
 
 const PURPOSE = "hamur-cms-menu-item"
 
-/** What a marker holds, sealed: no one who reads it learns the entry, and no other menu takes it. */
-interface SealedItem {
-  tenant: string
-  menu: string
-  label: string
-  entry: string
-}
+/** What a marker seals: a name of one size for an item of a menu, whatever its label, which no other menu has. */
+const nameOf = (
+  tenant: string,
+  menu: string,
+  { label, entry }: Pick<CmsMenuItem, "label" | "entry">,
+): Promise<string> => sha256Hex(JSON.stringify([tenant, menu, label, entry]))
 
 /** The entries `menus` name that exist and whose draft the policies refuse the request's user, as `posts/a`. */
 async function refusedEntries(event: HamurEvent, tenant: string, menus: readonly StoredMenu[]): Promise<Set<string>> {
@@ -52,10 +51,8 @@ export async function shownMenus(
     Promise.all(
       items.map(async ({ children, ...item }): Promise<AdminMenuItem> => {
         const below = children ? { children: await shown(menu, children) } : {}
-        const { label, entry } = item
-        if (entry === undefined || !refused.has(entry)) return { ...item, ...below }
-        const sealed: SealedItem = { tenant, menu, label, entry }
-        return { hidden: await sealFor(sealed, { purpose: PURPOSE }), ...below }
+        if (item.entry === undefined || !refused.has(item.entry)) return { ...item, ...below }
+        return { hidden: await sealFor(await nameOf(tenant, menu, item), { purpose: PURPOSE }), ...below }
       }),
     )
   return Promise.all(menus.map(async (menu) => ({ ...menu, items: await shown(menu.name, menu.items) })))
@@ -73,11 +70,9 @@ function markersOf(value: unknown, found = new Set<string>()): Set<string> {
   return found
 }
 
-const keyOf = ({ label, entry }: Pick<CmsMenuItem, "label" | "entry">) => JSON.stringify([label, entry])
-
 /**
- * The items the markers of a save stand for, each as often as the menu holds it at `version`: a marker of another menu, one made up and
- * one of an item that is gone stand for none.
+ * The items the markers of a save stand for, as the menu holds them at `version`. A marker stands for one item, once, and for none when
+ * it is made up, of another menu or of an item that is gone.
  */
 export async function keptItems(
   { db, tenant }: MenuWriter,
@@ -87,24 +82,25 @@ export async function keptItems(
 ): Promise<NonNullable<MenuItemRules["kept"]>> {
   const markers = markersOf(items)
   if (!markers.size) return () => undefined
-  const left = new Map<string, number>()
-  const count = (stored: readonly CmsMenuItem[]): void => {
-    for (const item of stored) {
-      left.set(keyOf(item), (left.get(keyOf(item)) ?? 0) + 1)
-      if (item.children) count(item.children)
+  const left = new Map<string, Array<Pick<CmsMenuItem, "label" | "entry">>>()
+  const collect = async (stored: readonly CmsMenuItem[]): Promise<void> => {
+    for (const { label, entry, children } of stored) {
+      if (entry !== undefined) {
+        const name = await nameOf(tenant, menu, { label, entry })
+        left.set(name, [...(left.get(name) ?? []), { label, entry }])
+      }
+      if (children) await collect(children)
     }
   }
-  count(await menuItemsAt(db, tenant, menu, version))
-  const opened = new Map<string, SealedItem>()
+  await collect(await menuItemsAt(db, tenant, menu, version))
+  const opened = new Map<string, string>()
   for (const marker of markers) {
-    const item = await unsealFor<SealedItem>(marker, { purpose: PURPOSE })
-    if (item?.tenant === tenant && item.menu === menu) opened.set(marker, item)
+    const name = await unsealFor<string>(marker, { purpose: PURPOSE })
+    if (name !== undefined) opened.set(marker, name)
   }
   return (marker) => {
-    const item = opened.get(marker)
-    const more = item ? (left.get(keyOf(item)) ?? 0) : 0
-    if (!item || !more) return undefined
-    left.set(keyOf(item), more - 1)
-    return { label: item.label, entry: item.entry }
+    const name = opened.get(marker)
+    opened.delete(marker)
+    return name === undefined ? undefined : left.get(name)?.pop()
   }
 }

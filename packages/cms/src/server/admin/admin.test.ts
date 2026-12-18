@@ -1,3 +1,4 @@
+import { createMenu } from "../menus.ts"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
@@ -2322,6 +2323,35 @@ when { principal.role == "editor" && resource.collection == "authors" };`,
             { message: "This menu changed since you opened it (version 1, now 2). Reload to see the changes." },
           ])
           expect((await menu("ada")).items).toEqual([items[2]] as never)
+        })
+
+        test("a marker keeps one item, so of two alike each needs its own", async () => {
+          const pay = { label: "Pay", entry: "authors/pay" }
+          await createMenu({ db, tenant: "a", announce: async () => {} }, "twice", [pay, pay])
+          const [one, two] = (await menu("bob", "twice")).items
+          const send = async (version: number, sent: unknown) =>
+            json(await api("menus/twice", { user: "bob", method: "PATCH", json: { version, items: sent } }))
+          expect(await send(1, [one, one])).toEqual(refused("items[1]"))
+          expect(await send(1, [two, one])).toEqual([200, { name: "twice", version: 2 }])
+          expect(await send(2, [one])).toEqual([200, { name: "twice", version: 3 }])
+          expect((await menu("ada", "twice")).items).toEqual([pay])
+        })
+
+        test("a marker is as long for any label, and one stored before labels had a limit is kept", async () => {
+          const long = { label: "L".repeat(800_000), entry: "authors/pay" }
+          const short = { label: "S", entry: "authors/layoffs" }
+          await createMenu({ db, tenant: "a", announce: async () => {} }, "long", [long, short])
+          const { items: shown } = await menu("bob", "long")
+          expect(shown[0]!.hidden!.length).toBe(shown[1]!.hidden!.length)
+          expect(shown[0]!.hidden!.length).toBeLessThan(300)
+          const send = async (user: string, sent: unknown) =>
+            json(await api("menus/long", { user, method: "PATCH", json: { version: 1, items: sent } }))
+          expect(await send("ada", [{ ...long, label: "L".repeat(201) }])).toEqual([
+            422,
+            { message: "items[0].label must be at most 200 characters (got 201)" },
+          ])
+          expect(await send("bob", [shown[0]])).toEqual([200, { name: "long", version: 2 }])
+          expect((await menu("ada", "long")).items).toEqual([long])
         })
       })
 

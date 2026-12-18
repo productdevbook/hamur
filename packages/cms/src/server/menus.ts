@@ -86,6 +86,9 @@ const KEYS = new Set(["label", "entry", "url", "children"])
 /** A path, a query or a fragment of the site, or a URL a link may open: never `javascript:` or another scheme that runs. */
 const LINK = /^(?:[/?#]|https?:\/\/|mailto:|tel:)[^\x00-\x1f\x7f]*$/i
 
+/** The characters a label may have. An item stored with more is still read, and kept by its marker. */
+const LABEL_MAX = 200
+
 /** What the items of a menu write are checked against. */
 export interface MenuItemRules {
   /** The collections an `entry` may be of; any when it is left out. */
@@ -94,7 +97,7 @@ export interface MenuItemRules {
   kept?(marker: string): Pick<CmsMenuItem, "label" | "entry"> | undefined
 }
 
-/** The items of a menu write, or a 400 that names the place of the first wrong one, such as `items[0].children[1].url`. */
+/** The items of a menu write, or a 400, 422 for a label that is too long, that names the place of the first wrong one, such as `items[0].children[1].url`. */
 export function menuItems(value: unknown, rules: MenuItemRules = {}, at = "items"): CmsMenuItem[] {
   if (!Array.isArray(value)) throw bad(`${at} must be an array of menu items (got ${shown(value)})`)
   return value.map((item: unknown, index) => {
@@ -114,6 +117,12 @@ export function menuItems(value: unknown, rules: MenuItemRules = {}, at = "items
     if (unknown !== undefined) throw bad(`${here}.${unknown} is not a field of a menu item`)
     if (typeof label !== "string" || label.trim() === "")
       throw bad(`${here}.label must be a string that is not empty (got ${shown(label)})`)
+    const length = [...label].length
+    if (length > LABEL_MAX)
+      throw createError({
+        status: 422,
+        message: `${here}.label must be at most ${LABEL_MAX} characters (got ${length})`,
+      })
     if (entry !== undefined && (typeof entry !== "string" || !entryRef(entry)))
       throw bad(`${here}.entry must be "<collection>/<id>" (got ${shown(entry)})`)
     const collection = entry === undefined ? undefined : entryRef(entry as string)!.collection
@@ -174,12 +183,15 @@ export async function listMenus(db: Database, tenant: string): Promise<StoredMen
     name: string
     version: number | string
     items: unknown
-  }>`SELECT name, version, items FROM cms_menus WHERE tenant_id = ${tenant} ORDER BY name`
-  return rows.map(({ name, version, items }) => ({
-    name,
-    version: Number(version),
-    items: readJson(db.dialect, items) as CmsMenuItem[],
-  }))
+  }>`SELECT name, version, items FROM cms_menus WHERE tenant_id = ${tenant}`
+  // MySQL's sort buffer holds whole rows, and fails on a menu larger than it.
+  return rows
+    .map(({ name, version, items }) => ({
+      name,
+      version: Number(version),
+      items: readJson(db.dialect, items) as CmsMenuItem[],
+    }))
+    .sort((one, two) => (one.name < two.name ? -1 : one.name > two.name ? 1 : 0))
 }
 
 /** The statement of a menu write's batch that keeps the write in `cms_menu_writes` until it is announced. */
