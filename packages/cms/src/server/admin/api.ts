@@ -20,7 +20,7 @@ import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess, allow, type CmsAction } from "./access.ts"
-import { readableDrafts } from "../drafts.ts"
+import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import { dashboard, listEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import {
@@ -338,7 +338,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const announce = deps.announce ? { announce: deps.announce } : {}
   const names = deps.admin.collections.map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
-    return answer(await dashboard(db, tenant, names, await readableDrafts(event, tenant, names)))
+    return answer(await dashboard(db, tenant, names, await draftsReader(event, tenant)))
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
     return menus(event, { db, tenant, ...announce }, names, collection, body)

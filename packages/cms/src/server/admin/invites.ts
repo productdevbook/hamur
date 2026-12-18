@@ -36,13 +36,19 @@ export interface AdminInvite {
 const bad = (message: string) => createError({ status: 400, message })
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
 
-/** The `email` and `role` of an invite. */
+/**
+ * An address as `cms_invites` stores and compares it, ASCII letters in lower case: every other letter keeps its form, since Unicode
+ * folds letters of different mailboxes together, such as the Kelvin sign and "k".
+ */
+const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
+
+/** The `email`, as it is stored, and `role` of an invite. */
 export function inviteOf({ email, role }: Record<string, unknown>): { email: string; role: AdminRole } {
   if (typeof email !== "string" || email.length > 254 || !email.isWellFormed() || !ADDRESS.test(email))
     throw bad(`email must be one address, such as "ada@example.com" (got ${shown(email)})`)
   if (!ROLES.includes(role as AdminRole))
     throw bad(`role must be "admin", "editor", "author" or "contributor" (got ${shown(role)})`)
-  return { email, role: role as AdminRole }
+  return { email: addressOf(email), role: role as AdminRole }
 }
 
 /** Why no one can be invited to any site of the app, if so. */
@@ -80,6 +86,17 @@ export async function standingInvite(db: Database, tenant: string, id: string): 
   return row ? inviteOfRow(row) : undefined
 }
 
+/** The invites to `email`, as `addressOf` gives it, that are neither used, cancelled nor expired. */
+async function invitesTo(db: Database, tenant: string, email: string): Promise<AdminInvite[]> {
+  const rows =
+    await db.sql<InviteRow>`SELECT token_hash, email, role, invited_by, expires_at FROM cms_invites WHERE tenant_id = ${tenant} AND email = ${email} AND expires_at > ${new Date()}`
+  return rows.map(inviteOfRow)
+}
+
+/** Whether `one` is newer than `two`, an order every request gives two invites of an address. */
+const isNewer = (one: AdminInvite, two: AdminInvite): boolean =>
+  one.expiresAt === two.expiresAt ? one.id > two.id : one.expiresAt > two.expiresAt
+
 function mailBody(site: string, url: string, expiresAt: Date): string {
   const until = expiresAt.toISOString().slice(0, 16).replace("T", " ")
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body><p>You are invited to edit ${escapeXml(site)}.</p><p><a href="${escapeXml(url)}">Accept the invite</a></p><p>The link works once, until ${until} UTC. If you did not expect it, ignore this email.</p></body></html>`
@@ -87,7 +104,8 @@ function mailBody(site: string, url: string, expiresAt: Date): string {
 
 /**
  * Invites `email` to the request's site: a row with the SHA-256 of a token, its audit row, and the mail that alone holds the token.
- * It replaces the older ones to the address whose role `user` may invite; a mail that could not be sent leaves no invite.
+ * It replaces the older ones to the address whose role `user` may invite; a mail that could not be sent leaves no invite, and neither
+ * does one that a newer invite, sent at the same moment, replaces: that is a 409.
  */
 export async function sendInvite(
   event: HamurEvent,
@@ -103,7 +121,11 @@ export async function sendInvite(
   const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)))
   const hash = await sha256Hex(token)
   const now = new Date()
-  const expiresAt = new Date(now.getTime() + DAYS * DAY)
+  const before = await invitesTo(db, tenant, email)
+  const expiresAt = new Date(
+    Math.max(now.getTime() + DAYS * DAY, ...before.map((older) => Date.parse(older.expiresAt) + 1)),
+  )
+  const invite: AdminInvite = { id: hash, email, role, invitedBy: user, expiresAt: expiresAt.toISOString() }
   const audit = crypto.randomUUID()
   const note = statement(
     (bind, dialect) =>
@@ -113,6 +135,11 @@ export async function sendInvite(
     db.run`INSERT INTO cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) VALUES (${tenant}, ${hash}, ${email}, ${role}, ${user}, ${expiresAt})`,
     db.run`${note}`,
   ])
+  const withdraw = () =>
+    db.batch([
+      db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${hash}`,
+      db.run`DELETE FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${audit}`,
+    ])
   const url = `${site.origin}${urlOf(deps.admin.baseURL, deps.admin.path)}/invite?token=${token}`
   try {
     const from = await tenantMailFrom(db, tenant)
@@ -123,25 +150,33 @@ export async function sendInvite(
       html: mailBody(site.name, url, expiresAt),
     })
   } catch (error) {
-    await db.batch([
-      db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${hash}`,
-      db.run`DELETE FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${audit}`,
-    ])
+    await withdraw()
     const reason = (error instanceof Error ? error.message : String(error))
       .replaceAll(token, "<token>")
       .replaceAll(email, "<email>")
     useLogger().child({ name: "cms" }).error(`cms: an invite to ${tenant} was not mailed: ${reason}`)
     throw createError({ status: 502, message: "The invite could not be mailed; try again" })
   }
-  const older = await db.sql<{
-    token_hash: string
-    role: AdminRole
-  }>`SELECT token_hash, role FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash <> ${hash} AND LOWER(email) = ${email.toLowerCase()}`
-  for (const { token_hash, role } of older)
-    if (await allows(event, tenant, "Cms::users", { role }))
-      await db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${token_hash}`
+  const open = await invitesTo(db, tenant, email)
+  const others = open.filter(({ id }) => id !== hash)
+  for (const other of others)
+    if (isNewer(other, invite) && (await mayInvite(event, tenant, other.invitedBy, role))) {
+      await withdraw()
+      throw createError({
+        status: 409,
+        message: `Another invite to ${email} was sent at the same moment; only the newest one is kept`,
+      })
+    }
+  if (others.length === open.length)
+    throw createError({
+      status: 409,
+      message: `The invite to ${email} was used, cancelled or replaced while it was mailed`,
+    })
+  for (const other of others)
+    if (isNewer(invite, other) && (await allows(event, tenant, "Cms::users", { role: other.role })))
+      await db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND token_hash = ${other.id}`
   await db.run`DELETE FROM cms_invites WHERE tenant_id = ${tenant} AND expires_at <= ${now}`
-  return { id: hash, email, role, invitedBy: user, expiresAt: expiresAt.toISOString() }
+  return invite
 }
 
 /** An invite the request's user may accept, or the refusal. */
@@ -162,7 +197,7 @@ export async function inviteFor(event: HamurEvent, deps: AdminDeps, token: strin
   if (!("invite" in open)) return open
   const { email } = open.invite
   const known = [...((await deps.users?.([user])) ?? [])].find(({ id }) => id === user)
-  if (known?.email?.toLowerCase() !== email.toLowerCase())
+  if (known?.email === undefined || addressOf(known.email) !== email)
     return {
       status: 403,
       message: `This invite is for ${email}. Sign in with the account of that address, then open the link again.`,

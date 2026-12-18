@@ -5,6 +5,8 @@ import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
 import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
+import openD1 from "../../../../db/src/connectors/d1.ts"
+import { fakeD1 } from "../../../../db/src/connectors/d1-fake.ts"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
 import type { Connector } from "../../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
@@ -921,8 +923,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
 
       test("a member whose role is taken while the body is on its way may no longer write", async () => {
-        const demote = () =>
-          db.run`update cms_memberships set role = 'author' where tenant_id = 'a' and user_id = 'bob'`
+        const demote = async () =>
+          void (await db.run`update cms_memberships set role = 'author' where tenant_id = 'a' and user_id = 'bob'`)
         try {
           const menu = { name: "late", items: [] }
           expect(await refusal(await open("bob", "menus", "POST", menu, demote))).toEqual([403, FORBIDDEN])
@@ -1195,6 +1197,8 @@ when { principal.role == "author" };`,
         second: { email: NEW, emailVerified: true },
         shouting: { email: "NEW@Example.COM", emailVerified: true },
         late: { email: "late@example.com", emailVerified: true },
+        kelvin: { email: "mi\u212Ae@example.com", emailVerified: true },
+        mike: { email: "MIKE@example.com", emailVerified: true },
         hasty: { email: NEW, emailVerified: false },
         silent: { email: NEW },
         nameless: { emailVerified: true },
@@ -1253,7 +1257,7 @@ when { principal.role == "author" };`,
       }
       beforeEach(async () => {
         sent.length = 0
-        await db.run`delete from cms_memberships where user_id in ('new', 'second', 'shouting', 'late', 'hasty', 'silent', 'nameless')`
+        await db.run`delete from cms_memberships where user_id in ('new', 'second', 'shouting', 'late', 'hasty', 'silent', 'nameless', 'kelvin', 'mike')`
       })
 
       test("an admin's invite mails a link of the site, stores only the SHA-256 of its token and is listed by it", async () => {
@@ -1374,6 +1378,97 @@ when { principal.role == "author" };`,
         expect(await listed()).toEqual(["bob@example.com author"])
         expect(await answered(await accept(tokenOf(sent[1]!), "bob"))).toEqual([200, { role: "editor" }])
         expect(await roleOf("bob")).toBe("editor")
+      })
+
+      test.each([
+        ["the first mail ends last", 0],
+        ["the second mail ends last", 1],
+      ])(
+        "two invites to one address at once: one is open and its caller alone gets the 201, %s",
+        async (_name, slow) => {
+          const both = Promise.withResolvers<void>()
+          const other = Promise.withResolvers<void>()
+          let mailed = 0
+          const racing: AdminDeps = {
+            ...mailing,
+            mail: async (message) => {
+              const turn = mailed++
+              sent.push(message)
+              if (mailed === 2) both.resolve()
+              await both.promise
+              if (turn === slow) await other.promise
+            },
+          }
+          const answers = await Promise.all(
+            ["author", "author"].map(async (role) => {
+              const answer = await answered(await invite({ email: NEW, role }, racing))
+              other.resolve()
+              return answer
+            }),
+          )
+          const won = answers.filter(([status]) => status === 201)
+          expect(won).toHaveLength(1)
+          expect(answers.filter(([status]) => status !== 201)).toEqual([
+            [409, { message: `Another invite to ${NEW} was sent at the same moment; only the newest one is kept` }],
+          ])
+          expect(await (await ask("invites")).json()).toEqual({ items: [won[0]![1]] })
+          expect(await audited()).toEqual(["ada invite"])
+          const opened = await Promise.all(sent.map(async (mail) => (await visit(linkOf(mail), "new")).status))
+          expect(opened.sort()).toEqual([200, 400])
+          const link = sent.find(
+            (mail) => new Bun.CryptoHasher("sha256").update(tokenOf(mail)).digest("hex") === won[0]![1].id,
+          )!
+          expect((await accept(tokenOf(link), "new")).status).toBe(200)
+        },
+      )
+
+      test("an invite used while it is mailed, or replaced by one that is used since, is no 201", async () => {
+        const gone = [409, { message: `The invite to ${NEW} was used, cancelled or replaced while it was mailed` }]
+        const during = (run: (mail: Sent) => Promise<void>): AdminDeps => ({
+          ...mailing,
+          mail: async (message) => {
+            sent.push(message)
+            await run(message)
+          },
+        })
+        const join = async (mail: Sent, user: string) => expect((await accept(tokenOf(mail), user)).status).toBe(200)
+        expect(
+          await answered(
+            await invite(
+              { email: NEW, role: "author" },
+              during((mail) => join(mail, "new")),
+            ),
+          ),
+        ).toEqual(gone)
+        const replaced = during(async () => {
+          expect((await invite({ email: NEW, role: "author" })).status).toBe(201)
+          await join(sent.at(-1)!, "second")
+        })
+        expect(await answered(await invite({ email: NEW, role: "author" }, replaced))).toEqual(gone)
+        expect(await listed()).toEqual([])
+      })
+
+      test("an invite replaces the one to the same address outside ASCII too, whose other letters keep their case", async () => {
+        const answer = await answered(await invite({ email: "\u00C9mile@Example.com", role: "admin" }))
+        expect(answer).toMatchObject([201, { email: "\u00C9mile@example.com" }])
+        await invite({ email: "\u00C9MILE@example.COM", role: "author" })
+        expect(await listed()).toEqual(["\u00C9mile@example.com author"])
+        await invite({ email: "\u00E9mile@example.com", role: "editor" })
+        expect((await listed()).sort()).toEqual(["\u00C9mile@example.com author", "\u00E9mile@example.com editor"])
+        expect(await db.sql`select email from cms_invites where role = 'author'`).toEqual([
+          { email: "\u00C9mile@example.com" },
+        ])
+      })
+
+      test("a verified address that only Unicode folds to the invited one is another address", async () => {
+        await invite({ email: "Mike@example.com", role: "author" })
+        await refused(
+          tokenOf(sent[0]!),
+          "kelvin",
+          403,
+          "This invite is for mike@example.com. Sign in with the account of that address, then open the link again.",
+        )
+        expect(await answered(await accept(tokenOf(sent[0]!), "mike"))).toEqual([200, { role: "author" }])
       })
 
       test("an invite closes while its sender may not invite the role, and opens again when the right is back", async () => {
@@ -1619,6 +1714,55 @@ describe("the admin's policy", () => {
     const response = new Response("")
     withAdminPolicy({ path: "/admin", baseURL: "/site/" }, event("/site/admin/c/posts"), response)
     expect(response.headers.get("content-security-policy")).toBe(ADMIN_POLICY)
+  })
+})
+
+describe("on D1, which takes 100 values in one statement", () => {
+  let most = 0
+  beforeAll(async () => {
+    const binding = fakeD1()
+    const limited = {
+      ...binding,
+      prepare: (text: string) => {
+        const prepared = binding.prepare(text)
+        const bind = prepared.bind.bind(prepared)
+        prepared.bind = (...values) => {
+          most = Math.max(most, values.length)
+          if (values.length > 100) throw new Error("D1_ERROR: too many SQL variables")
+          return bind(...values)
+        }
+        return prepared
+      },
+    }
+    db = createDatabase("d1", "sqlite", () =>
+      openD1({ name: "d1", dialect: "sqlite", binding: "DB" }, async () => ({ DB: limited })),
+    )
+    for (const { sql } of await migrationsOf("sqlite")) await db.exec(sql)
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+  })
+  afterAll(() => db.close())
+
+  test("the dashboard of 250 collections holds the newest of all, in order", async () => {
+    const names = Array.from({ length: 250 }, (_, index) => `c${index}`)
+    for (let index = 0; index < 250; index += 10)
+      await insert(`e${index}`, { collection: names[index]!, updated_at: at((index * 7) % 250) })
+    for (const [index, day] of [
+      [3, 402],
+      [120, 401],
+      [249, 400],
+    ] as const)
+      await insert(`s${index}`, { collection: names[index]!, status: "scheduled", published_at: at(day) })
+    await insert("elsewhere", { collection: "gone", updated_at: at(900) })
+    const many = { ...admin, collections: names.map((name) => ({ name, type: "data" as const, schema: {} })) }
+    const response = await answerAdminApi(request("/admin/api/dashboard", { user: "ada" }), { ...deps, admin: many })
+    const board = (await response.json()) as Record<string, Array<{ id: string }>>
+    expect(response.status).toBe(200)
+    const newest = Array.from({ length: 25 }, (_, index) => index * 10).sort(
+      (a, b) => ((b * 7) % 250) - ((a * 7) % 250),
+    )
+    expect(board.recent!.map(({ id }) => id)).toEqual(newest.slice(0, 10).map((index) => `e${index}`))
+    expect(board.scheduled!.map(({ id }) => id)).toEqual(["s249", "s120", "s3"])
+    expect(most).toBe(100)
   })
 })
 

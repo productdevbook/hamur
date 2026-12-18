@@ -23,11 +23,8 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
     { name: "role", "aria-label": "Role" },
     ["contributor", "author", "editor", "admin"].map((value) => el(doc, "option", { value }, [value])),
   ) as HTMLSelectElement
-  const form = el(doc, "form", { class: "cms-filters" }, [
-    el(doc, "hamur-input", {}, [email]),
-    role,
-    el(doc, "button", { type: "submit" }, ["Invite"]),
-  ])
+  const submit = el(doc, "button", { type: "submit" }, ["Invite"]) as HTMLButtonElement
+  const form = el(doc, "form", { class: "cms-filters" }, [el(doc, "hamur-input", {}, [email]), role, submit])
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const body = el(doc, "tbody")
 
@@ -61,7 +58,10 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
   form.addEventListener("submit", async (event) => {
     event.preventDefault()
     const sent = email.value
-    const answer = await api.send<AdminInvite>("POST", "invites", { email: sent, role: role.value })
+    submit.disabled = true
+    const answer = await api
+      .send<AdminInvite>("POST", "invites", { email: sent, role: role.value })
+      .finally(() => (submit.disabled = false))
     notice.textContent = answer.ok ? `Invited ${sent}` : answer.message
     if (!answer.ok) return
     email.value = ""

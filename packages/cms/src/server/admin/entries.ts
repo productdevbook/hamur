@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, type CursorPage, type SqlFragment } from "hamur/server"
-import { fromBase64Url, toBase64Url } from "hamur/server/internal"
+import { fromBase64Url, sqlFragment, toBase64Url } from "hamur/server/internal"
+import { D1_MAX_VALUES } from "../d1.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
 /** The rows one page of a list holds. */
@@ -201,26 +202,47 @@ export async function listEntries(
   return { items: page.map((row) => rowOf(db.dialect, row)), nextCursor }
 }
 
-/** The dashboard of `tenant` over `collections`, of the entries `readable` holds for: the entries edited last, those scheduled, soonest first, and those waiting for review. */
+/** Newest first by `updated_at`, then `id`, as the statement of the dashboard orders them. */
+const byUpdate = (one: AdminRow, two: AdminRow) =>
+  one.updatedAt === two.updatedAt ? (one.id < two.id ? 1 : -1) : one.updatedAt < two.updatedAt ? 1 : -1
+
+/** Soonest first by `published_at`, then `id`. */
+const byPublish = (one: AdminRow, two: AdminRow) => {
+  const [first, second] = [one.publishedAt ?? "", two.publishedAt ?? ""]
+  return first === second ? (one.id < two.id ? -1 : 1) : first < second ? -1 : 1
+}
+
+/**
+ * The dashboard of `tenant` over `collections`, of the entries `readable` holds for: the entries edited last, those scheduled, soonest
+ * first, and those waiting for review. Each statement names as many collections as D1 has values for.
+ */
 export async function dashboard(
   db: Database,
   tenant: string,
   collections: readonly string[],
-  readable: SqlFragment,
+  readable: (collections: readonly string[]) => SqlFragment,
 ): Promise<Dashboard> {
-  if (!collections.length) return { recent: [], scheduled: [], review: [], searchIndex: [] }
-  const rows = (condition: string, order: string) =>
-    db.sql<StoredRow>`${statement(
+  const page = (names: readonly string[], condition: string, order: string) =>
+    statement(
       (bind, _dialect, splice) =>
-        `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection IN (${collections.map((name) => bind(name)).join(", ")}) AND ${splice(readable)} AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
-    )}`
+        `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND ${splice(readable(names))} AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
+    )
+  const others = page([""], "", "id")[sqlFragment](db.dialect, 1).values.length - 1
+  const size = Math.max(D1_MAX_VALUES - others, 1)
+  const parts = Array.from({ length: Math.ceil(collections.length / size) }, (_, index) =>
+    collections.slice(index * size, (index + 1) * size),
+  )
+  const rows = async (condition: string, order: string, compare: (one: AdminRow, two: AdminRow) => number) => {
+    const found = await Promise.all(parts.map((names) => db.sql<StoredRow>`${page(names, condition, order)}`))
+    const all = found.flat().map((row) => rowOf(db.dialect, row))
+    return parts.length > 1 ? all.sort(compare).slice(0, DASHBOARD_SIZE) : all
+  }
   const [recent, scheduled, review] = await Promise.all([
-    rows("", "updated_at DESC, id DESC"),
-    rows(" AND status = 'scheduled'", "published_at ASC, id ASC"),
-    rows(" AND review = 'requested'", "updated_at DESC, id DESC"),
+    rows("", "updated_at DESC, id DESC", byUpdate),
+    rows(" AND status = 'scheduled'", "published_at ASC, id ASC", byPublish),
+    rows(" AND review = 'requested'", "updated_at DESC, id DESC", byUpdate),
   ])
-  const rowsOf = (list: StoredRow[]) => list.map((row) => rowOf(db.dialect, row))
-  return { recent: rowsOf(recent), scheduled: rowsOf(scheduled), review: rowsOf(review), searchIndex: [] }
+  return { recent, scheduled, review, searchIndex: [] }
 }
 
 /** The latest row of an entry of `tenant`, drafts and the trash included, or `undefined`. */

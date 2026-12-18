@@ -1,13 +1,12 @@
 import { setDbStore, type DbStore } from "@hamur/content/db"
 import { runtimeName, type HamurContext } from "hamur/kit"
+import { D1_MAX_VALUES } from "../server/d1.ts"
 import { createEntryStore } from "../server/entries.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 import { connectionOf, dbCli } from "./db.ts"
 import type { EntriesPlugin } from "./door.ts"
 
 type Databases = { use(name: string): import("@hamur/db").Database; close(): Promise<void> }
-
-const D1_MAX_VALUES = 100
 
 /**
  * On a server preset and under `hamur dev` the rows are read at run time, through the door's plugin. A static build reads the

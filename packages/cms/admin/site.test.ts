@@ -2,7 +2,9 @@ import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
 import type { AdminState } from "../src/server/admin/shell.ts"
 import { mountAdmin, pageOf } from "./app.ts"
+import { createApi } from "./api.ts"
 import { mountInvite } from "./invite.ts"
+import { usersPage } from "./users.ts"
 
 type Call = { method: string; url: string; body?: unknown }
 
@@ -149,6 +151,23 @@ test("the users page mails an invite with its role and lists those that wait; a 
   expect(calls).toContainEqual({ method: "DELETE", url: "/admin/api/invites/ab12", body: {} })
   expect(doc.querySelector("[role=status]")!.textContent).toBe("Cancelled the invite of new@example.com")
   expect(doc.querySelectorAll("tbody tr")).toHaveLength(0)
+})
+
+test("the users page sends one invite at a time", async () => {
+  const held = Promise.withResolvers<Response>()
+  const { window } = new JSDOM("<!doctype html><body></body>")
+  const doc = window.document as unknown as Document
+  const api = createApi("/admin", (_url, init) =>
+    init?.method === "POST" ? held.promise : Promise.resolve(Response.json({ items: [] })),
+  )
+  const { element, loaded } = usersPage({ doc, api, base: "/admin", open: () => {} })
+  await loaded
+  const button = element.querySelector<HTMLButtonElement>("button[type=submit]")!
+  element.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+  expect(button.disabled).toBe(true)
+  held.resolve(Response.json({ message: "The invite could not be mailed; try again" }, { status: 502 }))
+  await settle()
+  expect(button.disabled).toBe(false)
 })
 
 test("the users page shows why no one can be invited in place of the form", async () => {
