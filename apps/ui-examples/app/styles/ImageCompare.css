@@ -86,3 +86,31 @@
   outline: 2px solid var(--demo-ring);
   outline-offset: 2px;
 }
+.image-compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.image-compare[data-orientation='vertical'] .image-compare-after .image-compare-label {
+  top: auto;
+  bottom: 10px;
+  inset-inline-start: 10px;
+  inset-inline-end: auto;
+}
+.image-compare-handle[data-orientation='vertical']::before,
+.image-compare-handle[data-orientation='vertical']::after {
+  right: auto;
+  left: 50%;
+  border: 0;
+  border-inline: 5px solid transparent;
+  translate: -50% 0;
+}
+.image-compare-handle[data-orientation='vertical']::before {
+  top: 8px;
+  border-bottom: 6px solid oklch(30% 0 0deg);
+}
+.image-compare-handle[data-orientation='vertical']::after {
+  top: auto;
+  bottom: 8px;
+  border-top: 6px solid oklch(30% 0 0deg);
+}
