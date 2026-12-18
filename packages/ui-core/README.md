@@ -1007,6 +1007,22 @@ formats, with the slots up to the longest possible length), the E.164 value with
 `Intl`, and the static helpers `formatPhoneInput`, `parsePhoneInput` and `getPhoneInputCountries`.
 `test/phone-input.test.ts` covers them on thirteen regions of the generated data.
 
+## Bottom Navigation
+
+`bottom-navigation.ts` holds the decisions of Bottom Navigation, a component upstream does not have:
+`BOTTOM_NAVIGATION_DEFAULTS`, the collapse on scroll (`reduceBottomNavigationScroll`: the bar
+collapses once the content moved away from the start, the top for `'down'` and the end for `'up'`,
+by more than its height since the last change of direction and further than its height from the
+start; it expands on a move back past `BOTTOM_NAVIGATION_EXPAND_THRESHOLD`, at the start and at the
+other end; `expandBottomNavigationScroll` after a focus, a press or a new active Link), the
+on-screen keyboard (`isBottomNavigationKeyboardOpen`: an editable element has focus and the
+VirtualKeyboard API reports a rect, the visual viewport is shorter than the layout viewport, or the
+layout viewport is shorter than the largest at its width, by more than 60px; `null` while
+pinch-zoomed), the arrow keys (`getBottomNavigationKeyTarget`: Right and Left swapped right to left,
+Home and End, no wrap) and the development warnings (two active Links, more than five Items, an
+`<a>` without `href`, a Link with no name, a second Root). `test/bottom-navigation.test.ts`
+covers them.
+
 ## Calendar Heatmap
 
 `calendar-heatmap.ts` holds the decisions of Calendar Heatmap, a component upstream does not have:
