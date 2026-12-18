@@ -5,9 +5,15 @@ export default function ProsePre(props: {
   filename?: string
   highlights?: number[]
   children?: JSX.Element
+  "data-hamur-edit"?: string
 }) {
   return (
-    <pre data-language={props.language} data-filename={props.filename} data-highlights={props.highlights?.join(",")}>
+    <pre
+      data-language={props.language}
+      data-filename={props.filename}
+      data-highlights={props.highlights?.join(",")}
+      data-hamur-edit={props["data-hamur-edit"]}
+    >
       {props.children}
     </pre>
   )

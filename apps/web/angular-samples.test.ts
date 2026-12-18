@@ -10,7 +10,7 @@ const { angularProgram } = (await import(join(repo, "packages/adapter-angular/sr
 }
 const adapter = join(repo, "packages/adapter-angular")
 const samples = join(import.meta.dir, "samples")
-const linked = ["adapter-angular", "i18n", "auth", "image", "icon"]
+const linked = ["adapter-angular", "i18n", "auth", "content", "image", "icon"]
 
 const root = await mkdtemp(join(tmpdir(), "hamur-docs-angular-"))
 afterAll(() => rm(root, { recursive: true, force: true }))

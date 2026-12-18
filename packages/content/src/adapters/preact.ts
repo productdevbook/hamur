@@ -112,10 +112,11 @@ export function ContentRenderer({
 }: ContentRendererProps): VNode | null {
   const draft = previewDraft(useApp())
   const prepared = prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, edit: draft })
+  const attributes: Record<string, string> | null = prepared?.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : null
   return prepared
     ? createElement(
         tag,
-        prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : null,
+        attributes,
         createElement(MarkdownRenderer, { value: prepared.root, components: prepared.components }),
       )
     : null

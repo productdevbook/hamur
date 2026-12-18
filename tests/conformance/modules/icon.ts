@@ -4,6 +4,8 @@ import { pagePath, type ConformanceCheck, type ConformanceLibrary, type ModuleLi
 
 export const module = "@hamur/icon"
 
+type Library = Exclude<ModuleLibrary, "qwik">
+
 /** The `test` collection every fixture registers through `icon:collections`. */
 export const TEST_COLLECTION: IconifyJSON = {
   prefix: "test",
@@ -63,7 +65,7 @@ function angularPage(calls: Call[]): string {
   return `import { Component } from "@angular/core";\nimport { Icon } from "@hamur/icon/angular";\n\n@Component({\n  imports: [Icon],\n  template: \`<main><h1>Icon module</h1>${icons}</main>\`,\n})\nexport default class Page {\n${fields.join("\n")}\n${widen}}\n`
 }
 
-function page(library: ModuleLibrary, calls: Call[]): string {
+function page(library: Library, calls: Call[]): string {
   if (library === "angular") return angularPage(calls)
   const widen = calls.some((call) => call.customize) ? `${WIDEN}\n` : ""
   if (library === "html")
@@ -77,7 +79,7 @@ function page(library: ModuleLibrary, calls: Call[]): string {
 }
 
 /** A page with no icon and a `Link` to `to`, so the next page is reached by a client navigation. */
-function linkPage(library: ModuleLibrary, to: string, label: string, heading = "Icon nav"): string {
+function linkPage(library: Library, to: string, label: string, heading = "Icon nav"): string {
   if (library === "angular")
     return `import { Component } from "@angular/core";\nimport { Link } from "@hamur/adapter-angular";\n\n@Component({\n  imports: [Link],\n  template: \`<main><h1>${heading}</h1><a hamurLink="${to}">${label}</a></main>\`,\n})\nexport default class Page {}\n`
   const adapter = `@hamur/adapter-${library}`
@@ -90,7 +92,7 @@ function linkPage(library: ModuleLibrary, to: string, label: string, heading = "
   return `import { Link } from "${adapter}";\nexport default function Page() {\n  return ${markup};\n}\n`
 }
 
-export const files = (library: ModuleLibrary): Record<string, string | Uint8Array> => ({
+export const files = (library: Library): Record<string, string | Uint8Array> => ({
   [pagePath(library, "icon-nav")]: linkPage(library, "/icon-scanned", "Scanned icon"),
   [pagePath(library, "icon-scanned")]: page(library, [{ name: "test:dot", mode: "svg" }]),
   [pagePath(library, "icon-fetch-nav")]: linkPage(library, "/icon-fetch", "Fetched icons", "Icon fetch nav"),
