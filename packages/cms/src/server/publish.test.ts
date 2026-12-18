@@ -174,7 +174,7 @@ function suite(
         version: number | string
       }>`select data, body, hidden, status, version from cms_entries where tenant_id = ${tenant} and collection = 'docs' and id = ${id}`
       if (!found) return undefined
-      const json = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
+      const json = (value: unknown) => (dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value)
       return {
         data: json(found.data) as Record<string, unknown>,
         body: json(found.body),
@@ -236,6 +236,27 @@ function suite(
         order: 1,
         [FILE_HASH]: await fileHash(intro),
       })
+    })
+
+    test("a file entry of a mixed collection whose body is a string saves again and reads back as that string", async () => {
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: "Plain text" })).toEqual({
+        version: 1,
+        state: { state: "file, edited" },
+      })
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here" } })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect(await docRow("intro")).toMatchObject({ data: { title: "Start here" }, body: "Plain text" })
+      expect(await docs(true)).toEqual([
+        expect.objectContaining({ id: "intro", title: "Start here", body: "Plain text" }),
+        expect.objectContaining({ id: "setup", title: "Setup" }),
+      ])
+      await createEntry(writer(), "posts", { id: "note", path: "/note", data: { title: "Note" }, body: "Plain text" })
+      await publishEntry(writer(), "posts", "note", { version: 1 })
+      expect(await queryStore(store, "posts", {})).toEqual([
+        expect.objectContaining({ id: "note", body: "Plain text" }),
+      ])
     })
 
     test("a delete of a file entry in a mixed collection writes its hidden row, gone at once; the file stays", async () => {

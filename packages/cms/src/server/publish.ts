@@ -413,13 +413,13 @@ const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value
 /** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
 const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
 
-function mixedRowOf(id: string, stored: StoredRow): MixedRow {
+function mixedRowOf(dialect: Dialect, id: string, stored: StoredRow): MixedRow {
   return {
     id,
     ...(typeof stored.path === "string" ? { path: stored.path } : {}),
     ...(stored.locale ? { locale: stored.locale } : {}),
-    data: parsed(stored.data) as Record<string, unknown>,
-    ...(stored.body === null || stored.body === undefined ? {} : { body: parsed(stored.body) }),
+    data: readJson(dialect, stored.data) as Record<string, unknown>,
+    ...(stored.body === null || stored.body === undefined ? {} : { body: readJson(dialect, stored.body) }),
     hidden: Number(stored.hidden) === 1,
   }
 }
@@ -440,7 +440,7 @@ async function editFileEntry(
   const { db, tenant } = writer
   const stored =
     await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-  const current = stored ? mixedRowOf(id, stored) : undefined
+  const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
   const edited = {
     ...(current ? mergeRows([file], [current])[0] : file),

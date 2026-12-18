@@ -108,13 +108,15 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
   })
 }
 
-const json = (value: unknown): unknown => (typeof value === "string" ? JSON.parse(value) : value)
+/** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
+const json = (dialect: Database["dialect"], value: unknown): unknown =>
+  dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
-function entryOf(row: Record<string, unknown>): ContentEntry {
-  const entry = { ...(json(row.data) as Record<string, unknown>), id: row.id } as Record<string, unknown>
+function entryOf(dialect: Database["dialect"], row: Record<string, unknown>): ContentEntry {
+  const entry = { ...(json(dialect, row.data) as Record<string, unknown>), id: row.id } as Record<string, unknown>
   for (const field of ["path", "locale"] as const)
     if (row[field] !== null && row[field] !== undefined) entry[field] = row[field]
-  if (row.body !== null && row.body !== undefined) entry.body = json(row.body)
+  if (row.body !== null && row.body !== undefined) entry.body = json(dialect, row.body)
   return entry as unknown as ContentEntry
 }
 
@@ -127,8 +129,8 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
     id: String(row.id),
     ...(typeof row.path === "string" ? { path: row.path } : {}),
     ...(typeof row.locale === "string" && row.locale !== "" ? { locale: row.locale } : {}),
-    data: json(row.data) as Record<string, unknown>,
-    ...(row.body === null || row.body === undefined ? {} : { body: json(row.body) }),
+    data: json(db.dialect, row.data) as Record<string, unknown>,
+    ...(row.body === null || row.body === undefined ? {} : { body: json(db.dialect, row.body) }),
     hidden: Number(row.hidden) === 1,
   }))
 }
@@ -225,7 +227,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       if (tagged) await cacheTag(event, collectionTag(tenant, name))
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
-      const entries = rows.map(entryOf)
+      const entries = rows.map((row) => entryOf(db.dialect, row))
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
       return entries
