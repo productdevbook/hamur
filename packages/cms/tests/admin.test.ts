@@ -1,0 +1,292 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { Database } from "bun:sqlite"
+import { mkdir, readFile, readdir, symlink } from "node:fs/promises"
+import { join } from "node:path"
+import { build } from "../../hamur/src/build/build.ts"
+import { createContext } from "../../hamur/src/build/context.ts"
+import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
+import { runDbCommand } from "../../db/src/cli.ts"
+
+const PACKAGES = join(import.meta.dir, "../..")
+const TIMEOUT = 180_000
+const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
+const APP_POLICY = "default-src 'self'"
+const BOTH = `${APP_POLICY}, frame-ancestors 'none'`
+
+const CONTENT_CONFIG = `import { defineCollection, defineContentConfig } from "@hamur/content"
+const title = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
+const schema = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate: (value) =>
+      typeof value?.title === "string" ? { value } : { issues: [{ message: "Expected a string", path: [{ key: "title" }] }] },
+    jsonSchema: { input: () => title, output: () => title },
+  },
+}
+export default defineContentConfig({ collections: { posts: defineCollection({ type: "page", store: "db", schema }) } })
+`
+
+const LOGIN = `import { setUserSession } from "@hamur/auth/server";
+import { defineHandler } from "hamur/server";
+export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {
+  const { user } = await event.request.json();
+  await setUserSession(event, { user: { id: user } });
+  return { user };
+} });
+`
+
+const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
+
+let app: FakeApp
+let server: ServedOutput
+let database: string
+const cookies = new Map<string, string>()
+
+/** A request to the served app as `host`, signed in as `user` there, with `json` sent from the tenant's own pages. */
+function call(
+  host: string,
+  path: string,
+  init: { method?: string; user?: string; json?: unknown; headers?: Record<string, string> } = {},
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    host,
+    ...(init.user ? { cookie: cookies.get(`${init.user}@${host}`)! } : {}),
+  }
+  if (init.json !== undefined) Object.assign(headers, { "content-type": "application/json", origin: `https://${host}` })
+  return fetch(`${server.origin}${path}`, {
+    method: init.method ?? "GET",
+    redirect: "manual",
+    headers: { ...headers, ...init.headers },
+    ...(init.json === undefined ? {} : { body: JSON.stringify(init.json) }),
+  })
+}
+
+async function signIn(user: string, host: string): Promise<void> {
+  const response = await fetch(`${server.origin}/test/login`, {
+    method: "POST",
+    headers: { host, "content-type": "application/json" },
+    body: JSON.stringify({ user }),
+  })
+  expect(response.status).toBe(200)
+  cookies.set(
+    `${user}@${host}`,
+    response.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; "),
+  )
+}
+
+const answer = async (response: Response) => [response.status, await response.json()]
+
+beforeAll(async () => {
+  const imports = ["content", "db", "auth", "blob", "cms"]
+    .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
+    .join("\n")
+  app = await createApp({
+    "app/pages/index.ts": 'export default () => "home";',
+    "app/pages/[...slug].ts": 'export default () => "app page";',
+    "content.config.ts": CONTENT_CONFIG,
+    "server/index.ts": 'export { login } from "./login.ts";\n',
+    "server/login.ts": LOGIN,
+  })
+  database = join(app.root, ".data/site.sqlite")
+  await app.write(
+    "hamur.config.ts",
+    `${imports}
+import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
+export default defineConfig(() => ({
+  framework: "html",
+  preset: "bun",
+  app: { origin: "https://base.test" },
+  site: ${TENANTS},
+  routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms()],
+}))`,
+  )
+  await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
+  for (const name of ["adapter-html", "auth", "content"])
+    await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
+  await mkdir(join(app.root, ".data"), { recursive: true })
+  const migrating = await createContext({ rootDir: app.root })
+  expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
+  await migrating.hooks.callHook("close")
+  const sqlite = new Database(database)
+  const now = new Date().toISOString()
+  const member = sqlite.prepare(
+    "insert into cms_memberships (tenant_id, user_id, role, created_at) values (?, ?, ?, ?)",
+  )
+  for (const [tenant, user, role] of [
+    ["a", "ada", "admin"],
+    ["a", "bob", "editor"],
+    ["b", "grace", "admin"],
+  ])
+    member.run(tenant, user, role, now)
+  sqlite
+    .prepare(
+      "insert into cms_entries (tenant_id, id, collection, locale, path, status, data, version, created_at, updated_at) values ('b', 'theirs', 'posts', '', '/theirs', 'draft', ?, 1, ?, ?)",
+    )
+    .run(JSON.stringify({ title: "Theirs" }), now, now)
+  sqlite.close()
+  await build(await createContext({ rootDir: app.root }))
+  server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
+  for (const [user, host] of [
+    ["ada", "a.test"],
+    ["bob", "a.test"],
+    ["grace", "a.test"],
+    ["grace", "b.test"],
+  ])
+    await signIn(user!, host!)
+}, TIMEOUT)
+
+afterAll(async () => {
+  await server?.stop()
+  await app?.cleanup()
+})
+
+describe("the admin as served", () => {
+  test("below admin.path the admin answers before the app's catch-all page, with the app's policy and its own", async () => {
+    for (const path of ["/admin", "/admin/c/posts", "/admin/c/posts/new"]) {
+      const page = await call("a.test", path, { user: "ada" })
+      expect([path, page.status, page.headers.get("content-type")]).toEqual([path, 200, "text/html; charset=utf-8"])
+      expect(await page.text()).toContain('<script type="application/json" id="hamur-cms-admin">')
+      expect(page.headers.get("content-security-policy")).toBe(BOTH)
+    }
+    const api = await call("a.test", "/admin/api/dashboard", { user: "ada" })
+    expect(await answer(api)).toEqual([200, { recent: [], scheduled: [], review: [], searchIndex: [] }])
+    expect(api.headers.get("content-security-policy")).toBe(BOTH)
+    const outside = await call("a.test", "/about", { user: "ada" })
+    expect(await outside.text()).toContain("app page")
+    expect(outside.headers.get("content-security-policy")).toBe(APP_POLICY)
+  })
+
+  test("content.config.ts reaches the server bundle, which validates a save, with the definers of @hamur/content and not its build", async () => {
+    const dir = join(app.root, ".output/server")
+    const files = (await readdir(dir, { recursive: true })).filter((file) => file.endsWith(".mjs"))
+    const texts = await Promise.all(files.map((file) => readFile(join(dir, file), "utf8")))
+    expect(files.filter((_, index) => texts[index]!.includes("gzip-worker"))).toEqual([])
+  })
+
+  test("without a session a page sends to the app's sign-in page through admin.path/sign-in, and the API is 401", async () => {
+    const page = await call("a.test", "/admin/c/posts")
+    expect([page.status, page.headers.get("location")]).toEqual([302, "/admin/sign-in?redirect=%2Fadmin%2Fc%2Fposts"])
+    expect(page.headers.get("content-security-policy")).toBe(BOTH)
+    const signIn = await call("a.test", "/admin/sign-in?redirect=%2Fadmin%2Fc%2Fposts")
+    expect(signIn.headers.get("location")).toBe("/enter?redirect=%2Fadmin%2Fc%2Fposts")
+    expect((await call("a.test", "/admin/api/dashboard")).status).toBe(401)
+  })
+
+  test("writes through the router: the schema's 422, the admin's publish and an editor's draft", async () => {
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts", {
+          method: "POST",
+          user: "ada",
+          json: { id: "bad", data: { title: 1 } },
+        }),
+      ),
+    ).toEqual([
+      422,
+      { message: "posts/bad: title: Expected a string", issues: [{ message: "Expected a string", path: ["title"] }] },
+    ])
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts", {
+          method: "POST",
+          user: "bob",
+          json: { id: "hi", data: { title: "Hi" } },
+        }),
+      ),
+    ).toEqual([201, { id: "hi", version: 1 }])
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts/hi/publish", { method: "POST", user: "bob", json: { version: 1 } }),
+      ),
+    ).toEqual([403, { message: "Only an admin of this site can publish, unpublish, schedule or trash an entry" }])
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts/hi/publish", { method: "POST", user: "ada", json: { version: 1 } }),
+      ),
+    ).toEqual([200, { version: 2, status: "published" }])
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts/hi", {
+          method: "PATCH",
+          user: "bob",
+          json: { version: 2, data: { title: "Ho" } },
+        }),
+      ),
+    ).toEqual([403, { message: "posts/hi is published; only an admin of this site can save it" }])
+  })
+
+  test("a write from another origin, the site's own host on another scheme among them, is 403; one that is not JSON is 415", async () => {
+    for (const origin of ["http://a.test", "https://b.test", "https://a.test:8443", "null"]) {
+      const response = await call("a.test", "/admin/api/c/posts", {
+        method: "POST",
+        user: "ada",
+        json: { data: { title: "X" } },
+        headers: { origin },
+      })
+      expect([origin, ...(await answer(response))]).toEqual([origin, 403, { message: "Cross-origin request blocked" }])
+    }
+    const form = await call("a.test", "/admin/api/c/posts", {
+      method: "POST",
+      user: "ada",
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: "https://a.test" },
+    })
+    expect(form.status).toBe(415)
+  })
+
+  test("across tenants: an admin of one site is no member of another, and an entry of another site is not found", async () => {
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts/hi", {
+          method: "PATCH",
+          user: "grace",
+          json: { version: 1, data: { title: "Mine" } },
+        }),
+      ),
+    ).toEqual([403, { message: "You are not a member of this site." }])
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts/theirs", {
+          method: "PATCH",
+          user: "ada",
+          json: { version: 1, data: { title: "Mine" } },
+        }),
+      ),
+    ).toEqual([404, { message: "posts/theirs does not exist" }])
+    expect(
+      await answer(
+        await call("a.test", "/admin/api/c/posts/theirs/publish", {
+          method: "POST",
+          user: "ada",
+          json: { version: 1 },
+        }),
+      ),
+    ).toEqual([404, { message: "posts/theirs does not exist" }])
+    expect(
+      await answer(
+        await call("b.test", "/admin/api/c/posts/theirs", {
+          method: "PATCH",
+          user: "grace",
+          json: { version: 1, data: { title: "Mine" } },
+          headers: { origin: "https://a.test" },
+        }),
+      ),
+    ).toEqual([403, { message: "Cross-origin request blocked" }])
+    const sqlite = new Database(database, { readonly: true })
+    try {
+      expect(
+        sqlite.query("select tenant_id, version, status, data from cms_entries where id = 'theirs'").all(),
+      ).toEqual([{ tenant_id: "b", version: 1, status: "draft", data: JSON.stringify({ title: "Theirs" }) }])
+    } finally {
+      sqlite.close()
+    }
+    expect(await answer(await call("b.test", "/admin/api/c/posts/theirs", { user: "grace" }))).toMatchObject([
+      200,
+      { version: 1 },
+    ])
+  })
+})

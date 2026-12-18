@@ -1,0 +1,115 @@
+import { existsSync, readFileSync } from "node:fs"
+import { join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { addPublicAssets, addTemplate, diagnostic, runtimeName, useLogger, type HamurContext } from "hamur/kit"
+import type { StandardJSONSchemaV1 } from "hamur/server"
+import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
+import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
+import type { ResolvedCmsOptions } from "../types.ts"
+
+/** The prebuilt admin `scripts/build-admin.ts` writes, which the release ships. */
+export const ADMIN_DIST = fileURLToPath(new URL("../../admin-dist", import.meta.url))
+/** Where the admin's chunks are served, below `app.baseURL`. */
+export const ADMIN_ASSETS = "/_hamur/cms/admin/"
+
+/** `admin-dist/manifest.json`: the entry and its styles, file names in `admin-dist/`. */
+export interface AdminManifest {
+  script: string
+  styles: string[]
+}
+
+export function readAdminManifest(dir: string = ADMIN_DIST): AdminManifest | undefined {
+  const path = join(dir, "manifest.json")
+  if (!existsSync(path)) return undefined
+  return JSON.parse(readFileSync(path, "utf8")) as AdminManifest
+}
+
+type Collection = { type?: unknown; store?: unknown; schema?: unknown }
+
+/** The JSON Schema the editor validates against, as content's typegen writes it: the schema's input, or `{}` without one. */
+function inputSchema(schema: unknown): Record<string, unknown> {
+  const converter = (schema as Partial<StandardJSONSchemaV1> | undefined)?.["~standard"]?.jsonSchema
+  if (typeof converter?.input !== "function") return {}
+  try {
+    const value = converter.input({ target: "draft-2020-12" })
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? value : {}
+  } catch {
+    return {}
+  }
+}
+
+/** The collections of the app's `content.config.ts` with `store: "db"`, each with its form's JSON Schema. */
+export async function adminCollections(rootDir: string): Promise<AdminCollection[]> {
+  const path = join(rootDir, "content.config.ts")
+  if (!existsSync(path)) return []
+  const config = (await import(pathToFileURL(path).href)) as { default?: { collections?: Record<string, Collection> } }
+  return Object.entries(config.default?.collections ?? {})
+    .filter(([, collection]) => collection.store === "db")
+    .map(([name, collection]) => ({
+      name,
+      type: collection.type === "data" ? "data" : "page",
+      schema: inputSchema(collection.schema),
+    }))
+}
+
+/** The URLs of the prebuilt files below `app.baseURL`; without `admin-dist/`, no script. */
+export function adminAssets(baseURL: string, manifest: AdminManifest | undefined): AdminConfig["assets"] {
+  if (!manifest) return { styles: [] }
+  const url = (file: string) => `${baseURL.replace(/\/+$/, "")}${ADMIN_ASSETS}${file}`
+  return { script: url(manifest.script), styles: manifest.styles.map(url) }
+}
+
+/**
+ * `#hamur/cms/admin`: `config`, the connection, `auth.redirect.login` and the Standard Schema of each collection that has one,
+ * read from `content.config.ts` itself.
+ */
+export function adminModule(config: AdminConfig, connection: string, contentConfig: string): string {
+  const names = JSON.stringify(config.collections.map(({ name }) => name))
+  return [
+    ...(config.collections.length ? [`import contentConfig from ${JSON.stringify(contentConfig)};`] : []),
+    `import { redirect } from "#hamur/auth/guards";`,
+    "",
+    `export const admin = ${JSON.stringify(config)};`,
+    `export const connection = ${JSON.stringify(connection)};`,
+    "export const login = redirect.login;",
+    config.collections.length
+      ? `export const schemas = Object.fromEntries(${names}.map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));`
+      : "export const schemas = {};",
+    "",
+  ].join("\n")
+}
+
+/**
+ * The admin at `cms.admin.path`: its chunks from `admin-dist/` and what its answers read; the door's plugin keeps its answers out
+ * of every frame. A static build serves no admin: its admin is a deployment of its own on a server preset. Returns the path the
+ * door's handlers answer, or `undefined`.
+ */
+export function setupAdmin(
+  { admin, connection }: ResolvedCmsOptions,
+  hamur: HamurContext,
+  manifest: AdminManifest | undefined = readAdminManifest(),
+): string | undefined {
+  if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
+  const { baseURL } = hamur.options.app
+  if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
+  else {
+    const warn = () => useLogger("cms").warn(diagnostic(HAMUR_W7120, {}))
+    hamur.hooks.hook("build:before", warn)
+    hamur.hooks.hook("dev:ready", warn)
+  }
+  const { rootDir } = hamur.options
+  addTemplate({
+    filename: "cms/admin",
+    server: true,
+    getContents: async (_hamur, module) => {
+      const config: AdminConfig = {
+        path: admin.path,
+        baseURL,
+        assets: adminAssets(baseURL, manifest),
+        collections: await adminCollections(rootDir),
+      }
+      return adminModule(config, connection, module.importPath(join(rootDir, "content.config.ts")))
+    },
+  })
+  return admin.path
+}

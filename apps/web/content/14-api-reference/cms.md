@@ -186,12 +186,73 @@ The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after t
 
 ### Outputs at run time
 
-On a server preset the build writes no file of a collection with `store: "db"`, so the module answers its pages' outputs at run time, each read for the request's site:
+On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, after its redirects, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
 
-- **`<path>.md`.** A `GET` or `HEAD` of `<path>.md` (`/index.md` for `/`, below `app.baseURL`) of a published entry of a page collection with `store: "db"`, mixed ones too, answers `text/markdown; charset=utf-8` with the entry's body written by `stringifyMarkdown` and the fields an editor writes as its frontmatter (not `id`, `path`, `locale`, `body` or a field `@hamur/content` makes). Any other path passes on to the app, as does a page under a `basicAuth` or `ipRestriction` rule, which `content.raw` writes no file for either. `content.raw` stays off: on a server preset it fails the build with such a collection.
-- **The sitemap.** With `seo()` in `use` the module adds a sitemap source (`addSitemapSource` of `@hamur/seo`) that lists the path of every published entry of those collections.
+- **`<path>.md`**, with `content.raw` on: `/index.md` is `/`, and a published entry with that path in a page collection with `store: "db"` answers `text/markdown; charset=utf-8` with `stringifyMarkdown(entry.body)`, for a file entry of a mixed collection too. A path no such entry has passes on to the app.
+- **`/llms.txt` and `/llms-full.txt`**, when a section of `content.llms` reads a collection with `store: "db"`; the build then writes neither file. The sections keep their order: one over a collection without `store` lists the pages the build read, one over a db collection runs its query, `where` included, for the site. The links use the site's own origin. The heading and quote are `content.llms.title` and `description` on the base site, and a tenant's `site.name` and `site.description` where it has them. `content-type: text/plain; charset=utf-8`.
+- **The sitemap**, with `seo()` in `use`: a paged sitemap source (`addSitemapSource` of `@hamur/seo`) of every published page of those collections, `loc` its path and `lastmod` its `published_at`.
+- **Feeds**, listed in the site's `cms_tenants.settings.feeds`: `{ path, collections, format?, title?, description?, limit? }`. Each answers `feed()` of `hamur/server` with the latest `limit` (default 50, at most 500) published entries of its collections together, newest first: `title` the entry's `title` (else its path), `link` its path, `published` its `published_at`, `description` its `description`. Its `title` defaults to the site's name, its `description` to the site's description. A collection the site no longer has is skipped and logged once: `cms: feed /feed.xml of site a lists collection "x", which this site does not have`. A save of the settings answers 422 with the first problem of the list, such as `settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)`, or `settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another` for a path under `admin.path`, `/api/` or `/_hamur/`, or `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` or `/robots.txt`.
 
-Each is a cached function whose first argument is the site's tenant id, tagged `cms:<tenant>:<collection>`, read without the visitor's cookies, so a draft never reaches it. A write's `cms:announce` revalidates the tag, so the next request after it shows the change.
+Each is a cached function (600 seconds, no `swr`) keyed by the site's tenant id first, then its origin. It is read without the visitor's cookies, so a draft never reaches it, and a page an access rule of `routeRules` protects is in none. It is tagged `cms:<tenant>:<collection>` for each collection it read, and a feed `cms:<tenant>:settings` too, so a write's `cms:announce` shows on the next request.
+
+### The admin
+
+The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Every path below it answers one HTML page, the shell, which loads the admin's prebuilt script: it is built on `@hamur/ui-web` and ships inside `@hamur/cms` (`admin-dist/`), its chunks served at `/_hamur/cms/admin/<name>.<hash>.js` with `cache-control: public, max-age=31536000, immutable`. It is never part of the site's own client, and it is the same in an app of any adapter. Its script carries the request's nonce, `event.context.nonce`, when the app sets one. A static build serves no admin; its admin is a deployment of the same app on a server preset.
+
+- Every answer below `<admin.path>` carries `content-security-policy: frame-ancestors 'none'`, so the admin is never framed. It is added after the route rules as a policy of its own: a policy the app sets on `/**` stays whole beside it (`default-src 'self', frame-ancestors 'none'`), and a browser enforces both.
+- A request without a session is a 302 to `<admin.path>/sign-in?redirect=<the path asked for>`, which sends on to the app's sign-in page, `auth.redirect.login` of `@hamur/auth`, with the same `redirect`. A signed-in user (the session's `user.id`) who is not in `cms_memberships` for the request's site gets 403 `You are not a member of this site.`
+- Every answer of the admin is `cache-control: private, no-store`.
+
+| Page                                                          | Path below `admin.path` |
+| ------------------------------------------------------------- | ----------------------- |
+| the dashboard: entries edited last, scheduled, waiting review | `/`                     |
+| the entries of a collection                                   | `/c/<collection>`       |
+| an entry                                                      | `/c/<collection>/<id>`  |
+
+A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
+
+The form of an entry is built from the JSON Schema of its collection, as `content.config.ts` gives it (the schema's input, draft 2020-12):
+
+| Field     | JSON Schema                                                                  | Control                                       |
+| --------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
+| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                      |
+| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                    |
+| rich text | `{ "type": "object", "x-hamur-cms": "markdown" }`                            | the Markdown AST as JSON                      |
+| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                |
+| boolean   | `{ "type": "boolean" }`                                                      | a switch                                      |
+| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                    |
+| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                   |
+| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | the id of a media file                        |
+| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries          |
+| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added |
+| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                    |
+
+A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
+
+#### Writes
+
+The admin's API is below `<admin.path>/api/`, for a member of the request's site:
+
+| Method and path                      | Body                                                       | Answer                                                          |
+| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                    |
+| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                         |
+| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                           |
+| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed }` |
+| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                   |
+| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                           |
+| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                           |
+| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                     |
+
+Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, a tenant's `url` for a tenant; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
+The `data` of a create or a save is validated against the collection's schema in `content.config.ts` before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
+
+```json
+{ "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
+```
+
+Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries and save drafts only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`.
 
 ### Tenants
 

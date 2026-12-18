@@ -12,5 +12,6 @@ scripts/ui/reports/flaky.json
 /packages/ui-emoji-data/src/data/
 /packages/ui-phone-data/.cache/
 /packages/ui-phone-data/src/data/
+/packages/cms/admin-dist/
 
 /scripts/ui/reports/docs/history.json

@@ -4,6 +4,7 @@ import { checkSearchCollections } from "./build/search.ts"
 import { setupMigrations } from "./build/migrations.ts"
 import { setupEntries } from "./build/entries.ts"
 import { setupDoor } from "./build/door.ts"
+import { setupAdmin } from "./build/admin.ts"
 import { setupTagIndex } from "./build/tag-index.ts"
 import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
@@ -24,7 +25,12 @@ export default defineModule<CmsOptions>({
     const entries = setupEntries(options, hamur)
     setupTagIndex(hamur)
     setupTenancy(options, hamur)
-    setupDoor(hamur, entries, options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` })
+    setupDoor(
+      hamur,
+      entries,
+      options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` },
+      setupAdmin(options, hamur),
+    )
     setupPublish(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)
