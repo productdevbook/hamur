@@ -8,6 +8,7 @@ import { setupAdmin } from "./build/admin.ts"
 import { setupTagIndex } from "./build/tag-index.ts"
 import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
+import { setupTenancy } from "./build/tenancy.ts"
 import { resolveOptions } from "./options.ts"
 import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
 
@@ -21,8 +22,14 @@ export default defineModule<CmsOptions>({
     requireModules()
     setupMigrations(options, hamur)
     const entries = setupEntries(options, hamur)
-    setupTagIndex(options, hamur)
-    setupDoor(hamur, entries, setupAdmin(options, hamur))
+    setupTagIndex(hamur)
+    setupTenancy(options, hamur)
+    setupDoor(
+      hamur,
+      entries,
+      options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` },
+      setupAdmin(options, hamur),
+    )
     setupPublish(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))

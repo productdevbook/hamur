@@ -1,0 +1,553 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { createAppHandler } from "../../../hamur/src/runtime/handler.ts"
+import { siteBase, type SiteTenant } from "../../../hamur/src/shared/site.ts"
+import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
+import { setTenantResolver, siteOfTenant } from "../../../hamur/src/server/tenant-source.ts"
+import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
+import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
+import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import { createDatabase } from "../../../db/src/runtime/database.ts"
+import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
+import { defineMiddleware, useSession, type HamurEvent, type TenantSource } from "hamur/server"
+import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
+import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
+import { createCmsTenantSource, isSuspended } from "./tenants.ts"
+
+mockAuthTemplates()
+mock.module("#hamur/auth/options", () => ({ session: {} }))
+mock.module("#hamur/auth/single-use", () => ({ singleUse: { preset: "bun" } }))
+mock.module("#hamur/auth/access-tokens", () => ({ accessTokens: undefined }))
+mock.module("#hamur/auth/atproto", () => ({ routes: [], hostFetch: undefined }))
+mock.module("#hamur/auth/email", () => ({ email: undefined, siteUrl: null, templates: [], loadMail: undefined }))
+mock.module("#hamur/auth/webauthn", () => ({ webauthn: { used: false, listedHosts: false } }))
+const { answerHandoff, handoffURL, HANDOFF } = await import("./handoff.ts")
+const { createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
+
+const USED = "This sign-in link is used or expired. Open the site's admin again from your account."
+const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
+const NOW = "2026-12-18T00:00:00.000Z"
+
+const db = createDatabase("default", "sqlite", () =>
+  openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
+)
+
+const before = process.env.HAMUR_KEY
+beforeAll(async () => {
+  process.env.HAMUR_KEY = KEY
+  const dir = join(MIGRATIONS_DIR, "sqlite")
+  for (const file of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, file)).text())
+})
+afterAll(async () => {
+  if (before === undefined) delete process.env.HAMUR_KEY
+  else process.env.HAMUR_KEY = before
+  await db.close()
+})
+beforeEach(async () => {
+  mountStorage("session", memoryDriver())
+  for (const table of ["cms_tenants", "cms_domains", "cms_redirects"]) await db.exec(`delete from ${table}`)
+})
+afterEach(async () => {
+  setSystemTime()
+  setTenantResolver(undefined)
+  await unmountStorage("session")
+})
+
+async function tenant(
+  id: string,
+  hosts: Array<{ host: string; primary?: boolean; verified?: boolean }>,
+  { status = "active", settings = {} }: { status?: string; settings?: Record<string, unknown> } = {},
+) {
+  await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at)
+    values (${id}, ${id}, ${id.toUpperCase()}, 'free', ${status}, ${JSON.stringify(settings)}, ${NOW})`
+  for (const { host, primary = false, verified = true } of hosts)
+    await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
+      values (${host}, ${id}, 'token', ${verified ? NOW : null}, ${primary ? 1 : 0})`
+}
+
+const source = (more: Partial<TenantSource> = {}): TenantSource => ({
+  ...createCmsTenantSource({ database: () => db }),
+  ...more,
+})
+
+describe("the tenant source over cms_domains and cms_tenants", () => {
+  test("answers a verified host of an active or suspended tenant with its primary host's url, its name and settings.indexable", async () => {
+    await tenant("c", [{ host: "c.sites.example.com", primary: true }, { host: "c.com" }])
+    await tenant("d", [{ host: "d.sites.example.com", primary: true }], {
+      status: "suspended",
+      settings: { indexable: false },
+    })
+    const { lookup } = source()
+    expect(await lookup("c.com")).toEqual({
+      id: "c",
+      hosts: ["c.com"],
+      url: "https://c.sites.example.com",
+      name: "C",
+      indexable: true,
+    })
+    expect(await lookup("d.sites.example.com")).toEqual({
+      id: "d",
+      hosts: ["d.sites.example.com"],
+      url: "https://d.sites.example.com",
+      name: "D",
+      indexable: false,
+    })
+  })
+
+  test("answers nothing for an unverified host or a tenant that is provisioning or deleting", async () => {
+    await tenant("c", [
+      { host: "c.sites.example.com", primary: true },
+      { host: "c.com", verified: false },
+    ])
+    await tenant("p", [{ host: "p.sites.example.com", primary: true }], { status: "provisioning" })
+    await tenant("x", [{ host: "x.sites.example.com", primary: true }], { status: "deleting" })
+    const { lookup, byId } = source()
+    expect(await lookup("c.com")).toBeUndefined()
+    expect(await lookup("p.sites.example.com")).toBeUndefined()
+    expect(await lookup("x.sites.example.com")).toBeUndefined()
+    expect(await lookup("nobody.test")).toBeUndefined()
+    expect(await byId!("p")).toBeUndefined()
+    expect(await byId!("x")).toBeUndefined()
+  })
+
+  test("byId answers a tenant by its primary verified host", async () => {
+    await tenant("c", [{ host: "c.com" }, { host: "c.sites.example.com", primary: true }])
+    await tenant("u", [{ host: "u.sites.example.com", primary: true, verified: false }])
+    const { byId } = source()
+    expect(await byId!("c")).toEqual({
+      id: "c",
+      hosts: ["c.sites.example.com"],
+      url: "https://c.sites.example.com",
+      name: "C",
+      indexable: true,
+    })
+    expect(await byId!("u")).toBeUndefined()
+    expect(await byId!("nobody")).toBeUndefined()
+  })
+})
+
+const handoffStep = defineMiddleware(({ event }) =>
+  event.request.method === "GET" ? answerHandoff(event, "/admin") : undefined,
+)
+
+/** The base site's prerendered page `/pricing` and its payload, as the build writes them. */
+const FILES: Record<string, string> = {
+  "pricing/index.html": "<p>prerendered pricing</p>",
+  "pricing/_payload.json": '{"data":{}}',
+  "landing.html": "<p>public landing</p>",
+}
+
+/**
+ * An app handler with the CMS's source, its gate and request list, the base site's prerendered `/pricing`, the page `/` cached
+ * a minute, a route rule's redirect, a middleware of the app, and test steps for the session.
+ */
+function serve(
+  options: { tenancy?: boolean; origin?: string; tenantSource?: TenantSource; tenants?: SiteTenant[] } = {},
+) {
+  let renders = 0
+  const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
+  const tenancy = options.tenancy ?? true
+  const tenantSource =
+    options.tenantSource ??
+    (tenancy
+      ? source({ maxAge: 0, missMaxAge: 0, gate: createGate({ baseURL: "/", adminPath: "/admin" }) })
+      : undefined)
+  const warnings: string[] = []
+  const handler = createAppHandler({
+    routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }],
+    adapter: { render: async () => ({ body: `<p>render ${++renders}</p>` }) },
+    rootId: "r",
+    runtime: { name: "bun" },
+    site: siteBase(
+      { url: "https://example.com", name: "Example", ...(options.tenants ? { tenants: options.tenants } : {}) },
+      "production",
+    ),
+    siteEnv: {},
+    ...(tenantSource ? { tenantSource } : {}),
+    routeRules: { "/": { cache: { maxAge: 60 } }, "/ruled": { redirect: "/" } },
+    server: { logLevel: "warn" },
+    writeLine: (_level: string, line: string) => void warnings.push(line),
+    files: {
+      read: async (path: string) =>
+        path in FILES ? { open: () => FILES[path]!, size: FILES[path]!.length, mtimeMs: 0 } : undefined,
+    },
+    ...(options.origin ? { origin: options.origin } : {}),
+    serverRoot: [
+      {
+        door: ".hamur/cms/server/door.ts",
+        kind: "module",
+        server: {
+          middleware: [
+            { route: "/app-step", handler: defineMiddleware(() => new Response("app step")) },
+            defineMiddleware(({ event }) => step(event)),
+            { route: "/admin/handoff", handler: handoffStep },
+            {
+              route: "/login",
+              handler: defineMiddleware(async ({ event }) => {
+                await replaceUserSession(event, { user: { id: "u1" } } as never)
+                return new Response("in")
+              }),
+            },
+            {
+              route: "/go",
+              handler: defineMiddleware(async ({ event }) =>
+                Response.json({ url: await handoffURL(event, event.url.searchParams.get("to")!, "/admin") }),
+              ),
+            },
+            {
+              route: "/me",
+              handler: defineMiddleware(async ({ event }) => Response.json(await getUserSession(event))),
+            },
+            {
+              route: "/legacy",
+              handler: defineMiddleware(async ({ event }) => {
+                await (await useSession(event)).update({ user: { id: "u0" } })
+                return new Response("old")
+              }),
+            },
+          ],
+        },
+      },
+    ],
+  } as unknown as Parameters<typeof createAppHandler>[0])
+  const get = (url: string, init: RequestInit = {}) =>
+    handler.fetch(new Request(url, { ...init, headers: { accept: "text/html", ...init.headers } }))
+  return { get, fetch: (request: Request) => handler.fetch(request), warnings }
+}
+
+const cookieOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((line) => line.split(";")[0])
+    .join("; ")
+
+describe("the tenant source's gate", () => {
+  test("a suspended tenant's site answers 503 before the cache, the route rules and the middleware, its admin aside", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    expect(await (await get("http://c.com/")).text()).toContain("render 1")
+    expect(await (await get("http://c.com/")).text()).toContain("render 1")
+    await db.run`update cms_tenants set status = 'suspended' where id = 'c'`
+    const suspended = await get("http://c.com/")
+    expect(suspended.status).toBe(503)
+    expect(suspended.headers.get("content-type")).toBe("text/plain; charset=utf-8")
+    expect(suspended.headers.get("retry-after")).toBe("3600")
+    expect(await suspended.text()).toBe(SUSPENDED)
+    for (const path of ["/ruled", "/app-step", "/pricing", "/landing.html"])
+      expect((await get(`http://c.com${path}`)).status).toBe(503)
+    expect((await get("http://c.com/admin")).status).not.toBe(503)
+    expect((await get("http://c.com/admin/x")).status).not.toBe(503)
+    expect((await get("http://example.com/")).status).toBe(200)
+  })
+
+  test("a host that is neither a tenant's nor the base site's answers 404 before prerendered files, payloads, route rules and middleware", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve({ origin: "https://public.test" })
+    expect(await (await get("http://example.com/pricing")).text()).toBe("<p>prerendered pricing</p>")
+    expect((await get("http://example.com/pricing/_payload.json")).status).toBe(200)
+    expect(await (await get("http://example.com/landing.html")).text()).toBe("<p>public landing</p>")
+    expect((await get("http://example.com/ruled")).status).toBe(307)
+    expect(await (await get("http://example.com/app-step")).text()).toBe("app step")
+    for (const path of ["/", "/pricing", "/pricing/_payload.json", "/landing.html", "/ruled", "/app-step", "/admin"]) {
+      const unowned = await get(`http://nobody.test${path}`)
+      expect(unowned.status, path).toBe(404)
+      expect(await unowned.text(), path).toBe(UNOWNED)
+    }
+    expect((await get("http://example.com/")).status).toBe(200)
+    expect((await get("http://public.test/")).status).toBe(200)
+    expect((await get("http://c.com/")).status).toBe(200)
+  })
+
+  test("without cms.tenancy the app has no tenants and a host nobody owns gets the base site", async () => {
+    const { get } = serve({ tenancy: false })
+    expect((await get("http://nobody.test/")).status).toBe(200)
+    expect(await (await get("http://nobody.test/pricing")).text()).toBe("<p>prerendered pricing</p>")
+  })
+
+  test("the gate answers before every stage, but never a prerender's request", async () => {
+    const { get, fetch } = serve({ tenantSource: source({ gate: () => new Response("gated", { status: 418 }) }) })
+    for (const path of ["/", "/pricing", "/ruled", "/app-step"])
+      expect((await get(`http://example.com${path}`)).status).toBe(418)
+    const prerender = markPrerender(new Request("http://example.com/", { headers: { accept: "text/html" } }))
+    expect((await fetch(prerender)).status).toBe(200)
+  })
+
+  test("a CMS row with the base site's id is dropped and never suspends the base site", async () => {
+    await tenant("base", [{ host: "b.com", primary: true }], { status: "suspended" })
+    const { get, warnings } = serve()
+    expect((await get("http://b.com/")).status).toBe(404)
+    expect(isSuspended("base")).toBe(false)
+    expect((await get("http://example.com/")).status).toBe(200)
+    expect(warnings.some((line) => line.includes('answered.id \\"base\\" names the base site'))).toBe(true)
+  })
+
+  test("a CMS row with an id site.tenants lists is dropped and never suspends that tenant", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }], { status: "suspended" })
+    const { get } = serve({ tenants: [{ id: "c", hosts: ["c.listed"], url: "https://c.listed" }] })
+    expect((await get("http://c.com/")).status).toBe(404)
+    expect(isSuspended("c")).toBe(false)
+    expect((await get("http://c.listed/")).status).toBe(200)
+  })
+
+  test("a suspended status is kept past 10,000 other tenants, as long as the resolver keeps the site", async () => {
+    let row: { id: string; status: string } = { id: "s", status: "suspended" }
+    const fake = { first: async () => ({ ...row, name: row.id, settings: "{}", primary_host: `${row.id}.com` }) }
+    const { lookup } = createCmsTenantSource({ database: () => fake as never })
+    await lookup("s.com")
+    for (let i = 0; i < 10_001; i++) {
+      row = { id: `t${i}`, status: "active" }
+      await lookup(`t${i}.com`)
+    }
+    expect(isSuspended("s")).toBe(true)
+    row = { id: "s", status: "active" }
+    await lookup("s.com")
+    expect(isSuspended("s")).toBe(false)
+  })
+})
+
+describe("the CMS's request step", () => {
+  test("a cms_redirects row of the path answers its status to to_path with the query, never cached; other methods pass", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+      values ('c', '/old', '/new', 301, 'slug', ${NOW}), ('base', '/moved', '/', 308, 'manual', ${NOW})`
+    const { get } = serve()
+    const moved = await get("http://c.com/old?x=1")
+    expect(moved.status).toBe(301)
+    expect(moved.headers.get("location")).toBe("/new?x=1")
+    expect(moved.headers.get("cache-control")).toBe("no-store")
+    expect((await get("http://c.com/moved")).status).toBe(404)
+    expect((await get("http://example.com/old")).status).toBe(404)
+    expect((await get("http://example.com/moved")).headers.get("location")).toBe("/")
+    expect((await get("http://c.com/old", { method: "POST" })).status).not.toBe(301)
+  })
+
+  test("the request's query goes before the target's fragment, and a target with its own query keeps it", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+      values ('c', '/frag', '/new#section', 301, 'manual', ${NOW}), ('c', '/q', '/new?y=2#s', 302, 'manual', ${NOW}),
+        ('c', '/odd', '/new#a?b', 307, 'manual', ${NOW})`
+    const { get } = serve()
+    expect((await get("http://c.com/frag?x=1")).headers.get("location")).toBe("/new?x=1#section")
+    expect((await get("http://c.com/frag")).headers.get("location")).toBe("/new#section")
+    expect((await get("http://c.com/q?x=1")).headers.get("location")).toBe("/new?y=2#s")
+    expect((await get("http://c.com/odd?x=1")).headers.get("location")).toBe("/new?x=1#a?b")
+  })
+
+  test("a row is refused when written unless to_path is a path on this site", async () => {
+    const insert = async (to: string) =>
+      await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+        values ('c', ${`/from${to}`}, ${to}, 301, 'manual', ${NOW})`
+    for (const to of ["//evil.test", "/\\evil.test", "https://evil.test", "evil.test", ""])
+      await expect(insert(to), to).rejects.toThrow("cms_redirects.to_path must be a path on this site")
+    await insert("/")
+    await insert("/a//b?x=1")
+    await expect(
+      (async () =>
+        await db.run`update cms_redirects set to_path = '//evil.test' where tenant_id = 'c' and to_path = '/'`)(),
+    ).rejects.toThrow("cms_redirects.to_path must be a path on this site")
+    await expect(
+      (async () =>
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+          values ('c', '/s', '/t', 200, 'manual', ${NOW})`)(),
+    ).rejects.toThrow()
+  })
+
+  test("a stored row whose target leaves the site is skipped and logged once", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    await db.exec("drop trigger cms_redirects_to_path_insert")
+    try {
+      await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+        values ('c', '/away', '//evil.test', 301, 'manual', ${NOW}), ('c', '/far', 'https://evil.test', 302, 'manual', ${NOW})`
+    } finally {
+      const dir = join(MIGRATIONS_DIR, "sqlite")
+      await db.exec("drop trigger cms_redirects_to_path_update")
+      await db.exec(await Bun.file(join(dir, "0005_redirect_target.sql")).text())
+    }
+    const { get, warnings } = serve()
+    for (const path of ["/away", "/away", "/far"]) {
+      const answer = await get(`http://c.com${path}`)
+      expect(answer.status, path).toBe(404)
+      expect(answer.headers.get("location"), path).toBeNull()
+    }
+    const skipped = warnings.filter((line) => line.includes("cms_redirects row"))
+    expect(skipped).toHaveLength(2)
+    expect(skipped[0]).toContain(
+      'cms: the cms_redirects row of c from \\"/away\\" is skipped: to_path must be a path on this site, one \\"/\\" first and never \\"//\\" or a scheme (got \\"//evil.test\\")',
+    )
+  })
+
+  test("the check of a row reads the target and the status", () => {
+    expect(redirectRowProblem("/new", 301)).toBeUndefined()
+    expect(redirectRowProblem("/new", "308")).toBeUndefined()
+    expect(redirectRowProblem("/", 302)).toBeUndefined()
+    for (const to of [
+      "//evil.test",
+      "/\\evil.test",
+      "https://evil.test",
+      "javascript:alert(1)",
+      "",
+      "/a\r\nset-cookie: x",
+      null,
+    ])
+      expect(redirectRowProblem(to, 301), String(to)).toStartWith("to_path must be a path on this site")
+    for (const status of [200, 303, 404, 999, "x"])
+      expect(redirectRowProblem("/new", status)).toBe(
+        `status must be 301, 302, 307 or 308 (got ${JSON.stringify(status)})`,
+      )
+  })
+})
+
+describe("a tenant made by signup, outside a request", () => {
+  test("siteOfTenant reads it in an instance that served no request of it, as a task or a queued mail does", async () => {
+    serve()
+    await tenant("c", [{ host: "c.sites.example.com", primary: true }, { host: "c.com" }])
+    expect(await siteOfTenant("c")).toMatchObject({ url: "https://c.sites.example.com", name: "C", tenant: "c" })
+    expect(await siteOfTenant("nobody")).toBeUndefined()
+  })
+})
+
+describe("sessions per tenant", () => {
+  test("a session cookie of A sent to B is the 401 and a set-cookie that clears it", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("b", [{ host: "b.com", primary: true }])
+    const { get } = serve()
+    const cookie = cookieOf(await get("http://a.com/login"))
+    const refused = await get("http://b.com/me", { headers: { cookie, accept: "application/json" } })
+    expect(refused.status).toBe(401)
+    expect(await refused.json()).toMatchObject({ message: "This session is not valid for this site" })
+    const [cleared] = refused.headers.getSetCookie()
+    expect(cleared).toStartWith(`${cookie.split("=")[0]}=;`)
+    expect(cleared).toContain("Max-Age=0")
+    const own = await get("http://a.com/me", { headers: { cookie, accept: "application/json" } })
+    expect(own.status).toBe(200)
+    expect(await own.json()).toMatchObject({ user: { id: "u1" } })
+  })
+
+  test("a session written before the app had tenants is the base site's: read there, refused with 401 on a tenant", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    const { get } = serve()
+    const cookie = cookieOf(await get("http://example.com/legacy"))
+    const json = { headers: { cookie, accept: "application/json" } }
+    const base = await get("http://example.com/me", json)
+    expect(base.status).toBe(200)
+    expect(base.headers.getSetCookie()).toEqual([])
+    expect(await base.json()).toMatchObject({ user: { id: "u0" } })
+    const refused = await get("http://a.com/me", json)
+    expect(refused.status).toBe(401)
+    expect(await refused.json()).toMatchObject({ message: "This session is not valid for this site" })
+    expect(refused.headers.getSetCookie()[0]).toContain("Max-Age=0")
+    expect(await (await get("http://example.com/me", json)).json()).toMatchObject({ user: { id: "u0" } })
+  })
+})
+
+describe("the handoff", () => {
+  test("the base host's link signs the user in on the tenant's host once, with a token of 60 seconds", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    const base = cookieOf(await get("http://example.com/login"))
+    const { url } = (await (await get("http://example.com/go?to=c", { headers: { cookie: base } })).json()) as {
+      url: string
+    }
+    const link = new URL(url)
+    expect(link.origin + link.pathname).toBe("https://c.com/admin/handoff")
+    const opened = await get(`http://c.com/admin/handoff${link.search}`)
+    expect(opened.status).toBe(303)
+    expect(opened.headers.get("location")).toBe("/admin")
+    const cookie = cookieOf(opened)
+    expect(
+      await (await get("http://c.com/me", { headers: { cookie, accept: "application/json" } })).json(),
+    ).toMatchObject({
+      user: { id: "u1" },
+    })
+    const again = await get(`http://c.com/admin/handoff${link.search}`, { headers: { accept: "application/json" } })
+    expect(again.status).toBe(400)
+    expect(await again.json()).toMatchObject({ message: USED })
+  })
+
+  test("an expired token, a token of another tenant and no token answer the same 400", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    await tenant("d", [{ host: "d.com", primary: true }])
+    const { get } = serve()
+    const base = cookieOf(await get("http://example.com/login"))
+    const linkTo = async (to: string) =>
+      new URL(
+        ((await (await get(`http://example.com/go?to=${to}`, { headers: { cookie: base } })).json()) as { url: string })
+          .url,
+      ).search
+    const json = { headers: { accept: "application/json" } }
+    const other = await get(`http://d.com/admin/handoff${await linkTo("c")}`, json)
+    expect(other.status).toBe(400)
+    expect(await other.json()).toMatchObject({ message: USED })
+    const none = await get("http://c.com/admin/handoff", json)
+    expect(none.status).toBe(400)
+    expect(await none.json()).toMatchObject({ message: USED })
+    const start = Date.now()
+    const [kept, late] = [await linkTo("c"), await linkTo("c")]
+    setSystemTime(new Date(start + 59_000))
+    expect((await get(`http://c.com/admin/handoff${kept}`)).status).toBe(303)
+    setSystemTime(new Date(start + 61_000))
+    const expired = await get(`http://c.com/admin/handoff${late}`, json)
+    expect(expired.status).toBe(400)
+    expect(await expired.json()).toMatchObject({ message: USED })
+  })
+
+  test("a session the tenant refuses, of another tenant or from before tenants, is cleared and the link still signs in", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    const base = cookieOf(await get("http://example.com/login"))
+    const stale = [cookieOf(await get("http://a.com/login")), cookieOf(await get("http://example.com/legacy"))]
+    for (const cookie of stale) {
+      const { url } = (await (await get("http://example.com/go?to=c", { headers: { cookie: base } })).json()) as {
+        url: string
+      }
+      const opened = await get(`http://c.com/admin/handoff${new URL(url).search}`, { headers: { cookie } })
+      expect(opened.status).toBe(303)
+      const own = opened.headers
+        .getSetCookie()
+        .map((line) => line.split(";")[0]!)
+        .filter((pair) => !pair.endsWith("="))
+      expect(own).toHaveLength(1)
+      const me = await get("http://c.com/me", { headers: { cookie: own[0]!, accept: "application/json" } })
+      expect(me.status).toBe(200)
+      expect(await me.json()).toMatchObject({ user: { id: "u1" } })
+    }
+  })
+
+  test("a token of another purpose answers the same 400", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    await get("http://example.com/")
+    const event = { request: new Request("http://example.com/") } as HamurEvent
+    const token = await createAuthToken(event, { purpose: "magic-link", data: { tenant: "c", user: { id: "u1" } } })
+    expect(HANDOFF).toBe("cms-handoff")
+    const answer = await get(`http://c.com/admin/handoff?token=${encodeURIComponent(token)}`, {
+      headers: { accept: "application/json" },
+    })
+    expect(answer.status).toBe(400)
+    expect(await answer.json()).toMatchObject({ message: USED })
+  })
+})
+
+describe("keys of a tenant", () => {
+  test("blob paths start with the tenant, each part encoded", () => {
+    expect(tenantBlobPath("a", "media", "m1")).toBe("a/media/m1")
+    expect(tenantBlobPath("a", "exports", "2026-12-18.tar.gz")).toBe("a/exports/2026-12-18.tar.gz")
+    expect(tenantBlobPath("a", "../b", "x")).toBe("a/..%2Fb/x")
+  })
+
+  test("topics are cms:<tenant>:…, as the cache tags", () => {
+    expect(tenantTopic("a", "presence", "posts/1")).toBe("cms:a:presence:posts%2F1")
+    expect(tenantTopic("b", "presence", "posts/1")).not.toBe(tenantTopic("a", "presence", "posts/1"))
+  })
+
+  test("the mail sender is the tenant's settings.mailFrom, else the app's", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }], { settings: { mailFrom: "Site A <a@a.com>" } })
+    await tenant("b", [{ host: "b.com", primary: true }])
+    expect(await tenantMailFrom(db, "a")).toBe("Site A <a@a.com>")
+    expect(await tenantMailFrom(db, "b")).toBeUndefined()
+    expect(await tenantMailFrom(db, "nobody")).toBeUndefined()
+  })
+})

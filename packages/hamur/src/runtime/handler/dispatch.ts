@@ -623,6 +623,10 @@ async function handle(
     at(event, "request")
     await ready(setupContext)
     if (!pass) await resolveRequestTenant(setupContext.tenants, event)
+    if (!pass && !isPrerender(request)) {
+      const gated = await setupContext.tenantSource?.gate?.(event)
+      if (gated) return gated
+    }
     if (!pass && !isPrerender(request)) await readDraftMode(event, { buildId: await buildId, dev, path: baseURL })
     const input: StepInput = {
       request,

@@ -22,7 +22,18 @@ declare module "#hamur/cms/admin" {
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
 
+declare module "#hamur/cms/tenancy" {
+  /** `app.baseURL`. */
+  export const baseURL: string
+  /** `cms.admin.path`. */
+  export const adminPath: string
+  /** The admin's path with `app.baseURL` before it. */
+  export const admin: string
+}
+
 interface ImportMeta {
+  /** `true` under `hamur dev`. */
+  readonly dev?: boolean
   /** `true` in the server bundle while the build prerenders. */
   readonly prerender?: boolean
 }

@@ -1,8 +1,7 @@
-import { addTemplate, DiagnosticError, driverLabel, runtimeName, type HamurContext } from "hamur/kit"
+import { addTemplate, DiagnosticError, driverLabel, runtimeName, servesTenants, type HamurContext } from "hamur/kit"
 import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
 import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
-import type { ResolvedCmsOptions } from "../types.ts"
 import { dbStorageDriver } from "./db.ts"
 
 /** The presets whose instances share no memory. */
@@ -54,7 +53,7 @@ export function isrProblem(rules: Rules, preset: string, tenants: boolean): Diag
 }
 
 /** The build checks of the tag index and of `isr`, and what the start reads to warn of a tag index in one process. */
-export function setupTagIndex(options: ResolvedCmsOptions, hamur: HamurContext): void {
+export function setupTagIndex(hamur: HamurContext): void {
   let inProcess: string | undefined
   addTemplate({
     filename: "cms/tag-index",
@@ -66,13 +65,7 @@ export function setupTagIndex(options: ResolvedCmsOptions, hamur: HamurContext):
     const { preset } = hamur.options
     const runtime = runtimeName(preset)
     const mount = tagIndexMount(hamur, await dbStorageDriver(hamur))
-    const problem =
-      tagIndexProblem(mount, runtime) ??
-      isrProblem(
-        hamur.routeRules ?? {},
-        preset,
-        Boolean(hamur.options.site.tenants?.length) || options.tenancy !== false,
-      )
+    const problem = tagIndexProblem(mount, runtime) ?? isrProblem(hamur.routeRules ?? {}, preset, servesTenants(hamur))
     if (problem) throw problem
     inProcess = inProcessDriver(mount, runtime, hamur.options.server.pubsub !== false)
   })

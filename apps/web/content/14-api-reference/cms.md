@@ -24,7 +24,7 @@ A publish drops the cached pages that read the collection through the tag index,
 A route rule with `isr` fails the build where `@hamur/cms` cannot purge it:
 
 - `vercel` keeps `isr` pages in its CDN by path and `cache.allowQuery`, ignores `Vary` and reads no tag: `routeRules["/blog/**"] sets isr, which the vercel preset keeps in its CDN by path and @hamur/cms cannot purge; use swr or cache`.
-- `netlify` answers `isr` with the tags, so a rule is allowed without tenants. With `site.tenants` or `cms.tenancy` it fails: `routeRules["/blog/**"] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache`.
+- `netlify` answers `isr` with the tags, so a rule is allowed without tenants. With tenants, from `site.tenants` or a tenant source such as the one `cms.tenancy` adds, it fails: `routeRules["/blog/**"] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache`.
 
 The checks run in a build, not in `hamur dev`. A message names the first rule that sets `isr`.
 
@@ -240,6 +240,21 @@ The `data` of a create or a save is validated against the collection's schema in
 ```
 
 Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries and save drafts only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`.
+
+### Tenants
+
+With `cms.tenancy` the module adds a tenant source (`addTenantSource` of `hamur/kit`), so the sites made at run time are tenants as `site.tenants` entries are: their head, canonical, robots, sitemap, payload site, cache keys and access tokens follow them. A host the config list does not hold is answered from `cms_domains` joined to `cms_tenants`: a verified domain of a tenant whose status is `active` or `suspended` is `{ id, hosts: [host], url: "https://<primary host>", name, indexable }`, with `indexable` from the tenant's `settings.indexable` (default `true`). A tenant that is `provisioning` or `deleting`, and a domain not verified, answer nothing. `siteOfTenant(id)` finds a tenant by its primary verified domain in any instance, in a task or a queued mail too. Each instance keeps an answer 30 seconds, so a change of status or domain takes effect within that time.
+
+With `cms.tenancy`, the source's `gate` answers every request but a prerender's before anything else does: the `request` hook, static and prerendered files, `_payload.json` files, `isr` seeds, route rules, the app's middleware and the cache.
+
+- 404 `No site answers at this address.` (`text/plain`) on a host that is neither a tenant's nor the base site's (the hosts of `site.url` and `app.origin`), so the base site's content, its prerendered pages too, is never served on a host nobody owns; not under `hamur dev`, whose host is the dev server's. A platform that serves prerendered files from its CDN before the server runs serves them on any host it routes to the deployment.
+- 503 `This site is suspended.` (`text/plain`, `Retry-After: 3600`) on a `suspended` tenant's site; its admin, `cms.admin.path` and below, stays reachable. An instance keeps every suspended status its source answered, however many tenants it serves.
+
+Before any cache, on every request but a prerender's, the module's request step answers a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds, with the row's status (301, 302, 307 or 308) to its `to_path` below `app.baseURL` and the request's query (before a `#` fragment, and only when `to_path` has no query of its own), with `cache-control: no-store`. The table refuses a row whose `to_path` is not a path on the site: it starts with one `/`, never `//`, `/\` or a scheme. A row stored before that rule, or one with another status, is skipped and logged once per instance: `cms: the cms_redirects row of <tenant> from "<path>" is skipped: <why>`.
+
+Rate limits count per site: the core keys `rateLimit` and the route rule's `rateLimit` by tenant.
+
+A session holds the tenant it was written on, and `@hamur/auth` refuses it on another tenant's host with 401 `This session is not valid for this site`, deleting the cookie. A session written before the app had tenants is the base site's: it is read there and refused on a tenant's host. A user signed in on the base host reaches a site's admin through a handoff: a one-time token of 60 seconds (`createAuthToken` with purpose `cms-handoff` and the tenant and user as data) on `https://<tenant host><admin.path>/handoff?token=…`, which spends it, writes that site's session for the user and sends the browser to the admin; a session cookie this site refuses is deleted first, so the link still signs in. A token that is used, expired, of another purpose or made for another site answers 400 `This sign-in link is used or expired. Open the site's admin again from your account.`
 
 ## `@hamur/cms/server`
 

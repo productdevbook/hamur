@@ -329,6 +329,125 @@ describe("a tenant source", () => {
   })
 })
 
+describe("siteOfTenant with byId", () => {
+  const byIdOf = (table: Record<string, Answer | Error | undefined>) => {
+    const ids: string[] = []
+    return {
+      ids,
+      byId: async (id: string) => {
+        ids.push(id)
+        const answer = table[id]
+        if (answer instanceof Error) throw answer
+        return answer
+      },
+    }
+  }
+
+  test("answers a source tenant in an instance that served no request of it, and keeps the answer under every host it lists", async () => {
+    const { ids, byId } = byIdOf({ c: C })
+    const { source, asked } = sourceOf({}, { byId })
+    const { get } = serve(source)
+    expect(await siteOfTenant("c")).toMatchObject({ url: "https://c.com", name: "C", tenant: "c" })
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    expect(ids).toEqual(["c"])
+    expect((await get("http://www.c.com/")).payload!.config.site).toMatchObject({ tenant: "c" })
+    expect((await get("http://c.com/")).payload!.config.site).toMatchObject({ tenant: "c" })
+    expect(asked).toEqual([])
+    expect(await siteOfTenant("a")).toMatchObject({ tenant: "a" })
+    expect(await siteOfTenant("base")).toMatchObject({ tenant: "base" })
+    expect(ids).toEqual(["c"])
+  })
+
+  test("a miss is kept missMaxAge seconds and an answer maxAge seconds", async () => {
+    setSystemTime(new Date("2026-12-18T00:00:00Z"))
+    const table: Record<string, Answer | undefined> = {}
+    const { ids, byId } = byIdOf(table)
+    const { source } = sourceOf({}, { byId, maxAge: 60, missMaxAge: 10 })
+    serve(source)
+    expect(await siteOfTenant("c")).toBeUndefined()
+    table.c = C
+    setSystemTime(new Date("2026-12-18T00:00:09Z"))
+    expect(await siteOfTenant("c")).toBeUndefined()
+    setSystemTime(new Date("2026-12-18T00:00:11Z"))
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    setSystemTime(new Date("2026-12-18T00:01:10Z"))
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    expect(ids).toEqual(["c", "c"])
+    setSystemTime(new Date("2026-12-18T00:01:12Z"))
+    await siteOfTenant("c")
+    expect(ids).toEqual(["c", "c", "c"])
+  })
+
+  test("a host lookup's answer clears the id's miss, so an expired answer asks byId again", async () => {
+    const start = Date.parse("2026-12-18T00:00:00Z")
+    setSystemTime(start)
+    const table: Record<string, Answer | undefined> = {}
+    const { ids, byId } = byIdOf(table)
+    const { source } = sourceOf({ "c.com": C }, { byId, maxAge: 1, missMaxAge: 60 })
+    const { get } = serve(source)
+    expect(await siteOfTenant("c")).toBeUndefined()
+    table.c = C
+    expect((await get("http://c.com/")).payload!.config.site).toMatchObject({ tenant: "c" })
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    setSystemTime(start + 3_000)
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    expect(ids).toEqual(["c", "c"])
+  })
+
+  test("an answer with another id is dropped with its line, once per id", async () => {
+    const { byId } = byIdOf({ a2: { ...C, id: "b" } })
+    const { source } = sourceOf({}, { byId, missMaxAge: 0 })
+    const { logged } = serve(source)
+    expect(await siteOfTenant("a2")).toBeUndefined()
+    expect(await siteOfTenant("a2")).toBeUndefined()
+    expect(logged('site.tenants: the tenant source answered id "b" when asked for id "a2"')).toBe(1)
+  })
+
+  test("an answer that fails the check of a config entry, or holds a config tenant's id, is dropped with its line", async () => {
+    const { byId } = byIdOf({ x: { id: "x", hosts: ["x.com"], url: "x.com" }, a: { ...C, id: "a" } })
+    const { source } = sourceOf({}, { byId })
+    const { logged } = serve(source)
+    expect(await siteOfTenant("x")).toBeUndefined()
+    expect(
+      logged('site.tenants: the tenant source answered.url "x.com" must be an origin such as "https://x.com"'),
+    ).toBe(1)
+    expect(await siteOfTenant("a")).toMatchObject({ url: "https://a.com", tenant: "a" })
+  })
+
+  test("a byId that throws rejects siteOfTenant with its error and logs its line; the failure is not kept", async () => {
+    const table: Record<string, Answer | Error> = { c: new Error("database is down") }
+    const { ids, byId } = byIdOf(table)
+    const { source } = sourceOf({}, { byId })
+    const { logged } = serve(source)
+    await expect(siteOfTenant("c")).rejects.toThrow("database is down")
+    expect(logged('site.tenants: the tenant source failed for id "c": database is down')).toBe(1)
+    table.c = C
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    expect(ids).toEqual(["c", "c"])
+  })
+
+  test("a byId that has not answered in 5 seconds rejects with its line", async () => {
+    jest.useFakeTimers()
+    let called!: () => void
+    const first = new Promise<void>((resolve) => (called = resolve))
+    const { source } = sourceOf(
+      {},
+      {
+        byId: () => {
+          called()
+          return new Promise(() => {})
+        },
+      },
+    )
+    const { logged } = serve(source)
+    const pending = siteOfTenant("c")
+    await first
+    jest.advanceTimersByTime(5_000)
+    await expect(pending).rejects.toThrow("the lookup did not answer in 5 seconds")
+    expect(logged('site.tenants: the tenant source failed for id "c": the lookup did not answer in 5 seconds')).toBe(1)
+  })
+})
+
 describe("the kept answers", () => {
   test("misses are kept apart, so any number of unknown hosts never pushes a tenant out", async () => {
     const asked: string[] = []

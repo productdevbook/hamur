@@ -1,0 +1,73 @@
+import type { Database } from "@hamur/db"
+import type { TenantSource } from "hamur/server"
+import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
+import type { CmsTenant } from "../types.ts"
+
+type Answer = NonNullable<Awaited<ReturnType<TenantSource["lookup"]>>>
+type Status = CmsTenant["status"]
+
+interface Row {
+  id: string
+  name: string
+  status: Status
+  settings: unknown
+  primary_host: string | null
+}
+
+/** The tenants this instance's source last answered as `suspended`, unbounded: one dropped would serve a suspended site. */
+const suspended = new Set<string>()
+
+/** Whether this instance's source last answered tenant `id` as `suspended`. */
+export function isSuspended(id: string): boolean {
+  return suspended.has(id)
+}
+
+/** The base site's id and one `site.tenants` lists are never a CMS tenant's: the resolver drops such an answer, so its status is not kept. */
+function noteStatus(id: string, status: Status): void {
+  if (id === BASE_TENANT || listedTenantId(id)) return
+  if (status === "suspended") suspended.add(id)
+  else suspended.delete(id)
+}
+
+/** A tenant's `settings`: JSON text on SQLite and D1, a value on Postgres and MySQL. */
+export function settingsOf(value: unknown): Record<string, unknown> {
+  const parsed = typeof value === "string" ? (JSON.parse(value) as unknown) : value
+  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {}
+}
+
+function answerOf(row: Row, host: string): Answer {
+  noteStatus(row.id, row.status)
+  return {
+    id: row.id,
+    hosts: [host],
+    url: `https://${row.primary_host ?? host}`,
+    name: row.name,
+    indexable: settingsOf(row.settings).indexable !== false,
+  }
+}
+
+/**
+ * The tenants made at run time: a verified `cms_domains` host of a tenant whose status is `active` or `suspended`, as
+ * `{ id, hosts: [host], url: "https://<primary host>", name, indexable }`; `byId` answers a tenant by its primary host.
+ */
+export function createCmsTenantSource({ database }: { database: () => Database }): TenantSource {
+  return {
+    async lookup(host) {
+      const row = await database().first<Row>`select t.id, t.name, t.status, t.settings, p.host as primary_host
+        from cms_domains d
+        join cms_tenants t on t.id = d.tenant_id
+        left join cms_domains p on p.tenant_id = t.id and p.is_primary = 1 and p.verified_at is not null
+        where d.host = ${host} and d.verified_at is not null and t.status in ('active', 'suspended')`
+      return row ? answerOf(row, host) : undefined
+    },
+    async byId(id) {
+      const row = await database().first<Row>`select t.id, t.name, t.status, t.settings, p.host as primary_host
+        from cms_tenants t
+        join cms_domains p on p.tenant_id = t.id and p.is_primary = 1 and p.verified_at is not null
+        where t.id = ${id} and t.status in ('active', 'suspended')`
+      return row?.primary_host ? answerOf(row, row.primary_host) : undefined
+    },
+  }
+}

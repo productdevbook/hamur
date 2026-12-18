@@ -9,10 +9,14 @@ import { unlistedForwardedHost } from "./utils.ts"
 /** The default export of the server file `addTenantSource` names: it answers a host that `site.tenants` does not list. */
 export interface TenantSource {
   lookup(host: string): Promise<(SiteTenant & { id: string }) | undefined>
+  /** The tenant of `id`, which `siteOfTenant` asks outside a request; without it only an id this instance has served a request of is found. */
+  byId?(id: string): Promise<(SiteTenant & { id: string }) | undefined>
   /** Seconds an answer is kept per instance, default 30. */
   maxAge?: number
   /** Seconds a miss is kept, default 5. */
   missMaxAge?: number
+  /** Called once per request with its tenant resolved, before the `request` hook, static files, route rules and middleware; a `Response` it returns is the answer. */
+  gate?(event: HamurEvent): Response | undefined | Promise<Response | undefined>
 }
 
 export function defineTenantSource(source: TenantSource): TenantSource {
@@ -30,7 +34,11 @@ export interface TenantResolver {
   known(host: string): SiteConfig | null | undefined
   /** The site of a request whose lookup failed: no `url`, `name` or `description`, not indexable, no head defaults, tenant `""`. */
   readonly failed: SiteConfig
-  /** The tenant of `id`: the config list's entry, else the source's answer for the primary host of that id; the base site for `"base"`. */
+  /** Whether `host` is the base site's own: the host of `site.url` or of the public origin. */
+  baseHost(host: string): boolean
+  /** Whether the config list holds tenant `id`, which the source's answers never take. */
+  listed(id: string): boolean
+  /** The tenant of `id`: the config list's entry, the base site for `"base"`, else the source's `byId` answer or, without `byId`, its answer for the primary host of an id this instance has served. Rejects with the source's error, which it logs. */
   byId(id: string): Promise<SiteConfig | undefined>
 }
 
@@ -65,6 +73,9 @@ export function createTenantResolver(options: {
   const asking = new Map<string, Promise<SiteConfig | undefined>>()
   const primaryHosts = new Map<string, string>()
   const warned = new Set<string>()
+  const missedIds = new Map<string, number>()
+  const askingIds = new Map<string, Promise<SiteConfig | undefined>>()
+  const warnedIds = new Set<string>()
 
   const bounded = <K>(map: Map<K, unknown> | Set<K>, key: K, max: number) => {
     map.delete(key)
@@ -94,14 +105,29 @@ export function createTenantResolver(options: {
     return miss(host)
   }
 
+  const missId = (id: string): undefined => {
+    bounded(missedIds, id, MISSED_HOSTS)
+    missedIds.set(id, Date.now() + missMaxAge)
+    return undefined
+  }
+
+  const dropId = (id: string, messages: string[]): undefined => {
+    if (!warnedIds.has(id)) {
+      bounded(warnedIds, id, MISSED_HOSTS)
+      warnedIds.add(id)
+      for (const message of messages) warn(message)
+    }
+    return missId(id)
+  }
+
   const isBase = (host: string) => baseHosts().includes(host)
 
-  async function ask(from: TenantSource, host: string): Promise<SiteConfig | undefined> {
-    let answer: unknown
+  /** The source's answer, which has `LOOKUP_TIMEOUT` to come; a failure is logged as the source failing for `asked`. */
+  async function answerOf(call: () => Promise<unknown>, asked: string): Promise<unknown> {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      answer = await Promise.race([
-        from.lookup(host),
+      return await Promise.race([
+        call(),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new Error(`the lookup did not answer in ${LOOKUP_TIMEOUT / 1000} seconds`)),
@@ -111,32 +137,71 @@ export function createTenantResolver(options: {
       ])
     } catch (cause) {
       error(
-        `site.tenants: the tenant source failed for host ${JSON.stringify(host)}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        `site.tenants: the tenant source failed for ${asked}: ${cause instanceof Error ? cause.message : String(cause)}`,
       )
       throw cause
     } finally {
       clearTimeout(timer)
     }
-    if (answer === undefined || answer === null) return miss(host)
+  }
+
+  /** The tenant of an answer, or the lines that drop it; `asked` is the host the lines name, the answer's first host when an id was asked. */
+  function checked(answer: unknown, id?: string, asked?: string): (SiteTenant & { id: string }) | string[] {
     const problems = tenantEntryProblems(answer, "the tenant source answered", true)
-    if (problems.length)
-      return drop(
-        host,
-        problems.map((problem) => `site.tenants: ${problem}`),
-      )
+    if (problems.length) return problems.map((problem) => `site.tenants: ${problem}`)
     const tenant = normalTenant(answer as SiteTenant)
+    if (id !== undefined && tenant.id !== id)
+      return [
+        `site.tenants: the tenant source answered id ${JSON.stringify(tenant.id)} when asked for id ${JSON.stringify(id)}`,
+      ]
+    const shown = JSON.stringify(asked ?? tenant.hosts[0])
     if (ids.has(tenant.id) || tenant.hosts.some((name) => tenants.has(name)))
-      return drop(host, [
-        `site.tenants: the tenant source answered ${JSON.stringify(host)} with id ${JSON.stringify(tenant.id)}, which the config list already holds`,
-      ])
+      return [
+        `site.tenants: the tenant source answered ${shown} with id ${JSON.stringify(tenant.id)}, which the config list already holds`,
+      ]
     const base = tenant.hosts.find(isBase)
     if (base !== undefined)
-      return drop(host, [
-        `site.tenants: the tenant source answered ${JSON.stringify(host)} with host ${JSON.stringify(base)}, which is the base site's`,
-      ])
+      return [
+        `site.tenants: the tenant source answered ${shown} with host ${JSON.stringify(base)}, which is the base site's`,
+      ]
+    return tenant
+  }
+
+  async function ask(from: TenantSource, host: string): Promise<SiteConfig | undefined> {
+    const answer = await answerOf(() => from.lookup(host), `host ${JSON.stringify(host)}`)
+    if (answer === undefined || answer === null) return miss(host)
+    const tenant = checked(answer, undefined, host)
+    if (Array.isArray(tenant)) return drop(host, tenant)
     const found = tenantSite(site, tenant)
     primaryHosts.set(tenant.id, tenant.hosts[0]!)
+    missedIds.delete(tenant.id)
     return keep(host, found)
+  }
+
+  async function askId(byId: NonNullable<TenantSource["byId"]>, id: string): Promise<SiteConfig | undefined> {
+    const answer = await answerOf(() => byId(id), `id ${JSON.stringify(id)}`)
+    if (answer === undefined || answer === null) return missId(id)
+    const tenant = checked(answer, id)
+    if (Array.isArray(tenant)) return dropId(id, tenant)
+    const found = tenantSite(site, tenant)
+    primaryHosts.set(id, tenant.hosts[0]!)
+    for (const host of tenant.hosts) keep(host, found)
+    return found
+  }
+
+  function sourceById(byId: NonNullable<TenantSource["byId"]>, id: string): Promise<SiteConfig | undefined> {
+    const now = Date.now()
+    const host = primaryHosts.get(id)
+    const hit = host === undefined ? undefined : kept.get(host)
+    if (hit && hit.until > now && hit.site.tenant === id) return Promise.resolve(hit.site)
+    const until = missedIds.get(id)
+    if (until !== undefined && until > now) return Promise.resolve(undefined)
+    let pending = askingIds.get(id)
+    if (!pending) {
+      pending = askId(byId, id).finally(() => askingIds.delete(id))
+      askingIds.set(id, pending)
+    }
+    return pending
   }
 
   function answered(host: string): Promise<SiteConfig | undefined> {
@@ -172,6 +237,8 @@ export function createTenantResolver(options: {
     resolve,
     answered,
     known,
+    baseHost: isBase,
+    listed: (id) => ids.has(id),
     failed: Object.freeze({
       ...site,
       url: undefined,
@@ -185,6 +252,7 @@ export function createTenantResolver(options: {
       if (id === BASE_TENANT) return site
       const listed = ids.get(id)
       if (listed || !source) return listed
+      if (source.byId) return sourceById((asked) => source.byId!(asked), id)
       const host = primaryHosts.get(id)
       if (host === undefined) return undefined
       const found = await resolve(host)
@@ -205,7 +273,7 @@ export function servesTenants(): boolean {
   return current?.active === true
 }
 
-/** A tenant's site outside a request: the `site.tenants` entry of `id`, else the tenant source's answer for the primary host of an id this instance has served; `undefined` for any other id. */
+/** A tenant's site outside a request: the `site.tenants` entry of `id`, else the tenant source's `byId` answer or, for a source without `byId`, its answer for the primary host of an id this instance has served; `undefined` for any other id. Rejects when `byId` fails. */
 export function siteOfTenant(id: string): Promise<SiteConfig | undefined> {
   return current ? current.byId(id) : Promise.resolve(undefined)
 }
@@ -214,6 +282,11 @@ export function siteOfTenant(id: string): Promise<SiteConfig | undefined> {
 export function runningAppTenants(): TenantResolver | null | undefined {
   const running = requestStore()?.event
   return running ? (eventInternals(running).tenantResolver ?? null) : current
+}
+
+/** Whether `site.tenants` of the running app lists tenant `id`, so a tenant source's answer with that id is dropped. */
+export function listedTenantId(id: string): boolean {
+  return runningAppTenants()?.listed(id) === true
 }
 
 /**
@@ -254,6 +327,14 @@ async function findTenant(resolver: TenantResolver, event: HamurEvent, host: str
     return
   }
   state.tenant = (await resolver.resolve(host)) ?? null
+}
+
+/** Whether the app handler matched the request to no tenant while its own host is not the base site's: a host nobody owns. False for an app without tenants, a prerender request and a request no app handler resolved. */
+export function unownedRequestHost(event: HamurEvent): boolean {
+  const { tenantResolver, tenant } = eventInternals(event)
+  if (!tenantResolver?.active || tenant !== null) return false
+  const host = tenantRequestHost(event)
+  return host !== undefined && !tenantResolver.baseHost(host)
 }
 
 /**

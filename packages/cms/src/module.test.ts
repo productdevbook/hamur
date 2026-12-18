@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdir, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { diagnostic } from "hamur/kit"
+import { diagnostic, servesTenants } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { loadMigrations } from "../../db/src/build/migrations.ts"
@@ -146,12 +146,21 @@ test(
         "cms:0002_content.sql",
         "cms:0003_media.sql",
         "cms:0004_site.sql",
+        "cms:0005_redirect_target.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
       expect(await migrate(db, migrations)).toEqual([])
       const rows = await db.sql<{ id: string }>`select id from _hamur_migrations order by id`
-      expect(rows.map((row) => row.id)).toEqual(["0001", "0002", "cms:0001", "cms:0002", "cms:0003", "cms:0004"])
+      expect(rows.map((row) => row.id)).toEqual([
+        "0001",
+        "0002",
+        "cms:0001",
+        "cms:0002",
+        "cms:0003",
+        "cms:0004",
+        "cms:0005",
+      ])
     } finally {
       await db.close()
     }
@@ -367,6 +376,35 @@ test(
   TIMEOUT,
 )
 
+const TENANCY = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
+const ACCESS_TOKENS = 'auth({ accessTokens: { user: "server/token-user.ts" } })'
+const TOKENS_TABLE = `create table access_tokens (
+  id text primary key, user_id text not null, name text not null, token_hash text not null, scopes text not null,
+  expires_at text, last_used_at text, created_at text not null
+);
+`
+
+const beforeBuild = async (app: FakeApp) =>
+  failure((await createContext({ rootDir: app.root })).hooks.callHook("build:before"))
+
+test(
+  "with cms.tenancy the module adds its tenant source, and the door lists the request step and the handoff",
+  async () => {
+    const app = await appOf(
+      Object.values(CALLS),
+      'cms({ tenancy: { baseDomain: "sites.example.com" }, admin: { path: "/edit" } })',
+    )
+    const hamur = await createContext({ rootDir: app.root })
+    expect(servesTenants(hamur)).toBe(true)
+    const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
+    expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
+    const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
+    expect(servesTenants(plain)).toBe(false)
+    expect(await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()).toContain("middleware: [cmsStep]")
+  },
+  TIMEOUT,
+)
+
 test("admin-dist/manifest.json names the hashed entry and styles, served below /_hamur/cms/admin/ under app.baseURL", async () => {
   const { adminAssets, readAdminManifest } = await import("./build/admin.ts")
   const dir = join(tmpdir(), `cms-admin-dist-${crypto.randomUUID()}`)
@@ -392,10 +430,38 @@ test(
     const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
     const { cmsAdminHandlers, cmsDoor } = await import("./build/door.ts")
     expect(cmsAdminHandlers("./a.ts", "/admin")).toContain('import { adminApi, adminPage } from "./a.ts";')
-    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts" })).not.toContain("cmsAdmin")
+    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts" })).not.toContain("cmsAdmin")
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
     expect(await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()).not.toContain("cmsAdmin")
+  },
+  TIMEOUT,
+)
+
+test(
+  "an app whose only tenants come from the CMS's source needs tenant_id on access_tokens",
+  async () => {
+    const calls = [CALLS.content!, CALLS.db!, ACCESS_TOKENS, CALLS.blob!]
+    const files = {
+      "server/token-user.ts": "export default async (id: string) => ({ id })\n",
+      "server/db/migrations/0001_access_tokens.sql": TOKENS_TABLE,
+    }
+    expect(await beforeBuild(await appOf(calls, TENANCY, files))).toBe(
+      diagnostic(
+        {
+          code: "HAMUR_E5136",
+          message: '@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with tenants needs it',
+        },
+        {},
+      ),
+    )
+    const withColumn = TOKENS_TABLE.replace("created_at text not null", "created_at text not null, tenant_id text")
+    expect(
+      await beforeBuild(
+        await appOf(calls, TENANCY, { ...files, "server/db/migrations/0001_access_tokens.sql": withColumn }),
+      ),
+    ).toBe("")
+    expect(await beforeBuild(await appOf(calls, "cms()", files))).toBe("")
   },
   TIMEOUT,
 )
