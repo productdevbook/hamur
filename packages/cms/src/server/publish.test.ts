@@ -681,7 +681,7 @@ function suite(
 
     test("a scheduled publish emits cms.published when cms:due moves it, and nothing when it is scheduled", async () => {
       const now = new Date()
-      const announcing = writer(now, (announcement) => announceEntry(db, announcement, { now }))
+      const announcing = writer(now, (announcement) => announceEntry(db, announcement))
       await createEntry(announcing, "posts", post("soon"))
       await publishEntry(announcing, "posts", "soon", { version: 1, at: new Date(now.getTime() + HOUR) })
       expect(emitted).toEqual([])
@@ -705,6 +705,55 @@ function suite(
       await announceEntry(db, announcement)
       expect(Number((await row("a"))!.announced_version)).toBe(2)
       expect(emitted).toEqual([["cms.published", { ...announcement, path: "/a" }]])
+    })
+
+    test("cms.unpublished is emitted only for an entry visitors read before the write", async () => {
+      const now = new Date()
+      const announcing = writer(now, (announcement) => announceEntry(db, announcement))
+      await createEntry(announcing, "posts", post("draft"))
+      await trashEntry(announcing, "posts", "draft", { version: 1 })
+      await createEntry(announcing, "posts", post("soon"))
+      await publishEntry(announcing, "posts", "soon", { version: 1, at: new Date(now.getTime() + HOUR) })
+      await unpublishEntry(announcing, "posts", "soon", { version: 2 })
+      expect(emitted).toEqual([])
+      await createEntry(announcing, "posts", post("a"))
+      await publishEntry(announcing, "posts", "a", { version: 1 })
+      await unpublishEntry(announcing, "posts", "a", { version: 2 })
+      await trashEntry(announcing, "posts", "a", { version: 3 })
+      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2 }],
+        ["cms.unpublished", { ...entry, version: 3 }],
+      ])
+    })
+
+    test("a late announce of an older version emits what that version's write did, not the row's state now", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      await unpublishEntry(writer(), "posts", "a", { version: 2 })
+      await publishEntry(writer(), "posts", "a", { version: 3 })
+      await trashEntry(writer(), "posts", "a", { version: 4 })
+      for (const version of [2, 3, 4, 5]) await announceEntry(db, { tenant, collection: "posts", id: "a", version })
+      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2 }],
+        ["cms.unpublished", { ...entry, version: 3 }],
+        ["cms.published", { ...entry, version: 4 }],
+        ["cms.unpublished", { ...entry, version: 5 }],
+      ])
+    })
+
+    test("a hide emits cms.unpublished: the file entry it hides stops being public; a second hide emits nothing", async () => {
+      const announcing: Writer = { ...mixedWriter(), announce: (announcement) => announceEntry(db, announcement) }
+      await trashEntry(announcing, "docs", "intro", { version: 0 })
+      await trashEntry(announcing, "docs", "intro", { version: 1 })
+      await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
+      await trashEntry(announcing, "docs", "setup", { version: 1 })
+      const file = { tenant, collection: "docs" }
+      expect(emitted).toEqual([
+        ["cms.unpublished", { ...file, id: "intro", version: 1, path: "/intro" }],
+        ["cms.unpublished", { ...file, id: "setup", version: 2, path: "/setup" }],
+      ])
     })
 
     test("a sweep whose lease ends stops before its next step, and the next sweep does the rest", async () => {

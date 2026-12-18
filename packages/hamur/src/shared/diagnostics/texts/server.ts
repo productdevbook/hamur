@@ -1226,7 +1226,7 @@ export const HAMUR_E2415 = {
 
 export const HAMUR_E2416 = {
   code: "HAMUR_E2416",
-  message: "{label}: not an app event; declare it in server/events.ts",
+  message: "{label}: not an app event; declare it in server/events.ts or in a module's addAppEvents file",
 } as const
 
 export const HAMUR_E2417 = {

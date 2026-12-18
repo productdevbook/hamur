@@ -13,7 +13,6 @@ import { createSqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags } from "./cache-tags.ts"
-import { entryGates } from "./entries.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -703,50 +702,81 @@ export async function deleteEntry(
   await announced(writer, { tenant, collection, id, version })
 }
 
-const UNPUBLISHING = new Set(["unpublish", "archive", "trash", "hide"])
+type Revision = { version: number | string; entry: unknown; created_at: unknown }
+
+/** A time as a dialect reads it back, from a column or from the JSON of a revision. */
+function timeOf(value: unknown): number {
+  if (value instanceof Date) return value.getTime()
+  const text = String(value)
+  // MySQL writes a datetime into JSON as `YYYY-MM-DD hh:mm:ss.ffffff`, without a zone; it is stored in UTC.
+  return Date.parse(/^\d{4}-\d\d-\d\d \d/.test(text) ? `${text.replace(" ", "T")}Z` : text)
+}
+
+const isSet = (value: unknown) => value !== null && value !== undefined
+
+const isHidden = (entry: Record<string, unknown>) => Number(entry.hidden) === 1
+
+/** Whether visitors read the entry of a revision at `at`: the read gate, on the row as that version wrote it. */
+function readable(entry: Record<string, unknown>, at: number): boolean {
+  return (
+    (entry.status === "published" || entry.status === "scheduled") &&
+    !isHidden(entry) &&
+    !isSet(entry.trashed_at) &&
+    isSet(entry.published_at) &&
+    timeOf(entry.published_at) <= at &&
+    (!isSet(entry.unpublish_at) || timeOf(entry.unpublish_at) > at)
+  )
+}
 
 /**
- * The app event of an announce: `cms.unpublished` for an entry whose `unpublish_at` passed or that an unpublish, an archive, the
- * trash or a hide took from visitors, `cms.published` for one they read at `now`, none for a draft saved or a publish scheduled.
+ * The app event of an announce, decided by the revision of the announced version and the one before it at the moment of that
+ * write, so a late announce of an older version emits what that write did: `cms.published` when visitors read the entry the write
+ * left, `cms.unpublished` when the write took from them an entry they read, or a file entry its hidden row now hides, or for an
+ * entry whose `unpublish_at` passed; none for a write that leaves an entry they did not read unread.
  */
 async function entryEvent(
   db: Database,
   { tenant, collection, id, version }: Announcement,
   expired: boolean,
-  now: Date,
-): Promise<"cms.published" | "cms.unpublished" | undefined> {
-  if (expired) return "cms.unpublished"
-  const live =
-    await db.first`SELECT id FROM cms_entries WHERE ${entryGates(collection, { tenant, drafts: false, now })} AND id = ${id}`
-  if (live) return "cms.published"
-  const write = await db.first<{
-    action: string
-  }>`SELECT action FROM cms_audit WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${version}`
-  return write && UNPUBLISHING.has(write.action) ? "cms.unpublished" : undefined
+): Promise<{ name: "cms.published" | "cms.unpublished"; path: string | null } | undefined> {
+  const revisions =
+    await db.sql<Revision>`SELECT version, entry, created_at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${version - 1} AND version <= ${version}`
+  const entryAt = (at: number) => {
+    const revision = revisions.find((row) => versionOf(row.version) === at)
+    return revision && (readJson(db.dialect, revision.entry) as Record<string, unknown>)
+  }
+  const after = entryAt(version)
+  if (!after) return undefined
+  const path = typeof after.path === "string" ? after.path : null
+  if (expired) return { name: "cms.unpublished", path }
+  const at = timeOf(revisions.find((row) => versionOf(row.version) === version)!.created_at)
+  if (readable(after, at)) return { name: "cms.published", path }
+  const before = entryAt(version - 1)
+  const tookAway = before ? readable(before, at) || (isHidden(after) && !isHidden(before)) : isHidden(after)
+  return tookAway ? { name: "cms.unpublished", path } : undefined
 }
 
 /**
- * The body of `cms:announce`: revalidates the entry's tags, emits `cms.published` or `cms.unpublished`, then sets
+ * The body of `cms:announce`: revalidates the entry's tags, emits `cms.published` or `cms.unpublished` (`entryEvent`), then sets
  * `announced_version` where it is lower, so a repeat costs a counter and nothing else, and a listener that throws leaves it for the
  * retry. A deleted entry has no row to mark: its row in `cms_deletes` goes, as does one an announce of a later version covers.
- * `expired`, for an entry whose `unpublish_at` has passed at `now`, announces it even when its version is announced.
+ * `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is announced.
  */
 export async function announceEntry(
   db: Database,
   announcement: Announcement,
-  { expired = false, now = new Date() }: { expired?: boolean; now?: Date } = {},
+  { expired = false }: { expired?: boolean } = {},
 ): Promise<void> {
   const { tenant, collection, id, version } = announcement
   const row = await db.first<{
     announced_version: number | string
-    path: string | null
-  }>`SELECT announced_version, path FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const covered = !expired && row !== undefined && versionOf(row.announced_version) >= version
   if (!covered) {
     await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
     if (row) {
-      const event = await entryEvent(db, announcement, expired, now)
-      if (event) await emitAppEvent(event, { tenant, collection, id, version, path: row.path ?? null })
+      const event = await entryEvent(db, announcement, expired)
+      if (event) await emitAppEvent(event.name, { tenant, collection, id, version, path: event.path })
       await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
     }
   }
@@ -800,8 +830,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const announce =
-    sweep.announce ??
-    ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired, now }))
+    sweep.announce ?? ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired }))
   const log = sweep.log ?? useLogger().child({ name: "cms" })
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,
