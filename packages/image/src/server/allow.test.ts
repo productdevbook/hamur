@@ -120,6 +120,18 @@ describe("ImageBlobStore.allow", () => {
     expect([closed.status, await closed.text()]).toEqual([404, 'image: blob "a/1.png" not found'])
   })
 
+  test("an allowed answer is private, so no shared cache serves it without the check", async () => {
+    const { get } = setup(() => true)
+    const first = await get(URL_OF, eventOf("x"))
+    const repeat = await get(URL_OF, eventOf("x"), { headers: { "if-none-match": first.headers.get("etag")! } })
+    const open = await setup().get(URL_OF)
+    expect([first.headers.get("cache-control"), repeat.headers.get("cache-control")]).toEqual([
+      "private, max-age=3600",
+      "private, max-age=3600",
+    ])
+    expect(open.headers.get("cache-control")).toBe("public, max-age=3600")
+  })
+
   test("a store without allow answers as it did", async () => {
     const { get, reads } = setup()
     const withEvent = await get(URL_OF, eventOf("x"))

@@ -191,6 +191,8 @@ interface Found {
   load(): Promise<Uint8Array | ImageRefusal | undefined>
   /** Set when `tag` was remembered rather than read: what a cache miss or a width check reads instead. */
   reread?: () => Promise<Found | ImageRefusal>
+  /** The source is read under a store's `allow`: no shared cache may keep the answer. */
+  gated?: true
 }
 
 interface Fetched {
@@ -210,7 +212,9 @@ export function createImageEndpoint(
   const transform = env.transform ?? transformImage
   const route = options.path ?? IMAGE_ROUTE
   const prefix = `${options.baseURL}${route}`
-  const shared = `public, max-age=${endpoint.maxAge ?? 3600}`
+  const maxAge = endpoint.maxAge ?? 3600
+  const shared = `public, max-age=${maxAge}`
+  const gated = `private, max-age=${maxAge}`
   const matchers = options.domains.map(compileDomain)
   const aliases = Object.values(options.alias).map((target) => new URL(target).href)
   const running = new Map<string, Promise<Uint8Array | ImageRefusal>>()
@@ -307,7 +311,13 @@ export function createImageEndpoint(
         await env.cache().setItemRaw(await blobIndexKey(key), encoder.encode(JSON.stringify({ tag, at: Date.now() })))
       } catch {}
     }
-    return { tag, pinned: false, shown: key, load: async () => bytes }
+    return {
+      tag,
+      pinned: false,
+      shown: key,
+      load: async () => bytes,
+      ...(store.allow === undefined ? {} : { gated: true }),
+    }
   }
 
   async function findBlob(key: string, event: HamurEvent | undefined): Promise<Found | ImageRefusal> {
@@ -324,7 +334,14 @@ export function createImageEndpoint(
       const found = await reread()
       return isRefusal(found) ? found : found.load()
     }
-    return { tag: known, pinned: false, shown: key, load, reread }
+    return {
+      tag: known,
+      pinned: false,
+      shown: key,
+      load,
+      reread,
+      ...(store.allow === undefined ? {} : { gated: true }),
+    }
   }
 
   async function findLocal(parsed: ImageRequest, event: HamurEvent | undefined): Promise<Found | ImageRefusal> {
@@ -422,7 +439,15 @@ export function createImageEndpoint(
     const headers = {
       "content-type": TYPES[parsed.extension],
       etag,
-      "cache-control": guarded ? PRIVATE : endpoint.dev ? "no-cache" : found.pinned ? IMMUTABLE : shared,
+      "cache-control": guarded
+        ? PRIVATE
+        : endpoint.dev
+          ? "no-cache"
+          : found.pinned
+            ? IMMUTABLE
+            : found.gated
+              ? gated
+              : shared,
       "x-content-type-options": "nosniff",
     }
     if (matchesTag(incoming.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers })
