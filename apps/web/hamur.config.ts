@@ -5,9 +5,13 @@ import { docsEntries } from "./build/docs-loader.ts"
 import { SECTIONS, llmsSections, pagesOf } from "./lib/nav-groups.ts"
 import { readOlderMajor } from "./build/older-major.ts"
 import { changelogSource } from "./build/changelog-source.ts"
+import { firstPartySentence } from "./lib/module-list.ts"
 import content from "@hamur/content"
 import fonts from "@hamur/fonts"
 import seo from "@hamur/seo"
+
+const BASE =
+  "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, with file routing, data loading, a server, a build and deploy presets."
 
 const older = await readOlderMajor()
 const changelog = await changelogSource()
@@ -30,8 +34,7 @@ export default defineConfig(() => ({
       raw: "body",
       llms: {
         title: "Hamur",
-        description:
-          "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, with file routing, data loading, a server, a build and deploy presets.",
+        description: `${BASE} ${firstPartySentence()}`,
         sections: llmsSections(),
       },
     }),

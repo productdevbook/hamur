@@ -27,7 +27,7 @@ Every docs page is also served as Markdown, with its code samples in place: add 
 
 @include samples/ai/fetch-docs.sh
 
-The `hamur` package carries the same Markdown for the version you installed, in `node_modules/hamur/docs/`: `docs/<path>.md` is the page `/<path>`, and `docs/index.md` is the home page. An agent should read that folder first, because the web shows the latest version. [Hamur for coding agents](/agents/hamur) is the long instructions to start from.
+The `hamur` package carries the same Markdown for the version you installed, in `node_modules/hamur/docs/`: `docs/<path>.md` is the page `/<path>`, and `docs/index.md` is the home page. An agent should read that folder first, because the web shows the latest version. [Hamur for coding agents](/agents/hamur) is the long instructions to start from; its [module table](/agents/hamur#use-a-first-party-module-before-you-add-a-package) lists the first-party modules an agent uses before it adds a package.
 
 ## The docs MCP server
 

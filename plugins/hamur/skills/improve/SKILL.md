@@ -1,11 +1,11 @@
 ---
 name: improve
-description: Clean up an app that runs on Hamur, the full-stack web framework (npm package `hamur`). Replaces hand-written API types and fetch wrappers with what Hamur infers, empties `shared/` of what only one side uses, and removes leftovers of the old framework. Use after a migration to Hamur, or when the user asks to clean up, simplify or improve a Hamur app.
+description: Clean up an app that runs on Hamur, the full-stack web framework (npm package `hamur`). Replaces hand-written API types and fetch wrappers with what Hamur infers, empties `shared/` of what only one side uses, and removes leftovers of the old framework and swaps a package that a first-party module replaces for the module. Use after a migration to Hamur, or when the user asks to clean up, simplify or improve a Hamur app.
 ---
 
 # Clean up a Hamur app
 
-Change how the code is written, never what the app does. Do the four kinds below and nothing else.
+Change how the code is written, never what the app does. Do the five kinds below and nothing else.
 
 `docs/…` below is in `node_modules/hamur/docs/`, the docs of the installed version; install the packages first if the folder is missing. Read `docs/agents/hamur.md` and `docs/typescript.md` first.
 
@@ -17,7 +17,7 @@ Change how the code is written, never what the app does. Do the four kinds below
 
 ## 2. Show the list, then ask
 
-List what you find under the four kinds, each with its `file:line` and what replaces it. Mark every file, package and endpoint that would be deleted. Ask which of them to do, and **change nothing before the answer**. An empty kind is a good result; do not look for something to fill it.
+List what you find under the five kinds, each with its `file:line` and what replaces it. Mark every file, package and endpoint that would be deleted. Ask which of them to do, and **change nothing before the answer**. An empty kind is a good result; do not look for something to fill it.
 
 ### Types
 
@@ -59,8 +59,17 @@ Packages, config files, scripts, components and `old/` from the framework before
 - CI or a `Dockerfile` that still runs the old framework is fixed, not deleted.
 - Remove packages with the app's package manager. Never delete a file that git does not track.
 
+### Packages a module replaces
+
+Run `bunx hamur module replaces`. It lists each dependency of `package.json` that a first-party module replaces, with the module and its docs page. Nothing listed is a good result.
+
+- List a package only when the app imports it: `git grep -n "<package>"` over everything git tracks. A dependency that nothing imports is a Leftover.
+- Read the page of the module (`docs/<page>.md`) first. For each package say what replaces it and what changes: the call sites (`file:line`), the module to add (`bunx hamur module add <name>`), the variables it needs in `app/env.ts`, and anything the app uses that the page does not cover. A feature the page lacks keeps the package: say so in the list and leave it.
+- Mark a package **changes what visitors see** when the swap can end sessions, change stored data, or change an address or a message a visitor receives. That is any `@hamur/auth` swap for a session library, and an `@hamur/i18n` swap where the locale URLs differ. Do it only when the user names that package in the answer.
+- A package that is not in the list is not replaced. `drizzle-orm`, `prisma` and `sharp` are not: no module does their job.
+
 ## 3. Do it
 
-One kind at a time, in the order above, and one commit for each kind. After each kind run the checks of step 1 again, and commit only when all pass, naming the files. When Hamur does not do what its docs say, use the skill `report` of this plugin. If a change cannot pass without `any`, `@ts-ignore` or a deleted test, undo that change (`git restore --staged --worktree <files>`) and tell the user.
+One kind at a time, in the order above, and one commit for each kind. After each kind run the checks of step 1 again, and commit only when all pass, naming the files. The kind "Packages a module replaces" removes the package with the app's package manager and adds the module with `bunx hamur module add`, in that commit. When Hamur does not do what its docs say, use the skill `report` of this plugin. If a change cannot pass without `any`, `@ts-ignore` or a deleted test, undo that change (`git restore --staged --worktree <files>`) and tell the user.
 
 At the end say what was removed, what you left and why. Do not push or deploy.

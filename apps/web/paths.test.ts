@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { checkCeiling, staticGraph } from "../../tests/utils/static-graph.ts"
 import { docsEntries } from "./build/docs-loader.ts"
+import registry from "./data/modules.json" with { type: "json" }
 import { withPresetTier } from "./build/preset-tiers.ts"
 
 const docsSite = import.meta.dir
@@ -80,6 +81,9 @@ async function listedPaths(): Promise<string[]> {
 test("llms.txt links every page of the build except /errors/<code>, each once", async () => {
   const text = await output("llms.txt")
   expect(text.startsWith("# Hamur\n\n> ")).toBe(true)
+  const quote = text.split("\n")[2]!
+  for (const entry of registry.filter((entry) => entry.firstParty))
+    expect(quote.split(`\`${entry.npm}\``), entry.npm).toHaveLength(2)
   const listed = await listedPaths()
   expect(new Set(listed).size).toBe(listed.length)
   const entries = (await docsEntries(docsSite)).map((entry) => entry.path).filter((path) => !isErrorCode(path))

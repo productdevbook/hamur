@@ -50,6 +50,41 @@ A handler is a typed function. A page imports it from `#server` and calls it; on
 
 See [Data](/data), [Handlers](/handlers) and [Forms and login](/forms-and-login).
 
+## Use a first-party module before you add a package
+
+Hamur has first-party modules (`@hamur/<name>`) for the jobs below. When the app needs one of them, use the module: it is written for the adapters and presets Hamur supports, the app's config types its options, and its page and its errors are in these docs. A package for the same job leaves the app with two ways to do one thing.
+
+| When the app needs                                                                        | Use                    | Page                            |
+| ----------------------------------------------------------------------------------------- | ---------------------- | ------------------------------- |
+| Alpine.js in an `html` app                                                                | `@hamur/alpine`        | [Alpine.js](/alpine)            |
+| to sign people in: a session, passwords, OAuth, passkeys, email links, two-factor, guards | `@hamur/auth`          | [Auth](/auth)                   |
+| to store and serve files: a disk, an S3 or R2 bucket, uploads, signed URLs                | `@hamur/blob`          | [Blob](/blob)                   |
+| Markdown, YAML, JSON, TOML or CSV files as collections to query: a blog, docs             | `@hamur/content`       | [Content](/content)             |
+| Sass, Less, Stylus or PostCSS                                                             | `@hamur/css`           | [Styling](/styling)             |
+| a SQL database: queries, migrations, Postgres, MySQL, SQLite or D1                        | `@hamur/db`            | [Database](/database)           |
+| a panel of routes, data, state and logs while you develop                                 | `@hamur/devtools`      | [Devtools](/devtools)           |
+| web fonts that load from your own origin                                                  | `@hamur/fonts`         | [Fonts](/fonts)                 |
+| translated messages and routes for each locale                                            | `@hamur/i18n`          | [Internationalization](/i18n)   |
+| icons by name                                                                             | `@hamur/icon`          | [Icons](/icons)                 |
+| responsive images: sizes, formats, placeholders                                           | `@hamur/image`         | [Images](/image)                |
+| to send mail: SMTP, Resend, Postmark, SendGrid or Mailgun                                 | `@hamur/mail`          | [Mail](/mail)                   |
+| to tell a person by mail, webhook, an inbox or the page they have open                    | `@hamur/notifications` | [Notifications](/notifications) |
+| the image a link preview shows                                                            | `@hamur/og-image`      | [OG images](/og-image)          |
+| an installable app, offline pages, a service worker or web push                           | `@hamur/pwa`           | [PWA and service workers](/pwa) |
+| analytics, tag managers, maps, chat or embeds                                             | `@hamur/scripts`       | [Scripts](/scripts)             |
+| a sitemap, `robots.txt`, structured data or search tags                                   | `@hamur/seo`           | [SEO](/seo)                     |
+| Tailwind CSS 4                                                                            | `@hamur/tailwind`      | [Styling](/styling)             |
+| to test components                                                                        | `@hamur/test-utils`    | [Testing](/testing)             |
+| a Vite plugin in the build                                                                | `@hamur/vite-compat`   | [Vite plugins](/vite-plugins)   |
+
+Add one with `bunx hamur module add <name>`: it installs the package and adds the call to `use` in `hamur.config.ts` (`test-utils` and `vite-compat` are installed only, and the command says how to use them). Read its page before you write code: it lists the options, the variables the app declares in `app/env.ts` and the errors.
+
+- **Prefer the module.** When a row fits the job, use the module and add no package for it.
+- **A package is fine when no row fits.** Add a third-party package for a job that is in no row, and for a job that is in a row when the page says the module does not do it. Say in your answer which package you added and why no module does the job.
+- **A database library stays.** `@hamur/db` has no query builder; a library such as Drizzle runs on its connection (the page shows it).
+
+A package the app has already may be one that a module replaces. `bunx hamur module replaces` lists them with the module and its page. Do not swap one while you do something else: tell the user, and the skill `improve` of the [plugin](/ai-and-editors#the-plugin-for-claude-code-and-codex) does it after a yes.
+
 ## Import every name
 
 There are no auto-imports. A file imports each name it uses, from `hamur/app`, `hamur/server`, `@hamur/adapter-<library>`, a module's package or a relative path. `defineConfig` comes from `hamur`. An agent that writes a name it did not import writes a bug.
