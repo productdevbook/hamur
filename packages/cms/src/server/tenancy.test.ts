@@ -17,7 +17,6 @@ import { defineMiddleware, useSession, type HamurEvent, type TenantSource } from
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createEntryStore } from "./entries.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
-import { createOutputs } from "./outputs.ts"
 import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
 import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
@@ -28,6 +27,8 @@ mock.module("#hamur/auth/access-tokens", () => ({ accessTokens: undefined }))
 mock.module("#hamur/auth/atproto", () => ({ routes: [], hostFetch: undefined }))
 mock.module("#hamur/auth/email", () => ({ email: undefined, siteUrl: null, templates: [], loadMail: undefined }))
 mock.module("#hamur/auth/webauthn", () => ({ webauthn: { used: false, listedHosts: false } }))
+mock.module("#hamur/cms/tenancy", () => ({ baseURL: "/", adminPath: "/admin", admin: "/admin" }))
+const { createOutputs } = await import("./outputs.ts")
 const { answerHandoff, handoffURL, HANDOFF } = await import("./handoff.ts")
 const { createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
 
@@ -139,6 +140,9 @@ const pages = createStore({ posts: { type: "page", expose: true, store: "db" } }
 const outputs = createOutputs({
   pages: ["posts"],
   baseURL: "/",
+  llms: { raw: true, title: "Site", description: undefined, sections: [{ title: "Posts", collection: "posts" }] },
+  llmsFull: {},
+  database: () => db,
   query: (event, name) => createQuery((query) => queryStore(pages, name, query, event)),
 })
 
@@ -202,11 +206,13 @@ function serve(
           middleware: [
             { route: "/app-step", handler: defineMiddleware(() => new Response("app step")) },
             defineMiddleware(({ event }) => step(event)),
-            defineMiddleware(({ event }) => outputs.markdown(event)),
             {
               route: "/_sitemap",
-              handler: defineMiddleware(async ({ event }) => Response.json(await outputs.sitemap(event))),
+              handler: defineMiddleware(async ({ event }) =>
+                Response.json(await outputs.sitemap(event, { offset: 0, limit: 100 })),
+              ),
             },
+            defineMiddleware(({ event }) => outputs.answer(event)),
             { route: "/admin/handoff", handler: handoffStep },
             {
               route: "/login",
@@ -425,15 +431,18 @@ describe("the CMS's request step", () => {
 })
 
 describe("the CMS's outputs per tenant", () => {
-  test("<path>.md and the sitemap answer each site's own published pages, cached per tenant", async () => {
-    await tenant("a", [{ host: "a.com", primary: true }])
-    await tenant("b", [{ host: "b.com", primary: true }])
+  test("<path>.md, the sitemap, llms.txt, llms-full.txt and a feed answer each site's own published pages, cached per tenant", async () => {
+    const settings = { feeds: [{ path: "/feed.xml", collections: ["posts"] }] }
+    await tenant("a", [{ host: "a.com", primary: true }], { settings })
+    await tenant("b", [{ host: "b.com", primary: true }], { settings })
     await post("a", "hello", "A says hello")
     await post("a", "only", "A alone")
     await post("b", "hello", "B says hello")
     const { get } = serve()
     const sitemapOf = async (host: string) =>
-      ((await (await get(`http://${host}/_sitemap`)).json()) as Array<{ loc: string }>).map(({ loc }) => loc)
+      ((await (await get(`http://${host}/_sitemap`)).json()) as { entries: Array<{ loc: string }> }).entries.map(
+        ({ loc }) => loc,
+      )
     for (let round = 0; round < 2; round++) {
       expect(await (await get("http://a.com/hello.md")).text()).toContain("A says hello")
       expect(await (await get("http://b.com/hello.md")).text()).toContain("B says hello")
@@ -442,6 +451,18 @@ describe("the CMS's outputs per tenant", () => {
       expect(await sitemapOf("a.com")).toEqual(["/hello", "/only"])
       expect(await sitemapOf("b.com")).toEqual(["/hello"])
       expect(await sitemapOf("example.com")).toEqual([])
+      for (const path of ["/llms.txt", "/llms-full.txt", "/feed.xml"]) {
+        const [ofA, ofB] = [
+          await (await get(`http://a.com${path}`)).text(),
+          await (await get(`http://b.com${path}`)).text(),
+        ]
+        expect(ofA, path).toContain("A alone")
+        expect(ofA, path).not.toContain("B says hello")
+        expect(ofB, path).toContain("B says hello")
+        expect(ofB, path).not.toMatch(/A alone|A says hello|a\.com/)
+      }
+      expect((await get("http://example.com/feed.xml")).status).toBe(404)
+      expect(await (await get("http://example.com/llms.txt")).text()).not.toContain("hello")
     }
   })
 })

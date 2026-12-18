@@ -11,7 +11,7 @@ import {
   type FeedInput,
   type HamurEvent,
 } from "hamur/server"
-import { appAccessRuleOf, BASE_TENANT, cacheFork, createSqlFragment, isPrerender } from "hamur/server/internal"
+import { appAccessRuleOf, cacheFork, createSqlFragment, isPrerender } from "hamur/server/internal"
 import { collectionTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { readFeeds, type Feed } from "./feeds.ts"
@@ -86,8 +86,8 @@ const fillEvent = (given: HamurEvent): HamurEvent => {
   }
 }
 
-/** A page an access rule of `routeRules` protects is in no output. */
-function isOpen(path: string, file?: string): boolean {
+/** Whether `file` may hold the page `path`: no access rule of `routeRules` protects the page, or the file is under the same one. */
+function isOpen(path: string, file: string): boolean {
   const ruleOf = appAccessRuleOf()
   return !ruleOf || ruleOf(path, file) === undefined
 }
@@ -144,12 +144,15 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
         pages.map(async (collection) => {
           const [entries, rows] = await Promise.all([
             query(event, collection).all(),
-            db.sql<{ id: unknown; published_at: unknown }>`select id, published_at from cms_entries where ${entryGates(collection, { tenant, drafts: false, now })}`,
+            db.sql<{
+              id: unknown
+              published_at: unknown
+            }>`select id, published_at from cms_entries where ${entryGates(collection, { tenant, drafts: false, now })}`,
           ])
           const published = new Map(rows.map((row) => [String(row.id), iso(row.published_at)]))
           return entries.flatMap((entry): PagePath[] => {
             const path = pathOf(entry)
-            if (path === undefined || !isOpen(path)) return []
+            if (path === undefined) return []
             const lastmod = published.get(String((entry as { id?: unknown }).id))
             return [{ collection, path, ...(lastmod ? { lastmod } : {}) }]
           })
@@ -184,14 +187,15 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     async function cmsLlms(tenant: string, origin: string, fork: HamurEvent): Promise<{ index: string; full: string }> {
       const event = fillEvent(fork)
       const site = useSiteConfig(event)
-      const base = tenant === BASE_TENANT
+      const base = useSiteConfig()
+      const own = (key: "name" | "description") => (site[key] === base[key] ? undefined : site[key])
       const heading = {
-        title: (base ? undefined : site.name) ?? llms.title ?? site.name ?? new URL(origin).hostname,
-        description: (base ? undefined : site.description) ?? llms.description,
+        title: own("name") ?? llms.title ?? site.name ?? new URL(origin).hostname,
+        description: own("description") ?? llms.description,
       }
       const sections = await Promise.all(
         llms.sections.map(async ({ title, collection, where, entries }) => {
-          if (entries) return { title, entries: entries.map((entry) => ({ ...entry, body: undefined })) }
+          if (entries) return { title, entries: entries.map((entry) => ({ ...entry, body: undefined, built: true })) }
           let asked = query(event, collection)
           for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
             asked = asked.where(field, operator, value)
@@ -200,7 +204,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
             title,
             entries: found.flatMap((entry) => {
               const path = pathOf(entry)
-              if (path === undefined || !isOpen(path)) return []
+              if (path === undefined) return []
               return [
                 {
                   collection,
@@ -209,6 +213,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
                   title: text(entry.title),
                   description: text(entry.description),
                   body: entry.body,
+                  built: false,
                 },
               ]
             }),
@@ -217,15 +222,21 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
       )
       const listed = sections.map(({ title, entries }) => ({
         title,
-        entries: entries.map(({ path, title, description }): LlmsEntry => ({ path, title, description })),
+        entries: entries
+          .filter(({ built, path }) => built || isOpen(path, "/llms.txt"))
+          .map(({ path, title, description }): LlmsEntry => ({ path, title, description })),
       }))
       const seen = new Set<string>()
       const sources: string[] = []
       for (const entry of sections.flatMap(({ entries }) => entries)) {
         const key = `${entry.collection}\0${entry.id}`
-        if (seen.has(key)) continue
+        if (seen.has(key) || !(entry.built || isOpen(entry.path, "/llms-full.txt"))) continue
         seen.add(key)
-        const source = entry.body === undefined ? llmsFull[key] : stringifyMarkdown(entry.body as MdRoot)
+        const source = entry.built
+          ? llmsFull[key]
+          : entry.body === undefined || entry.body === null
+            ? undefined
+            : stringifyMarkdown(entry.body as MdRoot)
         if (source !== undefined) sources.push(source.trimEnd())
       }
       return { index: llmsText(heading, listed, origin, baseURL), full: llmsFullText(sources) }
@@ -258,7 +269,9 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     warned.add(key)
     event.log
       .child({ name: "cms" })
-      .warn(`cms: feed ${path} of site ${tenant} lists collection ${JSON.stringify(collection)}, which this site does not have`)
+      .warn(
+        `cms: feed ${path} of site ${tenant} lists collection ${JSON.stringify(collection)}, which this site does not have`,
+      )
   }
 
   const feedOf = defineCachedFunction(
@@ -284,7 +297,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
         : []
       const items = rows.flatMap((row) => {
         const link = String(row.path)
-        if (!isOpen(link)) return []
+        if (!isOpen(link, path)) return []
         const data = (json(db, row.data) ?? {}) as Record<string, unknown>
         const description = text(data.description)
         return [
@@ -358,7 +371,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     /** The sitemap source's part `[offset, offset + limit)` of the site's published db pages, of `total`. */
     async sitemap(event: HamurEvent, { offset, limit }: { offset: number; limit: number }) {
       const { tenant, origin, fork } = siteOf(event)
-      const list = await pageList(tenant, origin, fork)
+      const list = (await pageList(tenant, origin, fork)).filter(({ path }) => isOpen(path, "/sitemap.xml"))
       return {
         total: list.length,
         entries: list

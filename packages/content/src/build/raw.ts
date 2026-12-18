@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import { join } from "node:path"
 import { addTemplate, DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
 import { rawPath } from "../runtime/raw-path.ts"
@@ -124,6 +126,13 @@ export function llmsModule(
   ].join("\n")
 }
 
+/** Emits a path `@hamur/cms` answers where `public/` holds a file for it, so the build fails with the collision it has beside the written files. */
+function claimLlms({ options }: HamurContext): void {
+  for (const file of ["llms.txt", "llms-full.txt"])
+    if ([options, ...options.layers].some(({ publicDir }) => existsSync(join(publicDir, file))))
+      emitPublicAsset(`/${file}`, "")
+}
+
 /**
  * Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and a static preset's output holds
  * them. On a server preset a collection with `store: "db"` gets no file: `@hamur/cms` answers its `<path>.md`, and when a section of
@@ -140,7 +149,6 @@ export function setupRaw(
   const atRunTime = (name: string) => !buildsRows(hamur) && config.collections[name]!.store === "db"
   const served = llms !== undefined && llms.sections.some(({ collection }) => atRunTime(collection))
   const text = (entry: PageEntry) => rawSource(entry, config.collections[entry.collection]!, raw, index)
-  const isPublic = publicIn(hamur)
   const built = async () => {
     const entries = await index.read()
     return llms!.sections.map((section) =>
@@ -154,6 +162,7 @@ export function setupRaw(
     server: true,
     getContents: async () => {
       if (!served) return llmsModule(raw, llms, [])
+      const isPublic = publicIn(hamur)
       const sections = (await built()).map(({ title, collection, where, entries }) => ({
         title,
         collection,
@@ -179,6 +188,7 @@ export function setupRaw(
     filename: "content/llms-full",
     server: true,
     getContents: async () => {
+      const isPublic = publicIn(hamur)
       const sources: Record<string, string> = {}
       if (served)
         for (const { entries } of await built())
@@ -193,7 +203,9 @@ export function setupRaw(
   })
   if (!raw && !llms) return
   hamur.hooks.hook("build:before", async () => {
+    if (served) claimLlms(hamur)
     const entries = await index.read()
+    const isPublic = publicIn(hamur)
     if (raw) {
       for (const [name, collection] of Object.entries(config.collections)) {
         if (collection.type !== "page" || atRunTime(name)) continue

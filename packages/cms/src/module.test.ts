@@ -476,6 +476,8 @@ test(
     expect(sitemapSourcesOf(hamur)).toEqual([join(import.meta.dir, "server/sitemap.ts")])
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(sitemapSourcesOf(plain)).toEqual([])
+    const site = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
+    expect(sitemapSourcesOf(site)).toEqual([])
   },
   TIMEOUT,
 )

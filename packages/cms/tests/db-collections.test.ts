@@ -132,7 +132,10 @@ test(
   "on a server preset content.raw and a content.llms section over a db collection write the server templates for @hamur/cms",
   async () => {
     const sections = '[{ title: "Blog", collection: "blog" }, { title: "Docs", collection: "docs" }]'
-    const app = await appOf({ content: `{ raw: "body", llms: { title: "Site", sections: ${sections} } }`, config: SITE })
+    const app = await appOf({
+      content: `{ raw: "body", llms: { title: "Site", sections: ${sections} } }`,
+      config: SITE,
+    })
     const hamur = await createContext({ rootDir: app.root })
     const llms = await hamur.vfs.source("#hamur/content/llms", "server")
     expect(llms).toContain('export const raw = "body";')
@@ -144,7 +147,7 @@ test(
     expect(full).toBe('export default {"blog\\u0000blog/a":"# A post\\n\\nWritten in a file."};\n')
     const plain = await createContext({ rootDir: (await appOf({ content: `{ raw: true }` })).root })
     expect(await plain.vfs.source("#hamur/content/llms", "server")).toBe(
-      'export const raw = true;\nexport const title = undefined;\nexport const description = undefined;\nexport const sections = [];\n',
+      "export const raw = true;\nexport const title = undefined;\nexport const description = undefined;\nexport const sections = [];\n",
     )
     expect(await plain.vfs.source("#hamur/content/llms-full", "server")).toBe("export default {};\n")
   },

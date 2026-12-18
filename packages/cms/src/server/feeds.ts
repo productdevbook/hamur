@@ -73,14 +73,16 @@ export function checkFeeds(value: unknown, collections: readonly string[]): Feed
   return value as Feed[]
 }
 
-/** The feeds of a stored `settings.feeds`: each entry with a path and a list of collections, as a save checked it. */
+/** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has. */
 export function readFeeds(value: unknown): Feed[] {
   if (!Array.isArray(value)) return []
-  return value.filter(
-    (feed): feed is Feed =>
-      isRecord(feed) &&
-      typeof feed.path === "string" &&
-      Array.isArray(feed.collections) &&
-      feed.collections.every((collection) => typeof collection === "string"),
-  )
+  return value.filter((feed): feed is Feed => {
+    const listed: unknown[] = isRecord(feed) && Array.isArray(feed.collections) ? feed.collections : []
+    return (
+      problemOf(
+        [feed],
+        listed.filter((name) => typeof name === "string"),
+      ) === undefined
+    )
+  })
 }
