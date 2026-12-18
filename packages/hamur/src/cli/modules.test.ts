@@ -5,6 +5,11 @@ import { FIRST_PARTY_MODULES, moduleRange } from "./modules.ts"
 
 const packages = join(import.meta.dir, "../../..")
 
+/** Module packages an app is not offered yet, with the reason. */
+const NOT_OFFERED: Record<string, string> = {
+  cms: "its options, tables and command only: no app can use it until its admin, API and site render ship",
+}
+
 describe("first-party module list", () => {
   const peersOnHamur = (dir: string): boolean => {
     try {
@@ -18,7 +23,7 @@ describe("first-party module list", () => {
   }
   // A package with no hamur peer, such as @hamur/starters, is not a module and joins no module gate.
   const names = readdirSync(packages).filter(
-    (dir) => !dir.startsWith("adapter-") && dir !== "hamur" && peersOnHamur(dir),
+    (dir) => !dir.startsWith("adapter-") && dir !== "hamur" && !(dir in NOT_OFFERED) && peersOnHamur(dir),
   )
 
   test("each module has its range in templateVersions, the exact version of its package.json", async () => {
