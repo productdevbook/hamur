@@ -30,7 +30,7 @@ export interface BottomNavigationRootProps extends PartProps<BottomNavigationRoo
   navigationKeys?: boolean | undefined
 }
 
-export type BottomNavigationListState = BottomNavigationRootState
+export interface BottomNavigationListState {}
 
 export interface BottomNavigationListProps extends PartProps<BottomNavigationListState> {}
 

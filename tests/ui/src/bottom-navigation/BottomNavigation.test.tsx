@@ -30,10 +30,8 @@ import {
 } from './fixtures'
 
 /**
- * The behavior tests of BottomNavigation. Upstream has no bottom bar, so this file is the spec
- * (the decision of `docs/design/log/bottom-navigation-research.md`, sections 5 and 6 and the
- * Decision): it is written once in the neutral form and runs on every adapter and on the React
- * mirror.
+ * The behavior tests of BottomNavigation. Upstream has no bottom bar, so this file is the spec:
+ * it is written once in the neutral form and runs on every adapter and on the React mirror.
  *
  * jsdom has no layout, so the scroll position, the bar's height and the viewports are the
  * fixtures' (a scroller whose `scrollTop` the test sets, an `offsetHeight` read from the inline
@@ -554,6 +552,33 @@ describe('<BottomNavigation />', () => {
       expect(collapsed()).toBe(true)
     })
 
+    it('follows the document when it is given as the container', async () => {
+      mockLayout()
+      const page = document.scrollingElement ?? document.documentElement
+      const scroller = createScroller(0, page)
+      await render(<Bar rootProps={{ collapseOnScroll: 'down', scrollContainer: page }} />)
+
+      await scroller.scrollTo(300, window)
+
+      expect(collapsed()).toBe(true)
+    })
+
+    it('follows a column-reverse container, whose scrollTop is negative', async () => {
+      mockLayout()
+      const scroller = createScroller()
+      ;(scroller.element as HTMLElement).style.cssText =
+        'display: flex; flex-direction: column-reverse'
+      await render(
+        <Bar rootProps={{ collapseOnScroll: 'up', scrollContainer: scroller.element }} />,
+      )
+
+      await scroller.scrollTo(-300)
+      expect(collapsed()).toBe(true)
+
+      await scroller.scrollTo(0)
+      expect(collapsed()).toBe(false)
+    })
+
     it('expands on a collapsed bar when collapseOnScroll becomes never', async () => {
       mockLayout()
       const scroller = createScroller()
@@ -813,10 +838,10 @@ describe('<BottomNavigation />', () => {
       expect(keyboardOpen()).toBe(false)
 
       await viewport.resize({ innerHeight: 450 })
-      await blur(byTestId('text'))
-      await focus(byTestId('text'))
-
       expect(keyboardOpen()).toBe(true)
+
+      await viewport.resize({ innerHeight: 800 })
+      expect(keyboardOpen()).toBe(false)
     })
 
     it('is not set by a rotation that shortens the layout viewport', async () => {

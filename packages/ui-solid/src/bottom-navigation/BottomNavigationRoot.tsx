@@ -65,7 +65,7 @@ export function BottomNavigationList(props: BottomNavigationListProps): JSX.Elem
   return createComponent(bottomNavigationParts.List, props as never)
 }
 
-export type BottomNavigationListState = BottomNavigationRootState
+export interface BottomNavigationListState {}
 
 export interface BottomNavigationListProps
   extends

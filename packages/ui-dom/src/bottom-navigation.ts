@@ -152,16 +152,22 @@ function createRootApi(context: {
           }
           const container = typeof given === 'function' ? given() : given
           const scroller = container ?? doc.scrollingElement ?? html
-          const input = (): BottomNavigationScrollInput => ({
-            collapseOnScroll: mode,
-            scrollTop: scroller.scrollTop,
-            maxScroll: scroller.scrollHeight - scroller.clientHeight,
-            barHeight: height,
-          })
+          const isPage = scroller === doc.scrollingElement || scroller === html
+          // A column-reverse container starts at its end, with 0 there and negative values above.
+          const isReversed = win.getComputedStyle(scroller).flexDirection === 'column-reverse'
+          const input = (): BottomNavigationScrollInput => {
+            const maxScroll = scroller.scrollHeight - scroller.clientHeight
+            return {
+              collapseOnScroll: mode,
+              scrollTop: isReversed ? maxScroll + scroller.scrollTop : scroller.scrollTop,
+              maxScroll,
+              barHeight: height,
+            }
+          }
           scroll = createBottomNavigationScrollState(input())
           if (state.collapsed) set('collapsed', false)
           stopScroll = addEventListener(
-            container ?? win,
+            isPage ? win : scroller,
             'scroll',
             () => {
               if (!scroll) return
@@ -204,6 +210,7 @@ function createRootApi(context: {
       stops.push(
         addEventListener(doc, 'focusin', (event) => keyboard(getTarget(event))),
         addEventListener(doc, 'focusout', (event) => keyboard(event.relatedTarget)),
+        addEventListener(win, 'resize', read),
       )
       if (win.visualViewport) {
         stops.push(

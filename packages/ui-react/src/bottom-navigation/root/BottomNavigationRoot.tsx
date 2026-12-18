@@ -67,7 +67,7 @@ export const BottomNavigationList =
     Omit<BottomNavigationList.Props, 'ref'> & React.RefAttributes<HTMLUListElement>
   >
 
-export type BottomNavigationListState = BottomNavigationRoot.State
+export interface BottomNavigationListState {}
 
 export interface BottomNavigationListProps extends BaseUIComponentProps<
   'ul',

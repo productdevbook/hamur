@@ -5,8 +5,7 @@ import { act, fireEvent, screen } from '@mui/internal-test-utils'
 import { isJSDOM } from '#test-utils'
 
 /**
- * Shared by the BottomNavigation suite. Upstream has no bottom bar: the decision of
- * `docs/design/log/bottom-navigation-research.md` is the spec.
+ * Shared by the BottomNavigation suite. Upstream has no bottom bar: the suite is the spec.
  *
  * Elements are found by `data-testid`: `root`, `list`, then `item-`, `link-`, `icon-`, `label-` and
  * `badge-` followed by `home`, `inbox` or `profile`.
@@ -302,6 +301,9 @@ export function mockViewport(
         if (next.scale !== undefined) visual.scale = next.scale
       }
       await act(() => {
+        if (next.innerWidth !== undefined || next.innerHeight !== undefined) {
+          window.dispatchEvent(new Event('resize'))
+        }
         visual?.dispatchEvent(new Event('resize'))
       })
     },

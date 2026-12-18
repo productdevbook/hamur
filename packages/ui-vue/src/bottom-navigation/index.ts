@@ -12,7 +12,7 @@ export interface BottomNavigationRootState {
   /** Whether an on-screen keyboard is open. */
   keyboardOpen: boolean
 }
-export type BottomNavigationListState = BottomNavigationRootState
+export interface BottomNavigationListState {}
 
 export interface BottomNavigationItemState {
   /** Whether the item's Link is the current destination. */
