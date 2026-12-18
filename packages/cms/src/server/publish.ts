@@ -840,7 +840,7 @@ const SINCE_KEY = "cms:due:since"
 
 type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
 
-function cursorOf(stored: StoredCursor | null): SweepCursor | undefined {
+function cursorOf(stored: StoredCursor | null | undefined): SweepCursor | undefined {
   if (typeof stored?.at !== "string") return undefined
   const at = new Date(stored.at)
   if (Number.isNaN(at.getTime())) return undefined
