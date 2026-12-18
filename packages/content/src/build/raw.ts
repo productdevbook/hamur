@@ -2,7 +2,14 @@ import { DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
 import { rawPath } from "../runtime/raw-path.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
-import type { ContentConfig, ContentEntry, ContentOptions, LlmsOptions, PageEntry } from "../types.ts"
+import type {
+  CollectionDefinition,
+  ContentConfig,
+  ContentEntry,
+  ContentOptions,
+  LlmsOptions,
+  PageEntry,
+} from "../types.ts"
 import { publicIn } from "./access.ts"
 import type { ContentIndex } from "./index.ts"
 import { HAMUR_E5327 } from "../diagnostics/HAMUR_E5327.ts"
@@ -112,6 +119,22 @@ export function llmsText(llms: LlmsOptions, sections: readonly LlmsSection[], or
 /** Every listed page's source joined by a rule. */
 export const llmsFullText = (sources: readonly string[]): string => `${sources.join("\n\n---\n\n")}\n`
 
+/**
+ * The Markdown of a page entry: its body written out for a row's entry or a file entry a row changed, else the loader's body
+ * (`"body"`) or the file on disk, frontmatter included.
+ */
+export async function rawSource(
+  entry: PageEntry,
+  collection: CollectionDefinition,
+  raw: boolean | "body",
+  index: Pick<ContentIndex, "file" | "body" | "fromRow">,
+): Promise<string | undefined> {
+  if (rowsOnly(collection) || index.fromRow(entry.collection, entry.id)) return stringifyMarkdown(entry.body)
+  if (raw === "body") return index.body(entry.collection, entry.id)
+  const file = index.file(entry.collection, entry.id)
+  return file === undefined ? undefined : Bun.file(file).text()
+}
+
 /** Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and a static preset's output holds them. */
 export function setupRaw(
   options: ContentOptions,
@@ -130,12 +153,7 @@ export function setupRaw(
   }
   hamur.hooks.hook("build:before", async () => {
     const entries = await index.read()
-    const text = async (entry: PageEntry): Promise<string | undefined> => {
-      if (rowsOnly(config.collections[entry.collection]!)) return stringifyMarkdown(entry.body)
-      if (raw === "body") return index.body(entry.collection, entry.id)
-      const file = index.file(entry.collection, entry.id)
-      return file === undefined ? undefined : Bun.file(file).text()
-    }
+    const text = (entry: PageEntry) => rawSource(entry, config.collections[entry.collection]!, raw, index)
     const isPublic = publicIn(hamur)
     if (raw) {
       for (const [name, collection] of Object.entries(config.collections)) {

@@ -42,7 +42,10 @@ export function setupEntries(
           request: async () => ({ tenant: "base", drafts: false, now: new Date() }),
         })
       })())
-    setDbStore({ query: async (name, query, event) => (await open()).query(name, query, event) })
+    setDbStore({
+      query: async (name, query, event) => (await open()).query(name, query, event),
+      merge: async (name, files, event) => (await open()).merge(name, files, event),
+    })
     return undefined
   }
   let plugin: EntriesPlugin | undefined

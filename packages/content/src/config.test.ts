@@ -44,8 +44,11 @@ test('a collection with store: "db" needs no source, joins source and refuses a 
   })
   expect(
     checkConfig({ collections: { docs: { type: "page", store: "db", source: "docs/*.md" } } }).collections.docs,
-  ).toBeDefined()
+  ).toEqual({ type: "page", store: "db", source: "docs/*.md" })
   const loader = { name: "cms", load: async () => {} }
+  expect(() =>
+    checkConfig({ collections: { docs: { type: "page", store: "db", source: "docs/*.md", loader } } }),
+  ).toThrow('content.config.ts: collection "docs" sets source and loader; set one')
   expect(() => checkConfig({ collections: { posts: { type: "page", store: "db", loader } } })).toThrow(
     'content.config.ts: collection "posts" sets store: "db" and loader; set one',
   )

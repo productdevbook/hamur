@@ -13,6 +13,8 @@ export interface StoredCollection {
   order?: CollectionDefinition["order"]
   /** `"db"`: the entries are rows, read through the store `setDbStore` sets. */
   store?: "db"
+  /** `store: "db"` with `source`: the rows of the request's tenant are merged over the file entries at each query. */
+  mixed?: true
   /** Imports the whole collection as one JSON chunk (`hamur dev`). */
   load?(): Promise<{ default: ContentEntry[] }>
   /** The collection's chunks in source order, each imported on the collection's first read. */

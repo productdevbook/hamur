@@ -58,7 +58,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "created_at",
       "updated_at",
     ],
-    primaryKey: ["tenant_id", "id"],
+    primaryKey: ["tenant_id", "collection", "id"],
   },
   cms_revisions: {
     columns: ["tenant_id", "collection", "entry_id", "version", "entry", "author", "created_at"],
@@ -310,6 +310,16 @@ function suite(
       await save(db, entryRow("b", "posts/one", "/one"))
       await expect(save(db, entryRow("a", "posts/two", "/one"))).rejects.toThrow()
       await save(db, entryRow("a", "posts/three", "/three"))
+    })
+
+    test("an entry id is unique per tenant and collection, so two collections may each hold one id", async () => {
+      await save(db, { ...entryRow("a", "index", "/docs"), collection: "docs" })
+      await save(db, { ...entryRow("a", "index", "/blog"), collection: "blog" })
+      await expect(save(db, { ...entryRow("a", "index", "/docs-again"), collection: "docs" })).rejects.toThrow()
+      const [found] = await db.sql<{
+        n: number
+      }>`select count(*) as n from cms_entries where tenant_id = 'a' and id = 'index'`
+      expect(Number(found!.n)).toBe(2)
     })
 
     test("a row of 1,900,000 bytes is saved, one of 1,900,001 answers 413", async () => {

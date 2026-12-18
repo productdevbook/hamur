@@ -16,7 +16,7 @@ import { resolveRaw } from "./raw.ts"
 import { HAMUR_E5332 } from "../diagnostics/HAMUR_E5332.ts"
 import { HAMUR_E5333 } from "../diagnostics/HAMUR_E5333.ts"
 import { HAMUR_E5393 } from "../diagnostics/HAMUR_E5393.ts"
-import { buildsRows, dbCollections, runTimeRows } from "./db.ts"
+import { buildsRows, dbCollections, runTimeMixed, runTimeRows } from "./db.ts"
 
 const SERVER = "@hamur/content/server"
 
@@ -94,7 +94,7 @@ export function setupQuery(
   ;(client.deny ??= []).push(SERVER)
   const api = resolveApi(options.api, preset, hamur.options.server.graphql !== false)
   if (api.graphql) setupGraphQL(config, hamur)
-  const rows = runTimeRows(config, hamur)
+  const rows = new Set([...runTimeRows(config, hamur), ...runTimeMixed(config, hamur)])
   if (api.rest) setupRest(config, hamur)
   else addServer(createResolver(import.meta.url).resolve(doorOf(preset, hamur.options.dev, rows.size > 0)))
   const devLoad = hamur.options.dev ? createResolver(import.meta.url).resolve("../runtime/dev-client.ts") : undefined

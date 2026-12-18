@@ -31,7 +31,7 @@ create table cms_entries (
   review text check (review in ('requested', 'changes')),
   created_at text not null,
   updated_at text not null,
-  primary key (tenant_id, id)
+  primary key (tenant_id, collection, id)
 );
 
 create unique index cms_entries_path on cms_entries (tenant_id, collection, locale, path);

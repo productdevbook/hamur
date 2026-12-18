@@ -31,7 +31,7 @@ create table cms_entries (
   review varchar(32) check (review in ('requested', 'changes')),
   created_at datetime(3) not null,
   updated_at datetime(3) not null,
-  primary key (tenant_id, id)
+  primary key (tenant_id, collection, id)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 
 create unique index cms_entries_path on cms_entries (tenant_id, collection, locale, path);
