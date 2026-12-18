@@ -11,6 +11,7 @@ import {
   type CollectionQuery,
   type CollectionQueryBuilder,
   type QueryDirection,
+  type QueryGroupBuilder,
 } from "./query.ts"
 import { entry, ORDER_CASES, WHERE_CASES } from "./query-cases.ts"
 import { toSql, type SqlTable } from "./sql.ts"
@@ -88,8 +89,8 @@ function sqliteBackend(): Backend {
   }
 }
 
-function bunSqlBackend(url: string): Backend {
-  const sql = new Bun.SQL(url)
+function bunSqlBackend(url: string, connection?: Record<string, string>): Backend {
+  const sql = new Bun.SQL({ url, connection })
   return {
     all: async (text, values) => [...(await sql.unsafe<Row[]>(text, [...values]))],
     run: async (text, values = []) => void (await sql.unsafe(text, [...values])),
@@ -156,8 +157,8 @@ const CALLS: Array<[string, (q: CollectionQueryBuilder) => Promise<unknown>]> = 
   ["order by date, v and b", (q) => q.order("date", "ASC").order("v", "DESC").order("b", "ASC").all()],
   ["skip without limit", (q) => q.order("s", "ASC").skip(195).all()],
   ["order by tags.0: a path never indexes an array", (q) => q.order("tags.0", "DESC").all()],
-  ['o LIKE "%\",\"%": an array\'s JSON has no spaces', (q) => q.where("o", "LIKE", '%","%').all()],
-  ['o LIKE "{\"b\":1%": an object\'s JSON', (q) => q.where("o", "LIKE", '{"b":1%').all()],
+  ['o LIKE "%","%": an array\'s JSON has no spaces', (q) => q.where("o", "LIKE", '%","%').all()],
+  ['o LIKE "{"b":1%": an object\'s JSON', (q) => q.where("o", "LIKE", '{"b":1%').all()],
   ['o NOT LIKE "%: %"', (q) => q.where("o", "NOT LIKE", "%: %").all()],
   ["order by o: arrays and objects by their JSON", (q) => q.order("o", "ASC").all()],
   ['v LIKE "%e%": a number reads as String(n)', (q) => q.where("v", "LIKE", "%e%").all()],
@@ -271,6 +272,20 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
           for (let index = 0; index < QUERY_LIMITS.conditions; index++) q.orWhere(deep, "NOT LIKE", "%x%")
           return q
         },
+        (q) => {
+          for (let index = 0; index < QUERY_LIMITS.conditions; index++)
+            if (index % 2) q.where("tags", "NOT IN", list)
+            else q.orWhere("tags", "NOT IN", list)
+          return q
+        },
+        (q) => {
+          const nest = (group: QueryGroupBuilder, depth: number): void => {
+            if (depth < QUERY_LIMITS.depth) group.where((inner) => nest(inner, depth + 1))
+            else group.where("tags", "NOT IN", list)
+            group.orWhere("tags", "IN", list).where("tags", "NOT IN", list)
+          }
+          return q.where((group) => nest(group, 2))
+        },
       ]
       for (const shape of shapes) {
         const query = await capture((q) => {
@@ -343,7 +358,12 @@ test("a fragment is made for its table's dialect", () => {
 suite("sqlite", sqliteBackend)
 
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
-suite("postgres", () => bunSqlBackend(postgres!), postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set")
+// PostgreSQL's JIT spends seconds compiling the largest queries; these tests read the answers, not the compile time.
+suite(
+  "postgres",
+  () => bunSqlBackend(postgres!, { jit: "off" }),
+  postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
+)
 
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
 suite("mysql", () => bunSqlBackend(mysql!), mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set")

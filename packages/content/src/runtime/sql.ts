@@ -207,7 +207,7 @@ class Writer {
       json: value,
       elements: (test) =>
         `(${operand.rank()} = 4 AND EXISTS (SELECT 1 FROM JSON_TABLE(${value()}, '$[*]' COLUMNS (\`v\` JSON PATH '$')) AS \`_e\` WHERE ${test(
-          this.mysqlOperand(() => "\`_e\`.\`v\`"),
+          this.mysqlOperand(() => "`_e`.`v`"),
         )}))`,
     }
     return operand
@@ -274,19 +274,20 @@ class Writer {
     return `(${operand.rank()} ${other} ${rank} OR (${operand.rank()} = ${rank} AND ${this.key(operand, value as string | number | boolean).join(` ${operator} `)}))`
   }
 
-  /** The items of a list bound once as JSON, as one column of text or of numbers. */
-  list(items: ReadonlyArray<string | number>, kind: "text" | "number"): string {
-    const json = this.param(JSON.stringify(items), "text")
-    if (this.dialect === "sqlite") return `SELECT "value" FROM json_each(${json})`
-    if (this.dialect === "postgres") {
-      const item = `jsonb_array_elements_text(CAST(${json} AS jsonb))`
-      return `SELECT ${kind === "text" ? item : `CAST(${item} AS double precision)`}`
-    }
-    const item = kind === "text" ? "JSON_UNQUOTE(\`_l\`.\`v\`)" : "CAST(\`_l\`.\`v\` AS DOUBLE)"
-    return `SELECT ${item} FROM JSON_TABLE(CAST(${json} AS JSON), '$[*]' COLUMNS (\`v\` JSON PATH '$')) AS \`_l\``
+  /**
+   * `head` is one of `items`, bound once as JSON. MySQL tests it with MEMBER OF, since it answers an `IN` over `JSON_TABLE`
+   * false when `head` reads the row through a subquery.
+   */
+  member(head: string, items: ReadonlyArray<string | number>, kind: "text" | "number"): string {
+    const json = JSON.stringify(items)
+    if (this.dialect === "mysql") return `${head} MEMBER OF (${this.jsonParam(json)})`
+    const bound = this.param(json, "text")
+    if (this.dialect === "sqlite") return `${head} IN (SELECT "value" FROM json_each(${bound}))`
+    const item = `jsonb_array_elements_text(CAST(${bound} AS jsonb))`
+    return `${head} IN (SELECT ${kind === "text" ? item : `CAST(${item} AS double precision)`})`
   }
 
-  /** A scalar equal to one of `list`, compared per type in one `IN` each. */
+  /** A scalar equal to one of `list`, compared per type in one test each. */
   among(operand: Operand, list: readonly unknown[]): string {
     const terms: string[] = []
     for (const kind of ["boolean", "number", "string"] as const) {
@@ -295,7 +296,7 @@ class Writer {
       const head = () => (kind === "string" ? this.binary(operand.text()) : operand.number())
       const items = same.map((item) => (typeof item === "boolean" ? Number(item) : item))
       terms.push(
-        `(${operand.rank()} = ${RANKS[kind]} AND ${head()} IN (${this.list(items, kind === "string" ? "text" : "number")}))`,
+        `(${operand.rank()} = ${RANKS[kind]} AND ${this.member(head(), items, kind === "string" ? "text" : "number")})`,
       )
     }
     return terms.length ? `(${terms.join(" OR ")})` : FALSE
@@ -350,14 +351,32 @@ class Writer {
     }
   }
 
-  /** Left to right, as the in-memory engine reads them: `a OR b AND c` is `(a OR b) AND c`. */
+  /**
+   * Left to right, as the in-memory engine reads them: `a OR b AND c` is `(a OR b) AND c`. SQL's precedence reads the
+   * rest so, and only an AND after an OR opens a parenthesis. Each parenthesis held open takes a slot of SQLite's fixed
+   * parser stack, so on SQLite such a list is one CASE that tests the terms from the last back.
+   */
   clauses(list: readonly QueryClause[]): string {
-    let out = TRUE
-    list.forEach((clause, index) => {
-      const term = "where" in clause ? this.clauses(clause.where) : this.condition(clause)
-      out = index === 0 ? term : `(${out} ${clause.join} ${term})`
+    if (list.length === 0) return TRUE
+    const term = (clause: QueryClause) => ("where" in clause ? this.clauses(clause.where) : this.condition(clause))
+    const joins = list.slice(1).map((clause) => clause.join)
+    const or = joins.indexOf("OR")
+    if (this.dialect === "sqlite" && or !== -1 && joins.includes("AND", or)) {
+      const arms = [...list]
+        .reverse()
+        .map((clause, index) =>
+          index < list.length - 1 && clause.join === "AND"
+            ? `WHEN (${term(clause)}) IS NOT TRUE THEN ${FALSE}`
+            : `WHEN ${term(clause)} THEN ${TRUE}`,
+        )
+      return `(CASE ${arms.join(" ")} ELSE ${FALSE} END)`
+    }
+    let out = term(list[0]!)
+    joins.forEach((join, index) => {
+      const left = join === "AND" && joins[index - 1] === "OR" ? `(${out})` : out
+      out = `${left} ${join} ${term(list[index + 1]!)}`
     })
-    return out
+    return `(${out})`
   }
 
   /** Null first ascending, then the type order, numbers by value and text in code point order. */
