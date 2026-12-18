@@ -10,9 +10,14 @@ import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
+import { setDbStore } from "../../../content/src/runtime/server-store.ts"
+import { createStore } from "../../../content/src/runtime/store.ts"
+import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import { defineMiddleware, useSession, type HamurEvent, type TenantSource } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { createEntryStore } from "./entries.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
+import { createOutputs } from "./outputs.ts"
 import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
 import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
@@ -39,6 +44,7 @@ beforeAll(async () => {
   process.env.HAMUR_KEY = KEY
   const dir = join(MIGRATIONS_DIR, "sqlite")
   for (const file of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, file)).text())
+  setDbStore(createEntryStore({ database: () => db }))
 })
 afterAll(async () => {
   if (before === undefined) delete process.env.HAMUR_KEY
@@ -47,7 +53,8 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   mountStorage("session", memoryDriver())
-  for (const table of ["cms_tenants", "cms_domains", "cms_redirects"]) await db.exec(`delete from ${table}`)
+  for (const table of ["cms_tenants", "cms_domains", "cms_redirects", "cms_entries"])
+    await db.exec(`delete from ${table}`)
 })
 afterEach(async () => {
   setSystemTime()
@@ -128,6 +135,19 @@ describe("the tenant source over cms_domains and cms_tenants", () => {
   })
 })
 
+const pages = createStore({ posts: { type: "page", expose: true, store: "db" } }, { cache: false })
+const outputs = createOutputs({
+  pages: ["posts"],
+  baseURL: "/",
+  query: (event, name) => createQuery((query) => queryStore(pages, name, query, event)),
+})
+
+async function post(tenant: string, id: string, words: string) {
+  await db.run`insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, hidden, created_at, updated_at)
+    values (${tenant}, ${id}, 'posts', ${`/${id}`}, 'published', ${JSON.stringify({ title: words })},
+      ${JSON.stringify(["root", {}, ["p", {}, words]])}, ${NOW}, 0, ${NOW}, ${NOW})`
+}
+
 const handoffStep = defineMiddleware(({ event }) =>
   event.request.method === "GET" ? answerHandoff(event, "/admin") : undefined,
 )
@@ -182,6 +202,11 @@ function serve(
           middleware: [
             { route: "/app-step", handler: defineMiddleware(() => new Response("app step")) },
             defineMiddleware(({ event }) => step(event)),
+            defineMiddleware(({ event }) => outputs.markdown(event)),
+            {
+              route: "/_sitemap",
+              handler: defineMiddleware(async ({ event }) => Response.json(await outputs.sitemap(event))),
+            },
             { route: "/admin/handoff", handler: handoffStep },
             {
               route: "/login",
@@ -396,6 +421,28 @@ describe("the CMS's request step", () => {
       expect(redirectRowProblem("/new", status)).toBe(
         `status must be 301, 302, 307 or 308 (got ${JSON.stringify(status)})`,
       )
+  })
+})
+
+describe("the CMS's outputs per tenant", () => {
+  test("<path>.md and the sitemap answer each site's own published pages, cached per tenant", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("b", [{ host: "b.com", primary: true }])
+    await post("a", "hello", "A says hello")
+    await post("a", "only", "A alone")
+    await post("b", "hello", "B says hello")
+    const { get } = serve()
+    const sitemapOf = async (host: string) =>
+      ((await (await get(`http://${host}/_sitemap`)).json()) as Array<{ loc: string }>).map(({ loc }) => loc)
+    for (let round = 0; round < 2; round++) {
+      expect(await (await get("http://a.com/hello.md")).text()).toContain("A says hello")
+      expect(await (await get("http://b.com/hello.md")).text()).toContain("B says hello")
+      expect((await get("http://b.com/only.md")).status).toBe(404)
+      expect((await get("http://example.com/hello.md")).status).toBe(404)
+      expect(await sitemapOf("a.com")).toEqual(["/hello", "/only"])
+      expect(await sitemapOf("b.com")).toEqual(["/hello"])
+      expect(await sitemapOf("example.com")).toEqual([])
+    }
   })
 })
 

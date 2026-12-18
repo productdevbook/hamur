@@ -592,10 +592,10 @@ export const DIAGNOSTICS = {
   HAMUR_E5395: {
     title: "content.raw with a page collection of store db",
     message:
-      'content.raw cannot write the Markdown of collection "{name}", which has store: "db"; its rows are not in the build output',
+      'content.raw cannot write the Markdown of collection "{name}", which has store: "db"; @hamur/cms serves <path>.md at run time',
     cause:
       '`content.raw` is on, on a server preset, and a page collection sets `store: "db"`. A file written at build would never show a publish.',
-    fix: 'Turn `content.raw` off; on a server preset the entries of a collection with `store: "db"` have no `<path>.md`.',
+    fix: 'Turn `content.raw` off; on a server preset `@hamur/cms` answers `<path>.md` of each published entry of a page collection with `store: "db"` at run time.',
   },
   HAMUR_E5396: {
     title: "content.llms reads a collection of store db",

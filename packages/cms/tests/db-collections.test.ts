@@ -103,7 +103,7 @@ const REFUSALS: Array<[string, Setup, string, string]> = [
     "raw",
     { content: "{ raw: true }" },
     "HAMUR_E5395",
-    'content.raw cannot write the Markdown of collection "docs", which has store: "db"; its rows are not in the build output',
+    'content.raw cannot write the Markdown of collection "docs", which has store: "db"; @hamur/cms serves <path>.md at run time',
   ],
   [
     "llms",
