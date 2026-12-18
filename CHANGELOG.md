@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.3 (2026-12-18)
+
+The router release. A reload and Back paint at the saved scroll position from the first frame, also for an app with an `appId`, and a container's position comes back too. Links, forms and `navigateTo` take a path with a query object and typed queries, `navigate` returns its result, and data is fresh after a handler's redirect. An optional param may stand before other segments, `[[lang]]/about.tsx`, with `@hamur/i18n` as well. Slots fail alone, island swaps are announced and prefetched, and a new app can start with a theme of /ui/create.
+
+### 🚀 Features
+
+- Build a theme for the styled components at /ui/create - in [#575](https://github.com/productdevbook/hamur/pull/575) ([a703ef6](https://github.com/productdevbook/hamur/commit/a703ef6af2acc2c84f7350d25001292e886f9d38))
+- Finish the styled UI layer on our own components - in [#568](https://github.com/productdevbook/hamur/pull/568) ([11521c3](https://github.com/productdevbook/hamur/commit/11521c3db17c6b07951fa43e2a65464b689b5ec5))
+- **hamur**:
+  - Start a new app with a theme of /ui/create - in [#576](https://github.com/productdevbook/hamur/pull/576) ([a4e64a2](https://github.com/productdevbook/hamur/commit/a4e64a20e359578416c1b8c662856c358fa96cdd))
+  - Announce and prefetch island swaps, and swap on GET forms and navigateTo - in [#574](https://github.com/productdevbook/hamur/pull/574) ([bfdff5f](https://github.com/productdevbook/hamur/commit/bfdff5f67a115ecca47a1ad05fa3d7a754056740))
+  - Path and query locations, typed queries, and navigation options on forms and every link - in [#572](https://github.com/productdevbook/hamur/pull/572) ([b3981b6](https://github.com/productdevbook/hamur/commit/b3981b6bada56cb37cb0520196802504db55e10e))
+  - Slots fail alone, boundaries hold no paint, and optional params before other segments - in [#570](https://github.com/productdevbook/hamur/pull/570) ([7e8989c](https://github.com/productdevbook/hamur/commit/7e8989c6ba5c66ee2588596b30716897dbcea078))
+- **@hamur/i18n**: @hamur/i18n copies a page with an optional param before other segments - in [#579](https://github.com/productdevbook/hamur/pull/579) ([7cc29b8](https://github.com/productdevbook/hamur/commit/7cc29b887b5eb911a22552381ac718f2d176af8b))
+
+### 🐞 Bug Fixes
+
+- **hamur**:
+  - A reload of an app with an appId is at its scroll position from the first frame - in [#578](https://github.com/productdevbook/hamur/pull/578) ([3ff6573](https://github.com/productdevbook/hamur/commit/3ff65737b155cda664c4a8e4101ed189c749af88))
+  - Keep every entry's scroll position, restore it earlier, and leave browser-animated pops alone - in [#571](https://github.com/productdevbook/hamur/pull/571) ([29eebb3](https://github.com/productdevbook/hamur/commit/29eebb381a1b12243a9d1f8bed2ab1256cce7160))
+  - Fresh data after a handler's redirect, and a result for navigate - in [#569](https://github.com/productdevbook/hamur/pull/569) ([9b02058](https://github.com/productdevbook/hamur/commit/9b02058ffc3ab29cb4f7dd0d57ec5bffc465c93b))
+  - Paint a reload at its scroll position - in [#567](https://github.com/productdevbook/hamur/pull/567) ([0017fe0](https://github.com/productdevbook/hamur/commit/0017fe08380cc048551c7d9fd95389ee742e9d5c))
+  - Write the shown URL in an island's links and forms - in [#566](https://github.com/productdevbook/hamur/pull/566) ([b08dd09](https://github.com/productdevbook/hamur/commit/b08dd09690d89d0d61d631d7c8c0fec3967c516e))
+- **@hamur/content**: Hold each content collection once in the server bundle - in [#565](https://github.com/productdevbook/hamur/pull/565) ([2cab9f3](https://github.com/productdevbook/hamur/commit/2cab9f3c69fa378ee50ec0b85e4b5645e7bd7190))
+
+### 📖 Documentation
+
+- **hamur**: The migration pages name the router's counterparts - in [#573](https://github.com/productdevbook/hamur/pull/573) ([3067d38](https://github.com/productdevbook/hamur/commit/3067d38d9954cdba045152a73df187ad3ca53b86))
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.3.2...v0.3.3)
+
 ## 0.3.2 (2026-12-17)
 
 A patch release with no breaking changes. `hamur generate` writes a script-free page that has module scripts of its own, an island page follows a handler's redirect, and `output` in `app/reroute.ts` sees the visitor's origin on the server, so links and form actions are right on a mapped host. The modules treat every static preset, `cloudflare-pages-static` included, as they treat `static`, and fonts are preloaded on Vercel with skew protection on.
