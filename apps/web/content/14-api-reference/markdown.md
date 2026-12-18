@@ -55,7 +55,7 @@ post.ast // ["root", {}, ["h1", { id: "hello" }, "Hello"], ["p", {}, "First para
 ### `stringifyMarkdown`
 
 ```ts
-function stringifyMarkdown(ast: MdRoot, options?: { frontmatter?: Record<string, unknown> }): string
+function stringifyMarkdown(ast: MdRoot, options?: { frontmatter?: Record<string, unknown>; unwritten?: "text" }): string
 ```
 
 Writes the Markdown of an AST, and with `frontmatter` a YAML block first. `parseMarkdown(stringifyMarkdown(ast)).ast` equals `ast` for every AST `parseMarkdown` produces (parsed with the same options), and writing that AST again gives the same string. It uses no Bun or Node API, so it runs on every preset and in the browser.
@@ -66,7 +66,7 @@ Writes the Markdown of an AST, and with `frontmatter` a YAML block first. `parse
 - Links are written inline, `[text](url "title")`; a link whose text is its address is an autolink (`<https://hamur.dev>`). Reference links come back inline, and heading ids are not written: they come from the text again.
 - A character that would start Markdown or a component (`*`, `_`, `\`, `[`, `<`, `~`, a `#`, `>`, `-`, `1.`, `::` or `{{` at a line start or where it would read as one, a `|`) is escaped with a backslash, or with a character reference where a backslash does not stop a link from being found. A space or tab at the start of a line is a character reference, so that it cannot turn the line into an indented block. A hard break is a backslash at the end of the line. An `html` node is written as it is.
 - A tag that is not a Markdown element is a component. At the top level or inside another block component it is a block, `::name{props}` … `::` with one more colon for each level, a `template` child is a `#slot` line, and one with no children is written without a closing line. Anywhere else it is inline, `:name[text]{props}`. A prop is `key="text"` for a string, `key` for `true` and `:key='<JSON>'` for the rest.
-- A `root`, `u` or `math` node, a tag that is not kebab case, or a value that is not a node throws `stringifyMarkdown: unknown node type "x" at children[3]`, with the path of the node (`children[3].children[1]` inside it). A prop whose name has no attribute form (`a.b`) throws `stringifyMarkdown: prop "a.b" of "card" cannot be written as an attribute`.
+- A `root`, `u` or `math` node, a tag that is not kebab case, or a value that is not a node throws `stringifyMarkdown: unknown node type "x" at children[3]`, with the path of the node (`children[3].children[1]` inside it). With `unwritten: "text"` a `u` is written as its children and a `math` as its source, escaped as text, as `<path>.md` and `/llms-full.txt` write them. A prop whose name has no attribute form (`a.b`) throws `stringifyMarkdown: prop "a.b" of "card" cannot be written as an attribute`.
 
 ```ts
 import { stringifyMarkdown } from "hamur/markdown"
@@ -113,7 +113,7 @@ Writes the HTML that `Bun.markdown.html` writes for the same document, with Hamu
 
 - Text and attribute values are escaped. An `html` node is written as it is only with the option `html: true`, and left out otherwise, so an AST read at run time (stored JSON, a CMS) cannot write markup; pass `html: true` for a document parsed with `html: true` from a source you trust.
 - `href` and `src` are percent-encoded like `Bun.markdown.html` does. A scheme that `app.linkProtocols` does not list (`javascript:`, `data:`, `vbscript:` by default) gives `href="#"`, as `Link` does, and an empty value in the other URL attributes (`src`, `action`, `formaction`, `poster`, `cite`, `data`, `ping`, `background`); such a `srcset` candidate is left out.
-- Only a lowercase HTML attribute name (`/^[a-z][a-z0-9-]*$/`) or `xlink:href` is written, never one starting with `on`, nor `style`, `key` or `ref`; so `innerHTML`, `textContent`, `prop:x` or `.x` are left out, as in every `MarkdownRenderer`. A prop that is `true` is written bare, and one that is `false` or `null` is left out. `pre` writes its `language` as `class="language-<lang>"` on its `code` child and does not write `filename`, `highlights` or `meta`. A task-list `li` gets the checkbox markup of `Bun.markdown.html`.
+- Only a lowercase HTML attribute name (`/^[a-z][a-z0-9-]*$/`) or `xlink:href` is written, never one starting with `on`, nor `children`, `style`, `key` or `ref`; so `innerHTML`, `textContent`, `prop:x` or `.x` are left out, as in every `MarkdownRenderer`. A prop that is `true` is written bare, and one that is `false` or `null` is left out. `pre` writes its `language` as `class="language-<lang>"` on its `code` child and does not write `filename`, `highlights` or `meta`. A task-list `li` gets the checkbox markup of `Bun.markdown.html`.
 - A tag that is not a Markdown element is a component: it renders through `components[tag]`, which gets the props, the rendered default slot and the rendered named slots by name (`{ title: "…" }`). With `components` given, a tag it lacks logs `[markdown] no component for "alert"` once. Without one, a custom element name (with a hyphen, such as `x-card`) renders as that element, and any other tag (`script`, `iframe`, `alert`) renders as its children only.
 
 ```ts

@@ -2,6 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
 import { fromBase64Url, toBase64Url } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
+import { ownFields } from "../../body.ts"
 import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
@@ -402,7 +403,7 @@ export async function readEntry(
           collection: row.collection,
           locale: row.locale,
           path: row.path,
-          data: (readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {},
+          data: ownFields((readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {}),
           body: readJson(db.dialect, row.body) ?? null,
         },
     ...(mixed ? { state: (await mixedState(file, mixed))! } : {}),

@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { slashForm } from "hamur/server/internal"
+import { placeText } from "../../body.ts"
 import {
   createEntry,
   publishEntry,
@@ -26,7 +27,6 @@ import type { CmsMenuItem } from "../../types.ts"
 import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
-import { refuseDocuments } from "../props.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { checkFeeds } from "../feeds.ts"
@@ -200,30 +200,12 @@ async function refuseData(
   const issues = result.issues.map(({ message, path }) => ({ message, path: (path ?? []).map(keyOf) }))
   const first = issues[0]
   const issue = first
-    ? `${first.path.length ? `${first.path.join(".")}: ` : ""}${first.message}`
+    ? `${first.path.length ? `${placeText(first.path)}: ` : ""}${first.message}`
     : "data does not pass the schema"
   return Response.json(
     { message: `${collection}/${id}: ${issue}`, issues },
     { status: 422, headers: { "cache-control": "private, no-store" } },
   )
-}
-
-/** The 422 of a save whose body, or a rich text field of it, the CMS does not store; `undefined` lets it through. */
-async function refuseText(
-  deps: AdminDeps,
-  { name, form }: Edited,
-  id: string,
-  { data, body }: Pick<EntryEdit, "data" | "body">,
-  read: () => Promise<Pick<AdminEntry, "entry"> | undefined>,
-): Promise<Response | undefined> {
-  const refusal = await refuseDocuments(deps.blocks?.schemas ?? {}, {
-    entry: `${name}/${id}`,
-    form,
-    data,
-    body,
-    stored: async () => (await read())?.entry,
-  })
-  return refusal && Response.json(refusal, { status: 422, headers: { "cache-control": "private, no-store" } })
 }
 
 /** The status of an entry of the request's tenant, `undefined` when it has none. */
@@ -450,6 +432,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     tenant,
     user: access.user,
     app: deps.appCollections,
+    ...(deps.blocks ? { blocks: deps.blocks } : {}),
+    form: () => edited.form,
     ...announce,
     ...(mixed
       ? {
@@ -474,9 +458,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method === "POST") {
       const entry = await newEntry(await bodyOf(event), writer, collection)
       return (
-        (await refuseText(deps, edited, entry.id, entry, async () => undefined)) ??
-        (await refuseData(edited, entry.id, entry.data)) ??
-        answer(await createEntry(writer, collection, entry), 201)
+        (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
       )
     }
     return answerMessage(404, "Not Found")
@@ -497,7 +479,6 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       }
       const read = async () => readEntry(db, tenant, collection, id, await filesOf(deps, collection))
       return (
-        (await refuseText(deps, edited, id, edit, read)) ??
         (await refuseData(edited, id, await savedData(edited, edit.data, read))) ??
         answer(await updateEntry(writer, collection, id, edit))
       )
@@ -536,7 +517,9 @@ export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promis
   try {
     return await route(event, deps)
   } catch (error) {
-    if (isHamurError(error)) return answerMessage(error.status, error.message)
-    throw error
+    if (!isHamurError(error)) throw error
+    const { issues } = (error.data ?? {}) as { issues?: unknown }
+    if (!issues) return answerMessage(error.status, error.message)
+    return answer({ message: error.message, issues }, error.status)
   }
 }

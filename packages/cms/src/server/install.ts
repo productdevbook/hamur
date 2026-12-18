@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { blocksFingerprint } from "#hamur/cms/blocks"
 import { store } from "#hamur/cms/files"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
@@ -15,6 +16,7 @@ export const installEntries = (connection: string, maxValues?: number) =>
         database: () => useDatabase(connection),
         app: Object.keys(store.collections),
         check: checkEntries,
+        blocksFingerprint,
         ...(maxValues === undefined ? {} : { maxValues }),
       }),
       searchIndex: searchIndexes.reader,

@@ -126,3 +126,9 @@ test("writeMarkdownView hands a component its props, its default slot and its na
   )
   expect(out).toBe('[info|<p>&lt;b&gt;</p>|{"title":"T"}]')
 })
+
+test("a prop named children is no attribute: the html renderer takes children as HTML", () => {
+  expect(markdownView(["p", { children: "<img src=x onerror=alert(1)>", id: "a" }] as never)).toEqual([
+    { tag: "p", attrs: { id: "a" }, children: [] },
+  ])
+})

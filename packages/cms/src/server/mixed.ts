@@ -1,6 +1,7 @@
 import { createError } from "hamur/server"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
+import { ownFields } from "../body.ts"
 
 /** The key of `data` under which a row of a file entry keeps the hash of the file entry it was written over. */
 export const FILE_HASH = "$fileHash"
@@ -43,7 +44,7 @@ function overlay(file: ContentEntry | undefined, { id, path, locale, data, body 
   const { [FILE_HASH]: _, ...fields } = data
   return {
     ...file,
-    ...fields,
+    ...ownFields(fields),
     ...(path === undefined ? {} : { path }),
     ...(locale === undefined ? {} : { locale }),
     ...(body === undefined ? {} : { body }),

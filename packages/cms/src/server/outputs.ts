@@ -17,6 +17,7 @@ import { entryGates } from "./entries.ts"
 import { collectionLabel } from "../label.ts"
 import type { CollectionReader } from "./collections.ts"
 import { feedPath, readFeeds, type Answered, type Feed } from "./feeds.ts"
+import { createLeaveOut, entryPart } from "./left-out.ts"
 import { liveTerms } from "./live.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
@@ -188,7 +189,8 @@ async function latestRows(db: Database, tenant: string, collections: readonly st
  * `/llms.txt` and `/llms-full.txt` when `content.llms` is set, `<path>.md` of a db page when `content.raw` is on,
  * and the feeds of the site's `settings.feeds`. Each is a cached function keyed by the tenant, then the site's origin, filled on a
  * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read. The
- * feeds a site has are kept in memory too, so a request no output answers reads nothing.
+ * feeds a site has are kept in memory too, so a request no output answers reads nothing. A `u` or `math` node, which Markdown has no syntax
+ * for, is written as its text; an entry that fails in any other way is left out of that output with one line in the log.
  */
 export function createOutputs({
   pages,
@@ -201,6 +203,9 @@ export function createOutputs({
   llms,
   llmsFull,
 }: OutputOptions) {
+  const leaveOut = createLeaveOut(database)
+  const markdown = (body: unknown) => stringifyMarkdown(body as MdRoot, { unwritten: "text" })
+
   /** The page collections the site made in the admin. */
   const madePages = async (tenant: string) => ((await made?.(tenant)) ?? []).filter(({ type }) => type === "page")
 
@@ -247,14 +252,16 @@ export function createOutputs({
 
   const markdownOf = defineCachedFunction(
     async function cmsMarkdown(
-      _tenant: string,
+      tenant: string,
       _origin: string,
       path: string,
       collection: string,
       fork: HamurEvent,
     ): Promise<string | null> {
       const entry = (await query(fillEvent(fork), collection).path(path).first()) as Record<string, unknown> | undefined
-      return entry?.body === undefined || entry.body === null ? null : stringifyMarkdown(entry.body as MdRoot)
+      if (entry?.body === undefined || entry.body === null) return null
+      const part = { tenant, collection, id: String(entry.id) }
+      return (await entryPart(leaveOut, part, rawPath(path), () => markdown(entry.body))) ?? null
     },
     {
       ...CACHE,
@@ -281,24 +288,18 @@ export function createOutputs({
         for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
           asked = asked.where(field, operator, value)
         const found = (await asked.all()) as Array<Record<string, unknown>>
-        return {
-          title,
-          entries: found.flatMap((entry): Listed[] => {
+        const listed: Listed[] = []
+        for (const entry of found) {
+          const id = String(entry.id)
+          const one = await entryPart(leaveOut, { tenant, collection, id }, "/llms.txt", (): Listed | undefined => {
             const path = pathOf(entry)
-            if (path === undefined || !isOpen(path)) return []
-            return [
-              {
-                collection,
-                id: String(entry.id),
-                path,
-                title: text(entry.title),
-                description: text(entry.description),
-                body: entry.body,
-                built: false,
-              },
-            ]
-          }),
+            if (path === undefined || !isOpen(path)) return undefined
+            const [title, description] = [text(entry.title), text(entry.description)]
+            return { collection, id, path, title, description, body: entry.body, built: false }
+          })
+          if (one) listed.push(one)
         }
+        return { title, entries: listed }
       }
       const bySite = await Promise.all(
         (await madePages(tenant)).map((one) => read({ title: collectionLabel(one), collection: one.name })),
@@ -321,7 +322,9 @@ export function createOutputs({
           ? llmsFull[key]
           : entry.body === undefined || entry.body === null
             ? undefined
-            : stringifyMarkdown(entry.body as MdRoot)
+            : await entryPart(leaveOut, { tenant, collection: entry.collection, id: entry.id }, "/llms-full.txt", () =>
+                markdown(entry.body),
+              )
         if (source !== undefined) sources.push(source.trimEnd())
       }
       return { index: llmsText(heading, listed, origin, baseURL), full: llmsFullText(sources) }
@@ -406,16 +409,20 @@ export function createOutputs({
         for (const entry of (await query(event, collection).all()) as Array<{ id: unknown }>)
           merged.set(`${collection}\0${String(entry.id)}`, entry)
       const urlOf = (path: string) => new URL(`${origin}${base}${path}`).href
-      const items = rows.map((row) => {
-        const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
-        const description = text(fields.description)
-        return {
-          title: text(fields.title) ?? row.path,
-          link: urlOf(row.path),
-          published: iso(row.published_at)!,
-          ...(description ? { description } : {}),
-        }
-      })
+      const items: FeedInput["items"][number][] = []
+      for (const row of rows) {
+        const item = await entryPart(leaveOut, { ...row, tenant }, settings.path, () => {
+          const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
+          const description = text(fields.description)
+          return {
+            title: text(fields.title) ?? row.path,
+            link: urlOf(row.path),
+            published: iso(row.published_at)!,
+            ...(description ? { description } : {}),
+          }
+        })
+        if (item) items.push(item)
+      }
       const description = settings.description ?? site.description
       return {
         input: {

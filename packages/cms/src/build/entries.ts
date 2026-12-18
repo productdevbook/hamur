@@ -43,10 +43,10 @@ export function setupEntries(
         return createEntryStore({
           database,
           request: async () => ({ tenant: "base", drafts: false, now: new Date() }),
-          check: createEntryCheck(
-            database,
-            Object.fromEntries(blocks.map(({ name, propsSchema }) => [name, propsSchema])),
-          ),
+          check: createEntryCheck(database, {
+            list: blocks,
+            schemas: Object.fromEntries(blocks.map(({ name, propsSchema }) => [name, propsSchema])),
+          }),
         })
       })())
     setDbStore({

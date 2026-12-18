@@ -54,6 +54,10 @@ function rootOf(value: MdNode | MdNode[] | { ast: MdRoot }): MdRoot {
   return ["root", {}, ...(value as MdNode[])]
 }
 
+/** An element has no slots: a `template` in one is its children, as a prop of the prose component by its name would replace a checked attribute. */
+const withoutSlots = (nodes: MdNode[]): MdNode[] =>
+  nodes.flatMap((node) => (typeof node !== "string" && node[0] === "template" ? (node.slice(2) as MdNode[]) : [node]))
+
 function transform(
   root: MdRoot,
   tags: ReadonlySet<string>,
@@ -73,7 +77,7 @@ function transform(
     if (!view || !("tag" in view)) return [[tag, props, ...kept]]
     const attrs: MdProps = {}
     for (const [name, value] of Object.entries(view.attrs)) attrs[rename.get(name) ?? name] = value
-    return [[proseKey(tag), attrs, ...kept]]
+    return [[proseKey(tag), attrs, ...withoutSlots(kept)]]
   }
   const pre = (props: MdProps, children: MdNode[]): MdElement => {
     const language = typeof props.language === "string" && props.language !== "" ? props.language : undefined
@@ -90,7 +94,7 @@ function transform(
     if (language) own.language = language
     if (typeof props.filename === "string") own.filename = props.filename
     if (Array.isArray(props.highlights)) own.highlights = props.highlights
-    return [proseKey("pre"), own, ...kept]
+    return [proseKey("pre"), own, ...withoutSlots(kept)]
   }
   return ["root", root[1], ...root.slice(2).flatMap((child) => visit(child as MdNode, false))]
 }

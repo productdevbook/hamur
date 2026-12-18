@@ -37,6 +37,7 @@ import { checkFeeds, isPublicFile } from "../src/server/feeds.ts"
 import { settingsTag } from "../src/server/cache-tags.ts"
 import { createOutputs, type LlmsTemplate } from "../src/server/outputs.ts"
 import { previewLink } from "../src/server/preview.ts"
+import type { AppBlocks } from "../src/server/props.ts"
 import { createPreviewHook } from "../src/server/request.ts"
 import {
   announceEntry,
@@ -80,16 +81,21 @@ const store = createStore(
 )
 
 /** A callout's `propsSchema`, which takes the type "tip" only. */
-const blocks = {
-  callout: {
-    "~standard": {
-      version: 1,
-      vendor: "test",
-      validate: (value: unknown) =>
-        (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+const blocks: AppBlocks = {
+  list: [{ name: "callout", schema: {}, props: ["type"] }],
+  schemas: {
+    callout: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) =>
+          (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+      },
     },
   },
-} as const
+}
+/** The blocks as they were before `type` had to be "tip", which the rows of a test are saved under. */
+const untightened: AppBlocks = { list: blocks.list, schemas: {} }
 
 const APP = ["posts", "news", "notes", "docs"]
 
@@ -113,6 +119,7 @@ const writer = (tenant: string, now = new Date()): Writer => ({
   tenant,
   user: "ada",
   now,
+  blocks: untightened,
   announce: async (announcement) => void pending.push(announcement),
 })
 const announce = async () => {
@@ -379,6 +386,41 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await read("http://a.com/llms.txt")).not.toContain("orchid")
       expect(await read("http://a.com/feed.xml")).toContain("<title>One</title>")
       expect(await read("http://a.com/feed.xml")).not.toContain("orchid")
+    })
+
+    describe("one entry never fails an output", () => {
+      /** Writes a body past the CMS, which its own saves refuse. */
+      const put = (id: string, body: unknown) =>
+        db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, body)} WHERE tenant_id = ${bind("a")} AND id = ${bind(id)}`)}`
+
+      test("a u is written as its children and a math as its source", async () => {
+        for (const id of ["one", "two"]) await published("a", "posts", id, { title: id })
+        await put("one", ["root", {}, ["p", {}, "Let ", ["u", {}, ["strong", {}, "x"]], " be ", ["math", {}, "a_1"]]])
+        await announce()
+        const { get, body, lines } = serve()
+        expect((await get("http://a.com/one.md")).status).toBe(200)
+        expect(await body("http://a.com/one.md")).toBe("Let **x** be a_1\n")
+        expect(await body("http://a.com/llms-full.txt")).toContain("Let **x** be a_1\n\n---\n\ntwo")
+        expect(lines.filter((line) => line.includes("left out"))).toEqual([])
+      })
+
+      test("an entry whose body cannot be written is left out with a line that names it, and the rest is served", async () => {
+        for (const id of ["bad", "good"]) await published("a", "posts", id, { title: id })
+        await put("bad", ["root", {}, ["p", {}, ["Not A Tag", {}]]])
+        await announce()
+        const { get, body, lines } = serve()
+        expect((await get("http://a.com/bad.md")).status).toBe(404)
+        const full = await get("http://a.com/llms-full.txt")
+        expect([full.status, await full.text()]).toEqual([200, "# Start\n\nFrom the file.\n\n---\n\ngood\n"])
+        expect(await body("http://a.com/llms.txt")).toContain("- [bad](https://a.com/bad)")
+        mountStorage("cache", memoryDriver())
+        await body("http://a.com/llms-full.txt")
+        const why = 'stringifyMarkdown: unknown node type "Not A Tag" at children[0].children[0]'
+        const logged = lines.filter((line) => line.includes("left out"))
+        expect(logged).toHaveLength(2)
+        for (const [index, path] of ["/bad.md", "/llms-full.txt"].entries())
+          expect(JSON.parse(logged[index]!).msg).toBe(`cms: entry "posts/bad" is left out of ${path}: ${why}`)
+      })
     })
 
     describe("/llms.txt and /llms-full.txt", () => {

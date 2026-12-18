@@ -1,5 +1,5 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
-import { componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
+import { allowedBlock, componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
 import { el } from "./dom.ts"
 import {
   astOf,
@@ -44,6 +44,7 @@ import {
 } from "./inline.ts"
 import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl } from "./paste.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
+import type { AdminBlock } from "../src/server/admin/types.ts"
 import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"
 
 /** The steps undo goes back, and the pause in typing that ends one. */
@@ -96,23 +97,59 @@ function withProp(props: MdProps, name: string, value: string): MdProps {
   return value === "" ? rest : { ...rest, [name]: value }
 }
 
+type Components = ReadonlyMap<string, AdminBlock & { props: string[] }>
+
+/** `node` with every component of `known` as `allowedBlock` leaves it, so a form holds what a save takes; the same node when nothing is left out. */
+function openedNode(node: MdNode, known: Components): MdNode {
+  if (typeof node === "string") return node
+  const declared = known.get(node[0])?.props
+  const allowed = declared ? allowedBlock(node, declared).node : node
+  const [tag, props, ...children] = allowed
+  const opened = children.map((child) => openedNode(child, known))
+  if (allowed === node && opened.every((child, index) => child === children[index])) return node
+  return [tag, props, ...opened]
+}
+
+interface TrustedTypes {
+  createPolicy(name: string, rules: { createHTML(html: string): string }): { createHTML(html: string): string }
+}
+let policy: ReturnType<TrustedTypes["createPolicy"]> | undefined
+
+/**
+ * Pasted HTML as an inert document: it runs no script and loads nothing. `require-trusted-types-for` takes no plain string here, and
+ * `hamur` is the policy every `trusted-types` list names; nothing else on the admin's pages makes it.
+ */
+function parsedPaste(view: Window & typeof globalThis, html: string): HTMLElement {
+  policy ??= (view as { trustedTypes?: TrustedTypes }).trustedTypes?.createPolicy("hamur", {
+    createHTML: (text) => text,
+  })
+  return new view.DOMParser().parseFromString(policy ? policy.createHTML(html) : html, "text/html").body
+}
+
 /**
  * The editor of a Markdown document, named `label`: each text is its own editable element, and every other block a form. A document the
- * CMS would not store is shown as JSON and kept. Its value is `undefined` when nothing is written.
+ * CMS would not store, or the editor cannot show, is shown as JSON and kept. Its value is `undefined` when nothing is written.
  */
 export function blockEditor(ctx: FormContext, label: string, value: unknown): Control {
-  const { doc, blocks: components = [] } = ctx
   const problem = value === undefined || value === null ? undefined : documentProblem(value, [])
-  if (problem) {
-    const place = problem.path.length ? `${placeText(problem.path)}: ` : ""
-    return codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${place}${problem.message}`)
+  const asCode = (reason: string) => codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${reason}`)
+  if (problem) return asCode(`${problem.path.length ? `${placeText(problem.path)}: ` : ""}${problem.message}`)
+  try {
+    return documentEditor(ctx, label, (value ?? undefined) as MdRoot | undefined)
+  } catch (error) {
+    return asCode(error instanceof Error ? error.message : String(error))
   }
+}
 
+function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefined): Control {
+  const { doc } = ctx
+  const components = (ctx.blocks ?? []).filter((one): one is AdminBlock & { props: string[] } => one.props !== null)
   const view = doc.defaultView!
-  const known = new Map(components.map((one) => [one.name, one]))
-  const names = new Set(known.keys())
+  const known: Components = new Map(components.map((one) => [one.name, one]))
   const drawn: Drawn = new WeakMap()
-  let root = rootOf((value ?? undefined) as MdRoot | undefined, names)
+  const opened = value && (openedNode(value, known) as MdRoot)
+  const first = rootOf(opened, new Set(known.keys()))
+  let root = first
   let caret: Caret | undefined
   let current: number | undefined
   let pending: Mark[] | undefined
@@ -135,11 +172,12 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
   const hostAt = (target: EventTarget | null) =>
     isOwn(target) ? (target.closest<HTMLElement>("[data-text]") ?? undefined) : undefined
 
-  const readCaret = () => {
+  // A browser keeps the selection of a text when the focus moves to a block or a button; the caret is there only while the text has the focus.
+  const readCaret = (isLeaving = false) => {
     const anchor = view.getSelection()?.anchorNode
     const host = hostAt(anchor?.nodeType === 3 ? anchor.parentElement : (anchor as Element | null))
     const at = host && selectionIn(host, drawn)
-    if (!host || !at) return
+    if (!host || !at || !(isLeaving || host.contains(doc.activeElement))) return
     const next = { id: Number(host.dataset.text), ...at }
     if (caret?.id !== next.id || caret.start !== next.start || caret.end !== next.end) pending = undefined
     caret = next
@@ -809,7 +847,7 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
   for (const name of ["keyup", "mouseup", "focusout"])
     surface.addEventListener(name, (event) => {
       if (!hostAt(event.target)) return
-      readCaret()
+      readCaret(name === "focusout")
       refresh()
     })
   surface.addEventListener("drop", (event) => {
@@ -824,10 +862,8 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
     const plain = event.clipboardData.getData("text/plain")
     let nodes: MdNode[]
     try {
-      // The document it gives is inert: it runs no script and loads nothing.
       const html = event.clipboardData.getData("text/html")
-      nodes =
-        html === "" ? pastedText(plain) : pastedBlocks(new view.DOMParser().parseFromString(html, "text/html").body)
+      nodes = html === "" ? pastedText(plain) : pastedBlocks(parsedPaste(view, html))
     } catch {
       nodes = pastedText(plain)
     }
@@ -836,9 +872,10 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
     if (nodes.length === 1 && (only as MdElement)[0] === "p")
       return apply(insertInline(root, id, start, end, isCell(text.one) ? inlineOf(nodes) : (only.slice(2) as MdNode[])))
     if (text.one.tag !== "p") return apply(insertInline(root, id, start, end, inlineOf(nodes)))
-    const inItem = pathTo(root, id).at(-2)?.tag === "li"
+    const parent = pathTo(root, id).at(-2)
+    const isItemText = parent?.tag === "li" && parent.blocks![0] === text.one
     const isItems = nodes.length === 1 && ["ul", "ol"].includes((only as MdElement)[0])
-    if (!inItem || isItems) return apply(insertNodes(root, id, start, end, nodes))
+    if (!isItemText || isItems) return apply(insertNodes(root, id, start, end, nodes))
     if (!nodes.every((node) => (node as MdElement)[0] === "p"))
       return apply(insertInline(root, id, start, end, inlineOf(nodes)))
     const items = nodes.map((node): MdElement => ["li", {}, ...(node.slice(2) as MdNode[])])
@@ -919,6 +956,7 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
     element,
     value: () => {
       readForms()
+      if (root === first && opened) return opened
       const ast = astOf(root)
       return ast.length > 2 ? ast : undefined
     },

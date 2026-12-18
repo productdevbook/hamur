@@ -1,8 +1,9 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { addTemplate, DiagnosticError, emitPublicAsset, hasModule, type HamurContext } from "hamur/kit"
+import { addTemplate, DiagnosticError, emitPublicAsset, hasModule, useLogger, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
 import { rawPath } from "../runtime/raw-path.ts"
+import { leftOut } from "./left-out.ts"
 import { llmsFullText, llmsText, pageUrl } from "../runtime/llms.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
 import type {
@@ -97,7 +98,7 @@ export function llmsSections(
 
 /**
  * The Markdown of a page entry: its body written out for a row's entry or a file entry a row changed, else the loader's body
- * (`"body"`) or the file on disk, frontmatter included.
+ * (`"body"`) or the file on disk, frontmatter included. A `u` or `math` of a body written out, which Markdown has no syntax for, is its text.
  */
 export async function rawSource(
   entry: PageEntry,
@@ -105,7 +106,8 @@ export async function rawSource(
   raw: boolean | "body",
   index: Pick<ContentIndex, "file" | "body" | "fromRow">,
 ): Promise<string | undefined> {
-  if (rowsOnly(collection) || index.fromRow(entry.collection, entry.id)) return stringifyMarkdown(entry.body)
+  if (rowsOnly(collection) || index.fromRow(entry.collection, entry.id))
+    return stringifyMarkdown(entry.body, { unwritten: "text" })
   if (raw === "body") return index.body(entry.collection, entry.id)
   const file = index.file(entry.collection, entry.id)
   return file === undefined ? undefined : Bun.file(file).text()
@@ -151,7 +153,18 @@ export function setupRaw(
     llms !== undefined &&
     !buildsRows(hamur) &&
     (hasModule("@hamur/cms") || llms.sections.some(({ collection }) => atRunTime(collection)))
-  const text = (entry: PageEntry) => rawSource(entry, config.collections[entry.collection]!, raw, index)
+  const isWritten = (entry: PageEntry) =>
+    rowsOnly(config.collections[entry.collection]!) || index.fromRow(entry.collection, entry.id)
+  /** The source of `entry` for `output`; a row whose body cannot be written is left out of it with one warning. */
+  const text = async (entry: PageEntry, output: string) => {
+    try {
+      return await rawSource(entry, config.collections[entry.collection]!, raw, index)
+    } catch (error) {
+      if (!isWritten(entry)) throw error
+      useLogger("content").warn(leftOut(entry, output, error))
+      return undefined
+    }
+  }
   const built = async () => {
     const entries = await index.read()
     return llms!.sections.map((section) =>
@@ -198,7 +211,7 @@ export function setupRaw(
           for (const entry of entries ?? []) {
             const key = `${entry.collection}\0${entry.id}`
             if (key in sources || !isPublic(entry, "/llms-full.txt")) continue
-            const source = await text(entry)
+            const source = await text(entry, "/llms-full.txt")
             if (source !== undefined) sources[key] = source.trimEnd()
           }
       return `export default ${JSON.stringify(sources)};\n`
@@ -214,7 +227,7 @@ export function setupRaw(
         if (collection.type !== "page" || atRunTime(name)) continue
         for (const entry of (entries[name] ?? []) as PageEntry[]) {
           if (!isPublic(entry, rawPath(entry.path))) continue
-          const source = await text(entry)
+          const source = await text(entry, rawPath(entry.path))
           if (source !== undefined) emitPublicAsset(rawPath(entry.path), source)
         }
       }
@@ -232,7 +245,7 @@ export function setupRaw(
         const key = `${entry.collection}\0${entry.id}`
         if (seen.has(key) || !isPublic(entry, "/llms-full.txt")) continue
         seen.add(key)
-        const source = await text(entry)
+        const source = await text(entry, "/llms-full.txt")
         if (source !== undefined) sources.push(source.trimEnd())
       }
       emitPublicAsset("/llms-full.txt", llmsFullText(sources))

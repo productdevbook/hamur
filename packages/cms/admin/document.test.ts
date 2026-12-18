@@ -111,6 +111,23 @@ describe("Backspace at the start", () => {
     const table: MdNode = ["table", {}, ["thead", {}, ["tr", {}, ["th", {}, "A"]]]]
     expect(joined("b", table, p("b"))).toEqual([table, p("b")])
   })
+
+  test("joins only the text right before: after a list or quote that ends in code nothing moves and the code is next", () => {
+    const code: MdNode = ["pre", {}, ["code", {}, "x\n"]]
+    for (const before of [
+      ul(li("run", code)),
+      ul(li("a"), li("run", ul(li("b", code)))),
+      ["blockquote", {}, p("a"), code],
+    ] as MdNode[]) {
+      const root = open(before, p("after"))
+      const next = join(root, textId(root, "after"))
+      expect(next.root).toBe(root)
+      let last = root.blocks![0]!
+      while (last.blocks) last = last.blocks.at(-1)!
+      expect([last.tag, next.focus!.id]).toEqual(["pre", last.id])
+    }
+    expect(joined("b", ul(li("a", ul(li("deep")))), p("b"))).toEqual([ul(li("a", ul(li("deepb"))))])
+  })
 })
 
 describe("lists, quotes and headings", () => {
@@ -211,6 +228,22 @@ describe("blocks", () => {
     const list = open(ul(li("ab")))
     expect(nodes(insertNodes(list, textId(list, "ab"), 1, 1, [ul(li("X"), li("Y"))]).root)).toEqual([
       ul(li("a"), li("X"), li("Y"), li("b")),
+    ])
+  })
+
+  test("pasted blocks go into the item of a later paragraph, and a pasted list leaves what is under an item's text under it", () => {
+    const item = open(ul(li(p("one"), p("two"))))
+    expect(nodes(insertNodes(item, textId(item, "two"), 1, 1, [p("X"), p("Y")]).root)).toEqual([
+      ul(li(p("one"), p("t"), p("X"), p("Y"), p("wo"))),
+    ])
+    const code: MdNode = ["pre", {}, ["code", {}, "x\n"]]
+    const under = open(ul(li("ab", code)))
+    const paste = (at: number) => nodes(insertNodes(under, textId(under, "ab"), at, at, [ul(li("X"))]).root)
+    expect(paste(1)).toEqual([ul(li("a"), li("X"), li("b", code))])
+    expect(paste(2)).toEqual([ul(li("ab", code), li("X"))])
+    const done = open(ul(["li", { checked: true }, "ab"]))
+    expect(nodes(insertNodes(done, textId(done, "ab"), 0, 0, [ul(li("X"))]).root)).toEqual([
+      ul(li("X"), ["li", { checked: true }, "ab"]),
     ])
   })
 

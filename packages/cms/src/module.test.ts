@@ -641,13 +641,14 @@ test(
     const schema = { type: "object", properties: { type: { type: "string" } } }
     expect(source).toContain(
       `export const blocks = ${JSON.stringify([
-        { name: "callout", schema },
-        { name: "my-card", schema },
+        { name: "callout", schema, props: ["type"] },
+        { name: "my-card", schema, props: ["type"] },
       ])};`,
     )
     expect(source).toMatch(/import \{ propsSchema as schema0 \} from ".*Callout\.ts";/)
     expect(source).toMatch(/import \{ propsSchema as schema1 \} from ".*my-card\.props\.ts";/)
     expect(source).toContain('export const schemas = {"callout": schema0, "my-card": schema1};')
+    expect(source).toMatch(/export const blocksFingerprint = "[0-9a-f]{64}";/)
   },
   TIMEOUT,
 )

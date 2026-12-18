@@ -34,8 +34,9 @@ export interface MdViewComponent {
 const URL_KEPT = /[A-Za-z0-9\-_.+!*(),%#@?=;:/$~&']/
 const CUSTOM_ELEMENT = /^[a-z][a-z\d._]*-[a-z\d._-]*$/
 const ATTRIBUTE = /^[a-z][a-z0-9-]*$/
-const NOT_ATTRIBUTES = new Set(["style", "key", "ref"])
-const URL_ATTRIBUTES = new Set([
+// `children` is the content of a prose component, which the html adapter writes as HTML.
+export const NOT_ATTRIBUTES: ReadonlySet<string> = new Set(["style", "key", "ref", "children"])
+export const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
   "href",
   "src",
   "xlink:href",
@@ -169,7 +170,7 @@ function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
 
 /**
  * Props as attributes: lowercase HTML attribute names and `xlink:href` only, so no library reads one as a DOM property
- * (`innerHTML`, `prop:x`, `.x`) or as `style`, `key` or `ref`; no event handler; URL values checked and encoded as `Bun.markdown.html` writes them.
+ * (`innerHTML`, `prop:x`, `.x`) or as `style`, `key`, `ref` or `children`; no event handler; URL values checked and encoded as `Bun.markdown.html` writes them.
  */
 function attributes(props: MdProps): Record<string, string | true> {
   const out: Record<string, string | true> = {}

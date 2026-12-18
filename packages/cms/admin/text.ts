@@ -20,7 +20,8 @@ const BROWSER_MARKS: Readonly<Record<string, string>> = {
 }
 
 const atomLabel = (node: MdElement): string => {
-  if (node[0] === "img") return `Image: ${String(node[1].alt ?? "") || String(node[1].src ?? "")}`
+  const [, { alt, src }] = node
+  if (node[0] === "img") return `Image: ${[alt, src].find((value) => typeof value === "string" && value !== "") ?? ""}`
   const text = node
     .slice(2)
     .filter((child) => typeof child === "string")

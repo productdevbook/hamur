@@ -119,13 +119,14 @@ const CALLOUT: AdminBlock = {
     properties: { type: { enum: ["tip", "warning"] }, title: { type: "string" }, open: { type: "boolean" } },
     required: ["type"],
   },
+  props: ["open", "title", "type"],
 }
 type Event = InstanceType<typeof window.Event>
 
 /** A block editor of `nodes`, and what a person does in it; jsdom edits no text, so `type` changes it as a browser does. */
 function editing(...nodes: MdNode[]) {
   const editor = blockEditor(
-    { doc, references: async () => [], blocks: [CALLOUT] },
+    { doc, references: async () => [], blocks: [CALLOUT, { name: "wild", schema: {}, props: null }] },
     "Body",
     nodes.length ? ["root", {}, ...nodes] : undefined,
   )
@@ -398,6 +399,93 @@ describe("the block editor", () => {
     paste({ "text/plain": "<i>x</i>" })
     expect(JSON.stringify(nodes())).toContain("P<i>x</i>")
     expect(all(".cms-blocks script, .cms-blocks img, .cms-blocks i")).toEqual([])
+  })
+
+  test("two paragraphs pasted into a later paragraph of an item stand in it", () => {
+    const { host, select, paste, nodes } = editing(["ul", {}, ["li", {}, p("one"), p("two")]])
+    select(host("two"), 3)
+    paste({ "text/html": "<p>X</p><p>Y</p>" })
+    expect(nodes()).toEqual([["ul", {}, ["li", {}, p("one"), p("two"), p("X"), p("Y")]]])
+  })
+
+  test("a paste keeps its formatting where the parser takes no plain string, through the policy the header names", () => {
+    const { DOMParser } = window
+    const names: string[] = []
+    class Trusted {
+      constructor(readonly html: string) {}
+    }
+    Object.assign(window, {
+      trustedTypes: {
+        createPolicy: (name: string, rules: { createHTML(html: string): string }) => {
+          names.push(name)
+          return { createHTML: (html: string) => new Trusted(rules.createHTML(html)) }
+        },
+      },
+      DOMParser: class {
+        parseFromString(html: unknown, type: DOMParserSupportedType) {
+          if (!(html instanceof Trusted)) throw new TypeError("This document requires 'TrustedHTML' assignment.")
+          return new DOMParser().parseFromString(html.html, type)
+        }
+      },
+    })
+    try {
+      const { host, select, paste, nodes } = editing(p("ab"))
+      select(host("ab"), 2)
+      for (const _ of "12") paste({ "text/html": "<b>B</b>", "text/plain": "B" })
+      expect(nodes()).toEqual([p("ab", ["strong", {}, "BB"])])
+      expect(names).toEqual(["hamur"])
+    } finally {
+      Object.assign(window, { trustedTypes: undefined, DOMParser })
+    }
+  })
+
+  test("Delete on a block with the focus removes it, though the browser still has a text selected", () => {
+    const { all, host, select, key, nodes } = editing(p("keep"), ["hr", {}])
+    select(host("keep"), 1)
+    all<HTMLElement>(".cms-break")[0]!.focus()
+    const text = host("keep").firstChild!
+    window.getSelection()!.setBaseAndExtent(text as never, 1, text as never, 1)
+    key("Delete")
+    expect(nodes()).toEqual([p("keep")])
+  })
+
+  test("opens any stored body, as JSON when it cannot hold it, and gives it back as it was", () => {
+    for (const body of [
+      [["table", {}, ["tr", {}, ["td", {}, "a"]]]],
+      [["table", {}, ["caption", {}, "c"]]],
+      [p("a", ["img", { src: "/a.png", alt: { toString: 1, valueOf: 1 } }])],
+      [p(["img", { src: { toString: 1 } }])],
+    ] as unknown as MdNode[][]) {
+      const { editor, nodes } = editing(...body)
+      expect(editor.element.textContent).toContain("Not edited here: children[0]")
+      expect(nodes()).toEqual(body)
+    }
+  })
+
+  test("a component opens with what its propsSchema declares, and one whose props have no names is kept as JSON", () => {
+    const slot = (name: string): MdNode => ["template", { slot: name }, p(name)]
+    const { all, host, select, type, nodes } = editing(
+      p("a"),
+      ["callout", { type: "tip", children: "<b>" }, slot("type"), slot("side")],
+      p("b ", ["callout", { type: "tip", x: 1 }, "c"]),
+      ["wild", { x: 1 }],
+    )
+    select(host("a"), 1)
+    type("!")
+    expect(nodes()).toEqual([
+      p("a!"),
+      ["callout", { type: "tip" }, slot("side")],
+      p("b ", ["callout", { type: "tip" }, "c"]),
+      ["wild", { x: 1 }],
+    ])
+    expect(all(".cms-code strong").map((one) => one.textContent)).toEqual(["Wild"])
+    expect(all("option").map((one) => one.textContent)).not.toContain("Wild")
+  })
+
+  test("what nobody edited stays as it was when one prop is", () => {
+    const { all, fill, nodes } = editing(["callout", { type: "other", open: "yes", title: "a" }])
+    fill(all<HTMLInputElement>(".cms-component input")[0]!, "b")
+    expect(nodes()).toEqual([["callout", { type: "other", open: "yes", title: "b" }]])
   })
 
   test("every control has a name, and the toolbar is one stop of Tab that the arrows move in", () => {

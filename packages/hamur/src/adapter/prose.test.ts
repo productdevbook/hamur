@@ -55,3 +55,18 @@ test("ProsePre's code is the block's source when the highlight hook returned HTM
     "let\n",
   )
 })
+
+test("a prose component gets no children from a prop and no prop from a slot, which would pass the attribute checks", () => {
+  const ast: MdRoot = [
+    "root",
+    {},
+    ["p", { children: "<img src=x onerror=alert(1)>" }],
+    ["a", { href: "/x" }, ["template", { slot: "href" }, "javascript:alert(1)"]],
+  ]
+  expect(markdownProse(ast, { ProseP: () => null, ProseA: () => null }).value).toEqual([
+    "root",
+    {},
+    ["prose:p", {}],
+    ["prose:a", { href: "/x" }, "javascript:alert(1)"],
+  ])
+})

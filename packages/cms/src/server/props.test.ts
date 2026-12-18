@@ -1,19 +1,25 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import type { ContentEntry } from "@hamur/content"
 import type { MdNode } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
 import { createEvent, setServerLogger, useLogger } from "../../../hamur/src/server/event.ts"
 import { createLogger } from "../../../hamur/src/log/index.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
+import { NOT_ATTRIBUTES, URL_ATTRIBUTES } from "../../../hamur/src/markdown/view.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
-import { DEPTH_MAX, NODES_MAX } from "../body.ts"
+import { ACTING_SLOTS, DEPTH_MAX, NODES_MAX } from "../body.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
+import { createEntry, updateEntry } from "./publish.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { createEntryCheck, createEntryStore, publishedEntries } from "./entries.ts"
+import { mergeRows } from "./mixed.ts"
+import type { AppBlocks } from "./props.ts"
+import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
 
 /** A callout's props: `type` is tip or warning, `meta` a nested one. */
 const callout: StandardSchemaV1 = {
@@ -28,7 +34,13 @@ const callout: StandardSchemaV1 = {
     },
   },
 }
-const schemas = { callout }
+const blocks: AppBlocks = {
+  list: [
+    { name: "callout", schema: {}, props: ["title", "type"] },
+    { name: "wild", schema: {}, props: null },
+  ],
+  schemas: { callout, wild: callout },
+}
 const db = createDatabase("default", "sqlite", () =>
   openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
 )
@@ -51,7 +63,7 @@ const deps: AdminDeps = {
     ],
   },
   schemas: {},
-  blocks: { list: [{ name: "callout", schema: {} }], schemas },
+  blocks,
   appCollections: ["posts"],
   db: () => db,
   user: async () => "ada",
@@ -60,7 +72,7 @@ const deps: AdminDeps = {
   announce: async () => {},
 }
 
-const send = async (method: "POST" | "PATCH", path: string, json: unknown) => {
+const send = async (method: "POST" | "PATCH", path: string, json: unknown, given = deps) => {
   const response = await answerAdminApi(
     createEvent(
       new Request(`https://a.test/admin/api/${path}`, {
@@ -69,7 +81,7 @@ const send = async (method: "POST" | "PATCH", path: string, json: unknown) => {
         body: JSON.stringify(json),
       }),
     ),
-    deps,
+    given,
   )
   return [response.status, (await response.json()) as { message?: string; issues?: unknown }] as const
 }
@@ -175,6 +187,156 @@ describe("a save", () => {
   })
 })
 
+describe("a block carries only what its propsSchema declares", () => {
+  const evil = "<img src=x onerror=alert(1)>"
+  const at = async (node: MdNode) =>
+    (await create("a", { body: root(p("a"), node) })) as [number, { message: string; issues: Array<{ path: unknown }> }]
+  const slot = (name: string): MdNode => [
+    "callout",
+    { type: "tip" },
+    ["template", { slot: name }, "javascript:alert(1)"],
+  ]
+
+  test.each(["children", "dangerouslySetInnerHTML", "icon", "Title"])("a save refuses the prop %s", async (name) => {
+    const [status, { message, issues }] = await at(["callout", { type: "tip", [name]: evil }])
+    expect([status, message, issues[0]!.path]).toEqual([
+      422,
+      `block "Callout" at body.children[1]: "${name}" is not a prop its propsSchema declares`,
+      ["body", "children", 1, "props", name],
+    ])
+  })
+
+  test.each(["type", "title", "children", "href", "src", "style", "onclick", "innerHTML"])(
+    "a save refuses a slot named %s",
+    async (name) => {
+      const [status, { message, issues }] = await at(slot(name))
+      expect([status, message, issues[0]!.path]).toEqual([
+        422,
+        `block "Callout" at body.children[1]: "${name}" cannot be the name of a slot`,
+        ["body", "children", 1, "children", 0],
+      ])
+    },
+  )
+
+  test("its declared props, its children and any other slot are saved", async () => {
+    const node: MdNode = ["callout", { type: "tip", title: "T" }, p("x"), ["template", { slot: "foot-note" }, p("y")]]
+    expect((await at(node))[0]).toBe(201)
+  })
+
+  test("a block whose schema gives no JSON Schema is kept only as the entry has it", async () => {
+    const refusal =
+      'block "Wild" at body.children[1]: the propsSchema gives no JSON Schema, so the names of its props are not known'
+    expect((await at(["wild", { type: "tip" }]))[1].message).toBe(refusal)
+  })
+
+  test("a component without a propsSchema is kept with the slots it has, not with another one", async () => {
+    await create("a", { body: root() })
+    const note = (name: string): MdNode => ["note", { x: 1 }, ["template", { slot: name }, p("n")]]
+    await db.run`update cms_entries set body = ${JSON.stringify(root(note("side")))} where id = 'a'`
+    expect((await send("PATCH", "c/posts/a", { version: 1, body: root(note("x")) }))[0]).toBe(422)
+    expect((await send("PATCH", "c/posts/a", { version: 1, body: root(note("side")) }))[0]).toBe(200)
+  })
+
+  test("no slot has a name the renderer checks as an attribute", () => {
+    const slots = [...NOT_ATTRIBUTES, ...URL_ATTRIBUTES, "srcset"].filter((name) => !name.includes(":"))
+    expect([...ACTING_SLOTS].sort()).toEqual([...new Set(slots)].sort())
+  })
+})
+
+describe("every place a document is stored", () => {
+  const bad = ["callout", { type: "note" }]
+  const message = async (data: Record<string, unknown>) => {
+    const [status, answer] = await create("a", { data })
+    return [status, answer.message]
+  }
+
+  test.each(["id", "collection", "path", "locale", "body"])("%s is no field of the data", async (name) => {
+    expect(await create("a", { data: { [name]: root(bad) } })).toEqual([
+      422,
+      {
+        message: `posts/a: ${name}: Every entry has this itself; send it beside data`,
+        issues: [{ message: "Every entry has this itself; send it beside data", path: [name] }],
+      },
+    ])
+  })
+
+  test("a document at any depth of the data is checked, marked or not", async () => {
+    const refused = (place: string) => [
+      422,
+      `block "Callout" at ${place}.children[0]: type: Expected "tip" or "warning"`,
+    ]
+    expect(await message({ excerpt: root(bad) })).toEqual(refused("excerpt"))
+    expect(await message({ a: { b: [1, root(bad)] } })).toEqual(refused("a.b[1]"))
+    let deep: unknown = root(bad)
+    for (let index = 0; index < 3000; index++) deep = [deep]
+    expect((await message({ deep }))[0]).toBe(422)
+    expect(await message({ tags: ["root", "linux"], pair: ["callout", { type: "note" }] })).toEqual([201, undefined])
+  })
+
+  test("a list of nodes is no body and no excerpt", async () => {
+    const expected = 'Expected a Markdown AST, ["root", {}, ...children] (got [["callout",{"type":"note"}]])'
+    expect((await create("a", { body: [bad] }))[1].message).toBe(`posts/a: body: ${expected}`)
+    expect(await message({ excerpt: [bad] })).toEqual([422, `posts/a: excerpt: ${expected}`])
+  })
+
+  test("a save through createEntry and updateEntry is held to it, whoever calls them", async () => {
+    const writer = { db, tenant: "a", user: "ada", announce: async () => {}, blocks }
+    const refused = { status: 422, message: 'block "Callout" at body.children[0]: type: Expected "tip" or "warning"' }
+    await expect(createEntry(writer, "posts", { id: "a", data: {}, body: root(bad) })).rejects.toMatchObject(refused)
+    await createEntry(writer, "posts", { id: "a", data: {} })
+    await expect(updateEntry(writer, "posts", "a", { version: 1, body: root(bad) })).rejects.toMatchObject(refused)
+    const mixed = {
+      maxRows: 9,
+      files: async () => [{ collection: "posts", id: "f", body: root(p("file")) }] as unknown as ContentEntry[],
+    }
+    await expect(
+      updateEntry({ ...writer, mixed }, "posts", "f", { version: 0, data: { excerpt: root(bad) } }),
+    ).rejects.toMatchObject({ status: 422 })
+  })
+})
+
+describe("a table, an image or a link the editor and the outputs cannot read", () => {
+  const cell: MdNode = ["td", {}, "a"]
+  const table = (...children: unknown[]) => ["table", {}, ...children]
+  test.each([
+    [table(["tr", {}, cell]), '"table" holds only "thead" or "tbody" (got ["tr",{},["td",{},"a"]])'],
+    [table(["caption", {}, "c"]), '"table" holds only "thead" or "tbody" (got ["caption",{},"c"])'],
+    [table(), '"table" must hold a "thead" or "tbody"'],
+    [["tr", {}, cell], '"tr" stands only in "thead" or "tbody"'],
+    [["img", { src: "/a.png", alt: { toString: 1 } }], 'The "alt" of "img" must be a string (got {"toString":1})'],
+    [["img", { alt: "" }], 'The "src" of "img" must be a string (got undefined)'],
+    [["p", {}, ["a", { href: ["x"] }, "b"]], 'The "href" of "a" must be a string (got ["x"])'],
+  ])("%j is 422", async (node, message) => {
+    const [status, answer] = await create("a", { body: root(node) })
+    expect([status, answer.message]).toEqual([
+      422,
+      `posts/a: body.children[0]${node[0] === "p" ? ".children[0]" : ""}: ${message}`,
+    ])
+  })
+
+  test("a table deeper in is named by its part", async () => {
+    const [, answer] = await create("a", { body: root(table(["thead", {}, ["tr", {}]])) })
+    expect(answer.message).toBe('posts/a: body.children[0].children[0].children[0]: "tr" must hold a "th" or "td"')
+  })
+})
+
+describe("a collection of content.config.ts", () => {
+  test("a required rich text field without a node is 422", async () => {
+    const [posts] = deps.admin.collections
+    const schema = { ...posts!.schema, required: ["intro"] }
+    const required = { ...deps, admin: { ...deps.admin, collections: [{ ...posts!, schema }] } }
+    const save = (data: unknown) => send("POST", "c/posts", { id: "a", data }, required)
+    expect(await save({ intro: root() })).toEqual([
+      422,
+      {
+        message: "posts/a: intro: Must hold at least one node",
+        issues: [{ message: "Must hold at least one node", path: ["intro"] }],
+      },
+    ])
+    expect((await save({ intro: root(p("x")) }))[0]).toBe(201)
+  })
+})
+
 describe("a collection made in the admin", () => {
   const save = (data: unknown) => send("POST", "c/events", { id: "a", data })
 
@@ -205,7 +367,7 @@ describe("a read", () => {
   const refused = () => lines.filter((line) => line.includes("propsSchema refuses"))
 
   test("renders nothing for a stored block its propsSchema refuses, in its place, and logs it once per entry version", async () => {
-    const check = createEntryCheck(() => db, schemas)
+    const check = createEntryCheck(() => db, blocks)
     const store = createEntryStore({
       database: () => db,
       request: async () => ({ tenant: "a", drafts: true, now: new Date() }),
@@ -229,5 +391,90 @@ describe("a read", () => {
     await db.run`update cms_entries set version = version + 1 where id = 'a'`
     await read()
     expect(refused()).toHaveLength(2)
+  })
+
+  const readOf = (check = createEntryCheck(() => db, blocks), blocksFingerprint = "one") =>
+    createEntryStore({
+      database: () => db,
+      request: async () => ({ tenant: "a", drafts: true, now: new Date() }),
+      app: ["posts"],
+      check,
+      blocksFingerprint,
+    })
+  const put = async (body: unknown, data: unknown = {}) => {
+    lines.length = 0
+    await create("a", {})
+    await db.run`update cms_entries set body = ${body === undefined ? null : JSON.stringify(body)}, data = ${JSON.stringify(data)}, status = 'published', published_at = ${new Date(0)} where id = 'a'`
+  }
+  const first = async () => ((await readOf().query("posts", {})) as Array<Record<string, unknown>>)[0]!
+
+  test("leaves out of a stored block what it may not carry, with a line for each, so no renderer gets it", async () => {
+    const evil = "<img src=x onerror=alert(1)>"
+    const slots = ["type", "href", "onclick"].map((name): MdNode => ["template", { slot: name }, "javascript:alert(1)"])
+    await put(root(["callout", { type: "tip", children: evil, dangerouslySetInnerHTML: { __html: evil } }, ...slots]))
+    const { body } = await first()
+    expect(body).toEqual(root(["callout", { type: "tip" }]))
+    const line = 'cms: block "Callout" of entry "posts/a" holds '
+    expect(lines.filter((one) => one.startsWith(line))).toEqual([
+      `${line}"children", which its propsSchema does not declare; it is left out`,
+      `${line}"dangerouslySetInnerHTML", which its propsSchema does not declare; it is left out`,
+      `${line}a slot "type", which cannot be the name of a slot; it is left out`,
+      `${line}a slot "href", which cannot be the name of a slot; it is left out`,
+      `${line}a slot "onclick", which cannot be the name of a slot; it is left out`,
+    ])
+    const html = MarkdownRenderer({
+      value: body as MdNode,
+      components: {
+        callout: (props) =>
+          `<aside ${Object.entries(props)
+            .map(([name, value]) => `${name}="${value}"`)
+            .join(" ")}></aside>`,
+      },
+    })
+    expect(html).toBe('<aside type="tip"></aside>')
+  })
+
+  test("a list of nodes, an excerpt and a document deep in the data are read through the check", async () => {
+    const bad: MdNode = ["callout", { type: "note" }, "secret"]
+    let deep: unknown = root(bad)
+    for (let index = 0; index < 500; index++) deep = { deep }
+    await put([bad, p("b")], { excerpt: [bad], deep })
+    const entry = await first()
+    expect([entry.body, entry.excerpt]).toEqual([[["html", {}], p("b")], [["html", {}]]])
+    expect(JSON.stringify(entry)).not.toContain("secret")
+  })
+
+  test("a name every entry has itself is never read from its data", async () => {
+    await put(undefined, { title: "T", id: "b", collection: "x", path: "/x", locale: "x", body: root(p("data")) })
+    expect(await first()).toEqual({ id: "a", locale: "", title: "T" })
+    const [merged] = mergeRows(
+      [{ id: "a", collection: "posts", body: root(p("file")) } as unknown as ContentEntry],
+      [{ id: "a", data: { body: root(p("data")), collection: "x" }, hidden: false }],
+    )
+    expect(merged).toEqual({ id: "a", collection: "posts", body: root(p("file")) })
+  })
+
+  test("the cached rows of a mixed collection are read again by a build whose blocks changed", async () => {
+    await put(root(["callout", { type: "tip" }, p("x")]))
+    const read = async (fingerprint: string, list: AppBlocks) => {
+      const event = createEvent(new Request("http://a.test/"))
+      const store = createEntryStore({
+        database: () => db,
+        request: async () => ({ tenant: "a", drafts: false, now: new Date(), event }),
+        app: ["posts"],
+        check: createEntryCheck(() => db, list),
+        blocksFingerprint: fingerprint,
+      })
+      return (await store.merge("posts", [], event))[0]
+    }
+    const loose = await read("one", blocks)
+    const strict = {
+      ...blocks,
+      schemas: {
+        callout: { "~standard": { ...callout["~standard"], validate: () => ({ issues: [{ message: "no" }] }) } },
+      },
+    }
+    expect(await read("one", strict)).toEqual(loose)
+    expect(await read("two", strict)).toMatchObject({ body: root(["html", {}]) })
   })
 })

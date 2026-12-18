@@ -168,11 +168,11 @@ test("deleting a file entry writes a hidden row, which removes it from every rou
 })
 
 test("a row without a file is an entry of its own, after the files", async () => {
-  const faq = { collection: "docs", id: "faq", stem: "faq", extension: "md", path: "/faq", title: "FAQ", order: 4 }
-  const row: MixedWrite = { path: "/faq", data: faq, body: intro.body, hidden: false }
+  const data = { stem: "faq", extension: "md", title: "FAQ", order: 4 }
+  const row: MixedWrite = { path: "/faq", data, body: intro.body, hidden: false }
   await save("a", "faq", row)
   for (const ids of await routes(visitor)) expect(ids).toEqual(["intro", "setup", "usage", "faq"])
-  expect(await byId(visitor, "faq")).toEqual({ ...faq, body: intro.body })
+  expect(await byId(visitor, "faq")).toEqual({ id: "faq", path: "/faq", ...data, body: intro.body })
   expect(await mixedState(undefined, { id: "faq", ...row })).toEqual({ state: "admin" })
   expect(await mixedState(usage, undefined)).toEqual({ state: "file" })
 })

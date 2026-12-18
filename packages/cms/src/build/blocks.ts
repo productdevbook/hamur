@@ -7,11 +7,45 @@ import { HAMUR_E7125 } from "../diagnostics/HAMUR_E7125.ts"
 import type { AdminBlock } from "../server/admin/types.ts"
 import { inputSchema } from "./admin.ts"
 
+const hexOf = (text: string): string => new Bun.CryptoHasher("sha256").update(text).digest("hex")
+
 /** A component of `components/content/` that exports a `propsSchema`. */
 export interface Block extends AdminBlock {
   /** The file that exports the schema. */
   file: string
   propsSchema: StandardSchemaV1
+  /** The SHA-256 of that file, in hex. */
+  hash: string
+}
+
+/**
+ * The names of the props a JSON Schema declares: its `properties`, and those of the branches it may take and of what a local `$ref` names.
+ * `children` is the default slot, never a prop. `null` for `{}`, what a schema without a JSON Schema gives.
+ */
+export function declaredProps(schema: Record<string, unknown>): string[] | null {
+  if (!Object.keys(schema).length) return null
+  const names = new Set<string>()
+  const seen = new Set<unknown>()
+  const referred = (ref: string): unknown =>
+    ref
+      .slice(1)
+      .split("/")
+      .slice(1)
+      .map((part) => decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~"))
+      .reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], schema)
+  const read = (value: unknown): void => {
+    if (typeof value !== "object" || value === null || seen.has(value)) return
+    seen.add(value)
+    const one = value as Record<string, unknown>
+    for (const name of Object.keys(one.properties ?? {})) names.add(name)
+    for (const key of ["allOf", "anyOf", "oneOf"]) if (Array.isArray(one[key])) one[key].forEach(read)
+    read(one.then)
+    read(one.else)
+    if (typeof one.$ref === "string" && one.$ref.startsWith("#")) read(referred(one.$ref))
+  }
+  read(schema)
+  names.delete("children")
+  return [...names].sort()
 }
 
 const COMPONENT = /^ {2}("(?:[^"\\]|\\.)*"): \(\) => import\(("(?:[^"\\]|\\.)*")\),$/gm
@@ -47,19 +81,32 @@ export async function readBlocks(hamur: HamurContext): Promise<Block[]> {
     }
     const propsSchema = loaded.propsSchema as StandardSchemaV1 | undefined
     if (typeof propsSchema?.["~standard"]?.validate !== "function") throw new DiagnosticError(HAMUR_E7125, { file })
-    blocks.push({ name: JSON.parse(name!) as string, schema: inputSchema(propsSchema), file, propsSchema })
+    const schema = inputSchema(propsSchema)
+    blocks.push({
+      name: JSON.parse(name!) as string,
+      schema,
+      props: declaredProps(schema),
+      file,
+      propsSchema,
+      hash: hexOf(await Bun.file(file).text()),
+    })
   }
   return blocks.sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
-/** `#hamur/cms/blocks`: the blocks for the admin, and the `propsSchema` of each, imported from its file. */
+/** What tells the blocks of one build from those of another: the JSON Schema of each and the file of its `propsSchema`. */
+export const fingerprintOf = (blocks: readonly Block[]): string =>
+  hexOf(JSON.stringify(blocks.map(({ name, schema, hash }) => [name, schema, hash])))
+
+/** `#hamur/cms/blocks`: the blocks for the admin, the `propsSchema` of each, imported from its file, and their fingerprint. */
 export function blocksModule(blocks: readonly Block[], importPath: (file: string) => string): string {
   return [
     ...blocks.map(
       ({ file }, index) => `import { propsSchema as schema${index} } from ${JSON.stringify(importPath(file))};`,
     ),
-    `export const blocks = ${JSON.stringify(blocks.map(({ name, schema }) => ({ name, schema })))};`,
+    `export const blocks = ${JSON.stringify(blocks.map(({ name, schema, props }) => ({ name, schema, props })))};`,
     `export const schemas = {${blocks.map(({ name }, index) => `${JSON.stringify(name)}: schema${index}`).join(", ")}};`,
+    `export const blocksFingerprint = ${JSON.stringify(fingerprintOf(blocks))};`,
     "",
   ].join("\n")
 }

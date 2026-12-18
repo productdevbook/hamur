@@ -26,7 +26,9 @@ declare module "#hamur/cms/blocks" {
   /** The components of `components/content/` that export a `propsSchema`, by Markdown name, each with the JSON Schema of its props. */
   export const blocks: import("./server/admin/types.ts").AdminBlock[]
   /** The `propsSchema` itself of each, by Markdown name. */
-  export const schemas: import("./server/props.ts").BlockSchemas
+  export const schemas: import("./server/props.ts").AppBlocks["schemas"]
+  /** The SHA-256 of the blocks' JSON Schemas and of the files that export them, in hex. */
+  export const blocksFingerprint: string
 }
 
 declare module "#hamur/cms/admin" {

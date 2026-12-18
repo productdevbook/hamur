@@ -31,6 +31,19 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+/** `control`, whose value is `value` as it was until it reads something else than at first: an input cannot show every value it is given. */
+function unchanged(control: Control, value: unknown): Control {
+  if (value === undefined) return control
+  const first = control.value()
+  return {
+    element: control.element,
+    value: () => {
+      const now = control.value()
+      return same(now, first) ? value : now
+    },
+  }
+}
+
 const labelOf = (schema: JsonSchema, key: string) => (typeof schema.title === "string" ? schema.title : key)
 
 /** A label, the control and the schema's `description`. */
@@ -229,7 +242,10 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
     native.addEventListener("click", run)
     return native
   }
-  const add = (initial: unknown) => groupControl(ctx, group, initial, label)
+  const add = (initial: unknown) => {
+    const control = groupControl(ctx, group, initial, label)
+    return isObject(initial) ? control : unchanged(control, initial)
+  }
   items = (Array.isArray(value) ? value : []).map(add)
   render()
   const more = itemButton(`Add ${label}`, () => {
@@ -263,16 +279,20 @@ export function fieldControl(
   const id = nextId()
   switch (field.kind) {
     case "group":
-      return groupControl(ctx, field, value, label)
+      return isObject(value)
+        ? groupControl(ctx, field, value, label)
+        : unchanged(groupControl(ctx, field, value, label), value)
     case "repeater":
-      return repeaterControl(ctx, label, field.item, value)
+      return Array.isArray(value)
+        ? repeaterControl(ctx, label, field.item, value)
+        : unchanged(repeaterControl(ctx, label, field.item, value), value)
     case "markdown":
       return editorField(ctx, label, schema, value)
     case "text":
     case "number":
     case "date":
     case "media": {
-      const control = inputControl(ctx, id, field, schema, value, required)
+      const control = unchanged(inputControl(ctx, id, field, schema, value, required), value)
       return { element: labelled(ctx, id, label, schema, control.element), value: control.value }
     }
     default: {
@@ -286,7 +306,7 @@ export function fieldControl(
               : field.kind === "reference"
                 ? referenceControl(ctx, id, field.collection, value, required)
                 : codeControl(ctx, id, value)
-      return { element: labelled(ctx, id, label, schema, control.element), value: control.value }
+      return { element: labelled(ctx, id, label, schema, control.element), value: unchanged(control, value).value }
     }
   }
 }

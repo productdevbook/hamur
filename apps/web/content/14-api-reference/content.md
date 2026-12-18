@@ -59,7 +59,7 @@ A `search` that is not `false` or `{ collections: string[] }` fails with `conten
 
 ### `LlmsOptions`
 
-`content.llms`: `{ title, description?, sections: Array<{ title, collection, where? }> }`. `/llms.txt` is the llmstxt.org file: `# title`, `> description`, then per section `## title` and `- [entry title](URL): entry description`, with each URL made of `site.url`, `app.baseURL` and the entry's `path`. `where` is a `QueryCondition` or an array of them joined by `AND`; without it a section lists every page of its collection, drafts left out. `/llms-full.txt` is the source of every listed page, joined by a line `---`.
+`content.llms`: `{ title, description?, sections: Array<{ title, collection, where? }> }`. `/llms.txt` is the llmstxt.org file: `# title`, `> description`, then per section `## title` and `- [entry title](URL): entry description`, with each URL made of `site.url`, `app.baseURL` and the entry's `path`. `where` is a `QueryCondition` or an array of them joined by `AND`; without it a section lists every page of its collection, drafts left out. `/llms-full.txt` is the source of every listed page, joined by a line `---`. The body of an entry of the database, which the static preset writes as Markdown, has a `u` as its children and a `math` as its source; one that cannot be written is left out of the file with a warning, `entry "posts/a" is left out of /llms-full.txt: …`, and of `<path>.md` too.
 
 Without `site.url` the build fails with `content.llms needs site.url for absolute page URLs`; a `collection` that is no collection fails with `content.llms.sections[0].collection "nope" is not a collection of content.config.ts`, a data collection with `content.llms.sections[0].collection "authors" is not a page collection`.
 
@@ -708,7 +708,7 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `searchIndexOf`
 
-`searchIndexOf(entries: readonly ContentEntry[]): SearchIndex`: the search index of these pages as `content.search` builds it, code blocks left out. An entry without a body has no section.
+`searchIndexOf(entries: readonly ContentEntry[], failed?: (entry: ContentEntry, error: unknown) => void): SearchIndex`: the search index of these pages as `content.search` builds it, code blocks left out. An entry without a body has no section. One whose body cannot be cut into sections throws; with `failed` it is given to it with the error and left out.
 
 ### `SEARCH_FORMAT`
 

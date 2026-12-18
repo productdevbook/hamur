@@ -17,15 +17,20 @@ export const propsSchema: StandardSchemaV1<unknown, Props> & { "~standard": { js
     version: 1,
     vendor: "docs",
     validate: (value) => {
-      const { type } = value as Partial<Props>
-      return type === "tip" || type === "warning"
-        ? { value: value as Props }
-        : { issues: [{ message: 'Expected "tip" or "warning"', path: ["type"] }] }
+      const { type, title } = value as Record<keyof Props, unknown>
+      if (type !== "tip" && type !== "warning")
+        return { issues: [{ message: 'Expected "tip" or "warning"', path: ["type"] }] }
+      if (title !== undefined && typeof title !== "string")
+        return { issues: [{ message: "Expected a string", path: ["title"] }] }
+      return { value: { type, ...(title === undefined ? {} : { title }) } }
     },
     jsonSchema: { input: () => json, output: () => json },
   },
 }
 
+const escape = (value: unknown) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
+
+/** `children` is HTML already; a prop is text someone typed. */
 export default function Callout({ type, title = "", children = "" }: Props & { children?: string }): string {
-  return `<aside class="callout-${type}"><strong>${title}</strong>${children}</aside>`
+  return `<aside class="callout-${type}"><strong>${escape(title)}</strong>${children}</aside>`
 }

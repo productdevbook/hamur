@@ -23,6 +23,8 @@ import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createEntryCheck, createEntryStore, publishedEntries } from "../src/server/entries.ts"
+import { createLeaveOut } from "../src/server/left-out.ts"
+import type { AppBlocks } from "../src/server/props.ts"
 import { dashboard } from "../src/server/admin/entries.ts"
 import { createCollection, deleteCollection } from "../src/server/collections.ts"
 import {
@@ -43,10 +45,12 @@ import { createRequestStep } from "../src/server/request.ts"
 import { sweptTenants } from "../src/server/tenants.ts"
 import {
   announceEntry,
+  bindJson,
   createEntry,
   deleteEntry,
   publishEntry,
   runDue,
+  statement,
   trashEntry,
   unpublishEntry,
   updateEntry,
@@ -97,6 +101,7 @@ const writer = (tenant: string): Writer => ({
   tenant,
   user: "ada",
   now: new Date(Date.now() - HOUR),
+  blocks: untightened,
   announce: async (announcement) => void pending.push(announcement),
 })
 
@@ -120,16 +125,21 @@ const build = async (tenant: string, collection = "posts") => {
 }
 
 /** A callout's `propsSchema`, which takes the type "tip" only. */
-const blocks = {
-  callout: {
-    "~standard": {
-      version: 1,
-      vendor: "test",
-      validate: (value: unknown) =>
-        (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+const blocks: AppBlocks = {
+  list: [{ name: "callout", schema: {}, props: ["type"] }],
+  schemas: {
+    callout: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) =>
+          (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+      },
     },
   },
-} as const
+}
+/** The blocks as they were before `type` had to be "tip", which the rows of a test are saved under. */
+const untightened: AppBlocks = { list: blocks.list, schemas: {} }
 const check = createEntryCheck(() => db, blocks)
 
 const make = (options: Partial<SearchIndexOptions> = {}) =>
@@ -138,6 +148,11 @@ const make = (options: Partial<SearchIndexOptions> = {}) =>
     maxBytes: 8 * 1024 * 1024,
     baseURL: "/",
     accessFingerprint: "rules",
+    blocksFingerprint: "blocks",
+    leaveOut: createLeaveOut(
+      () => db,
+      (line) => void logged.push(line),
+    ),
     files: async (collection) => (collection === "docs" ? [guide] : []),
     tenants: async () => [],
     entries: (tenant, collection) =>
@@ -308,6 +323,22 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const url = urlOf("a.com", collection, (await payload("http://a.com/"))![collection])
       expect(await found(url, "tulip")).toEqual(["/one"])
       expect(await found(url, "orchid")).toEqual([])
+    })
+
+    test("an entry whose body cannot be cut into sections is left out with one line, and the others are indexed", async () => {
+      await published("a", "posts", "bad", "orchid")
+      await published("a", "posts", "good", "tulip")
+      await db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, ["root", {}, null])} WHERE id = ${bind("bad")}`)}`
+      const { payload, found } = serve()
+      logged.length = 0
+      await build("a")
+      await build("a")
+      const url = urlOf("a.com", "posts", (await payload("http://a.com/"))!.posts)
+      expect(await found(url, "tulip")).toEqual(["/good"])
+      expect(await found(url, "orchid")).toEqual([])
+      expect(logged).toEqual([
+        expect.stringMatching(/^cms: entry "posts\/bad" is left out of the search index of "posts": /),
+      ])
     })
 
     test("a publish, a save and a trash change the hash; a run that finds nothing new stores nothing", async () => {
@@ -574,11 +605,11 @@ describe("runs and files", () => {
 
   test("a changed propsSchema asks for a run", async () => {
     const options = { tenants: async () => ["a"], collections: ["posts"] }
-    own({ ...options, blocks: [{ name: "callout", schema: { type: "object" } }] })
+    own({ ...options, blocksFingerprint: "one" })
     await build("a")
     await sweep()
     expect(queued).toEqual([])
-    own({ ...options, blocks: [{ name: "callout", schema: { type: "object", required: ["type"] } }] })
+    own({ ...options, blocksFingerprint: "two" })
     await sweep()
     expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
   })

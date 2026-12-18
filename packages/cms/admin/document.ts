@@ -259,7 +259,11 @@ export function split(root: Block, id: number, start: number, end: number): Chan
   )
 }
 
-/** Backspace at the start of the text `id`: a heading becomes a paragraph, an item or quoted line leaves its place, a paragraph joins the text before it. */
+/** The last block in `one` when it is a list, an item or a quote, else `one`. */
+const lastOf = (one: Block): Block =>
+  (isList(one) || one.tag === "li" || one.tag === "blockquote") && one.blocks?.length ? lastOf(one.blocks.at(-1)!) : one
+
+/** Backspace at the start of the text `id`: a heading becomes a paragraph, an item or quoted line leaves its place, a paragraph joins the text right before it. */
 export function join(root: Block, id: number): Change {
   const path = pathTo(root, id)
   const [holder, parent, text] = [path.at(-3), path.at(-2)!, path.at(-1)!]
@@ -284,10 +288,9 @@ export function join(root: Block, id: number): Change {
       )
     return { root }
   }
-  const before = parent.blocks![index - 1]!
-  const last = isList(before) || before.tag === "blockquote" || before.inline ? textsOf(before).at(-1) : undefined
-  if (!last || isCell(last)) {
-    const focus: Focus = { id: before.id, at: 0 }
+  const last = lastOf(parent.blocks![index - 1]!)
+  if (!last.inline) {
+    const focus: Focus = { id: last.id, at: 0 }
     return isBlank(text.inline!)
       ? changed(
           change(root, id, () => []),
@@ -431,7 +434,7 @@ export function insert(root: Block, id: number | undefined, blocks: Block[]): Ch
 /** `nodes`, the blocks of a paste, in place of `start` to `end` of the text `id`, whose halves stand around them. */
 export function insertNodes(root: Block, id: number, start: number, end: number, nodes: readonly MdNode[]): Change {
   const path = pathTo(root, id)
-  const [parent, text] = path.slice(-2) as [Block, Block]
+  const text = path.at(-1)!
   const item = itemOf(path)
   const [only] = nodes
   if (item && nodes.length === 1 && typeof only !== "string" && (only![0] === "ul" || only![0] === "ol")) {
@@ -439,13 +442,17 @@ export function insertNodes(root: Block, id: number, start: number, end: number,
     const tail = slice(text.inline!, end)
     const last = textsOf(items.at(-1)!).at(-1)
     const head = { ...text, inline: slice(text.inline!, 0, start) }
-    const own = { ...item.item, blocks: [head, ...item.item.blocks!.slice(1)] }
+    // The blocks under the item's text stay under the half of it they followed.
+    const rest = item.item.blocks!.slice(1)
+    const own = { ...item.item, blocks: isBlank(tail) ? [head, ...rest] : [head] }
     const isFree = isBlank(head.inline) && own.blocks.length === 1
+    const { id: _, ...half } = { ...text, inline: tail }
+    const tailProps = isFree ? item.item.props : typeof item.item.props.checked === "boolean" ? { checked: false } : {}
     return changed(
       change(root, item.item.id, () => [
         ...(isFree ? [] : [own]),
         ...items,
-        ...(isBlank(tail) ? [] : [block("li", {}, { blocks: [bare(tail)] })]),
+        ...(isBlank(tail) ? [] : [block("li", tailProps, { blocks: [block(half.tag, half.props, half), ...rest] })]),
       ]),
       last && { id: last.id, at: "end" },
     )
@@ -457,7 +464,6 @@ export function insertNodes(root: Block, id: number, start: number, end: number,
   const tail = slice(text.inline!, end)
   const halves = (one: Block, inline: MdNode[]) => (isBlank(inline) ? [] : [{ ...unwrapped(one), inline }])
   const focus: Focus = { id: (textsOf(last).at(-1) ?? last).id, at: "end" }
-  if (parent.tag === "li") return { root }
   return changed(
     change(root, id, (one) => [...halves(one, head), ...pasted, ...halves(paragraph(), tail)]),
     focus,
@@ -513,7 +519,7 @@ export function changeTable(root: Block, id: number, what: "row" | "column", by:
           ...one,
           blocks: one.blocks!.toSpliced(
             by === 1 ? column + 1 : column,
-            by === 1 ? 0 : 1,
+            by === 1 || one.blocks!.length === 1 ? 0 : 1,
             ...(by === 1 ? [block(one.blocks![0]?.tag ?? "td", {}, { inline: [] })] : []),
           ),
         })),

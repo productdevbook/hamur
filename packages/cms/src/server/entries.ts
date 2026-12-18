@@ -15,12 +15,13 @@ import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/d
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
+import { ownFields } from "../body.ts"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
 import { createCollectionReader } from "./collections.ts"
-import { createBlockCheck, type BlockSchemas } from "./props.ts"
+import { createBlockCheck, type AppBlocks } from "./props.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
 const COLUMNS = { id: "id", path: "path", locale: "locale", body: "body" } as const
@@ -63,9 +64,9 @@ export type EntryCheck = <T extends { id: string; body?: unknown }>(
 
 /**
  * The check every answer made from rows reads them through: pages, the search index, the raw Markdown, `/llms.txt` and feeds. A block its
- * `propsSchema` refuses gives none of them anything; one check for all of them logs it once.
+ * `propsSchema` refuses, and a prop it does not declare, gives none of them anything; one check for all of them logs it once.
  */
-export function createEntryCheck(database: () => Database, blocks: BlockSchemas): EntryCheck {
+export function createEntryCheck(database: () => Database, blocks: AppBlocks): EntryCheck {
   const checkBlocks = createBlockCheck(blocks)
   return (tenant, collection, rows) =>
     Promise.all(
@@ -95,6 +96,8 @@ export interface EntryStoreOptions {
   app?: readonly string[]
   /** The check the rows are read through, `createEntryCheck`; none by default. */
   check?: EntryCheck
+  /** `blocksFingerprint` of the build: the checked rows of a mixed collection are stored for the blocks they were checked with. */
+  blocksFingerprint?: string
 }
 
 /** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -163,7 +166,10 @@ const json = (dialect: Database["dialect"], value: unknown): unknown =>
   dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
 function entryOf(dialect: Database["dialect"], row: Record<string, unknown>): ContentEntry {
-  const entry = { ...(json(dialect, row.data) as Record<string, unknown>), id: row.id } as Record<string, unknown>
+  const entry = { ...ownFields(json(dialect, row.data) as Record<string, unknown>), id: row.id } as Record<
+    string,
+    unknown
+  >
   for (const field of ["path", "locale"] as const)
     if (row[field] !== null && row[field] !== undefined) entry[field] = row[field]
   if (row.body !== null && row.body !== undefined) entry.body = json(dialect, row.body)
@@ -179,7 +185,7 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
     id: String(row.id),
     ...(typeof row.path === "string" ? { path: row.path } : {}),
     ...(typeof row.locale === "string" && row.locale !== "" ? { locale: row.locale } : {}),
-    data: json(db.dialect, row.data) as Record<string, unknown>,
+    data: ownFields(json(db.dialect, row.data) as Record<string, unknown>),
     ...(row.body === null || row.body === undefined ? {} : { body: json(db.dialect, row.body) }),
     hidden: Number(row.hidden) === 1,
   }))
@@ -243,7 +249,7 @@ const isLookup = (query: CollectionQuery): boolean =>
 /**
  * The store of the collections with `store: "db"`: each query is `toSql` over `cms_entries` with the request's gates, tagged
  * `cms:<tenant>:<collection>` before it runs, a singleton's `cms:<tenant>:settings` too, and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
- * published rows are read through a cached function keyed `["<tenant>","<collection>"]`, tagged `cms:<tenant>:<collection>` and
+ * published rows are read through a cached function keyed `["<tenant>","<collection>","<blocksFingerprint>"]`, tagged `cms:<tenant>:<collection>` and
  * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
  * are read each time. `collection` is the one the site of the request made in the admin.
  */
@@ -253,6 +259,7 @@ export function createEntryStore({
   maxValues,
   app = [],
   check = async (_tenant, _collection, rows) => [...rows],
+  blocksFingerprint = "",
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     check(asked.tenant, collection, await mixedRows(db, collection, asked))
@@ -272,7 +279,7 @@ export function createEntryStore({
     {
       profile: "max",
       swr: false,
-      getKey: (tenant, collection) => JSON.stringify([tenant, collection]),
+      getKey: (tenant, collection) => JSON.stringify([tenant, collection, blocksFingerprint]),
       tags: (tenant, collection) => [collectionTag(tenant, collection)],
       getMaxAge: ({ value }) => (value.due === undefined ? 0 : Math.max((value.due - Date.now()) / 1000, 0.001)),
     },

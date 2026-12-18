@@ -119,7 +119,7 @@ describe("each field type of the schema", () => {
     const tags = render({ type: "array", items: { enum: ["news", "tips", "jobs"] } }, ["jobs", "news"])
     const many = one<HTMLSelectElement>("select")
     expect(many.multiple).toBe(true)
-    expect(tags.value()).toEqual(["news", "jobs"])
+    expect(tags.value()).toEqual(["jobs", "news"])
     many.options[1]!.selected = true
     expect(tags.value()).toEqual(["news", "tips", "jobs"])
   })
@@ -212,6 +212,36 @@ describe("each field type of the schema", () => {
       expect(one(".cms-hint").textContent).toBe(CODE_NOTE)
       expect(field.value()).toBe(value)
     }
+  })
+})
+
+describe("a value its control cannot show", () => {
+  test.each([
+    [{ type: "number" }, "3"],
+    [{ type: "string" }, 7],
+    [{ type: "string", format: "date-time" }, "2026-01-01T10:20:30.000Z"],
+    [{ type: "string", format: "date" }, "2026-01-01T10:20"],
+    [{ type: "boolean" }, "yes"],
+    [{ enum: ["a", "b"] }, "c"],
+    [{ type: "object", properties: { a: { type: "string" } } }, "text"],
+    [{ type: "array", items: { type: "object", properties: { a: { type: "string" } } } }, "text"],
+    [{ type: "array", items: { type: "object", properties: { a: { type: "string" } } } }, ["x", { a: 1 }]],
+  ])("%j keeps %j until it is edited", (schema, value) => {
+    expect(render(schema, value).value()).toEqual(value)
+  })
+
+  test("a number and a time are kept while another field of their group is edited, and read once they are", () => {
+    const schema = {
+      type: "object",
+      properties: { n: { type: "number" }, at: { type: "string", format: "date-time" }, title: { type: "string" } },
+    }
+    const value = { n: "3", at: "2026-01-01T10:20:30.000Z", title: "a" }
+    const group = render(schema, value)
+    const [number, , title] = [...doc.body.querySelectorAll("input")]
+    type(title!, "b")
+    expect(group.value()).toEqual({ ...value, title: "b" })
+    type(number!, "4")
+    expect(group.value()).toEqual({ ...value, title: "b", n: 4 })
   })
 })
 
