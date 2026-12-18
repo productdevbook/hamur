@@ -38,6 +38,18 @@ function below(pathname: string, baseURL: string): string | undefined {
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
 }
 
+/** A URL path as an entry's `path` is written, or as it is when it is not valid percent-encoded text. */
+export function decodedPath(path: string): string {
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
+/** A target as a header holds it: what is not printable ASCII percent-encoded. */
+const asLocation = (target: string) => target.toWellFormed().replace(/[^\x21-\x7e]+/g, (run) => encodeURIComponent(run))
+
 const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
@@ -88,14 +100,15 @@ export function createRequestStep({ database, baseURL, adminPath }: RequestStepO
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     const { tenant } = useSiteConfig(event)
     const row = await database().first<{ to_path: unknown; status: unknown }>`select to_path, status
-      from cms_redirects where tenant_id = ${tenant} and from_path = ${path}`
+      from cms_redirects where tenant_id = ${tenant} and from_path in (${path}, ${decodedPath(path)})
+      order by case when from_path = ${path} then 0 else 1 end`
     if (!row) return undefined
     const problem = redirectRowProblem(row.to_path, row.status)
     if (problem) {
       warnSkipped(event, tenant, path, problem)
       return undefined
     }
-    const target = `${base}${row.to_path as string}`
+    const target = asLocation(`${base}${row.to_path as string}`)
     const hash = target.indexOf("#")
     const [to, fragment] = hash === -1 ? [target, ""] : [target.slice(0, hash), target.slice(hash)]
     const location = to.includes("?") ? target : `${to}${event.url.search}${fragment}`

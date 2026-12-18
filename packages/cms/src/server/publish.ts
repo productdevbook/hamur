@@ -12,7 +12,7 @@ import {
 import { createSqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
-import { entryTags } from "./cache-tags.ts"
+import { entryTags, settingsTag } from "./cache-tags.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -25,6 +25,8 @@ import {
   type MixedState,
   type MixedWrite,
 } from "./mixed.ts"
+import { releasePath, slugRedirects } from "./redirects.ts"
+import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 
 export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
 
@@ -78,7 +80,7 @@ export const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlF
 const jsonText = (value: unknown): string | null =>
   value === undefined || value === null ? null : JSON.stringify(value)
 
-const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
+export const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
   const text = jsonText(value)
   if (text === null || dialect === "sqlite") return bind(text)
   return dialect === "postgres" ? `CAST(CAST(${bind(text)} AS text) AS jsonb)` : `CAST(${bind(text)} AS JSON)`
@@ -108,7 +110,7 @@ const ROW_COLUMNS = [
 ]
 
 /** A value in a select list, which postgres types only when it is cast. */
-const bindAs = (bind: Bind, dialect: Dialect, value: Value, type: "text" | "timestamptz"): string =>
+export const bindAs = (bind: Bind, dialect: Dialect, value: Value, type: "text" | "timestamptz"): string =>
   dialect === "postgres" ? `CAST(${bind(value)} AS ${type})` : bind(value)
 
 /** The whole row of `cms_entries` as one JSON value, the `entry` of its revision. */
@@ -154,8 +156,18 @@ interface Change {
   action: string
   set(bind: Bind, dialect: Dialect): string
   where?: string
+  /** The write may put the entry at a path: a redirect from the path of an entry it leaves live goes. */
+  release?: boolean
+  /** The paths a save moves the entry between. */
+  slug?: { from: string; to: string }
   refused(row: Row, name: string): string
 }
+
+/** The `slug` of a save that gives the entry another path. */
+const slugOf = (from: string | null | undefined, to: string | null | undefined): Pick<Change, "slug" | "release"> =>
+  typeof to !== "string" || to === from
+    ? {}
+    : { release: true, ...(typeof from === "string" ? { slug: { from, to } } : {}) }
 
 async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
   return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
@@ -215,8 +227,8 @@ function statusRule(verb: string, statuses: readonly EntryStatus[]): Pick<Change
 
 /**
  * One write of an entry as one `db.batch`: the guarded `UPDATE` (its version and `write_id`), then the revision and the audit row
- * selected by `write_id`, so a write another one beat writes neither. Resolves the new version; refuses with the 409 or 404 of
- * `refusal`.
+ * selected by `write_id`, so a write another one beat writes neither, then the changes of `cms_redirects`, under the same
+ * condition. Resolves the new version; refuses with the 409 or 404 of `refusal`.
  */
 async function commit(
   db: Database,
@@ -234,8 +246,18 @@ async function commit(
       `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}`,
   )
   const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
-  const [, written] = await db.batch([db.run`${update}`, db.run`${revision!}`, db.run`${audit!}`])
-  if (written.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
+  const entry = { tenant, collection, id, writeId, now }
+  const redirects = [
+    ...(change.slug ? slugRedirects(entry, change.slug.from, change.slug.to) : []),
+    ...(change.release ? [releasePath(entry)] : []),
+  ]
+  const [, written] = await db.batch([
+    db.run`${update}`,
+    db.run`${revision!}`,
+    db.run`${audit!}`,
+    ...redirects.map((fragment) => db.run`${fragment}`),
+  ])
+  if (written!.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
   return version + 1
 }
 
@@ -363,7 +385,7 @@ async function firstRowLost(
 
 /**
  * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
- * row past `cms.mixed.maxRows` is refused with 403.
+ * row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`.
  */
 export async function createEntry(
   writer: Writer,
@@ -371,7 +393,13 @@ export async function createEntry(
   entry: NewEntry,
 ): Promise<{ id: string; version: number }> {
   const { db, tenant } = writer
-  const id = entry.id ?? crypto.randomUUID()
+  const singleton = await isSingleton(db, tenant, collection)
+  const id = entry.id ?? (singleton ? SINGLETON_ID : crypto.randomUUID())
+  if (singleton && id !== SINGLETON_ID)
+    throw createError({
+      status: 409,
+      message: `${collection} is a singleton; its one entry is ${label(collection, SINGLETON_ID)}`,
+    })
   const locale = entry.locale ?? ""
   const path = entry.path ?? null
   const mixed = await mixedOf(writer, collection, id)
@@ -417,6 +445,12 @@ const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value
 
 /** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
 export const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
+
+/** A date column as read back: a `Date` on postgres and mysql, ISO text on SQLite. */
+export function iso(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  return (value instanceof Date ? value : new Date(String(value))).toISOString()
+}
 
 function mixedRowOf(dialect: Dialect, id: string, stored: StoredRow): MixedRow {
   return {
@@ -470,6 +504,7 @@ async function editFileEntry(
     action: "update",
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
+    ...slugOf(stored.path, path),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -518,6 +553,7 @@ export async function updateEntry(
         ...(edit.body === undefined ? [] : [`body = ${bindJson(bind, dialect, edit.body)}`]),
         ...(edit.path === undefined ? [] : [`path = ${bind(edit.path)}`]),
       ].join(", ") || "status = status",
+    ...(stored ? slugOf(stored.path, edit.path) : {}),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -554,6 +590,7 @@ export async function publishEntry(
   const status: EntryStatus = from.getTime() > now.getTime() ? "scheduled" : "published"
   const change: Change = {
     action: status === "scheduled" ? "schedule" : "publish",
+    release: true,
     set: (bind) => `status = '${status}', published_at = ${bind(from)}, unpublish_at = ${bind(until ?? null)}`,
     ...(status === "scheduled" ? statusRule("schedule", ["draft", "scheduled"]) : statusRule("publish", ["draft"])),
   }
@@ -659,6 +696,7 @@ export async function restoreEntry(
 ): Promise<{ version: number }> {
   const change: Change = {
     action: "restore",
+    release: true,
     set: () => "trashed_at = NULL",
     where: "trashed_at IS NOT NULL",
     refused: (_row, name) => `${name} is not in the trash`,
@@ -823,7 +861,8 @@ export async function announceEntry(
   const announced = row && versionOf(row.announced_version)
   const covered = !expired && announced !== undefined && announced >= version
   if (covered && !deletes.length) return
-  await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+  const settings = (await isSingleton(db, tenant, collection)) ? [settingsTag(tenant)] : []
+  await revalidateTag([...entryTags(tenant, collection, id), ...settings], { mode: "expire" })
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
     await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, async (at) => {
@@ -900,6 +939,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   })
   const publish: Change = {
     action: "publish",
+    release: true,
     set: () => "status = 'published'",
     where: "status = 'scheduled' AND trashed_at IS NULL",
     refused: () => "",

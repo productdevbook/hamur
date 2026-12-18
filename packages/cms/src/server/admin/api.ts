@@ -10,6 +10,10 @@ import {
   type NewEntry,
   type Writer,
 } from "../publish.ts"
+import { createMenu, deleteMenu, entryRef, listMenus, menuItems, updateMenu } from "../menus.ts"
+import { deleteRedirect, listRedirects, saveRedirect } from "../redirects.ts"
+import type { CmsMenuItem } from "../../types.ts"
+import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { dashboard, listEntries, listQuery, readEntry } from "./entries.ts"
 import { appPathOf } from "./shell.ts"
@@ -25,6 +29,9 @@ const bad = (message: string) => createError({ status: 400, message })
 
 /** The refusal of a publish, an unpublish, a schedule or a trash by a member who is not an admin of the site. */
 export const ADMIN_ONLY = "Only an admin of this site can publish, unpublish, schedule or trash an entry"
+
+/** The refusal of the menus and redirects to an author or a contributor. */
+export const EDITORS_ONLY = "Only an admin or editor of this site can edit menus and redirects"
 
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
 
@@ -72,8 +79,14 @@ function dataOf(body: Body, required: boolean): Record<string, unknown> | undefi
   return body.data
 }
 
-function newEntry(body: Body): NewEntry & { id: string } {
-  const id = optionalText(body, "id") ?? crypto.randomUUID()
+async function newEntry(
+  body: Body,
+  db: Database,
+  tenant: string,
+  collection: string,
+): Promise<NewEntry & { id: string }> {
+  const id =
+    optionalText(body, "id") ?? ((await isSingleton(db, tenant, collection)) ? SINGLETON_ID : crypto.randomUUID())
   const locale = optionalText(body, "locale")
   const path = pathOf(body)
   return {
@@ -144,6 +157,63 @@ function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   }
 }
 
+/** The items of a menu write, each `entry` of a collection the admin edits. */
+function itemsOf(body: Body, collections: readonly string[]): CmsMenuItem[] {
+  const items = menuItems(body.items)
+  const check = (list: readonly CmsMenuItem[]): void => {
+    for (const { entry, children } of list) {
+      const collection = entry === undefined ? undefined : entryRef(entry)!.collection
+      if (collection !== undefined && !collections.includes(collection))
+        throw bad(`entry ${shown(entry)}: no collection ${shown(collection)} on this site`)
+      if (children) check(children)
+    }
+  }
+  check(items)
+  return items
+}
+
+/** `menus` and `menus/<name>`. */
+async function menus(
+  event: HamurEvent,
+  site: { db: Database; tenant: string },
+  collections: readonly string[],
+  name: string | undefined,
+): Promise<Response> {
+  const { method } = event.request
+  if (name === undefined) {
+    if (method === "GET") return answer({ items: await listMenus(site.db, site.tenant) })
+    if (method !== "POST") return answerMessage(404, "Not Found")
+    const body = await bodyOf(event)
+    if (typeof body.name !== "string" || body.name.trim() === "" || body.name.length > 191)
+      throw bad(`name must be a string of 1 to 191 characters (got ${shown(body.name)})`)
+    return answer(await createMenu(site, body.name, itemsOf(body, collections)), 201)
+  }
+  if (method === "PATCH") {
+    const body = await bodyOf(event)
+    return answer(await updateMenu(site, name, { version: versionOf(body), items: itemsOf(body, collections) }))
+  }
+  if (method === "DELETE") {
+    await deleteMenu(site, name, { version: versionOf(await bodyOf(event)) })
+    return answer({ name })
+  }
+  return answerMessage(404, "Not Found")
+}
+
+/** `redirects`. */
+async function redirects(event: HamurEvent, site: { db: Database; tenant: string }): Promise<Response> {
+  const { method } = event.request
+  if (method === "GET") {
+    const cursor = new URL(event.request.url).searchParams.get("cursor")
+    return answer(await listRedirects(site.db, site.tenant, cursor ?? ""))
+  }
+  if (method === "POST") {
+    const { from, to, status } = await bodyOf(event)
+    return answer(await saveRedirect(site, { from, to, status }), 201)
+  }
+  if (method === "DELETE") return answer(await deleteRedirect(site, (await bodyOf(event)).from))
+  return answerMessage(404, "Not Found")
+}
+
 async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const db = deps.db()
   const tenant = deps.tenant(event)
@@ -155,6 +225,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
   if (first === "dashboard" && collection === undefined && method === "GET")
     return answer(await dashboard(db, tenant, names))
+  if ((first === "menus" && id === undefined) || (first === "redirects" && collection === undefined)) {
+    if (access.role !== "admin" && access.role !== "editor") return answerMessage(403, EDITORS_ONLY)
+    return first === "menus" ? menus(event, { db, tenant }, names, collection) : redirects(event, { db, tenant })
+  }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   if (!names.includes(collection)) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
   const writer: Writer = { db, tenant, user: access.user, ...(deps.announce ? { announce: deps.announce } : {}) }
@@ -163,7 +237,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method === "GET")
       return answer(await listEntries(db, tenant, collection, listQuery(new URL(event.request.url).searchParams)))
     if (method === "POST") {
-      const entry = newEntry(await bodyOf(event))
+      const entry = await newEntry(await bodyOf(event), db, tenant, collection)
       return (
         (await refuseData(deps, collection, entry.id, entry.data)) ??
         answer(await createEntry(writer, collection, entry), 201)
@@ -213,7 +287,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists and the entry writes of the admin, for a member of the request's tenant. Every
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the menus and the redirects of the admin, for a member of the request's tenant. Every
  * write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {

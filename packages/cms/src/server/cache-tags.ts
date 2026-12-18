@@ -16,3 +16,9 @@ export function entryTags(tenant: string, collection: string, id: string): strin
   const tag = entryTag(tenant, collection, id)
   return tag === undefined ? [collectionTag(tenant, collection)] : [collectionTag(tenant, collection), tag]
 }
+
+/** The cache tag of a site's settings and singletons. */
+export const settingsTag = (tenant: string): string => `cms:${part(tenant)}:settings`
+
+/** The cache tag of a site's menus. */
+export const menusTag = (tenant: string): string => `cms:${part(tenant)}:menus`

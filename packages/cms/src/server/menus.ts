@@ -1,0 +1,187 @@
+import { cacheTag, createError, revalidateTag, useSiteConfig, type HamurEvent } from "hamur/server"
+import { isCacheFork } from "hamur/server/internal"
+import type { Database } from "@hamur/db"
+import type { CmsMenuItem } from "../types.ts"
+import { menusTag } from "./cache-tags.ts"
+import { bindJson, readJson, statement } from "./publish.ts"
+
+/** The ids one query of entries names, below the 100 values a D1 statement binds. */
+const CHUNK = 90
+
+/** The entries of `ids` in `collection` that the request may read, each with its current path. */
+export type EntryPaths = (
+  event: HamurEvent,
+  collection: string,
+  ids: string[],
+) => Promise<ReadonlyArray<{ id: string; path?: string | null }>>
+
+/** `"posts/a"` as its collection and id; an id may hold a `/`. */
+export function entryRef(entry: string): { collection: string; id: string } | undefined {
+  const at = entry.indexOf("/")
+  return at > 0 && at < entry.length - 1 ? { collection: entry.slice(0, at), id: entry.slice(at + 1) } : undefined
+}
+
+function refsOf(items: readonly CmsMenuItem[], found = new Map<string, Set<string>>()): Map<string, Set<string>> {
+  for (const { entry, children } of items) {
+    const ref = entry === undefined ? undefined : entryRef(entry)
+    if (ref) found.set(ref.collection, (found.get(ref.collection) ?? new Set()).add(ref.id))
+    if (children) refsOf(children, found)
+  }
+  return found
+}
+
+/** The items with the path of each entry as `url`; an item whose entry cannot be read keeps only its readable children, or goes. */
+function resolved(items: readonly CmsMenuItem[], paths: ReadonlyMap<string, string>): CmsMenuItem[] {
+  return items.flatMap(({ label, entry, url, children }) => {
+    const below = children ? resolved(children, paths) : []
+    const more = below.length ? { children: below } : {}
+    if (entry === undefined) return [{ label, ...(url === undefined ? {} : { url }), ...more }]
+    const path = paths.get(entry)
+    if (path !== undefined) return [{ label, entry, url: path, ...more }]
+    return below.length ? [{ label, ...more }] : []
+  })
+}
+
+/** `useMenu` over a connection and the entries of the app's collections. */
+export function createMenuReader({ database, entries }: { database: () => Database; entries: EntryPaths }) {
+  return async (event: HamurEvent, name: string): Promise<CmsMenuItem[]> => {
+    const { tenant } = useSiteConfig(event)
+    if (isCacheFork(event)) await cacheTag(event, menusTag(tenant))
+    const db = database()
+    const row = await db.first<{
+      items: unknown
+    }>`SELECT items FROM cms_menus WHERE tenant_id = ${tenant} AND name = ${name} ORDER BY id`
+    if (!row) return []
+    const items = readJson(db.dialect, row.items) as CmsMenuItem[]
+    const paths = new Map<string, string>()
+    for (const [collection, set] of refsOf(items)) {
+      const ids = [...set]
+      for (let at = 0; at < ids.length; at += CHUNK)
+        for (const { id, path } of await entries(event, collection, ids.slice(at, at + CHUNK)))
+          if (typeof path === "string") paths.set(`${collection}/${id}`, path)
+    }
+    return resolved(items, paths)
+  }
+}
+
+const bad = (message: string) => createError({ status: 400, message })
+
+const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
+
+const KEYS = new Set(["label", "entry", "url", "children"])
+
+/** A path, a query or a fragment of the site, or a URL a link may open: never `javascript:` or another scheme that runs. */
+const LINK = /^(?:[/?#]|https?:\/\/|mailto:|tel:)[^\x00-\x1f\x7f]*$/i
+
+/** The items of a menu write, or a 400 that names the place of the first wrong one, such as `items[0].children[1].url`. */
+export function menuItems(value: unknown, at = "items"): CmsMenuItem[] {
+  if (!Array.isArray(value)) throw bad(`${at} must be an array of menu items (got ${shown(value)})`)
+  return value.map((item: unknown, index) => {
+    const here = `${at}[${index}]`
+    if (typeof item !== "object" || item === null || Array.isArray(item))
+      throw bad(`${here} must be a menu item, { label, entry?, url?, children? } (got ${shown(item)})`)
+    const { label, entry, url, children } = item as Record<string, unknown>
+    const unknown = Object.keys(item).find((key) => !KEYS.has(key))
+    if (unknown !== undefined) throw bad(`${here}.${unknown} is not a field of a menu item`)
+    if (typeof label !== "string" || label.trim() === "")
+      throw bad(`${here}.label must be a string that is not empty (got ${shown(label)})`)
+    if (entry !== undefined && (typeof entry !== "string" || !entryRef(entry)))
+      throw bad(`${here}.entry must be "<collection>/<id>" (got ${shown(entry)})`)
+    if (url !== undefined && (typeof url !== "string" || !LINK.test(url)))
+      throw bad(
+        `${here}.url must be a path that starts with "/", or an http, https, mailto or tel URL (got ${shown(url)})`,
+      )
+    if (entry !== undefined && url !== undefined) throw bad(`${here} sets entry and url; an item has one of them`)
+    return {
+      label,
+      ...(entry === undefined ? {} : { entry: entry as string }),
+      ...(url === undefined ? {} : { url: url as string }),
+      ...(children === undefined ? {} : { children: menuItems(children, `${here}.children`) }),
+    }
+  })
+}
+
+/** Who writes a menu. */
+export interface MenuWriter {
+  db: Database
+  tenant: string
+  now?: Date
+}
+
+/** A menu as the admin edits it. */
+export interface AdminMenu {
+  name: string
+  version: number
+  items: CmsMenuItem[]
+}
+
+/** Every menu of `tenant`, by name. */
+export async function listMenus(db: Database, tenant: string): Promise<AdminMenu[]> {
+  const rows = await db.sql<{
+    name: string
+    version: number | string
+    items: unknown
+  }>`SELECT name, version, items FROM cms_menus WHERE tenant_id = ${tenant} ORDER BY name`
+  return rows.map(({ name, version, items }) => ({
+    name,
+    version: Number(version),
+    items: readJson(db.dialect, items) as CmsMenuItem[],
+  }))
+}
+
+const dropMenus = (tenant: string) => revalidateTag(menusTag(tenant), { mode: "expire" })
+
+/** A new menu at version 1, whose name is its id, so a site has one menu of a name; 409 for a taken one. */
+export async function createMenu(
+  { db, tenant, now = new Date() }: MenuWriter,
+  name: string,
+  items: CmsMenuItem[],
+): Promise<{ name: string; version: number }> {
+  const written = await db.run`${statement((bind, dialect) => {
+    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
+    return `INSERT INTO cms_menus (tenant_id, id, name, items, version, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(name)}, ${bindJson(bind, dialect, items)}, 1, ${bind(now)}) ${conflict}`
+  })}`
+  if (written.changes === 0) throw createError({ status: 409, message: `the menu ${shown(name)} exists already` })
+  await dropMenus(tenant)
+  return { name, version: 1 }
+}
+
+/** The refusal of a menu write that changed no row: the menu is gone, or another write moved its version. */
+async function refusal(db: Database, tenant: string, name: string, version: number) {
+  const row = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name}`
+  return row
+    ? createError({
+        status: 409,
+        message: `This menu changed since you opened it (version ${version}, now ${Number(row.version)}). Reload to see the changes.`,
+      })
+    : createError({ status: 404, message: `no menu ${shown(name)} on this site` })
+}
+
+/** A save of the items of a menu at the version the editor opened. */
+export async function updateMenu(
+  { db, tenant, now = new Date() }: MenuWriter,
+  name: string,
+  { version, items }: { version: number; items: CmsMenuItem[] },
+): Promise<{ name: string; version: number }> {
+  const written = await db.run`${statement(
+    (bind, dialect) =>
+      `UPDATE cms_menus SET items = ${bindJson(bind, dialect, items)}, version = version + 1, updated_at = ${bind(now)} WHERE tenant_id = ${bind(tenant)} AND id = ${bind(name)} AND version = ${bind(version)}`,
+  )}`
+  if (written.changes === 0) throw await refusal(db, tenant, name, version)
+  await dropMenus(tenant)
+  return { name, version: version + 1 }
+}
+
+/** Deletes a menu at the version the editor opened. */
+export async function deleteMenu(
+  { db, tenant }: MenuWriter,
+  name: string,
+  { version }: { version: number },
+): Promise<void> {
+  const written =
+    await db.run`DELETE FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name} AND version = ${version}`
+  if (written.changes === 0) throw await refusal(db, tenant, name, version)
+  await dropMenus(tenant)
+}

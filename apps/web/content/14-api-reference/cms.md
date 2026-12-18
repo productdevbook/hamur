@@ -103,6 +103,19 @@ interface CmsEntry {
 
 An entry as a query returns it. The columns of publishing (status, dates, version) are not fields of it.
 
+### `CmsMenuItem`
+
+```ts
+interface CmsMenuItem {
+  label: string
+  entry?: string // "<collection>/<id>", such as "posts/a"
+  url?: string // a path of the site or a URL
+  children?: CmsMenuItem[]
+}
+```
+
+An item of a menu, as a `cms_menus` row holds it and as `useMenu` returns it. It links to an `entry` or to a `url`, not both; with neither it is a heading.
+
 ### `CmsTenant`
 
 ```ts
@@ -178,6 +191,23 @@ This entry changed since you opened it (version 7, now 8). Reload to see the cha
 
 A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
 
+### Redirects and slug changes
+
+A save that gives an entry another path, once the entry has been published, writes a `cms_redirects` row from the old path to the new one in the same batch, with status 301 and `source` `slug`; a save that loses writes none, and neither does one of an entry never published. Rows do not chain: a row to the old path is pointed at the new one, so after `/a` to `/b` and `/b` to `/c` both `/a` and `/b` go to `/c`. An entry that goes live at a path (a publish, `cms:due`, a restore, a slug change) deletes the redirect from that path.
+
+A redirect added in the admin is collapsed the same way. One from the path of an entry visitors read is refused with 409, and so is one that leads back to its own path:
+
+```
+/a is the path of posts/a; a redirect cannot hide it
+a redirect from /b to /a would loop
+```
+
+The path of a file entry that no row changes (a collection of files and rows) is not checked.
+
+### Singletons
+
+A collection whose `cms_collections` row has `singleton` set holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are emitted. Each step is safe to repeat.
 
 Before it marks a version, the announce emits an [app event](/events) for each write after `announced_version` up to the version, in order, decided by the revision of that write's version and the one before it at the moment of that write, so an announce that runs late emits what each write did. `cms.published` with `{ tenant, collection, id, version, path }` when visitors read the entry the write left: a publish, the sweep's move of a scheduled entry, a save or a restore of a published one. `cms.unpublished` with the same payload when the write took from visitors an entry they read: an unpublish, an archive, the trash, and an entry the sweep announces past its `unpublish_at`. In a mixed collection visitors read a file entry wherever they do not read the row over it: the unpublish or archive of a published edit of a file entry, or the sweep's announce of one past its `unpublish_at`, emits `cms.published`, since visitors read the file entry again; the trash of a file entry writes its hidden row, so it emits `cms.unpublished`: the file entry stops being public. A write that leaves what visitors read as it was emits nothing, unless they read its row: a draft saved or trashed, a publish scheduled, a scheduled entry unpublished before its time, a second unpublish, a draft edit of a file entry. A synchronous listener that throws fails the announce with the writes before its own marked, so the retry, or the announce of a later version, emits that write's event again. A queued listener runs later, outside the announce, with a queue's retries where the platform has them: its failure fails no announce, and no announce emits its event again.
@@ -197,6 +227,8 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the dashboard: entries edited last, scheduled, waiting review | `/`                     |
 | the entries of a collection                                   | `/c/<collection>`       |
 | an entry                                                      | `/c/<collection>/<id>`  |
+| the menus, each a tree of items                               | `/menus`                |
+| the redirects                                                 | `/redirects`            |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -232,8 +264,17 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                           |
 | `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                           |
 | `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                     |
+| `GET menus`                          | —                                                          | `{ items }`, each `{ name, version, items }`                    |
+| `POST menus`                         | `{ name, items }`                                          | 201 `{ name, version }`                                         |
+| `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                             |
+| `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                      |
+| `GET redirects`                      | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`                    |
+| `POST redirects`                     | `{ from, to, status? }`                                    | 201 `{ from, to, status }`, `to` the end of a chain             |
+| `DELETE redirects`                   | `{ from }`                                                 | `{ from }`                                                      |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, a tenant's `url` for a tenant; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
+The items of a menu are `CmsMenuItem`s; a wrong one answers 400 with its place (`items[0].children[1].url must be a path that starts with "/", or an http, https, mailto or tel URL (got "javascript:alert(1)")`). A menu saved at an old version answers 409 `This menu changed since you opened it (version 1, now 2). Reload to see the changes.`, and a name that is taken 409 `the menu "main" exists already`.
 
 The `data` of a create or a save is validated against the collection's schema in `content.config.ts` before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
 
@@ -241,7 +282,7 @@ The `data` of a create or a save is validated against the collection's schema in
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
 
-Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries and save drafts only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`.
+Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries and save drafts only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. Menus and redirects are read and written by an `admin` or an `editor`; another member gets 403 `{"message":"Only an admin or editor of this site can edit menus and redirects"}`.
 
 ### Tenants
 
@@ -252,7 +293,7 @@ With `cms.tenancy`, the source's `gate` answers every request but a prerender's 
 - 404 `No site answers at this address.` (`text/plain`) on a host that is neither a tenant's nor the base site's (the hosts of `site.url` and `app.origin`), so the base site's content, its prerendered pages too, is never served on a host nobody owns; not under `hamur dev`, whose host is the dev server's. A platform that serves prerendered files from its CDN before the server runs serves them on any host it routes to the deployment.
 - 503 `This site is suspended.` (`text/plain`, `Retry-After: 3600`) on a `suspended` tenant's site; its admin, `cms.admin.path` and below, stays reachable. An instance keeps every suspended status its source answered, however many tenants it serves.
 
-Before any cache, on every request but a prerender's, the module's request step answers a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds, with the row's status (301, 302, 307 or 308) to its `to_path` below `app.baseURL` and the request's query (before a `#` fragment, and only when `to_path` has no query of its own), with `cache-control: no-store`. The table refuses a row whose `to_path` is not a path on the site: it starts with one `/`, never `//`, `/\` or a scheme. A row stored before that rule, or one with another status, is skipped and logged once per instance: `cms: the cms_redirects row of <tenant> from "<path>" is skipped: <why>`.
+Before any cache, on every request but a prerender's, the module's request step answers a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds (the path as it is sent, or percent-decoded), with the row's status (301, 302, 307 or 308) to its `to_path` below `app.baseURL` and the request's query (before a `#` fragment, and only when `to_path` has no query of its own), with `cache-control: no-store`. The table refuses a row whose `to_path` is not a path on the site: it starts with one `/`, never `//`, `/\` or a scheme. A row stored before that rule, or one with another status, is skipped and logged once per instance: `cms: the cms_redirects row of <tenant> from "<path>" is skipped: <why>`.
 
 Rate limits count per site: the core keys `rateLimit` and the route rule's `rateLimit` by tenant.
 
@@ -260,7 +301,27 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ## `@hamur/cms/server`
 
-Server code of the app. Nothing is exported yet.
+Server code of the app.
+
+@include samples/cms/site.ts
+
+### `useMenu`
+
+```ts
+function useMenu(event: HamurEvent, name: string): Promise<CmsMenuItem[]>
+```
+
+The items of the menu `name` of the request's site, `[]` without such a menu. An item with an `entry` has that entry's current path as its `url`, so a slug change keeps the menu right. An item whose entry the request cannot read (a draft, one in the trash, one of a collection the app no longer has) is left out, or keeps its label alone when it has children that can be read.
+
+In a cached answer it adds the tag `cms:<tenant>:menus`, which every menu write revalidates, and the tag of each collection its items name. The entries are read with `queryCollection`, so a prerender of a page whose menu names an entry of a collection with `store: "db"` fails as that query does.
+
+### `useTenant`
+
+```ts
+function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
+```
+
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`.
 
 ## `@hamur/cms/client`
 

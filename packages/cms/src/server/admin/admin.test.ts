@@ -11,7 +11,7 @@ import type { Database, Dialect } from "../../../../db/src/types.ts"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { statement } from "../publish.ts"
-import { ADMIN_ONLY, answerAdminApi } from "./api.ts"
+import { ADMIN_ONLY, answerAdminApi, EDITORS_ONLY } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
@@ -490,6 +490,53 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(message).toMatch(/^posts\/[0-9a-f-]{36}: title: Expected a string$/)
         const free = await api("c/authors", { method: "POST", json: { id: "x", data: { name: 42 } } })
         expect([free.status, await free.json()]).toEqual([201, { id: "x", version: 1 }])
+      })
+    })
+
+    describe("menus and redirects", () => {
+      const json = async (response: Response) => [response.status, await response.json()]
+
+      test("a menu is made, saved at its version and deleted; an entry of a collection the site lacks is 400", async () => {
+        const items = [{ label: "A", entry: "posts/a" }]
+        expect(await json(await api("menus", { method: "POST", json: { name: "main nav", items } }))).toEqual([
+          201,
+          { name: "main nav", version: 1 },
+        ])
+        expect(await json(await api("menus"))).toEqual([200, { items: [{ name: "main nav", version: 1, items }] }])
+        expect(await json(await api("menus/main%20nav", { method: "PATCH", json: { version: 1, items: [] } }))).toEqual(
+          [200, { name: "main nav", version: 2 }],
+        )
+        expect(
+          await json(
+            await api("menus", { method: "POST", json: { name: "x", items: [{ label: "A", entry: "gone/a" }] } }),
+          ),
+        ).toEqual([400, { message: 'entry "gone/a": no collection "gone" on this site' }])
+        expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 1 } })).status).toBe(409)
+        expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 2 } })).status).toBe(200)
+      })
+
+      test("a redirect from a live entry's path is the 409 word for word; another is listed and deleted", async () => {
+        await insert("a", { status: "published", published_at: at(0) })
+        const hidden = await api("redirects", { method: "POST", json: { from: "/a", to: "/b" } })
+        expect([hidden.status, await hidden.text()]).toEqual([
+          409,
+          '{"message":"/a is the path of posts/a; a redirect cannot hide it"}',
+        ])
+        expect((await api("redirects", { method: "POST", json: { from: "/old", to: "/a" } })).status).toBe(201)
+        expect(await (await api("redirects")).json()).toMatchObject({
+          items: [{ from: "/old", to: "/a", status: 301, source: "manual" }],
+          nextCursor: null,
+        })
+        expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(200)
+        expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(404)
+      })
+
+      test("an editor edits both, an author and a contributor neither", async () => {
+        for (const path of ["menus", "redirects"]) {
+          expect((await api(path, { user: "bob" })).status).toBe(200)
+          for (const user of ["cy", "dee"])
+            expect(await json(await api(path, { user }))).toEqual([403, { message: EDITORS_ONLY }])
+        }
       })
     })
   })

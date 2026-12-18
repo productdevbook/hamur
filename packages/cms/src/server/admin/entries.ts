@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
 import { fromBase64Url, toBase64Url } from "hamur/server/internal"
-import { readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
+import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
 /** The rows one page of a list holds. */
 export const PAGE_SIZE = 50
@@ -86,12 +86,6 @@ const COLUMNS =
   "collection, id, locale, path, status, data, author, version, updated_at, published_at, trashed_at, review, created_at"
 
 const bad = (message: string) => createError({ status: 400, message })
-
-/** A date column as read back: a `Date` on postgres and mysql, ISO text on SQLite. */
-function iso(value: unknown): string | null {
-  if (value === null || value === undefined) return null
-  return (value instanceof Date ? value : new Date(String(value))).toISOString()
-}
 
 /** The `title` of a row's `data`, as text, in the dialect's JSON syntax. */
 function titleOf(dialect: Dialect): string {
