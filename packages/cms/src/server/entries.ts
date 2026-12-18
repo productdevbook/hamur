@@ -18,6 +18,7 @@ import type { Database } from "@hamur/db"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
+import { previewOf } from "./preview.ts"
 import { isSingleton } from "./singletons.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
@@ -43,6 +44,8 @@ export interface EntryRequest {
   tenant: string
   /** The draft rows too: draft mode and a principal allowed `cms:readDrafts` on the tenant. */
   drafts: boolean
+  /** The entry a preview link opens: its latest row whatever its status, the other entries as a visitor reads them. */
+  preview?: { collection: string; id: string }
   now: Date
   /** The request the answer is for: tagged when it fills a cache. */
   event?: HamurEvent
@@ -58,8 +61,9 @@ export interface EntryStoreOptions {
   maxValues?: number
 }
 
-/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts. */
+/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
 const readsDrafts = async (event: HamurEvent, tenant: string): Promise<boolean> =>
+  !isCacheFork(event) &&
   useDraftMode(event).enabled &&
   (await declaresAction("cms:readDrafts")) &&
   (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))
@@ -68,7 +72,16 @@ async function fromRequest(given: HamurEvent | undefined): Promise<EntryRequest>
   const event = given ?? useEvent()
   const { tenant } = useSiteConfig(event)
   const prerender = import.meta.prerender === true || isPrerender(event.request)
-  return { tenant, drafts: await readsDrafts(event, tenant), now: new Date(), event, prerender }
+  const opened = previewOf(event)
+  const preview = opened?.tenant === tenant ? { collection: opened.collection, id: opened.id } : undefined
+  return {
+    tenant,
+    drafts: await readsDrafts(event, tenant),
+    now: new Date(),
+    event,
+    prerender,
+    ...(preview ? { preview } : {}),
+  }
 }
 
 const fieldsOf = (where: readonly QueryClause[] = []): string[] =>
@@ -85,10 +98,15 @@ function refuseInternal(name: string, query: CollectionQuery): void {
 }
 
 /**
- * The three gates of the request: its tenant, the published and scheduled rows read at its clock unless it reads drafts, no hidden
- * or trashed row. With `hidden` the hidden rows pass too: in a mixed collection they hide file entries.
+ * The three gates of the request: its tenant, the published and scheduled rows read at its clock unless it reads drafts (the
+ * entry of its preview link in any status), no hidden or trashed row. With `hidden` the hidden rows pass too: in a mixed
+ * collection they hide file entries.
  */
-export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest, hidden = false): SqlFragment {
+export function entryGates(
+  collection: string,
+  { tenant, drafts, now, preview }: EntryRequest,
+  hidden = false,
+): SqlFragment {
   return createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
     const bound = (value: string | Date) => {
@@ -98,7 +116,8 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
-    terms.push(...liveTerms(column, bound, now, { drafts, hidden }))
+    const opened = !drafts && preview?.collection === collection ? `${column("id")} = ${bound(preview.id)}` : undefined
+    terms.push(...liveTerms(column, bound, now, { drafts, hidden, ...(opened ? { opened } : {}) }))
     return { text: terms.join(" AND "), values }
   })
 }
@@ -200,7 +219,9 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       refusePrerender(name, asked)
       if (event && isCacheFork(event)) await cacheTag(event, collectionTag(tenant, name))
       const rows =
-        event && !asked.drafts ? (await published(tenant, name)).rows : await mixedRows(database(), name, asked)
+        event && !asked.drafts && asked.preview?.collection !== name
+          ? (await published(tenant, name)).rows
+          : await mixedRows(database(), name, asked)
       return mergeRows(files, rows)
     },
     async query(name, query, given) {

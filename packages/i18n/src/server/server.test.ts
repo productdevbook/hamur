@@ -3,7 +3,7 @@ import { isRewrite } from "hamur/app"
 import type { HamurEvent } from "hamur/server"
 import type { HamurLocale } from "../types.ts"
 import { messageStore } from "../runtime/messages.ts"
-import { createServerI18n, translationOf } from "./context.ts"
+import { createServerI18n, localePathOf, translationOf } from "./context.ts"
 
 const locales = [
   { code: "en", language: "en", dir: "ltr" as const, name: "English" },
@@ -234,4 +234,43 @@ type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ?
 test("event.context.locale is HamurLocale | undefined", () => {
   const typed: Equal<HamurEvent["context"]["locale"], HamurLocale | undefined> = true
   expect(typed).toBe(true)
+})
+
+describe("localePath", () => {
+  const routes = {
+    about: { en: "/about", fr: "/fr/a-propos" },
+    post: { en: "/blog/:slug", fr: "/fr/blog/:slug" },
+  }
+  const path = (server: ReturnType<typeof createServerI18n>, to: Parameters<typeof localePathOf>[2], code: string) =>
+    localePathOf(server, eventOf("/admin"), to, code as HamurLocale)
+
+  test("the path of the page in the locale, query and hash kept; one already there or that no page matches unchanged", () => {
+    const server = createServerI18n({ ...config, routes })
+    expect(path(server, "/about?x=1#a", "fr")).toBe("/fr/a-propos?x=1#a")
+    expect(path(server, "/blog/a%20b", "fr")).toBe("/fr/blog/a%20b")
+    expect(path(server, "/fr/blog/a%20b", "fr")).toBe("/fr/blog/a%20b")
+    expect(path(server, "/fr/a-propos", "en")).toBe("/about")
+    expect(path(server, "/nothing", "fr")).toBe("/nothing")
+    expect(path(server, { name: "post", params: { slug: "a" } }, "fr")).toBe("/fr/blog/a")
+  })
+
+  test("an unknown locale and an unknown route name throw as a render's does", () => {
+    const server = createServerI18n({ ...config, routes })
+    expect(() => path(server, "/about", "xx")).toThrow("HAMUR_E5842")
+    expect(() => path(server, { name: "nope" }, "fr")).toThrow("HAMUR_E5845")
+  })
+
+  test("with domains it is absolute, app.baseURL included, for a locale of another host than the request's", () => {
+    const server = createServerI18n({
+      ...config,
+      baseURL: "/app/",
+      copies: [],
+      routes: { about: { en: "/about", fr: "/a-propos" } },
+      domains: { en: "https://example.com", fr: "https://example.fr" },
+    })
+    const on = (host: string, code: string) =>
+      localePathOf(server, eventOf(`https://${host}/app/admin`), "/about", code as HamurLocale)
+    expect([on("example.com", "en"), on("example.com", "fr")]).toEqual(["/about", "https://example.fr/app/a-propos"])
+    expect([on("example.fr", "fr"), on("example.fr", "en")]).toEqual(["/a-propos", "https://example.com/app/about"])
+  })
 })

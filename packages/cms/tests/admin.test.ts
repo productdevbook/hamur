@@ -271,6 +271,30 @@ describe("the admin as served", () => {
     expect(form.status).toBe(415)
   })
 
+  test("Share preview: the link opens the page past the caches on its own site, and reads as a visitor on another", async () => {
+    const created = await call("a.test", "/admin/api/c/posts", {
+      method: "POST",
+      user: "bob",
+      json: { id: "shared", path: "/shared", data: { title: "Shared" } },
+    })
+    expect(created.status).toBe(201)
+    const [status, { url }] = (await answer(
+      await call("a.test", "/admin/api/c/posts/shared/preview", { method: "POST", user: "bob", json: {} }),
+    )) as [number, { url: string }]
+    expect(status).toBe(200)
+    const preview = await call("a.test", url)
+    expect([preview.status, preview.headers.get("cache-control")]).toEqual([200, "private, no-store"])
+    expect(preview.headers.getSetCookie()).toEqual([])
+    for (const [host, path] of [
+      ["a.test", "/shared"],
+      ["b.test", url],
+    ] as const) {
+      const visitor = await call(host, path)
+      expect([host, visitor.status]).toEqual([host, 200])
+      expect([host, visitor.headers.get("cache-control")]).not.toEqual([host, "private, no-store"])
+    }
+  })
+
   test("across tenants: an admin of one site is no member of another, and an entry of another site is not found", async () => {
     expect(
       await answer(

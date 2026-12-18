@@ -27,6 +27,31 @@ declare module "#hamur/content/client" {
   export default client
 }
 
+declare module "#hamur/content/llms" {
+  /** `content.raw`. */
+  export const raw: boolean | "body"
+  /** `content.llms.title`. */
+  export const title: string | undefined
+  /** `content.llms.description`. */
+  export const description: string | undefined
+  /**
+   * The sections of `content.llms` when one reads a collection `@hamur/cms` serves, else none: the build wrote the files. A section
+   * over a collection the build read holds its listed pages.
+   */
+  export const sections: Array<{
+    title: string
+    collection: string
+    where?: import("./runtime/query.ts").QueryCondition | import("./runtime/query.ts").QueryCondition[]
+    entries?: Array<{ collection: string; id: string; path: string; title?: string; description?: string }>
+  }>
+}
+
+declare module "#hamur/content/llms-full" {
+  /** The `llms-full.txt` source of each page the build read for `#hamur/content/llms`, by `<collection>\0<id>`. */
+  const sources: Record<string, string>
+  export default sources
+}
+
 declare module "#hamur/content/search" {
   /** The search index chunk of each collection of `content.search.collections`, imported on first use. */
   const searches: Record<string, () => Promise<{ default: import("./runtime/search.ts").SearchIndex }>>

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte"
   import { Link } from "@hamur/adapter-svelte"
-  import { isInternal } from "./prose.ts"
+  import { isInternal } from "./internal.ts"
 
   let { href, children, ...rest }: { href?: string; children?: Snippet; [attribute: string]: unknown } = $props()
 </script>

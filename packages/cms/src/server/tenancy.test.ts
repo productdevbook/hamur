@@ -1,8 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createAppHandler } from "../../../hamur/src/runtime/handler.ts"
-import { siteBase, type SiteTenant } from "../../../hamur/src/shared/site.ts"
+import type { RequestStore } from "../../../hamur/src/server/context.ts"
+import { createEvent, eventInternals } from "../../../hamur/src/server/event.ts"
+import { linkRequest } from "../../../hamur/src/server/telemetry/request-id.ts"
+import { siteBase, type SiteConfig, type SiteTenant } from "../../../hamur/src/shared/site.ts"
 import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import { setTenantResolver, siteOfTenant } from "../../../hamur/src/server/tenant-source.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
@@ -10,9 +14,15 @@ import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
-import { defineMiddleware, useSession, type HamurEvent, type TenantSource } from "hamur/server"
+import { setDbStore } from "../../../content/src/runtime/server-store.ts"
+import { createStore } from "../../../content/src/runtime/store.ts"
+import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
+import { defineMiddleware, useEvent, useSession, type HamurEvent, type TenantSource } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { createEntryStore } from "./entries.ts"
+import { previewLink, readPreviewLink } from "./preview.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
+import { createOutputs } from "./outputs.ts"
 import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
 import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
@@ -39,6 +49,7 @@ beforeAll(async () => {
   process.env.HAMUR_KEY = KEY
   const dir = join(MIGRATIONS_DIR, "sqlite")
   for (const file of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, file)).text())
+  setDbStore(createEntryStore({ database: () => db }))
 })
 afterAll(async () => {
   if (before === undefined) delete process.env.HAMUR_KEY
@@ -47,12 +58,15 @@ afterAll(async () => {
 })
 beforeEach(async () => {
   mountStorage("session", memoryDriver())
-  for (const table of ["cms_tenants", "cms_domains", "cms_redirects"]) await db.exec(`delete from ${table}`)
+  mountStorage("cache", memoryDriver())
+  for (const table of ["cms_tenants", "cms_domains", "cms_redirects", "cms_entries"])
+    await db.exec(`delete from ${table}`)
 })
 afterEach(async () => {
   setSystemTime()
   setTenantResolver(undefined)
   await unmountStorage("session")
+  await unmountStorage("cache")
 })
 
 async function tenant(
@@ -65,6 +79,31 @@ async function tenant(
   for (const { host, primary = false, verified = true } of hosts)
     await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
       values (${host}, ${id}, 'token', ${verified ? NOW : null}, ${primary ? 1 : 0})`
+}
+
+async function entry(tenant: string, id: string, path: string, status: string, title: string) {
+  const publishedAt = status === "published" ? NOW : null
+  await db.run`insert into cms_entries (tenant_id, id, collection, path, status, data, published_at, created_at, updated_at)
+    values (${tenant}, ${id}, 'posts', ${path}, ${status}, ${JSON.stringify({ title })}, ${publishedAt}, ${NOW}, ${NOW})`
+}
+
+const entries = createEntryStore({ database: () => db })
+
+/** The title of the posts entry at the request's path, as a visitor or the request's preview link reads it. */
+async function titleHere(): Promise<string> {
+  const path = useEvent().url.pathname
+  if (path === "/list") {
+    const [posts, authors] = (await Promise.all(
+      ["posts", "authors"].map((name) => entries.query(name, { order: [["id", "ASC"]] })),
+    )) as Array<Array<{ title: string }>>
+    return `<h1>${[...posts!, ...authors!].map(({ title }) => title).join(",")}</h1>`
+  }
+  if (path !== "/hello") return ""
+  const [found] = (await entries.query("posts", {
+    where: [{ join: "AND", field: "path", operator: "=", value: path }],
+    limit: 1,
+  })) as Array<{ title?: string }>
+  return found ? `<h1>${found.title}</h1>` : ""
 }
 
 const source = (more: Partial<TenantSource> = {}): TenantSource => ({
@@ -128,6 +167,23 @@ describe("the tenant source over cms_domains and cms_tenants", () => {
   })
 })
 
+const pages = createStore({ posts: { type: "page", expose: true, store: "db" } }, { cache: false })
+const outputs = createOutputs({
+  pages: ["posts"],
+  baseURL: "/",
+  adminPath: "/admin",
+  llms: { raw: true, title: "Site", description: undefined, sections: [{ title: "Posts", collection: "posts" }] },
+  llmsFull: {},
+  database: () => db,
+  query: (event, name) => createQuery((query) => queryStore(pages, name, query, event)),
+})
+
+async function post(tenant: string, id: string, words: string) {
+  await db.run`insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, hidden, created_at, updated_at)
+    values (${tenant}, ${id}, 'posts', ${`/${id}`}, 'published', ${JSON.stringify({ title: words })},
+      ${JSON.stringify(["root", {}, ["p", {}, words]])}, ${NOW}, 0, ${NOW}, ${NOW})`
+}
+
 const handoffStep = defineMiddleware(({ event }) =>
   event.request.method === "GET" ? answerHandoff(event, "/admin") : undefined,
 )
@@ -152,22 +208,35 @@ function serve(
   const tenantSource =
     options.tenantSource ??
     (tenancy
-      ? source({ maxAge: 0, missMaxAge: 0, gate: createGate({ baseURL: "/", adminPath: "/admin" }) })
+      ? source({
+          maxAge: 0,
+          missMaxAge: 0,
+          gate: createGate({ baseURL: "/", adminPath: "/admin" }),
+        })
       : undefined)
   const warnings: string[] = []
   const handler = createAppHandler({
-    routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }],
-    adapter: { render: async () => ({ body: `<p>render ${++renders}</p>` }) },
+    routes: [
+      { name: "index", path: "/", children: [], component: async () => ({ default: "index" }) },
+      { name: "post", path: "/hello", children: [], component: async () => ({ default: "post" }) },
+      { name: "list", path: "/list", children: [], component: async () => ({ default: "list" }) },
+    ],
+    adapter: {
+      render: async ({ payload }: { payload: Record<string, unknown> }) => ({
+        body: `<p>render ${++renders}</p>${await titleHere()}<i>${"draft" in payload}</i>`,
+      }),
+    },
     rootId: "r",
     runtime: { name: "bun" },
+    asyncContext: () => new AsyncLocalStorage<RequestStore>(),
     site: siteBase(
       { url: "https://example.com", name: "Example", ...(options.tenants ? { tenants: options.tenants } : {}) },
       "production",
     ),
     siteEnv: {},
     ...(tenantSource ? { tenantSource } : {}),
-    routeRules: { "/": { cache: { maxAge: 60 } }, "/ruled": { redirect: "/" } },
-    server: { logLevel: "warn" },
+    routeRules: { "/": { cache: { maxAge: 60 } }, "/hello": { swr: 60 }, "/ruled": { redirect: "/" } },
+    server: { logLevel: "warn", cache: { statusHeader: true } },
     writeLine: (_level: string, line: string) => void warnings.push(line),
     files: {
       read: async (path: string) =>
@@ -182,6 +251,13 @@ function serve(
           middleware: [
             { route: "/app-step", handler: defineMiddleware(() => new Response("app step")) },
             defineMiddleware(({ event }) => step(event)),
+            {
+              route: "/_sitemap",
+              handler: defineMiddleware(async ({ event }) =>
+                Response.json(await outputs.sitemap(event, { offset: 0, limit: 100 })),
+              ),
+            },
+            defineMiddleware(({ event }) => outputs.answer(event)),
             { route: "/admin/handoff", handler: handoffStep },
             {
               route: "/login",
@@ -409,6 +485,190 @@ describe("the CMS's request step", () => {
       expect(redirectRowProblem("/new", status)).toBe(
         `status must be 301, 302, 307 or 308 (got ${JSON.stringify(status)})`,
       )
+  })
+})
+
+describe("preview links", () => {
+  test("the draft shows with the link and not without, answered private, no-store with no cookie and no draft in the payload", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "Draft title")
+    const { get } = serve()
+    const visitor = await get("http://a.com/hello")
+    expect(await visitor.text()).not.toContain("Draft title")
+    const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
+    const preview = await get(`http://a.com${link}`)
+    const body = await preview.text()
+    expect(body).toContain("<h1>Draft title</h1>")
+    expect(body).toContain("<i>false</i>")
+    expect(preview.headers.get("cache-control")).toBe("private, no-store")
+    expect(preview.headers.getSetCookie()).toEqual([])
+  })
+
+  test("a page under an swr rule with a stored entry is neither read nor written, and the next request without the link gets the stored entry", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "published", "Published title")
+    const { get } = serve()
+    const stored = await get("http://a.com/hello")
+    expect(await stored.text()).toContain("<p>render 1</p><h1>Published title</h1>")
+    await db.run`update cms_entries set status = 'draft', data = ${JSON.stringify({ title: "Edited title" })} where id = 'hello'`
+    const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
+    const preview = await get(`http://a.com${link}`)
+    expect(await preview.text()).toContain("<p>render 2</p><h1>Edited title</h1>")
+    expect(preview.headers.get("x-hamur-cache")).toBe("BYPASS")
+    expect(await (await get(`http://a.com${link}`)).text()).toContain("<p>render 3</p>")
+    const after = await get("http://a.com/hello")
+    expect(await after.text()).toContain("<p>render 1</p><h1>Published title</h1>")
+    expect(after.headers.get("x-hamur-cache")).toBe("HIT")
+  })
+
+  test("a link to a list page shows the draft in it, and one to the page of a data entry without a path its draft", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "Draft title")
+    await entry("a", "pub", "/pub", "published", "Published title")
+    await db.run`insert into cms_entries (tenant_id, id, collection, status, data, created_at, updated_at)
+      values ('a', 'ada', 'authors', 'draft', '{"title":"Ada draft"}', ${NOW}, ${NOW})`
+    const { get } = serve()
+    const at = async (collection: string, id: string) => {
+      const link = await previewLink("/list", { tenant: "a", collection, id })
+      return (await get(`http://a.com${link}`)).text()
+    }
+    expect(await at("posts", "hello")).toContain("<h1>Draft title,Published title</h1>")
+    expect(await at("authors", "ada")).toContain("<h1>Published title,Ada draft</h1>")
+    expect(await (await get("http://a.com/list")).text()).toContain("<h1>Published title</h1>")
+  })
+
+  test("a redirect at the path of a draft sends a visitor on and leaves its preview link alone", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "Draft title")
+    await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, created_at)
+      values ('a', '/hello', '/list', 301, ${NOW})`
+    const { get } = serve()
+    const visitor = await get("http://a.com/hello", { redirect: "manual" })
+    expect([visitor.status, visitor.headers.get("location")]).toEqual([301, "/list"])
+    const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
+    const preview = await get(`http://a.com${link}`)
+    expect([preview.status, await preview.text()]).toEqual([200, expect.stringContaining("<h1>Draft title</h1>")])
+  })
+
+  test("an invalid, expired or another entry's link reads as a visitor, with no error", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "Draft title")
+    await entry("a", "other", "/other", "draft", "Other title")
+    const { get } = serve()
+    const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
+    const tampered = link.replace(/signature=./, (match) => `${match.slice(0, -1)}${match.endsWith("A") ? "B" : "A"}`)
+    const renamed = link.replace("posts%2Fhello", "posts%2Fother")
+    const moved = link.replace("/hello?", "/list?")
+    for (const path of [tampered, renamed, moved, "/hello?expires=1&signature=x"]) {
+      const answer = await get(`http://a.com${path}`)
+      expect(answer.status, path).toBe(200)
+      expect(await answer.text(), path).not.toMatch(/Draft title|Other title/)
+    }
+    setSystemTime(new Date(Date.now() + 86_401_000))
+    const expired = await get(`http://a.com${link}`)
+    expect([expired.status, (await expired.text()).includes("Draft title")]).toEqual([200, false])
+  })
+
+  test("tenant B's host refuses tenant A's link to the same path: B's page reads as a visitor", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("b", [{ host: "b.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "A draft")
+    await entry("b", "hello", "/hello", "draft", "B draft")
+    const { get } = serve()
+    const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
+    expect(await (await get(`http://a.com${link}`)).text()).toContain("<h1>A draft</h1>")
+    const refused = await get(`http://b.com${link}`)
+    expect(refused.status).toBe(200)
+    const body = await refused.text()
+    expect(body).not.toContain("A draft")
+    expect(body).not.toContain("B draft")
+    expect(refused.headers.get("cache-control")).not.toBe("private, no-store")
+  })
+
+  test("the request and its in-process calls read that one entry's latest row, the other entries as a visitor", async () => {
+    await entry("a", "café", "/café", "draft", "Opened")
+    await entry("a", "other", "/other", "draft", "Other draft")
+    await entry("a", "pub", "/pub", "published", "Published")
+    const onTenantA = (request: Request) => {
+      const event = createEvent(request)
+      eventInternals(event).tenant = { tenant: "a" } as SiteConfig
+      return event
+    }
+    const ids = async (event: HamurEvent) =>
+      ((await entries.query("posts", { order: [["id", "ASC"]] }, event)) as Array<{ id: string }>).map(({ id }) => id)
+    const link = await previewLink("/café/", { tenant: "a", collection: "posts", id: "café" })
+    const opened = onTenantA(new Request(`http://a.com${link}`))
+    expect(await ids(opened)).toEqual(["pub"])
+    await readPreviewLink(opened)
+    expect(await ids(opened)).toEqual(["café", "pub"])
+    const inner = onTenantA(new Request("http://a.com/api/posts"))
+    linkRequest(inner.request, opened)
+    expect(await ids(inner)).toEqual(["café", "pub"])
+    const post = onTenantA(new Request(`http://a.com${link}`, { method: "POST" }))
+    await readPreviewLink(post)
+    expect(await ids(post)).toEqual(["pub"])
+    await db.run`update cms_entries set trashed_at = ${NOW} where id = 'café'`
+    expect(await ids(opened)).toEqual(["pub"])
+  })
+})
+
+describe("the CMS's outputs per tenant", () => {
+  test("<path>.md, the sitemap, llms.txt, llms-full.txt and a feed answer each site's own published pages, cached per tenant", async () => {
+    const settings = { feeds: [{ path: "/feed.xml", collections: ["posts"] }] }
+    await tenant("a", [{ host: "a.com", primary: true }], { settings })
+    await tenant("b", [{ host: "b.com", primary: true }], { settings })
+    await post("a", "hello", "A says hello")
+    await post("a", "only", "A alone")
+    await post("b", "hello", "B says hello")
+    const { get } = serve()
+    const sitemapOf = async (host: string) =>
+      ((await (await get(`http://${host}/_sitemap`)).json()) as { entries: Array<{ loc: string }> }).entries.map(
+        ({ loc }) => loc,
+      )
+    for (let round = 0; round < 2; round++) {
+      expect(await (await get("http://a.com/hello.md")).text()).toContain("A says hello")
+      expect(await (await get("http://b.com/hello.md")).text()).toContain("B says hello")
+      expect((await get("http://b.com/only.md")).status).toBe(404)
+      expect((await get("http://example.com/hello.md")).status).toBe(404)
+      expect(await sitemapOf("a.com")).toEqual(["/hello", "/only"])
+      expect(await sitemapOf("b.com")).toEqual(["/hello"])
+      expect(await sitemapOf("example.com")).toEqual([])
+      for (const path of ["/llms.txt", "/llms-full.txt", "/feed.xml"]) {
+        const [ofA, ofB] = [
+          await (await get(`http://a.com${path}`)).text(),
+          await (await get(`http://b.com${path}`)).text(),
+        ]
+        expect(ofA, path).toContain("A alone")
+        expect(ofA, path).not.toContain("B says hello")
+        expect(ofB, path).toContain("B says hello")
+        expect(ofB, path).not.toMatch(/A alone|A says hello|a\.com/)
+      }
+      expect((await get("http://example.com/feed.xml")).status).toBe(404)
+      expect(await (await get("http://example.com/llms.txt")).text()).not.toContain("hello")
+    }
+  })
+})
+
+describe("a preview link of an output", () => {
+  test("<path>.md, the sitemap, llms.txt, llms-full.txt and a feed show no draft, in the request context too", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }], {
+      settings: { feeds: [{ path: "/feed.xml", collections: ["posts"] }] },
+    })
+    await post("a", "open", "Open words")
+    await post("a", "secret", "Secret words")
+    await db.run`update cms_entries set status = 'draft', published_at = null where id = 'secret'`
+    const { get } = serve()
+    const linked = async (path: string) =>
+      get(`http://a.com${await previewLink(path, { tenant: "a", collection: "posts", id: "secret" })}`)
+    expect(await (await linked("/list")).text()).toContain("Secret words")
+    for (const path of ["/open.md", "/_sitemap", "/llms.txt", "/llms-full.txt", "/feed.xml"]) {
+      const answer = await linked(path)
+      expect([path, answer.status]).toEqual([path, 200])
+      const text = await answer.text()
+      expect(text, path).toMatch(/open/i)
+      expect(text, path).not.toMatch(/Secret|\/secret/)
+    }
+    expect((await linked("/secret.md")).status).toBe(404)
   })
 })
 

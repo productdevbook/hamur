@@ -24,7 +24,7 @@ export interface AdminRedirect {
   source: "slug" | "manual"
   /** The entry a `slug` row follows, as `posts/a`. */
   entry: string | null
-  /** The live entry that holds `from`, while which the row does not answer. */
+  /** The live entry that holds `from`, or the output there, while which the row does not answer. */
   heldBy: string | null
   createdAt: string
 }
@@ -90,16 +90,22 @@ export interface RedirectSite {
   tenant: string
   now?: Date
   files?: MixedFiles
+  /** The output of the site at a path, such as `a feed`. */
+  outputAt?(path: string): Promise<string | undefined>
 }
 
-/** The live entry that holds `path`, as `posts/a`. */
-async function holderOf({ db, tenant, files }: RedirectSite, path: string, now: Date): Promise<string | undefined> {
+/** The live entry that holds `path`, as `posts/a`, or the output there. */
+async function holderOf(
+  { db, tenant, files, outputAt }: RedirectSite,
+  path: string,
+  now: Date,
+): Promise<string | undefined> {
   const row = await db.first<{ collection: string; id: string }>`${statement(
     (bind) =>
       `SELECT e.collection, e.id FROM cms_entries e WHERE e.tenant_id = ${bind(tenant)} AND e.path = ${bind(path)} AND ${live(bind, "e", now)} ORDER BY e.collection, e.id`,
   )}`
   const entry = row ?? (files && (await fileEntryAt(db, tenant, files, [path], now)))
-  return entry && `${entry.collection}/${entry.id}`
+  return entry ? `${entry.collection}/${entry.id}` : outputAt?.(path)
 }
 
 /** Whether the hand-made rows lead from `to` back to `from`, those that do not answer now too: they answer again when an entry leaves. */
@@ -120,7 +126,7 @@ async function loops(db: Database, tenant: string, from: string, to: string): Pr
 }
 
 /**
- * A hand-made redirect, over any row of the path; its paths are stored as a browser asks for them, without a slash at their end. One from a live entry's path is refused with 409, and so is
+ * A hand-made redirect, over any row of the path; its paths are stored as a browser asks for them, without a slash at their end. One from the path of a live entry or an output is refused with 409, and so is
  * one that leads back to its own path: the rows walked are the site's `cms_redirect_sets` version, which the batch takes, so a save
  * that another one beat writes nothing and walks again.
  */

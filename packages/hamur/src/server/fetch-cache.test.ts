@@ -2,7 +2,7 @@ import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setSystemTime, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { createHooks } from "../hooks/index.ts"
-import { defineCachedFunction, revalidatePath, revalidateTag, setCacheConfig, sha256 } from "./cache.ts"
+import { bypassCache, defineCachedFunction, revalidatePath, revalidateTag, setCacheConfig, sha256 } from "./cache.ts"
 import { sharedRequestContext, type RequestStore } from "./context.ts"
 import { createEvent, eventInternals, type HamurEvent } from "./event.ts"
 import { createFetch, setFetchCache, type AppFetch } from "./fetch.ts"
@@ -411,5 +411,31 @@ test("a serverCache entry lands on cache:functions when it is mounted, and on ca
     expect((await useStorage("cache").getKeys("fetch")).length).toBe(1)
   } finally {
     await unmountStorage("cache:functions")
+  }
+})
+
+test("bypassCache called by parallel code while the entry is read or filled: the call runs uncached and stores nothing", async () => {
+  for (const during of ["read", "fill"]) {
+    const driver = memoryDriver()
+    const page = visitor()
+    const leave = () => bypassCache(page)
+    mountStorage("cache", {
+      ...driver,
+      getItem: async (key) => {
+        const found = await driver.getItem(key)
+        if (during === "read") leave()
+        return found
+      },
+    })
+    const { app } = upstream()
+    const slow: AppFetch = async (request, ...rest) => {
+      if (during === "fill") await new Promise<void>((done) => setTimeout(() => (leave(), done())))
+      return app(request, ...rest)
+    }
+    const options = { serverCache: { maxAge: 60 } }
+    const first = await inRequest(page, () => createFetch({ local: () => slow, event: page })("/api/x", options))
+    expect([during, first]).toEqual([during, { n: 1 }])
+    mountStorage("cache", driver)
+    expect([during, await createFetch({ local: () => app })("/api/x", options)]).toEqual([during, { n: 2 }])
   }
 })

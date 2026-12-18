@@ -1,7 +1,7 @@
 import { Component, ElementRef, Renderer2, effect, inject, input } from "@angular/core"
 import { injectApp, injectLink } from "@hamur/adapter-angular"
 import { linkDefaultsOf } from "hamur/adapter"
-import { isInternal } from "./prose.ts"
+import { isInternal } from "./internal.ts"
 
 /** An internal `href` is written as `Link` writes it, its active and exact-active classes included; an external one as a plain `href`. */
 @Component({ selector: "a", template: "<ng-content />" })

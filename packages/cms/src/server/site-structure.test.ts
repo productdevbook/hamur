@@ -2,7 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test 
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
+import { setServerRuntimeConfig } from "../../../hamur/src/server/config.ts"
+import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
+import { setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
@@ -25,6 +28,7 @@ import { createSqlFragment } from "hamur/server/internal"
 import { setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
+import { saveFeeds } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
 import { createEntryStore } from "./entries.ts"
 import {
@@ -49,9 +53,12 @@ import {
   updateEntry,
   type Writer,
 } from "./publish.ts"
+import { createOutputs } from "./outputs.ts"
+import { previewLink, readPreviewLink } from "./preview.ts"
 import { deleteRedirect, listRedirects, REDIRECT_PAGE, saveRedirect } from "./redirects.ts"
 import { createRequestStep } from "./request.ts"
 import { createTenantReader } from "./tenants.ts"
+import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
 setAppEvents({ events: [async () => ({ default: cmsEvents })], listeners: [] })
 
@@ -64,6 +71,7 @@ const store = createStore(
 )
 
 const HOUR = 3_600_000
+const silent = { dev: false, warn: () => {} }
 
 const failure = (promise: Promise<unknown>) =>
   promise.then(
@@ -110,7 +118,6 @@ function suite(
       const files = await migrationsOf(dialect)
       if (exec) for (const file of files) await db.exec(file.sql)
       else await migrate(db, files)
-      mountStorage("cache", memoryDriver())
     })
 
     afterAll(async () => {
@@ -119,6 +126,7 @@ function suite(
     })
 
     beforeEach(async () => {
+      mountStorage("cache", memoryDriver())
       mountStorage("structure-answers", memoryDriver())
       for (const table of [
         "cms_entries",
@@ -592,6 +600,106 @@ function suite(
       })
     })
 
+    describe("redirects, outputs and preview links", () => {
+      beforeAll(() => {
+        setServerRuntimeConfig({ public: {} })
+        setFileAccess(undefined)
+      })
+      afterAll(() => setServerRuntimeConfig(undefined))
+
+      const outputs = (llms: string[] = []) =>
+        createOutputs({
+          pages: ["posts"],
+          query: ((event: HamurEvent, collection: string) =>
+            createQuery((query) => queryStore(store, collection, query, event))) as unknown as Parameters<
+            typeof createOutputs
+          >[0]["query"],
+          database: () => db,
+          baseURL: "/",
+          adminPath: "/admin",
+          llms: {
+            raw: true,
+            title: undefined,
+            description: undefined,
+            sections: llms.map((collection) => ({ title: collection, collection })),
+          },
+          llmsFull: {},
+        })
+      const ask = async (at: ReturnType<typeof outputs>, path: string) => {
+        const event = createEvent(new Request(new URL(path, "https://a.test")))
+        const step = createRequestStep({
+          database: () => db,
+          baseURL: "/",
+          adminPath: "/admin",
+          outputAt: at.at,
+        })
+        const response = (await step(event)) ?? (await at.answer(event))
+        return response && [response.status, response.headers.get("location") ?? response.headers.get("content-type")]
+      }
+      const row = (from: string, to = "/x") => db.run`insert into cms_redirects
+        (tenant_id, from_path, to_path, status, source, created_at)
+        values (${tenant}, ${from}, ${to}, 301, 'manual', ${new Date()})`
+      const feeds = [{ path: "/g%C3%BCncel.xml", collections: ["posts"] }]
+      const tenantRow = () => db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at)
+        values (${tenant}, 'base', 'Base', 'pro', 'active', '{"theme":"dark"}', ${new Date()})`
+
+      test("a row at the path of a feed, llms.txt or a page's Markdown is inert while the output answers", async () => {
+        const body = ["root", {}, ["p", {}, "Hi"]]
+        await createEntry(writer(), "posts", { id: "a", path: "/a", data: { title: "A" }, body })
+        for (const from of ["/güncel.xml", "/llms.txt", "/llms-full.txt", "/a.md"]) await row(from)
+        await row("/old", "/llms.txt")
+        await tenantRow()
+        const none = outputs()
+        for (const path of ["/güncel.xml", "/llms.txt", "/llms-full.txt", "/a.md"])
+          expect(await ask(none, path), path).toEqual([301, "/x"])
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        await saveFeeds(db, tenant, "ada", feeds)
+        const all = outputs(["posts"])
+        expect(await ask(all, "/güncel.xml")).toEqual([200, expect.stringContaining("application/rss+xml")])
+        expect(await ask(all, "/llms.txt")).toEqual([200, "text/plain; charset=utf-8"])
+        expect(await ask(all, "/llms-full.txt")).toEqual([200, "text/plain; charset=utf-8"])
+        expect(await ask(all, "/a.md")).toEqual([200, "text/markdown; charset=utf-8"])
+        expect(await ask(all, "/old")).toEqual([301, "/llms.txt"])
+        await saveFeeds(db, tenant, "ada", [])
+        await unpublishEntry(writer(), "posts", "a", { version: 2 })
+        expect(await ask(all, "/güncel.xml")).toEqual([301, "/x"])
+        expect(await ask(all, "/a.md")).toEqual([301, "/x"])
+      })
+
+      test("a redirect from an output's path is refused, and one the output came after is listed as inactive", async () => {
+        await tenantRow()
+        const { at } = outputs()
+        const visit = createEvent(new Request("https://a.test/admin/api/redirects"))
+        const held = { ...site(), outputAt: (path: string) => at(visit, path) }
+        await saveRedirect(held, { from: "/güncel.xml", to: "/x" })
+        await saveFeeds(db, tenant, "ada", feeds)
+        expect((await listRedirects(held)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
+        expect(await failure(saveRedirect(held, { from: "/g%C3%BCncel.xml", to: "/y" }))).toEqual({
+          status: 409,
+          message: "/güncel.xml is the path of a feed; a redirect cannot hide it",
+        })
+      })
+
+      test("a valid preview link skips the redirect of its path; a changed one does not", async () => {
+        configureAppKey(btoa("k".repeat(32)), silent)
+        try {
+          await createEntry(writer(), "posts", { id: "a", path: "/a", data: {} })
+          await saveRedirect(site(), { from: "/a", to: "/x" })
+          const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
+          const open = async (link: string) => {
+            const event = createEvent(new Request(new URL(link, "https://a.test")))
+            await readPreviewLink(event)
+            return (await step(event))?.status
+          }
+          const link = await previewLink("/a", { tenant, collection: "posts", id: "a" })
+          expect(await open(link)).toBeUndefined()
+          expect(await open(link.replace("posts%2Fa", "posts%2Fb"))).toBe(301)
+        } finally {
+          configureAppKey(undefined, silent)
+        }
+      })
+    })
+
     describe("menus", () => {
       test("useMenu gives each entry its current path, so a slug change keeps a cached menu right", async () => {
         await live("a")
@@ -699,6 +807,9 @@ function suite(
         expect(await read()).toEqual(row)
         await revalidateSettings()
         expect(await read()).toEqual({ ...row, plan: "free" })
+        const feeds = [{ path: "/feed.xml", collections: ["posts"] }]
+        await saveFeeds(db, tenant, "ada", feeds)
+        expect(await read()).toEqual({ ...row, plan: "free", settings: { theme: "dark", feeds } })
       })
 
       test("a singleton holds one entry, main, and its writes drop what read it or the settings", async () => {
@@ -766,22 +877,24 @@ suite(
   { exec: true },
 )
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_structure")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? {} : { skip: "HAMUR_TEST_POSTGRES_URL is not set" },
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_structure")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
 )
 /** `mysql2/promise` on the structural `MysqlPool`. */
-const mysql2 = () => {
-  const pool = fakeMysqlPool(mysql!)
+const mysql2 = (url: string) => () => {
+  const pool = fakeMysqlPool(url)
   const on = (to: Pick<typeof pool, "query" | "execute">) => async (text: string, params: unknown[]) => {
     const [result] = params.length ? await to.execute(text, params) : await to.query(text)
     return Array.isArray(result) ? { rows: result } : { rows: [], changes: result.affectedRows }
@@ -798,6 +911,9 @@ const mysql2 = () => {
 suite(
   "client (mysql, found rows counted as mysql2 counts them)",
   "mysql",
-  () => openClient({ name: "default", dialect: "mysql", client: async () => ({ default: mysql2 }) }),
+  async () => {
+    const url = await mysqlDatabase()
+    return openClient({ name: "default", dialect: "mysql", client: async () => ({ default: mysql2(url) }) })
+  },
   mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
 )

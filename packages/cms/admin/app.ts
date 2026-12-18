@@ -6,6 +6,7 @@ import { editorPage } from "./editor.ts"
 import { listPage } from "./list.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
+import { settingsPage } from "./settings.ts"
 
 export type AdminPage =
   | { name: "dashboard" }
@@ -13,6 +14,7 @@ export type AdminPage =
   | { name: "entry"; collection: string; id: string }
   | { name: "menus" }
   | { name: "redirects" }
+  | { name: "settings" }
   | { name: "missing" }
 
 /** The page of a URL path below `base`. */
@@ -20,7 +22,8 @@ export function pageOf(base: string, pathname: string): AdminPage {
   if (pathname !== base && !pathname.startsWith(`${base}/`)) return { name: "missing" }
   const parts = pathname.slice(base.length).split("/").filter(Boolean).map(decodeURIComponent)
   if (!parts.length) return { name: "dashboard" }
-  if (parts.length === 1 && (parts[0] === "menus" || parts[0] === "redirects")) return { name: parts[0] }
+  if (parts.length === 1 && (parts[0] === "menus" || parts[0] === "redirects" || parts[0] === "settings"))
+    return { name: parts[0] }
   if (parts[0] === "c" && parts.length === 2) return { name: "list", collection: parts[1]! }
   if (parts[0] === "c" && parts.length === 3) return { name: "entry", collection: parts[1]!, id: parts[2]! }
   return { name: "missing" }
@@ -46,6 +49,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       ...(state.role === "admin" || state.role === "editor"
         ? [link("Menus", "/menus"), link("Redirects", "/redirects")]
         : []),
+      link("Settings", "/settings"),
     ]),
   ])
   const open = (path: string) => {
@@ -66,11 +70,13 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
           ? menusPage(context).element
           : page.name === "redirects"
             ? redirectsPage(context).element
-            : collection && page.name === "list"
-              ? listPage({ ...context, collection }).element
-              : collection && page.name === "entry"
-                ? editorPage({ ...context, collection, id: page.id }).element
-                : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
+            : page.name === "settings"
+              ? settingsPage({ doc, api, role: state.role, collections: state.collections }).element
+              : collection && page.name === "list"
+                ? listPage({ ...context, collection }).element
+                : collection && page.name === "entry"
+                  ? editorPage({ ...context, collection, id: page.id }).element
+                  : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }
   view.addEventListener("popstate", render)

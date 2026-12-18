@@ -9,6 +9,7 @@ import { setupTagIndex } from "./build/tag-index.ts"
 import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
 import { setupTenancy } from "./build/tenancy.ts"
+import { setupOutputs } from "./build/outputs.ts"
 import { resolveOptions } from "./options.ts"
 import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
 
@@ -17,7 +18,7 @@ export const resolvedOptions = new WeakMap<HamurContext, ResolvedCmsOptions>()
 
 export default defineModule<CmsOptions>({
   meta: { name: "cms" },
-  setup(input, hamur) {
+  async setup(input, hamur) {
     const options = resolveOptions(input)
     requireModules()
     setupMigrations(options, hamur)
@@ -27,11 +28,12 @@ export default defineModule<CmsOptions>({
     setupDoor(
       hamur,
       entries,
-      options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` },
+      options.tenancy === false ? { previewHook: true } : { handoff: `${options.admin.path}/handoff` },
       setupAdmin(options, hamur),
     )
     setupPublish(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
+    await setupOutputs(hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))
     resolvedOptions.set(hamur, options)

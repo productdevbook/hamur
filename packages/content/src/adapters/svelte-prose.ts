@@ -39,3 +39,25 @@ export const DEFAULTS = {
   strong: ProseStrong,
   em: ProseEm,
 }
+
+export {
+  ProseA,
+  ProseBlockquote,
+  ProseCode,
+  ProseEm,
+  ProseH1,
+  ProseH2,
+  ProseH3,
+  ProseH4,
+  ProseH5,
+  ProseH6,
+  ProseHr,
+  ProseImg,
+  ProseLi,
+  ProseOl,
+  ProseP,
+  ProsePre,
+  ProseStrong,
+  ProseTable,
+  ProseUl,
+}

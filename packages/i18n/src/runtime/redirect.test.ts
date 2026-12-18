@@ -282,3 +282,34 @@ describe.each<
     })
   })
 })
+
+describe("a signed URL", () => {
+  const expires = (seconds: number) => Math.floor(Date.now() / 1000) + seconds
+  const signed = (path: string, seconds = 60) => `${path}?expires=${expires(seconds)}&signature=${"A".repeat(43)}`
+  const french = { accept: "text/html", "accept-language": "fr" }
+  const table: RouteTable = { copies: ["fr"], routes: { about: { en: "/about", fr: "/fr/about" } } }
+  const all: AllRedirectConfig = { ...config(), copies: table.copies, matcher: createMatcher(table) }
+
+  test("is left to its page, by root and all, with no header of the redirect", () => {
+    for (const [path, to] of [
+      ["/", config()],
+      ["/", config({ strategy: "prefix_and_default" })],
+      ["/", all],
+      ["/about", all],
+    ] as const) {
+      const request = event(signed(path), french)
+      expect(redirectAnswer(request, to)).toBeUndefined()
+      expect([...request.response.headers]).toEqual([])
+    }
+  })
+
+  test("that expired or is malformed is redirected as any other", () => {
+    for (const url of [signed("/", -1), signed("/").slice(0, -1), `/?signature=${"A".repeat(43)}`])
+      expect(redirectAnswer(event(url, french), config())?.status).toBe(302)
+  })
+
+  test("is still redirected under prefix, where no page answers without a prefix", () => {
+    const response = redirectAnswer(event(signed("/"), french), config({ strategy: "prefix" }))!
+    expect(response.headers.get("location")).toStartWith("/fr?expires=")
+  })
+})

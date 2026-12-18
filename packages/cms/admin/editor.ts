@@ -23,7 +23,17 @@ export function referencesOf(api: AdminApi) {
   }
 }
 
-/** One entry: its form from the collection's schema, its path, and save, publish, unpublish and trash, each with the version it was opened at. */
+/** The `path` of "Share preview": none for the entry's `own` page and an empty field, the path and query of a URL of this site, any other text as it is. */
+function pageSent(value: string, own: string, here: string): { path?: string } {
+  if (value === own || value === "") return {}
+  const url = /^https?:\/\//i.test(value) && URL.canParse(value) ? new URL(value) : undefined
+  return { path: url && url.origin === new URL(here).origin ? `${url.pathname}${url.search}` : value }
+}
+
+/**
+ * One entry: its form from the collection's schema, its path, and save, publish, unpublish and trash, each with the version it was
+ * opened at; "Share preview" makes a link to the page that shows the entry, which shows it as it is saved.
+ */
 export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api, collection, id } = ctx
   const target = `c/${segment(collection.name)}/${segment(id)}`
@@ -61,6 +71,8 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       )
     }
     const at = el(doc, "input", { id: "cms-entry-at", type: "datetime-local" }) as HTMLInputElement
+    let own = answer.data.page ?? ""
+    const page = el(doc, "input", { id: "cms-entry-page", type: "text", value: own }) as HTMLInputElement
     const write = async (run: () => Promise<Answer<{ version: number; status?: string }>>, done: string) => {
       const result = await run()
       if (!result.ok) return failed(result)
@@ -69,8 +81,9 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       show(status, trashed)
       notice.replaceChildren(done)
     }
-    const save = () =>
-      write(
+    let saved = path?.value
+    const save = async () => {
+      await write(
         () =>
           api.send("PATCH", target, {
             version,
@@ -79,6 +92,13 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
           }),
         "Saved",
       )
+      if (path?.value === saved) return
+      const again = await api.get<AdminEntry>(target)
+      if (!again.ok) return
+      saved = again.data.entry.path ?? ""
+      if (page.value === own) page.value = again.data.page ?? ""
+      own = again.data.page ?? ""
+    }
     const publish = () =>
       write(
         () =>
@@ -94,6 +114,16 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       if (!result.ok) return failed(result)
       ctx.open(`/c/${segment(collection.name)}`)
     }
+    const share = async () => {
+      const result = await api.send<{ url: string }>(
+        "POST",
+        `${target}/preview`,
+        pageSent(page.value.trim(), own, doc.baseURI),
+      )
+      if (!result.ok) return failed(result)
+      const { href } = new URL(result.data.url, doc.baseURI)
+      notice.replaceChildren("Preview link, open to anyone who has it for 24 hours: ", el(doc, "a", { href }, [href]))
+    }
     element.append(
       state,
       ...fields,
@@ -102,10 +132,15 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         el(doc, "label", { for: "cms-entry-at" }, ["Publish at"]),
         el(doc, "hamur-input", {}, [at]),
       ]),
+      el(doc, "div", { class: "cms-field" }, [
+        el(doc, "label", { for: "cms-entry-page" }, ["Page that shows this entry"]),
+        el(doc, "hamur-input", {}, [page]),
+      ]),
       el(doc, "div", { class: "cms-actions" }, [
         button(doc, "Save", () => void save()).element,
         button(doc, "Publish", () => void publish()).element,
         button(doc, "Unpublish", () => void unpublish()).element,
+        button(doc, "Share preview", () => void share()).element,
         button(doc, "Move to trash", () => void trash()).element,
       ]),
       notice,

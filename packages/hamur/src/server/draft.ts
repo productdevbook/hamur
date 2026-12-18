@@ -26,6 +26,15 @@ export function isDraftRequest(event?: HamurEvent): boolean {
   return false
 }
 
+/** True while `event` (or the current request), or a request that called it in process, is a draft request or called `bypassCache`: every cache skips it. */
+export function skipsCaches(event?: HamurEvent): boolean {
+  for (let at = event ?? requestStore()?.event; at; at = callerOf(at.request)) {
+    const state = eventInternals(at)
+    if (state.cacheBypassed || state.draft?.enabled) return true
+  }
+  return false
+}
+
 /** Called by the app handler for each request it serves: a draft cookie counts only when its signature verifies under the app key for this build. */
 export async function readDraftMode(event: HamurEvent, build: Omit<DraftState, "enabled">): Promise<DraftState> {
   const state: DraftState = { ...build, enabled: false }

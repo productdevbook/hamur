@@ -6,7 +6,7 @@ import { createEvent } from "./event.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountConfigured, mountStorage, unmountStorage } from "./storage/index.ts"
 
-test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absoluteUrl, accessRuleOf, allowedPaths, appAccessRuleOf, assertStaticRead, attemptQueued, cacheFork, cdata, createSqlFragment, createTableSource, declaresAction, defaultCallKeys, diagnostic, envValue, escapeXml, explainAs, formatLinkFindings, fromBase64Url, hasPlatformFiles, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, listedRequestHost, listedTenantId, namedDriver, originCheckPasses, perCaller, pinnedFetch, prepareEnqueue, privateAddress, publishTopic, readImageMeta, readSecret, reasonPhrase, refusedKeyText, replaceFile, requestHeaders, requireFileAccess, resolveUrl, sameRequestOrigin, sealFor, servesTenants, setQueueSender, sha256Hex, signV4, slashForm, sqlFragment, storageMountDriver, storageMounts, tasksReady, timingSafeEqual, toBase64Url, unownedRequestHost, unsealFor, urlProblem, watchDecisions, withIdentity and the type HamurPurpose", () => {
+test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absoluteUrl, accessRuleOf, allowedPaths, appAccessRuleOf, assertStaticRead, attemptQueued, cacheFork, callerOf, cdata, createSqlFragment, createTableSource, declaresAction, defaultCallKeys, diagnostic, envValue, escapeXml, explainAs, formatLinkFindings, fromBase64Url, hasPlatformFiles, hostProblem, identityOf, isCacheFork, isEnvRef, isPrerender, listedRequestHost, listedTenantId, namedDriver, originCheckPasses, perCaller, pinnedFetch, prepareEnqueue, privateAddress, publishTopic, readImageMeta, readSecret, reasonPhrase, refusedKeyText, replaceFile, requestHeaders, requireFileAccess, resolveUrl, sameRequestOrigin, sealFor, servesTenants, setQueueSender, sha256Hex, signV4, signatureOf, slashForm, sqlFragment, storageMountDriver, storageMounts, tasksReady, timingSafeEqual, toBase64Url, unownedRequestHost, unsealFor, urlProblem, watchDecisions, withIdentity and the type HamurPurpose", () => {
   expect(Object.keys(internal).sort()).toEqual([
     "BASE_TENANT",
     "DiagnosticError",
@@ -17,6 +17,7 @@ test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absolu
     "assertStaticRead",
     "attemptQueued",
     "cacheFork",
+    "callerOf",
     "cdata",
     "createSqlFragment",
     "createTableSource",
@@ -57,6 +58,7 @@ test("hamur/server/internal exports exactly BASE_TENANT, DiagnosticError, absolu
     "setQueueSender",
     "sha256Hex",
     "signV4",
+    "signatureOf",
     "slashForm",
     "sqlFragment",
     "storageMountDriver",

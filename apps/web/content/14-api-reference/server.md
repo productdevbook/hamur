@@ -2740,6 +2740,29 @@ export const load = ({ event }) => {
 }
 ```
 
+### `bypassCache`
+
+Takes one request, and the calls it makes in process (`$fetch` to the app, server functions), out of every cache, for a request a module or the app decides is private, such as a CMS preview link. Without an event it takes the request running now (`useEvent()`).
+
+```ts
+function bypassCache(event?: HamurEvent): void
+```
+
+From the call on, the request reads no entry, writes none and joins no fill in progress: route-rule page and route caches (`swr`, `cache`, `isr` and its seed), a handler's `cache`, server-only components and islands, `defineCachedFunction`, `$fetch` `serverCache` and the tag index. The handler, page or function runs on the real event, and a cache that would have taken the request answers `x-hamur-cache: BYPASS` when the status header is on. It calls `noStore(event)`, so the answer is `Cache-Control: private, no-store` with no CDN cache or tag header, and `server.etag` adds no `etag`; an answer that has its own, such as a public file, keeps it. It sets no cookie and is not draft mode: `useDraftMode(event).enabled` stays `false`, the payload has no `draft`, and `ctx.draft` and preview mode stay off. It grants no read; what the request may see is the caller's own check. It holds for this request only, and a second call does nothing.
+
+Where it is called decides what it reaches:
+
+- in the tenant source's `gate` or a `request` hook: every cache, and a prerendered page file, which renders on demand (an HTML file at a path a page matches; any other file is served);
+- in a request step (`middleware`): the caches of handler routes and pages, but not a prerendered page file, which has been answered by then;
+- in a handler, a page's `load` or route middleware, on the request's own event: the caches called after it;
+- in a cache's `shouldBypassCache` or `shouldInvalidateCache`, on the request's own event: that cache, whatever the hook answers, and the caches called after it.
+
+On a cache fork, while a fill runs (a cached function's body, a cached page's render), or once the answer is made (`beforeResponse`, `afterResponse`) it throws `bypassCache() ran on /p after its cache was looked up; call it in the tenant source's gate, a request hook or a request step`, and the fill it ran in is not stored. In a prerender it throws a `500`: `/p called bypassCache() and cannot be prerendered`. Outside a request and without an event: `bypassCache() needs an event outside a request`.
+
+It acts in the server, so it cannot reach a cache that answers before the server runs: an `isr` page the `vercel` or `netlify` CDN keeps, and a prerendered page file the platform serves first (`netlify`, `cloudflare`, and `vercel` without an `isr` rule). A page that must be bypassed there has no `isr` rule and is not prerendered. The exception is a link of [`signURL`](/api-reference/server#signurl-verifysignedurl) on `vercel`: under an `isr` rule whose `cache.allowQuery` is `true`, or lists both `signature` and `expires`, it goes past the ISR copy to the server ([ISR on Vercel](/deploy/presets/vercel#isr-on-vercel)).
+
+@include samples/caching/bypass-request.ts
+
 ### `noStore`
 
 Keeps the answer of a request, and every cache it is computed for, out of storage. Without an event it takes the request running now (`useEvent()`).

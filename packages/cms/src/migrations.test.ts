@@ -10,6 +10,7 @@ import { createDatabase } from "../../db/src/runtime/database.ts"
 import { checksumOf, migrate, type Migration } from "../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../db/src/types.ts"
 import { ENTRY_MAX_BYTES, assertEntryFits, entrySize } from "./server/entry-size.ts"
+import { ownDatabase } from "../../../tests/utils/own-database.ts"
 
 const DIR = join(import.meta.dir, "../migrations")
 const NAME = /^(\d{4,})_([a-z0-9_]+)\.sql$/
@@ -399,17 +400,19 @@ suite(
   { wrangler: true },
 )
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_migrations")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? {} : { skip: "HAMUR_TEST_POSTGRES_URL is not set" },
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_migrations")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
 )
 

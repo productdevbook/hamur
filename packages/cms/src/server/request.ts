@@ -4,6 +4,7 @@ import { isPrerender, unownedRequestHost } from "hamur/server/internal"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
 import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
+import { previewOf, readPreviewLink } from "./preview.ts"
 import { statement } from "./publish.ts"
 import { isSuspended } from "./tenants.ts"
 
@@ -31,6 +32,8 @@ export interface RequestStepOptions {
   trailingSlash?: string
   /** The file entries of the collections of files and rows, whose paths no row holds. */
   files?: MixedFiles
+  /** The output of the request's site that answers `path`, which no row hides. */
+  outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
 }
 
 const plain = (status: number, text: string, headers: Record<string, string> = {}) =>
@@ -39,7 +42,8 @@ const plain = (status: number, text: string, headers: Record<string, string> = {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...headers },
   })
 
-function below(pathname: string, baseURL: string): string | undefined {
+/** `pathname` below `app.baseURL`, `undefined` outside it. */
+export function below(pathname: string, baseURL: string): string | undefined {
   const base = baseURL.replace(/\/+$/, "")
   if (base === "") return pathname
   if (pathname === base) return "/"
@@ -49,18 +53,19 @@ function below(pathname: string, baseURL: string): string | undefined {
 /** A target as a header holds it: what is not printable ASCII percent-encoded. */
 const asLocation = (target: string) => target.toWellFormed().replace(/[^\x21-\x7e]+/g, (run) => encodeURIComponent(run))
 
-const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
+export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
  * The tenant source's gate, which answers before every stage of the request: a host nobody owns 404, a `suspended` tenant's
- * site 503, its admin aside.
+ * site 503, its admin aside. A preview link is read here, before every cache.
  */
 export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
-  return (event: HamurEvent): Response | undefined => {
+  return async (event: HamurEvent): Promise<Response | undefined> => {
     if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     const path = below(event.url.pathname, baseURL)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
+    await readPreviewLink(event)
     return undefined
   }
 }
@@ -72,6 +77,14 @@ export function redirectTargetOf(to: unknown, status: unknown): { to: string } |
   const resolved = resolvedTarget(to as string)
   const problem = redirectRowProblem(resolved, status)
   return problem ? { problem } : { to: resolved }
+}
+
+/** The `request` hook of an app without `cms.tenancy`, which has no tenant source and so no gate: it reads the preview link as early. */
+export function createPreviewHook({ baseURL, adminPath }: Omit<RequestStepOptions, "database">) {
+  return async (event: HamurEvent): Promise<void> => {
+    const path = below(event.url.pathname, baseURL)
+    if (path !== undefined && !inAdmin(path, adminPath)) await readPreviewLink(event)
+  }
 }
 
 /** Why a `cms_redirects` row cannot answer, or `undefined` for one that can: a path on this site and a redirect status. */
@@ -127,11 +140,19 @@ const statusOf = (first: number, later: number) =>
   PERMANENT.has(later) ? first : first === 301 ? 302 : first === 308 ? 307 : first
 
 /**
- * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry holds the path, and a `slug` row
- * while its entry is live, at that entry's path; what makes a row answer or not is read at the request, so no write has to follow a
- * publish or a date. Paths are compared without a slash at their end and the target is sent in the form of `app.trailingSlash`. A chain is followed to its last target and answered in one hop, never stored by a cache.
+ * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry and no output holds the
+ * path, and a `slug` row while its entry is live, at that entry's path; what makes a row answer or not is read at the request, so no
+ * write has to follow a publish or a date. Paths are compared without a slash at their end and the target is sent in the form of
+ * `app.trailingSlash`. A chain is followed to its last target and answered in one hop, never stored by a cache.
  */
-export function createRequestStep({ database, baseURL, adminPath, trailingSlash, files }: RequestStepOptions) {
+export function createRequestStep({
+  database,
+  baseURL,
+  adminPath,
+  trailingSlash,
+  files,
+  outputAt,
+}: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
   /** The target of the row that answers `path`, as it is in the URL. */
   const targetOf = async (event: HamurEvent, tenant: string, path: string, now: Date) => {
@@ -139,6 +160,7 @@ export function createRequestStep({ database, baseURL, adminPath, trailingSlash,
     const paths = [path, decodedPath(path)] as const
     const rows = await db.sql<RedirectRow>`${answeringRows(tenant, paths, now)}`
     if (!rows.length || (files && (await fileEntryAt(db, tenant, files, paths, now)))) return undefined
+    if (await outputAt?.(event, path)) return undefined
     for (const row of rows) {
       const slug = row.source === "slug"
       const held =
@@ -152,7 +174,7 @@ export function createRequestStep({ database, baseURL, adminPath, trailingSlash,
     return undefined
   }
   return async (event: HamurEvent): Promise<Response | undefined> => {
-    if (isPrerender(event.request)) return undefined
+    if (isPrerender(event.request) || previewOf(event)) return undefined
     const { method } = event.request
     if (method !== "GET" && method !== "HEAD") return undefined
     const asked = below(event.url.pathname, baseURL)

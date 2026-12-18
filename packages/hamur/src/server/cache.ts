@@ -4,6 +4,7 @@ import {
   HAMUR_E2387,
   HAMUR_E2388,
   HAMUR_E2456,
+  HAMUR_E2486,
   HAMUR_E2389,
   HAMUR_E2390,
   HAMUR_E2391,
@@ -25,7 +26,7 @@ import { stripBase } from "../shared/url.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { requestStore, withEvent } from "./context.ts"
-import { isDraftRequest } from "./draft.ts"
+import { skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
@@ -242,6 +243,8 @@ export interface CacheFill {
   noStore?: true
   /** An authorization check ran within the fill, so a caller that waited for it runs its own. */
   checked?: true
+  /** The request that runs the fill left the caches before it ended, so the callers that waited for it share a new one. */
+  skipped?: true
   /** The version reads `cacheTag` started, which the fill awaits before it stores. */
   reads?: Promise<void>[]
   /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
@@ -272,7 +275,12 @@ type Answered<T> = {
   life?: CacheLife
   status?: "HIT" | "STALE" | "MISS"
   rescued?: true
+  /** The fill of the request that asks made it: it answers that request even when the request left the caches since. */
+  own?: true
 }
+
+/** What a lookup gives a request that left the caches while it read or waited: nothing of it is used, and the caller runs uncached. */
+export const SKIPPED = Symbol("skipped")
 
 const ABSENT = -1
 const CONFLICT = -2
@@ -586,19 +594,30 @@ function callerChain(event: HamurEvent): HamurEvent[] {
   return chain
 }
 
+/** The events the code running now was forked or called in process for, up to `event` and without it; none when it does not run for `event`. */
+function runningFor(event: HamurEvent): HamurEvent[] {
+  const current = requestStore()?.event
+  if (!current || current === event) return []
+  const chain = callerChain(current)
+  const end = chain.indexOf(event)
+  return end === -1 ? [] : chain.slice(0, end)
+}
+
+function fillsOn(event: HamurEvent): CacheFill[] {
+  const { cacheFill, givenFills } = eventInternals(event)
+  return [...(cacheFill ? [cacheFill] : []), ...(givenFills ?? [])]
+}
+
 /**
  * Marks every fill `event` runs within as unstorable, and gives `private, no-store` to the event and to each one up to the
  * request the outermost cache fork answers.
  */
 export function markNoStore(event: HamurEvent): void {
   const chain = callerChain(event)
-  let reach = 0
-  chain.forEach((at, i) => {
-    const state = eventInternals(at)
-    if (state.cacheFill) state.cacheFill.noStore = true
-    if (state.cacheFork) reach = i + 1
-  })
-  for (const at of chain.slice(0, reach + 1)) {
+  const inner = runningFor(event)
+  for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
+  const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
+  for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]) {
     noStored.add(at)
     at.response.headers.set("cache-control", "private, no-store")
   }
@@ -613,17 +632,12 @@ export function answerWasChecked(event: HamurEvent): boolean {
 
 /** An answer that depends on an authorization check is stored by no cache it is computed for; outside one its headers stay. */
 export function keepUnstored(event: HamurEvent): void {
-  const chain = callerChain(event)
+  const chain = [...runningFor(event), ...callerChain(event)]
   for (const at of chain) {
     checked.add(at)
-    const { cacheFill } = eventInternals(at)
-    if (cacheFill) cacheFill.checked = true
+    for (const fill of fillsOn(at)) fill.checked = true
   }
-  const inCache = chain.some((at) => {
-    const { cacheFill, cacheFork } = eventInternals(at)
-    return cacheFill !== undefined || cacheFork === true
-  })
-  if (inCache) markNoStore(event)
+  if (chain.some((at) => eventInternals(at).cacheFork === true || fillsOn(at).length > 0)) markNoStore(event)
 }
 
 /** Lists the handler `name`, which checks, for the prerender request `event` runs for. */
@@ -638,6 +652,39 @@ export function noStore(event?: HamurEvent): void {
   const prerendered = callerChain(target).find((at) => isPrerender(at.request))
   if (prerendered)
     throw createError({ status: 500, message: `${appPath(prerendered)} called noStore() and cannot be prerendered` })
+  markNoStore(target)
+}
+
+/** Whether a fill that stores, not a tags-only one, runs on `event`, on a request it was called for, or around the code running now. */
+function inStoringFill(event: HamurEvent): boolean {
+  const running = (fill: CacheFill | undefined) => fill !== undefined && !fill.tagsOnly
+  return (
+    callerChain(event).some((at) => eventInternals(at).cacheFork === true || fillsOn(at).some(running)) ||
+    running(outerFill())
+  )
+}
+
+/**
+ * From now on the request of `event` (default the request running now) and its in-process calls read, write and join no cache,
+ * and its answer is `private, no-store`. It sets no cookie and turns no draft mode on.
+ */
+export function bypassCache(event?: HamurEvent): void {
+  const target = event ?? requestStore()?.event
+  if (!target) throw new DiagnosticError(HAMUR_E2456, { call: "bypassCache()" })
+  const state = eventInternals(target)
+  if (state.cacheBypassed) return
+  const prerendered = callerChain(target).find((at) => isPrerender(at.request))
+  if (prerendered)
+    throw createError({
+      status: 500,
+      message: `${appPath(prerendered)} called bypassCache() and cannot be prerendered`,
+    })
+  if (state.answered || inStoringFill(target)) {
+    for (const fill of [outerFill(), ...callerChain(target).flatMap(fillsOn)])
+      if (fill && !fill.tagsOnly) fill.noStore = true
+    throw new DiagnosticError(HAMUR_E2486, { path: appPath(target) })
+  }
+  state.cacheBypassed = true
   markNoStore(target)
 }
 
@@ -663,7 +710,7 @@ export function cacheTag(event: HamurEvent, ...tags: string[]): Promise<void> {
 }
 
 function warnOutside(event: HamurEvent, message: string): void {
-  if (!isDev || warnedOutside.has(message) || isDraftRequest(event)) return
+  if (!isDev || warnedOutside.has(message) || skipsCaches(event)) return
   warnedOutside.add(message)
   event.log.child({ name: "hamur" }).warn(diagnostic("HAMUR_W2028", message))
 }
@@ -937,7 +984,7 @@ export function createCache<T>(
    */
   type Run = {
     key: string
-    call: Promise<Answered<T>>
+    call: Promise<Answered<T> | typeof SKIPPED>
     fill: CacheFill
     detached: boolean
     writing?: Promise<unknown>
@@ -1174,6 +1221,7 @@ export function createCache<T>(
     seed: Seed<T>,
     known: string[],
     fail: Fail,
+    event: HamurEvent | undefined,
   ): Promise<Entry<T> | undefined> {
     let entry: Entry<T> | undefined
     try {
@@ -1191,7 +1239,7 @@ export function createCache<T>(
       await settle(fill)
       await createCounters(fill)
       const tags = storedVersions(fill)
-      if (!tags) return undefined
+      if (!tags || skipsCaches(event)) return undefined
       entry = { value: found.value, mtime: found.mtime, ...(tags.length ? { tags } : {}) }
     } catch (error) {
       fail(error)
@@ -1259,9 +1307,10 @@ export function createCache<T>(
     discard: (value: T) => void,
     known: string[],
     runs: Map<string, Run> | undefined,
+    event: HamurEvent | undefined,
     waited = false,
     alone = false,
-  ): Promise<Answered<T>> {
+  ): Promise<Answered<T> | typeof SKIPPED> {
     const running = alone ? undefined : runs?.get(key)
     if (running) return running.call
     const fill: CacheFill = {
@@ -1282,7 +1331,13 @@ export function createCache<T>(
           reject(error)
         }, maxResolveTime)
       })
-    const work = (async (): Promise<Answered<T>> => {
+    /** Whether the request that runs the fill left the caches since: the fill then neither writes nor removes the entry. */
+    const skipped = () => {
+      if (!skipsCaches(event)) return false
+      fill.skipped = true
+      return true
+    }
+    const work = (async (): Promise<Answered<T> | typeof SKIPPED> => {
       const versioned = (): Promise<boolean> =>
         settle(fill).then(
           () => true,
@@ -1304,6 +1359,7 @@ export function createCache<T>(
       let written: Entry<T> | undefined
       try {
         before = await versioned()
+        if (skipped()) return SKIPPED
         value = await produce(deadline?.signal, fill, waited)
       } finally {
         clearTimeout(timer)
@@ -1313,7 +1369,8 @@ export function createCache<T>(
         discard(value)
         return { value, tags: [...fill.tags] }
       }
-      if (!fill.noStore && store(value)) {
+      if (skipped()) unstorable = true
+      else if (!fill.noStore && store(value)) {
         const tags =
           before &&
           !fill.unstorable &&
@@ -1325,7 +1382,7 @@ export function createCache<T>(
             : undefined
         // a back-fill of the entry this fill replaces must land first, or it would put the older copy back over the new one
         await lateWritesSettled()
-        if (tags && !run.detached) {
+        if (!skipped() && tags && !run.detached) {
           const mtime = Date.now()
           const life = lifeOf(
             fill,
@@ -1335,7 +1392,8 @@ export function createCache<T>(
           if (life) fill.life = life
           written = { value, mtime, ...(tags.length ? { tags } : {}), ...(life ? { life } : {}) }
           const stored = stash(value, fail)
-          if (stored) {
+          // `getMaxAge` and `serialize` are the app's code, which may have called `bypassCache`
+          if (!skipped() && stored) {
             const ttl = lifeTtl(s, life)
             const change = beginChange((other) => other === key)
             run.writing = Promise.all(
@@ -1350,7 +1408,7 @@ export function createCache<T>(
         } else unstorable = true
       } else if (evict) {
         await lateWritesSettled()
-        if (!run.detached) {
+        if (!skipped() && !run.detached) {
           const change = beginChange((other) => other === key)
           run.writing = Promise.all(tiers().map((base) => useStorage(base).removeItem(key).catch(fail))).finally(() =>
             endChange(change),
@@ -1374,7 +1432,7 @@ export function createCache<T>(
           return answered
         },
         (error: unknown) => {
-          if (evict && !run.detached) {
+          if (!skipped() && evict && !run.detached) {
             const now = Date.now()
             for (const [other, until] of retryAt) if (until <= now) retryAt.delete(other)
             retryAt.set(key, now + RETRY_AFTER)
@@ -1404,7 +1462,8 @@ export function createCache<T>(
     hit: ((stale: boolean) => void) | undefined,
     known: string[],
     seed: Seed<T> | undefined,
-  ): Promise<Answered<T>> {
+    event: HamurEvent | undefined,
+  ): Promise<Answered<T> | typeof SKIPPED> {
     const s = settings()
     const key = await storageKey(parts)
     const runs = runsOf()
@@ -1435,9 +1494,14 @@ export function createCache<T>(
     }
     /** The entry past its stale window that `staleIfError` still serves when the fill fails. */
     let rescue: Entry<T> | undefined
-    const entry = found?.entry ?? (seed ? await planted(s, key, seed, known, fail) : undefined)
+    const planting = seed && !found && !skipsCaches(event)
+    const entry = found?.entry ?? (planting ? await planted(s, key, seed, known, fail, event) : undefined)
+    const state = entry && !skipsCaches(event) ? await tagState(entry.tags, fail) : undefined
+    if (skipsCaches(event)) {
+      watcher.end()
+      return SKIPPED
+    }
     if (entry) {
-      const state = await tagState(entry.tags, fail)
       const age = Date.now() - entry.mtime
       const maxAge = entry.life?.[0] ?? s.maxAge
       const until = servedFor(s, entry.life)
@@ -1451,8 +1515,10 @@ export function createCache<T>(
         served()
         // a refresh that ran when this entry was read and has ended since already stored or dropped the entry, unless it was detached
         if (runs?.has(key) || ((!running || running.detached) && !backingOff(key))) {
-          const call = refresh(s, key, produce, store, true, fail, discard, known, runs)
-          waitUntil(call.then((filled) => discard(filled.value)).catch(reportOnce(call, fail)))
+          const call = refresh(s, key, produce, store, true, fail, discard, known, runs, event)
+          waitUntil(
+            call.then((filled) => void (filled !== SKIPPED && discard(filled.value))).catch(reportOnce(call, fail)),
+          )
         }
         return stale(entry)
       }
@@ -1472,21 +1538,29 @@ export function createCache<T>(
     }
     span?.setAttributes({ "hamur.cache.hit": false, "hamur.cache.stale": false, "hamur.cache.status": "MISS" })
     const fillOwn = (alone: boolean) =>
-      refresh(s, key, produce, store, entry !== undefined, fail, discard, known, runs, true, alone)
-    const joined = runs?.get(key)
+      refresh(s, key, produce, store, entry !== undefined, fail, discard, known, runs, event, true, alone)
+    let joined = runs?.get(key)
     let call = fillOwn(false)
-    // What a checked fill gave, its error too, is the answer of the caller that ran it
-    if (joined) {
+    // What a checked or skipped fill gave, its error too, is the answer of the caller that ran it
+    while (joined) {
       await joined.call.catch(() => {})
-      if (joined.fill.checked) call = fillOwn(true)
+      if (skipsCaches(event)) {
+        watcher.end()
+        return SKIPPED
+      }
+      const { checked, skipped } = joined.fill
+      if (!checked && !skipped) break
+      joined = checked ? undefined : runs?.get(key)
+      call = fillOwn(checked === true)
     }
     try {
-      return { ...(await call), status: "MISS" }
+      const filled = await call
+      return filled === SKIPPED ? filled : { ...filled, status: "MISS", ...(joined ? {} : { own: true as const }) }
     } catch (error) {
-      // an invalidate, expire or newer write of the key since the read means the entry may no longer be served
-      if (!rescue || watcher.moved(key)) throw error
+      // an invalidate, expire or newer write of the key since the read means the entry may no longer be served, and a request that left the caches gets none
+      if (!rescue || watcher.moved(key) || skipsCaches(event)) throw error
       // a revalidateTag during the fill moves no key, only the tag's version
-      if ((await tagState(rescue.tags, fail)) === "expired") throw error
+      if ((await tagState(rescue.tags, fail)) === "expired" || skipsCaches(event)) throw error
       reportOnce(call, fail)(error)
       return { ...stale(rescue), rescued: true }
     } finally {
@@ -1494,7 +1568,10 @@ export function createCache<T>(
     }
   }
 
-  /** A `cache <name>` span while the request running now is sampled; the answer's tags join the fill it was read in. */
+  /**
+   * A `cache <name>` span while the request running now is sampled; the answer's tags join the fill it was read in. `SKIPPED` when
+   * `event`, the request that asks (default the one running now), left the caches before its answer or its fill began.
+   */
   async function get(
     parts: string[],
     produce: Produce<T>,
@@ -1512,14 +1589,16 @@ export function createCache<T>(
       rescued: boolean,
     ) => void,
     seed?: Seed<T>,
-  ): Promise<T> {
+    event?: HamurEvent,
+  ): Promise<T | typeof SKIPPED> {
     const outer = outerFill()
     const trace = activeTrace()
     const answered = !trace?.span
-      ? await lookup(parts, produce, waitUntil, fail, store, discard, undefined, hit, known, seed)
+      ? await lookup(parts, produce, waitUntil, fail, store, discard, undefined, hit, known, seed, event)
       : await inSpan(trace, `cache ${name}`, { "hamur.cache.name": name }, (span) =>
-          lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed),
+          lookup(parts, produce, waitUntil, fail, store, discard, span, hit, known, seed, event),
         )
+    if (answered === SKIPPED || (!answered.own && skipsCaches(event))) return SKIPPED
     join(outer, answered)
     onAnswer?.(
       answered.life,
@@ -1652,17 +1731,27 @@ export function defineCachedFunction<Args extends unknown[], R>(
   const getKey = options.getKey ?? ((...args: Args) => stringify(args, "args"))
   const cached = async (...args: Args) => {
     const event = args.find(isEvent)
-    if (isDraftRequest(event) || (await hooks.bypass(args))) return fn(...args)
+    if (skipsCaches(event) || (await hooks.bypass(args))) return fn(...args)
     const current = requestStore()?.event
     const holder = event ?? current
     const waitUntil = holder ? (promise: Promise<unknown>) => holder.waitUntil(promise) : () => {}
+    const run = async (signal?: AbortSignal, fill?: CacheFill) =>
+      current ? withEvent(cacheFork(current, [], signal, fill), () => fn(...args)) : fn(...args)
     const produce = async (signal?: AbortSignal, fill?: CacheFill) => {
-      if (!current) return fn(...args)
-      const fork = cacheFork(current, [], signal, fill)
-      return withEvent(fork, () => fn(...args))
+      if (!event || !fill || (current && callerChain(current).includes(event))) return run(signal, fill)
+      const fills = (eventInternals(event).givenFills ??= new Set())
+      fills.add(fill)
+      try {
+        return await run(signal, fill)
+      } finally {
+        fills.delete(fill)
+      }
     }
     const key = await getKey(...args)
-    if (await hooks.invalidate(args)) await cache.remove([key])
+    const invalidated = await hooks.invalidate(args)
+    const tags = await cache.tags(args)
+    if (skipsCaches(event)) return fn(...args)
+    if (invalidated) await cache.remove([key])
     const answer: { entry?: CacheEntry<R>; status?: "hit" | "stale" | "miss" } = {}
     const value = await cache.get(
       [key],
@@ -1672,7 +1761,7 @@ export function defineCachedFunction<Args extends unknown[], R>(
       undefined,
       undefined,
       undefined,
-      await cache.tags(args),
+      tags,
       transform
         ? (_life, _tags, status, entry) =>
             void Object.assign(answer, {
@@ -1680,7 +1769,10 @@ export function defineCachedFunction<Args extends unknown[], R>(
               status: status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss",
             })
         : undefined,
+      undefined,
+      event,
     )
+    if (value === SKIPPED) return fn(...args)
     return transform && answer.entry && answer.status ? transform(answer.entry, { status: answer.status }) : value
   }
   return Object.assign(cached, {
@@ -2080,7 +2172,12 @@ export function cachedHandler<T>(
     const response = toResponse(await withEvent(fork, () => inner.handler(fork)), fork)
     adoptSessionHeaderUse(event, fork)
     if (fill?.noStore) markNoStore(event)
-    if (fill?.noStore || !cacheable(response, storable, fork) || !(await shouldCache(response, event))) {
+    if (
+      fill?.noStore ||
+      !cacheable(response, storable, fork) ||
+      !(await shouldCache(response, event)) ||
+      skipsCaches(event)
+    ) {
       const live: LiveResponse = { live: response }
       owners.set(live, event)
       return live
@@ -2120,16 +2217,21 @@ export function cachedHandler<T>(
   /** The tenants of the app whose request this handler served last, `null` for a request no app handler served. */
   let servedTenants: TenantResolver | null | undefined
 
+  async function uncached(event: HamurEvent): Promise<Response> {
+    return withCacheStatus(
+      toResponse(await inner.handler(event), event),
+      statusHeaderName(options.statusHeader),
+      "BYPASS",
+    )
+  }
+
   async function handler(event: HamurEvent): Promise<Response> {
     servedTenants = eventInternals(event).tenantResolver ?? null
     if (event.method !== "GET" && event.method !== "HEAD") return toResponse(await inner.handler(event), event)
-    if (requestHeaders(event.request).has("range") || isDraftRequest(event) || (await hooks.bypass([event])))
-      return withCacheStatus(
-        toResponse(await inner.handler(event), event),
-        statusHeaderName(options.statusHeader),
-        "BYPASS",
-      )
+    if (requestHeaders(event.request).has("range") || skipsCaches(event) || (await hooks.bypass([event])))
+      return uncached(event)
     const response = await cached(event, await hooks.invalidate([event]))
+    if (!response) return uncached(event)
     answered.add(event)
     if (send) {
       const found = cacheSettings(options)
@@ -2144,7 +2246,8 @@ export function cachedHandler<T>(
     return response
   }
 
-  async function cached(event: HamurEvent, invalidated: boolean): Promise<Response> {
+  /** `undefined` when `bypassCache` took the request out of the cache before its answer was found or its fill began. */
+  async function cached(event: HamurEvent, invalidated: boolean): Promise<Response | undefined> {
     const fork = cacheFork(event, varies, undefined, undefined, undefined, allow)
     const variant =
       storable.map((name) => `\n${name}: ${fork.request.headers.get(name) ?? ""}`).join("") + variantKey(fork.context)
@@ -2156,6 +2259,8 @@ export function cachedHandler<T>(
       return withCacheStatus(response, header, answeredStatus)
     }
     const parts = [methodKey(await keyOf(fork), event.method), variant]
+    const tags = [...(await cache.tags([fork])), ...implicit(fork)]
+    if (skipsCaches(event)) return undefined
     if (invalidated) await cache.remove(parts)
     let handOver: HandOver | undefined
     let handed = false
@@ -2173,14 +2278,14 @@ export function cachedHandler<T>(
       (value) => !isLive(value),
       (value) => void (isLive(value) && value.live.body?.cancel().catch(failOf(event))),
       eventInternals(event).timing && ((stale) => addServerTiming(event, "cache", undefined, stale ? "stale" : "hit")),
-      [...(await cache.tags([fork])), ...implicit(fork)],
-      (life, tags, answeredStatus, _entry, rescued) => {
+      tags,
+      (life, found, answeredStatus, _entry, rescued) => {
         if (handed) return
         if (life) lives.set(event, life)
         else lives.delete(event)
         if (rescued) rescuedEvents.add(event)
         else rescuedEvents.delete(event)
-        entryTags = tags
+        entryTags = found
         status = answeredStatus
       },
       seed &&
@@ -2199,10 +2304,14 @@ export function cachedHandler<T>(
             }
           )
         }),
+      event,
     )
-    let value: Produced
+    let value: Produced | typeof SKIPPED
     if (streamed) {
-      const first = await Promise.race([filled.then((found) => ({ found })), streamed])
+      const first = await Promise.race([
+        filled.then((found): { found: Produced | typeof SKIPPED } => ({ found })),
+        streamed,
+      ])
       if (!("found" in first)) {
         handed = true
         // the rest of the body and the write go on after the answer; a fill error then reaches only the requests that waited for it
@@ -2214,6 +2323,7 @@ export function cachedHandler<T>(
       }
       value = first.found
     } else value = await filled
+    if (value === SKIPPED) return undefined
     if (isLive(value)) {
       status = "MISS"
       if (owners.get(value) === event) return answer(value.live, status)

@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createError, isHamurError } from "../app/error.ts"
 import {
   answerTags,
+  bypassCache,
   cacheFork,
   cachedHandler,
   cacheLife,
@@ -27,6 +28,7 @@ import {
 } from "./cache.ts"
 import { sharedRequestContext, useEvent, withEvent, type RequestStore } from "./context.ts"
 import { getCookie } from "./cookie.ts"
+import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, type HamurEvent } from "./event.ts"
 import { eventHandler, runHandler, type EventHandler } from "./handler.ts"
 import { getRequestIP, getRequestURL } from "./utils.ts"
@@ -3877,6 +3879,495 @@ describe("noStore", () => {
       false,
       false,
     ])
+  })
+})
+
+describe("bypassCache", () => {
+  beforeEach(() => void mountStorage("cache", memoryDriver()))
+
+  const context = () => sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())!
+
+  test("a cached function and a cached handler called after it read no stored entry and write none; a later request reads the entry", async () => {
+    context()
+    const base = freshBase()
+    const runs = { fn: 0, page: 0 }
+    const fn = defineCachedFunction(async (_event: HamurEvent) => ++runs.fn, { maxAge: 60, base, getKey: () => "k" })
+    const page = cachedHandler(() => `page ${++runs.page}`, { maxAge: 60, base, statusHeader: true })
+    const call = (e: HamurEvent) => context().run({ event: e }, () => fn(e))
+    expect(await call(event())).toBe(1)
+    expect(await (await runHandler(page, event("/p"))).text()).toBe("page 1")
+
+    const bypassed = event()
+    bypassCache(bypassed)
+    expect(await call(bypassed)).toBe(2)
+    const skipped = event("/p")
+    bypassCache(skipped)
+    const fresh = await runHandler(page, skipped)
+    expect([await fresh.text(), fresh.headers.get("x-hamur-cache")]).toEqual(["page 2", "BYPASS"])
+    expect([skipped.response.headers.get("cache-control"), calledNoStore(skipped), isDraftRequest(skipped)]).toEqual([
+      "private, no-store",
+      true,
+      false,
+    ])
+    expect(skipped.response.headers.has("set-cookie")).toBe(false)
+
+    expect(await call(event())).toBe(1)
+    const later = await runHandler(page, event("/p"))
+    expect([await later.text(), later.headers.get("x-hamur-cache")]).toEqual(["page 1", "HIT"])
+  })
+
+  test("an in-process call from the request skips a cached handler; a second call does nothing", async () => {
+    context()
+    let runs = 0
+    const api = cachedHandler(() => `api ${++runs}`, { maxAge: 60, base: freshBase() })
+    expect(await (await runHandler(api, event("/api"))).text()).toBe("api 1")
+    const page = event("/page")
+    bypassCache(page)
+    bypassCache(page)
+    const inner = createEvent(new Request("http://localhost/api"))
+    linkRequest(inner.request, page)
+    expect(await (await runHandler(api, inner)).text()).toBe("api 2")
+    expect(await (await runHandler(api, event("/api"))).text()).toBe("api 1")
+  })
+
+  test("a hook that calls it and answers false takes the request out of a cached function and a cached handler", async () => {
+    context()
+    for (const hook of ["shouldBypassCache", "shouldInvalidateCache"] as const) {
+      const base = freshBase()
+      const runs = { fn: 0, page: 0 }
+      const leave = (e: HamurEvent) => {
+        if (e.request.headers.has("x-private")) bypassCache(e)
+        return false
+      }
+      const fn = defineCachedFunction(async (_event: HamurEvent) => ++runs.fn, {
+        maxAge: 60,
+        base,
+        getKey: () => "k",
+        [hook]: leave,
+      })
+      const page = cachedHandler(() => `page ${++runs.page}`, { maxAge: 60, base, statusHeader: true, [hook]: leave })
+      const secret = () => createEvent(new Request("http://localhost/p", { headers: { "x-private": "1" } }))
+      const visit = async (e: HamurEvent) => {
+        const response = await runHandler(page, e)
+        return [hook, await response.text(), response.headers.get("x-hamur-cache")]
+      }
+      expect([await fn(secret()), await fn(event("/p")), await fn(secret()), await fn(event("/p"))]).toEqual([
+        1, 2, 3, 2,
+      ])
+      expect(await visit(secret())).toEqual([hook, "page 1", "BYPASS"])
+      expect(await visit(event("/p"))).toEqual([hook, "page 2", "MISS"])
+      expect(await visit(secret())).toEqual([hook, "page 3", "BYPASS"])
+      expect(await visit(event("/p"))).toEqual([hook, "page 2", "HIT"])
+    }
+  })
+
+  test("a shouldCache of a cached handler that calls it and answers true leaves the answer unstored", async () => {
+    context()
+    let runs = 0
+    const page = cachedHandler(() => `page ${++runs}`, {
+      maxAge: 60,
+      base: freshBase(),
+      shouldCache: (_response, e) => {
+        if (e.request.headers.has("x-private")) bypassCache(e)
+        return true
+      },
+    })
+    const secret = createEvent(new Request("http://localhost/p", { headers: { "x-private": "1" } }))
+    const first = await runHandler(page, secret)
+    expect([await first.text(), first.headers.get("cache-control")]).toEqual(["page 1", "private, no-store"])
+    expect(await (await runHandler(page, event("/p"))).text()).toBe("page 2")
+  })
+
+  test("a getKey that calls it takes the request out of a cached function", async () => {
+    context()
+    let runs = 0
+    const fn = defineCachedFunction(async (_event: HamurEvent) => ++runs, {
+      maxAge: 60,
+      base: freshBase(),
+      getKey: (e) => {
+        if (e.request.headers.has("x-private")) bypassCache(e)
+        return "k"
+      },
+    })
+    const secret = createEvent(new Request("http://localhost/p", { headers: { "x-private": "1" } }))
+    expect([await fn(secret), await fn(event("/p")), await fn(event("/p"))]).toEqual([1, 2, 2])
+  })
+
+  /** Mounts a storage whose next `method` runs `during` before it answers. */
+  function interrupted(name: string, method: "getItem" | "removeItem") {
+    const driver = memoryDriver()
+    const state: { during?: (() => void) | undefined } = {}
+    mountStorage(name, {
+      ...driver,
+      [method]: async (key: string) => {
+        const { during } = state
+        state.during = undefined
+        const found = await driver[method](key)
+        during?.()
+        return found
+      },
+    })
+    return state
+  }
+
+  test.each([
+    ["a read that misses", "entry", "getItem", false, 2],
+    ["a read that finds an entry", "entry", "getItem", true, 1],
+    ["the removal of an entry", "entry", "removeItem", true, 3],
+    ["the read of the tag versions before the fill", "tags", "getItem", false, 2],
+  ] as const)(
+    "called by parallel code during %s of a cached function and a cached handler, it takes that request out and stores nothing",
+    async (_name, mount, method, stored, later) => {
+      context()
+      for (const kind of ["function", "handler"]) {
+        const base = freshBase()
+        const state = interrupted(mount === "tags" ? "cache" : base, method)
+        let runs = 0
+        const ran: HamurEvent[] = []
+        const run = (e: HamurEvent) => (ran.push(e), `${++runs}`)
+        const options = {
+          maxAge: 60,
+          base,
+          tags: ["posts"],
+          shouldInvalidateCache: (e: HamurEvent) => method === "removeItem" && e.request.headers.has("x-private"),
+        }
+        const fn = defineCachedFunction(async (e: HamurEvent) => run(e), { ...options, getKey: () => "k" })
+        const page = cachedHandler(run, { ...options, statusHeader: true })
+        const ask = async (e: HamurEvent) => {
+          if (kind === "function") return [await fn(e), undefined]
+          const response = await runHandler(page, e)
+          return [await response.text(), response.headers.get("x-hamur-cache")]
+        }
+        const status = (name: string) => (kind === "function" ? undefined : name)
+        if (stored) expect(await ask(event("/p"))).toEqual(["1", status("MISS")])
+        const secret = createEvent(new Request("http://localhost/p", { headers: { "x-private": "1" } }))
+        state.during = () => bypassCache(secret)
+        expect([kind, await ask(secret)]).toEqual([kind, [stored ? "2" : "1", status("BYPASS")]])
+        expect(state.during).toBeUndefined()
+        expect(ran.at(-1)).toBe(secret)
+        expect([kind, (await ask(event("/p")))[0]]).toEqual([kind, `${later}`])
+      }
+    },
+  )
+
+  /** What the storage of an entry and of the tag versions holds and is asked; `bypass` runs as operation `at` answers, which `fails` makes an error. */
+  function sweeping(base: string, at: number, fails: boolean, bypass: () => void) {
+    const seen = { count: 0, on: false, bypassed: false, stored: false, late: [] as string[] }
+    for (const name of [base, "cache"]) {
+      const driver = memoryDriver()
+      const step =
+        <T>(method: string, run: (key: string, ...rest: never[]) => Promise<T>) =>
+        async (key: string, ...rest: never[]): Promise<T> => {
+          const write = method !== "getItem" && !key.startsWith("tags:")
+          if (write && skipsCaches()) seen.late.push(`${method} ${key.split(":")[0]}`)
+          const index = seen.on ? seen.count++ : -1
+          if (index !== -1 && write && method === "setItem" && !seen.bypassed) seen.stored = true
+          const found = await run(key, ...rest)
+          if (index !== at) return found
+          seen.bypassed = true
+          bypass()
+          if (fails) throw new Error("storage down")
+          return found
+        }
+      mountStorage(name, {
+        ...driver,
+        getItem: step("getItem", driver.getItem),
+        setItem: step("setItem", driver.setItem as never) as never,
+        removeItem: step("removeItem", driver.removeItem),
+        increment: step("increment", driver.increment as never) as never,
+      })
+    }
+    return seen
+  }
+
+  test.each(["miss", "hit", "expired", "stale", "rescue", "seed"] as const)(
+    "called during any one storage operation of a lookup (%s), it lets no entry answer the request or a waiter get its value, and no write begin",
+    async (state) => {
+      context()
+      for (const kind of state === "seed" ? ["handler"] : ["function", "handler"])
+        for (const fails of [false, true])
+          for (let n = 0; ; n++) {
+            at(0)
+            const base = `cache-test-${++mounts}`
+            const waits: Promise<unknown>[] = []
+            const secret = event("/p", { waits })
+            const seen = sweeping(base, n, fails, () => bypassCache(secret))
+            let runs = 0
+            const run = async () => {
+              const value = `${++runs}`
+              await Promise.resolve()
+              if (state === "rescue" && runs > 1) throw new Error("down")
+              return value
+            }
+            const options = {
+              maxAge: 10,
+              swr: state === "stale",
+              base,
+              tags: ["posts"],
+              ...(state === "rescue" ? { staleIfError: 600 } : {}),
+            }
+            const fn = defineCachedFunction(run, { ...options, getKey: () => "k" })
+            const seed = async () => ({
+              status: 200,
+              headers: [] as [string, string][],
+              body: new TextEncoder().encode("seed"),
+              mtime: Date.now(),
+            })
+            const page = cachedHandler(run, options, undefined, state === "seed" ? seed : undefined)
+            const ask = (e: HamurEvent) =>
+              context()
+                .run({ event: e }, async () => (kind === "function" ? fn() : (await runHandler(page, e)).text()))
+                .catch((error: Error) => error.message)
+            if (state !== "miss" && state !== "seed") expect(await ask(event("/p"))).toBe("1")
+            at(state === "hit" ? 5 : 11)
+            seen.on = true
+            let before = false
+            const first = ask(secret).then((value) => ((before = seen.bypassed), value))
+            const second = ask(event("/p", { waits }))
+            const [own, other] = await Promise.all([first, second])
+            await Promise.all(waits)
+            if (!seen.bypassed) {
+              expect(n).toBeGreaterThan(0)
+              break
+            }
+            const where = [state, kind, fails, n]
+            expect([...where, seen.late]).toEqual([...where, []])
+            if (!before || seen.stored) continue
+            const entries = state === "miss" ? [] : [state === "seed" ? "seed" : "1"]
+            expect([...where, entries.includes(own)]).toEqual([...where, false])
+            if (state !== "rescue") expect([...where, other === own]).toEqual([...where, false])
+          }
+    },
+  )
+
+  test("called by getMaxAge or serialize, it leaves the fill unstored", async () => {
+    for (const hook of ["getMaxAge", "serialize"] as const) {
+      let secret: HamurEvent | undefined = event("/p")
+      let runs = 0
+      const leave = () => {
+        if (secret) bypassCache(secret)
+        secret = undefined
+      }
+      const fn = defineCachedFunction(async () => ++runs, {
+        maxAge: 60,
+        base: freshBase(),
+        getKey: () => "k",
+        ...(hook === "getMaxAge"
+          ? { getMaxAge: () => (leave(), 60) }
+          : { serialize: (value: number) => (leave(), value) }),
+      })
+      const ask = (e: HamurEvent) => context().run({ event: e }, () => fn())
+      expect([hook, await ask(secret), await ask(event("/p")), await ask(event("/p"))]).toEqual([hook, 1, 2, 2])
+    }
+  })
+
+  test("called by parallel code while the request's own fill runs, it leaves the fill unstored, and a request that waited for it runs its own", async () => {
+    for (const kind of ["function", "handler"]) {
+      const base = freshBase()
+      let runs = 0
+      const gates = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+      const run = async () => {
+        const n = ++runs
+        gates[0]!.resolve()
+        if (n === 1) await gates[1]!.promise
+        return `${n}`
+      }
+      const fn = defineCachedFunction(run, { maxAge: 60, base, getKey: () => "k" })
+      const page = cachedHandler(run, { maxAge: 60, base })
+      const ask = (e: HamurEvent) =>
+        context().run({ event: e }, async () => (kind === "function" ? fn() : (await runHandler(page, e)).text()))
+      const secret = event("/p")
+      const first = ask(secret)
+      await gates[0]!.promise
+      const second = ask(event("/p"))
+      await Bun.sleep(5)
+      bypassCache(secret)
+      gates[1]!.resolve()
+      expect([kind, await first, await second, await ask(event("/p"))]).toEqual([kind, "1", "2", "2"])
+    }
+  })
+
+  test("a fill that throws or times out after its request left hands no error to the requests that waited, and they share one new fill", async () => {
+    for (const kind of ["function", "handler"])
+      for (const end of ["returns", "throws", "times out"]) {
+        const base = freshBase()
+        let runs = 0
+        const started = Promise.withResolvers<void>()
+        const gate = Promise.withResolvers<void>()
+        const run = async () => {
+          const n = ++runs
+          started.resolve()
+          if (n === 1) {
+            await gate.promise
+            if (end === "throws") throw new Error("draft title")
+            if (end === "times out") await Bun.sleep(60)
+          }
+          return `${n}`
+        }
+        const options = { maxAge: 60, base, ...(end === "times out" ? { maxResolveTime: 0.03 } : {}) }
+        const fn = defineCachedFunction(run, { ...options, getKey: () => "k" })
+        const page = cachedHandler(run, options)
+        const ask = (e: HamurEvent) =>
+          context()
+            .run({ event: e }, async () => (kind === "function" ? fn() : (await runHandler(page, e)).text()))
+            .catch((error: Error) => error.message)
+        const secret = event("/p")
+        const first = ask(secret)
+        await started.promise
+        const waiting = [1, 2, 3].map(() => ask(event("/p")))
+        await Bun.sleep(5)
+        bypassCache(secret)
+        gate.resolve()
+        const own = end === "returns" ? "1" : end === "throws" ? "draft title" : "Cache fill timed out after 0.03s"
+        expect([kind, end, await first]).toEqual([kind, end, own])
+        expect([kind, end, await Promise.all(waiting)]).toEqual([kind, end, ["2", "2", "2"]])
+        expect([kind, end, await ask(event("/p")), runs]).toEqual([kind, end, "2", 2])
+      }
+  })
+
+  test("a refresh that fails after its request left pauses no later refresh", async () => {
+    at(0)
+    let runs = 0
+    const started = Promise.withResolvers<void>()
+    const gate = Promise.withResolvers<void>()
+    const fn = defineCachedFunction(
+      async () => {
+        const n = ++runs
+        if (n !== 2) return n
+        started.resolve()
+        await gate.promise
+        throw new Error("down")
+      },
+      { maxAge: 10, swr: true, base: freshBase(), getKey: () => "k" },
+    )
+    const waits: Promise<unknown>[] = []
+    const ask = (e: HamurEvent) => context().run({ event: e }, () => fn())
+    expect(await ask(event("/p"))).toBe(1)
+    at(11)
+    const secret = event("/p", { waits })
+    expect(await ask(secret)).toBe(1)
+    await started.promise
+    bypassCache(secret)
+    gate.resolve()
+    await Promise.all(waits)
+    expect(await ask(event("/p", { waits }))).toBe(1)
+    await Promise.all(waits)
+    expect([await ask(event("/p")), runs]).toEqual([3, 3])
+  })
+
+  test("called while the request waits for another request's fill, it runs its own and leaves that fill stored", async () => {
+    let runs = 0
+    const gate = Promise.withResolvers<void>()
+    const fn = defineCachedFunction(
+      async () => {
+        const n = ++runs
+        if (n === 1) await gate.promise
+        return n
+      },
+      { maxAge: 60, base: freshBase(), getKey: () => "k" },
+    )
+    const ask = (e: HamurEvent) => context().run({ event: e }, () => fn())
+    const visitor = ask(event("/p"))
+    const secret = event("/p")
+    const waiting = ask(secret)
+    await Bun.sleep(5)
+    bypassCache(secret)
+    gate.resolve()
+    expect([await visitor, await waiting, await ask(event("/p"))]).toEqual([1, 2, 1])
+  })
+
+  test("in a fill given an event outside the request context it throws and the fill is not stored; after the fill it may run", async () => {
+    let runs = 0
+    let caught: unknown
+    const fn = defineCachedFunction(
+      async (e: HamurEvent) => {
+        try {
+          bypassCache(e)
+        } catch (error) {
+          caught = error
+        }
+        return ++runs
+      },
+      { maxAge: 60, base: freshBase(), getKey: () => "k" },
+    )
+    const given = event("/fill")
+    expect(await fn(given)).toBe(1)
+    expect(String((caught as Error).message)).toBe(
+      diagnostic(
+        "HAMUR_E2486",
+        "bypassCache() ran on /fill after its cache was looked up; call it in the tenant source's gate, a request hook or a request step",
+      ),
+    )
+    expect(skipsCaches(given)).toBe(false)
+    expect(await fn(event("/fill"))).toBe(2)
+    bypassCache(given)
+    expect(skipsCaches(given)).toBe(true)
+  })
+
+  test("noStore and an authorization check on the event a cached function was given leave its fill unstored, in and outside the request context", async () => {
+    for (const inContext of [true, false])
+      for (const [name, mark] of [
+        ["noStore", noStore],
+        ["keepUnstored", keepUnstored],
+      ] as const) {
+        let runs = 0
+        const fn = defineCachedFunction(
+          async (e: HamurEvent) => {
+            mark(e)
+            return ++runs
+          },
+          { maxAge: 60, base: freshBase(), getKey: () => "k" },
+        )
+        const call = (e: HamurEvent) => (inContext ? context().run({ event: e }, () => fn(e)) : fn(e))
+        const given = event("/p")
+        expect([name, inContext, await call(given), await call(event("/p"))]).toEqual([name, inContext, 1, 2])
+        expect(given.response.headers.get("cache-control")).toBe("private, no-store")
+      }
+  })
+
+  test("without an event outside a request, on a cache fork, in a fill and in a prerender it throws, word for word", async () => {
+    context()
+    expect(() => bypassCache()).toThrow(diagnostic("HAMUR_E2456", "bypassCache() needs an event outside a request"))
+    const late = (path: string) =>
+      diagnostic(
+        "HAMUR_E2486",
+        `bypassCache() ran on ${path} after its cache was looked up; call it in the tenant source's gate, a request hook or a request step`,
+      )
+    expect(() => bypassCache(cacheFork(event("/fork"), []))).toThrow(late("/fork"))
+
+    let runs = 0
+    let caught: unknown
+    const fn = defineCachedFunction(
+      async (e: HamurEvent) => {
+        try {
+          bypassCache(e)
+        } catch (error) {
+          caught = error
+        }
+        return ++runs
+      },
+      { maxAge: 60, base: freshBase(), getKey: () => "k" },
+    )
+    const call = (e: HamurEvent) => context().run({ event: e }, () => fn(e))
+    const filling = event("/fill")
+    expect(await call(filling)).toBe(1)
+    expect(caught).toBeInstanceOf(DiagnosticError)
+    expect(String((caught as Error).message)).toBe(late("/fill"))
+    expect(skipsCaches(filling)).toBe(false)
+    expect(await call(event("/fill"))).toBe(2)
+
+    const prerendered = createEvent(markPrerender(new Request("http://localhost/x")))
+    let error: unknown
+    try {
+      bypassCache(prerendered)
+    } catch (thrown) {
+      error = thrown
+    }
+    expect(isHamurError(error) && [error.status, error.message]).toEqual([
+      500,
+      "/x called bypassCache() and cannot be prerendered",
+    ])
+    expect(skipsCaches(prerendered)).toBe(false)
   })
 })
 

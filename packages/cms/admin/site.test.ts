@@ -42,8 +42,8 @@ test("menus and redirects are pages of the admin, linked for an admin and an edi
     const { doc } = await mount("/admin/none", () => [200, {}], role)
     return [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
   }
-  expect(await links("editor")).toEqual(["Dashboard", "Menus", "Redirects"])
-  expect(await links("author")).toEqual(["Dashboard"])
+  expect(await links("editor")).toEqual(["Dashboard", "Menus", "Redirects", "Settings"])
+  expect(await links("author")).toEqual(["Dashboard", "Settings"])
 })
 
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {

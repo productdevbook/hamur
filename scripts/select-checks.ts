@@ -78,6 +78,7 @@ const RULES: Rule[] = [
     skip: OPTIONAL,
     tests: [
       "packages/auth/src/server/auth-link-server.test.ts",
+      "packages/cms/src/server/preview.test.ts",
       "packages/content/src/build/search.test.ts",
       "packages/hamur/src/build/source-scan.corpus.test.ts",
       "packages/hamur/src/cli/migrate",

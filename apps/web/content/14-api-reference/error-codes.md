@@ -1231,7 +1231,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2453](/errors/HAMUR_E2453) | fromWebHandler is not given a fetch function |  |
 | [HAMUR_E2454](/errors/HAMUR_E2454) | The base of fromWebHandler is not a path |  |
 | [HAMUR_E2455](/errors/HAMUR_E2455) | A call needs an event in a task |  |
-| [HAMUR_E2456](/errors/HAMUR_E2456) | noStore is called with no event |  |
+| [HAMUR_E2456](/errors/HAMUR_E2456) | noStore or bypassCache is called with no event |  |
 | [HAMUR_E2457](/errors/HAMUR_E2457) | useRuntimeConfig is read before the first request without an event |  |
 | [HAMUR_E2458](/errors/HAMUR_E2458) | A cache tag uses a prefix Hamur keeps |  |
 | [HAMUR_E2459](/errors/HAMUR_E2459) | An entity is given twice to the authorizer |  |
@@ -1261,6 +1261,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E2483](/errors/HAMUR_E2483) | A draft mode cookie lifetime is not usable |  |
 | [HAMUR_E2484](/errors/HAMUR_E2484) | Draft mode has no app key |  |
 | [HAMUR_E2485](/errors/HAMUR_E2485) | Draft mode is used outside a request |  |
+| [HAMUR_E2486](/errors/HAMUR_E2486) | bypassCache runs after the cache was looked up |  |
 
 ## Client and shared app code (3001 – 3999)
 
@@ -1607,8 +1608,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5392](/errors/HAMUR_E5392) | A collection with store db without @hamur/cms |  |
 | [HAMUR_E5393](/errors/HAMUR_E5393) | content.clientQuery local with a collection of store db |  |
 | [HAMUR_E5394](/errors/HAMUR_E5394) | content.search lists a collection of store db |  |
-| [HAMUR_E5395](/errors/HAMUR_E5395) | content.raw with a page collection of store db |  |
-| [HAMUR_E5396](/errors/HAMUR_E5396) | content.llms reads a collection of store db |  |
+| [HAMUR_E5395](/errors/HAMUR_E5395) | content.raw with a page collection of store db | retired |
+| [HAMUR_E5396](/errors/HAMUR_E5396) | content.llms reads a collection of store db | retired |
 | [HAMUR_E5397](/errors/HAMUR_E5397) | content.prerender with a page collection of store db |  |
 | [HAMUR_E5398](/errors/HAMUR_E5398) | A collection sets both store db and loader |  |
 

@@ -11,6 +11,11 @@ declare module "#hamur/cms/publish" {
   export const connection: string
 }
 
+declare module "#hamur/cms/outputs" {
+  /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
+  export const pages: string[]
+}
+
 declare module "#hamur/cms/admin" {
   /** What the build tells the admin's answers. */
   export const admin: import("./server/admin/types.ts").AdminConfig
@@ -20,6 +25,8 @@ declare module "#hamur/cms/admin" {
   export const login: string
   /** `cms.mixed.maxRows`: the rows one tenant may hold in a collection of files and rows. */
   export const maxRows: number
+  /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
+  export const localePath: import("./server/admin/types.ts").AdminDeps["localePath"]
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }

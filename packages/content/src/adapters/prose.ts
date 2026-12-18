@@ -8,10 +8,6 @@ import { HAMUR_E5375 } from "../diagnostics/HAMUR_E5375.ts"
 import { editMark, isEditTarget, markBlocks } from "./edit.ts"
 
 const pascal = (tag: string): string => `Prose${tag[0]!.toUpperCase()}${tag.slice(1)}`
-const INTERNAL = /^\/(?!\/)/
-
-/** An `href` that is an app path (`/…`, not `//…`), which `MarkdownRenderer` writes as `Link`. */
-export const isInternal = (href: unknown): href is string => typeof href === "string" && INTERNAL.test(href)
 
 export interface PrepareOptions<Component> {
   value: PageFields | MdRoot | undefined

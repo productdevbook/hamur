@@ -56,6 +56,8 @@ export interface AdminEntry {
   publishedAt: string | null
   unpublishAt: string | null
   trashed: boolean
+  /** The address of the entry's own page, which a preview link opens by default; `null` without a `path`. */
+  page: string | null
 }
 
 export interface Dashboard {
@@ -220,7 +222,7 @@ export async function readEntry(
   tenant: string,
   collection: string,
   id: string,
-): Promise<AdminEntry | undefined> {
+): Promise<Omit<AdminEntry, "page"> | undefined> {
   const row = await db.first<{
     id: string
     collection: string

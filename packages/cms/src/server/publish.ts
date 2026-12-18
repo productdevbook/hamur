@@ -82,6 +82,7 @@ export const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlF
 const jsonText = (value: unknown): string | null =>
   value === undefined || value === null ? null : JSON.stringify(value)
 
+/** A value bound for a JSON column. */
 export const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
   const text = jsonText(value)
   if (text === null || dialect === "sqlite") return bind(text)
