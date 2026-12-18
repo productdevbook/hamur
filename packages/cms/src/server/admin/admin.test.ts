@@ -2265,7 +2265,7 @@ when { principal.role == "editor" && resource.collection == "authors" };`,
           await policies()
           await db.run`delete from cms_menus`
         })
-        type Item = { hidden?: string; children?: Item[] }
+        type Item = { label?: string; url?: string; entry?: string; hidden?: string; children?: Item[] }
         const menu = async (user: string, name = "main") => {
           const response = await api("menus", { user })
           const text = await response.text()
