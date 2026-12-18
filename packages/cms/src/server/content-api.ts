@@ -12,8 +12,8 @@ export interface ContentApiOptions {
   deps: AdminDeps
   /** The answer of a `GET` that does not ask for drafts, whoever asks. */
   visitor(event: HamurEvent): Promise<Response>
-  /** `run` as the user of the request's access token; throws its 401. */
-  asToken(event: HamurEvent, run: () => Promise<Response>): Promise<Response>
+  /** `run` as the user of the request's access token; throws its 401. `undefined` in an app without tokens, where each one is the 401. */
+  asToken: ((event: HamurEvent, run: () => Promise<Response>) => Promise<Response>) | undefined
   /** `app.baseURL`. */
   baseURL: string
   /** The `order` of a collection of `content.config.ts`. */
@@ -105,7 +105,9 @@ export function createContentApi({ deps, visitor, asToken, baseURL, orderOf, max
         if (refusal) return refusal
       }
       const run = () => (reads ? drafts(event, segments[0], segments[1]) : change(event, segments))
-      return await (token ? asToken(event, run) : run())
+      if (!token) return await run()
+      if (!asToken) throw createError({ status: 401, message: "Unauthorized" })
+      return await asToken(event, run)
     } catch (error) {
       return answerRefusal(error)
     }

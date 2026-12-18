@@ -95,7 +95,7 @@ const store: EntriesApiOptions["store"] = {
     secret: { type: "data", expose: false, store: "db" },
     docs: { type: "page", expose: true, mixed: true },
   },
-  entries: files.files,
+  entries: async (name) => (name === "docs" ? FILES : []),
 }
 const app = Object.keys(store.collections)
 const form = { type: "object", properties: { title: { type: "string" } } }
@@ -127,11 +127,11 @@ const policies = (own?: Record<string, string>) =>
   useCmsPolicies({ database: () => db, user: requestUser, tenant: deps.tenant, files }, own)
 
 /** The app at `https://a.test` and `https://b.test` with the routes of `/api/_cms/`. */
-function serve(maxValues?: number, routeRules: Record<string, unknown> = {}) {
+function serve(maxValues?: number, routeRules: Record<string, unknown> = {}, takesTokens = true) {
   contentApi = createContentApi({
     deps,
     visitor: createEntriesApi({ store, collections: createCollectionReader(() => db, app), baseURL: "/" }),
-    asToken,
+    asToken: takesTokens ? asToken : undefined,
     baseURL: "/",
     orderOf: (name) => store.collections[name]?.order,
     maxValues: () => maxValues,
@@ -694,6 +694,14 @@ when { resource.id == "closed" || resource.id == "three" || principal.role == "c
       }
       expect(await asked(headers)).toEqual(refused)
       expect((await asked({ ...cookie, authorization: "Basic abc" }))[0]).toBe(200)
+    })
+
+    test("in an app without access tokens a Bearer header is the 401, beside a session too", async () => {
+      const headers = { ...(await session("ada")), authorization: (await token("ada")).authorization! }
+      fetchApp = serve(maxValues, {}, false)
+      expect(await read(call("/api/_cms/posts?drafts=1", { headers }))).toEqual(UNAUTHORIZED)
+      const created = call("/api/_cms/posts", { method: "POST", json: { data: { title: "X" } }, headers })
+      expect(await read(created)).toEqual(UNAUTHORIZED)
     })
 
     test("a write of a session from another origin is refused, and a token's needs no origin", async () => {

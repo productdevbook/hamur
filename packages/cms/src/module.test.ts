@@ -444,6 +444,8 @@ test(
     const source = await hamur.vfs.source("#hamur/cms/admin", "server")
     expect(source).toContain('import { redirect } from "#hamur/auth/guards";')
     expect(source).toContain("export const login = redirect.login;")
+    expect(source).toContain('import { accessTokens } from "#hamur/auth/access-tokens";')
+    expect(source).toContain("export const takesTokens = accessTokens !== undefined;")
     expect(source).toMatch(/^import contentConfig from ".*content\.config\.ts";$/m)
     expect(source).toContain(
       'export const schemas = Object.fromEntries(["posts","authors"].map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));',

@@ -74,8 +74,8 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 }
 
 /**
- * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login` and the Standard Schema of each collection
- * that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
+ * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login`, whether the app has `auth.accessTokens`, and the Standard Schema
+ * of each collection that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
  * the `@hamur/mail/server`, of an app that has the module; `loadUsers` of `users`, the file of `cms.users`.
  */
 export function adminModule(
@@ -87,6 +87,7 @@ export function adminModule(
   const names = JSON.stringify(config.collections.map(({ name }) => name))
   return [
     ...(config.collections.length ? [`import contentConfig from ${JSON.stringify(contentConfig)};`] : []),
+    `import { accessTokens } from "#hamur/auth/access-tokens";`,
     `import { redirect } from "#hamur/auth/guards";`,
     ...(i18n === undefined
       ? []
@@ -99,6 +100,7 @@ export function adminModule(
     `export const connection = ${JSON.stringify(connection)};`,
     `export const maxRows = ${mixed.maxRows};`,
     "export const login = redirect.login;",
+    "export const takesTokens = accessTokens !== undefined;",
     i18n === undefined
       ? "export const localePath = undefined;"
       : "export const localePath = (event, path, code) => locales.some((locale) => locale.code === code) ? pathIn(event, path, code) : undefined;",

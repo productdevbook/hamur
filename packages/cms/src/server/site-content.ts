@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { takesTokens } from "#hamur/cms/admin"
 import { store } from "#hamur/cms/files"
 import { baseURL } from "#hamur/cms/tenancy"
 import type { HamurEvent } from "hamur/server"
@@ -17,7 +18,7 @@ const deps: AdminDeps = { ...adminDeps, user: requestUser }
 export const contentApi = createContentApi({
   deps,
   visitor: entriesApi,
-  asToken,
+  asToken: takesTokens ? asToken : undefined,
   baseURL,
   orderOf: (collection) =>
     Object.hasOwn(store.collections, collection) ? store.collections[collection]!.order : undefined,
