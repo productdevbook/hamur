@@ -69,10 +69,16 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 }
 
 /**
- * `#hamur/cms/admin`: `config`, the connection, `auth.redirect.login` and the Standard Schema of each collection that has one,
- * read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server` of an app that has the module.
+ * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login` and the Standard Schema of each collection
+ * that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server` of an app that has the
+ * module.
  */
-export function adminModule(config: AdminConfig, connection: string, contentConfig: string, i18n?: string): string {
+export function adminModule(
+  config: AdminConfig,
+  { connection, mixed }: Pick<ResolvedCmsOptions, "connection" | "mixed">,
+  contentConfig: string,
+  i18n?: string,
+): string {
   const names = JSON.stringify(config.collections.map(({ name }) => name))
   return [
     ...(config.collections.length ? [`import contentConfig from ${JSON.stringify(contentConfig)};`] : []),
@@ -86,6 +92,7 @@ export function adminModule(config: AdminConfig, connection: string, contentConf
     "",
     `export const admin = ${JSON.stringify(config)};`,
     `export const connection = ${JSON.stringify(connection)};`,
+    `export const maxRows = ${mixed.maxRows};`,
     "export const login = redirect.login;",
     i18n === undefined
       ? "export const localePath = undefined;"
@@ -103,7 +110,7 @@ export function adminModule(config: AdminConfig, connection: string, contentConf
  * door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
-  { admin, connection }: ResolvedCmsOptions,
+  { admin, connection, mixed }: ResolvedCmsOptions,
   hamur: HamurContext,
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
@@ -135,7 +142,7 @@ export function setupAdmin(
       }
       return adminModule(
         config,
-        connection,
+        { connection, mixed },
         module.importPath(join(rootDir, "content.config.ts")),
         i18n && module.importPath(i18n),
       )

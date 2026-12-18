@@ -1,9 +1,8 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
-import { pages } from "#hamur/cms/outputs"
+import { llms, llmsFull, pages } from "#hamur/cms/outputs"
 import { adminPath, baseURL } from "#hamur/cms/tenancy"
-import * as llms from "#hamur/content/llms"
-import llmsFull from "#hamur/content/llms-full"
+import type { ContentEntry } from "@hamur/content"
 import { useDatabase } from "@hamur/db/server"
 import { queryCollection } from "@hamur/content/server"
 import { createOutputs } from "./outputs.ts"
@@ -16,5 +15,5 @@ export const outputs = createOutputs({
   llms,
   llmsFull,
   database: () => useDatabase(connection),
-  query: (event, name) => queryCollection(event, name),
+  query: (event, name) => queryCollection<ContentEntry>(event, name as never),
 })

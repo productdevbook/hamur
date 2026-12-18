@@ -1,9 +1,11 @@
 /// <reference path="../../env.d.ts" />
-import { admin, connection, localePath, login, schemas } from "#hamur/cms/admin"
+import { admin, connection, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { getUserSession } from "@hamur/auth/server"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
+import { appFiles } from "../app-files.ts"
 import { searchIndexes } from "../site-search.ts"
+import { outputs } from "../site-outputs.ts"
 import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -24,6 +26,8 @@ const deps: AdminDeps = {
   tenant: (event) => useSiteConfig(event).tenant,
   login,
   searchIndex: searchIndexes.problems,
+  mixed: { ...appFiles, maxRows },
+  outputAt: outputs.at,
   ...(localePath ? { localePath } : {}),
 }
 

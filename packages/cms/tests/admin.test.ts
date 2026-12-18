@@ -37,6 +37,14 @@ export const login = defineHandler({ route: "/test/login", method: "POST", raw: 
 } });
 `
 
+const SITE_ROUTE = `import { useMenu, useTenant } from "@hamur/cms/server";
+import { defineHandler } from "hamur/server";
+export const site = defineHandler({ route: "/test/site", method: "GET", handler: async (_, { event }) => ({
+  menu: await useMenu(event, "main"),
+  plan: (await useTenant(event))?.plan ?? null,
+}) });
+`
+
 const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
 
 let app: FakeApp
@@ -90,7 +98,8 @@ beforeAll(async () => {
 export default () => "home " + useSearchCollection("posts").status;`,
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
-    "server/index.ts": 'export { login } from "./login.ts";\n',
+    "server/index.ts": 'export { login } from "./login.ts";\nexport { site } from "./site.ts";\n',
+    "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
   })
   database = join(app.root, ".data/site.sqlite")
@@ -108,7 +117,7 @@ export default defineConfig(() => ({
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-  for (const name of ["adapter-html", "auth", "content"])
+  for (const name of ["adapter-html", "auth", "content", "cms"])
     await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
   await mkdir(join(app.root, ".data"), { recursive: true })
   const migrating = await createContext({ rootDir: app.root })
@@ -251,6 +260,30 @@ describe("the admin as served", () => {
         }),
       ),
     ).toEqual([403, { message: "posts/hi is published; only an admin of this site can save it" }])
+  })
+
+  test("useMenu and useTenant in the app's server code: a menu's entry follows its slug change, whose old path redirects", async () => {
+    const site = async () => answer(await call("a.test", "/test/site"))
+    expect(await site()).toEqual([200, { menu: [], plan: null }])
+    const write = async (method: string, path: string, json: unknown) =>
+      (await call("a.test", `/admin/api/${path}`, { method, user: "ada", json })).status
+    expect(await write("POST", "c/posts", { id: "nav", path: "/nav", data: { title: "Nav" } })).toBe(201)
+    expect(await write("POST", "c/posts/nav/publish", { version: 1 })).toBe(200)
+    const items = [
+      { label: "Nav", entry: "posts/nav" },
+      { label: "Out", url: "https://x.test" },
+    ]
+    expect(await write("POST", "menus", { name: "main", items })).toBe(201)
+    expect(await site()).toEqual([200, { menu: [{ ...items[0], url: "/nav" }, items[1]], plan: null }])
+    expect(await write("PATCH", "c/posts/nav", { version: 2, path: "/menu" })).toBe(200)
+    expect(await site()).toEqual([200, { menu: [{ ...items[0], url: "/menu" }, items[1]], plan: null }])
+    const moved = await call("a.test", "/nav")
+    expect([moved.status, moved.headers.get("location"), moved.headers.get("cache-control")]).toEqual([
+      301,
+      "/menu",
+      "no-store",
+    ])
+    expect(await write("DELETE", "c/posts/nav", { version: 3 })).toBe(200)
   })
 
   test("a write from another origin, the site's own host on another scheme among them, is 403; one that is not JSON is 415", async () => {

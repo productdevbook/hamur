@@ -1,7 +1,8 @@
 import type { Database } from "@hamur/db"
-import type { TenantSource } from "hamur/server"
-import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
+import { cacheTag, useSiteConfig, type HamurEvent, type TenantSource } from "hamur/server"
+import { BASE_TENANT, isCacheFork, listedTenantId } from "hamur/server/internal"
 import type { CmsTenant } from "../types.ts"
+import { settingsTag } from "./cache-tags.ts"
 
 type Answer = NonNullable<Awaited<ReturnType<TenantSource["lookup"]>>>
 type Status = CmsTenant["status"]
@@ -77,5 +78,20 @@ export function createCmsTenantSource({ database }: { database: () => Database }
         where t.id = ${id} and t.status in ('active', 'suspended')`
       return row?.primary_host ? answerOf(row, row.primary_host) : undefined
     },
+  }
+}
+
+/** `useTenant` over a connection: the `cms_tenants` row of the request's site. */
+export function createTenantReader({ database }: { database: () => Database }) {
+  return async (event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined> => {
+    const { tenant } = useSiteConfig(event)
+    if (isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
+    const row = await database().first<{
+      id: string
+      plan: string
+      status: Status
+      settings: unknown
+    }>`select id, plan, status, settings from cms_tenants where id = ${tenant}`
+    return row ? { id: row.id, plan: row.plan, status: row.status, settings: settingsOf(row.settings) } : undefined
   }
 }

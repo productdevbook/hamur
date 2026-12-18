@@ -387,7 +387,7 @@ describe("the CMS's request step", () => {
   test("a cms_redirects row of the path answers its status to to_path with the query, never cached; other methods pass", async () => {
     await tenant("c", [{ host: "c.com", primary: true }])
     await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
-      values ('c', '/old', '/new', 301, 'slug', ${NOW}), ('base', '/moved', '/', 308, 'manual', ${NOW})`
+      values ('c', '/old', '/new', 301, 'manual', ${NOW}), ('base', '/moved', '/', 308, 'manual', ${NOW})`
     const { get } = serve()
     const moved = await get("http://c.com/old?x=1")
     expect(moved.status).toBe(301)
@@ -397,6 +397,19 @@ describe("the CMS's request step", () => {
     expect((await get("http://example.com/old")).status).toBe(404)
     expect((await get("http://example.com/moved")).headers.get("location")).toBe("/")
     expect((await get("http://c.com/old", { method: "POST" })).status).not.toBe(301)
+  })
+
+  test("a redirect answers before a cached page of its path and is itself never cached", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    const page = await (await get("http://c.com/")).text()
+    await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+      values ('c', '/', '/new', 301, 'manual', ${NOW})`
+    expect((await get("http://c.com/")).headers.get("location")).toBe("/new")
+    await db.run`update cms_redirects set to_path = '/newer' where tenant_id = 'c'`
+    expect((await get("http://c.com/")).headers.get("location")).toBe("/newer")
+    await db.run`delete from cms_redirects`
+    expect(await (await get("http://c.com/")).text()).toBe(page)
   })
 
   test("the request's query goes before the target's fragment, and a target with its own query keeps it", async () => {

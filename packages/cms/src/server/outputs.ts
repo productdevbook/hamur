@@ -15,6 +15,7 @@ import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender
 import { collectionTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { feedPath, readFeeds, type Feed } from "./feeds.ts"
+import { liveTerms } from "./live.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
 import { settingsOf } from "./tenants.ts"
@@ -59,6 +60,12 @@ export interface PagePath {
   collection: string
   path: string
   lastmod?: string
+}
+
+/** An output a path answers: what a person calls it, and its answer. */
+interface Output {
+  name: string
+  respond(): Promise<Response>
 }
 
 interface FeedAnswer {
@@ -133,11 +140,7 @@ function feedRows(tenant: string, collections: readonly string[], now: Date, lim
     const terms = [
       `${column("tenant_id")} = ${bound(tenant)}`,
       `${column("collection")} IN (${collections.map(bound).join(", ")})`,
-      `${column("status")} IN ('published', 'scheduled')`,
-      `${column("published_at")} <= ${bound(now)}`,
-      `(${column("unpublish_at")} IS NULL OR ${column("unpublish_at")} > ${bound(now)})`,
-      `${column("hidden")} = 0`,
-      `${column("trashed_at")} IS NULL`,
+      ...liveTerms(column, bound, now),
       `${column("path")} IS NOT NULL`,
     ]
     const order = `${column("published_at")} DESC, ${column("collection")}, ${column("id")}`
@@ -381,35 +384,54 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
   const reply = (event: HamurEvent, body: string, headers: Record<string, string>) =>
     new Response(event.request.method === "HEAD" ? null : body, { headers })
 
+  /** The output of `file`, a path below `app.baseURL` as a request's `URL` holds it. */
+  async function outputOf(event: HamurEvent, file: string): Promise<Output | undefined> {
+    const { tenant, origin, fork } = siteOf(event)
+    if (llms.sections.length && (file === "/llms.txt" || file === "/llms-full.txt"))
+      return {
+        name: `the site's ${file.slice(1)}`,
+        respond: async () => {
+          const { index, full } = await llmsFiles(tenant, origin, fork)
+          return reply(event, file === "/llms.txt" ? index : full, TEXT)
+        },
+      }
+    if (llms.raw && pages.length && file.endsWith(".md")) {
+      const page = (await pageList(tenant, origin, fork)).find(({ path }) => rawPath(path) === file)
+      const markdown = page ? await markdownOf(tenant, origin, page.path, page.collection, fork) : null
+      if (page && markdown !== null)
+        return {
+          name: `the Markdown of ${page.path}`,
+          respond: async () => reply(event, markdown, { "content-type": "text/markdown; charset=utf-8" }),
+        }
+    }
+    const asked = feedPath(file)
+    const settings = (await feedList(tenant, origin, fork)).find(({ path }) => path === asked)
+    if (!settings) return undefined
+    return {
+      name: "a feed",
+      respond: async () => {
+        const { input } = await feedOf(tenant, origin, settings, fork)
+        const response = await feed(() => input)(undefined, { event } as Parameters<ReturnType<typeof feed>>[1])
+        return event.request.method === "HEAD" ? new Response(null, { headers: response.headers }) : response
+      },
+    }
+  }
+
   async function answer(event: HamurEvent): Promise<Response | undefined> {
     const { method } = event.request
     if ((method !== "GET" && method !== "HEAD") || isPrerender(event.request)) return undefined
     const file = below(event.url.pathname, baseURL)
-    if (file === undefined) return undefined
-    if (llms.sections.length && (file === "/llms.txt" || file === "/llms-full.txt")) {
-      const { tenant, origin, fork } = siteOf(event)
-      const { index, full } = await llmsFiles(tenant, origin, fork)
-      return reply(event, file === "/llms.txt" ? index : full, TEXT)
-    }
-    if (llms.raw && pages.length && file.endsWith(".md")) {
-      const { tenant, origin, fork } = siteOf(event)
-      const page = (await pageList(tenant, origin, fork)).find(({ path }) => rawPath(path) === file)
-      if (page) {
-        const markdown = await markdownOf(tenant, origin, page.path, page.collection, fork)
-        if (markdown !== null) return reply(event, markdown, { "content-type": "text/markdown; charset=utf-8" })
-      }
-    }
-    const { tenant, origin, fork } = siteOf(event)
-    const asked = feedPath(file)
-    const settings = (await feedList(tenant, origin, fork)).find(({ path }) => path === asked)
-    if (!settings) return undefined
-    const { input } = await feedOf(tenant, origin, settings, fork)
-    const response = await feed(() => input)(undefined, { event } as Parameters<ReturnType<typeof feed>>[1])
-    return method === "HEAD" ? new Response(null, { headers: response.headers }) : response
+    return file === undefined ? undefined : (await outputOf(event, file))?.respond()
   }
 
   return {
     answer,
+    /** The name of the output of the site that answers `path`, a path below `app.baseURL` as it is stored or asked for. */
+    async at(event: HamurEvent, path: string): Promise<string | undefined> {
+      const url = new URL("http://site")
+      url.pathname = path
+      return (await outputOf(event, url.pathname))?.name
+    },
     /** The sitemap source's part `[offset, offset + limit)` of the site's published db pages, of `total`. */
     async sitemap(event: HamurEvent, { offset, limit }: { offset: number; limit: number }) {
       const { tenant, origin, fork } = siteOf(event)

@@ -169,6 +169,8 @@ test(
         "cms:0003_media.sql",
         "cms:0004_site.sql",
         "cms:0005_redirect_target.sql",
+        "cms:0006_redirect_rules.sql",
+        "cms:0007_menu_writes.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -182,6 +184,8 @@ test(
         "cms:0003",
         "cms:0004",
         "cms:0005",
+        "cms:0006",
+        "cms:0007",
       ])
     } finally {
       await db.close()
@@ -449,6 +453,9 @@ test(
       { name: "authors", type: "data", schema: {} },
     ])
     expect(source).toContain('export const connection = "default";')
+    expect(source).toContain("export const maxRows = 5000;")
+    expect(await hamur.vfs.source("#hamur/cms/files", "server")).toContain("export { store };")
+    expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const trailingSlash = "ignore";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages } from "./admin.ts";')
     expect(door).toContain('import { adminFrames } from "./admin.ts";')
@@ -569,7 +576,7 @@ test(
       "content.config.ts": `export default { collections: { ${config.join(", ")} } }`,
     })
     const hamur = await createContext({ rootDir: app.root })
-    expect(await hamur.vfs.source("#hamur/cms/outputs", "server")).toBe('export const pages = ["posts","docs"];\n')
+    expect(await hamur.vfs.source("#hamur/cms/outputs", "server")).toContain('export const pages = ["posts","docs"];\n')
     expect(sitemapSourcesOf(hamur)).toEqual([join(import.meta.dir, "server/sitemap.ts")])
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(sitemapSourcesOf(plain)).toEqual([])

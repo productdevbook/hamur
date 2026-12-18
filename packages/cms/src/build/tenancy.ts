@@ -3,12 +3,13 @@ import type { ResolvedCmsOptions } from "../types.ts"
 
 /** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads, the content store among it. */
 export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: HamurContext): void {
-  const { baseURL } = hamur.options.app
+  const { baseURL, trailingSlash } = hamur.options.app
   addTemplate({
     filename: "cms/tenancy",
     getContents: () =>
       [
         `export const baseURL = ${JSON.stringify(baseURL)};`,
+        `export const trailingSlash = ${JSON.stringify(trailingSlash)};`,
         `export const adminPath = ${JSON.stringify(admin.path)};`,
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
         "",

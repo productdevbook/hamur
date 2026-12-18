@@ -1,7 +1,11 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, unownedRequestHost } from "hamur/server/internal"
+import { live } from "./live.ts"
+import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
+import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
 import { previewOf, readPreviewLink } from "./preview.ts"
+import { statement } from "./publish.ts"
 import { isSuspended } from "./tenants.ts"
 
 export const SUSPENDED = "This site is suspended."
@@ -24,6 +28,12 @@ export interface RequestStepOptions {
   baseURL: string
   /** The admin's path below `app.baseURL`, which no row redirects. */
   adminPath: string
+  /** `app.trailingSlash`, the form a redirect's target is answered in. */
+  trailingSlash?: string
+  /** The file entries of the collections of files and rows, whose paths no row holds. */
+  files?: MixedFiles
+  /** The output of the request's site that answers `path`, which no row hides. */
+  outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
 }
 
 const plain = (status: number, text: string, headers: Record<string, string> = {}) =>
@@ -40,6 +50,9 @@ export function below(pathname: string, baseURL: string): string | undefined {
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
 }
 
+/** A target as a header holds it: what is not printable ASCII percent-encoded. */
+const asLocation = (target: string) => target.toWellFormed().replace(/[^\x21-\x7e]+/g, (run) => encodeURIComponent(run))
+
 export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
@@ -55,6 +68,15 @@ export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
     await readPreviewLink(event)
     return undefined
   }
+}
+
+/** The target of a `cms_redirects` row as it is stored and walked, or why it cannot be one. */
+export function redirectTargetOf(to: unknown, status: unknown): { to: string } | { problem: string } {
+  const typed = redirectRowProblem(to, status)
+  if (typed) return { problem: typed }
+  const resolved = resolvedTarget(to as string)
+  const problem = redirectRowProblem(resolved, status)
+  return problem ? { problem } : { to: resolved }
 }
 
 /** The `request` hook of an app without `cms.tenancy`, which has no tenant source and so no gate: it reads the preview link as early. */
@@ -88,28 +110,95 @@ function warnSkipped(event: HamurEvent, tenant: string, from: string, problem: s
     .warn(`cms: the cms_redirects row of ${tenant} from ${JSON.stringify(from)} is skipped: ${problem}`)
 }
 
-/** The CMS's request step: a `cms_redirects` row of a `GET` or `HEAD` path answers its status to `to_path`, never stored by a cache; a preview link gets its page. */
-export function createRequestStep({ database, baseURL, adminPath }: RequestStepOptions) {
+/** The rows one walk follows; the next request goes on from the last target. */
+const WALK_MAX = 10
+
+interface RedirectRow {
+  from_path: string
+  source: "slug" | "manual"
+  status: number | string
+  to_path: string | null
+  collection: string | null
+  entry_id: string | null
+  entry_path: string | null
+}
+
+/** The rows of `paths` that may answer at `now`: no live entry holds the path. A `slug` row has its entry's path while it is live. */
+const answeringRows = (tenant: string, paths: readonly [string, string], now: Date) =>
+  statement((bind) => {
+    const list = () => paths.map((path) => bind(path)).join(", ")
+    return `SELECT r.from_path, r.source, r.status, r.to_path, r.collection, r.entry_id, t.path AS entry_path FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path IN (${list()}) AND NOT EXISTS (SELECT 1 FROM cms_entries e WHERE e.tenant_id = r.tenant_id AND e.path IN (${list()}) AND ${live(bind, "e", now)}) ORDER BY CASE WHEN r.from_path = ${bind(paths[0])} THEN 0 ELSE 1 END`
+  })
+
+/** An entry's path as a URL path: a `?` or a `#` in it starts no query and no fragment. */
+const urlPath = (path: string) => path.toWellFormed().split("/").map(encodeURIComponent).join("/")
+
+const PERMANENT = new Set([301, 308])
+
+/** The status of a walk: the first row's, temporary once a later row is. */
+const statusOf = (first: number, later: number) =>
+  PERMANENT.has(later) ? first : first === 301 ? 302 : first === 308 ? 307 : first
+
+/**
+ * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry and no output holds the
+ * path, and a `slug` row while its entry is live, at that entry's path; what makes a row answer or not is read at the request, so no
+ * write has to follow a publish or a date. Paths are compared without a slash at their end and the target is sent in the form of
+ * `app.trailingSlash`. A chain is followed to its last target and answered in one hop, never stored by a cache.
+ */
+export function createRequestStep({
+  database,
+  baseURL,
+  adminPath,
+  trailingSlash,
+  files,
+  outputAt,
+}: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
+  /** The target of the row that answers `path`, as it is in the URL. */
+  const targetOf = async (event: HamurEvent, tenant: string, path: string, now: Date) => {
+    const db = database()
+    const paths = [path, decodedPath(path)] as const
+    const rows = await db.sql<RedirectRow>`${answeringRows(tenant, paths, now)}`
+    if (!rows.length || (files && (await fileEntryAt(db, tenant, files, paths, now)))) return undefined
+    if (await outputAt?.(event, path)) return undefined
+    for (const row of rows) {
+      const slug = row.source === "slug"
+      const held =
+        slug && files ? await fileEntryPath(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
+      const entryPath = held === undefined ? row.entry_path : held
+      if (slug && entryPath === null) continue
+      const target = redirectTargetOf(slug ? urlPath(entryPath!) : row.to_path, row.status)
+      if ("to" in target) return { to: target.to, status: Number(row.status), slug }
+      warnSkipped(event, tenant, row.from_path, target.problem)
+    }
+    return undefined
+  }
   return async (event: HamurEvent): Promise<Response | undefined> => {
     if (isPrerender(event.request) || previewOf(event)) return undefined
     const { method } = event.request
     if (method !== "GET" && method !== "HEAD") return undefined
-    const path = below(event.url.pathname, baseURL)
-    if (path === undefined || inAdmin(path, adminPath)) return undefined
+    const asked = below(event.url.pathname, baseURL)
+    if (asked === undefined || inAdmin(asked, adminPath)) return undefined
+    const path = withoutSlash(asked)
     const { tenant } = useSiteConfig(event)
-    const row = await database().first<{ to_path: unknown; status: unknown }>`select to_path, status
-      from cms_redirects where tenant_id = ${tenant} and from_path = ${path}`
-    if (!row) return undefined
-    const problem = redirectRowProblem(row.to_path, row.status)
-    if (problem) {
-      warnSkipped(event, tenant, path, problem)
-      return undefined
+    const now = new Date()
+    const first = await targetOf(event, tenant, path, now)
+    if (!first) return undefined
+    let { status } = first
+    let last = partsOf(first.to)
+    let ended = first.slug
+    for (let rows = 1; !ended && rows < WALK_MAX && !inAdmin(last.path, adminPath); rows++) {
+      const next = await targetOf(event, tenant, last.path, now)
+      if (!next) break
+      const parts = partsOf(next.to)
+      last = { path: parts.path, query: parts.query || last.query, fragment: parts.fragment || last.fragment }
+      status = statusOf(status, next.status)
+      ended = next.slug
     }
-    const target = `${base}${row.to_path as string}`
-    const hash = target.indexOf("#")
-    const [to, fragment] = hash === -1 ? [target, ""] : [target.slice(0, hash), target.slice(hash)]
-    const location = to.includes("?") ? target : `${to}${event.url.search}${fragment}`
-    return new Response(null, { status: Number(row.status), headers: { location, "cache-control": "no-store" } })
+    if (decodedPath(last.path) === decodedPath(path)) return undefined
+    const location = asLocation(
+      `${base}${answeredForm(last.path, trailingSlash)}${last.query || event.url.search}${last.fragment}`,
+    )
+    return new Response(null, { status, headers: { location, "cache-control": "no-store" } })
   }
 }

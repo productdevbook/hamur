@@ -12,7 +12,7 @@ import {
 import { createSqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
-import { entryTags } from "./cache-tags.ts"
+import { entryTags, settingsTag } from "./cache-tags.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -25,6 +25,10 @@ import {
   type MixedState,
   type MixedWrite,
 } from "./mixed.ts"
+import { announceMenus } from "./menus.ts"
+import { withoutSlash } from "./paths.ts"
+import { slugRedirect, type LeftPath } from "./redirects.ts"
+import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 
 export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
 
@@ -109,7 +113,7 @@ const ROW_COLUMNS = [
 ]
 
 /** A value in a select list, which postgres types only when it is cast. */
-const bindAs = (bind: Bind, dialect: Dialect, value: Value, type: "text" | "timestamptz"): string =>
+export const bindAs = (bind: Bind, dialect: Dialect, value: Value, type: "text" | "timestamptz"): string =>
   dialect === "postgres" ? `CAST(${bind(value)} AS ${type})` : bind(value)
 
 /** The whole row of `cms_entries` as one JSON value, the `entry` of its revision. */
@@ -155,7 +159,21 @@ interface Change {
   action: string
   set(bind: Bind, dialect: Dialect): string
   where?: string
+  /** The paths a save that moves the entry takes it from. */
+  left?: LeftPath[]
   refused(row: Row, name: string): string
+}
+
+/**
+ * The paths a save that gives an entry the path `to` takes it from: `row`, its row's, and `file`, the one of its file entry, which is
+ * read there while the row is not live. None for a save that keeps the path.
+ */
+function leftBy(to: string | null | undefined, row: string | null | undefined, file?: string | null): LeftPath[] {
+  if (to === undefined || to === (row ?? file)) return []
+  return [
+    ...(typeof row === "string" ? [{ path: row, heldBy: "row" as const }] : []),
+    ...(typeof file === "string" && file !== to ? [{ path: file, heldBy: "file" as const }] : []),
+  ]
 }
 
 async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
@@ -216,8 +234,8 @@ function statusRule(verb: string, statuses: readonly EntryStatus[]): Pick<Change
 
 /**
  * One write of an entry as one `db.batch`: the guarded `UPDATE` (its version and `write_id`), then the revision and the audit row
- * selected by `write_id`, so a write another one beat writes neither. Resolves the new version; refuses with the 409 or 404 of
- * `refusal`.
+ * selected by `write_id`, so a write another one beat writes neither, then the redirects from the paths the entry leaves, under
+ * the same condition. Resolves the new version; refuses with the 409 or 404 of `refusal`.
  */
 async function commit(
   db: Database,
@@ -235,7 +253,13 @@ async function commit(
       `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}`,
   )
   const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
-  const [, written] = await db.batch([db.run`${update}`, db.run`${revision!}`, db.run`${audit!}`])
+  const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
+  const [, written] = await db.batch([
+    db.run`${update}`,
+    db.run`${revision!}`,
+    db.run`${audit!}`,
+    ...redirects.map((fragment) => db.run`${fragment}`),
+  ])
   if (written.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
   return version + 1
 }
@@ -270,6 +294,10 @@ async function write(writer: Writer, collection: string, id: string, version: nu
   return next
 }
 
+/** The `path` of a write as a row holds it: no slash at its end, which `app.trailingSlash` alone adds. */
+const storedPath = <P extends string | null | undefined>(path: P) =>
+  typeof path === "string" ? withoutSlash(path) : path
+
 export interface NewEntry {
   id?: string
   path?: string | null
@@ -294,7 +322,13 @@ interface NewRow {
  * or for the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`. Resolves
  * the version, or `undefined` when the insert changed nothing.
  */
-async function insertRow(writer: Writer, collection: string, row: NewRow, action: string): Promise<number | undefined> {
+async function insertRow(
+  writer: Writer,
+  collection: string,
+  row: NewRow,
+  action: string,
+  left: LeftPath[] = [],
+): Promise<number | undefined> {
   const { db, tenant } = writer
   const user = writer.user ?? null
   const now = writer.now ?? new Date()
@@ -325,7 +359,13 @@ async function insertRow(writer: Writer, collection: string, row: NewRow, action
   })
   const auditId = crypto.randomUUID()
   const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
-  const [, written] = await db.batch([db.run`${insert}`, db.run`${revision!}`, db.run`${audit!}`])
+  const redirects = left.flatMap((from) => slugRedirect({ tenant, collection, id: row.id, writeId, now }, from))
+  const [, written] = await db.batch([
+    db.run`${insert}`,
+    db.run`${revision!}`,
+    db.run`${audit!}`,
+    ...redirects.map((fragment) => db.run`${fragment}`),
+  ])
   if (written.changes === 0) return undefined
   const created = await db.first<{
     version: number | string
@@ -364,7 +404,7 @@ async function firstRowLost(
 
 /**
  * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
- * row past `cms.mixed.maxRows` is refused with 403.
+ * row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`.
  */
 export async function createEntry(
   writer: Writer,
@@ -372,9 +412,15 @@ export async function createEntry(
   entry: NewEntry,
 ): Promise<{ id: string; version: number }> {
   const { db, tenant } = writer
-  const id = entry.id ?? crypto.randomUUID()
+  const singleton = await isSingleton(db, tenant, collection)
+  const id = entry.id ?? (singleton ? SINGLETON_ID : crypto.randomUUID())
+  if (singleton && id !== SINGLETON_ID)
+    throw createError({
+      status: 409,
+      message: `${collection} is a singleton; its one entry is ${label(collection, SINGLETON_ID)}`,
+    })
   const locale = entry.locale ?? ""
-  const path = entry.path ?? null
+  const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
   assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
@@ -419,6 +465,12 @@ const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value
 /** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
 export const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
 
+/** A date column as read back: a `Date` on postgres and mysql, ISO text on SQLite. */
+export function iso(value: unknown): string | null {
+  if (value === null || value === undefined) return null
+  return (value instanceof Date ? value : new Date(String(value))).toISOString()
+}
+
 function mixedRowOf(dialect: Dialect, id: string, stored: StoredRow): MixedRow {
   return {
     id,
@@ -455,6 +507,7 @@ async function editFileEntry(
     ...(typeof edit.path === "string" ? { path: edit.path } : {}),
   } as ContentEntry
   const row: MixedWrite = await editedRow(file, edited)
+  const { path: filePath } = file as { path?: string }
   const locale = stored?.locale ?? row.locale ?? ""
   const path = row.path ?? null
   assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
@@ -462,7 +515,13 @@ async function editFileEntry(
   if (!stored) {
     if (edit.version !== 0) throw changed(edit.version, 0)
     await checkMixedRows(db, tenant, collection, id, maxRows)
-    const version = await insertRow(writer, collection, { id, locale, path, data: row.data, body: row.body }, "update")
+    const version = await insertRow(
+      writer,
+      collection,
+      { id, locale, path, data: row.data, body: row.body },
+      "update",
+      leftBy(path ?? filePath, null, filePath),
+    )
     if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
     await announced(writer, { tenant, collection, id, version })
     return { version, state: await state() }
@@ -471,6 +530,7 @@ async function editFileEntry(
     action: "update",
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
+    left: leftBy(path ?? filePath, stored.path ?? filePath, filePath),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -490,9 +550,10 @@ export async function updateEntry(
   writer: Writer,
   collection: string,
   id: string,
-  edit: EntryEdit,
+  save: EntryEdit,
 ): Promise<{ version: number; state?: MixedState }> {
   const { db, tenant } = writer
+  const edit = save.path === undefined ? save : { ...save, path: storedPath(save.path) }
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
   const stored = await db.first<{
@@ -519,6 +580,7 @@ export async function updateEntry(
         ...(edit.body === undefined ? [] : [`body = ${bindJson(bind, dialect, edit.body)}`]),
         ...(edit.path === undefined ? [] : [`path = ${bind(edit.path)}`]),
       ].join(", ") || "status = status",
+    left: leftBy(edit.path, stored?.path),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -833,7 +895,8 @@ export async function announceEntry(
   const announced = row && versionOf(row.announced_version)
   const covered = !expired && announced !== undefined && announced >= version
   if (covered && !deletes.length) return
-  await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+  const settings = (await isSingleton(db, tenant, collection)) ? [settingsTag(tenant)] : []
+  await revalidateTag([...entryTags(tenant, collection, id), ...settings], { mode: "expire" })
   await search?.(tenant, collection)
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
@@ -895,9 +958,10 @@ const pastUnpublish = (now: Date, since: SweepCursor | undefined) =>
 /**
  * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published` through the write
  * batch, so an edit at the same time wins or loses as a whole; an announce of each entry whose `unpublish_at` passed after `since`,
- * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`, and for
- * every delete in `cms_deletes`. Each query and each step waits for `holds`. Resolves the `since` of the next sweep: `{ at: now }`
- * once every expired entry is announced, else the last one announced before the first that failed or the cutoff.
+ * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`, for
+ * every delete in `cms_deletes` and for every menu write in `cms_menu_writes`. Each query and each step waits for `holds`. Resolves
+ * the `since` of the next sweep: `{ at: now }` once every expired entry is announced, else the last one announced before the first
+ * that failed or the cutoff.
  */
 export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCursor | undefined> {
   const now = sweep.now ?? new Date()
@@ -963,6 +1027,19 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
       } catch (error) {
         log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
       }
+    }
+  }
+  if (!holds()) return next
+  const menus = await db.sql<{
+    tenant_id: string
+    write_id: string
+  }>`SELECT tenant_id, write_id FROM cms_menu_writes`
+  for (const row of menus) {
+    if (!holds()) return next
+    try {
+      await announceMenus(db, { tenant: row.tenant_id, menus: row.write_id })
+    } catch (error) {
+      log.error(error, `cms: the menus of ${row.tenant_id} could not be announced`)
     }
   }
   return next

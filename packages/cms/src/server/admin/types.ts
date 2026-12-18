@@ -1,6 +1,8 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
-import type { Writer } from "../publish.ts"
+import type { MenuAnnouncement } from "../menus.ts"
+import type { MixedFiles } from "../mixed-files.ts"
+import type { Announcement } from "../publish.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
 export interface AdminCollection {
@@ -36,9 +38,13 @@ export interface AdminDeps {
   /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */
   localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
-  announce?: Writer["announce"]
+  announce?(announcement: Announcement | MenuAnnouncement): Promise<void>
   /** The collections of a site whose search index the last run could not store; none when it is not set. */
   searchIndex?(tenant: string): Promise<Array<{ collection: string; message: string }>>
+  /** The collections of files and rows, whose file entries a save writes rows over, and `cms.mixed.maxRows`. */
+  mixed?: MixedFiles & { maxRows: number }
+  /** The output of the request's site at a path, such as `a feed`, which no redirect hides. */
+  outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"
