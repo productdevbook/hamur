@@ -1,11 +1,12 @@
 import { expect, mock } from "bun:test"
-import type { RenderContext } from "hamur/adapter"
+import { createAppContext, createHead, createState, type RenderContext } from "hamur/adapter"
 import { withBase } from "hamur/app"
 import type { MdRoot } from "hamur/markdown"
 import { buildSearchIndex } from "../../runtime/search.ts"
 import { setPageSource } from "../../runtime/page-source.ts"
 import searches from "../../runtime/search-loaders.ts"
 import type { PageEntry } from "../../types.ts"
+import { startPreviewMode } from "../../../../hamur/src/app/preview.ts"
 import { MARKDOWN_AST, expectMarkdownHtml } from "../../../../../tests/utils/markdown-renderer.ts"
 
 export { MARKDOWN_AST }
@@ -45,7 +46,19 @@ export const ENTRY = {
 
 export const WITHOUT_EXCERPT = { ...ENTRY, excerpt: undefined } as unknown as PageEntry
 
-export function renderContext(component: unknown, props?: Record<string, unknown>): RenderContext {
+/** An app context as a request makes it; `preview` is a draft request, which turns preview mode on. */
+export function appContext({ preview = false }: { preview?: boolean } = {}): RenderContext["app"] {
+  const head = createHead()
+  const app = createAppContext({ state: createState(), config: { public: {} } as never, head })
+  if (preview) startPreviewMode(app, true)
+  return app
+}
+
+export function renderContext(
+  component: unknown,
+  props?: Record<string, unknown>,
+  options?: { preview?: boolean },
+): RenderContext {
   return {
     url: new URL("http://localhost/"),
     route: {
@@ -62,7 +75,7 @@ export function renderContext(component: unknown, props?: Record<string, unknown
     tree: { components: [{ id: "page", component, ...(props ? { props } : {}) }] },
     payload: {},
     head: {} as unknown as RenderContext["head"],
-    app: {} as unknown as RenderContext["app"],
+    app: appContext(options),
     stream: false,
     baseURL: "/",
     href: (to: unknown) => withBase(String(to), "/"),
@@ -97,6 +110,33 @@ export function expectOverrides(rendered: string): void {
 /** `excerpt` with `unwrap: "p"` and `tag: "section"`. */
 export function expectExcerpt(rendered: string): void {
   expect(clean(rendered)).toContain("<section>Lead <strong>in</strong></section>")
+}
+
+/** What `ENTRY` renders under preview mode: the wrapper and each block that has an element carry `data-hamur-edit`; the `pre` has it on the `pre`, not on its `code`. */
+export function expectEditMarks(rendered: string): void {
+  const html = clean(rendered)
+  const marks = html.match(/data-hamur-edit="[^"]*"/g)
+  expect(marks).toEqual([
+    'data-hamur-edit="blog/blog/a#body"',
+    'data-hamur-edit="blog/blog/a#body.children[0]"',
+    'data-hamur-edit="blog/blog/a#body.children[1]"',
+    'data-hamur-edit="blog/blog/a#body.children[2]"',
+    'data-hamur-edit="blog/blog/a#body.children[3]"',
+    'data-hamur-edit="blog/blog/a#body.children[5]"',
+  ])
+  expect(html).toMatch(
+    /<div data-hamur-edit="blog\/blog\/a#body"><h1\b[^>]*data-hamur-edit="blog\/blog\/a#body\.children\[0\]"/,
+  )
+  expect(html).toMatch(
+    /<pre\b[^>]*data-hamur-edit="blog\/blog\/a#body\.children\[3\]"[^>]*><code\b[^>]*class="language-ts"/,
+  )
+  expect(html).toMatch(/<img\b[^>]*data-hamur-edit="blog\/blog\/a#body\.children\[5\]"/)
+}
+
+/** Without preview mode the markup has no `data-hamur-edit` and is what the same render writes with the markup removed from the preview one. */
+export function expectNoEditMarks(rendered: string, preview: string): void {
+  expect(rendered).not.toContain("data-hamur-edit")
+  expect(clean(preview).replace(/ data-hamur-edit="[^"]*"/g, "")).toBe(clean(rendered))
 }
 
 export function expectNothing(rendered: string): void {

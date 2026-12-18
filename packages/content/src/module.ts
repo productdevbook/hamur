@@ -15,7 +15,7 @@ export default defineModule<ContentOptions>({
   meta: {
     name: "content",
     hooks: ["content:file:beforeParse", "content:file:afterParse"],
-    compatibility: { frameworks: ["html", "preact", "qwik", "react", "solid", "svelte", "vue"] },
+    compatibility: { frameworks: ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"] },
   },
   async setup(options, hamur) {
     const config = await setupConfig(hamur.options.rootDir)

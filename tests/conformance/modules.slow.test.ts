@@ -20,10 +20,10 @@ import {
 const FIXTURES = join(import.meta.dir, "../fixtures")
 const MODULES = join(import.meta.dir, "modules")
 
-const ANGULAR_MODULES = new Set(["@hamur/image", "@hamur/icon", "@hamur/auth"])
-/** No module has a qwik entry, so conformance-qwik runs no module check. */
+const ANGULAR_MODULES = new Set(["@hamur/image", "@hamur/icon", "@hamur/auth", "@hamur/content"])
+const QWIK_MODULES = new Set(["@hamur/content"])
 const libraries = readdirSync(FIXTURES)
-  .filter((name) => name.startsWith("conformance-") && name !== "conformance-qwik")
+  .filter((name) => name.startsWith("conformance-"))
   .map((name) => name.slice("conformance-".length) as ModuleLibrary)
   .sort()
 
@@ -37,6 +37,7 @@ for (const file of readdirSync(MODULES)
 for (const { def } of defs)
   for (const library of libraries) {
     if (library === "angular" && !ANGULAR_MODULES.has(def.module)) continue
+    if (library === "qwik" && !QWIK_MODULES.has(def.module)) continue
     describe(`${def.module} · conformance-${library}`, () => {
       let app: Fixture
       beforeAll(async () => {
@@ -87,6 +88,30 @@ describe("conformance module runner", () => {
     expect(() => assertAnswer("@hamur/adapter-demo", "vue", check, answer("zzz"))).toThrow(message)
   })
 
+  test("cookiesFrom sends the cookies of its path with the check's request", async () => {
+    const requests: Array<{ path: string; cookie: string | null }> = []
+    const app = {
+      fetch: async (path: string, init?: RequestInit) => {
+        requests.push({ path, cookie: new Headers(init?.headers).get("cookie") })
+        return path === "/enter"
+          ? new Response(null, {
+              status: 302,
+              headers: [
+                ["set-cookie", "a=1; Path=/; HttpOnly"],
+                ["set-cookie", "b=2"],
+              ],
+            })
+          : new Response("ok")
+      },
+    }
+    const entered: ConformanceCheck = { name: "n", path: "/page", cookiesFrom: "/enter", contains: ["ok"] }
+    await runCheck({ module: "m", checks: [entered] }, "react", entered, app)
+    expect(requests).toEqual([
+      { path: "/enter", cookie: null },
+      { path: "/page", cookie: "a=1; b=2" },
+    ])
+  })
+
   test("a module file is validated", () => {
     expect(() => validateModuleFile("m.ts", { checks: [] })).toThrow("m.ts: export `module` must be")
     expect(() => validateModuleFile("m.ts", { module: "x", checks: [] })).toThrow("non-empty array")
@@ -106,8 +131,8 @@ describe("conformance module runner", () => {
     )
   })
 
-  test("seven libraries are found, one fixture each", () => {
-    expect(libraries).toEqual(["angular", "html", "preact", "react", "solid", "svelte", "vue"])
+  test("eight libraries are found, one fixture each", () => {
+    expect(libraries).toEqual(["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"])
   })
 
   test("a module file is picked up for each library", () => {

@@ -9,10 +9,19 @@ import {
   type QRL,
   type Signal,
 } from "@qwik.dev/core"
-import { Link, MarkdownRenderer, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-qwik"
+import {
+  Link,
+  MarkdownRenderer,
+  useAsyncData,
+  useHead,
+  usePreviewMode,
+  useRoute,
+  useSeoMeta,
+} from "@hamur/adapter-qwik"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
+import { EDIT_ATTRIBUTE, editAttributes, type EditTarget } from "./edit.ts"
 import { checkPageCollection, loadPage, pageHead, pageKey, pageSeo, settledPage, type ContentPage } from "./page.ts"
 import { isInternal, prepare } from "./prose.ts"
 import {
@@ -171,17 +180,28 @@ const DEFAULTS = {
 
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */
 export const ContentRenderer = component$((props: ContentRendererProps) => {
+  const preview = usePreviewMode()
   const prepared = prepare<Component<any>>({
     value: props.value,
     components: props.components,
     defaults: DEFAULTS,
     excerpt: props.excerpt,
     unwrap: props.unwrap,
+    edit: preview.enabled,
   })
   if (!prepared) return null
   const Wrapper = (props.tag ?? "div") as "div"
-  return <Wrapper>{MarkdownRenderer({ value: prepared.root, components: prepared.components })}</Wrapper>
+  return (
+    <Wrapper {...(prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {})}>
+      {MarkdownRenderer({ value: prepared.root, components: prepared.components })}
+    </Wrapper>
+  )
 })
+
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under preview mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
+  return usePreviewMode().enabled ? editAttributes(entry, field) : {}
+}
 
 export interface UseSearchCollectionResult {
   status: Readonly<Signal<SearchStatus>>

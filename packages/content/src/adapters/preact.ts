@@ -1,9 +1,18 @@
 import { createElement, type ComponentChildren, type ComponentType, type VNode } from "preact"
 import { useEffect, useState } from "preact/hooks"
-import { Link, MarkdownRenderer, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-preact"
+import {
+  Link,
+  MarkdownRenderer,
+  useAsyncData,
+  useHead,
+  usePreviewMode,
+  useRoute,
+  useSeoMeta,
+} from "@hamur/adapter-preact"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
+import { EDIT_ATTRIBUTE, editAttributes, type EditTarget } from "./edit.ts"
 import { checkPageCollection, loadPage, pageHead, pageKey, pageSeo, settledPage, type ContentPage } from "./page.ts"
 import { isInternal, prepare } from "./prose.ts"
 import {
@@ -108,14 +117,20 @@ export function ContentRenderer({
   excerpt,
   unwrap,
 }: ContentRendererProps): VNode | null {
-  const prepared = prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap })
+  const preview = usePreviewMode()
+  const prepared = prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, edit: preview.enabled })
   return prepared
     ? createElement(
         tag,
-        null,
+        prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : null,
         createElement(MarkdownRenderer, { value: prepared.root, components: prepared.components }),
       )
     : null
+}
+
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under preview mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
+  return usePreviewMode().enabled ? editAttributes(entry, field) : {}
 }
 
 export interface UseSearchCollectionResult {

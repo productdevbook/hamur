@@ -12,6 +12,7 @@
       "@hamur/i18n/angular": ["../packages/i18n/src/adapters/angular.ts"],
       "@hamur/auth": ["../packages/auth/src/index.ts"],
       "@hamur/auth/angular": ["../packages/auth/src/adapters/angular.ts"],
+      "@hamur/content/angular": ["../packages/content/src/adapters/angular.ts"],
       "@hamur/image/angular": ["../packages/image/src/adapters/angular.ts"],
       "@hamur/icon/angular": ["../packages/icon/src/adapters/angular.ts"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
@@ -23,6 +24,8 @@
   "include": [
     "../packages/adapter-angular/src",
     "../packages/adapter-angular/test",
+    "../packages/content/src/adapters/angular.ts",
+    "../packages/content/src/adapters/angular-*.ts",
     "../packages/image/src/adapters/angular.ts",
     "../packages/image/src/adapters/angular-*.ts",
     "../packages/icon/src/adapters/angular.ts",

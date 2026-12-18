@@ -10,10 +10,20 @@ import {
   type ComputedRef,
   type PropType,
 } from "vue"
-import { Link, MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-vue"
+import {
+  Link,
+  MarkdownRenderer,
+  useApp,
+  useAsyncData,
+  useHead,
+  usePreviewMode,
+  useRoute,
+  useSeoMeta,
+} from "@hamur/adapter-vue"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
+import { EDIT_ATTRIBUTE, editAttributes, type EditTarget } from "./edit.ts"
 import { checkPageCollection, loadPage, pageHead, pageKey, pageSeo, settledPage, type ContentPage } from "./page.ts"
 import { isInternal, prepare } from "./prose.ts"
 import {
@@ -125,6 +135,7 @@ export const ContentRenderer = defineComponent({
     unwrap: { type: String, default: undefined },
   },
   setup(props) {
+    const preview = usePreviewMode()
     return () => {
       const prepared = prepare({
         value: props.value,
@@ -132,13 +143,21 @@ export const ContentRenderer = defineComponent({
         defaults: DEFAULTS,
         excerpt: props.excerpt,
         unwrap: props.unwrap,
+        edit: preview.enabled,
       })
       return prepared
-        ? h(props.tag, [h(MarkdownRenderer, { value: prepared.root, components: prepared.components })])
+        ? h(props.tag, prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : null, [
+            h(MarkdownRenderer, { value: prepared.root, components: prepared.components }),
+          ])
         : null
     }
   },
 })
+
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under preview mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
+  return usePreviewMode().enabled ? editAttributes(entry, field) : {}
+}
 
 export interface UseSearchCollectionResult {
   status: ComputedRef<SearchStatus>

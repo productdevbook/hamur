@@ -5,6 +5,7 @@ import { prose as files } from "#hamur/markdown-components"
 import type { PageFields } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5375 } from "../diagnostics/HAMUR_E5375.ts"
+import { editMark, isEditTarget, markBlocks } from "./edit.ts"
 
 const pascal = (tag: string): string => `Prose${tag[0]!.toUpperCase()}${tag.slice(1)}`
 const INTERNAL = /^\/(?!\/)/
@@ -21,12 +22,16 @@ export interface PrepareOptions<Component> {
   unwrap: string | undefined
   /** Prop names a library spells differently from the attribute (`class` → `className`). */
   rename?: Record<string, string>
+  /** Writes the edit markup of an entry's body: `root` has each block marked and `edit` is the mark of the body itself. Nothing for an AST, an excerpt or an `unwrap`ped body, whose blocks are not the entry's. */
+  edit?: boolean
 }
 
 export interface Prepared<Component> {
   root: MdRoot
   /** `components` for `MarkdownRenderer`: the Markdown components, and each prose component under its tag's key. */
   components: Record<string, Component>
+  /** The `data-hamur-edit` value of the element that wraps the body; set under `edit` for an entry's body. */
+  edit?: string
 }
 
 /** What `ContentRenderer` hands to `MarkdownRenderer`; undefined when there is nothing to render. */
@@ -37,6 +42,7 @@ export function prepare<Component>({
   excerpt,
   unwrap,
   rename,
+  edit,
 }: PrepareOptions<Component>): Prepared<Component> | undefined {
   if (value === undefined || value === null) {
     if ((import.meta as { dev?: boolean }).dev === true) throw new DiagnosticError(HAMUR_E5375, {})
@@ -49,9 +55,13 @@ export function prepare<Component>({
     ...(files as Record<string, Component>),
     ...components,
   }
-  const prose = markdownProse(source, named, {
-    drop: new Set((unwrap ?? "").split(/\s+/).filter(Boolean)),
-    ...(rename ? { rename } : {}),
-  })
-  return { root: prose.value as MdRoot, components: prose.components }
+  const drop = new Set((unwrap ?? "").split(/\s+/).filter(Boolean))
+  const prose = markdownProse(source, named, { drop, ...(rename ? { rename } : {}) })
+  const target = edit === true && !Array.isArray(value) && !excerpt && isEditTarget(value) ? value : undefined
+  if (!target) return { root: prose.value as MdRoot, components: prose.components }
+  return {
+    root: drop.size === 0 ? markBlocks(prose.value as MdRoot, target) : (prose.value as MdRoot),
+    components: prose.components,
+    edit: editMark(target, "body"),
+  }
 }

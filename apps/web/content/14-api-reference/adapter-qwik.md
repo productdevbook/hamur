@@ -223,6 +223,10 @@ export default component$(() => {
 
 The request functions of `hamur/app`, read from the render: on the server the request's event, headers, URL and a `$fetch` that forwards its cookie; in the browser `undefined`, `{}`, the page's URL and the plain `$fetch`.
 
+### `usePreviewMode`
+
+`usePreviewMode()` is the function of `hamur/app` without the `app` argument, read from the render: `{ enabled, state }`, enabled by the payload's `draft` or by `?preview=true` on the first URL.
+
 ### `setResponseStatus`, `useResponseHeader`, `HttpStatusCode`, `HttpHeader`
 
 `setResponseStatus(status, text?)` and `useResponseHeader(name)` (`[value, set]`) set the server's answer while it has not started, and do nothing in the browser. `HttpStatusCode` (`code`, `text`) and `HttpHeader` (`name`, `value`) do the same from the render and render nothing.
