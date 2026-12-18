@@ -1,7 +1,7 @@
 import { addTemplate, addTenantSource, createResolver, type HamurContext } from "hamur/kit"
 import type { ResolvedCmsOptions } from "../types.ts"
 
-/** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads. */
+/** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads, the content store among it. */
 export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: HamurContext): void {
   const { baseURL, trailingSlash } = hamur.options.app
   addTemplate({
@@ -14,6 +14,10 @@ export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: Hamu
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
         "",
       ].join("\n"),
+  })
+  addTemplate({
+    filename: "cms/files",
+    getContents: () => 'import store from "#hamur/content/store";\nexport { store };\n',
   })
   if (tenancy !== false) addTenantSource(createResolver(import.meta.url).resolve("../server/tenant-source.ts"))
 }

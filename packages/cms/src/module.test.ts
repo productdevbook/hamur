@@ -385,6 +385,7 @@ test(
     ])
     expect(source).toContain('export const connection = "default";')
     expect(source).toContain("export const maxRows = 5000;")
+    expect(await hamur.vfs.source("#hamur/cms/files", "server")).toContain("export { store };")
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const trailingSlash = "ignore";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages } from "./admin.ts";')

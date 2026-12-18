@@ -1,4 +1,5 @@
-import store from "#hamur/content/store"
+/// <reference path="../env.d.ts" />
+import { store } from "#hamur/cms/files"
 import type { MixedFiles } from "./mixed-files.ts"
 
 /** The file entries of the collections of `content.config.ts` with `source` and `store: "db"`. */
