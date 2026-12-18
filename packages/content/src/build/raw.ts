@@ -1,6 +1,7 @@
-import { DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
+import { addTemplate, DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
 import { rawPath } from "../runtime/raw-path.ts"
+import { llmsFullText, llmsText, pageUrl } from "../runtime/llms.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
 import type {
   CollectionDefinition,
@@ -17,16 +18,14 @@ import { HAMUR_E5328 } from "../diagnostics/HAMUR_E5328.ts"
 import { HAMUR_E5329 } from "../diagnostics/HAMUR_E5329.ts"
 import { HAMUR_E5330 } from "../diagnostics/HAMUR_E5330.ts"
 import { HAMUR_E5331 } from "../diagnostics/HAMUR_E5331.ts"
-import { HAMUR_E5395 } from "../diagnostics/HAMUR_E5395.ts"
-import { HAMUR_E5396 } from "../diagnostics/HAMUR_E5396.ts"
-import { buildsRows, dbCollections, rowsOnly } from "./db.ts"
+import { buildsRows, rowsOnly } from "./db.ts"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
 
 const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
-export { rawPath }
+export { llmsFullText, llmsText, pageUrl, rawPath }
 
 /** `content.raw`, `false` by default; `"body"` serves the loader's body, `true` the file on disk. */
 export function resolveRaw(value: unknown): boolean | "body" {
@@ -70,7 +69,8 @@ const clausesOf = (where: QueryCondition | QueryCondition[] | undefined): QueryC
     ? []
     : (Array.isArray(where) ? where : [where]).map((condition) => ({ join: "AND", ...condition }))
 
-export interface LlmsSection {
+/** A section of `content.llms` with the page entries the build read for it. */
+export interface BuiltLlmsSection {
   title: string
   entries: PageEntry[]
 }
@@ -80,7 +80,7 @@ export function llmsSections(
   llms: LlmsOptions,
   config: ContentConfig,
   index: Record<string, ContentEntry[]>,
-): LlmsSection[] {
+): BuiltLlmsSection[] {
   return llms.sections.map((section) => {
     const where = clausesOf(section.where)
     const found = runQuery(
@@ -92,32 +92,6 @@ export function llmsSections(
     return { title: section.title, entries: found as PageEntry[] }
   })
 }
-
-const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim()
-
-const linkText = (text: string): string => oneLine(text).replace(/[[\]]/g, "\\$&")
-
-/** An absolute URL of a page: `site.url`, `app.baseURL` and the entry's path. */
-export const pageUrl = (origin: string, baseURL: string, path: string): string =>
-  `${origin}${baseURL.replace(/\/$/, "")}${path}`
-
-/** The llmstxt.org file. */
-export function llmsText(llms: LlmsOptions, sections: readonly LlmsSection[], origin: string, baseURL: string): string {
-  const lines = [`# ${oneLine(llms.title)}`, ""]
-  if (llms.description) lines.push(`> ${oneLine(llms.description)}`, "")
-  for (const section of sections) {
-    lines.push(`## ${oneLine(section.title)}`, "")
-    for (const entry of section.entries) {
-      const description = entry.description ? `: ${oneLine(entry.description)}` : ""
-      lines.push(`- [${linkText(entry.title ?? entry.path)}](${pageUrl(origin, baseURL, entry.path)})${description}`)
-    }
-    lines.push("")
-  }
-  return `${lines.join("\n").trimEnd()}\n`
-}
-
-/** Every listed page's source joined by a rule. */
-export const llmsFullText = (sources: readonly string[]): string => `${sources.join("\n\n---\n\n")}\n`
 
 /**
  * The Markdown of a page entry: its body written out for a row's entry or a file entry a row changed, else the loader's body
@@ -135,7 +109,26 @@ export async function rawSource(
   return file === undefined ? undefined : Bun.file(file).text()
 }
 
-/** Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and a static preset's output holds them. */
+/** The server module `#hamur/content/llms`: `content.raw`, and `content.llms` when a section of it reads a collection `@hamur/cms` serves. */
+export function llmsModule(
+  raw: boolean | "body",
+  llms: LlmsOptions | undefined,
+  sections: ReadonlyArray<{ title: string; collection: string; where?: unknown; entries?: unknown[] }>,
+): string {
+  return [
+    `export const raw = ${JSON.stringify(raw)};`,
+    `export const title = ${JSON.stringify(llms?.title)};`,
+    `export const description = ${JSON.stringify(llms?.description)};`,
+    `export const sections = ${JSON.stringify(sections)};`,
+    "",
+  ].join("\n")
+}
+
+/**
+ * Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and a static preset's output holds
+ * them. On a server preset a collection with `store: "db"` gets no file: `@hamur/cms` answers its `<path>.md`, and when a section of
+ * `content.llms` reads one, `llms.txt` and `llms-full.txt` too, from `#hamur/content/llms` and `#hamur/content/llms-full`.
+ */
 export function setupRaw(
   options: ContentOptions,
   config: ContentConfig,
@@ -144,20 +137,66 @@ export function setupRaw(
 ): void {
   const raw = resolveRaw(options.raw)
   const llms = resolveLlms(options.llms, config, hamur.options.site.url)
-  if (!raw && !llms) return
-  if (!buildsRows(hamur)) {
-    const page = raw ? dbCollections(config).find(([, { type }]) => type === "page") : undefined
-    if (page) throw new DiagnosticError(HAMUR_E5395, { name: page[0] })
-    const section = llms?.sections.find(({ collection }) => config.collections[collection]!.store === "db")
-    if (section) throw new DiagnosticError(HAMUR_E5396, { title: section.title, name: section.collection })
+  const atRunTime = (name: string) => !buildsRows(hamur) && config.collections[name]!.store === "db"
+  const served = llms !== undefined && llms.sections.some(({ collection }) => atRunTime(collection))
+  const text = (entry: PageEntry) => rawSource(entry, config.collections[entry.collection]!, raw, index)
+  const isPublic = publicIn(hamur)
+  const built = async () => {
+    const entries = await index.read()
+    return llms!.sections.map((section) =>
+      atRunTime(section.collection)
+        ? { ...section, entries: undefined }
+        : { ...section, entries: llmsSections({ ...llms!, sections: [section] }, config, entries)[0]!.entries },
+    )
   }
+  addTemplate({
+    filename: "content/llms",
+    server: true,
+    getContents: async () => {
+      if (!served) return llmsModule(raw, llms, [])
+      const sections = (await built()).map(({ title, collection, where, entries }) => ({
+        title,
+        collection,
+        ...(where === undefined ? {} : { where }),
+        ...(entries === undefined
+          ? {}
+          : {
+              entries: entries
+                .filter((entry) => isPublic(entry, "/llms.txt"))
+                .map(({ collection, id, path, title, description }) => ({
+                  collection,
+                  id,
+                  path,
+                  ...(title === undefined ? {} : { title }),
+                  ...(description === undefined ? {} : { description }),
+                })),
+            }),
+      }))
+      return llmsModule(raw, llms, sections)
+    },
+  })
+  addTemplate({
+    filename: "content/llms-full",
+    server: true,
+    getContents: async () => {
+      const sources: Record<string, string> = {}
+      if (served)
+        for (const { entries } of await built())
+          for (const entry of entries ?? []) {
+            const key = `${entry.collection}\0${entry.id}`
+            if (key in sources || !isPublic(entry, "/llms-full.txt")) continue
+            const source = await text(entry)
+            if (source !== undefined) sources[key] = source.trimEnd()
+          }
+      return `export default ${JSON.stringify(sources)};\n`
+    },
+  })
+  if (!raw && !llms) return
   hamur.hooks.hook("build:before", async () => {
     const entries = await index.read()
-    const text = (entry: PageEntry) => rawSource(entry, config.collections[entry.collection]!, raw, index)
-    const isPublic = publicIn(hamur)
     if (raw) {
       for (const [name, collection] of Object.entries(config.collections)) {
-        if (collection.type !== "page") continue
+        if (collection.type !== "page" || atRunTime(name)) continue
         for (const entry of (entries[name] ?? []) as PageEntry[]) {
           if (!isPublic(entry, rawPath(entry.path))) continue
           const source = await text(entry)
@@ -165,7 +204,7 @@ export function setupRaw(
         }
       }
     }
-    if (llms) {
+    if (llms && !served) {
       const sections = llmsSections(llms, config, entries)
       const listed = sections.map(({ title, entries }) => ({
         title,

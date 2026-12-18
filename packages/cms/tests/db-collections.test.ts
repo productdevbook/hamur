@@ -88,6 +88,18 @@ const REFUSALS: Array<[string, Setup, string, string]> = [
     'collection "docs" has store: "db", which @hamur/cms provides; add cms() to use',
   ],
   [
+    "without cms() and with content.raw",
+    { cms: false, content: "{ raw: true }" },
+    "HAMUR_E5392",
+    'collection "docs" has store: "db", which @hamur/cms provides; add cms() to use',
+  ],
+  [
+    "without cms() and with a content.llms section over it",
+    { cms: false, content: LLMS, config: SITE },
+    "HAMUR_E5392",
+    'collection "docs" has store: "db", which @hamur/cms provides; add cms() to use',
+  ],
+  [
     'clientQuery "local"',
     { content: '{ clientQuery: "local" }' },
     "HAMUR_E5393",
@@ -98,18 +110,6 @@ const REFUSALS: Array<[string, Setup, string, string]> = [
     { content: '{ search: { collections: ["docs"] } }' },
     "HAMUR_E5394",
     'content.search.collections[0] "docs" has store: "db"; its rows are not in the build output',
-  ],
-  [
-    "raw",
-    { content: "{ raw: true }" },
-    "HAMUR_E5395",
-    'content.raw cannot write the Markdown of collection "docs", which has store: "db"; @hamur/cms serves <path>.md at run time',
-  ],
-  [
-    "llms",
-    { content: LLMS, config: SITE },
-    "HAMUR_E5396",
-    'content.llms section "Docs" reads collection "docs", which has store: "db"; its rows are not in the build output',
   ],
   [
     "prerender",
@@ -124,6 +124,29 @@ test.each(REFUSALS)(
   async (_, setup, code, message) => {
     const app = await appOf(setup)
     expect(await failure(createContext({ rootDir: app.root }))).toBe(diagnostic({ code, message }, {}))
+  },
+  TIMEOUT,
+)
+
+test(
+  "on a server preset content.raw and a content.llms section over a db collection write the server templates for @hamur/cms",
+  async () => {
+    const sections = '[{ title: "Blog", collection: "blog" }, { title: "Docs", collection: "docs" }]'
+    const app = await appOf({ content: `{ raw: "body", llms: { title: "Site", sections: ${sections} } }`, config: SITE })
+    const hamur = await createContext({ rootDir: app.root })
+    const llms = await hamur.vfs.source("#hamur/content/llms", "server")
+    expect(llms).toContain('export const raw = "body";')
+    expect(llms).toContain('export const title = "Site";')
+    expect(llms).toContain(
+      'export const sections = [{"title":"Blog","collection":"blog","entries":[{"collection":"blog","id":"blog/a","path":"/blog/a","title":"A post","description":"Written in a file."}]},{"title":"Docs","collection":"docs"}];',
+    )
+    const full = await hamur.vfs.source("#hamur/content/llms-full", "server")
+    expect(full).toBe('export default {"blog\\u0000blog/a":"# A post\\n\\nWritten in a file."};\n')
+    const plain = await createContext({ rootDir: (await appOf({ content: `{ raw: true }` })).root })
+    expect(await plain.vfs.source("#hamur/content/llms", "server")).toBe(
+      'export const raw = true;\nexport const title = undefined;\nexport const description = undefined;\nexport const sections = [];\n',
+    )
+    expect(await plain.vfs.source("#hamur/content/llms-full", "server")).toBe("export default {};\n")
   },
   TIMEOUT,
 )

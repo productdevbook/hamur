@@ -371,12 +371,10 @@ test(
     const hamur = await createContext({ rootDir: app.root })
     expect(servesTenants(hamur)).toBe(true)
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
-    expect(door).toContain('middleware: [cmsStep, markdownStep, { route: "/edit/handoff", handler: handoffStep }]')
+    expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
-    expect(await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()).toContain(
-      "middleware: [cmsStep, markdownStep]",
-    )
+    expect(await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()).toContain("middleware: [cmsStep]")
   },
   TIMEOUT,
 )

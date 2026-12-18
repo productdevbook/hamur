@@ -1607,8 +1607,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5392](/errors/HAMUR_E5392) | A collection with store db without @hamur/cms |  |
 | [HAMUR_E5393](/errors/HAMUR_E5393) | content.clientQuery local with a collection of store db |  |
 | [HAMUR_E5394](/errors/HAMUR_E5394) | content.search lists a collection of store db |  |
-| [HAMUR_E5395](/errors/HAMUR_E5395) | content.raw with a page collection of store db |  |
-| [HAMUR_E5396](/errors/HAMUR_E5396) | content.llms reads a collection of store db |  |
+| [HAMUR_E5395](/errors/HAMUR_E5395) | content.raw with a page collection of store db | retired |
+| [HAMUR_E5396](/errors/HAMUR_E5396) | content.llms reads a collection of store db | retired |
 | [HAMUR_E5397](/errors/HAMUR_E5397) | content.prerender with a page collection of store db |  |
 | [HAMUR_E5398](/errors/HAMUR_E5398) | A collection sets both store db and loader |  |
 

@@ -1,0 +1,86 @@
+/// <reference path="../env.d.ts" />
+import { adminPath } from "#hamur/cms/tenancy"
+import { createError } from "hamur/server"
+
+export type FeedFormat = "rss" | "atom" | "json"
+
+/** A feed of a site's `settings.feeds`. */
+export interface Feed {
+  /** Below `app.baseURL`, such as `"/feed.xml"`. */
+  path: string
+  /** Page collections the CMS stores. */
+  collections: string[]
+  format?: FeedFormat
+  title?: string
+  description?: string
+  /** 1 to 500, default 50. */
+  limit?: number
+}
+
+const KEYS = ["path", "collections", "format", "title", "description", "limit"]
+const FORMATS: readonly unknown[] = ["rss", "atom", "json"]
+const SERVED = new Set(["/llms.txt", "/llms-full.txt", "/sitemap.xml", "/robots.txt"])
+
+const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
+
+/** Whether Hamur or the CMS answers `path` itself. */
+const isServed = (path: string): boolean =>
+  SERVED.has(path) || under(path, adminPath) || under(path, "/api") || under(path, "/_hamur")
+
+function problemOf(value: unknown, collections: readonly string[]): string | undefined {
+  if (!Array.isArray(value)) return `settings.feeds must be an array (got ${shown(value)})`
+  const paths = new Set<string>()
+  for (const [index, feed] of value.entries()) {
+    const at = `settings.feeds[${index}]`
+    if (!isRecord(feed)) return `${at} must be an object (got ${shown(feed)})`
+    const unknown = Object.keys(feed).find((key) => !KEYS.includes(key))
+    if (unknown !== undefined) return `${at} has no key ${shown(unknown)}`
+    const { path } = feed
+    if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path))
+      return `${at}.path must start with "/" and hold no "?" or "#" (got ${shown(path)})`
+    if (isServed(path)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
+    if (paths.has(path)) return `${at}.path ${shown(path)} is used twice`
+    paths.add(path)
+    const listed = feed.collections
+    if (!Array.isArray(listed) || !listed.length) return `${at}.collections must name at least one collection`
+    for (const [place, collection] of listed.entries())
+      if (typeof collection !== "string" || !collections.includes(collection))
+        return `${at}.collections[${place}] ${shown(collection)} is not a page collection the CMS stores on this site`
+    if (feed.format !== undefined && !FORMATS.includes(feed.format))
+      return `${at}.format must be "rss", "atom" or "json" (got ${shown(feed.format)})`
+    for (const key of ["title", "description"] as const)
+      if (feed[key] !== undefined && typeof feed[key] !== "string")
+        return `${at}.${key} must be a string (got ${shown(feed[key])})`
+    const { limit } = feed
+    if (limit !== undefined && !(Number.isInteger(limit) && (limit as number) >= 1 && (limit as number) <= 500))
+      return `${at}.limit must be a whole number from 1 to 500 (got ${shown(limit)})`
+  }
+  return undefined
+}
+
+/**
+ * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores. The first problem
+ * is a 422 whose message names it.
+ */
+export function checkFeeds(value: unknown, collections: readonly string[]): Feed[] {
+  const problem = problemOf(value, collections)
+  if (problem !== undefined) throw createError({ status: 422, message: problem })
+  return value as Feed[]
+}
+
+/** The feeds of a stored `settings.feeds`: each entry with a path and a list of collections, as a save checked it. */
+export function readFeeds(value: unknown): Feed[] {
+  if (!Array.isArray(value)) return []
+  return value.filter(
+    (feed): feed is Feed =>
+      isRecord(feed) &&
+      typeof feed.path === "string" &&
+      Array.isArray(feed.collections) &&
+      feed.collections.every((collection) => typeof collection === "string"),
+  )
+}

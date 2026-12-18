@@ -9,7 +9,7 @@ export interface EntriesPlugin {
   maxValues?: number
 }
 
-/** What the door's request list holds: the CMS's step, `<path>.md` and, with `cms.tenancy`, the handoff at `<handoff>`, a path below `app.baseURL`. */
+/** What the door's request list holds: the CMS's step and, with `cms.tenancy`, the handoff at `<handoff>`, a path below `app.baseURL`. */
 export interface DoorSteps {
   handoff?: string
 }
@@ -26,7 +26,7 @@ export function cmsDoor(
   const imports = [
     `import { defineServer } from "hamur/server";`,
     `import { warnTagIndex } from ${JSON.stringify(paths.tagIndex)};`,
-    `import { ${steps.handoff === undefined ? "cmsStep, markdownStep" : "cmsStep, markdownStep, handoffStep"} } from ${JSON.stringify(paths.steps)};`,
+    `import { ${steps.handoff === undefined ? "cmsStep" : "cmsStep, handoffStep"} } from ${JSON.stringify(paths.steps)};`,
   ]
   const plugins = ["warnTagIndex"]
   if (entries) {
@@ -39,7 +39,6 @@ export function cmsDoor(
   }
   const middleware = [
     "cmsStep",
-    "markdownStep",
     ...(steps.handoff === undefined ? [] : [`{ route: ${JSON.stringify(steps.handoff)}, handler: handoffStep }`]),
   ]
   return [
