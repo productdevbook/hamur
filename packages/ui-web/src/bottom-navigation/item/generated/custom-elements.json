@@ -1,0 +1,120 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/bottom-navigation/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-bottom-navigation-item",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Link",
+          "tagName": "hamur-bottom-navigation-link",
+          "attributes": [
+            {
+              "name": "active",
+              "fieldName": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current destination: it gets `aria-current=\"page\"`, and the link, its\nItem, Icon, Label and Badge get `data-active`."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "active",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "description": "Whether the link is the current destination: it gets `aria-current=\"page\"`, and the link, its\nItem, Icon, Label and Badge get `data-active`.",
+              "attribute": "active",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Icon",
+          "tagName": "hamur-bottom-navigation-icon",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Label",
+          "tagName": "hamur-bottom-navigation-label",
+          "attributes": [],
+          "members": [],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Badge",
+          "tagName": "hamur-bottom-navigation-badge",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation-item",
+          "declaration": {
+            "name": "Root",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation-link",
+          "declaration": {
+            "name": "Link",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation-icon",
+          "declaration": {
+            "name": "Icon",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation-label",
+          "declaration": {
+            "name": "Label",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation-badge",
+          "declaration": {
+            "name": "Badge",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

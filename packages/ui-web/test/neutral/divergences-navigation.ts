@@ -1,6 +1,6 @@
 /**
  * The divergences of ProgressGroup, MeterGroup, Breadcrumb, Pagination, SegmentGroup, Stepper,
- * Timer, OverflowList and Sidebar (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
+ * Timer, OverflowList, Sidebar and BottomNavigation (BN-704, the navigation lane), by the reasons of `divergences.ts`. A name
  * is a fragment of the full test name.
  */
 
@@ -109,6 +109,8 @@ const noRender = [
 
 /** The element is the part's custom element, not the slot's tag (`customElementRef` in `divergences.ts`): the tests that read a `tagName` (`NAV`, `OL`, `LI`, `SPAN`, `TIME`, `DIV`), the Timer's spoken and drawn texts, which the fixture finds as `span` children of the Value, and Breadcrumb's warning for a Separator that is an `li` inside an Item. */
 const customElementRef = [
+  '<BottomNavigation /> > markup > renders a nav, a ul, an li and an a',
+  '<BottomNavigation /> > markup > gives the List and the Items no aria attribute of their own',
   '<Breadcrumb.Ellipsis /> > renders a span hidden from assistive technology with … by default',
   '<Breadcrumb.Page /> > renders a span with aria-current="page" and no role, aria-disabled or tabindex',
   '<Breadcrumb.Root /> > landmark and name > renders a nav landmark named "Breadcrumb"',
@@ -299,6 +301,7 @@ const noChildrenFunction = [
 
 /** The adapter has no `renderToString` (`serverRendering` in `divergences.ts`): the server markup is the web column of `scripts/ui/ssr-html/ssr-html.ts`. */
 const serverRendering = [
+  '<BottomNavigation /> > server rendering > ',
   'Sidebar > local storage > renders the script that applies it before the first paint on the server only',
   'Sidebar > stored collapsedTo and controlled values > applies the stored state before hydration, and hydration keeps it',
   'Sidebar > server rendering > renders the wide layout with the width and no dialog',
@@ -336,6 +339,7 @@ const serverRendering = [
 
 /** A part has no `className` function of its state (`noStateCallback` in `divergences.ts`): its data attributes carry the state. */
 const noStateCallback = [
+  '<BottomNavigation /> > markup > hands the Root its collapsed and keyboardOpen state and the Link its active state',
   '<MeterGroup /> > state > passes an empty Indicator empty in its state',
   '<MeterGroup /> > state > passes each part its state in className',
   '<OverflowList /> > markup > passes the state to the className of the Root and the Items',

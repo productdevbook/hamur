@@ -377,7 +377,7 @@ function partFile(spec: PartsSpec, slot: string, internals: string) {
   return `${HEADER}<script lang="ts">
   import Part from '${internals}/Part.svelte'
 ${hook ? `  import { ${hook.name} } from '${hook.from}'\n` : ''}${guard ? `  import { ${guard.name} } from '${guard.from}'\n` : ''}${content ? `  import ${content.name} from '${content.from}'\n` : ''}  import { usePart } from '${internals}/primitive.svelte'
-${typed ? `${own ? `  import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'\n  import type { ${imported(spec)} } from '${spec.primitiveImport}'\n` : ''}  import type { ${typed} } from '${spec.types}'` : `  import type { PartPropsOf } from '${internals}/primitive.svelte'\n  import type { primitive } from '${spec.primitiveImport}'`}
+${typed ? `${own ? `  import type { SlotPropsOf } from '@hamur/ui-core/primitive/index'\n  import type { ${imported(spec)} } from '${spec.primitiveImport}'\n` : ''}  import type { ${typed} } from '${spec.types}'` : `  import type { PartPropsOf } from '${internals}/primitive.svelte'\n  import type { ${imported(spec)} } from '${spec.primitiveImport}'`}
 
   let { ${['ref = $bindable(null)', ...props, ...(content ? ['children'] : []), '...rest'].join(', ')} }: ${typed ? typed + own : `PartPropsOf<typeof primitive, '${slot}'>`} = $props()
 ${guard ? `  ${guard.name}()\n` : ''}${setup}

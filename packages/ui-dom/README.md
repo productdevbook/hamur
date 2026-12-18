@@ -897,6 +897,25 @@ popup, plus the Root (`root`, a group), the Input (`control`, the Field's contro
 CallingCode and the hidden inputs of the number and the region. `ComboboxKind.field` lets a kind
 keep the Combobox's Field link off its parts. `test/phone-input.test.ts` covers the controller.
 
+## Bottom Navigation
+
+`bottom-navigation` exports `bottomNavigationPrimitive` (Root, List) and
+`bottomNavigationItemPrimitive` (an Item's own instance: the Item, its Link, Icon, Label and Badge),
+their tags, `bottomNavigationDocs` and `bottomNavigationTree`. The Link is `aria-current="page"`
+and `data-active` from `active`, on the server too; once it binds, the Item, Icon, Label and Badge
+follow it, and it is named by its Label (`aria-labelledby`) and described by its Badge
+(`aria-describedby`). While bound the Root writes its `offsetHeight` to `--bottom-navigation-height`
+on the document element through a `ResizeObserver`, holds it while `data-collapsed` and measures
+again on expanding, and removes it on unmount. `collapseOnScroll` listens to `scroll` on
+`scrollContainer` (the window for the document's scrolling element); focus entering the Root, a
+`pointerdown` inside it (not cancelled), a new active Link (a `MutationObserver` on `data-active`)
+and `'never'` expand it. `data-keyboard-open` is read on `focusin`, `focusout`, the visual
+viewport's `resize` and `scroll`, and the VirtualKeyboard API's `geometrychange`, with Drawer's
+`resolveKeyboardInputTarget` for the editable element. Left, Right, Home and End move between the
+Items' Links, or the first tabbable element of an Item without one, right to left by the Root's
+computed `direction`. The warnings run a tick after a change. `test/primitive/bottom-navigation.test.ts`
+covers it.
+
 ## Calendar Heatmap
 
 `calendar-heatmap` exports `calendarHeatmapPrimitive`, `calendarHeatmapTags` and

@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "2.1.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/bottom-navigation/index.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "Root",
+          "tagName": "hamur-bottom-navigation",
+          "attributes": [
+            {
+              "name": "collapse-on-scroll",
+              "fieldName": "collapseOnScroll",
+              "type": {
+                "text": "\"never\" | \"down\" | \"up\""
+              },
+              "default": "\"never\"",
+              "description": "Whether the bar collapses (`data-collapsed`) when the content scrolls down, or up for content\naligned to the bottom such as a chat. It expands again on a scroll back, at either end, when\nfocus enters it, on a press inside it and when the active Link changes."
+            },
+            {
+              "name": "navigation-keys",
+              "fieldName": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Left, Right, Home and End move focus between the Items: to the Link, or to the first\nfocusable element of an Item without one."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "collapseOnScroll",
+              "type": {
+                "text": "\"never\" | \"down\" | \"up\""
+              },
+              "default": "\"never\"",
+              "description": "Whether the bar collapses (`data-collapsed`) when the content scrolls down, or up for content\naligned to the bottom such as a chat. It expands again on a scroll back, at either end, when\nfocus enters it, on a press inside it and when the active Link changes.",
+              "attribute": "collapse-on-scroll",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "scrollContainer",
+              "type": {
+                "text": "unknown"
+              },
+              "description": "The element whose scroll `collapseOnScroll` follows, or a function returning it. The\ndocument's scrolling element by default."
+            },
+            {
+              "kind": "field",
+              "name": "navigationKeys",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "true",
+              "description": "Whether Left, Right, Home and End move focus between the Items: to the Link, or to the first\nfocusable element of an Item without one.",
+              "attribute": "navigation-keys",
+              "reflects": true
+            }
+          ],
+          "events": []
+        },
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "List",
+          "tagName": "hamur-bottom-navigation-list",
+          "attributes": [],
+          "members": [],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation",
+          "declaration": {
+            "name": "Root",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "hamur-bottom-navigation-list",
+          "declaration": {
+            "name": "List",
+            "module": "src/bottom-navigation/index.ts"
+          }
+        }
+      ]
+    }
+  ]
+}

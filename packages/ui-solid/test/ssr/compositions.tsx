@@ -104,6 +104,7 @@ import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
+import { BottomNavigation } from '../../src/bottom-navigation'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { Tabs } from '../../src/tabs'
@@ -1544,6 +1545,28 @@ export const compositions: Record<string, Composition> = {
           <ImageCompare.Handle aria-label="Comparison" />
         </ImageCompare.Root>
       </>
+    ),
+  },
+  BottomNavigation: {
+    covers: ['bottom-navigation'],
+    render: () => (
+      <BottomNavigation.Root aria-label="Main">
+        <BottomNavigation.List>
+          <BottomNavigation.Item>
+            <BottomNavigation.Link href="/home" active>
+              <BottomNavigation.Icon>H</BottomNavigation.Icon>
+              <BottomNavigation.Label>Home</BottomNavigation.Label>
+            </BottomNavigation.Link>
+          </BottomNavigation.Item>
+          <BottomNavigation.Item>
+            <BottomNavigation.Link href="/inbox">
+              <BottomNavigation.Icon>I</BottomNavigation.Icon>
+              <BottomNavigation.Label>Inbox</BottomNavigation.Label>
+              <BottomNavigation.Badge>3</BottomNavigation.Badge>
+            </BottomNavigation.Link>
+          </BottomNavigation.Item>
+        </BottomNavigation.List>
+      </BottomNavigation.Root>
     ),
   },
   Marquee: {
