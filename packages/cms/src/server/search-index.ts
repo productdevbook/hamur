@@ -54,8 +54,8 @@ export interface SearchState {
   /** The hash of the index stored last, the name of its file. */
   hash?: string
   built?: IndexFingerprint
-  /** With `message`, what the last run read. */
-  refused?: IndexFingerprint
+  /** With `message`, what the last run read and the limit its index was over. */
+  refused?: IndexFingerprint & { maxBytes: number }
   /** Why the last run stored no index. */
   message?: string
   replaced?: ReplacedIndex[]
@@ -128,6 +128,10 @@ export const HEAL_WAIT_MS = 600_000
 export const WANTED_AFTER_MS = 300_000
 /** The most runs one sweep asks for. */
 export const HEAL_MAX = 100
+/** The states a sweep reads at once. */
+export const SCAN_BATCH = 50
+/** The `data` key of the last site and collection a sweep got to, when it left some for the next. */
+const SWEPT_KEY = "cms:due:search"
 /** The lease of the lock a change of a state holds, in seconds, and how often one waits for it. */
 const CHANGE_LEASE = 30
 const CHANGE_RETRY_MS = 100
@@ -253,22 +257,21 @@ export function createSearchIndexes({
       (old) => old.hash === hash && old.served && old.access === accessFingerprint && since(old.at) < KEEP_REPLACED_MS,
     )
 
-  /** Whether the stored index `hash` holds an entry `members` does not; one whose entry list cannot be read counts as one that does. */
-  async function dropsEntry(run: SearchRun, hash: string, members: readonly string[][]): Promise<boolean> {
+  /** Whether an index a visitor may fetch, the state's own or a replaced one, holds an entry `members` does not; an entry list that cannot be read counts as one that does. */
+  async function dropsEntry(run: SearchRun, state: SearchState, members: readonly string[][]): Promise<boolean> {
     const kept = new Set(members.map((member) => JSON.stringify(member)))
-    try {
-      const list = await blob().get(listOf(run, hash))
-      return (JSON.parse(await list!.text()) as string[][]).some((member) => !kept.has(JSON.stringify(member)))
-    } catch {
-      return true
-    }
-  }
-
-  /** The state's replaced files with its own index added. An index that dropped an entry ends the files before it too, which may hold it. */
-  function replacedOf({ hash, built, replaced = [] }: SearchState, dropped: boolean): ReplacedIndex[] {
-    const before = dropped ? replaced.map((old) => ({ ...old, served: false })) : replaced
-    if (hash === undefined) return before
-    return [...before, { hash, at: new Date().toISOString(), access: built?.access ?? "", served: !dropped }]
+    const served = (state.replaced ?? []).filter(({ served }) => served).map(({ hash }) => hash)
+    const drops = await Promise.all(
+      [...(state.hash === undefined ? [] : [state.hash]), ...served].map(async (hash) => {
+        try {
+          const list = await blob().get(listOf(run, hash))
+          return (JSON.parse(await list!.text()) as string[][]).some((member) => !kept.has(JSON.stringify(member)))
+        } catch {
+          return true
+        }
+      }),
+    )
+    return drops.includes(true)
   }
 
   async function build(run: SearchRun, answers: string, leaseEnd: number, log: Log): Promise<void> {
@@ -286,7 +289,7 @@ export function createSearchIndexes({
     const built = await fingerprintOf(collection)
     const hash = await sha256Hex(bytes)
     const before = await stateOf(run)
-    const dropped = before.hash !== undefined && before.hash !== hash && (await dropsEntry(run, before.hash, members))
+    const dropped = await dropsEntry(run, before, members)
     const tooLarge = bytes.length > maxBytes
     const store = async () => {
       const type = { contentType: "application/json" }
@@ -295,6 +298,7 @@ export function createSearchIndexes({
     }
     if (!tooLarge && before.hash !== hash) await store()
     let warning: string | undefined
+    let taken = false
     let revalidate = false
     const change = (state: SearchState): SearchState | undefined => {
       if (Date.now() >= leaseEnd) {
@@ -305,35 +309,41 @@ export function createSearchIndexes({
         warning = `${named} was changed by another run while this one read its rows; the previous index stays`
         return undefined
       }
-      const { asked, replaced, wanted } = state
-      const withdrawn = tooLarge && state.hash !== undefined && (dropped || state.built?.access !== accessFingerprint)
-      const changed = withdrawn || (!tooLarge && (state.hash !== hash || state.built?.access !== built.access))
+      const { hash: current, built: from, asked, wanted } = state
+      const withdrawn = tooLarge && current !== undefined && (dropped || from?.access !== accessFingerprint)
+      const changed = withdrawn || (!tooLarge && (current !== hash || from?.access !== built.access))
       // An ask this run answers may be one a run left after it changed the state and before it revalidated the tag.
       revalidate = changed || wanted?.id === answers
       const mark = wanted ?? (changed ? { id: answers, at: new Date().toISOString() } : undefined)
-      const kept = { ...(asked === undefined ? {} : { asked }), ...(mark ? { wanted: mark } : {}) }
-      if (tooLarge) {
-        const gone = withdrawn || (state.hash === undefined && state.message?.endsWith(WITHDRAWN) === true)
-        const message = `${named} is ${sizeText(bytes.length, Math.ceil)}, over cms.search.maxBytes (${sizeText(maxBytes, Math.round)})${gone ? WITHDRAWN : "; the previous index stays"}`
-        warning = message
-        if (withdrawn) return { ...kept, refused: built, message, replaced: replacedOf(state, true) }
-        const { hash: current, built: from } = state
-        return {
-          ...kept,
-          ...(current === undefined ? {} : { hash: current }),
-          ...(from ? { built: from } : {}),
-          ...(replaced ? { replaced } : {}),
-          refused: built,
-          message,
-        }
+      // Any earlier file may hold an entry that left, so all of them end.
+      const ended = dropped || withdrawn
+      const replaced = (state.replaced ?? []).map((old) => (ended ? { ...old, served: false } : old))
+      if (current !== undefined && (withdrawn || (!tooLarge && current !== hash)))
+        replaced.push({ hash: current, at: new Date().toISOString(), access: from?.access ?? "", served: !ended })
+      const old = tooLarge ? replaced : replaced.filter((one) => one.hash !== hash)
+      const kept = {
+        ...(asked === undefined ? {} : { asked }),
+        ...(mark ? { wanted: mark } : {}),
+        ...(old.length ? { replaced: old } : {}),
       }
-      if (state.hash === hash) return { ...kept, ...(replaced ? { replaced } : {}), hash, built }
-      const old = replacedOf(state, dropped).filter((one) => one.hash !== hash)
-      return { ...kept, hash, built, ...(old.length ? { replaced: old } : {}) }
+      taken = !tooLarge
+      if (taken) return { ...kept, hash, built }
+      const gone = withdrawn || (current === undefined && state.message?.endsWith(WITHDRAWN) === true)
+      const message = `${named} is ${sizeText(bytes.length, Math.ceil)}, over cms.search.maxBytes (${sizeText(maxBytes, Math.round)})${gone ? WITHDRAWN : "; the previous index stays"}`
+      warning = message
+      return {
+        ...kept,
+        ...(withdrawn || current === undefined ? {} : { hash: current }),
+        ...(withdrawn || !from ? {} : { built: from }),
+        refused: { ...built, maxBytes },
+        message,
+      }
     }
     if (!(await changeState(run, CHANGE_LEASE * 1000, change)))
       warning = `${named} could not be stored, as another change of it holds its lock; the previous index stays`
     if (warning !== undefined) log.warn(warning)
+    // The entry list of an index that stays as it was may name an entry that left.
+    if (taken && dropped && before.hash === hash) await store()
     if (!revalidate) return
     // A sweep may have deleted the file of a hash that comes back after this run stored it.
     if (!tooLarge && !(await blob().head(fileOf(run, hash)))) await store()
@@ -342,16 +352,11 @@ export function createSearchIndexes({
   }
 
   /** Deletes the files `state` lists as replaced for long enough, outside the state's lock, then takes those from the state. */
-  async function deleteReplaced(
-    run: SearchRun,
-    state: SearchState,
-    holds: () => boolean,
-    log: SweepLog,
-  ): Promise<void> {
+  async function deleteReplaced(run: SearchRun, state: SearchState, until: number, log: SweepLog): Promise<void> {
     const deleted = new Set<string>()
     for (const { hash, at } of state.replaced ?? []) {
       if (hash === state.hash || since(at) < KEEP_REPLACED_MS) continue
-      if (!holds()) break
+      if (Date.now() >= until) break
       const path = fileOf(run, hash)
       try {
         await blob().delete([path, listOf(run, hash)])
@@ -369,6 +374,30 @@ export function createSearchIndexes({
       const { hash: _hash, built: _built, ...withdrawn } = rest
       return { ...withdrawn, wanted: want() }
     })
+  }
+
+  const isWaiting = ({ asked }: SearchState) => asked !== undefined && since(asked) < HEAL_WAIT_MS
+  /** The last ask is one no run answered. */
+  const isLate = (state: SearchState) =>
+    state.wanted !== undefined && since(state.wanted.at) >= WANTED_AFTER_MS && !isWaiting(state)
+  /** The index is missing or was built or refused under anything else than `built` and the build's limit. */
+  const isOutdated = (state: SearchState, built: IndexFingerprint) =>
+    !isWaiting(state) &&
+    !(state.message === undefined
+      ? sameFingerprint(state.built, built)
+      : sameFingerprint(state.refused, built) && state.refused?.maxBytes === maxBytes)
+
+  /** The sites and collections in one order, from the one after the last sweep's last, so each gets its turn. */
+  async function sweepOrder(): Promise<{ runs: SearchRun[]; last: SearchRun | null | undefined }> {
+    const names = [...collections].sort()
+    const runs = [...(await tenants())].sort().flatMap((tenant) => names.map((collection) => ({ tenant, collection })))
+    const last = await states().getItem<SearchRun>(SWEPT_KEY)
+    const next = last
+      ? runs.findIndex(
+          ({ tenant, collection }) => tenant > last.tenant || (tenant === last.tenant && collection > last.collection),
+        )
+      : 0
+    return { runs: next > 0 ? [...runs.slice(next), ...runs.slice(0, next)] : runs, last }
   }
 
   const parsed = new Map<string, Promise<SearchIndex>>()
@@ -486,43 +515,78 @@ export function createSearchIndexes({
       }
     },
     /**
-     * The search steps of `cms:due`, each while `holds`: asks `cms:search` for every index that is missing, was built from other file
-     * entries, access rules or format than the build's, or whose last ask no run answered, and deletes the replaced files whose time
-     * is over.
+     * The search steps of `cms:due`, until the time `until`: asks `cms:search` for every index whose last ask no run answered, then for
+     * those missing or built from other file entries, access rules or format than the build's, or refused under another limit, and
+     * deletes the replaced files whose time is over. It reads the states for half its time at most; what it did not get to comes first
+     * in the next sweep.
      */
-    async sweep({ holds, log }: { holds(): boolean; log: SweepLog }): Promise<void> {
-      if (!collections.length || !holds()) return
-      let healed = 0
-      for (const tenant of await tenants())
-        for (const collection of collections) {
-          if (!holds()) return
-          const run = { tenant, collection }
-          try {
-            const state = await stateOf(run)
-            const built = await fingerprintOf(collection)
-            const isDue = ({ message, built: from, refused, asked, wanted }: SearchState) =>
-              (!sameFingerprint(message === undefined ? from : refused, built) ||
-                (wanted !== undefined && since(wanted.at) >= WANTED_AFTER_MS)) &&
-              !(asked !== undefined && since(asked) < HEAL_WAIT_MS)
-            if (healed < HEAL_MAX && isDue(state)) {
-              let due = false
-              await changeState(run, 0, (now) => {
-                due = isDue(now)
-                return due ? { ...now, asked: new Date().toISOString() } : undefined
-              })
-              if (due) {
-                healed++
-                await enqueue(run)
-              }
+    async sweep({ until, log }: { until: number; log: SweepLog }): Promise<void> {
+      if (!collections.length || Date.now() >= until) return
+      const failed = ({ tenant, collection }: SearchRun, error: unknown) =>
+        log.error(
+          error,
+          `cms: the search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)} could not be asked for`,
+        )
+      const { runs, last } = await sweepOrder()
+      const late: SearchRun[] = []
+      const outdated: SearchRun[] = []
+      const over: Array<[SearchRun, SearchState]> = []
+      const scanUntil = Date.now() + (until - Date.now()) / 2
+      let read = 0
+      while (read < runs.length && Date.now() < scanUntil) {
+        const batch = runs.slice(read, read + SCAN_BATCH)
+        const found = await Promise.all(
+          batch.map(async (run) => {
+            try {
+              const state = await stateOf(run)
+              return { run, state, outdated: isOutdated(state, await fingerprintOf(run.collection)) }
+            } catch (error) {
+              failed(run, error)
+              return undefined
             }
-            await deleteReplaced(run, state, holds, log)
-          } catch (error) {
-            log.error(
-              error,
-              `cms: the search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)} could not be asked for`,
-            )
-          }
+          }),
+        )
+        for (const one of found) {
+          if (!one) continue
+          if (isLate(one.state)) late.push(one.run)
+          else if (one.outdated) outdated.push(one.run)
+          if (one.state.replaced?.length) over.push([one.run, one.state])
         }
+        read += batch.length
+      }
+      let stopped = read < runs.length ? runs[read - 1] : undefined
+      let healed = 0
+      let asked: SearchRun | undefined
+      for (const run of [...late, ...outdated]) {
+        if (healed >= HEAL_MAX || Date.now() >= until) {
+          stopped = asked ?? last ?? undefined
+          break
+        }
+        try {
+          const built = await fingerprintOf(run.collection)
+          let due = false
+          await changeState(run, 0, (now) => {
+            due = isLate(now) || isOutdated(now, built)
+            return due ? { ...now, asked: new Date().toISOString() } : undefined
+          })
+          if (due) {
+            healed++
+            await enqueue(run)
+          }
+        } catch (error) {
+          failed(run, error)
+        }
+        asked = run
+      }
+      if (stopped) await states().setItem(SWEPT_KEY, stopped)
+      else if (last) await states().removeItem(SWEPT_KEY)
+      for (const [run, state] of over) {
+        try {
+          await deleteReplaced(run, state, until, log)
+        } catch (error) {
+          failed(run, error)
+        }
+      }
     },
     /** The collections whose index the last run could not store, for the dashboard. */
     async problems(tenant: string): Promise<Array<{ collection: string; message: string }>> {

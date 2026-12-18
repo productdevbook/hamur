@@ -30,6 +30,7 @@ import {
   HEAL_MAX,
   HEAL_WAIT_MS,
   KEEP_REPLACED_MS,
+  SCAN_BATCH,
   WANTED_AFTER_MS,
   type SearchBlob,
   type SearchIndexOptions,
@@ -87,7 +88,7 @@ const log = {
 }
 const stateOf = (tenant: string, collection = "posts") =>
   useStorage("data").getItem<SearchState>(`cms:search:${tenant}:${collection}`)
-const sweep = () => indexes.sweep({ holds: () => true, log })
+const sweep = () => indexes.sweep({ until: Date.now() + 50_000, log })
 
 const writer = (tenant: string): Writer => ({
   db,
@@ -396,10 +397,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       indexes = make({ tenants: () => sweptTenants(db, [], true) })
       expect(await runDue(db, log, indexes)).toBe(true)
       expect(queued).toEqual([
-        { tenant: "base", collection: "posts" },
-        { tenant: "base", collection: "docs" },
-        { tenant: "a", collection: "posts" },
         { tenant: "a", collection: "docs" },
+        { tenant: "a", collection: "posts" },
+        { tenant: "base", collection: "docs" },
+        { tenant: "base", collection: "posts" },
       ])
       await runQueued()
       const { payload, found } = serve()
@@ -517,13 +518,13 @@ describe("runs and files", () => {
 
   test("a run lost after the sweep asked is asked again after ten minutes, and one sweep asks for a hundred at most", async () => {
     own({
-      tenants: async () => Array.from({ length: HEAL_MAX + 1 }, (_, index) => `t${index}`),
+      tenants: async () => Array.from({ length: HEAL_MAX + 1 }, (_, index) => `t${1000 + index}`),
       collections: ["posts"],
     })
     await sweep()
     expect(queued.splice(0)).toHaveLength(HEAL_MAX)
     await sweep()
-    expect(queued.splice(0)).toEqual([{ tenant: `t${HEAL_MAX}`, collection: "posts" }])
+    expect(queued.splice(0)).toEqual([{ tenant: `t${1000 + HEAL_MAX}`, collection: "posts" }])
     await sweep()
     expect(queued).toEqual([])
     later(HEAL_WAIT_MS)
@@ -531,6 +532,108 @@ describe("runs and files", () => {
     expect(queued.splice(0)).toHaveLength(HEAL_MAX)
     expect([HEAL_MAX, HEAL_WAIT_MS]).toEqual([100, 600_000])
   })
+
+  /** `count` sites whose index is up to date, the last one with an ask no run answered. */
+  async function manySites(count: number) {
+    own({ tenants: async () => ["a"], collections: ["posts"] })
+    serve()
+    await build("a")
+    const { built, hash } = (await stateOf("a"))!
+    const sites = Array.from({ length: count }, (_, index) => `t${1000 + index}`)
+    const wanted = { id: "lost", at: new Date(Date.now() - WANTED_AFTER_MS).toISOString() }
+    for (const site of sites)
+      await useStorage("data").setItem(`cms:search:${site}:posts`, {
+        built,
+        hash,
+        ...(site === sites.at(-1) ? { wanted } : {}),
+      } as never)
+    return sites
+  }
+
+  test("a sweep that runs out of time goes on at the next one, so a site at the end is reached", async () => {
+    const sites = await manySites(3 * SCAN_BATCH)
+    const states = await Promise.all(sites.map((site) => stateOf(site)))
+    const data = memoryDriver()
+    const getItem = data.getItem.bind(data)
+    data.getItem = async (key) => {
+      if (key.startsWith("cms:search:")) later(500)
+      return getItem(key)
+    }
+    mountStorage("data", data)
+    for (const [index, site] of sites.entries())
+      await useStorage("data").setItem(`cms:search:${site}:posts`, states[index] as never)
+    own({ tenants: async () => sites, collections: ["posts"] })
+    for (const left of [2, 1]) {
+      await sweep()
+      expect([left, queued.length]).toEqual([left, 0])
+    }
+    await sweep()
+    expect(queued).toEqual([{ tenant: sites.at(-1)!, collection: "posts" }])
+  })
+
+  test("a sweep asks for a lost run before the indexes that are missing", async () => {
+    const sites = await manySites(2)
+    const missing = Array.from({ length: HEAL_MAX }, (_, index) => `a${1000 + index}`)
+    own({ tenants: async () => [...missing, ...sites], collections: ["posts"] })
+    await sweep()
+    expect(queued).toHaveLength(HEAL_MAX)
+    expect(queued[0]).toEqual({ tenant: sites.at(-1)!, collection: "posts" })
+    queued.length = 0
+    await sweep()
+    expect(queued).toEqual([{ tenant: missing.at(-1)!, collection: "posts" }])
+  })
+
+  test("an index refused for its size is asked for again under another cms.search.maxBytes", async () => {
+    const options = { tenants: async () => ["a"], collections: ["posts"] }
+    own({ ...options, maxBytes: 16 })
+    await build("a")
+    expect((await stateOf("a"))!.message).toContain("over cms.search.maxBytes (16 B)")
+    await sweep()
+    expect(queued).toEqual([])
+    own(options)
+    await sweep()
+    expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
+    await runQueued()
+    expect((await stateOf("a"))!.message).toBeUndefined()
+    expect((await stateOf("a"))!.hash).toBeString()
+  })
+
+  test("the words a page lost before it was unpublished end with it, and the index without them stays", async () => {
+    rows = { one: "first", two: "second" }
+    await build("a")
+    const worded = (await stateOf("a"))!.hash!
+    rows.one = ""
+    await build("a")
+    const emptied = (await stateOf("a"))!.hash!
+    expect((await statusOf(urlOf("a.com", "posts", worded)))[0]).toBe(200)
+    delete rows.one
+    await build("a")
+    expect((await stateOf("a"))!.hash).toBe(emptied)
+    expect(await statusOf(urlOf("a.com", "posts", worded))).toEqual(GONE)
+    expect((await statusOf(urlOf("a.com", "posts", emptied)))[0]).toBe(200)
+    rows.two = "other"
+    await build("a")
+    expect((await statusOf(urlOf("a.com", "posts", emptied)))[0]).toBe(200)
+  })
+
+  test.each([false, true])(
+    "a page unpublished after the sweep withdrew an index ends the files before it (over maxBytes: %p)",
+    async (over) => {
+      own({ maxBytes: 2048 })
+      rows = { one: "first", two: "second" }
+      await build("a")
+      const old = (await stateOf("a"))!.hash!
+      rows.two = "other"
+      await build("a")
+      const { hash: _hash, built: _built, ...withdrawn } = (await stateOf("a"))!
+      await useStorage("data").setItem("cms:search:a:posts", withdrawn as never)
+      expect((await statusOf(urlOf("a.com", "posts", old)))[0]).toBe(200)
+      delete rows.one
+      if (over) rows.two = Array.from({ length: 400 }, (_, index) => `word${index}`).join(" ")
+      await build("a")
+      expect(await statusOf(urlOf("a.com", "posts", old))).toEqual(GONE)
+    },
+  )
 
   test("a replaced file is served for an hour, then 404, and the sweep deletes it", async () => {
     own({ tenants: async () => ["a"], collections: ["posts"] })

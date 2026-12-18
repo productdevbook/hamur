@@ -867,7 +867,7 @@ export type AskSearch = (tenant: string, collection: string) => Promise<void>
 /** What `cms:due` does for the search indexes: asks for those of the entries it announces, then sweeps them all. */
 export interface SearchSweep {
   ask: AskSearch
-  sweep(options: { holds(): boolean; log: NonNullable<Sweep["log"]> }): Promise<void>
+  sweep(options: { until: number; log: NonNullable<Sweep["log"]> }): Promise<void>
 }
 
 /**
@@ -1083,7 +1083,7 @@ export async function runDue(db: Database, log?: Sweep["log"], search?: SearchSw
       })
       if (next && holds())
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
-      await search?.sweep({ holds, log: log ?? useLogger().child({ name: "cms" }) })
+      await search?.sweep({ until: stop, log: log ?? useLogger().child({ name: "cms" }) })
     },
     { ttl: LEASE },
   )

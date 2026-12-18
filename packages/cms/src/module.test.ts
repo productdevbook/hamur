@@ -295,7 +295,7 @@ test.each([
     "HAMUR_E7122",
     'cms.search.collections[0] "posts" is not exposed to the client (expose: false); the search index is served to the browser',
   ],
-])(
+] as const)(
   "%s in cms.search.collections fails the build",
   async (_, posts, code, message) => {
     const app = await appOf(Object.values(CALLS), 'cms({ search: { collections: ["posts"] } })', {
