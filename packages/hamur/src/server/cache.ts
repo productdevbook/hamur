@@ -790,11 +790,21 @@ async function revalidateTags(
 /** Sends `tags` to the host's purge API; `fail` reports a call that failed, which never fails the revalidation. */
 export type CdnPurge = (tags: string[], mode: "expire" | "stale", fail: (error: unknown) => void) => Promise<void>
 
-let cdnPurge: CdnPurge | undefined
+/** Whether the preset's CDN keeps answers, and whether a purge of them has its credentials. */
+export type CdnPurgeState = "none" | "ready" | "no-credentials"
 
-/** Called by the cloudflare, netlify and vercel presets so `revalidateTag` and `revalidatePath` purge the CDN. */
-export function setCdnPurge(purge: CdnPurge | undefined): void {
+let cdnPurge: CdnPurge | undefined
+let purgeState: () => CdnPurgeState = () => "none"
+
+/** Called by the cloudflare, netlify and vercel presets so `revalidateTag` and `revalidatePath` purge the CDN; `state` is given by those whose CDN keeps answers. */
+export function setCdnPurge(purge: CdnPurge | undefined, state: () => CdnPurgeState = () => "none"): void {
   cdnPurge = purge
+  purgeState = state
+}
+
+/** `"none"` on a preset whose platform keeps no answer, `"no-credentials"` where one keeps them and nothing can purge them. */
+export function cdnPurgeState(): CdnPurgeState {
+  return purgeState()
 }
 
 /** The cache calls `server.pubsub` carries to the other instances. */

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import type { RouteRule } from "../config/types.ts"
 import type { Loader } from "../app/loader.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { defineHandler } from "../runtime/function.ts"
@@ -6,7 +7,7 @@ import { createAppHandler } from "../runtime/handler.ts"
 import { siteKey } from "../runtime/handler/cache.ts"
 import { resolveSite, siteBase, tenantSites, type SiteTenant } from "../shared/site.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
-import { cachedHandler, cacheFork, invalidateRouteCache } from "./cache.ts"
+import { cachedHandler, cacheFork, invalidateRouteCache, revalidateTag, setCdnPurge } from "./cache.ts"
 import { useSiteConfig } from "./config.ts"
 import { createEvent, type CreateEventOptions } from "./event.ts"
 import { eventHandler, runHandler } from "./handler.ts"
@@ -63,23 +64,45 @@ describe("the key of a request's cache entry", () => {
     siteKey(await resolved(url, options, tenants))
 
   test("with tenants it starts with the tenant id: a config tenant's, a source tenant's, the base site's", async () => {
-    expect(await keyOf("http://a.com/p?q=1")).toBe("a|a.com/p?q=1")
-    expect(await keyOf("http://c.com/p")).toBe("c|c.com/p")
-    expect(await keyOf("http://d.com/")).toBe("d|d.com/")
+    expect(await keyOf("http://a.com/p?q=1")).toMatch(/^a:[0-9a-f]{16}\|a\.com\/p\?q=1$/)
+    expect(await keyOf("http://c.com/p")).toMatch(/^c:[0-9a-f]{16}\|c\.com\/p$/)
+    expect(await keyOf("http://d.com/")).toMatch(/^d:[0-9a-f]{16}\|d\.com\/$/)
     expect(await keyOf("http://example.com/p")).toBe("base|example.com/p")
     expect(await keyOf("http://evil.test/p")).toBe("base|evil.test/p")
   })
 
+  test("a tenant's url, name or indexable changes its keys, the same on every instance", async () => {
+    const answer: Answer = { id: "c", hosts: ["c.com"], url: "https://c.com", name: "C" }
+    const keyWith = (given: Partial<Answer>) =>
+      keyOf(
+        "http://c.com/p",
+        {},
+        createTenantResolver({
+          site,
+          tenants: new Map(),
+          source: defineTenantSource({ lookup: async () => ({ ...answer, ...given }) }),
+          baseHosts: () => ["example.com"],
+          warn() {},
+          error() {},
+        }),
+      )
+    const keys = await Promise.all(
+      [{}, { url: "https://new.com" }, { name: "New" }, { indexable: false }, { name: undefined }].map(keyWith),
+    )
+    expect(new Set(keys).size).toBe(5)
+    expect(await keyWith({})).toBe(keys[0]!)
+  })
+
   test("a tenant's key carries its host name without the port, with or without a public origin", async () => {
-    expect(await keyOf("http://c.com:8443/p")).toBe("c|c.com/p")
-    expect(await keyOf("http://a.com:8443/p")).toBe("a|a.com/p")
-    expect(await keyOf("http://c.com:8443/p", { origin: "https://example.com" })).toBe("c|c.com/p")
+    expect(await keyOf("http://c.com:8443/p")).toMatch(/^c:[0-9a-f]{16}\|c\.com\/p$/)
+    expect(await keyOf("http://a.com:8443/p")).toMatch(/^a:[0-9a-f]{16}\|a\.com\/p$/)
+    expect(await keyOf("http://c.com:8443/p", { origin: "https://example.com" })).toMatch(/^c:[0-9a-f]{16}\|c\.com\/p$/)
   })
 
   test("under a public origin a tenant keeps its own host after its id, and any other host has the public origin's", async () => {
     const origin = "https://example.com"
-    expect(await keyOf("http://a.com:3000/p", { origin })).toBe("a|a.com/p")
-    expect(await keyOf("http://c.com/p?q=1", { origin })).toBe("c|c.com/p?q=1")
+    expect(await keyOf("http://a.com:3000/p", { origin })).toMatch(/^a:[0-9a-f]{16}\|a\.com\/p$/)
+    expect(await keyOf("http://c.com/p?q=1", { origin })).toMatch(/^c:[0-9a-f]{16}\|c\.com\/p\?q=1$/)
     expect(await keyOf("http://evil.test/p", { origin })).toBe("base|example.com/p")
   })
 
@@ -92,13 +115,21 @@ describe("the key of a request's cache entry", () => {
   test("cacheFork keeps the request's tenant, so useSiteConfig of the fork reads it", async () => {
     const fork = cacheFork(await resolved("http://c.com/p"), [])
     expect(useSiteConfig(fork)).toMatchObject({ url: "https://c.com", name: "C", tenant: "c" })
-    expect(siteKey(fork)).toBe("c|c.com/p")
+    expect(siteKey(fork)).toMatch(/^c:[0-9a-f]{16}\|c\.com\/p$/)
   })
 })
 
 const typedLoad = <T>(load: Loader<T>) => load
 
-function serve(options: { origin?: string; tenants?: boolean } = {}) {
+function serve(
+  options: {
+    origin?: string
+    tenants?: boolean
+    runtime?: { name: string }
+    cdnTagHeader?: string
+    rule?: RouteRule
+  } = {},
+) {
   const tenants = options.tenants ?? true
   const answers = sourceTenants()
   let down = false
@@ -126,7 +157,8 @@ function serve(options: { origin?: string; tenants?: boolean } = {}) {
       },
     },
     rootId: "r",
-    runtime: { name: "bun" },
+    runtime: options.runtime ?? { name: "bun" },
+    ...(options.cdnTagHeader ? { cdnTagHeader: options.cdnTagHeader } : {}),
     site: siteBase(tenants ? SITE : { url: SITE.url, name: SITE.name }, "production"),
     siteEnv: {},
     ...(tenants
@@ -140,7 +172,7 @@ function serve(options: { origin?: string; tenants?: boolean } = {}) {
         }
       : {}),
     server: { logLevel: "silent" },
-    routeRules: { "/": { cache: { maxAge: 60 } } },
+    routeRules: { "/": options.rule ?? { cache: { maxAge: 60 } } },
     serverRoutes: rawRoutes([
       { name: "stamp", path: "/api/stamp", handler: async () => ({ default: stamp }) },
       {
@@ -155,7 +187,11 @@ function serve(options: { origin?: string; tenants?: boolean } = {}) {
   } as unknown as Parameters<typeof createAppHandler>[0])
   const get = async (url: string) => {
     const response = await handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
-    return { text: await response.text(), cacheControl: response.headers.get("cache-control") }
+    return {
+      text: await response.text(),
+      cacheControl: response.headers.get("cache-control"),
+      tags: response.headers.get("x-tags"),
+    }
   }
   const fail = (on: boolean) => {
     down = on
@@ -188,6 +224,49 @@ for (const origin of [undefined, "https://example.com"])
       }
     })
 
+    for (const [name, rule] of [
+      ["netlify", { isr: 60 }],
+      ["netlify", { swr: 60 }],
+      ["vercel", { cache: { maxAge: 60 } }],
+    ] as const)
+      test(`the answer a CDN keeps under ${JSON.stringify(rule)} on ${name} carries its tenant's own tag, first, which no entry holds`, async () => {
+        const { get } = serve({ origin, runtime: { name }, cdnTagHeader: "x-tags", rule })
+        for (let round = 0; round < 2; round++) {
+          expect((await get("http://a.com/")).tags).toBe("hamur:tenant:a,path:/,route:index,layout:/")
+          expect((await get("http://c.com/")).tags).toBe("hamur:tenant:c,path:/,route:index,layout:/")
+          expect((await get("http://example.com/")).tags).toBe("path:/,route:index,layout:/")
+        }
+      })
+
+    test("an answer whose cache headers the app set has the tenant's tag; a private one and a preset without the header have none", async () => {
+      const tagsOf = async (cacheControl: string, cdnTagHeader: string | undefined = "x-tags") => {
+        const headers = { "cache-control": cacheControl }
+        const { get } = serve({ origin, runtime: { name: "vercel" }, cdnTagHeader, rule: { headers } })
+        return (await get("http://a.com/")).tags
+      }
+      expect(await tagsOf("public, s-maxage=60")).toBe("hamur:tenant:a")
+      expect(await tagsOf("private, max-age=60")).toBeNull()
+      expect(await tagsOf("no-store")).toBeNull()
+      expect(await tagsOf("public, s-maxage=60", "")).toBeNull()
+    })
+
+    test("more tags than the host takes leave the tenant's in, and revalidateTag of it purges the CDN and no entry", async () => {
+      const tags = Array.from({ length: 130 }, (_, i) => `t${i}`)
+      const rule = { cache: { maxAge: 60, tags } }
+      const { get } = serve({ origin, runtime: { name: "vercel" }, cdnTagHeader: "x-tags", rule })
+      const first = await get("http://a.com/")
+      expect(first.tags!.split(",")).toEqual(["hamur:tenant:a", ...tags.slice(0, 127)])
+      const purged: string[][] = []
+      setCdnPurge(async (list) => void purged.push(list))
+      try {
+        await revalidateTag("hamur:tenant:a")
+      } finally {
+        setCdnPurge(undefined)
+      }
+      expect(purged).toEqual([["hamur:tenant:a"]])
+      expect((await get("http://a.com/")).text).toBe(first.text)
+    })
+
     test("a host the source moves to another tenant gets a new entry", async () => {
       const { get, answers } = serve({ origin })
       const start = Date.now()
@@ -196,6 +275,39 @@ for (const origin of [undefined, "https://example.com"])
       answers["c.com"] = { id: "c-moved", hosts: ["c.com"], url: "https://c.com", name: "C" }
       setSystemTime(new Date(start + 31_000))
       expect((await get("http://c.com/")).text).toContain("<p>c-moved c-moved 2</p>")
+    })
+
+    test("a tenant whose url changes gets new page, handler and cached handler entries while the old ones are fresh", async () => {
+      const { get, answers } = serve({ origin })
+      const start = Date.now()
+      const read = async () => [
+        /<p>.*<\/p>/.exec((await get("http://c.com/")).text)![0],
+        (await get("http://c.com/api/stamp")).text,
+        (await get("http://c.com/api/count")).text,
+      ]
+      setSystemTime(new Date(start))
+      const first = await read()
+      expect(first).toEqual(["<p>c c 1</p>", "stamp 1", "1"])
+      expect(await read()).toEqual(first)
+      answers["c.com"] = { id: "c", hosts: ["c.com"], url: "https://new.com", name: "C" }
+      setSystemTime(new Date(start + 31_000))
+      expect(await read()).toEqual(["<p>c c 2</p>", "stamp 2", "2"])
+    })
+
+    test("an instance that still has a tenant's old url fills only the old entry", async () => {
+      const one = serve({ origin })
+      const two = serve({ origin })
+      const start = Date.now()
+      setSystemTime(new Date(start))
+      await one.get("http://c.com/")
+      setSystemTime(new Date(start + 20_000))
+      await two.get("http://d.com/")
+      for (const { answers } of [one, two])
+        answers["c.com"] = { id: "c", hosts: ["c.com"], url: "https://new.com", name: "C" }
+      setSystemTime(new Date(start + 29_000))
+      await one.get("http://c.com/?late")
+      const late = await two.get("http://c.com/?late")
+      expect(late.text).toContain('href="https://new.com/')
     })
 
     test("invalidateRouteCache of a tenant's URL clears that tenant's entry only", async () => {

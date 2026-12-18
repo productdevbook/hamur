@@ -11,16 +11,24 @@ interface NetlifyContext {
 
 const MINUTE = 60_000
 
+const platformEnv = (): Record<string, string | undefined> => globalThis.process?.env ?? {}
+
+/** Whether `netlifyPurge` has a site and a token. */
+export function netlifyPurgeReady(options: CdnPurgeConfig["netlify"] = {}): boolean {
+  const { SITE_ID, NETLIFY_PURGE_API_TOKEN } = platformEnv()
+  return Boolean((options.siteId ?? SITE_ID) && (options.token ?? NETLIFY_PURGE_API_TOKEN))
+}
+
 /** The site's purge by tag in one call; without `siteId` or `token` the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`, and nothing is sent when either is missing. */
 export function netlifyPurge(options: CdnPurgeConfig["netlify"] = {}): CdnPurge {
   return async (tags, _mode, fail) => {
-    const env: Record<string, string | undefined> = globalThis.process?.env ?? {}
-    const siteId = options.siteId ?? env.SITE_ID
+    if (!netlifyPurgeReady(options)) return
+    const { SITE_ID, NETLIFY_PURGE_API_TOKEN } = platformEnv()
+    const siteId = options.siteId ?? SITE_ID!
     const token =
       options.token === undefined
-        ? env.NETLIFY_PURGE_API_TOKEN
+        ? NETLIFY_PURGE_API_TOKEN!
         : purgeSecret(options.token, "server.cdnPurge.netlify.token")
-    if (!siteId || !token) return
     await postPurge(
       "Netlify",
       "https://api.netlify.com/api/v1/purge",
@@ -38,7 +46,7 @@ export default function serve(
   handler: AppHandler,
   options: Pick<EntryOptions, "scheduledTasks"> & { cdnPurge?: CdnPurgeConfig["netlify"] } = {},
 ) {
-  setCdnPurge(netlifyPurge(options.cdnPurge))
+  setCdnPurge(netlifyPurge(options.cdnPurge), () => (netlifyPurgeReady(options.cdnPurge) ? "ready" : "no-credentials"))
   const fetch = (request: Request, context?: NetlifyContext) =>
     handler.fetch(request, {
       waitUntil: context?.waitUntil ? (promise) => context.waitUntil!(promise) : undefined,

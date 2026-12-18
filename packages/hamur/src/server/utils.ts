@@ -6,6 +6,7 @@ import { checkedStatus } from "../shared/status.ts"
 import { appTarget, isExternal, locationHeaders } from "../shared/url.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { withOrigin } from "../shared/public-url.ts"
+import { inputTextHash } from "../shared/function-hash.ts"
 import { BASE_TENANT, tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
 import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
@@ -189,10 +190,33 @@ export function cacheHost(event: HamurEvent): string {
   return getRequestURL(event).host
 }
 
-/** What every cache key built from a request starts with: `<tenant>|<host>` once the app handler resolved a tenant for it (the app has `site.tenants` or a tenant source), else `cacheHost` alone. */
+const siteHashes = new WeakMap<SiteConfig, string>()
+
+/** 16 hex digits of the `url`, `name` and `indexable` of a tenant, the same on every instance. */
+function siteHash(site: SiteConfig): string {
+  let hash = siteHashes.get(site)
+  if (hash === undefined)
+    siteHashes.set(site, (hash = inputTextHash(JSON.stringify([site.url, site.name, site.indexable]))))
+  return hash
+}
+
+/**
+ * `<tenant>:<hash>`, the request's tenant in a cache key, `base` for the base site. The hash is of the tenant's `url`, `name` and
+ * `indexable`, so an answer rendered with one of them is not found once it changes, and an instance that still has the old value
+ * reads and fills only the old entries.
+ */
+export function tenantKey(event: HamurEvent): string {
+  const tenant = requestTenant(event)
+  return tenant ? `${tenant.tenant}:${siteHash(tenant)}` : BASE_TENANT
+}
+
+/**
+ * What every cache key built from a request starts with: `<tenantKey>|<host>` once the app handler resolved a tenant for it (the app
+ * has `site.tenants` or a tenant source), else `cacheHost` alone.
+ */
 export function cacheSite(event: HamurEvent): string {
   if (eventInternals(event).tenant === undefined) return cacheHost(event)
-  return `${requestTenant(event)?.tenant ?? BASE_TENANT}|${cacheHost(event)}`
+  return `${tenantKey(event)}|${cacheHost(event)}`
 }
 
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */

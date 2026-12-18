@@ -13,7 +13,8 @@ import {
   appPath,
   type CacheLife,
 } from "../../server/cache.ts"
-import { cdnTagValue } from "../../server/cache-tag.ts"
+import { cdnTagValue, tenantCdnTag } from "../../server/cache-tag.ts"
+import { requestTenant } from "../../server/utils.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
@@ -103,14 +104,37 @@ export function cdnCacheControl(
   return withHeaders(response, added)
 }
 
-/** A shared cached answer carries its entry's tags in the CDN tag header; a `private` or `no-store` one carries none. */
+const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
+
+/** Whether the CDN may keep `response`, by the most specific cache header it has (RFC 9213 §2.2). */
+function keptByCdn(
+  { cdnCacheHeader, cdnAnswers, runtime }: CdnContext,
+  response: Response,
+  event: HamurEvent,
+): boolean {
+  // Vercel reads no headers of an ISR function's answer
+  if (runtime.name === "vercel" && cdnAnswers.has(event)) return false
+  const { headers } = response
+  const control =
+    (cdnCacheHeader && headers.get(cdnCacheHeader)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control")
+  return !!control && !PRIVATE.test(control) && /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i.test(control)
+}
+
+/**
+ * The CDN tag header: the tags of the cache entry that answered, unless the answer is `private` or `no-store`, and before them the
+ * tenant's own tag on each answer of a tenant the CDN may keep, whoever set its cache headers.
+ */
 export function withCdnTags(context: CdnContext, response: Response, event: HamurEvent, request: Request): Response {
   const { runtime, cdnTagHeader, cutTagRoutes, log, withHeaders, routeOf } = context
   if (!cdnTagHeader) return response
-  const tags = answerTags(event)
-  if (!tags?.length || /(^|[\s,])(private|no-store)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? ""))
-    return response
-  const { value, cut, limit } = cdnTagValue(tags, runtime.name)
+  const tenant = requestTenant(event)?.tenant
+  const own = tenant !== undefined && keptByCdn(context, response, event) ? [tenantCdnTag(tenant)] : []
+  const tags = PRIVATE.test(response.headers.get("cache-control") ?? "") ? [] : (answerTags(event) ?? [])
+  if (!tags.length) {
+    const set = response.headers.get(cdnTagHeader)
+    return own.length ? withHeaders(response, [[cdnTagHeader, [...own, ...(set ? [set] : [])].join(",")]]) : response
+  }
+  const { value, cut, limit } = cdnTagValue([...own, ...tags], runtime.name)
   if (cut) {
     const route = routeOf(request) ?? appPath(event)
     if (!cutTagRoutes.has(route)) {
