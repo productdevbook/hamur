@@ -13,6 +13,7 @@ import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
+import { purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -1146,6 +1147,10 @@ export async function runDue(db: Database, log?: Sweep["log"], search?: SearchSw
     "cms:due",
     async () => {
       const storage = useStorage("data")
+      const cmsLog = log ?? useLogger().child({ name: "cms" })
+      const purged = purgeAgain({ until: stop, log: cmsLog }).catch((error: unknown) =>
+        cmsLog.error(error, "cms: the second purges of the CDN could not be read"),
+      )
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
       const entriesStop = search ? stop - SEARCH_SHARE : stop
       const next = await sweepDue(db, {
@@ -1156,10 +1161,11 @@ export async function runDue(db: Database, log?: Sweep["log"], search?: SearchSw
       })
       if (next && Date.now() < stop)
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
-      if (!search) return
-      const searchLog = log ?? useLogger().child({ name: "cms" })
-      await askAgain(db, search.ask, stop - REPAIR_SHARE, searchLog)
-      await search.sweep({ until: stop, log: searchLog })
+      if (search) {
+        await askAgain(db, search.ask, stop - REPAIR_SHARE, cmsLog)
+        await search.sweep({ until: stop, log: cmsLog })
+      }
+      await purged
     },
     { ttl: LEASE },
   )

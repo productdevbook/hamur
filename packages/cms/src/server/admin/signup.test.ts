@@ -1,13 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { cachedHandler } from "../../../../hamur/src/server/cache.ts"
+import { cachedHandler, setCdnPurge, type CdnPurgeState } from "../../../../hamur/src/server/cache.ts"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent, eventInternals, setServerLogger } from "../../../../hamur/src/server/event.ts"
 import { runHandler } from "../../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../../hamur/src/server/storage/drivers/memory.ts"
 import { createConsoleSink, createLogger } from "../../../../hamur/src/log/index.ts"
-import { mountStorage, unmountStorage } from "../../../../hamur/src/server/storage/index.ts"
+import { mountStorage, unmountStorage, useStorage } from "../../../../hamur/src/server/storage/index.ts"
 import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
@@ -23,6 +23,7 @@ import { createCmsTenantSource, createTenantReader, finishSignups, settingsOf } 
 import { setAuthz } from "../../../../hamur/src/server/authz/define.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
+import { runDue } from "../publish.ts"
 import { answerAdminApi } from "./api.ts"
 import { NO_RESOLVER, type AdminDomain } from "./domains.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -585,24 +586,80 @@ function suite(
         expect(await primaries()).toEqual(["b.sites.example.com"])
       })
 
-      test("a cached page of either site that read useTenant is rendered again after the move", async () => {
-        await verified("shop.com")
-        records = {}
-        publish((await add("shop.com", grace))[1])
-        const useTenant = createTenantReader({ database: () => db })
-        let renders = 0
-        const page = cachedHandler(async (event) => `${(await useTenant(event))!.id} ${++renders}`, {
-          maxAge: 600,
-          base: "domain-answers",
+      describe("the copies a CDN keeps", () => {
+        const purges: string[][] = []
+        let failure: Error | undefined
+        let state: CdnPurgeState
+        const at = new Date("2026-12-18T10:00:00.000Z").getTime()
+        const primary = { method: "PATCH", json: { primary: true } }
+        beforeEach(() => {
+          mountStorage("data", memoryDriver())
+          purges.length = 0
+          failure = undefined
+          state = "ready"
+          setCdnPurge(
+            async (tags, _mode, fail) => {
+              const own = tags.filter((tag) => tag.startsWith("hamur:"))
+              if (own.length) purges.push(own)
+              if (failure) fail(failure)
+            },
+            () => state,
+          )
         })
-        const read = async (tenant: string) => {
-          const event = createEvent(new Request(`https://${tenant}.sites.example.com/page`))
-          eventInternals(event).tenant = { tenant } as SiteConfig
-          return (await runHandler(page, event)).text()
-        }
-        expect([await read("a"), await read("b"), await read("a")]).toEqual(["a 1", "b 2", "a 1"])
-        expect((await check("shop.com", grace))[0]).toBe(200)
-        expect([await read("a"), await read("b")]).toEqual(["a 3", "b 4"])
+        afterEach(async () => {
+          setSystemTime()
+          setCdnPurge(undefined)
+          await unmountStorage("data")
+        })
+
+        test("another primary domain, a lost and a removed one purge their site's, at once and once by cms:due after 30 seconds", async () => {
+          for (const host of ["shop.com", "www.shop.com"]) await verified(host)
+          expect(purges).toEqual([])
+          setSystemTime(new Date(at))
+          expect((await domains("/shop.com", primary))[1]).not.toHaveProperty("notice")
+          expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+          setSystemTime(new Date(at + 20_000))
+          expect((await domains("/shop.com", primary))[0]).toBe(200)
+          expect(purges).toEqual([])
+          expect((await domains("/www.shop.com", { method: "DELETE" }))[0]).toBe(200)
+          expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+          setSystemTime(new Date(at + 49_000))
+          await runDue(db)
+          expect(purges).toEqual([])
+          setSystemTime(new Date(at + 50_000))
+          await runDue(db)
+          await runDue(db)
+          expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+          records = {}
+          publish((await add("shop.com", grace))[1])
+          expect((await check("shop.com", grace))[0]).toBe(200)
+          expect(purges).toEqual([["hamur:tenant:a"]])
+        })
+
+        test("without credentials the change is made and the answer says what the CDN may serve; with no CDN it does not", async () => {
+          state = "no-credentials"
+          await verified("shop.com")
+          expect((await domains("/shop.com", primary))[1]).toMatchObject({
+            primary: true,
+            notice:
+              "The CDN could not be purged, since server.cdnPurge has no credentials: it may go on serving copies made before this change until they expire.",
+          })
+          state = "none"
+          expect((await domains("/a.sites.example.com", primary))[1]).not.toHaveProperty("notice")
+          expect([purges, await useStorage("data").getKeys("cms:cdn:")]).toEqual([[], []])
+        })
+
+        test("a purge that fails leaves the change, and the sweep tries again", async () => {
+          await verified("shop.com")
+          failure = new Error("Vercel answered 500")
+          setSystemTime(new Date(at))
+          expect((await domains("/shop.com", primary))[0]).toBe(200)
+          expect(await primaries()).toContain("shop.com")
+          failure = undefined
+          setSystemTime(new Date(at + 30_000))
+          await runDue(db)
+          expect(purges).toEqual([["hamur:tenant:a"], ["hamur:tenant:a"]])
+        })
       })
 
       test("a lookup of the holder's record that gives no definite answer changes nothing", async () => {

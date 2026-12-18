@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import { createError, rateLimit, revalidateTag, useLogger, type HamurEvent } from "hamur/server"
+import { createError, rateLimit, useLogger, type HamurEvent } from "hamur/server"
 import {
   BASE_TENANT,
   configuredHost,
@@ -9,7 +9,7 @@ import {
   toBase64Url,
 } from "hamur/server/internal"
 import type { AdminTenancy } from "../../types.ts"
-import { settingsTag } from "../cache-tags.ts"
+import { purgeSite } from "../cdn.ts"
 import { txtRecords } from "../dns.ts"
 import { domainOf } from "../domain-check.ts"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
@@ -26,6 +26,8 @@ export interface AdminDomain {
   record?: { name: string; type: "TXT"; value: string }
   /** When the domain went to another site, whose record was there while this site's was gone. */
   lostAt?: string
+  /** What the CDN may go on serving after this change. */
+  notice?: string
 }
 
 interface Row {
@@ -259,19 +261,30 @@ async function giveDomain(
   await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
 }
 
-/** Drops what this instance and the caches keep of a host that was verified, and of the site that lost it. */
-async function domainMoved(tenant: string, host: string, holder: Holder | undefined): Promise<void> {
+/** Drops what this instance keeps of a host that was verified, and what the CDN keeps of the site that lost it. */
+async function domainMoved(event: HamurEvent, host: string, holder: Holder | undefined): Promise<string | undefined> {
   forgetTenantHosts([host, ...(holder?.hosts ?? [])])
-  if (!holder) return
-  const log = useLogger().child({ name: "cms" })
+  if (!holder) return undefined
   if (holder.fallback === undefined)
-    log.error(`cms: site ${JSON.stringify(holder.tenant)} lost ${host}, its last verified domain, and has no address`)
-  try {
-    for (const id of [holder.tenant, tenant]) await revalidateTag(settingsTag(id), { mode: "expire" })
-  } catch (error) {
-    log.error(error, `cms: ${host} moved to another site, but what cached pages of both show is not revalidated`)
-  }
+    useLogger()
+      .child({ name: "cms" })
+      .error(`cms: site ${JSON.stringify(holder.tenant)} lost ${host}, its last verified domain, and has no address`)
+  return purgeSite(event, holder.tenant)
 }
+
+/** Drops what this instance and the CDN keep of `tenant`, whose primary domain changed or which removed `removed`. */
+async function addressChanged(
+  event: HamurEvent,
+  db: Database,
+  tenant: string,
+  removed: string[] = [],
+): Promise<{ notice?: string }> {
+  const hosts = (await domainRows(db, tenant)).filter(isVerified).map(({ host }) => host)
+  forgetTenantHosts([...hosts, ...removed])
+  return noticed(await purgeSite(event, tenant))
+}
+
+const noticed = (notice: string | undefined) => (notice === undefined ? {} : { notice })
 
 /**
  * Verifies `host` when its TXT records hold the token of this site's row. A domain another site has verified is taken from it when its
@@ -314,8 +327,8 @@ export async function checkDomain(
     failed = { error }
   }
   const now = await ownDomain(db, tenant, host)
-  if (isVerified(now)) await domainMoved(tenant, host, holder)
-  else if (now.verify_token === token) {
+  if (isVerified(now)) return { ...domainOfRow(now, tenancy), ...noticed(await domainMoved(event, host, holder)) }
+  if (now.verify_token === token) {
     const other = await holderOf(db, tenancy, tenant, host)
     if (failed && (!other || other.token === holder?.token)) throw failed.error
     throw held()
@@ -325,6 +338,7 @@ export async function checkDomain(
 
 /** Makes the verified domain `host` the primary one, the origin of the site's `url`. */
 export async function makePrimary(
+  event: HamurEvent,
   db: Database,
   tenancy: AdminTenancy,
   tenant: string,
@@ -350,17 +364,19 @@ export async function makePrimary(
       db.run`${note(tenant, host, user, "primary", () => "is_primary = 1")}`,
     ]),
   )
-  return domainOfRow(await verifiedRow(), tenancy)
+  const now = await verifiedRow()
+  return { ...domainOfRow(now, tenancy), ...(await addressChanged(event, db, tenant)) }
 }
 
 /** Removes `host` from `tenant`; the primary domain and the site's first address stay. Added again, it has a new token. */
 export async function removeDomain(
+  event: HamurEvent,
   db: Database,
   { baseDomain }: AdminTenancy,
   tenant: string,
   user: string,
   host: string,
-): Promise<{ host: string }> {
+): Promise<{ host: string; notice?: string }> {
   const refuse = (row: Row) => {
     if (Number(row.is_primary) === 1)
       throw createError({ status: 409, message: `${host} is the primary domain; make another one primary first` })
@@ -376,5 +392,5 @@ export async function removeDomain(
     ]),
   )
   if (removed.changes === 0) refuse(await ownDomain(db, tenant, host))
-  return { host }
+  return { host, ...(await addressChanged(event, db, tenant, [host])) }
 }

@@ -472,9 +472,9 @@ async function domains(
   if (action !== undefined) return answerMessage(404, "Not Found")
   if (method === "PATCH") {
     if (body.primary !== true) throw bad(`primary must be true (got ${shown(body.primary)})`)
-    return answer(await makePrimary(db, tenancy, tenant, user, host))
+    return answer(await makePrimary(event, db, tenancy, tenant, user, host))
   }
-  if (method === "DELETE") return answer(await removeDomain(db, tenancy, tenant, user, host))
+  if (method === "DELETE") return answer(await removeDomain(event, db, tenancy, tenant, user, host))
   return answerMessage(404, "Not Found")
 }
 

@@ -35,6 +35,7 @@ import { previewLink, readPreviewLink } from "./preview.ts"
 import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { answerAdminApi } from "./admin/api.ts"
+import { makePrimary } from "./admin/domains.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { DOMAIN_CHECK } from "./domain-check.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
@@ -1060,6 +1061,35 @@ describe("signup on the base host", () => {
     expect((await signUp(get, "", "c")).status).toBe(401)
     expect((await signUp(get, cookieOf(await get("http://d.com/login")), "c", "d.com")).status).toBe(403)
     expect(await db.sql`select id from cms_tenants`).toEqual([{ id: "d" }])
+  })
+})
+
+describe("a cached answer of a site whose primary domain or name changes", () => {
+  test("a page has the new canonical on every host at once, though its entry is still fresh", async () => {
+    await tenant("c", [{ host: "c.sites.example.com", primary: true }, { host: "shop.com" }])
+    await entry("c", "hello", "/hello", "published", "Hello")
+    const { get } = serve({ routeRules: { "/hello": { isr: true } } })
+    const canonical = async (host: string) =>
+      /<link rel="canonical" href="([^"]*)"/.exec(await (await get(`http://${host}/hello`)).text())?.[1]
+    const hosts = ["c.sites.example.com", "shop.com"]
+    for (const host of hosts) expect(await canonical(host)).toBe("https://c.sites.example.com/hello")
+    await makePrimary(createEvent(new Request("http://shop.com/")), db, adminDeps.tenancy!, "c", "u1", "shop.com")
+    for (const host of hosts) expect(await canonical(host)).toBe("https://shop.com/hello")
+  })
+
+  test("llms.txt and a feed have the new name", async () => {
+    await tenant("c", [{ host: "c.sites.example.com", primary: true }], {
+      settings: { feeds: [{ path: "/feed.xml", collections: ["posts"] }] },
+    })
+    await entry("c", "hello", "/hello", "published", "Hello")
+    const { get } = serve()
+    const heads = async () => [
+      (await (await get("http://c.sites.example.com/llms.txt")).text()).split("\n")[0],
+      /<title>([^<]*)</.exec(await (await get("http://c.sites.example.com/feed.xml")).text())?.[1],
+    ]
+    expect(await heads()).toEqual(["# C", "C"])
+    await db.run`update cms_tenants set name = 'New' where id = 'c'`
+    expect(await heads()).toEqual(["# New", "New"])
   })
 })
 
