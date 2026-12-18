@@ -52,9 +52,11 @@ Pick by how the number is entered.
 
 ## Examples
 
-| Example | How                                                                         |
-| ------- | --------------------------------------------------------------------------- |
-| `hero`  | A number field with a scrub area label and increment and decrement buttons. |
+| Example  | How                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A number field with a scrub area label and increment and decrement buttons.                                                        |
+| `format` | `format` with a `unit` style in degrees Celsius and a `percent` style: the text carries the unit, the value stays a number.        |
+| `steps`  | `step` 5, `smallStep` 1 with Alt, `largeStep` 25 with Shift, and `snapOnStep`: a Shift step from 45 lands on 50, a typed 42 on 45. |
 
 ## Animation
 

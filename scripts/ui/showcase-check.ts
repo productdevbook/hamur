@@ -76,6 +76,7 @@ const components = [
   'SwitchForm',
   'SwitchAction',
   'Field',
+  'FieldAsyncValidation',
   'Form',
   'FormAction',
   'FormZod',
@@ -124,6 +125,7 @@ const components = [
   'ClipboardLink',
   'ClipboardGenerated',
   'Input',
+  'InputStates',
   'Toggle',
   'ToggleControlled',
   'ToggleAction',
@@ -174,6 +176,8 @@ const components = [
   'SegmentGroupControlled',
   'SegmentGroupForm',
   'NumberField',
+  'NumberFieldFormat',
+  'NumberFieldSteps',
   'Slider',
   'SliderRangeSlider',
   'SliderSteps',
@@ -4092,6 +4096,24 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (!text) throw new Error('the error did not show')
     return `error "${text}"`
   },
+  async FieldAsyncValidation(page) {
+    const input = page.locator('.host input')
+    await attributeIs(input, 'aria-invalid', null, 'on mount')
+    await input.click()
+    await page.keyboard.type('ab')
+    await errorShows(page, 'Use at least 3 characters.', 'typing ab')
+    await attributeIs(input, 'aria-invalid', 'true', 'typing ab')
+    await page.keyboard.type('a')
+    await maskedErrorsAre(page, [], 'typing aba')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('ada')
+    await errorShows(page, '"ada" is taken. Try another name.', 'typing ada')
+    await attributeIs(input, 'aria-invalid', 'true', 'typing ada')
+    await page.keyboard.type('2')
+    await maskedErrorsAre(page, [], 'typing ada2')
+    await attributeIs(input, 'aria-invalid', null, 'typing ada2')
+    return 'ab says at least 3 characters, aba passes, ada waits for the async check and says it is taken with aria-invalid, ada2 clears the error'
+  },
   async Form(page) {
     await page.locator('.host input').first().fill('Ada')
     await page.locator('.host button[type=submit]').click()
@@ -5252,6 +5274,29 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await disabled.getAttribute('data-disabled')) === null)
       throw new Error('the disabled input has no data-disabled')
     return `typed "${await input.inputValue()}", disabled input is not editable`
+  },
+  async InputStates(page) {
+    const input = page.locator('.host input')
+    const filled = page.locator('.host .input-state-filled')
+    const lit = async () => (await computed(filled, 'backgroundColor')) !== 'rgba(0, 0, 0, 0)'
+    for (const name of ['data-focused', 'data-filled', 'data-touched', 'data-dirty'])
+      await attributeIs(input, name, null, `on mount ${name}`)
+    if (await lit()) throw new Error('the Filled badge is lit on mount')
+    await input.click()
+    await attributeIs(input, 'data-focused', '', 'clicking the input')
+    await page.keyboard.type('Ada')
+    await attributeIs(input, 'data-filled', '', 'typing')
+    await attributeIs(input, 'data-dirty', '', 'typing')
+    await until(page, lit, true, () => 'typing: the Filled badge is not lit')
+    await page.keyboard.press('Tab')
+    await attributeIs(input, 'data-touched', '', 'leaving the input')
+    await attributeIs(input, 'data-focused', null, 'leaving the input')
+    await input.focus()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await attributeIs(input, 'data-filled', null, 'clearing')
+    await until(page, lit, false, () => 'clearing: the Filled badge is still lit')
+    return 'focus, filled and dirty show while typing and light their badges, touched shows after Tab, clearing the text removes filled'
   },
   async Toggle(page) {
     const bold = page.locator('.host button[aria-label=Bold]')
@@ -6915,6 +6960,58 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     if ((await page.locator('.host .scrub').count()) !== 1) throw new Error('no scrub area')
     return 'steppers step, minimum and maximum clamp, typed value commits on blur, currency format steps by 0.5'
+  },
+  async NumberFieldFormat(page) {
+    const inputs = page.locator('.host input.nf-input')
+    const temperature = inputs.nth(0)
+    const discount = inputs.nth(1)
+    const compact = (el: typeof temperature) => el.inputValue().then((v) => v.replace(/\s/g, ''))
+    const shows = (el: typeof temperature, want: string, step: string) =>
+      until(page, () => compact(el), want, (got) => `${step}: reads "${got}", expected "${want}"`)
+    await shows(temperature, '21°C', 'on mount')
+    await shows(discount, '15%', 'on mount')
+    await temperature.focus()
+    await page.keyboard.press('ArrowUp')
+    await shows(temperature, '21.5°C', 'ArrowUp')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('99')
+    await page.keyboard.press('Tab')
+    await shows(temperature, '45°C', 'typing 99 past the maximum')
+    await page.getByRole('button', { name: 'Decrease temperature', exact: true }).click()
+    await shows(temperature, '44.5°C', 'Decrease temperature')
+    await discount.focus()
+    await page.keyboard.press('ArrowUp')
+    await shows(discount, '16%', 'ArrowUp on the percent')
+    await page.keyboard.press('End')
+    await shows(discount, '100%', 'End')
+    return 'celsius reads 21°C and steps by 0.5, 99 is clamped to 45°C; the percent reads 15%, steps by 1% and End jumps to 100%'
+  },
+  async NumberFieldSteps(page) {
+    const input = page.locator('.host input.nf-input')
+    const volumeIs = (n: number, step: string) =>
+      page
+        .locator('.host', { hasText: `Volume is ${n}` })
+        .waitFor({ timeout: 3000 })
+        .catch(async () => {
+          const shown = await page.locator('.host p.muted').last().textContent()
+          throw new Error(`${step}: the volume is not ${n}, the page says "${shown}"`)
+        })
+    await volumeIs(40, 'on mount')
+    await input.focus()
+    await page.keyboard.press('ArrowUp')
+    await volumeIs(45, 'ArrowUp')
+    await page.keyboard.press('Shift+ArrowUp')
+    await volumeIs(50, 'Shift+ArrowUp')
+    await page.keyboard.press('Alt+ArrowUp')
+    await volumeIs(51, 'Alt+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('42')
+    await page.keyboard.press('Tab')
+    await volumeIs(42, 'typing 42')
+    await input.focus()
+    await page.keyboard.press('ArrowUp')
+    await volumeIs(45, 'ArrowUp from the typed 42')
+    return 'ArrowUp steps by 5, Shift goes from 45 to the next multiple of 25, Alt steps by 1, and a typed 42 becomes 45 on the next ArrowUp'
   },
   async Slider(page) {
     const thumbs = page.locator('.host input[type=range]')
