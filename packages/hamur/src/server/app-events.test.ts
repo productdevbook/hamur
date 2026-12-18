@@ -244,7 +244,10 @@ test("an event the build did not see rejects, and defineListener refuses an unkn
   install([])
   const error = (await caught(emitAppEvent("nope" as never, {} as never))) as Error
   expect(error.message).toBe(
-    diagnostic("HAMUR_E2416", 'emitAppEvent("nope"): not an app event; declare it in server/events.ts'),
+    diagnostic(
+      "HAMUR_E2416",
+      'emitAppEvent("nope"): not an app event; declare it in server/events.ts or in a module\'s addAppEvents file',
+    ),
   )
   expect(() => defineListener({ on: "x", run: () => {}, retries: 3 } as never)).toThrow(
     diagnostic("HAMUR_E2408", 'defineListener has no "retries"; it takes on, queue, run'),

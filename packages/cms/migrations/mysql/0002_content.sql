@@ -54,5 +54,6 @@ create table cms_deletes (
   collection varchar(128) not null,
   entry_id varchar(191) not null,
   version bigint not null,
+  announced_version bigint not null default 0,
   primary key (tenant_id, collection, entry_id, version)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;

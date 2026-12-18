@@ -5,6 +5,7 @@ import { defineTask } from "hamur/server"
 import { announceEntry, type Announcement } from "../publish.ts"
 
 export default defineTask({
-  description: "Revalidate the cache tags of a written entry and mark its version announced",
+  description:
+    "Revalidate the cache tags of a written entry, emit cms.published or cms.unpublished and mark its version announced",
   run: (announcement: Announcement) => announceEntry(useDatabase(connection), announcement),
 })

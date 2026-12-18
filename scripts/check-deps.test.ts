@@ -47,6 +47,25 @@ test("a package may import itself by name", () => {
   expect(checkDeps(root).map(({ detail }) => detail)).toEqual(["@hamur/icon"])
 })
 
+test("a package's admin/ may import its peers and devDependencies, and its tests the repository's devDependencies", () => {
+  const root = tree({
+    "package.json": { name: "repo", devDependencies: { jsdom: "31.0.0" } },
+    "packages/cms/package.json": {
+      name: "@hamur/cms",
+      type: "module",
+      devDependencies: { "@hamur/ui-web": "workspace:*" },
+      peerDependencies: { "@hamur/db": "workspace:*" },
+    },
+    "packages/cms/admin/main.ts": `import "@hamur/ui-web/button";\nimport type { Database } from "@hamur/db";\nimport type { X } from "../src/x.ts";\nimport "hamur/server";\n`,
+    "packages/cms/admin/form.test.ts": `import { JSDOM } from "jsdom";\nimport { expect } from "bun:test";\n`,
+    "packages/cms/admin/list.ts": `import { JSDOM } from "jsdom";\nimport "left-pad";\n`,
+  })
+  expect(checkDeps(root)).toEqual([
+    { file: "packages/cms/admin/list.ts", line: 1, detail: "jsdom" },
+    { file: "packages/cms/admin/list.ts", line: 2, detail: "left-pad" },
+  ])
+})
+
 test("non-empty dependencies fail with the manifest line", () => {
   const root = tree({
     "packages/hamur/package.json": { name: "hamur", type: "module", dependencies: { left: "1.0.0" } },

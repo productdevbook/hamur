@@ -769,6 +769,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1486](/errors/HAMUR_E1486) | Two optional params stand before other segments |  |
 | [HAMUR_E1487](/errors/HAMUR_E1487) | meta.parents names no parent of the page |  |
 | [HAMUR_E1488](/errors/HAMUR_E1488) | A second tenant source is added |  |
+| [HAMUR_E1489](/errors/HAMUR_E1489) | addAppEvents names a file that does not exist |  |
+| [HAMUR_E1490](/errors/HAMUR_E1490) | A module's app event is declared again |  |
 
 ## Server (2001 – 2999)
 
@@ -2149,3 +2151,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7117](/errors/HAMUR_W7117) | The tag index of @hamur/cms is in one process |  |
 | [HAMUR_E7118](/errors/HAMUR_E7118) | An isr rule on vercel with @hamur/cms |  |
 | [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms |  |
+| [HAMUR_W7120](/errors/HAMUR_W7120) | The admin of @hamur/cms is not built |  |

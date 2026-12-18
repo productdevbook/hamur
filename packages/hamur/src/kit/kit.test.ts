@@ -41,6 +41,7 @@ test("every context function throws outside a module", () => {
     () => kit.addLayout({ name: "a", file: "/a.ts" }),
     () => kit.addRouteMiddleware({ path: "/a.ts", global: true }),
     () => kit.addAppPlugin("/a.ts"),
+    () => kit.addAppEvents("/a.ts"),
     () => kit.addTool({ src: "/a.ts" }),
     () => kit.setLogSink("/a.ts"),
     () => kit.addAdapter({ name: "a", from: "/a.js" }),
@@ -841,6 +842,7 @@ test("a kit function that adds to what the build read throws in a hook from buil
   const adders: Array<[string, () => unknown]> = [
     ["addTemplate", () => kit.addTemplate({ filename: "late.json", getContents: () => "{}" })],
     ["addLayout", () => kit.addLayout({ name: "late", file: "/late.ts" })],
+    ["addAppEvents", () => kit.addAppEvents("/late/events.ts")],
     ["addIslandDirective", () => kit.addIslandDirective({ name: "late", entry: "/late.ts" })],
     ["addTransform", () => kit.addTransform({ name: "late", transform: () => undefined })],
     [
@@ -1092,6 +1094,17 @@ test("a page's meta.rules with stream: true beside swr logs the build warning na
   } finally {
     warn.mockRestore()
   }
+})
+
+test("addAppEvents takes an absolute .ts, .js or .mjs path once", async () => {
+  const add = (...files: unknown[]) => withModule(() => files.forEach((file) => kit.addAppEvents(file as string)))
+  for (const file of ["./events.ts", "/app/events.json", 3])
+    await expect(add(file)).rejects.toThrow(
+      `hamur/kit: addAppEvents file ${JSON.stringify(file)} must be an absolute .ts, .js or .mjs path`,
+    )
+  await expect(
+    add("/app/node_modules/@hamur/cms/dist/events.js", "/app/node_modules/@hamur/cms/dist/events.js"),
+  ).rejects.toThrow('hamur/kit: addAppEvents file "/app/node_modules/@hamur/cms/dist/events.js" is added twice')
 })
 
 test("addRouteRules checks each rule as the config's are checked, and throws from build:before on", async () => {

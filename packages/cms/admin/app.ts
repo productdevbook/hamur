@@ -1,0 +1,67 @@
+import type { AdminState } from "../src/server/admin/shell.ts"
+import { createApi, type Fetcher } from "./api.ts"
+import { dashboardPage } from "./dashboard.ts"
+import { el } from "./dom.ts"
+import { editorPage } from "./editor.ts"
+import { listPage } from "./list.ts"
+
+export type AdminPage =
+  | { name: "dashboard" }
+  | { name: "list"; collection: string }
+  | { name: "entry"; collection: string; id: string }
+  | { name: "missing" }
+
+/** The page of a URL path below `base`. */
+export function pageOf(base: string, pathname: string): AdminPage {
+  if (pathname !== base && !pathname.startsWith(`${base}/`)) return { name: "missing" }
+  const parts = pathname.slice(base.length).split("/").filter(Boolean).map(decodeURIComponent)
+  if (!parts.length) return { name: "dashboard" }
+  if (parts[0] === "c" && parts.length === 2) return { name: "list", collection: parts[1]! }
+  if (parts[0] === "c" && parts.length === 3) return { name: "entry", collection: parts[1]!, id: parts[2]! }
+  return { name: "missing" }
+}
+
+/** Renders the admin into `#admin` and follows its links without a reload. */
+export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): void {
+  const view = doc.defaultView!
+  const api = createApi(state.base, fetcher)
+  const main = el(doc, "main")
+  const link = (label: string, path: string) => {
+    const anchor = el(doc, "a", { href: `${state.base}${path}` }, [label])
+    anchor.addEventListener("click", (event) => {
+      event.preventDefault()
+      open(path)
+    })
+    return el(doc, "li", {}, [anchor])
+  }
+  const nav = el(doc, "nav", { "aria-label": "Admin" }, [
+    el(doc, "ul", {}, [
+      link("Dashboard", ""),
+      ...state.collections.map(({ name }) => link(name, `/c/${encodeURIComponent(name)}`)),
+    ]),
+  ])
+  const open = (path: string) => {
+    view.history.pushState(null, "", `${state.base}${path}`)
+    render()
+  }
+  const render = () => {
+    const page = pageOf(state.base, view.location.pathname)
+    const collection =
+      page.name === "list" || page.name === "entry"
+        ? state.collections.find(({ name }) => name === page.collection)
+        : undefined
+    const context = { doc, api, base: state.base, open }
+    const shown =
+      page.name === "dashboard"
+        ? dashboardPage(context).element
+        : collection && page.name === "list"
+          ? listPage({ ...context, collection }).element
+          : collection && page.name === "entry"
+            ? editorPage({ ...context, collection, id: page.id }).element
+            : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
+    main.replaceChildren(shown)
+  }
+  view.addEventListener("popstate", render)
+  doc.getElementById("admin")!.replaceChildren(nav, main)
+  render()
+}
