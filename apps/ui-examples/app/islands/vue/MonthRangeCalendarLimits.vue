@@ -28,14 +28,27 @@ function onValueChange(next: { start: string; end: string } | null) {
       v-bind="play('Root')"
     >
       <div class="calendar-header">
-        <MonthRangeCalendar.PrevButton v-bind="play('PrevButton')" class="calendar-nav">‹</MonthRangeCalendar.PrevButton>
+        <MonthRangeCalendar.PrevButton v-bind="play('PrevButton')" class="calendar-nav"
+          >‹</MonthRangeCalendar.PrevButton
+        >
         <MonthRangeCalendar.Heading v-bind="play('Heading')" class="calendar-heading" />
-        <MonthRangeCalendar.NextButton v-bind="play('NextButton')" class="calendar-nav">›</MonthRangeCalendar.NextButton>
+        <MonthRangeCalendar.NextButton v-bind="play('NextButton')" class="calendar-nav"
+          >›</MonthRangeCalendar.NextButton
+        >
       </div>
-      <MonthRangeCalendar.MonthGrid v-bind="play('MonthGrid')" class="calendar-grid" v-slot="{ rows }">
+      <MonthRangeCalendar.MonthGrid
+        v-bind="play('MonthGrid')"
+        class="calendar-grid"
+        v-slot="{ rows }"
+      >
         <MonthRangeCalendar.GridBody v-bind="play('GridBody')">
-          <MonthRangeCalendar.GridRow v-bind="play('GridRow')" v-for="(row, index) in rows" :key="index">
-            <MonthRangeCalendar.Cell v-bind="play('Cell')"
+          <MonthRangeCalendar.GridRow
+            v-bind="play('GridRow')"
+            v-for="(row, index) in rows"
+            :key="index"
+          >
+            <MonthRangeCalendar.Cell
+              v-bind="play('Cell')"
               v-for="cell in row"
               :key="cell.month"
               :month="cell.month"
@@ -47,7 +60,9 @@ function onValueChange(next: { start: string; end: string } | null) {
         </MonthRangeCalendar.GridBody>
       </MonthRangeCalendar.MonthGrid>
     </MonthRangeCalendar.Root>
-    <p id="month-range-calendar-limits-rule" class="muted">From November 2026 to October 2027. December is closed.</p>
+    <p id="month-range-calendar-limits-rule" class="muted">
+      From November 2026 to October 2027. December is closed.
+    </p>
     <p class="muted">Lease: {{ lease ? `${lease.start} to ${lease.end}` : 'none' }}</p>
   </div>
 </template>

@@ -20,14 +20,19 @@ const years = ref<string[]>(['2022', '2024'])
       v-bind="play('Root')"
     >
       <div class="calendar-header">
-        <YearCalendar.PrevButton v-bind="play('PrevButton')" class="calendar-nav">‹</YearCalendar.PrevButton>
+        <YearCalendar.PrevButton v-bind="play('PrevButton')" class="calendar-nav"
+          >‹</YearCalendar.PrevButton
+        >
         <YearCalendar.Heading v-bind="play('Heading')" class="calendar-heading" />
-        <YearCalendar.NextButton v-bind="play('NextButton')" class="calendar-nav">›</YearCalendar.NextButton>
+        <YearCalendar.NextButton v-bind="play('NextButton')" class="calendar-nav"
+          >›</YearCalendar.NextButton
+        >
       </div>
       <YearCalendar.YearGrid v-bind="play('YearGrid')" class="calendar-grid" v-slot="{ rows }">
         <YearCalendar.GridBody v-bind="play('GridBody')">
           <YearCalendar.GridRow v-bind="play('GridRow')" v-for="(row, index) in rows" :key="index">
-            <YearCalendar.Cell v-bind="play('Cell')"
+            <YearCalendar.Cell
+              v-bind="play('Cell')"
               v-for="cell in row"
               :key="cell.year"
               :year="cell.year"

@@ -28,14 +28,19 @@ const stay = ref<{ start: string; end: string } | null>(null)
       @value-change="(next: { start: string; end: string }) => (stay = next)"
     >
       <div class="calendar-header">
-        <RangeCalendar.PrevButton v-bind="play('PrevButton')" class="calendar-nav">‹</RangeCalendar.PrevButton>
+        <RangeCalendar.PrevButton v-bind="play('PrevButton')" class="calendar-nav"
+          >‹</RangeCalendar.PrevButton
+        >
         <RangeCalendar.Heading v-bind="play('Heading')" class="calendar-heading" />
-        <RangeCalendar.NextButton v-bind="play('NextButton')" class="calendar-nav">›</RangeCalendar.NextButton>
+        <RangeCalendar.NextButton v-bind="play('NextButton')" class="calendar-nav"
+          >›</RangeCalendar.NextButton
+        >
       </div>
       <RangeCalendar.Grid v-bind="play('Grid')" class="calendar-grid" v-slot="{ weekdays, weeks }">
         <RangeCalendar.GridHeader v-bind="play('GridHeader')">
           <RangeCalendar.GridRow v-bind="play('GridRow')">
-            <RangeCalendar.HeaderCell v-bind="play('HeaderCell')"
+            <RangeCalendar.HeaderCell
+              v-bind="play('HeaderCell')"
               v-for="weekday in weekdays"
               :key="weekday.index"
               :weekday="weekday.index"
@@ -44,15 +49,27 @@ const stay = ref<{ start: string; end: string } | null>(null)
           </RangeCalendar.GridRow>
         </RangeCalendar.GridHeader>
         <RangeCalendar.GridBody v-bind="play('GridBody')">
-          <RangeCalendar.GridRow v-bind="play('GridRow')" v-for="(week, index) in weeks" :key="index">
-            <RangeCalendar.Cell v-bind="play('Cell')" v-for="day in week" :key="day.date" :date="day.date" class="calendar-cell">
+          <RangeCalendar.GridRow
+            v-bind="play('GridRow')"
+            v-for="(week, index) in weeks"
+            :key="index"
+          >
+            <RangeCalendar.Cell
+              v-bind="play('Cell')"
+              v-for="day in week"
+              :key="day.date"
+              :date="day.date"
+              class="calendar-cell"
+            >
               <RangeCalendar.Day v-bind="play('Day')" class="calendar-day" />
             </RangeCalendar.Cell>
           </RangeCalendar.GridRow>
         </RangeCalendar.GridBody>
       </RangeCalendar.Grid>
     </RangeCalendar.Root>
-    <p id="range-calendar-unavailable-rule" class="muted">November 17 and 18 are booked. A stay cannot cross them.</p>
+    <p id="range-calendar-unavailable-rule" class="muted">
+      November 17 and 18 are booked. A stay cannot cross them.
+    </p>
     <p class="muted">Stay: {{ stay ? `${stay.start} to ${stay.end}` : 'none' }}</p>
   </div>
 </template>
