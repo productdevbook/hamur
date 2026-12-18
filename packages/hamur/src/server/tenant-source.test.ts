@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterEach, describe, expect, jest, setSystemTime, test } from "bun:test"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import type { RenderContext } from "../adapter/types.ts"
@@ -23,6 +23,7 @@ import {
 
 const apps: FakeApp[] = []
 afterEach(async () => {
+  jest.useRealTimers()
   setSystemTime()
   setTenantResolver(undefined)
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
@@ -182,11 +183,18 @@ describe("a tenant source", () => {
       "c.com": { id: "C C", hosts: ["c.com"], url: "c.com" },
       "d.com": { id: "base", hosts: ["d.com"], url: "https://d.com" },
       "e.com": { hosts: ["e.com"], url: "https://e.com" } as Answer,
+      "f.com": { id: "f", hosts: Object.assign(new Array<string>(2), { 1: "f.com" }), url: "https://f.com" },
     })
     const { get, logged } = serve(source)
     expect((await get("http://c.com/")).html).toContain('href="https://example.com/"')
     await get("http://d.com/")
     await get("http://e.com/")
+    expect((await get("http://f.com/")).html).toContain('href="https://example.com/"')
+    expect(
+      logged(
+        "site.tenants: the tenant source answered.hosts[0] undefined must be a host name in lower case, without a port or wildcard",
+      ),
+    ).toBe(1)
     expect(
       logged('site.tenants: the tenant source answered.url "c.com" must be an origin such as "https://c.com"'),
     ).toBe(1)
@@ -208,6 +216,36 @@ describe("a tenant source", () => {
     expect(failed.text).not.toContain("render")
     expect(logged('site.tenants: the tenant source failed for host "c.com": database is down')).toBe(1)
     table["c.com"] = C
+    const served = await get("http://c.com/")
+    expect(served.status).toBe(200)
+    expect(served.payload!.config.site).toMatchObject({ tenant: "c" })
+    expect(asked).toEqual(["c.com", "c.com"])
+  })
+
+  test("a lookup that has not answered in 5 seconds answers 503 with its line and is not kept", async () => {
+    jest.useFakeTimers()
+    const asked: string[] = []
+    let called!: () => void
+    const first = new Promise<void>((resolve) => (called = resolve))
+    const source = defineTenantSource({
+      lookup(host) {
+        asked.push(host)
+        if (asked.length > 1) return Promise.resolve(C)
+        called()
+        return new Promise(() => {})
+      },
+    })
+    const { get, logged } = serve(source)
+    const pending = get("http://c.com/")
+    await first
+    jest.advanceTimersByTime(5_000)
+    const failed = await pending
+    expect(failed.status).toBe(503)
+    expect(failed.text).not.toContain("render")
+    expect(
+      logged('site.tenants: the tenant source failed for host "c.com": the lookup did not answer in 5 seconds'),
+    ).toBe(1)
+    jest.useRealTimers()
     const served = await get("http://c.com/")
     expect(served.status).toBe(200)
     expect(served.payload!.config.site).toMatchObject({ tenant: "c" })
