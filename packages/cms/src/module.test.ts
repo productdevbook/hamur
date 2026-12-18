@@ -92,6 +92,19 @@ test(
 )
 
 test(
+  "on cloudflare-pages, which has no cron triggers, nothing is scheduled; on bun cms:due runs every minute",
+  async () => {
+    const app = await appOf(Object.values(CALLS))
+    const pages = await createContext({ rootDir: app.root, overrides: { preset: "cloudflare-pages" } })
+    expect(pages.options.scheduledTasks).toEqual({})
+    expect(pages.tasks.map(({ name }) => name)).toContain("cms:due")
+    const bun = await createContext({ rootDir: app.root, overrides: { preset: "bun" } })
+    expect(bun.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
+  },
+  TIMEOUT,
+)
+
+test(
   "on the static preset nothing is scheduled: the admin deployment's server sweeps",
   async () => {
     const app = await appOf(Object.values(CALLS))

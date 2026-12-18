@@ -49,6 +49,7 @@ export {
   hasStorageMount,
   isIgnored,
   presetFeatures,
+  runsScheduledTasks,
   setGlobalHead,
   setLogSink,
   setStylePreprocessor,
