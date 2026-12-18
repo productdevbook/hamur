@@ -84,6 +84,13 @@ describe("the list", () => {
     }
   })
 
+  test("the pwa note promises the manifest and prompts, and names the setting that precaches", () => {
+    const note = replacementOf("vite-plugin-pwa")?.note
+    expect(note).toBe(
+      '`@hamur/pwa` writes the manifest and the install and update prompts; precaching is `serviceWorker: { generate: "precache" }`',
+    )
+  })
+
   test("every bound is the id of a source", () => {
     const ids = SOURCES.map((source) => source.id)
     for (const entry of MODULE_REPLACEMENTS) if (entry.bound !== undefined) expect(ids).toContain(entry.bound)
