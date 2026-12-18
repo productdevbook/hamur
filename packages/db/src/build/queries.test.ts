@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { Dialect } from "../types.ts"
-import { queriesCheckFile, readQueries, type QueryCheck } from "./queries.ts"
+import { queriesCheckFile, readQueries, readSqlTables, type QueryCheck } from "./queries.ts"
 import { readSchema } from "./schema.ts"
 
 const TICK = "`"
@@ -220,4 +220,64 @@ test("the check file counts the queries, writes a call of check for each read an
     "// skipped server/todos.ts:2:4: a subquery in the from clause",
     "",
   ])
+})
+
+const tables = (sql: string, dialect: Dialect = "sqlite", call = "sql", typed = "") =>
+  readSqlTables("await db." + call + typed + TICK + sql + TICK + "\n", dialect).map((found) => found.table)
+
+test("readSqlTables names the tables after from, join, into, update, table, using and truncate", () => {
+  expect(tables("select * from todos t join tags on tags.todo_id = t.id")).toEqual(["todos", "tags"])
+  expect(tables("insert into todos (title) values (?)")).toEqual(["todos"])
+  expect(tables("update todos set done = 1 where id = ?")).toEqual(["todos"])
+  expect(tables("delete from todos using tags where tags.todo_id = todos.id")).toEqual(["todos", "tags"])
+  expect(tables("create table if not exists cms_audit (id integer)")).toEqual(["cms_audit"])
+  expect(tables("drop table if exists cms_audit")).toEqual(["cms_audit"])
+  expect(tables("truncate table cms_audit", "postgres")).toEqual(["cms_audit"])
+  expect(tables("select * from only cms_audit", "postgres")).toEqual(["cms_audit"])
+  expect(tables("select * from public.cms_audit", "postgres")).toEqual(["public", "cms_audit"])
+})
+
+test("readSqlTables reads the whole comma list of a from clause and not a column list", () => {
+  expect(tables("select * from todos, cms_entries e, (select 1) as s where e.id = 1")).toEqual(["todos", "cms_entries"])
+  expect(tables("select cms_id, a, b from todos where cms_flag = 1 order by cms_id")).toEqual(["todos"])
+  expect(tables("select * from generate_series(1, 2), cms_entries", "postgres")).toEqual([
+    "generate_series",
+    "cms_entries",
+  ])
+  expect(tables("select * from (select * from cms_entries) x join tags on x.id = tags.id")).toEqual([
+    "cms_entries",
+    "tags",
+  ])
+})
+
+test("readSqlTables skips strings, comments and a value that is a bound parameter", () => {
+  expect(tables("select 'from cms_entries' as x from todos")).toEqual(["todos"])
+  expect(tables("select * from todos -- from cms_entries\n where 1")).toEqual(["todos"])
+  expect(tables("select * from todos /* join cms_entries */")).toEqual(["todos"])
+  expect(readSqlTables("await db.sql`select * from ${table}`\n", "sqlite")).toEqual([])
+  expect(readSqlTables("await db.sql`select * from ${table} join cms_media`\n", "sqlite")).toMatchObject([
+    { table: "cms_media" },
+  ])
+})
+
+test("readSqlTables reads quoted names and every dialect's quoting", () => {
+  expect(tables('select * from "cms_entries"', "postgres")).toEqual(["cms_entries"])
+  expect(readSqlTables("await db.sql`select * from \\`cms_entries\\``\n", "mysql")).toEqual([
+    { line: 1, table: "cms_entries" },
+  ])
+  expect(tables("select * from [cms_entries]", "sqlite")).toEqual(["cms_entries"])
+})
+
+test("readSqlTables reads sql, first and run, with or without a type argument, and no other call", () => {
+  expect(tables("select * from cms_entries", "sqlite", "sql")).toEqual(["cms_entries"])
+  expect(tables("select * from cms_entries", "sqlite", "first", '<Row<"todos">>')).toEqual(["cms_entries"])
+  expect(tables("delete from cms_entries", "sqlite", "run")).toEqual(["cms_entries"])
+  expect(tables("select * from cms_entries", "sqlite", "other")).toEqual([])
+  expect(readSqlTables("db.exec('select * from cms_entries')", "sqlite")).toEqual([])
+})
+
+test("readSqlTables gives the line of the call and skips a template it cannot close", () => {
+  const source = "const a = 1\nconst rows = await db.sql`\n  select * from cms_entries\n`\n"
+  expect(readSqlTables(source, "sqlite")).toEqual([{ line: 2, table: "cms_entries" }])
+  expect(readSqlTables("await db.sql`select * from cms_entries", "sqlite")).toEqual([])
 })
