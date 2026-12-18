@@ -871,6 +871,116 @@ function suite(
       expect(await runDue(db)).toBe(true)
     })
 
+    test("an ask for a search index that fails holds back no event and is asked again by each sweep until one succeeds", async () => {
+      const failures: string[] = []
+      const log = { error: (_error: unknown, message: string) => void failures.push(message) }
+      const asks: string[] = []
+      let down = true
+      const ask = async (site: string, collection: string) => {
+        if (site !== tenant) return
+        asks.push(collection)
+        if (down) throw new Error("the queue is down")
+      }
+      const sweep = () => runDue(db, log, { ask, sweep: async () => {} })
+      const names = () => emitted.map(([name, { id, version }]) => [name, id, version])
+      const kept = async () =>
+        (
+          await db.sql<{
+            collection: string
+          }>`select collection from cms_search_asks where tenant_id = ${tenant}`
+        ).map(({ collection }) => collection)
+      const announce = async () => {
+        for (const announcement of announced.splice(0)) await announceEntry(db, announcement, { search: ask, log })
+      }
+      const failed = `cms: the search index of "posts" for site "${tenant}" could not be asked for; the next sweep asks again`
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      await announce()
+      expect(names()).toEqual([["cms.published", "a", 2]])
+      expect(Number((await row("a"))!.announced_version)).toBe(2)
+      expect(failures).toEqual([failed, failed])
+      await trashEntry(writer(), "posts", "a", { version: 2 })
+      await deleteEntry(writer(), "posts", "a", { version: 3 })
+      await announce()
+      const events = [
+        ["cms.published", "a", 2],
+        ["cms.unpublished", "a", 3],
+      ]
+      expect(names()).toEqual(events)
+      expect(await db.sql`select version from cms_deletes where tenant_id = ${tenant}`).toEqual([])
+      expect(await kept()).toEqual(["posts"])
+      failures.length = asks.length = 0
+      await sweep()
+      expect([asks, failures, await kept()]).toEqual([["posts"], [failed], ["posts"]])
+      down = false
+      await sweep()
+      expect([asks, await kept()]).toEqual([["posts", "posts"], []])
+      await sweep()
+      expect([asks.length, names()]).toEqual([2, events])
+    })
+
+    test("an ask that fails while the sweep asks again for the same index stays for the next sweep", async () => {
+      const log = { error: () => {} }
+      const down = async () => {
+        throw new Error("the queue is down")
+      }
+      await createEntry(writer(), "posts", post("a"))
+      await announceEntry(db, announced.shift()!, { search: down, log })
+      let asks = 0
+      const ask = async (site: string) => {
+        if (site !== tenant || ++asks > 1) return
+        await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "later" } })
+        await announceEntry(db, announced.shift()!, { search: down, log })
+      }
+      const sweep = () => runDue(db, log, { ask, sweep: async () => {} })
+      const kept = async () => (await db.sql`select write_id from cms_search_asks where tenant_id = ${tenant}`).length
+      await sweep()
+      expect([asks, await kept()]).toEqual([1, 1])
+      await sweep()
+      expect([asks, await kept()]).toEqual([2, 0])
+    })
+
+    test("a failed ask for an expired entry emits its event once and lets the sweep's cursor pass", async () => {
+      const now = new Date()
+      await createEntry(writer(now), "posts", post("a"))
+      await publishEntry(writer(now), "posts", "a", { version: 1, until: new Date(now.getTime() + HOUR) })
+      for (const announcement of announced.splice(0)) await announceEntry(db, announcement)
+      emitted.length = 0
+      const search = async () => {
+        throw new Error("the queue is down")
+      }
+      const log = { error: () => {} }
+      const later = new Date(now.getTime() + 2 * HOUR)
+      const since = await sweepDue(db, { now: later, since: { at: now }, search, log })
+      expect(since).toEqual({ at: later })
+      await sweepDue(db, { now: later, ...(since ? { since } : {}), search, log })
+      expect(emitted.flatMap(([name, event]) => (event.tenant === tenant ? [[name, event.id]] : []))).toEqual([
+        ["cms.unpublished", "a"],
+      ])
+      await db.run`delete from cms_search_asks`
+    })
+
+    test("announces that back up leave the search sweep time of its own", async () => {
+      for (const id of ["a", "b", "c", "d", "e", "f"]) await createEntry(writer(), "posts", post(id))
+      const log = { error: () => {} }
+      let asks = 0
+      const left: number[] = []
+      try {
+        await runDue(db, log, {
+          ask: async () => {
+            asks++
+            setSystemTime(new Date(Date.now() + 12_000))
+          },
+          sweep: async ({ until }) => void left.push(until - Date.now()),
+        })
+      } finally {
+        setSystemTime()
+      }
+      expect(asks).toBe(4)
+      expect(left[0]).toBeGreaterThan(0)
+      await sweepDue(db, { log })
+    })
+
     test("the size counts data and body as the JSON they are written as, an unchanged body of a partial save too", async () => {
       const quotes = '"'.repeat(1_000_000)
       expect((await failure(createEntry(writer(), "posts", { ...post("q"), body: quotes })))?.status).toBe(413)

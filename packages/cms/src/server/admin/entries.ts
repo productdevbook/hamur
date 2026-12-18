@@ -65,7 +65,7 @@ export interface Dashboard {
   recent: AdminRow[]
   scheduled: AdminRow[]
   review: AdminRow[]
-  /** The collections whose search index the last run could not store; none until the index is built at run time. */
+  /** The collections whose search index the last run of `cms:search` could not store. */
   searchIndex: Array<{ collection: string; message: string }>
 }
 
@@ -214,13 +214,14 @@ const byPublish = (one: AdminRow, two: AdminRow) => {
 
 /**
  * The dashboard of `tenant` over `collections`, of the entries `readable` holds for: the entries edited last, those scheduled, soonest
- * first, and those waiting for review. Each statement names as many collections as D1 has values for.
+ * first, those waiting for review, and `searchIndex` as it is given. Each statement names as many collections as D1 has values for.
  */
 export async function dashboard(
   db: Database,
   tenant: string,
   collections: readonly string[],
   readable: (collections: readonly string[]) => SqlFragment,
+  searchIndex: Dashboard["searchIndex"] = [],
 ): Promise<Dashboard> {
   const page = (names: readonly string[], condition: string, order: string) =>
     statement(
@@ -242,7 +243,7 @@ export async function dashboard(
     rows(" AND status = 'scheduled'", "published_at ASC, id ASC", byPublish),
     rows(" AND review = 'requested'", "updated_at DESC, id DESC", byUpdate),
   ])
-  return { recent, scheduled, review, searchIndex: [] }
+  return { recent, scheduled, review, searchIndex }
 }
 
 /** The latest row of an entry of `tenant`, drafts and the trash included, or `undefined`. */

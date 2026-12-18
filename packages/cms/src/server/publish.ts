@@ -876,18 +876,61 @@ async function emitWrites(
   await mark(to)
 }
 
+/** Asks for a new search index of a collection a write changed: `cms:search` for one of `cms.search.collections`. */
+export type AskSearch = (tenant: string, collection: string) => Promise<void>
+
+/** What `cms:due` does for the search indexes: asks for those of the entries it announces and of failed asks, then sweeps them all. */
+export interface SearchSweep {
+  ask: AskSearch
+  sweep(options: { until: number; log: NonNullable<Sweep["log"]> }): Promise<void>
+}
+
+const notAsked = (tenant: string, collection: string) =>
+  `cms: the search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)} could not be asked for; the next sweep asks again`
+
+/** The statement that keeps a failed ask in `cms_search_asks` until one succeeds. */
+const unasked = (tenant: string, collection: string) =>
+  statement((bind, dialect) => {
+    const conflict =
+      dialect === "mysql"
+        ? "ON DUPLICATE KEY UPDATE write_id = VALUES(write_id)"
+        : "ON CONFLICT (tenant_id, collection) DO UPDATE SET write_id = excluded.write_id"
+    return `INSERT INTO cms_search_asks (tenant_id, collection, write_id) VALUES (${bind(tenant)}, ${bind(collection)}, ${bind(crypto.randomUUID())}) ${conflict}`
+  })
+
+/** Asks again for each row of `cms_search_asks` until the time `until`, and deletes it once asked, unless a later ask failed meanwhile. */
+async function askAgain(db: Database, ask: AskSearch, until: number, log: NonNullable<Sweep["log"]>): Promise<void> {
+  if (Date.now() >= until) return
+  const rows = await db.sql<{
+    tenant_id: string
+    collection: string
+    write_id: string
+  }>`SELECT tenant_id, collection, write_id FROM cms_search_asks`
+  for (const { tenant_id: tenant, collection, write_id } of rows) {
+    if (Date.now() >= until) return
+    try {
+      await ask(tenant, collection)
+      await db.run`DELETE FROM cms_search_asks WHERE tenant_id = ${tenant} AND collection = ${collection} AND write_id = ${write_id}`
+    } catch (error) {
+      log.error(error, notAsked(tenant, collection))
+    }
+  }
+}
+
 /**
- * The body of `cms:announce`: revalidates the entry's tags, then emits `cms.published` or `cms.unpublished` for each write of the
- * entry after `announced_version` up to the version (`entryEvent`), setting `announced_version` as it goes, where it is lower: a
- * repeat costs a counter and nothing else, and a listener that throws leaves its write for the retry, which a later version's
+ * The body of `cms:announce`: revalidates the entry's tags and asks for its collection's search index, then emits `cms.published`
+ * or `cms.unpublished` for each write of the entry after `announced_version` up to the version (`entryEvent`), setting
+ * `announced_version` as it goes, where it is lower: a repeat costs a counter and nothing else, and a listener that throws leaves its write for the retry, which a later version's
  * announce does not skip. A deleted entry has no row to mark: its row in `cms_deletes` keeps the `announced_version` the row had,
  * is announced the same way from it, and goes, as does one an announce of a later version covers. `expired`, for an entry whose
  * `unpublish_at` has passed, announces it even when its version is announced.
+ *
+ * An ask that fails holds back no event: its row in `cms_search_asks`, written before the version is marked, keeps it for the sweep.
  */
 export async function announceEntry(
   db: Database,
   announcement: Announcement,
-  { expired = false }: { expired?: boolean } = {},
+  { expired = false, search, log }: { expired?: boolean; search?: AskSearch | undefined; log?: Sweep["log"] } = {},
 ): Promise<void> {
   const { tenant, collection, id, version } = announcement
   const entry = { tenant, collection, id }
@@ -903,6 +946,13 @@ export async function announceEntry(
   if (covered && !deletes.length) return
   const settings = (await isSingleton(db, tenant, collection)) ? [settingsTag(tenant)] : []
   await revalidateTag([...entryTags(tenant, collection, id), ...settings], { mode: "expire" })
+  try {
+    await search?.(tenant, collection)
+  } catch (error) {
+    await db.run`${unasked(tenant, collection)}`
+    const logger = log ?? useLogger().child({ name: "cms" })
+    logger.error(error, notAsked(tenant, collection))
+  }
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
     await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, async (at) => {
@@ -940,6 +990,8 @@ export interface Sweep {
   holds?(): boolean
   /** Default `announceEntry` on `db`. */
   announce?(announcement: Announcement, expired: boolean): Promise<void>
+  /** What the default `announce` hands the collection of each entry to. */
+  search?: AskSearch
   log?: { error(error: unknown, message: string): void }
 }
 
@@ -970,7 +1022,9 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const announce =
-    sweep.announce ?? ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired }))
+    sweep.announce ??
+    ((announcement: Announcement, expired: boolean) =>
+      announceEntry(db, announcement, { expired, search: sweep.search, log }))
   const log = sweep.log ?? useLogger().child({ name: "cms" })
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,
@@ -1049,6 +1103,10 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
 /** The lease of `cms:due` in seconds, one schedule apart: the sweep stops taking steps `SWEEP_MARGIN` ms before it ends. */
 const LEASE = 60
 const SWEEP_MARGIN = 10_000
+/** The end of the sweep's time, in ms, that announces leave to the search indexes. */
+const SEARCH_SHARE = 10_000
+/** The end of that share the asks of `cms_search_asks` leave to the sweep of the indexes. */
+const REPAIR_SHARE = 5000
 const SINCE_KEY = "cms:due:since"
 
 type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
@@ -1068,20 +1126,26 @@ function cursorOf(stored: StoredCursor | null | undefined): SweepCursor | undefi
  * minute's run finds it released; what is left is swept then. Its cursor is written only inside the lease, where no other run has
  * taken the lock. A run that finds the lock held does nothing and resolves `false`.
  */
-export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean> {
+export async function runDue(db: Database, log?: Sweep["log"], search?: SearchSweep): Promise<boolean> {
   const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
   const outcome = await withLock(
     "cms:due",
     async () => {
       const storage = useStorage("data")
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
+      const entriesStop = search ? stop - SEARCH_SHARE : stop
       const next = await sweepDue(db, {
-        holds: () => Date.now() < stop,
+        holds: () => Date.now() < entriesStop,
         ...(since ? { since } : {}),
         ...(log ? { log } : {}),
+        ...(search ? { search: search.ask } : {}),
       })
       if (next && Date.now() < stop)
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
+      if (!search) return
+      const searchLog = log ?? useLogger().child({ name: "cms" })
+      await askAgain(db, search.ask, stop - REPAIR_SHARE, searchLog)
+      await search.sweep({ until: stop, log: searchLog })
     },
     { ttl: LEASE },
   )

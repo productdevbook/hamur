@@ -2663,6 +2663,8 @@ export const residues: Record<string, Residue> = {
   'prompt-input': {},
   // Before and After with text, the Divider and a named Handle (`imageCompareTree`).
   'image-compare': {},
+  // Home active, Inbox with a Badge and Profile, each Link with an Icon and a Label (`bottomNavigationTree`).
+  'bottom-navigation': {},
   // A Trigger with its Flag, CallingCode and Icon, the Input and the popup of every region; `field` renders them in a Field with a label and a description, `inPlace` puts the Positioner in the Root.
   'phone-input': {
     unrendered: [WEB_NO_FIELD],

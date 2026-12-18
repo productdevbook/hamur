@@ -476,6 +476,8 @@ const COMPONENTS = [
   'prompt-input',
   'prompt-input-input',
   'image-compare',
+  'bottom-navigation',
+  'bottom-navigation-item',
 ] as const
 
 /**
@@ -643,6 +645,8 @@ const WEB_COMPONENTS: readonly string[] = [
   'prompt-input',
   'prompt-input-input',
   'image-compare',
+  'bottom-navigation',
+  'bottom-navigation-item',
 ]
 
 /** The slots a web part renders inside its element (`PartHooks.inner`), by component and part. */
@@ -736,6 +740,10 @@ const WEB_NAMES: Record<string, { root: string; parts: string }> = {
   'spotlight-command': { root: 'hamur-spotlight-command', parts: 'hamur-spotlight' },
   'transfer-list-list': { root: 'hamur-transfer-list-list', parts: 'hamur-transfer-list' },
   'tree-select-group': { root: 'hamur-tree-select-group', parts: 'hamur-tree-select-group' },
+  'bottom-navigation-item': {
+    root: 'hamur-bottom-navigation-item',
+    parts: 'hamur-bottom-navigation',
+  },
 }
 
 const PENDING: Record<string, readonly string[]> = {
@@ -1118,6 +1126,11 @@ const SVELTE_PARTS: Record<string, NonNullable<PartsSpec['svelte']>> = {
       action: 'MenuAction',
     },
     before: { from: '../sidebarParts.svelte', name: 'useSidebarSection' },
+  },
+  'bottom-navigation-item': {
+    component: 'BottomNavigation',
+    root: 'Item',
+    names: { root: 'Item' },
   },
   'progress-group-item': {
     component: 'ProgressGroup',
@@ -4909,6 +4922,33 @@ const ANGULAR_NAMES: Record<
       class: 'SidebarSubmenu',
       selector: 'hamurSidebarSubmenu',
       exportAs: 'hamurSidebarSubmenu',
+    },
+  },
+  'bottom-navigation-item': {
+    root: {
+      class: 'BottomNavigationItem',
+      selector: 'hamurBottomNavigationItem',
+      exportAs: 'hamurBottomNavigationItem',
+    },
+    link: {
+      class: 'BottomNavigationLink',
+      selector: 'hamurBottomNavigationLink',
+      exportAs: 'hamurBottomNavigationLink',
+    },
+    icon: {
+      class: 'BottomNavigationIcon',
+      selector: 'hamurBottomNavigationIcon',
+      exportAs: 'hamurBottomNavigationIcon',
+    },
+    label: {
+      class: 'BottomNavigationLabel',
+      selector: 'hamurBottomNavigationLabel',
+      exportAs: 'hamurBottomNavigationLabel',
+    },
+    badge: {
+      class: 'BottomNavigationBadge',
+      selector: 'hamurBottomNavigationBadge',
+      exportAs: 'hamurBottomNavigationBadge',
     },
   },
   'progress-group-item': {
@@ -10049,6 +10089,13 @@ const SHARED_MODULES: Record<
     types: 'sidebar',
     dir: 'sidebar/menu-item',
     webModule: 'src/sidebar/index.ts',
+  },
+  'bottom-navigation-item': {
+    module: 'bottom-navigation',
+    tags: 'bottomNavigationItemTags',
+    types: 'bottom-navigation',
+    dir: 'bottom-navigation/item',
+    webModule: 'src/bottom-navigation/index.ts',
   },
   'progress-group-item': {
     module: 'progress-group',

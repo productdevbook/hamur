@@ -38,6 +38,14 @@ export function settingsOf(value: unknown): Record<string, unknown> {
     : {}
 }
 
+/** The sites a sweep looks after: the base site, those `site.tenants` lists and, with `cms.tenancy`, the `active` ones of `cms_tenants`. */
+export async function sweptTenants(db: Database, listed: readonly string[], tenancy: boolean): Promise<string[]> {
+  const rows = tenancy
+    ? await db.sql<{ id: string }>`select id from cms_tenants where status = 'active' order by id`
+    : []
+  return [...new Set([BASE_TENANT, ...listed, ...rows.map(({ id }) => id)])]
+}
+
 function answerOf(row: Row, host: string): Answer {
   noteStatus(row.id, row.status)
   return {

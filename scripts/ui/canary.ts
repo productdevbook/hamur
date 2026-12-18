@@ -301,6 +301,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'prompt-input': /^(PromptInput|prompt-input\.)/,
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
+  'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
@@ -489,6 +490,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
       tests: ['packages/ui-angular/test/editable-idioms.test.ts'],
     },
     splitter: ANGULAR_PRIMITIVE_ROOT,
+    'bottom-navigation': {
+      file: 'packages/ui-angular/src/internals/primitive.ts',
+      insertAfter: ANGULAR_INJECT_PART,
+    },
     breadcrumb: {
       file: 'packages/ui-angular/src/internals/primitive.ts',
       insertAfter: ANGULAR_INJECT_PART,
@@ -1201,6 +1206,7 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     stepper: VUE_PRIMITIVE_ROOT,
     splitter: VUE_PRIMITIVE_ROOT,
     breadcrumb: VUE_PRIMITIVE_ROOT,
+    'bottom-navigation': VUE_PRIMITIVE_ROOT,
     'password-input': VUE_PRIMITIVE_ROOT,
     'tags-input': VUE_PRIMITIVE_ROOT,
     'tag-group': VUE_PRIMITIVE_ROOT,
@@ -1591,6 +1597,10 @@ const TARGETS: Record<Adapter, Record<string, Target>> = {
     },
     splitter: {
       file: 'packages/ui-svelte/src/splitter/parts/SplitterRoot.svelte',
+      insertAfter: SVELTE_SCRIPT,
+    },
+    'bottom-navigation': {
+      file: 'packages/ui-svelte/src/bottom-navigation/parts/BottomNavigationRoot.svelte',
       insertAfter: SVELTE_SCRIPT,
     },
     breadcrumb: {

@@ -3,7 +3,8 @@ import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, sch
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
-import { outputs } from "../site-outputs.ts"
+import { searchIndexes } from "../site-search.ts"
+import { outputAt } from "../site-outputs.ts"
 import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { sessionUser } from "./session-user.ts"
@@ -24,8 +25,9 @@ const deps: AdminDeps = {
   ...(loadMail ? { mail: async (message) => (await loadMail!()).sendMail(message) } : {}),
   ...(loadUsers ? { users: async (ids) => (await loadUsers!()).default(ids) } : {}),
   login,
+  searchIndex: searchIndexes.problems,
   mixed: { ...appFiles, maxRows },
-  outputAt: outputs.at,
+  outputAt,
   ...(localePath ? { localePath } : {}),
 }
 

@@ -54,6 +54,15 @@ export const components: Record<string, string[]> = {
     'AutocompleteValue',
   ],
   avatar: ['AvatarFallback', 'AvatarImage', 'AvatarRoot'],
+  'bottom-navigation': [
+    'BottomNavigationBadge',
+    'BottomNavigationIcon',
+    'BottomNavigationItem',
+    'BottomNavigationLabel',
+    'BottomNavigationLink',
+    'BottomNavigationList',
+    'BottomNavigationRoot',
+  ],
   breadcrumb: [
     'BreadcrumbCollection',
     'BreadcrumbEllipsis',

@@ -14,7 +14,7 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
-import { HAMUR_E7121 } from "../diagnostics/HAMUR_E7121.ts"
+import { HAMUR_E7125 } from "../diagnostics/HAMUR_E7125.ts"
 import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
 import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
@@ -130,7 +130,7 @@ export function setupAdmin(
   const { rootDir } = hamur.options
   const usersFile = users === undefined ? undefined : resolve(rootDir, users)
   if (usersFile !== undefined && !existsSync(usersFile))
-    throw new DiagnosticError(HAMUR_E7121, { file: JSON.stringify(users) })
+    throw new DiagnosticError(HAMUR_E7125, { file: JSON.stringify(users) })
   if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
   const { baseURL, trailingSlash } = hamur.options.app
   if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })

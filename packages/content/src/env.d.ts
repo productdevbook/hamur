@@ -53,8 +53,8 @@ declare module "#hamur/content/llms-full" {
 }
 
 declare module "#hamur/content/search" {
-  /** The search index chunk of each collection of `content.search.collections`, imported on first use. */
-  const searches: Record<string, () => Promise<{ default: import("./runtime/search.ts").SearchIndex }>>
+  /** The search index chunk of each collection of `content.search.collections`, imported on first use; `false` for a collection whose rows are read at run time. */
+  const searches: import("./runtime/search-loaders.ts").SearchLoaders
   export default searches
 }
 

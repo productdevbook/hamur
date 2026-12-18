@@ -1885,6 +1885,9 @@
 /errors/HAMUR_E7118
 /errors/HAMUR_E7119
 /errors/HAMUR_E7121
+/errors/HAMUR_E7122
+/errors/HAMUR_E7123
+/errors/HAMUR_E7125
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

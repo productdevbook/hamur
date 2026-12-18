@@ -35,7 +35,13 @@ import {
 } from "../config/validate.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import type { ConfigHead } from "../config/types.ts"
-import { finiteRouteRule, type RouteRule, type RouteRuleTable, type RuleEntry } from "../shared/route-rules.ts"
+import {
+  everyRouteRule,
+  finiteRouteRule,
+  type RouteRule,
+  type RouteRuleTable,
+  type RuleEntry,
+} from "../shared/route-rules.ts"
 import type { TransformOptions } from "../build/transform-chain.ts"
 import { checkImportHook, importHooksPlugin, type ImportHook } from "../build/import-hooks.ts"
 import type { AdapterBuildContext } from "../adapter/types.ts"
@@ -882,6 +888,19 @@ export function hasStorageMount(name: string): boolean {
 /** The `features` of preset `name`, as `getPreset` finds it (an unknown name throws `Unknown preset`), evaluated for the running build's config. */
 export function presetFeatures(name: string): PresetFeatures {
   return { ...resolveFeatures(getPreset(name), activeHamur()?.options) }
+}
+
+/**
+ * The SHA-256, in hex, of which patterns of `routeRules` an `ipRestriction` or `basicAuth` protects (or opens, with `false`), never of a
+ * credential or an address. Call it once the rules are final, in a template's `getContents`.
+ */
+export function accessFingerprint(hamur: HamurContext): string {
+  const rules = everyRouteRule(hamur.routeRules).flatMap(([pattern, rule]) =>
+    (["ipRestriction", "basicAuth"] as const).flatMap((key) =>
+      rule[key] === undefined ? [] : [JSON.stringify(rule[key] ? [pattern, key] : [pattern, key, false])],
+    ),
+  )
+  return new Bun.CryptoHasher("sha256").update(`[${rules.sort().join(",")}]`).digest("hex")
 }
 
 /** Whether preset `name` runs `scheduledTasks`, as the build's preset check judges it: elsewhere a schedule fails the build. */

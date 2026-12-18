@@ -155,6 +155,20 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
   }))
 }
 
+/** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order; with `files`, those of a mixed collection, its rows merged over them. */
+export async function publishedEntries(
+  db: Database,
+  { tenant, collection, now }: { tenant: string; collection: string; now: Date },
+  files?: readonly ContentEntry[],
+): Promise<ContentEntry[]> {
+  const asked: EntryRequest = { tenant, drafts: false, now }
+  if (files) return mergeRows(files, await mixedRows(db, collection, asked))
+  const rows = await db.sql<
+    Record<string, unknown>
+  >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
+  return rows.map((row) => entryOf(db.dialect, row))
+}
+
 const epoch = (value: unknown): number | undefined =>
   value instanceof Date ? value.getTime() : typeof value === "string" ? Date.parse(value) : undefined
 
@@ -177,7 +191,7 @@ interface PublishedRows {
 }
 
 /** A query of `event` run in a prerender, whose file would never show a publish, is refused. */
-function refusePrerender(name: string, { event, prerender }: EntryRequest): void {
+export function refusePrerender(name: string, { event, prerender }: Pick<EntryRequest, "event" | "prerender">): void {
   if (event && prerender)
     throw createError({
       status: 500,

@@ -169,6 +169,12 @@ const SHARED: Record<string, Record<string, string>> = {
     Segment: 'time-field-segment',
     Trigger: 'popover-trigger',
   },
+  'bottom-navigation': {
+    Link: 'bottom-navigation-item-link',
+    Icon: 'bottom-navigation-item-icon',
+    Label: 'bottom-navigation-item-label',
+    Badge: 'bottom-navigation-item-badge',
+  },
   sidebar: {
     MenuButton: 'sidebar-menu-item-button',
     MenuLabel: 'sidebar-menu-item-label',

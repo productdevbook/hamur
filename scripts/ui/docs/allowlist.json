@@ -25,6 +25,10 @@
     "react:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it.",
     "types.md:Input:data-pending:extra": "The Autocomplete Input shares the combobox primitive's `data-pending` attribute; no Autocomplete action prop sets it."
   },
+  "bottom-navigation": {
+    "angular:Badge:id:extra": "The Badge is a target of the Link's `aria-describedby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread.",
+    "angular:Label:id:extra": "The Label is a target of the Link's `aria-labelledby`, so the Angular directive takes the author's `id` as an input and registers it with the primitive; the other adapters read it from the props they spread."
+  },
   "calendar": {
     "angular:GridContent:extra": "Angular templates cannot take a function child, so the grid's weeks and weekdays come from `<ng-template hamurCalendarGridContent let-grid>` (or the exported `grid` signals).",
     "angular:MonthGridContent:extra": "Angular templates cannot take a function child, so the month grid's rows come from `<ng-template hamurCalendarMonthGridContent let-grid>` (or the exported `rows` signal).",

@@ -4,7 +4,8 @@ import { Glob } from "bun"
 import { parseMarkdown } from "hamur/markdown"
 import { searchIndex } from "../runtime/search.ts"
 import type { CollectionDefinition, ContentConfig, PageEntry } from "../types.ts"
-import { resolveSearch, searchIndexOf, searchLoadersHook, searchModule } from "./search.ts"
+import { searchIndexOf } from "../runtime/search-index.ts"
+import { resolveSearch, searchLoadersHook, searchModule } from "./search.ts"
 
 const collection = (extra: Partial<CollectionDefinition> = {}): CollectionDefinition =>
   ({ type: "page", source: "**/*.md", ...extra }) as CollectionDefinition
@@ -52,6 +53,23 @@ test("the adapters' search module imports no chunk in the server build", () => {
     new Bun.Transpiler({ loader: "js", define: { "import.meta.server": String(server) } }).transformSync(module)
   expect(importsWith(false)).toContain('import("#hamur/content/search-index/docs.json")')
   expect(importsWith(true)).not.toContain("search-index")
+})
+
+test("a collection whose rows are read at run time has no loader of its own; the browser's are those of @hamur/cms", () => {
+  expect(searchModule(["docs"], undefined, false, ["posts"])).toBe(
+    'export default {\n  "docs": () => import("#hamur/content/search-index/docs"),\n  "posts": false,\n};\n',
+  )
+  expect(searchModule([], undefined, true, ["posts"])).toBe(
+    'import cms from "#hamur/cms/search-client";\n\nexport default {\n  "posts": false,\n  ...cms,\n};\n',
+  )
+})
+
+test("a collection with store db in content.search is refused on a server preset", () => {
+  const rows: ContentConfig = { collections: { docs: { type: "page", store: "db" } as CollectionDefinition } }
+  expect(resolveSearch({ collections: ["docs"] }, rows)).toEqual(["docs"])
+  expect(() => resolveSearch({ collections: ["docs"] }, rows, true)).toThrow(
+    'content.search.collections[0] "docs" has store: "db"; @hamur/cms builds its search index at run time',
+  )
 })
 
 test("the import hook answers the adapters' import of search-loaders.ts and no other file of that name", async () => {

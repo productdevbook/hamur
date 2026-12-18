@@ -338,7 +338,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const announce = deps.announce ? { announce: deps.announce } : {}
   const names = deps.admin.collections.map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
-    return answer(await dashboard(db, tenant, names, await draftsReader(event, tenant)))
+    return answer(
+      await dashboard(db, tenant, names, await draftsReader(event, tenant), await deps.searchIndex?.(tenant)),
+    )
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
     return menus(event, { db, tenant, ...announce }, names, collection, body)
