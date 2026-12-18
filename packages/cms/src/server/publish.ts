@@ -17,6 +17,7 @@ import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
   editedRow,
+  FILE_HASH,
   hiddenRow,
   mergeRows,
   mixedState,
@@ -298,6 +299,8 @@ async function insertRow(writer: Writer, collection: string, row: NewRow, action
   const now = writer.now ?? new Date()
   const writeId = crypto.randomUUID()
   const insert = statement((bind, dialect) => {
+    const kept = () =>
+      `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(row.id)}), 0)`
     const values = [
       bind(tenant),
       bind(row.id),
@@ -308,15 +311,16 @@ async function insertRow(writer: Writer, collection: string, row: NewRow, action
       bindJson(bind, dialect, row.data),
       bindJson(bind, dialect, row.body),
       bind(user),
-      `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(row.id)}), 0) + 1`,
+      `${kept()} + 1`,
       bind(writeId),
       row.hidden ? bind(now) : "NULL",
       row.hidden ? "1" : "0",
+      kept(),
       bind(now),
       bind(now),
     ]
     const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
-    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
+    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
   })
   const auditId = crypto.randomUUID()
   const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
@@ -685,7 +689,7 @@ export async function deleteEntry(
   )
   const pending = statement(
     (bind) =>
-      `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version) SELECT tenant_id, collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
+      `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) SELECT tenant_id, collection, id, version, announced_version FROM cms_entries WHERE ${guard(bind)}`,
   )
   const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
   const steps = [db.run`${audit}`, db.run`${pending}`, db.run`${remove}`]
@@ -716,11 +720,14 @@ const isSet = (value: unknown) => value !== null && value !== undefined
 
 const isHidden = (entry: Record<string, unknown>) => Number(entry.hidden) === 1
 
-/** Whether visitors read the entry of a revision at `at`: the read gate, on the row as that version wrote it. */
-function readable(entry: Record<string, unknown>, at: number): boolean {
+/** Whether the row of a revision was written over a file entry of a mixed collection, which visitors read where they do not read the row. */
+const overFile = (entry: Record<string, unknown>) =>
+  typeof entry.data === "object" && entry.data !== null && FILE_HASH in entry.data
+
+/** Whether the read gate passes the row of a revision at `at`, hidden or not. */
+function passesGate(entry: Record<string, unknown>, at: number): boolean {
   return (
     (entry.status === "published" || entry.status === "scheduled") &&
-    !isHidden(entry) &&
     !isSet(entry.trashed_at) &&
     isSet(entry.published_at) &&
     timeOf(entry.published_at) <= at &&
@@ -728,39 +735,76 @@ function readable(entry: Record<string, unknown>, at: number): boolean {
   )
 }
 
+/** What visitors read of an entry at `at`: its row, the file entry under a row the gate holds back, or nothing. */
+type Seen = "row" | "file" | "none"
+
+function seenOf(entry: Record<string, unknown>, at: number): Seen {
+  if (passesGate(entry, at)) return isHidden(entry) ? "none" : "row"
+  return overFile(entry) ? "file" : "none"
+}
+
+type EntryEventName = "cms.published" | "cms.unpublished"
+
 /**
- * The app event of an announce, decided by the revision of the announced version and the one before it at the moment of that
- * write, so a late announce of an older version emits what that write did: `cms.published` when visitors read the entry the write
- * left, `cms.unpublished` when the write took from them an entry they read, or a file entry its hidden row now hides, or for an
- * entry whose `unpublish_at` passed; none for a write that leaves an entry they did not read unread.
+ * The app event of the write of `version`, decided by its revision and the one before it at the moment of that write, so a late
+ * announce of an older version emits what that write did: `cms.published` when visitors read the entry the write left and either
+ * read its row or now read something else, `cms.unpublished` when the write took from them an entry they read, or for an entry
+ * whose `unpublish_at` passed; none for a write that leaves what visitors read as it was, unless they read its row.
  */
-async function entryEvent(
-  db: Database,
-  { tenant, collection, id, version }: Announcement,
+function entryEvent(
+  dialect: Dialect,
+  revisions: readonly Revision[],
+  version: number,
   expired: boolean,
-): Promise<{ name: "cms.published" | "cms.unpublished"; path: string | null } | undefined> {
-  const revisions =
-    await db.sql<Revision>`SELECT version, entry, created_at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${version - 1} AND version <= ${version}`
-  const entryAt = (at: number) => {
-    const revision = revisions.find((row) => versionOf(row.version) === at)
-    return revision && (readJson(db.dialect, revision.entry) as Record<string, unknown>)
-  }
-  const after = entryAt(version)
+): { name: EntryEventName; path: string | null } | undefined {
+  const revisionOf = (at: number) => revisions.find((row) => versionOf(row.version) === at)
+  const entryOf = (revision: Revision | undefined) =>
+    revision && (readJson(dialect, revision.entry) as Record<string, unknown>)
+  const written = revisionOf(version)
+  const after = entryOf(written)
   if (!after) return undefined
   const path = typeof after.path === "string" ? after.path : null
-  if (expired) return { name: "cms.unpublished", path }
-  const at = timeOf(revisions.find((row) => versionOf(row.version) === version)!.created_at)
-  if (readable(after, at)) return { name: "cms.published", path }
-  const before = entryAt(version - 1)
-  const tookAway = before ? readable(before, at) || (isHidden(after) && !isHidden(before)) : isHidden(after)
-  return tookAway ? { name: "cms.unpublished", path } : undefined
+  if (expired) return { name: overFile(after) ? "cms.published" : "cms.unpublished", path }
+  const at = timeOf(written!.created_at)
+  const now = seenOf(after, at)
+  if (now === "row") return { name: "cms.published", path }
+  const before = entryOf(revisionOf(version - 1))
+  const was = before ? seenOf(before, at) : overFile(after) ? "file" : "none"
+  if (now === was) return undefined
+  return { name: now === "file" ? "cms.published" : "cms.unpublished", path }
 }
 
 /**
- * The body of `cms:announce`: revalidates the entry's tags, emits `cms.published` or `cms.unpublished` (`entryEvent`), then sets
- * `announced_version` where it is lower, so a repeat costs a counter and nothing else, and a listener that throws leaves it for the
- * retry. A deleted entry has no row to mark: its row in `cms_deletes` goes, as does one an announce of a later version covers.
- * `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is announced.
+ * Emits the event of each write after `from` up to `to`, in order, and `mark`s each one an event was emitted for, then `to`: a
+ * listener that throws stops there, with what came before it marked, so its write stays to announce. `expired` decides `to`.
+ */
+async function emitWrites(
+  db: Database,
+  { tenant, collection, id }: Omit<Announcement, "version">,
+  from: number,
+  to: number,
+  expired: boolean,
+  mark: (version: number) => Promise<unknown>,
+): Promise<void> {
+  if (to <= from) return
+  const revisions =
+    await db.sql<Revision>`SELECT version, entry, created_at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${from} AND version <= ${to}`
+  for (let version = from + 1; version <= to; version++) {
+    const event = entryEvent(db.dialect, revisions, version, expired && version === to)
+    if (!event) continue
+    await emitAppEvent(event.name, { tenant, collection, id, version, path: event.path })
+    if (version < to) await mark(version)
+  }
+  await mark(to)
+}
+
+/**
+ * The body of `cms:announce`: revalidates the entry's tags, then emits `cms.published` or `cms.unpublished` for each write of the
+ * entry after `announced_version` up to the version (`entryEvent`), setting `announced_version` as it goes, where it is lower: a
+ * repeat costs a counter and nothing else, and a listener that throws leaves its write for the retry, which a later version's
+ * announce does not skip. A deleted entry has no row to mark: its row in `cms_deletes` keeps the `announced_version` the row had,
+ * is announced the same way from it, and goes, as does one an announce of a later version covers. `expired`, for an entry whose
+ * `unpublish_at` has passed, announces it even when its version is announced.
  */
 export async function announceEntry(
   db: Database,
@@ -768,20 +812,41 @@ export async function announceEntry(
   { expired = false }: { expired?: boolean } = {},
 ): Promise<void> {
   const { tenant, collection, id, version } = announcement
+  const entry = { tenant, collection, id }
   const row = await db.first<{
     announced_version: number | string
   }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-  const covered = !expired && row !== undefined && versionOf(row.announced_version) >= version
-  if (!covered) {
-    await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
-    if (row) {
-      const event = await entryEvent(db, announcement, expired)
-      if (event) await emitAppEvent(event.name, { tenant, collection, id, version, path: event.path })
-      await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
-    }
+  const deletes = await db.sql<{
+    version: number | string
+    announced_version: number | string
+  }>`SELECT version, announced_version FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version <= ${version} ORDER BY version`
+  const announced = row && versionOf(row.announced_version)
+  const covered = !expired && announced !== undefined && announced >= version
+  if (covered && !deletes.length) return
+  await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+  for (const pending of deletes) {
+    const deleted = versionOf(pending.version)
+    await emitWrites(
+      db,
+      entry,
+      versionOf(pending.announced_version),
+      deleted,
+      false,
+      (at) =>
+        db.run`UPDATE cms_deletes SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted} AND announced_version < ${at}`,
+    )
+    await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted}`
   }
-  if (!row || covered)
-    await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version <= ${version}`
+  if (announced !== undefined && !covered)
+    await emitWrites(
+      db,
+      entry,
+      expired ? Math.min(announced, version - 1) : announced,
+      version,
+      expired,
+      (at) =>
+        db.run`UPDATE cms_entries SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${at}`,
+    )
 }
 
 /**

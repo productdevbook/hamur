@@ -756,6 +756,64 @@ function suite(
       ])
     })
 
+    test("the unpublish of a published edit of a file entry emits cms.published: visitors read the file entry again", async () => {
+      const announcing: Writer = { ...mixedWriter(), announce: (announcement) => announceEntry(db, announcement) }
+      await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
+      await publishEntry(announcing, "docs", "setup", { version: 1 })
+      await unpublishEntry(announcing, "docs", "setup", { version: 2 })
+      expect((await docs()).find(({ id }) => id === "setup")).toMatchObject({ title: "Setup" })
+      const entry = { tenant, collection: "docs", id: "setup", path: "/setup" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2 }],
+        ["cms.published", { ...entry, version: 3 }],
+      ])
+    })
+
+    test("a trash whose listener threw emits cms.unpublished once the entry is deleted, from its row in cms_deletes", async () => {
+      const announcing = writer(new Date(), (announcement) => announceEntry(db, announcement))
+      await createEntry(announcing, "posts", post("a"))
+      await publishEntry(announcing, "posts", "a", { version: 1 })
+      await trashEntry(writer(), "posts", "a", { version: 2 })
+      const trashed = { tenant, collection: "posts", id: "a", version: 3 }
+      listenerFails = true
+      try {
+        expect(await failure(announceEntry(db, trashed))).toMatchObject({ message: "the listener failed" })
+      } finally {
+        listenerFails = false
+      }
+      await deleteEntry(writer(), "posts", "a", { version: 3 })
+      await announceEntry(db, trashed)
+      await announceEntry(db, trashed)
+      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2 }],
+        ["cms.unpublished", { ...entry, version: 3 }],
+      ])
+      expect(await db.sql`select version from cms_deletes where tenant_id = ${tenant}`).toEqual([])
+    })
+
+    test("a write whose listener threw is emitted by the announce of a later version, before that version's event", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      listenerFails = true
+      try {
+        expect(await failure(announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }))).toMatchObject({
+          message: "the listener failed",
+        })
+      } finally {
+        listenerFails = false
+      }
+      await unpublishEntry(writer(), "posts", "a", { version: 2 })
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
+      expect(Number((await row("a"))!.announced_version)).toBe(3)
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 })
+      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2 }],
+        ["cms.unpublished", { ...entry, version: 3 }],
+      ])
+    })
+
     test("a sweep whose lease ends stops before its next step, and the next sweep does the rest", async () => {
       const now = new Date()
       for (const id of ["a", "b"]) {

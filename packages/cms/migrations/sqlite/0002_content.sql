@@ -54,5 +54,6 @@ create table cms_deletes (
   collection text not null,
   entry_id text not null,
   version integer not null,
+  announced_version integer not null default 0,
   primary key (tenant_id, collection, entry_id, version)
 );
