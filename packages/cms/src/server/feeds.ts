@@ -33,7 +33,26 @@ export const feedPath = (path: string): string => new URL(`http://site${path}`).
 const isServed = (path: string, adminPath: string): boolean =>
   SERVED.has(path) || under(path, feedPath(adminPath)) || under(path, "/api") || under(path, "/_hamur")
 
-function problemOf(value: unknown, collections: readonly string[], adminPath: string): string | undefined {
+/** Whether the app answers a path in `feedPath` form itself: a page, a route or a file of `public/`. */
+export type Answered = (path: string) => boolean
+
+/** Whether `files`, the decoded paths of `public/` with a large directory as `/<dir>/**`, hold `path`, in `feedPath` form. */
+export function isPublicFile(files: readonly string[], path: string): boolean {
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    return false
+  }
+  return files.some((file) => (file.endsWith("/**") ? decoded.startsWith(file.slice(0, -2)) : file === decoded))
+}
+
+function problemOf(
+  value: unknown,
+  collections: readonly string[],
+  adminPath: string,
+  answered: Answered,
+): string | undefined {
   if (!Array.isArray(value)) return `settings.feeds must be an array (got ${shown(value)})`
   const paths = new Set<string>()
   for (const [index, feed] of value.entries()) {
@@ -46,6 +65,7 @@ function problemOf(value: unknown, collections: readonly string[], adminPath: st
       return `${at}.path must start with "/" and hold no "?" or "#" (got ${shown(path)})`
     const asked = feedPath(path)
     if (isServed(asked, adminPath)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
+    if (answered(asked)) return `${at}.path ${shown(path)} is answered by the app; choose another`
     if (paths.has(asked)) return `${at}.path ${shown(path)} is used twice`
     paths.add(asked)
     const listed = feed.collections
@@ -69,22 +89,27 @@ const asAsked = (feed: Feed): Feed => ({ ...feed, path: feedPath(feed.path) })
 
 /**
  * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores and `adminPath` is
- * `cms.admin.path`. The first problem is a 422 whose message names it.
+ * `cms.admin.path`; a feed never takes a path the app answers. The first problem is a 422 whose message names it.
  * The feeds come back with their paths in `feedPath` form.
  */
-export function checkFeeds(value: unknown, collections: readonly string[], adminPath: string): Feed[] {
-  const problem = problemOf(value, collections, adminPath)
+export function checkFeeds(
+  value: unknown,
+  collections: readonly string[],
+  adminPath: string,
+  answered: Answered = () => false,
+): Feed[] {
+  const problem = problemOf(value, collections, adminPath, answered)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
   return (value as Feed[]).map(asAsked)
 }
 
-/** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has. */
-export function readFeeds(value: unknown, adminPath: string): Feed[] {
+/** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has; one at a path the app has come to answer is left out. */
+export function readFeeds(value: unknown, adminPath: string, answered: Answered = () => false): Feed[] {
   if (!Array.isArray(value)) return []
   const passing = value.filter((feed): feed is Feed => {
     const listed: unknown[] = isRecord(feed) && Array.isArray(feed.collections) ? feed.collections : []
     const names = listed.filter((name): name is string => typeof name === "string")
-    return problemOf([feed], names, adminPath) === undefined
+    return problemOf([feed], names, adminPath, answered) === undefined
   })
   return passing.map(asAsked)
 }

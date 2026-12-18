@@ -41,6 +41,12 @@ export type {
 /** Typegen fills it, `HamurContentCollections[<collection>] = <item type>`; empty until the app has a `content.config.ts` typegen has read. */
 export interface HamurContentCollections {}
 
+/**
+ * The collections made at run time, which `queryCollection(event, name)` alone reads: `@hamur/cms` adds every name as `CmsEntry`,
+ * and `hamur cms pull` each collection of the base site as its schema types it. Empty without `@hamur/cms`.
+ */
+export interface HamurRunTimeCollections {}
+
 /** The collection names of `content.config.ts`, `string` while typegen has written none. */
 export type CollectionName = keyof HamurContentCollections extends never
   ? string

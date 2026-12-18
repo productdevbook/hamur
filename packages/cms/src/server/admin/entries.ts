@@ -1,6 +1,8 @@
 import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
 import { fromBase64Url, toBase64Url } from "hamur/server/internal"
+import type { ContentEntry } from "@hamur/content"
+import { mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
 /** The rows one page of a list holds. */
@@ -24,8 +26,8 @@ export interface ListQuery {
   cursor?: string
 }
 
-/** One row of a list, without the entry's data. */
-export interface AdminRow {
+/** One row of a list, without the entry's data. In a collection of files and rows it has the state of `MixedState`. */
+export interface AdminRow extends Partial<StateOf> {
   collection: string
   id: string
   locale: string
@@ -34,15 +36,22 @@ export interface AdminRow {
   title: string
   status: EntryStatus
   author: string | null
+  /** 0 for a file entry no row changed. */
   version: number
-  updatedAt: string
+  updatedAt: string | null
   publishedAt: string | null
   trashed: boolean
   review: "requested" | "changes" | null
 }
 
-/** An entry as the editor opens it. */
-export interface AdminEntry {
+interface StateOf {
+  state: MixedState["state"]
+  /** Shown on an edited file entry whose file changed since. */
+  note: string
+}
+
+/** An entry as the editor opens it; one of a collection of files and rows is the whole merged entry, with its state. */
+export interface AdminEntry extends Partial<StateOf> {
   entry: {
     id: string
     collection: string
@@ -119,20 +128,19 @@ function rowOf(dialect: Dialect, row: StoredRow): AdminRow {
   }
 }
 
-const encodeCursor = (at: string, id: string) => toBase64Url(new TextEncoder().encode(JSON.stringify([at, id])))
+const encodeCursor = (at: string | null, id: string) => toBase64Url(new TextEncoder().encode(JSON.stringify([at, id])))
 
-function decodeCursor(cursor: string): { at: string; id: string } {
+function decodeCursor(cursor: string): { at: string | null; id: string } {
   const bytes = fromBase64Url(cursor)
   try {
     const value: unknown = bytes && JSON.parse(new TextDecoder().decode(bytes))
     if (
       Array.isArray(value) &&
       value.length === 2 &&
-      typeof value[0] === "string" &&
-      !Number.isNaN(Date.parse(value[0])) &&
+      (value[0] === null || (typeof value[0] === "string" && !Number.isNaN(Date.parse(value[0])))) &&
       typeof value[1] === "string"
     )
-      return { at: value[0], id: value[1] }
+      return { at: value[0] as string | null, id: value[1] }
   } catch {}
   throw bad("cursor must be a cursor this API returned")
 }
@@ -160,6 +168,116 @@ export function listQuery(params: URLSearchParams): ListQuery {
   return query
 }
 
+type MixedStored = StoredRow & { hidden: number | string }
+
+const mixedRowOf = (
+  dialect: Dialect,
+  row: { id: string; path: string | null; locale: string; data: unknown; body?: unknown; hidden: number | string },
+): MixedRow => ({
+  id: row.id,
+  ...(row.path === null ? {} : { path: row.path }),
+  ...(row.locale ? { locale: row.locale } : {}),
+  data: (readJson(dialect, row.data) as Record<string, unknown> | null) ?? {},
+  ...(row.body === null || row.body === undefined ? {} : { body: readJson(dialect, row.body) }),
+  hidden: Number(row.hidden) === 1,
+})
+
+/** The fields of an entry a list shows or filters by. */
+function listed(entry: ContentEntry): Pick<AdminRow, "id" | "locale" | "path" | "title"> {
+  const { id, locale, path, title } = entry as unknown as Record<string, unknown>
+  return {
+    id: String(id),
+    locale: typeof locale === "string" ? locale : "",
+    path: typeof path === "string" ? path : null,
+    title: typeof title === "string" && title !== "" ? title : String(id),
+  }
+}
+
+/**
+ * One page of a collection of files and rows, merged as a query reads it: the rows in the order of `listEntries`, then the file
+ * entries no row changed, by id, which have no date. The rows of one site are bounded by `cms.mixed.maxRows`.
+ */
+export async function listMixedEntries(
+  db: Database,
+  tenant: string,
+  collection: string,
+  query: ListQuery,
+  files: readonly ContentEntry[],
+): Promise<CursorPage<AdminRow>> {
+  const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor)
+  const stored = await db.sql<MixedStored>`${statement(
+    (bind) =>
+      `SELECT ${COLUMNS}, hidden FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)}`,
+  )}`
+  const byId = new Map(files.map((file) => [file.id, file]))
+  const text = query.text?.toLowerCase()
+  const matches = (entry: ContentEntry) => {
+    const { title } = entry as { title?: unknown }
+    return (
+      (query.locale === undefined || listed(entry).locale === query.locale) &&
+      (text === undefined || (typeof title === "string" && title.toLowerCase().includes(text)))
+    )
+  }
+  const rows = stored
+    .filter((row) => {
+      if (Number(row.hidden) === 1) return false
+      const trashed = row.trashed_at !== null && row.trashed_at !== undefined
+      if (trashed !== (query.status === "trash")) return false
+      if (query.status !== undefined && query.status !== "trash" && row.status !== query.status) return false
+      return query.author === undefined || row.author === query.author
+    })
+    .map((row) => {
+      const file = byId.get(row.id)
+      const mixed = mixedRowOf(db.dialect, row)
+      const at = iso(query.sort === "published" ? (row.published_at ?? row.created_at) : row.updated_at)!
+      return { at, row, file, mixed, entry: mergeRows(file ? [file] : [], [mixed])[0]! }
+    })
+    .filter(({ entry }) => matches(entry))
+    .toSorted((a, b) => (a.at === b.at ? (a.row.id < b.row.id ? 1 : -1) : a.at < b.at ? 1 : -1))
+  const changed = new Set(stored.filter((row) => (row.trashed_at ?? null) === null).map(({ id }) => id))
+  const unchanged =
+    query.author !== undefined || (query.status !== undefined && query.status !== "published")
+      ? []
+      : files
+          .filter((file) => !changed.has(file.id) && matches(file))
+          .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  const at = after?.at === undefined || after.at === null ? null : new Date(after.at).toISOString()
+  const rest = !after
+    ? rows
+    : at === null
+      ? []
+      : rows.filter((one) => one.at < at || (one.at === at && one.row.id < after.id))
+  const tail = after && at === null ? unchanged.filter(({ id }) => id > after.id) : unchanged
+  const items = await Promise.all(
+    rest.slice(0, PAGE_SIZE).map(
+      async ({ row, file, mixed, entry }): Promise<AdminRow> => ({
+        ...rowOf(db.dialect, row),
+        ...listed(entry),
+        ...(await mixedState(file, mixed)),
+      }),
+    ),
+  )
+  for (const file of tail.slice(0, PAGE_SIZE - items.length))
+    items.push({
+      collection,
+      ...listed(file),
+      status: "published",
+      author: null,
+      version: 0,
+      updatedAt: null,
+      publishedAt: null,
+      trashed: false,
+      review: null,
+      state: "file",
+    })
+  const last = items.at(-1)
+  const more = rest.length + tail.length > items.length && last
+  return {
+    items,
+    nextCursor: more ? encodeCursor(last.state === "file" ? null : rest[items.length - 1]!.at, last.id) : null,
+  }
+}
+
 /** One page of a collection's entries of `tenant`, newest first, with the cursor of the next. */
 export async function listEntries(
   db: Database,
@@ -167,7 +285,9 @@ export async function listEntries(
   collection: string,
   query: ListQuery,
 ): Promise<CursorPage<AdminRow>> {
-  const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor)
+  const decoded = query.cursor === undefined ? undefined : decodeCursor(query.cursor)
+  if (decoded?.at === null) throw bad("cursor must be a cursor this API returned")
+  const after = decoded as { at: string; id: string } | undefined
   const sort = sortOf(query.sort)
   const rows = await db.sql<StoredRow>`${statement((bind, dialect) => {
     const where = [
@@ -216,13 +336,42 @@ export async function dashboard(db: Database, tenant: string, collections: reado
   return { recent: rowsOf(recent), scheduled: rowsOf(scheduled), review: rowsOf(review), searchIndex: [] }
 }
 
-/** The latest row of an entry of `tenant`, drafts and the trash included, or `undefined`. */
+/** What the build derives from a file or an entry keeps beside its data: no field of the form. */
+const DERIVED = new Set([
+  "id",
+  "collection",
+  "path",
+  "locale",
+  "body",
+  "stem",
+  "extension",
+  "navigationDirs",
+  "excerpt",
+  "headings",
+  "toc",
+  "readingTime",
+])
+
+/** `entry`, a whole entry of a collection of files and rows, as the editor opens it. */
+function mergedEntry(entry: ContentEntry, collection: string): AdminEntry["entry"] {
+  const { id, locale, path } = listed(entry)
+  const data = Object.fromEntries(Object.entries(entry).filter(([field]) => !DERIVED.has(field)))
+  return { id, collection, locale, path, data, body: (entry as { body?: unknown }).body ?? null }
+}
+
+/**
+ * The latest row of an entry of `tenant`, drafts and the trash included, or `undefined`. With `files`, those of a collection of files
+ * and rows, it is merged over the file entry of its id, and a file entry no row changed is `published` at version 0; a hidden one is
+ * `undefined`.
+ */
 export async function readEntry(
   db: Database,
   tenant: string,
   collection: string,
   id: string,
+  files?: readonly ContentEntry[],
 ): Promise<Omit<AdminEntry, "page"> | undefined> {
+  const file = files?.find((entry) => entry.id === id)
   const row = await db.first<{
     id: string
     collection: string
@@ -235,17 +384,34 @@ export async function readEntry(
     published_at: unknown
     unpublish_at: unknown
     trashed_at: unknown
-  }>`SELECT id, collection, locale, path, status, data, body, version, published_at, unpublish_at, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND hidden = 0`
-  if (!row) return undefined
+    hidden: number | string
+  }>`SELECT id, collection, locale, path, status, data, body, version, published_at, unpublish_at, trashed_at, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  if (Number(row?.hidden ?? 0) === 1) return undefined
+  if (!row)
+    return (
+      file && {
+        entry: mergedEntry(file, collection),
+        status: "published",
+        version: 0,
+        publishedAt: null,
+        unpublishAt: null,
+        trashed: false,
+        state: "file",
+      }
+    )
+  const mixed = files && mixedRowOf(db.dialect, row)
   return {
-    entry: {
-      id: row.id,
-      collection: row.collection,
-      locale: row.locale,
-      path: row.path,
-      data: (readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {},
-      body: readJson(db.dialect, row.body) ?? null,
-    },
+    entry: mixed
+      ? mergedEntry(mergeRows(file ? [file] : [], [mixed])[0]!, collection)
+      : {
+          id: row.id,
+          collection: row.collection,
+          locale: row.locale,
+          path: row.path,
+          data: (readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {},
+          body: readJson(db.dialect, row.body) ?? null,
+        },
+    ...(mixed ? await mixedState(file, mixed) : {}),
     status: row.status,
     version: Number(row.version),
     publishedAt: iso(row.published_at),

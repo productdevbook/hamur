@@ -7,7 +7,7 @@ export async function dbPages(rootDir: string): Promise<string[]> {
 }
 
 /**
- * `#hamur/cms/outputs`, the page collections `<path>.md` and the sitemap read and what `content.llms` lists; with `@hamur/seo`, the CMS's sitemap source, but in a
+ * `#hamur/cms/outputs`, the page collections `<path>.md` and the sitemap read, what `content.llms` lists and the files of `public/`; with `@hamur/seo`, the CMS's sitemap source, but in a
  * static build, whose sitemap lists the pages it prerenders.
  */
 export async function setupOutputs(hamur: HamurContext): Promise<void> {
@@ -16,8 +16,10 @@ export async function setupOutputs(hamur: HamurContext): Promise<void> {
     server: true,
     getContents: async () =>
       [
+        'import paths from "#hamur/client-paths";',
         'export * as llms from "#hamur/content/llms";',
         'export { default as llmsFull } from "#hamur/content/llms-full";',
+        "export const publicFiles = paths.public;",
         `export const pages = ${JSON.stringify(await dbPages(hamur.options.rootDir))};`,
         "",
       ].join("\n"),

@@ -1,0 +1,260 @@
+import type { StandardSchemaV1 } from "hamur/server"
+
+export type JsonSchema = Record<string, unknown>
+
+/** The dialect a stored schema is written in. */
+export const DRAFT = "https://json-schema.org/draft/2020-12/schema"
+
+/** How deep the fields of a collection nest, and how many it has in all. */
+const DEPTH_MAX = 8
+const FIELDS_MAX = 500
+const NAME_MAX = 100
+
+const TYPES: readonly unknown[] = ["string", "number", "integer", "boolean", "object", "array"]
+const FORMATS: readonly unknown[] = ["date", "date-time"]
+const WIDGETS: readonly unknown[] = ["textarea", "media", "markdown"]
+
+/** The keywords of each type, beside those every schema takes. */
+const KEYWORDS: Readonly<Record<string, readonly string[]>> = {
+  string: ["minLength", "maxLength", "format"],
+  number: ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"],
+  integer: ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"],
+  boolean: [],
+  object: ["properties", "required", "additionalProperties"],
+  array: ["items", "minItems", "maxItems", "uniqueItems"],
+}
+const ANY = ["type", "enum", "title", "description", "default", "examples", "x-hamur-cms"]
+const COUNTS = new Set(["minLength", "maxLength", "minItems", "maxItems"])
+
+/** What an entry holds beside its data: a field of one of these names could not be read or queried. */
+const TAKEN = new Set([
+  "id",
+  "collection",
+  "path",
+  "locale",
+  "body",
+  "status",
+  "published_at",
+  "unpublish_at",
+  "hidden",
+  "version",
+  "write_id",
+  "tenant_id",
+  "trashed_at",
+  "announced_version",
+  "review",
+  "translation_of",
+])
+const PROTOTYPE = new Set(["__proto__", "constructor", "prototype"])
+
+const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+function nameProblem(at: string, name: string, root: boolean): string | undefined {
+  if (name === "" || name.length > NAME_MAX || /[.[\]$\x00-\x1f\x7f]/.test(name) || PROTOTYPE.has(name))
+    return `${at} has a field ${shown(name)}; a field is 1 to ${NAME_MAX} characters without ".", "[", "]" or "$"`
+  if (root && TAKEN.has(name)) return `${at} has a field ${shown(name)}, which every entry has; choose another name`
+  return undefined
+}
+
+/** The first problem of `value` as the schema at `at`, or `undefined`. */
+function problemAt(value: unknown, at: string, depth: number, count: { fields: number }): string | undefined {
+  if (!isRecord(value)) return `${at} must be a JSON Schema object (got ${shown(value)})`
+  if (depth > DEPTH_MAX) return `${at} nests more than ${DEPTH_MAX} deep`
+  if (++count.fields > FIELDS_MAX) return `schema has more than ${FIELDS_MAX} fields`
+  const { type } = value
+  if (type === undefined && !Array.isArray(value.enum)) return `${at} must have a type or an enum`
+  if (type !== undefined && !TYPES.includes(type))
+    return `${at}.type must be one of ${TYPES.join(", ")} (got ${shown(type)})`
+  const own = type === undefined ? [] : KEYWORDS[type as string]!
+  const unknown = Object.keys(value).find((key) => !ANY.includes(key) && !own.includes(key))
+  if (unknown !== undefined) return `${at} has ${shown(unknown)}, a keyword the CMS does not check`
+  if (value.enum !== undefined && (!Array.isArray(value.enum) || !value.enum.length))
+    return `${at}.enum must list at least one value (got ${shown(value.enum)})`
+  for (const key of ["title", "description"])
+    if (value[key] !== undefined && typeof value[key] !== "string")
+      return `${at}.${key} must be a string (got ${shown(value[key])})`
+  const cms = value["x-hamur-cms"]
+  if (cms !== undefined && !WIDGETS.includes(cms) && !(isRecord(cms) && typeof cms.reference === "string"))
+    return `${at}.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got ${shown(cms)})`
+  if (value.format !== undefined && !FORMATS.includes(value.format))
+    return `${at}.format must be "date" or "date-time" (got ${shown(value.format)})`
+  for (const key of own) {
+    const limit = value[key]
+    if (limit === undefined || ["format", "properties", "required", "additionalProperties", "items"].includes(key)) continue
+    if (key === "uniqueItems") {
+      if (typeof limit !== "boolean") return `${at}.uniqueItems must be a boolean (got ${shown(limit)})`
+    } else if (COUNTS.has(key)) {
+      if (!Number.isSafeInteger(limit) || (limit as number) < 0)
+        return `${at}.${key} must be a whole number from 0 (got ${shown(limit)})`
+    } else if (typeof limit !== "number" || (key === "multipleOf" && limit <= 0))
+      return `${at}.${key} must be a number${key === "multipleOf" ? " above 0" : ""} (got ${shown(limit)})`
+  }
+  if (type === "array") return value.items === undefined ? undefined : problemAt(value.items, `${at}.items`, depth + 1, count)
+  if (type !== "object") return undefined
+  const { properties = {}, required = [], additionalProperties } = value
+  if (!isRecord(properties)) return `${at}.properties must be an object (got ${shown(properties)})`
+  for (const [name, field] of Object.entries(properties)) {
+    const problem = nameProblem(at, name, depth === 0) ?? problemAt(field, `${at}.properties.${name}`, depth + 1, count)
+    if (problem !== undefined) return problem
+  }
+  if (!Array.isArray(required)) return `${at}.required must be an array (got ${shown(required)})`
+  const missing = required.find((name) => typeof name !== "string" || !Object.hasOwn(properties, name))
+  if (missing !== undefined) return `${at}.required names ${shown(missing)}, which is not in properties`
+  if (additionalProperties === undefined || typeof additionalProperties === "boolean") return undefined
+  return problemAt(additionalProperties, `${at}.additionalProperties`, depth + 1, count)
+}
+
+/**
+ * The first problem of `value` as the schema of a collection made in the admin: an object of fields in JSON Schema (draft 2020-12), of the
+ * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over.
+ */
+export function schemaProblem(value: unknown): string | undefined {
+  if (!isRecord(value) || value.type !== "object") return `schema must be a JSON Schema of type "object" (got ${shown(value)})`
+  const { $schema, ...schema } = value
+  if ($schema !== undefined && $schema !== DRAFT) return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
+  return problemAt(schema, "schema", 0, { fields: 0 })
+}
+
+type Issue = { message: string; path: Array<string | number> }
+
+/** The issues one answer lists. */
+const ISSUES_MAX = 100
+
+/** The text of a JSON value with its keys sorted, so equal values have one text. */
+function textOf(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(textOf).join(",")}]`
+  if (!isRecord(value)) return JSON.stringify(value) ?? "null"
+  return `{${Object.keys(value)
+    .toSorted()
+    .map((name) => `${JSON.stringify(name)}:${textOf(value[name])}`)
+    .join(",")}}`
+}
+
+const DATE = /^(\d{4})-(\d\d)-(\d\d)$/
+const DATE_TIME = /^(\d{4}-\d\d-\d\d)[Tt ]([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/
+
+function isDate(text: string): boolean {
+  const [, year, month, day] = DATE.exec(text) ?? []
+  if (year === undefined) return false
+  const days = new Date(Date.UTC(2000 + (Number(year) % 400), Number(month), 0)).getUTCDate()
+  return Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= days
+}
+
+const isMultiple = (value: number, of: number): boolean => {
+  const times = value / of
+  return Math.abs(times - Math.round(times)) <= Number.EPSILON * Math.max(1, Math.abs(times))
+}
+
+const NAMES: Readonly<Record<string, string>> = {
+  string: "a string",
+  number: "a number",
+  integer: "a whole number",
+  boolean: "a boolean",
+  object: "an object",
+  array: "an array",
+}
+
+const isOf = (type: unknown, value: unknown): boolean => {
+  if (type === "object") return isRecord(value)
+  if (type === "array") return Array.isArray(value)
+  if (type === "integer") return Number.isInteger(value)
+  if (type === "number") return typeof value === "number" && Number.isFinite(value)
+  return typeof value === type
+}
+
+/** Characters as JSON Schema counts them, code points. */
+const lengthOf = (text: string): number => Array.from(text).length
+
+function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: Issue[]): void {
+  if (issues.length >= ISSUES_MAX) return
+  const fail = (message: string, ...name: string[]) => {
+    if (issues.length < ISSUES_MAX) issues.push({ message, path: [...path, ...name] })
+  }
+  const { type } = schema
+  if (type !== undefined && !isOf(type, value)) return fail(`Expected ${NAMES[type as string]}`)
+  if (Array.isArray(schema.enum) && !schema.enum.some((one) => textOf(one) === textOf(value)))
+    return fail(`Expected one of ${schema.enum.map(shown).join(", ")}`)
+  const limit = (key: string): number | undefined => schema[key] as number | undefined
+  if (typeof value === "string" && type === "string") {
+    const length = lengthOf(value)
+    if (length < (limit("minLength") ?? 0)) fail(`Must be at least ${limit("minLength")} characters`)
+    if (length > (limit("maxLength") ?? Infinity)) fail(`Must be at most ${limit("maxLength")} characters`)
+    if (schema.format === "date" && !isDate(value)) fail("Expected a date, such as 2026-01-31")
+    if (schema.format === "date-time" && !isDate(DATE_TIME.exec(value)?.[1] ?? ""))
+      fail("Expected a date and time, such as 2026-01-31T09:00:00Z")
+  } else if (typeof value === "number" && (type === "number" || type === "integer")) {
+    if (value < (limit("minimum") ?? -Infinity)) fail(`Must be at least ${limit("minimum")}`)
+    if (value > (limit("maximum") ?? Infinity)) fail(`Must be at most ${limit("maximum")}`)
+    if (value <= (limit("exclusiveMinimum") ?? -Infinity)) fail(`Must be more than ${limit("exclusiveMinimum")}`)
+    if (value >= (limit("exclusiveMaximum") ?? Infinity)) fail(`Must be less than ${limit("exclusiveMaximum")}`)
+    const of = limit("multipleOf")
+    if (of !== undefined && !isMultiple(value, of)) fail(`Must be a multiple of ${of}`)
+  } else if (Array.isArray(value) && type === "array") {
+    if (value.length < (limit("minItems") ?? 0)) fail(`Must have at least ${limit("minItems")} items`)
+    if (value.length > (limit("maxItems") ?? Infinity)) return fail(`Must have at most ${limit("maxItems")} items`)
+    if (schema.uniqueItems === true && new Set(value.map(textOf)).size < value.length)
+      fail("Must not hold an item twice")
+    if (isRecord(schema.items))
+      for (const [at, item] of value.entries()) check(schema.items, item, [...path, at], issues)
+  } else if (isRecord(value) && type === "object") {
+    const properties = (schema.properties ?? {}) as Record<string, JsonSchema>
+    for (const name of (schema.required ?? []) as string[])
+      if (!Object.hasOwn(value, name)) fail("Required", name)
+    for (const [name, item] of Object.entries(value)) {
+      const own = Object.hasOwn(properties, name) ? properties[name]! : schema.additionalProperties
+      if (own === false) fail("Unknown field", name)
+      else if (isRecord(own)) check(own, item, [...path, name], issues)
+    }
+  }
+}
+
+/** A stored schema as the Standard Schema a save's `data` must pass; it changes no value. */
+export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
+  "~standard": {
+    version: 1,
+    vendor: "hamur-cms",
+    validate(value) {
+      const issues: Issue[] = []
+      check(schema, value, [], issues)
+      return issues.length ? { issues } : { value }
+    },
+  },
+})
+
+const key = (name: string): string => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name))
+
+/** The TypeScript type of the values `schema` takes; `unknown` for what it leaves open. */
+export function typeOfSchema(schema: unknown): string {
+  if (!isRecord(schema)) return "unknown"
+  if (Array.isArray(schema.enum)) return schema.enum.map((value) => literalType(value)).join(" | ")
+  switch (schema.type) {
+    case "string":
+    case "boolean":
+      return schema.type
+    case "number":
+    case "integer":
+      return "number"
+    case "array":
+      return `Array<${typeOfSchema(schema.items)}>`
+    case "object": {
+      const required = new Set(Array.isArray(schema.required) ? schema.required : [])
+      const fields = Object.entries(isRecord(schema.properties) ? schema.properties : {}).map(
+        ([name, field]) => `${key(name)}${required.has(name) ? "" : "?"}: ${typeOfSchema(field)}`,
+      )
+      return fields.length ? `{ ${fields.join("; ")} }` : "Record<string, unknown>"
+    }
+    default:
+      return "unknown"
+  }
+}
+
+function literalType(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(literalType).join(", ")}]`
+  if (!isRecord(value)) return JSON.stringify(value)
+  return `{ ${Object.entries(value)
+    .map(([name, item]) => `${key(name)}: ${literalType(item)}`)
+    .join("; ")} }`
+}

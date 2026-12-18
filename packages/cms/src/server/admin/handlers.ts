@@ -4,7 +4,8 @@ import { getUserSession } from "@hamur/auth/server"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
-import { outputs } from "../site-outputs.ts"
+import { appCollections } from "../site-api.ts"
+import { appAnswersAt, outputs } from "../site-outputs.ts"
 import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -20,12 +21,15 @@ async function userOf(event: HamurEvent): Promise<string | undefined> {
 const deps: AdminDeps = {
   admin,
   schemas,
+  appCollections,
   db: () => useDatabase(connection),
   user: userOf,
   tenant: (event) => useSiteConfig(event).tenant,
   login,
   mixed: { ...appFiles, maxRows },
   outputAt: outputs.at,
+  answered: appAnswersAt,
+  feedsSaved: outputs.forgetFeeds,
   ...(localePath ? { localePath } : {}),
 }
 

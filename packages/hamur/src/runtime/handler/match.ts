@@ -189,6 +189,12 @@ export function concretePageExists(context: MatchContext, url: URL): boolean {
   }
 }
 
+/** Whether a page that is no catch-all, or a server route, answers a `GET` of `path`, a path below `baseURL`. */
+export function answersPath(context: MatchContext, path: string): boolean {
+  const url = new URL(`http://app${context.baseURL.replace(/\/+$/, "")}${path}`)
+  return concretePageExists(context, url) || context.serverRouter.match(url.pathname, "GET") !== undefined
+}
+
 /** The path without its one trailing slash (query kept) when a page matches that form. */
 export function withTrailingSlash(context: MatchContext, url: URL): string | undefined {
   const { table, baseURL } = context

@@ -1,6 +1,8 @@
 export { setDbStore } from "./runtime/server-store.ts"
 export type { DbStore } from "./runtime/server-store.ts"
 export { QueryError } from "./runtime/query.ts"
+export type { QueriedCollection } from "./runtime/query.ts"
+export { answerExposed, restQuery } from "./server/rest.ts"
 export { toSql } from "./runtime/sql.ts"
 export type { SqlTable } from "./runtime/sql.ts"
 export { llmsFullText, llmsText } from "./runtime/llms.ts"

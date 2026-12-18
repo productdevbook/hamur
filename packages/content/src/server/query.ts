@@ -4,7 +4,7 @@ import type { HamurEvent } from "hamur/server"
 import { navigationOf, surroundingsOf, type NavigationItem, type SurroundingsOptions } from "../runtime/navigation.ts"
 import { createQuery, queryStore, type CollectionQueryBuilder } from "../runtime/query.ts"
 import { searchSectionsOf, type SearchSection, type SearchSectionsOptions } from "../runtime/sections.ts"
-import type { CollectionField, CollectionItem, CollectionName } from "../index.ts"
+import type { CollectionField, CollectionItem, CollectionName, HamurRunTimeCollections } from "../index.ts"
 import type { ContentEntry } from "../types.ts"
 
 /** A query from a handler, over every collection, `expose: false` ones included. */
@@ -12,7 +12,15 @@ export function queryCollection<N extends CollectionName>(
   event: HamurEvent,
   name: N,
 ): CollectionQueryBuilder<CollectionItem<N>, never, CollectionField<N>>
-export function queryCollection<T = ContentEntry>(event: HamurEvent, name: CollectionName): CollectionQueryBuilder<T>
+/** A query of a collection made at run time, on the site of `event`. */
+export function queryCollection<N extends keyof HamurRunTimeCollections & string>(
+  event: HamurEvent,
+  name: N,
+): CollectionQueryBuilder<HamurRunTimeCollections[N], never, keyof HamurRunTimeCollections[N] & string>
+export function queryCollection<T = ContentEntry>(
+  event: HamurEvent,
+  name: CollectionName | (keyof HamurRunTimeCollections & string),
+): CollectionQueryBuilder<T>
 export function queryCollection(event: HamurEvent, name: string): CollectionQueryBuilder<any, never, any> {
   return createQuery((query) => queryStore(store, name, query, event))
 }

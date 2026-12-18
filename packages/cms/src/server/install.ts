@@ -1,3 +1,5 @@
+/// <reference path="../env.d.ts" />
+import { store } from "#hamur/cms/files"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin } from "hamur/server"
@@ -7,6 +9,10 @@ import { createEntryStore } from "./entries.ts"
 export const installEntries = (connection: string, maxValues?: number) =>
   definePlugin(() =>
     setDbStore(
-      createEntryStore({ database: () => useDatabase(connection), ...(maxValues === undefined ? {} : { maxValues }) }),
+      createEntryStore({
+        database: () => useDatabase(connection),
+        app: Object.keys(store.collections),
+        ...(maxValues === undefined ? {} : { maxValues }),
+      }),
     ),
   )
