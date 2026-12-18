@@ -237,6 +237,20 @@ test("a collection read from rows has no chunk in the store module: its queries 
   expect(text).toContain('  "posts": {"type":"page","expose":true,"order":["date","DESC"],"store":"db"},')
 })
 
+test("a mixed collection keeps its file chunks in the store module and is marked mixed, so the db store merges its rows", () => {
+  const text = storeModule(
+    { collections: { docs: { type: "page", source: "docs/*.md", store: "db" } } },
+    "/x/store.ts",
+    undefined,
+    { docs: [{ first: "a", last: "b" }] },
+    new Set(),
+    new Set(["docs"]),
+  )
+  expect(text).toContain(
+    '  "docs": {"type":"page","expose":true,"mixed":true, chunks: [{ first: "a", last: "b", load: () => import("#hamur/content/chunks/docs.0") }] },',
+  )
+})
+
 test('the index of files leaves out a collection with store: "db" and no source', async () => {
   const config = { collections: { posts: { type: "page" as const, store: "db" as const } } }
   expect(await buildIndex(config, ctx())).toEqual({})

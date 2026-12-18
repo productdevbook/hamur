@@ -14,21 +14,43 @@ export const rowsOnly = (collection: CollectionDefinition): boolean =>
 /** On a server preset the build writes nothing of a db collection; on the static preset it reads the rows at build. */
 export const buildsRows = (hamur: HamurContext): boolean => runtimeName(hamur.options.preset) === "static"
 
-/** The rows-only collections read at run time: every one but in a static build; `hamur dev` reads them from its server. */
-export const runTimeRows = (config: ContentConfig, hamur: HamurContext): Set<string> =>
+/** A collection of files and rows: `store: "db"` with `source`. */
+export const isMixed = (collection: CollectionDefinition): boolean =>
+  collection.store === "db" && collection.source !== undefined
+
+const readAtRunTime = (
+  config: ContentConfig,
+  hamur: HamurContext,
+  test: (collection: CollectionDefinition) => boolean,
+) =>
   new Set(
     buildsRows(hamur) && !hamur.options.dev
       ? []
       : Object.entries(config.collections)
-          .filter(([, collection]) => rowsOnly(collection))
+          .filter(([, collection]) => test(collection))
           .map(([name]) => name),
   )
+
+/** The rows-only collections read at run time: every one but in a static build; `hamur dev` reads them from its server. */
+export const runTimeRows = (config: ContentConfig, hamur: HamurContext): Set<string> =>
+  readAtRunTime(config, hamur, rowsOnly)
+
+/** The mixed collections whose rows are merged at run time: every one but in a static build, which merges them once. */
+export const runTimeMixed = (config: ContentConfig, hamur: HamurContext): Set<string> =>
+  readAtRunTime(config, hamur, isMixed)
 
 /** Every entry of a rows-only collection, in its order, as the build reads it for the static preset. */
 export async function rowsAtBuild(name: string, { order }: CollectionDefinition): Promise<ContentEntry[]> {
   const store = dbStore()
   if (!store) throw new DiagnosticError(HAMUR_E5392, { name })
   return (await store.query(name, order ? { order: [order] } : {})) as ContentEntry[]
+}
+
+/** The file entries of a mixed collection with the base site's rows merged over them, as the build reads it for the static preset. */
+export async function mixedAtBuild(name: string, files: readonly ContentEntry[]): Promise<ContentEntry[]> {
+  const store = dbStore()
+  if (!store) throw new DiagnosticError(HAMUR_E5392, { name })
+  return store.merge(name, files)
 }
 
 /** Fails the build when a collection has `store: "db"` and `@hamur/cms` is not in `use`. */

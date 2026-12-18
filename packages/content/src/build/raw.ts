@@ -12,7 +12,7 @@ import { HAMUR_E5330 } from "../diagnostics/HAMUR_E5330.ts"
 import { HAMUR_E5331 } from "../diagnostics/HAMUR_E5331.ts"
 import { HAMUR_E5395 } from "../diagnostics/HAMUR_E5395.ts"
 import { HAMUR_E5396 } from "../diagnostics/HAMUR_E5396.ts"
-import { buildsRows, dbCollections, rowsOnly } from "./db.ts"
+import { buildsRows, dbCollections } from "./db.ts"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -131,7 +131,7 @@ export function setupRaw(
   hamur.hooks.hook("build:before", async () => {
     const entries = await index.read()
     const text = async (entry: PageEntry): Promise<string | undefined> => {
-      if (rowsOnly(config.collections[entry.collection]!)) return stringifyMarkdown(entry.body)
+      if (config.collections[entry.collection]!.store === "db") return stringifyMarkdown(entry.body)
       if (raw === "body") return index.body(entry.collection, entry.id)
       const file = index.file(entry.collection, entry.id)
       return file === undefined ? undefined : Bun.file(file).text()

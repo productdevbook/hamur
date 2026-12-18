@@ -21,6 +21,11 @@ export interface DbStore {
    * `event` is the request a query from a handler names; without it the query runs for the request in context, or at build.
    */
   query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>
+  /**
+   * The file entries of a mixed collection with the rows of the request's tenant merged over them: a row overrides the entry of
+   * its `id` field by field (`body` whole), a hidden row removes it, the entries of rows alone follow the files. `event` as in `query`.
+   */
+  merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>
 }
 
 let db: DbStore | undefined

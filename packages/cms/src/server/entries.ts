@@ -3,6 +3,7 @@ import {
   cacheTag,
   can,
   createError,
+  defineCachedFunction,
   useDraftMode,
   useEvent,
   useSiteConfig,
@@ -14,6 +15,7 @@ import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/d
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
+import { mergeRows, type MixedRow } from "./mixed.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
 const COLUMNS = { id: "id", path: "path", locale: "locale", body: "body" } as const
@@ -79,8 +81,11 @@ function refuseInternal(name: string, query: CollectionQuery): void {
     )
 }
 
-/** The three gates of the request: its tenant, the published rows at its clock unless it reads drafts, no hidden or trashed row. */
-export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest): SqlFragment {
+/**
+ * The three gates of the request: its tenant, the published rows at its clock unless it reads drafts, no hidden or trashed row.
+ * With `hidden` the hidden rows pass too: in a mixed collection they hide file entries.
+ */
+export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest, hidden = false): SqlFragment {
   return createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
     const bound = (value: string | Date) => {
@@ -96,7 +101,8 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
         `${column("published_at")} <= ${bound(now)}`,
         `(${column("unpublish_at")} IS NULL OR ${column("unpublish_at")} > ${bound(now)})`,
       )
-    terms.push(`${column("hidden")} = 0`, `${column("trashed_at")} IS NULL`)
+    if (!hidden) terms.push(`${column("hidden")} = 0`)
+    terms.push(`${column("trashed_at")} IS NULL`)
     return { text: terms.join(" AND "), values }
   })
 }
@@ -111,6 +117,30 @@ function entryOf(row: Record<string, unknown>): ContentEntry {
   return entry as unknown as ContentEntry
 }
 
+/** The rows of a mixed collection the request reads, hidden ones too, in `id` order. */
+async function mixedRows(db: Database, collection: string, asked: EntryRequest): Promise<MixedRow[]> {
+  const rows = await db.sql<
+    Record<string, unknown>
+  >`select id, path, locale, data, body, hidden from cms_entries where ${entryGates(collection, asked, true)} order by id`
+  return rows.map((row) => ({
+    id: String(row.id),
+    ...(typeof row.path === "string" ? { path: row.path } : {}),
+    ...(typeof row.locale === "string" && row.locale !== "" ? { locale: row.locale } : {}),
+    data: json(row.data) as Record<string, unknown>,
+    ...(row.body === null || row.body === undefined ? {} : { body: json(row.body) }),
+    hidden: Number(row.hidden) === 1,
+  }))
+}
+
+/** A query of `event` run in a prerender, whose file would never show a publish, is refused. */
+function refusePrerender(name: string, { event, prerender }: EntryRequest): void {
+  if (event && prerender)
+    throw createError({
+      status: 500,
+      message: `${event.url.pathname} was prerendered and read collection ${JSON.stringify(name)}, which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`,
+    })
+}
+
 /** A lookup of one entry: `first()`, or a query pinned to one `id` or `path`. */
 const isLookup = (query: CollectionQuery): boolean =>
   query.limit === 1 ||
@@ -120,19 +150,35 @@ const isLookup = (query: CollectionQuery): boolean =>
 
 /**
  * The store of the collections with `store: "db"`: each query is `toSql` over `cms_entries` with the request's gates, tagged
- * `cms:<tenant>:<collection>` before it runs and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds.
+ * `cms:<tenant>:<collection>` before it runs and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
+ * published rows are read through a cached function keyed `<tenant>:<collection>` and tagged `cms:<tenant>:<collection>`; the rows a
+ * request that reads drafts sees, and those read at build, are read each time.
  */
 export function createEntryStore({ database, request = fromRequest, maxValues }: EntryStoreOptions): DbStore {
+  const published = defineCachedFunction(
+    function cmsMixedRows(tenant: string, collection: string) {
+      return mixedRows(database(), collection, { tenant, drafts: false, now: new Date() })
+    },
+    {
+      profile: "max",
+      getKey: (tenant, collection) => `${tenant}:${collection}`,
+      tags: (tenant, collection) => [`cms:${tenant}:${collection}`],
+    },
+  )
   return {
+    async merge(name, files, given) {
+      const asked = await request(given)
+      const { tenant, event } = asked
+      refusePrerender(name, asked)
+      if (event && isCacheFork(event)) await cacheTag(event, `cms:${tenant}:${name}`)
+      const rows = event && !asked.drafts ? await published(tenant, name) : await mixedRows(database(), name, asked)
+      return mergeRows(files, rows)
+    },
     async query(name, query, given) {
       refuseInternal(name, query)
       const asked = await request(given)
       const { tenant, event } = asked
-      if (event && asked.prerender)
-        throw createError({
-          status: 500,
-          message: `${event.url.pathname} was prerendered and read collection ${JSON.stringify(name)}, which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`,
-        })
+      refusePrerender(name, asked)
       const db = database()
       const table: SqlTable = {
         name: "cms_entries",

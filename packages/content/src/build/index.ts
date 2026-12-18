@@ -14,7 +14,7 @@ import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
 import { dataModule } from "./data-module.ts"
-import { rowsAtBuild, rowsOnly, runTimeRows } from "./db.ts"
+import { isMixed, mixedAtBuild, rowsAtBuild, rowsOnly, runTimeMixed, runTimeRows } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
 import type {
   CollectionDefinition,
@@ -510,6 +510,8 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
       }
     })())
   const rowNames = runTimeRows(config, hamur)
+  const mixedNames = runTimeMixed(config, hamur)
+  const mergedAtBuild = (name: string) => isMixed(config.collections[name]!) && !mixedNames.has(name)
   let index: Promise<Record<string, ContentEntry[]>> | undefined
   const readFiles = () =>
     (index ??= (async () => {
@@ -523,6 +525,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
       const entries = { ...(await readFiles()) }
       for (const [name, collection] of Object.entries(config.collections))
         if (rowsOnly(collection) && !rowNames.has(name)) entries[name] = await rowsAtBuild(name, collection)
+        else if (mergedAtBuild(name)) entries[name] = await mixedAtBuild(name, entries[name]!)
       return entries
     })())
   const rebuild = async (name: string): Promise<ContentEntry[]> => {
@@ -547,6 +550,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   if (!dev) {
     hamur.hooks.hook("templates:extend", async () => {
       for (const [name, entries] of Object.entries(await readFiles())) {
+        if (mergedAtBuild(name)) continue
         const chunks = splitChunks(entries, chunkSize)
         ranges[name] = chunkRangesOf(chunks)
         chunks.forEach((chunk, at) =>
@@ -561,9 +565,9 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   addTemplate({
     filename: "content/store",
     getContents: async (_hamur, module) => {
-      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges, rowNames)
+      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges, rowNames, mixedNames)
       await read()
-      return storeModule(config, store, { module: devStore, buildDir }, undefined, rowNames)
+      return storeModule(config, store, { module: devStore, buildDir }, undefined, rowNames, mixedNames)
     },
   })
   return {
@@ -575,18 +579,27 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   }
 }
 
-/** `#hamur/content/store`; in `hamur dev` each collection is read from its dev file on every query. A collection of `rows` has no chunk: its queries go to the db store. */
+/**
+ * `#hamur/content/store`; in `hamur dev` each collection is read from its dev file on every query. A collection of `rows` has no
+ * chunk: its queries go to the db store. One of `mixed` has its file chunks and is marked `mixed`: the db store merges its rows.
+ */
 export function storeModule(
   config: ContentConfig,
   store: string,
   dev?: { module: string; buildDir: string },
   chunks?: Record<string, ChunkRange[]>,
   rows: ReadonlySet<string> = new Set(),
+  mixed: ReadonlySet<string> = new Set(),
 ): string {
   const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
     if (rows.has(name))
       return `  ${JSON.stringify(name)}: ${JSON.stringify({ type, expose, ...(order ? { order } : {}), store: "db" })},`
-    const meta = JSON.stringify({ type, expose, ...(order ? { order } : {}) }).slice(0, -1)
+    const meta = JSON.stringify({
+      type,
+      expose,
+      ...(order ? { order } : {}),
+      ...(mixed.has(name) ? { mixed: true } : {}),
+    }).slice(0, -1)
     const ranges = chunks?.[name]
     if (ranges) {
       const list = ranges.map(
