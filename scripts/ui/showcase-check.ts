@@ -331,9 +331,13 @@ const components = [
   'MonthField',
   'YearField',
   'MonthPicker',
+  'MonthPickerLimits',
   'MonthRangePicker',
+  'MonthRangePickerLimits',
   'YearPicker',
+  'YearPickerPages',
   'YearRangePicker',
+  'YearRangePickerLimits',
   'CalendarViews',
   'DatePickerViews',
   'CalendarMonthSelect',
@@ -11190,6 +11194,38 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await hiddenValueIs(page, '', 'Clear')
     return 'named by Field.Label, trigger and popup "Choose month", opens on this month, Enter commits 2026-12 and names the trigger, the year view keeps the popup open, a month press commits, Close and Clear'
   },
+  async MonthPickerLimits(page) {
+    await fieldNamedBy(page, 'Invoice month')
+    await openPicker(page, 'the trigger')
+    await pickerHeadingsAre(page, ['2026'], 'on open')
+    await until(
+      page,
+      () => page.locator('[role=dialog] .calendar-nav[data-disabled]').count(),
+      1,
+      (got) => `${got} navigation buttons are disabled in 2026, expected only Previous`,
+    )
+    await pickerCellAttribute(page, '2026-02', 'aria-disabled', 'true', 'before min')
+    await pickerCell(page, '2026-02').click({ force: true })
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('a press on February closed the popup')
+    await hiddenValueIs(page, '', 'a press on February')
+    await page.locator('[role=dialog] .calendar-nav').last().click()
+    await pickerHeadingsAre(page, ['2027'], 'Next')
+    await pickerCellAttribute(page, '2027-03', 'aria-disabled', 'true', 'after max')
+    await pickerCell(page, '2027-02').click()
+    await pickerClosed(page, 'a press on February 2027')
+    await hiddenValueIs(page, '2027-02', 'a press on February 2027')
+    await fieldSegment(page, 'month').click()
+    await page.keyboard.type('012026')
+    await hiddenValueIs(page, '2026-01', 'typing 01/2026')
+    await until(
+      page,
+      async () => (await page.locator('.host .date-field-input input[aria-invalid="true"]').count()) > 0,
+      true,
+      () => 'a typed month before min is not aria-invalid',
+    )
+    return 'min and max disable the months outside March 2026 to February 2027 and Previous at the first year, a press on a disabled month keeps the popup open, Next reaches the last month, a typed month before min is invalid'
+  },
   async MonthRangePicker(page) {
     await fieldNamedBy(page, 'Reporting period')
     await rangeSegment(page, 'Start month', 'month').waitFor({ timeout: 3000 })
@@ -11225,6 +11261,30 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await rangeValuesAre(page, 'End month', ['', ''], 'Clear')
     return 'inputs "Start month" and "End month", trigger "Choose months", This quarter and Last 6 months set from today and close, a backwards range is ordered and names the trigger, Clear empties both'
   },
+  async MonthRangePickerLimits(page) {
+    await fieldNamedBy(page, 'Planning window')
+    await readoutShows(page, 'Window: none', 'on mount')
+    await openPicker(page, 'the trigger')
+    await pickerHeadingsAre(page, ['2026'], 'on open')
+    await until(
+      page,
+      () => page.locator('[role=dialog] .calendar-nav[data-disabled]').count(),
+      2,
+      (got) => `${got} navigation buttons are disabled, expected both`,
+    )
+    await pickerCellAttribute(page, '2026-01', 'aria-disabled', 'true', 'before min')
+    await pickerCellAttribute(page, '2026-11', 'aria-disabled', 'true', 'after max')
+    await pickerCell(page, '2026-01').click({ force: true })
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Window: none', 'a press on January')
+    await pickerCell(page, '2026-03').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the first press closed the popup')
+    await pickerCell(page, '2026-06').click()
+    await pickerClosed(page, 'the second press')
+    await readoutShows(page, 'Window: 2026-03 to 2026-06', 'March to June')
+    return 'min and max disable January and November and both navigation buttons in the one year, a press on a disabled month does not start a range, March to June commits'
+  },
   async YearPicker(page) {
     await fieldNamedBy(page, 'Model year')
     await segmentTargetsOk(page)
@@ -11243,6 +11303,40 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('[role=dialog] .date-picker-close').click()
     await pickerClosed(page, 'Close')
     return 'named by Field.Label, trigger "Choose year", opens on this year in a page ending at max, Enter commits 2025 and names the trigger, Previous years and Close keep the value'
+  },
+  async YearPickerPages(page) {
+    await fieldNamedBy(page, 'Graduation year')
+    await openPicker(page, 'the trigger')
+    const span = async () => {
+      const heading = (await page.locator('[role=dialog] .calendar-heading').first().textContent()) ?? ''
+      const [from, to] = heading.split('–').map((part) => Number(part.trim()))
+      return [from, to]
+    }
+    const [from, to] = await span()
+    if (to! - from! !== 5) throw new Error(`a page spans ${from} to ${to}, expected 6 years`)
+    await until(
+      page,
+      () => page.locator('[role=dialog] [role=gridcell]:not([aria-hidden])').count(),
+      6,
+      (got) => `the page shows ${got} years, expected 6`,
+    )
+    await until(
+      page,
+      () => page.locator('[role=dialog] table tr').count(),
+      2,
+      (got) => `the page has ${got} rows of 3, expected 2`,
+    )
+    await page.locator('[role=dialog] button[aria-label="Next years"]').click()
+    await until(
+      page,
+      async () => (await span())[0],
+      from! + 6,
+      (got) => `Next years starts at ${got}, expected ${from! + 6}`,
+    )
+    await pickerCell(page, String(from! + 8)).click()
+    await pickerClosed(page, 'a press on a year')
+    await hiddenValueIs(page, String(from! + 8), 'a press on a year')
+    return 'a page holds 6 years in 2 rows of 3, Next years moves by 6, a press commits the year'
   },
   async YearRangePicker(page) {
     await fieldNamedBy(page, 'Published')
@@ -11264,6 +11358,25 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('[role=dialog] .date-picker-close').click()
     await pickerClosed(page, 'Close')
     return 'inputs "Start year" and "End year", trigger "Choose years", a page ending at max, a backwards range is ordered, Close'
+  },
+  async YearRangePickerLimits(page) {
+    await fieldNamedBy(page, 'Fiscal years')
+    await readoutShows(page, 'Fiscal years: none', 'on mount')
+    await openPicker(page, 'the trigger')
+    await pickerHeadingsAre(page, ['2012 – 2023'], 'on open')
+    await pickerCellAttribute(page, '2021', 'aria-disabled', 'true', 'after max')
+    await pickerCell(page, '2021').click({ force: true })
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Fiscal years: none', 'a press on 2021')
+    await pickerCell(page, '2014').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the first press closed the popup')
+    await pickerCell(page, '2018').click()
+    await pickerClosed(page, 'the second press')
+    await readoutShows(page, 'Fiscal years: 2014 to 2018', '2014 to 2018')
+    await rangeValuesAre(page, 'Start year', ['2014'], '2014 to 2018')
+    await rangeValuesAre(page, 'End year', ['2018'], '2014 to 2018')
+    return 'min and max start the page at 2012 and disable the years after 2020, a press on a disabled year does not start a range, 2014 to 2018 commits'
   },
   async CalendarViews(page) {
     await readoutShows(page, 'View: day. Date: 2026-11-12', 'on mount')
