@@ -56,8 +56,9 @@ export interface BottomNavigationView {
 
 export interface BottomNavigationItemView {
   readonly active: boolean
-  /** Whether a Link is bound: it is named by its Label and described by its Badge from then. */
-  readonly linked: boolean
+  /** The bound Labels and Badges: the Link names them only while there is one. */
+  readonly labels: number
+  readonly badges: number
 }
 
 const on = (flag: unknown) => (flag ? '' : undefined)
@@ -319,6 +320,8 @@ export const bottomNavigationTags = {
 export interface BottomNavigationItemApi {
   /** A Link's element and its `active` prop; warns, a tick after it binds, without `href` or a name. */
   attachLink(element: Element, part: PartContext): () => void
+  /** A Label or a Badge, counted while it is bound. */
+  attachText(key: 'labels' | 'badges'): () => void
 }
 
 function createItemApi(context: {
@@ -328,6 +331,10 @@ function createItemApi(context: {
   const state = context.state as BottomNavigationItemView
   const set = (key: string, value: unknown) => context.set(key, value)
   return {
+    attachText(key) {
+      set(key, state[key] + 1)
+      return () => set(key, state[key] - 1)
+    },
     attachLink(element, part) {
       const checks = new Timeout()
       const sync = () => {
@@ -347,14 +354,12 @@ function createItemApi(context: {
           for (const message of getBottomNavigationLinkWarnings(facts)) warn(message)
         })
       }
-      set('linked', true)
       sync()
       const stop = part.watchProps?.(sync)
       return () => {
         stop?.()
         checks.clear()
         if (state.active) set('active', false)
-        set('linked', false)
       }
     },
   }
@@ -370,7 +375,7 @@ const itemActive = { 'data-active': (state: BottomNavigationItemView) => on(stat
  */
 export const bottomNavigationItemPrimitive = /* @__PURE__ */ definePrimitive({
   name: 'bottom-navigation-item',
-  state: () => ({ active: false, linked: false }),
+  state: () => ({ active: false, labels: 0, badges: 0 }),
   api: (context): BottomNavigationItemApi => createItemApi(context as never),
   slots: (slot) => ({
     root: slot({ attrs: itemActive, state: itemState }),
@@ -384,16 +389,24 @@ export const bottomNavigationItemPrimitive = /* @__PURE__ */ definePrimitive({
       attrs: {
         'aria-current': (_, __, props) => (props.active ? 'page' : undefined),
         // A server cannot tell whether a Label or a Badge follows: they name it once it binds.
-        'aria-labelledby': /* @__PURE__ */ ref('label', undefined, (state) => state.linked),
-        'aria-describedby': /* @__PURE__ */ ref('badge', undefined, (state) => state.linked),
+        'aria-labelledby': /* @__PURE__ */ ref('label', undefined, (state) => state.labels > 0),
+        'aria-describedby': /* @__PURE__ */ ref('badge', undefined, (state) => state.badges > 0),
         'data-active': (_, __, props) => on(props.active),
       },
       bind: (el, part) => part.api.attachLink(el, part),
       state: (_, __, props) => ({ active: Boolean(props.active) }),
     }),
     icon: slot({ attrs: { 'aria-hidden': 'true', ...itemActive }, state: itemState }),
-    label: slot({ attrs: itemActive, state: itemState }),
-    badge: slot({ attrs: itemActive, state: itemState }),
+    label: slot({
+      attrs: itemActive,
+      bind: (_, part) => part.api.attachText('labels'),
+      state: itemState,
+    }),
+    badge: slot({
+      attrs: itemActive,
+      bind: (_, part) => part.api.attachText('badges'),
+      state: itemState,
+    }),
   }),
 })
 
