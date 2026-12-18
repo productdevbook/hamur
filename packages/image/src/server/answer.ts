@@ -28,4 +28,4 @@ const answer = createImageEndpoint({
 
 /** The endpoint's answer to `event`, for a door with the route of `image.endpoint.path`. */
 export const answerImage = (event: HamurEvent): Promise<Response> =>
-  answer(event.request, (path) => requireFileAccess(event, path))
+  answer(event.request, (path) => requireFileAccess(event, path), event)

@@ -1,3 +1,4 @@
+import type { HamurEvent } from "hamur/server"
 import { readImageMeta } from "hamur/server/internal"
 import { compileDomain, matchesDomain } from "../domains.ts"
 import type { ImageBlobStore, ImageEndpointOptions, ImageRuntimeOptions, ImageSources } from "../types.ts"
@@ -204,7 +205,7 @@ export type SourceAccess = (path: string) => Promise<boolean>
 /** The `/_hamur/image/**` answer, or the route of `image.endpoint.path`. Every 200 is bytes this endpoint encoded, never a source's own. An image has the access of its source. */
 export function createImageEndpoint(
   env: EndpointEnvironment,
-): (request: Request, access?: SourceAccess) => Promise<Response> {
+): (request: Request, access?: SourceAccess, event?: HamurEvent) => Promise<Response> {
   const { options, sources, endpoint } = env
   const transform = env.transform ?? transformImage
   const route = options.path ?? IMAGE_ROUTE
@@ -309,11 +310,12 @@ export function createImageEndpoint(
     return { tag, pinned: false, shown: key, load: async () => bytes }
   }
 
-  async function findBlob(key: string): Promise<Found | ImageRefusal> {
+  async function findBlob(key: string, event: HamurEvent | undefined): Promise<Found | ImageRefusal> {
     if (encoder.encode(key).length > MAX_BLOB_KEY_BYTES)
       return refuse(400, `blob key is longer than ${MAX_BLOB_KEY_BYTES} bytes`)
     const store = env.blob
     if (store === undefined || key.split("/").some((segment) => segment.startsWith("."))) return blobNotFound(key)
+    if (store.allow !== undefined && (event === undefined || !(await store.allow(key, event)))) return blobNotFound(key)
     const known = await knownTag(await blobIndexKey(key), BLOB_FRESH)
     if (known === undefined) return readBlob(store, key)
     let fresh: Promise<Found | ImageRefusal> | undefined
@@ -325,12 +327,12 @@ export function createImageEndpoint(
     return { tag: known, pinned: false, shown: key, load, reread }
   }
 
-  async function findLocal(parsed: ImageRequest): Promise<Found | ImageRefusal> {
+  async function findLocal(parsed: ImageRequest, event: HamurEvent | undefined): Promise<Found | ImageRefusal> {
     const path = parsed.path!
     const shown = `/${path}`
     const notFound = refuse(404, `source ${JSON.stringify(shown)} not found`)
     if (endpoint.blobPrefix !== undefined && shown.startsWith(endpoint.blobPrefix))
-      return findBlob(shown.slice(endpoint.blobPrefix.length))
+      return findBlob(shown.slice(endpoint.blobPrefix.length), event)
     if (
       path.split("/").some((segment) => segment.startsWith(".")) ||
       path.startsWith(IMAGE_ROUTE) ||
@@ -439,7 +441,7 @@ export function createImageEndpoint(
     return new Response(head ? null : owned(output), { status: 200, headers })
   }
 
-  return async (incoming, access) => {
+  return async (incoming, access, event) => {
     const head = incoming.method === "HEAD"
     const { pathname, search } = new URL(incoming.url)
     const parsed = pathname.startsWith(prefix)
@@ -450,7 +452,7 @@ export function createImageEndpoint(
       parsed.path !== undefined &&
       access !== undefined &&
       (await access(`/${parsed.path.split("/").map(encodeURIComponent).join("/")}`))
-    const found = parsed.remote === undefined ? await findLocal(parsed) : await findRemote(parsed.remote, search)
+    const found = parsed.remote === undefined ? await findLocal(parsed, event) : await findRemote(parsed.remote, search)
     if (isRefusal(found)) return answerText(found, head)
     return answerFound(parsed, found, incoming, head, guarded)
   }
