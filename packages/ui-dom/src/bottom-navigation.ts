@@ -341,12 +341,13 @@ function createItemApi(context: {
         const active = Boolean(part.props.active)
         if (active !== state.active) set('active', active)
         if (process.env.NODE_ENV === 'production') return
-        // A tick later, so a Label or a name an adapter writes after the first commit counts.
+        // A tick later, so a Label that binds after the Link counts.
         checks.start(0, () => {
           const facts = {
             anchor: element.tagName === 'A',
             href: element.hasAttribute('href'),
             named: Boolean(
+              state.labels ||
               element.getAttribute('aria-label')?.trim() ||
               element.getAttribute('aria-labelledby')?.trim(),
             ),
@@ -490,12 +491,6 @@ export const bottomNavigationDocs = {
       attributes: ACTIVE,
     },
   },
-}
-
-/** The values the server HTML state space renders (`scripts/ui/ssr-html/ssr-html-derive.ts`). */
-export const bottomNavigationSamples = {
-  collapseOnScroll: [undefined, 'down', 'up'],
-  navigationKeys: [undefined, false],
 }
 
 const destination = (href: string, label: string, active?: boolean) => ({
