@@ -271,7 +271,7 @@ export function Creator({ data }: { data: CreateData }) {
   const [rtl, setRtl] = useState(false)
   const [width, setWidth] = useState<string>('full')
   const [shown, setShown] = useState<'code' | 'open' | 'find' | null>(null)
-  const [manager, setManager] = useState(0)
+  const [manager, setManager] = useState(3)
   const [tint, setTint] = useState<string | null>(null)
   const [fw, setFramework] = useUiFramework()
   const [mode, toggleMode] = useTheme()

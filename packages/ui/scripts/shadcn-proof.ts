@@ -3,7 +3,7 @@
  * BN-314 to BN-316, docs/design/10-ui.md, Compatibility):
  *
  *   bun packages/ui/scripts/shadcn-proof.ts [--fw react,vue,svelte,angular,solid|all]
- *     [--app nuxt] [--items dialog,...] [--skip-package-build] [--keep]
+ *     [--app nuxt,hamur-react,...] [--items dialog,...] [--skip-package-build] [--keep]
  *
  * It builds the registry into a temporary folder with `--base-url` set to a local server on a free
  * port (never the docs dev server's 5210) and packs the workspace's `@hamur/*` packages from
@@ -11,7 +11,7 @@
  * `docs/installation.ts`, the ones `/ui/installation` shows (BN-317): it creates the app with the
  * framework's own tool (`create-vite` for React, Vue and Solid 2; `sv create` for SvelteKit;
  * `ng new` for Angular), with Tailwind CSS v4 and the app's import alias as shadcn's guides set
- * them up, and writes `components.json` (the CLI's `add` stops at a prompt without one, and `init`
+ * them up, or with `hamur init` for `--app hamur-<fw>`, and writes `components.json` (the CLI's `add` stops at a prompt without one, and `init`
  * would install shadcn's own preset over the theme under test). It runs `shadcn add` (Svelte:
  * `shadcn-svelte add` with the items of `r/shadcn-svelte/`, as the shadcn CLI leaves a `.svelte`
  * file's `@/` imports unresolvable in SvelteKit) for `theme-neutral` and each of `--items` (default `dialog`, which pulls `button` and `utils` by
@@ -54,17 +54,18 @@ import {
   SHADCN,
   SHADCN_SVELTE_PKG,
   TAILWIND,
+  type AppId,
   type ProvenApp,
   type Step,
 } from '../docs/installation.ts'
 import { angularConsumers } from './angular-consumers.ts'
+import { HAMUR_VUE, hamurVueFiles, hamurVueItem } from './hamur-vue.ts'
 import {
   buildRegistry,
   readHeader,
   readLock,
   reconcileLock,
   ROOT,
-  SHADCN_SVELTE,
   versionFiles,
   type Build,
   type Item,
@@ -121,8 +122,6 @@ interface Setup {
 
 interface Cli {
   label: string
-  /** The folder of `dist/r` its items are served from. */
-  dir: string
   /** What the CLI writes for a file of the item: its placeholders replaced with the aliases. */
   installed: (setup: Setup, content: string) => string
 }
@@ -134,7 +133,6 @@ interface Cli {
  */
 const SHADCN_SVELTE_CLI: Cli = {
   label: SHADCN_SVELTE_PKG,
-  dir: SHADCN_SVELTE,
   installed: (setup, content) =>
     content.replaceAll('$UTILS$', setup.app.aliases.utils).replaceAll('$UI$', setup.app.aliases.ui),
 }
@@ -427,6 +425,35 @@ export default function App() {
   },
 }
 
+/** A Hamur app of the same framework as `from`, with `from`'s page as its home page. */
+function hamurSetup(id: AppId, from: string, page: string): Setup {
+  const { consumers: _consumers, verify: _verify, ...setup } = SETUPS[from]
+  const [source] = Object.values(setup.page)
+  return {
+    ...setup,
+    app: appById(id),
+    typecheck: ['npm', 'run', 'typecheck'],
+    build: ['npm', 'run', 'build'],
+    server: ['bun', '.output/server/index.mjs'],
+    page: {
+      [`app/pages/${page}`]: source
+        .replace(/'(?:@|#lib)\/components\//g, "'#app/components/")
+        .replace('export class App', 'export default class App'),
+    },
+    created: setup.created
+      .map((path) => path.replace(/^src\/(?:lib\/(?=components\/))?/, 'app/'))
+      .toSorted(),
+  }
+}
+
+Object.assign(SETUPS, {
+  'hamur-react': hamurSetup('hamur-react', 'vite-react', 'index.tsx'),
+  'hamur-vue': hamurSetup('hamur-vue', 'vite-vue', 'index.vue'),
+  'hamur-svelte': hamurSetup('hamur-svelte', 'sveltekit', 'index.svelte'),
+  'hamur-angular': hamurSetup('hamur-angular', 'angular', 'index.ts'),
+  'hamur-solid': hamurSetup('hamur-solid', 'vite-solid', 'index.tsx'),
+})
+
 // ---------------------------------------------------------------------------------------------
 // Processes and servers
 
@@ -626,6 +653,15 @@ function expectedInstalled(setup: Setup, content: string, keepDirective = false)
     .replace(/(['"])@\/components\/ui\//g, `$1${aliases.ui}/`)
 }
 
+/**
+ * For `#` aliases (a Hamur app's package.json `imports`) shadcn 4.23.0 writes the file's extension
+ * into the import; the registry has none.
+ */
+function withoutExtensions(setup: Setup, content: string) {
+  if (setup.cli || !setup.app.aliases.lib.startsWith('#')) return content
+  return content.replace(/(['"])(#[^'"\n]+?)\.tsx?\1/g, '$1$2$1')
+}
+
 /** Reads a tsconfig as JSONC (the templates have comments), edits it and writes it back. */
 function editJsonc(
   path: string,
@@ -770,9 +806,12 @@ async function proveApp(id: string, ctx: Context) {
 
   const cli = setup.cli
   const cliLabel = cli?.label ?? SHADCN
-  const cliDir = cli?.dir ?? fw
+  const cliDir = setup.app.items
   /** What the CLI fetches: the item in its schema (Svelte: shadcn-svelte's). */
-  const served = (name: string) => (cli ? ctx.build.shadcnSvelte[name] : items[name])
+  const served = (name: string) => {
+    if (cli) return ctx.build.shadcnSvelte[name]
+    return cliDir === HAMUR_VUE ? hamurVueItem(items[name]) : items[name]
+  }
   let lastOut = ''
   const add = async (name: string) => {
     const command = addCommand(setup.app.cli, `${ctx.registry.url}/r/${cliDir}/${name}.json`)
@@ -863,7 +902,7 @@ async function proveApp(id: string, ctx: Context) {
       item.files!.forEach((file, index) => {
         if (!/^@(ui|lib)\//.test(file.target)) fail(`${fw}/${name}: target ${file.target}`)
         const path = placed(setup, file.target)
-        const content = readFileSync(join(app, path), 'utf8')
+        const content = withoutExtensions(setup, readFileSync(join(app, path), 'utf8'))
         const raw = fetched[index].content
         const dropped = cli ? cli.installed(setup, raw) : expectedInstalled(setup, raw)
         const kept = cli ? dropped : expectedInstalled(setup, raw, true)
@@ -1086,7 +1125,11 @@ async function main() {
       // The lock is `build-registry --check`'s job; the proof installs what the sources give.
       const { lock, errors } = reconcileLock(built, readLock())
       for (const error of errors) note(`lock (not checked here): ${error}`)
-      for (const [path, json] of [...built.output, ...versionFiles(lock, served.url)]) {
+      for (const [path, json] of [
+        ...built.output,
+        ...versionFiles(lock, served.url),
+        ...hamurVueFiles(built.items.vue),
+      ]) {
         const file = join(registryRoot, 'r', path)
         mkdirSync(dirname(file), { recursive: true })
         writeFileSync(file, json)

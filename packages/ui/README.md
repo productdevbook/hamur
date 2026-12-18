@@ -354,7 +354,10 @@ each of `--items` (default `dialog`, which pulls `button` and `utils` by URL):
 | ------- | ----------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------ |
 | `nuxt`  | `create-nuxt@4.1.1 --template minimal` (Nuxt 4), `@/` path in `tsconfig.json`, Tailwind CSS v4 plugin | `npx shadcn@4.23.0` | `nuxt typecheck`, `nuxt build` |
 
-The Nuxt app renders on the server: the proof starts `.output/server/index.mjs` on a free port,
+`--app hamur-react`, `hamur-vue`, `hamur-svelte`, `hamur-angular` and `hamur-solid` are the same for an app
+of `npm create hamur@latest`, as npm has it, with `#app` aliases, `hamur typecheck` and `hamur build`.
+
+The Nuxt and Hamur apps render on the server: the proof starts `.output/server/index.mjs` on a free port,
 checks that the HTML it sends has the Dialog trigger, and then runs the Chromium checks with a
 console warning about hydration counted as a failure. With no flag the proof runs every app.
 

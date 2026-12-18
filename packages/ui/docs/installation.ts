@@ -66,6 +66,7 @@ export interface Aliases {
 }
 
 export type AppId =
+  | `hamur-${Framework}`
   | 'vite-react'
   | 'vite-vue'
   | 'vite-solid'
@@ -504,7 +505,7 @@ const hamurComponents = (fw: Framework) =>
     ? svelteComponents(HAMUR_CSS, HAMUR_ALIASES)
     : components(HAMUR_CSS, HAMUR_ALIASES)
 
-/** What `hamur init --theme` adds to its starter beside the stylesheet: the app root, `components.json` and their packages. */
+/** What `hamur init --theme` adds to its starter beside the stylesheet: the files and packages of `hamurSteps`. */
 export const hamurApp = (fw: Framework) => ({
   css: HAMUR_CSS,
   files: {
@@ -515,9 +516,62 @@ export const hamurApp = (fw: Framework) => ({
   devDependencies: Object.fromEntries(HAMUR_TOOLS.map((name) => [name, `^${HAMUR_TAILWIND}`])),
 })
 
+const hamurSteps = (fw: Framework): Step[] => [
+  {
+    kind: 'run',
+    text: 'Create the app with its Tailwind CSS module (it needs Bun):',
+    commands: [
+      {
+        cmd: 'npm',
+        args: ['create', 'hamur@latest', 'app', '--', '--framework', fw, '--modules', 'tailwind'],
+        parent: true,
+      },
+    ],
+  },
+  ADAPTER,
+  {
+    kind: 'run',
+    text: 'Add Tailwind CSS and the two packages its module compiles with:',
+    commands: [npmInstall(['-D', ...HAMUR_TOOLS.map((name) => `${name}@${HAMUR_TAILWIND}`)])],
+  },
+  {
+    kind: 'write',
+    text: `Write ${HAMUR_CSS} with Tailwind CSS:`,
+    path: HAMUR_CSS,
+    content: '@import "tailwindcss";\n',
+    lang: 'css',
+  },
+  { kind: 'write', text: 'Import it in the app root, so every page has it:', ...HAMUR_ROOTS[fw] },
+  {
+    kind: 'write',
+    text: "Write components.json, with the app's #app imports as the aliases:",
+    path: 'components.json',
+    content: hamurComponents(fw),
+    lang: 'typescript',
+  },
+]
+
+const hamurTab = (fw: Framework, name: string): ProvenApp => ({
+  id: `hamur-${fw}`,
+  label: `Hamur (${name})`,
+  framework: fw,
+  proven: true,
+  steps: hamurSteps(fw),
+  css: HAMUR_CSS,
+  aliases: HAMUR_ALIASES,
+  dirs: { ui: 'app/components/ui', lib: 'app/lib', src: 'app' },
+  cli: fw === 'svelte' ? 'shadcn-svelte' : 'shadcn',
+  items: fw === 'svelte' ? 'shadcn-svelte' : fw === 'vue' ? 'hamur-vue' : fw,
+})
+
 /** Every app of the Installation page, in its tab order. */
 export function apps(): App[] {
   return [
+    hamurTab('react', 'React'),
+    hamurTab('vue', 'Vue'),
+    hamurTab('svelte', 'Svelte'),
+    hamurTab('angular', 'Angular'),
+    hamurTab('solid', 'Solid'),
     {
       id: 'vite-react',
       label: 'Vite (React)',
@@ -614,9 +668,11 @@ export function apps(): App[] {
   ]
 }
 
-/** The app the proof creates for each framework. */
+/** The app the proof creates for each framework: the one of the framework's own tool. */
 export function provenApp(fw: Framework): ProvenApp {
-  const app = apps().find((a): a is ProvenApp => a.proven && a.framework === fw)
+  const app = apps().find(
+    (a): a is ProvenApp => a.proven && a.framework === fw && a.id !== `hamur-${fw}`,
+  )
   if (!app) throw new Error(`installation.ts has no proven app for ${fw}`)
   return app
 }

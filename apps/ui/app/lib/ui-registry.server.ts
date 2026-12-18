@@ -29,6 +29,7 @@ import {
   SHADCN_SVELTE_PKG,
   type App,
 } from '../../../../packages/ui/docs/installation.ts'
+import { FIRST_PARTY_MODULES } from '../../../../packages/hamur/src/cli/modules.ts'
 import { BASES, type CreateData } from './ui-create.ts'
 import type { ProofTools, ShownItem, ThemePreset, UiItem, UiProse } from './ui-code.ts'
 
@@ -249,6 +250,13 @@ export function createData(baseUrl: string): CreateData {
   return {
     origin: baseUrl,
     tools: proofTools(),
+    starts: Object.fromEntries(
+      apps().flatMap((app) => {
+        const [first] = app.proven ? app.steps : []
+        return first?.kind === 'run' ? [[app.id, first.commands[0].args]] : []
+      }),
+    ),
+    modules: Object.fromEntries(FIRST_PARTY_MODULES.map((item) => [item.name, item.libraries])),
     bases: BASES.map((name) => {
       const preset = join(UI, 'tokens/themes', `${name}.css`)
       const file = existsSync(preset) ? preset : join(UI, 'tokens/create', `${name}.css`)

@@ -18,6 +18,10 @@ export interface CreateData {
   bases: ThemePreset[]
   /** The theme item's `@theme inline` mapping, CSS and dependencies, the same for every base. */
   item: { theme: Tokens; css: CssObject; dependencies: string[] }
+  /** The command that creates each app of `/ui/installation`, by its id, for an app named `app`. */
+  starts: Record<string, string[]>
+  /** The UI libraries each module of the server framework supports, by its name. */
+  modules: Record<string, string[]>
 }
 
 /** Tailwind CSS's steps 300, 400, 500, 600, 700, 800 and 950 of each hue, as `oklch()` values. */
@@ -459,6 +463,8 @@ function baseRules(c: Config, bases: ThemePreset[]): CssObject {
 export type Part = 'all' | 'colors' | 'fonts'
 /** Where a framework's items are under `/r/`: SvelteKit installs shadcn-svelte's. */
 export const dirOf = (fw: string) => (fw === 'svelte' ? 'shadcn-svelte' : fw)
+/** The same for a Hamur app, which has Vue items of its own (`packages/ui/scripts/hamur-vue.ts`). */
+export const hamurDirOf = (fw: string) => (fw === 'vue' ? 'hamur-vue' : dirOf(fw))
 
 /** The address every item of a framework is under, with the chosen icons. */
 export const itemsAt = (c: Config, dir: string, origin: string) =>
@@ -622,16 +628,74 @@ export const MANAGERS: [name: string, run: string][] = [
   ['bun', 'bunx'],
 ]
 
-const NEW_APP: Record<string, string> = {
-  react: 'create-vite@9.3.3 my-app --template react-ts',
-  vue: 'create-vite@9.3.3 my-app --template vue-ts',
-  svelte: 'sv@1.3.0 create my-app --template minimal --types ts',
-  solid: 'create-vite@9.3.3 my-app --template solid-ts',
-  angular: '@angular/cli@22.2.6 new my-app --style tailwind --zoneless --ssr=false',
+/** A tool to start an app with: the app of `/ui/installation` whose command creates it. */
+export interface Start {
+  id: string
+  name: string
+  note: string
 }
 
-export const newAppCommand = (fw: string, manager: number) =>
-  `${MANAGERS[manager][1]} ${NEW_APP[fw]}`
+export const HAMUR: Start = {
+  id: 'hamur',
+  name: 'Hamur',
+  note: 'Pages, server and data in one app',
+}
+const VITE = { name: 'Vite', note: 'An app that runs in the browser' }
+const STARTS: Record<string, Start[]> = {
+  react: [{ id: 'vite-react', ...VITE }],
+  vue: [
+    { id: 'nuxt', name: 'Nuxt', note: 'Your Vue app on Nuxt' },
+    { id: 'vite-vue', ...VITE },
+  ],
+  svelte: [{ id: 'sveltekit', name: 'SvelteKit', note: 'Your Svelte app on SvelteKit' }],
+  solid: [{ id: 'vite-solid', ...VITE }],
+  angular: [{ id: 'angular', name: 'Angular CLI', note: 'The standard Angular app' }],
+}
+export const startsOf = (fw: string) => [HAMUR, ...STARTS[fw]]
+
+/** The modules a new Hamur app can start with. */
+const EXTRAS: [module: string, label: string, note: string][] = [
+  ['auth', 'Sign-in', 'Sessions, providers and guards'],
+  ['db', 'Database', 'SQL database and migrations'],
+  ['content', 'Content', 'Markdown and data collections'],
+  ['i18n', 'Languages', 'Routing and messages for every language'],
+  ['image', 'Images', 'Image optimisation and responsive images'],
+  ['seo', 'SEO', 'Meta tags, sitemap and robots'],
+  ['mail', 'Mail', 'Mail with transports and an outbox'],
+  ['pwa', 'Installable', 'Web app manifest and service worker'],
+]
+export const extrasOf = (fw: string, data: CreateData) =>
+  EXTRAS.filter(([name]) => data.modules[name]?.includes(fw))
+
+/** The folder and package name of what was typed, `my-app` when nothing of it is left. */
+export const appNameOf = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[-._]+|-+$/g, '') || 'my-app'
+
+/** The command that creates the app with another tool than Hamur. */
+export const newAppCommand = (start: Start, name: string, manager: number, data: CreateData) =>
+  [MANAGERS[manager][1], ...data.starts[start.id].map((arg) => (arg === 'app' ? name : arg))].join(
+    ' ',
+  )
+
+/** The one command that creates a Hamur app with the theme, the component setup and `modules`. */
+export function hamurCommand(
+  c: Config,
+  fw: string,
+  name: string,
+  modules: string[],
+  manager: number,
+) {
+  const [tool] = MANAGERS[manager]
+  return [
+    tool === 'npm' ? `npm create hamur@latest ${name} --` : `${tool} create hamur ${name}`,
+    `--framework ${fw}`,
+    ...(modules.length > 0 ? [`--modules ${modules.join(',')}`] : []),
+    `--theme ${codeOf(c)} --install`,
+  ].join(' ')
+}
 
 const add = (fw: string, manager: number, tools: ProofTools, urls: string[]) =>
   `${MANAGERS[manager][1]} ${fw === 'svelte' ? tools.shadcnSvelte : tools.shadcn} add ${urls.join(' ')}`
@@ -649,10 +713,11 @@ export const componentsCommand = (
   fw: string,
   manager: number,
   data: CreateData,
+  dir = dirOf(fw),
 ) =>
   add(
     fw,
     manager,
     data.tools,
-    names.map((name) => `${itemsAt(c, dirOf(fw), data.origin)}/${name}.json`),
+    names.map((name) => `${itemsAt(c, dir, data.origin)}/${name}.json`),
   )

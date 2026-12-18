@@ -8,11 +8,18 @@ import { frameworks, type FrameworkInfo } from '../../../ui-showcase/src/site'
 import { Code, useCopyText } from '../components/LivePreview'
 import { byBoardOrder } from '../lib/live'
 import {
+  HAMUR,
   MANAGERS,
+  appNameOf,
   codeOf,
+  componentsCommand,
   cssOf,
+  extrasOf,
+  hamurCommand,
+  hamurDirOf,
   newAppCommand,
   parseCode,
+  startsOf,
   themeCommand,
   type Config,
   type CreateData,
@@ -64,7 +71,9 @@ function Window({
           ref={popup}
           className="uc-layer uc-window"
           data-wide={wide || undefined}
-          initialFocus={() => popup.current?.querySelector<HTMLElement>('.uc-input') ?? true}
+          initialFocus={() =>
+            popup.current?.querySelector<HTMLElement>('.uc-input:not(.uc-name)') ?? true
+          }
         >
           <header>
             <Dialog.Title>{title}</Dialog.Title>
@@ -100,6 +109,124 @@ const PARTS: [Part, string, string][] = [
   ['colors', 'Colors only', 'The color tokens and nothing else. Your components stay as they are.'],
   ['fonts', 'Fonts only', 'The heading and text fonts. Your components stay as they are.'],
 ]
+
+/** The New project tab: what to start with, and the commands for it. */
+function NewProject({
+  config,
+  data,
+  fw,
+  manager,
+  themeLine,
+}: {
+  config: Config
+  data: CreateData
+  fw: FrameworkInfo
+  manager: number
+  themeLine: string
+}) {
+  const [picked, setPicked] = useState(HAMUR.id)
+  const [typed, setTyped] = useState('my-app')
+  const [wanted, setWanted] = useState<string[]>([])
+  const starts = startsOf(fw.id)
+  const start = starts.find(({ id }) => id === picked) ?? HAMUR
+  const name = appNameOf(typed)
+  const extras = extrasOf(fw.id, data)
+  const modules = extras.map(([id]) => id).filter((id) => wanted.includes(id))
+  const tool = MANAGERS[manager][0]
+  return (
+    <>
+      <h3>Start with</h3>
+      <div role="group" aria-label="Start with" className="uc-starts">
+        {starts.map(({ id, name: label, note }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === start.id}
+            onClick={() => setPicked(id)}
+          >
+            <b>{label}</b>
+            <small>{id === HAMUR.id ? '1 step' : '3 steps'}</small>
+            <span>{note}</span>
+          </button>
+        ))}
+      </div>
+      <label className="uc-field">
+        Project name
+        <input
+          className="uc-input uc-name"
+          value={typed}
+          spellCheck={false}
+          autoComplete="off"
+          onChange={(event) => setTyped(event.currentTarget.value)}
+        />
+      </label>
+      {start === HAMUR ? (
+        <>
+          {extras.length > 0 && (
+            <>
+              <h3>Add what you need</h3>
+              <div role="group" aria-label="Add what you need" className="uc-extras">
+                {extras.map(([id, label, note]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    title={note}
+                    aria-pressed={wanted.includes(id)}
+                    onClick={() =>
+                      setWanted(
+                        wanted.includes(id) ? wanted.filter((one) => one !== id) : [...wanted, id],
+                      )
+                    }
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <h3>Run this</h3>
+          <Line text={hamurCommand(config, fw.id, name, modules, manager)} label="Command" />
+          <p className="uc-note">
+            Tailwind CSS, the component setup and this theme are in the app when it opens. It needs{' '}
+            <a href="https://bun.sh">Bun</a>.
+            {modules.includes('mail') && (
+              <>
+                {' '}
+                <code>hamur dev</code> keeps the mails in a folder; set <code>mail.transport</code>{' '}
+                in <code>hamur.config.ts</code> before the first build.
+              </>
+            )}
+          </p>
+          <Line text={`cd ${name} && ${tool} run dev`} label="Command" />
+          <h3>Add components as you need them</h3>
+          <Line
+            text={componentsCommand(
+              config,
+              ['button', 'card'],
+              fw.id,
+              manager,
+              data,
+              hamurDirOf(fw.id),
+            )}
+            label="Command"
+          />
+        </>
+      ) : (
+        <>
+          <h3>1. Create the app</h3>
+          <Line text={newAppCommand(start, name, manager, data)} label="Command" />
+          <h3>2. Set it up</h3>
+          <p className="uc-note">
+            Tailwind CSS, the headless package and components.json:{' '}
+            <a href="/ui/installation">Installation</a> has the steps for {start.name}.
+          </p>
+          <h3>3. Add the theme</h3>
+          <Line text={themeLine} label="Command" />
+        </>
+      )}
+    </>
+  )
+}
 
 export function CodeWindow({
   open,
@@ -154,6 +281,13 @@ export function CodeWindow({
     <p className="uc-note">
       The command needs an app set up for the CLI: <a href="/ui/installation">Installation</a> has
       the steps for {fw.label}.
+      {fw.id === 'vue' && (
+        <>
+          {' '}
+          A Hamur app takes the Vue items from <code>/r/{hamurDirOf(fw.id)}/</code> in place of{' '}
+          <code>/r/vue/</code>.
+        </>
+      )}
     </p>
   )
   return (
@@ -173,11 +307,7 @@ export function CodeWindow({
         </Tabs.List>
         <Tabs.Panel value="new" className="uc-panel">
           {pickers}
-          <h3>1. Create the app</h3>
-          <Line text={newAppCommand(fw.id, manager)} label="Command" />
-          {setup}
-          <h3>2. Add the theme</h3>
-          <Line text={command} label="Command" />
+          <NewProject config={config} data={data} fw={fw} manager={manager} themeLine={command} />
         </Tabs.Panel>
         <Tabs.Panel value="old" className="uc-panel">
           {pickers}
