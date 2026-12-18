@@ -83,7 +83,7 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 The tables of the CMS start with `cms_`, and the prefix is the module's. The build refuses a tagged template (`.sql`, `.first` or `.run`) of a server file outside `@hamur/cms` that names a table starting with `cms_`, one of the app's own too, since SQL written by hand has no tenant scope:
 
 ```
-server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection
+server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection, which scopes it to the request's tenant
 ```
 
 A template whose text the build cannot read, such as a table name given by `${value}`, is not checked. Scope an app's own tables with `useSiteConfig(event).tenant`.
