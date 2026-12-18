@@ -227,6 +227,81 @@ describe("prerendered and isr routes on a server preset", () => {
   })
 })
 
+for (const origin of [undefined, "https://example.com"])
+  describe(`tenants' cache entries ${origin ? "under HAMUR_ORIGIN" : "without HAMUR_ORIGIN"}`, () => {
+    let fixture: Fixture
+    beforeAll(async () => {
+      const before = process.env.HAMUR_ORIGIN
+      if (origin) process.env.HAMUR_ORIGIN = origin
+      try {
+        fixture = (await build({ config: { routeRules: { "/cached": { cache: { maxAge: 60 } } } } as never })).fixture
+      } finally {
+        if (before === undefined) delete process.env.HAMUR_ORIGIN
+        else process.env.HAMUR_ORIGIN = before
+      }
+    })
+    afterAll(() => fixture.close())
+
+    const cached = async (host: string) => {
+      const page = await (await fixture.fetch(`//${host}/cached`, { headers: html })).text()
+      return {
+        text: /<p>tenant \S+ render \d+<\/p>/.exec(page)?.[0],
+        canonical: canonical(page),
+        site: payloadSite(page),
+      }
+    }
+
+    test("one config tenant, two source tenants and the base site keep their own entry, canonical and payload site, and the cached load reads its tenant", async () => {
+      const first = {
+        a: await cached("a.com"),
+        d: await cached("d.com"),
+        e: await cached("e.com"),
+        base: await cached("example.com"),
+      }
+      expect(first.a).toEqual({
+        text: "<p>tenant a-com render 1</p>",
+        canonical: "https://a.com/cached",
+        site: expect.objectContaining({ url: "https://a.com", name: "A", tenant: "a-com" }),
+      })
+      expect(first.d).toEqual({
+        text: "<p>tenant d render 2</p>",
+        canonical: "https://d.com/cached",
+        site: expect.objectContaining({ url: "https://d.com", name: "D", tenant: "d" }),
+      })
+      expect(first.e).toEqual({
+        text: "<p>tenant e render 3</p>",
+        canonical: "https://e.com/cached",
+        site: expect.objectContaining({ url: "https://e.com", name: "E", tenant: "e" }),
+      })
+      expect(first.base.text).toBe("<p>tenant base render 4</p>")
+      expect(first.base.canonical).toBe("https://example.com/cached")
+      expect(first.base.site).toMatchObject({ url: "https://example.com", name: "Example" })
+      expect(first.base.site).not.toHaveProperty("tenant")
+      expect({
+        a: await cached("a.com"),
+        d: await cached("d.com"),
+        e: await cached("e.com"),
+        base: await cached("example.com"),
+      }).toEqual(first)
+    })
+
+    test("each tenant's sitemap lists its own locs", async () => {
+      for (const [host, url] of [
+        ["a.com", "https://a.com"],
+        ["d.com", "https://d.com"],
+        ["e.com", "https://e.com"],
+        ["example.com", "https://example.com"],
+      ] as const) {
+        const sitemap = await (await fixture.fetch(`//${host}/sitemap.xml`)).text()
+        expect(sitemap, host).toContain(`<loc>${url}/cached</loc>`)
+        expect(
+          [...sitemap.matchAll(/<loc>(https:\/\/[^/<]+)/g)].every(([, at]) => at === url),
+          host,
+        ).toBe(true)
+      }
+    })
+  })
+
 describe("the static preset", () => {
   test("logs once that tenants need a server preset and prerenders every page with the base site", async () => {
     const { fixture, logs } = await build({ preset: "static" })

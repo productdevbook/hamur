@@ -179,6 +179,11 @@ export function siteOfTenant(id: string): Promise<SiteConfig | undefined> {
   return current ? current.byId(id) : Promise.resolve(undefined)
 }
 
+/** `resolveRequestTenant` with the running app's tenants, for an event made outside the app handler: the request a cache's `invalidate`, `expire` or `resolveKeys` names. */
+export function resolveTenantOf(event: HamurEvent): Promise<void> {
+  return resolveRequestTenant(current, event)
+}
+
 /**
  * Resolves the request's tenant once, before the middleware and the route rules. Under `server.trustProxy` an `X-Forwarded-Host`
  * that a `server.allowedHosts` list does not name is taken only when the source answers it with a tenant; else the request's own
@@ -186,9 +191,12 @@ export function siteOfTenant(id: string): Promise<SiteConfig | undefined> {
  */
 export async function resolveRequestTenant(resolver: TenantResolver | undefined, event: HamurEvent): Promise<void> {
   if (!resolver?.active) return
-  const host = tenantRequestHost(event)
-  if (host === undefined) return
   const state = eventInternals(event)
+  const host = tenantRequestHost(event)
+  if (host === undefined) {
+    state.tenant = null
+    return
+  }
   try {
     const forwarded = unlistedForwardedHost(event)
     const answer = forwarded && (await resolver.answered(forwarded.name))

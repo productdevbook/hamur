@@ -55,7 +55,8 @@ import {
   type KeyAllow,
 } from "./cache-key.ts"
 import { watchForkReads } from "./static-guard.ts"
-import { cacheHost } from "./utils.ts"
+import { cacheSite } from "./utils.ts"
+import { resolveTenantOf } from "./tenant-source.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
@@ -2112,7 +2113,7 @@ export function cachedHandler<T>(
   }
 
   async function keyOf(fork: HamurEvent): Promise<string> {
-    return options.getKey ? options.getKey(fork) : `${cacheHost(fork)}${fork.url.pathname}${fork.url.search}`
+    return options.getKey ? options.getKey(fork) : `${cacheSite(fork)}${fork.url.pathname}${fork.url.search}`
   }
 
   async function handler(event: HamurEvent): Promise<Response> {
@@ -2227,7 +2228,9 @@ export function cachedHandler<T>(
   /** The base keys of `input`'s `GET` and `HEAD` entries. */
   async function baseKeys(input: Request | string): Promise<string[]> {
     const request = typeof input === "string" ? new Request(input) : input
-    const key = await keyOf(cacheFork(createEvent(request), varies, undefined, undefined, undefined, allow))
+    const event = createEvent(request)
+    await resolveTenantOf(event)
+    const key = await keyOf(cacheFork(event, varies, undefined, undefined, undefined, allow))
     return [key, methodKey(key, "HEAD")]
   }
 

@@ -13,11 +13,18 @@ import { defineHandler } from "../runtime/function.ts"
 import { resolveSite, siteBase, type SiteTenant } from "../shared/site.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { useSiteConfig } from "./config.ts"
-import { createTenantResolver, defineTenantSource, siteOfTenant, type TenantSource } from "./tenant-source.ts"
+import {
+  createTenantResolver,
+  defineTenantSource,
+  setTenantResolver,
+  siteOfTenant,
+  type TenantSource,
+} from "./tenant-source.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
   setSystemTime()
+  setTenantResolver(undefined)
   await Promise.all(apps.splice(0).map((app) => app.cleanup()))
 })
 
