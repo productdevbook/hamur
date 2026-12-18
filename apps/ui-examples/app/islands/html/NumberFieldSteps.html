@@ -1,0 +1,38 @@
+<div class="stack">
+  <hamur-number-field class="field">
+    <span class="nf-label">Volume</span>
+    <hamur-number-field-group class="nf-group">
+      <hamur-number-field-decrement>
+        <button type="button" class="button" aria-label="Decrease volume">−</button>
+      </hamur-number-field-decrement>
+      <hamur-number-field-control>
+        <input class="input nf-input" aria-label="Volume" />
+      </hamur-number-field-control>
+      <hamur-number-field-increment>
+        <button type="button" class="button" aria-label="Increase volume">+</button>
+      </hamur-number-field-increment>
+    </hamur-number-field-group>
+  </hamur-number-field>
+  <p class="muted">Arrows step by 5, Alt by 1 and Shift by 25. Each step lands on a multiple of its own size.</p>
+  <p class="muted">Volume is <span id="state">40</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/number-field'
+
+  // The value, the steps and the format are numbers and objects, so they are properties.
+  const volume = document.querySelector('hamur-number-field')
+  Object.assign(volume, {
+    value: 40,
+    min: 0,
+    max: 100,
+    step: 5,
+    smallStep: 1,
+    largeStep: 25,
+    snapOnStep: true,
+    locale: 'en-US',
+  })
+  volume.addEventListener('valuechange', (event) => {
+    document.querySelector('#state').textContent = event.detail.value ?? 'empty'
+  })
+</script>

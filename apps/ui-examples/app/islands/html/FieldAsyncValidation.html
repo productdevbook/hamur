@@ -1,0 +1,24 @@
+<hamur-field id="username" name="username" class="field" validation-mode="onChange" validation-debounce-time="200">
+  <hamur-field-label><label>Username</label></hamur-field-label>
+  <hamur-input>
+    <input class="input" autocomplete="username" />
+  </hamur-input>
+  <hamur-field-description class="muted">At least 3 characters. ada, grace and linus are taken.</hamur-field-description>
+  <hamur-field-error class="error"></hamur-field-error>
+</hamur-field>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/input'
+
+  const taken = ['ada', 'grace', 'linus']
+
+  // The validate function is a property: it cannot be written as an attribute.
+  document.querySelector('#username').validate = async (value) => {
+    const name = String(value ?? '').trim().toLowerCase()
+    if (name.length === 0) return null
+    if (name.length < 3) return 'Use at least 3 characters.'
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    return taken.includes(name) ? `"${name}" is taken. Try another name.` : null
+  }
+</script>
