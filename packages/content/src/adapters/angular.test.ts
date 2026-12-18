@@ -128,10 +128,11 @@ const ROUTE = {
   matched: [],
 }
 
-async function angular(component: unknown, { preview = false } = {}): Promise<string> {
+async function angular(component: unknown, { preview = false as boolean | "query" } = {}): Promise<string> {
   const head = createHead()
   const app = createAppContext({ state: createState(), config: { public: {} } as never, head })
-  if (preview) startPreviewMode(app, true)
+  if (preview === "query") startPreviewMode(app, false, new URL("http://localhost/?preview=true"))
+  else if (preview) startPreviewMode(app, true)
   const context = {
     url: new URL("http://localhost/blog/a"),
     route: ROUTE,
@@ -187,7 +188,7 @@ test("a ProseA that extends the exported ProseA replaces the default", async () 
   expect(extended).toMatch(/<a\b(?=[^>]*data-extended)(?=[^>]*href="https:\/\/example.com\/")[^>]*>out<\/a>/)
 }, 60_000)
 
-test("under preview mode the wrapper and each block carry data-hamur-edit, and nothing else changes", async () => {
+test("under draft mode the wrapper and each block carry data-hamur-edit, and nothing else changes", async () => {
   const preview = normal(await angular(hosts.Entry, { preview: true }))
   expect(preview.match(/data-hamur-edit="[^"]*"/g)).toEqual([
     'data-hamur-edit="blog/blog/a#body"',
@@ -201,14 +202,21 @@ test("under preview mode the wrapper and each block carry data-hamur-edit, and n
   expect(preview.replace(/ data-hamur-edit="[^"]*"/g, "")).toBe(normal(await angular(hosts.Entry)))
 }, 60_000)
 
-test("an unwrapped body has no block marks under preview mode", async () => {
+test("?preview=true without a draft request writes no edit marks", async () => {
+  const query = await angular(hosts.Entry, { preview: "query" })
+  expect(query).not.toContain("data-hamur-edit")
+  expect(normal(query)).toBe(normal(await angular(hosts.Entry)))
+}, 60_000)
+
+test("an unwrapped body has no block marks under draft mode", async () => {
   const html = await angular(hosts.Unwrapped, { preview: true })
   expect(html.match(/data-hamur-edit/g)).toHaveLength(1)
 })
 
-test("editAttrs is the mark under preview mode and empty otherwise", async () => {
+test("editAttrs is the mark under draft mode and empty otherwise", async () => {
   expect(await angular(hosts.Edit, { preview: true })).toContain('data-hamur-edit="posts/a#title"')
   expect(await angular(hosts.Edit)).not.toContain("data-hamur-edit")
+  expect(await angular(hosts.Edit, { preview: "query" })).not.toContain("data-hamur-edit")
 })
 
 test("injectContentPage gives the entry whose path is the route path", async () => {

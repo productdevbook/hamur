@@ -223,6 +223,10 @@ export default component$(() => {
 
 The request functions of `hamur/app`, read from the render: on the server the request's event, headers, URL and a `$fetch` that forwards its cookie; in the browser `undefined`, `{}`, the page's URL and the plain `$fetch`.
 
+### `useApp`
+
+`useApp()` is the app context (`AppContext` of `hamur/app`) of the render, as in every library: on the server the request's, in the browser the started client's.
+
 ### `usePreviewMode`
 
 `usePreviewMode()` is the function of `hamur/app` without the `app` argument, read from the render: `{ enabled, state }`, enabled by the payload's `draft` or by `?preview=true` on the first URL.

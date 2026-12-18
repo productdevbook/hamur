@@ -175,7 +175,7 @@ export type { CreateAsyncDataOptions, HandlerReference } from "../app/async-data
 export { createHead, sanitizeHead, seoMetaToHead, SEO_META_KEYS, HEAD_MARK } from "../app/head.ts"
 export type { CreateHeadOptions } from "../app/head.ts"
 export { createState, stateArguments } from "../app/state.ts"
-export { isPreviewMode } from "../app/preview.ts"
+export { isPreviewMode, previewDraft } from "../app/preview.ts"
 export { reportClientError, reportIslandError } from "../app/client-error.ts"
 export type { IslandPhase } from "../app/island-run.ts"
 export { prefetchAttribute } from "../app/prefetch.ts"

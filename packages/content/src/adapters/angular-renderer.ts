@@ -13,7 +13,8 @@ import {
   untracked,
   type Type,
 } from "@angular/core"
-import { MarkdownRenderer, injectPreviewMode } from "@hamur/adapter-angular"
+import { MarkdownRenderer, injectApp } from "@hamur/adapter-angular"
+import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { PageFields } from "../types.ts"
 import { EDIT_ATTRIBUTE } from "./edit.ts"
@@ -43,7 +44,7 @@ export class ContentRenderer {
   private readonly injector = inject(Injector)
   private readonly environment = inject(EnvironmentInjector)
   private readonly appRef = inject(ApplicationRef)
-  private readonly preview = injectPreviewMode()
+  private readonly app = injectApp()
 
   constructor() {
     effect((onCleanup) => {
@@ -53,7 +54,7 @@ export class ContentRenderer {
         defaults: DEFAULTS,
         excerpt: this.excerpt(),
         unwrap: this.unwrap(),
-        edit: this.preview.enabled,
+        edit: previewDraft(this.app),
       })
       const tag = this.tag()
       if (!prepared) return

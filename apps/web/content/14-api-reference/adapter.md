@@ -935,6 +935,14 @@ Whether preview mode (`usePreviewMode` in `hamur/app`) is enabled for an app con
 function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boolean
 ```
 
+### `previewDraft`
+
+Whether the server answered the first page as a draft request (the payload's `draft`), which is the one case where preview mode comes from the server. `?preview=true` on the first URL enables preview mode in the browser alone, so `isPreviewMode` is `true` there while `previewDraft` is `false`. Output that must be the same on the server and in the browser, such as markup that only a draft request writes, reads `previewDraft`. It reads without writing.
+
+```ts
+function previewDraft(app: AppContext): boolean
+```
+
 ### `createAppContext`, `CreateAppContextOptions`
 
 Makes the app context (`AppContext` of `hamur/app`): one per request on the server, one per page load in the browser.

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Component } from "svelte"
-  import { MarkdownRenderer, usePreviewMode } from "@hamur/adapter-svelte"
+  import { MarkdownRenderer, useApp } from "@hamur/adapter-svelte"
+  import { previewDraft } from "hamur/adapter"
   import type { MdRoot } from "hamur/markdown"
   import type { PageFields } from "../types.ts"
   import { EDIT_ATTRIBUTE } from "./edit.ts"
@@ -20,8 +21,10 @@
     excerpt?: boolean
     unwrap?: string
   } = $props()
-  const preview = usePreviewMode()
-  const prepared = $derived(prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, edit: preview.enabled }))
+  const app = useApp()
+  const prepared = $derived(
+    prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, edit: previewDraft(app) }),
+  )
 </script>
 
 {#if prepared}<svelte:element this={tag} {...prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {}}

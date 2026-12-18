@@ -51,6 +51,7 @@ export {
   HttpHeader,
   HttpStatusCode,
   setResponseStatus,
+  useApp,
   usePreviewMode,
   useRequestEvent,
   useRequestFetch,

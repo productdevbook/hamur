@@ -9,15 +9,8 @@ import {
   type QRL,
   type Signal,
 } from "@qwik.dev/core"
-import {
-  Link,
-  MarkdownRenderer,
-  useAsyncData,
-  useHead,
-  usePreviewMode,
-  useRoute,
-  useSeoMeta,
-} from "@hamur/adapter-qwik"
+import { Link, MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-qwik"
+import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
@@ -180,14 +173,14 @@ const DEFAULTS = {
 
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */
 export const ContentRenderer = component$((props: ContentRendererProps) => {
-  const preview = usePreviewMode()
+  const app = useApp()
   const prepared = prepare<Component<any>>({
     value: props.value,
     components: props.components,
     defaults: DEFAULTS,
     excerpt: props.excerpt,
     unwrap: props.unwrap,
-    edit: preview.enabled,
+    edit: previewDraft(app),
   })
   if (!prepared) return null
   const Wrapper = (props.tag ?? "div") as "div"
@@ -198,9 +191,9 @@ export const ContentRenderer = component$((props: ContentRendererProps) => {
   )
 })
 
-/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under preview mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under draft mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
 export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
-  return usePreviewMode().enabled ? editAttributes(entry, field) : {}
+  return previewDraft(useApp()) ? editAttributes(entry, field) : {}
 }
 
 export interface UseSearchCollectionResult {

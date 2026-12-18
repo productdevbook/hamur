@@ -19,7 +19,7 @@ import {
 noProseFiles()
 const { ContentRenderer, ProseA, editAttrs } = await import("./preact.ts")
 
-const html = async (props: Record<string, unknown>, options?: { preview?: boolean }): Promise<string> =>
+const html = async (props: Record<string, unknown>, options?: { preview?: boolean | "query" }): Promise<string> =>
   String(
     (
       await render(
@@ -64,21 +64,27 @@ test("excerpt, unwrap and tag", async () => {
   expectNothing(await html({ value: undefined }))
 })
 
-test("under preview mode the wrapper and each block carry data-hamur-edit, and nothing else changes", async () => {
+test("under draft mode the wrapper and each block carry data-hamur-edit, and nothing else changes", async () => {
   const preview = await html({ value: ENTRY }, { preview: true })
   expectEditMarks(preview)
   expectNoEditMarks(await html({ value: ENTRY }), preview)
 })
 
-test("an excerpt, an AST and an unwrapped body have no block marks under preview mode", async () => {
+test("?preview=true without a draft request writes no edit marks", async () => {
+  const query = await html({ value: ENTRY }, { preview: "query" })
+  expect(query).not.toContain("data-hamur-edit")
+  expect(clean(query)).toBe(clean(await html({ value: ENTRY })))
+})
+
+test("an excerpt, an AST and an unwrapped body have no block marks under draft mode", async () => {
   expect(await html({ value: ENTRY, excerpt: true }, { preview: true })).not.toContain("data-hamur-edit")
   expect(await html({ value: MARKDOWN_AST }, { preview: true })).not.toContain("data-hamur-edit")
   const unwrapped = await html({ value: ENTRY, unwrap: "p" }, { preview: true })
   expect(unwrapped.match(/data-hamur-edit/g)).toHaveLength(1)
 })
 
-test("editAttrs is the mark under preview mode and empty otherwise", async () => {
-  const mark = async (options?: { preview?: boolean }) =>
+test("editAttrs is the mark under draft mode and empty otherwise", async () => {
+  const mark = async (options?: { preview?: boolean | "query" }) =>
     String(
       (
         await render(
@@ -92,6 +98,7 @@ test("editAttrs is the mark under preview mode and empty otherwise", async () =>
     )
   expect(await mark({ preview: true })).toContain('<h1 data-hamur-edit="posts/a#title">T</h1>')
   expect(await mark()).toContain("<h1>T</h1>")
+  expect(await mark({ preview: "query" })).toContain("<h1>T</h1>")
 })
 
 test("a ProseH1 from components replaces only h1; every other element renders as it does without it", async () => {

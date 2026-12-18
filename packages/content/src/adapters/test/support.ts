@@ -46,18 +46,19 @@ export const ENTRY = {
 
 export const WITHOUT_EXCERPT = { ...ENTRY, excerpt: undefined } as unknown as PageEntry
 
-/** An app context as a request makes it; `preview` is a draft request, which turns preview mode on. */
-export function appContext({ preview = false }: { preview?: boolean } = {}): RenderContext["app"] {
+/** An app context as a request makes it; `preview` is a draft request; `"query"` is `?preview=true` on the first URL without a draft, which turns preview mode on in the browser alone. */
+export function appContext({ preview = false }: { preview?: boolean | "query" } = {}): RenderContext["app"] {
   const head = createHead()
   const app = createAppContext({ state: createState(), config: { public: {} } as never, head })
-  if (preview) startPreviewMode(app, true)
+  if (preview === "query") startPreviewMode(app, false, new URL("http://localhost/?preview=true"))
+  else if (preview) startPreviewMode(app, true)
   return app
 }
 
 export function renderContext(
   component: unknown,
   props?: Record<string, unknown>,
-  options?: { preview?: boolean },
+  options?: { preview?: boolean | "query" },
 ): RenderContext {
   return {
     url: new URL("http://localhost/"),
@@ -112,7 +113,7 @@ export function expectExcerpt(rendered: string): void {
   expect(clean(rendered)).toContain("<section>Lead <strong>in</strong></section>")
 }
 
-/** What `ENTRY` renders under preview mode: the wrapper and each block that has an element carry `data-hamur-edit`; the `pre` has it on the `pre`, not on its `code`. */
+/** What `ENTRY` renders under draft mode: the wrapper and each block that has an element carry `data-hamur-edit`; the `pre` has it on the `pre`, not on its `code`. */
 export function expectEditMarks(rendered: string): void {
   const html = clean(rendered)
   const marks = html.match(/data-hamur-edit="[^"]*"/g)
@@ -133,7 +134,7 @@ export function expectEditMarks(rendered: string): void {
   expect(html).toMatch(/<img\b[^>]*data-hamur-edit="blog\/blog\/a#body\.children\[5\]"/)
 }
 
-/** Without preview mode the markup has no `data-hamur-edit` and is what the same render writes with the markup removed from the preview one. */
+/** Without draft mode the markup has no `data-hamur-edit` and is what the same render writes with the markup removed from the preview one. */
 export function expectNoEditMarks(rendered: string, preview: string): void {
   expect(rendered).not.toContain("data-hamur-edit")
   expect(clean(preview).replace(/ data-hamur-edit="[^"]*"/g, "")).toBe(clean(rendered))

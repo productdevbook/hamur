@@ -1,5 +1,6 @@
 import { assertInInjectionContext } from "@angular/core"
-import { injectPreviewMode } from "@hamur/adapter-angular"
+import { injectApp } from "@hamur/adapter-angular"
+import { previewDraft } from "hamur/adapter"
 import { editAttributes, type EditTarget } from "./edit.ts"
 
 export { ContentRenderer } from "./angular-renderer.ts"
@@ -35,8 +36,8 @@ export type {
   UseSearchCollectionOptions,
 } from "./angular-search.ts"
 
-/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under preview mode and `{}` otherwise, for a binding such as `[attr.data-hamur-edit]="edit['data-hamur-edit']"` on the element that renders an entry's `field`; needs an injection context. */
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under draft mode and `{}` otherwise, for a binding such as `[attr.data-hamur-edit]="edit['data-hamur-edit']"` on the element that renders an entry's `field`; needs an injection context. */
 export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
   assertInInjectionContext(editAttrs)
-  return injectPreviewMode().enabled ? editAttributes(entry, field) : {}
+  return previewDraft(injectApp()) ? editAttributes(entry, field) : {}
 }

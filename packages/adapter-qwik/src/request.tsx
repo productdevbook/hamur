@@ -21,6 +21,11 @@ function requestApp(): AppContext {
   return ctx.app
 }
 
+/** The app context of the render on the server and of the started client in the browser. */
+export function useApp(): AppContext {
+  return requestApp()
+}
+
 /** The request's event while the server renders; `undefined` in the browser. */
 export function useRequestEvent(): HamurEvent | undefined {
   return requestEventOf(requestApp())

@@ -1,12 +1,5 @@
-import {
-  Link,
-  MarkdownRenderer,
-  useAsyncData,
-  useHead,
-  usePreviewMode,
-  useRoute,
-  useSeoMeta,
-} from "@hamur/adapter-html"
+import { Link, MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-html"
+import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
@@ -114,7 +107,7 @@ const DEFAULTS = {
 
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */
 export function ContentRenderer({ value, components, tag = "div", excerpt, unwrap }: ContentRendererProps): string {
-  const prepared = prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, edit: usePreviewMode().enabled })
+  const prepared = prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, edit: previewDraft(useApp()) })
   return prepared
     ? element(tag, {
         ...(prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {}),
@@ -123,9 +116,9 @@ export function ContentRenderer({ value, components, tag = "div", excerpt, unwra
     : ""
 }
 
-/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under preview mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under draft mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
 export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
-  return usePreviewMode().enabled ? editAttributes(entry, field) : {}
+  return previewDraft(useApp()) ? editAttributes(entry, field) : {}
 }
 
 export interface UseSearchCollectionResult {
