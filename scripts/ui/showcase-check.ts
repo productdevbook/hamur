@@ -101,6 +101,7 @@ const components = [
   'ContextMenu',
   'ContextMenuSubmenu',
   'Menubar',
+  'MenubarCheckboxItems',
   'AlertDialog',
   'AlertDialogDetachedTriggersSimple',
   'AlertDialogDetachedTriggersControlled',
@@ -205,6 +206,8 @@ const components = [
   'Tabs',
   'TabsAnimatedPanels',
   'Toolbar',
+  'ToolbarVertical',
+  'ToolbarMenu',
   'ScrollArea',
   'ScrollAreaBoth',
   'ScrollAreaScrollFade',
@@ -417,6 +420,10 @@ const components = [
   'ImageCompare',
   'PhoneInput',
   'BottomNavigation',
+  'BottomNavigationRouter',
+  'BottomNavigationMore',
+  'BottomNavigationFloating',
+  'BottomNavigationChat',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -4486,6 +4493,32 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await menu.getByRole('menuitem', { name: 'Undo' }).waitFor({ timeout: 3000 })
     return `${count} triggers, arrow focus, hover hand-off File -> Edit`
   },
+  async MenubarCheckboxItems(page) {
+    const host = page.locator('.host')
+    const bar = host.locator('[role=menubar]')
+    await bar.waitFor({ timeout: 3000 })
+    const summary = host.locator('.muted')
+    await textIs(summary, 'Shown: Status bar, Line numbers', 'on mount')
+    await bar.getByRole('menuitem', { name: 'View' }).click()
+    const menu = page.locator('[role=menu]')
+    const wrap = menu.getByRole('menuitemcheckbox', { name: 'Word wrap' })
+    const statusBar = menu.getByRole('menuitemcheckbox', { name: 'Status bar' })
+    await wrap.waitFor({ timeout: 3000 })
+    await attributeIs(wrap, 'aria-checked', 'false', 'before the click')
+    await attributeIs(statusBar, 'aria-checked', 'true', 'before the click')
+    await wrap.click()
+    await attributeIs(wrap, 'aria-checked', 'true', 'a click on Word wrap')
+    await textIs(summary, 'Shown: Status bar, Line numbers, Word wrap', 'a click on Word wrap')
+    if (!(await menu.count())) throw new Error('the menu closed on a checkbox item')
+    await statusBar.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(statusBar, 'aria-checked', 'false', 'Space on Status bar')
+    await textIs(summary, 'Shown: Line numbers, Word wrap', 'Space on Status bar')
+    if (!(await menu.count())) throw new Error('the menu closed on Space')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    return 'a View menu of three checkbox items: a click and Space toggle aria-checked and the Shown line, the menu stays open until Escape'
+  },
   async AlertDialog(page) {
     await page.locator('.host button.button').first().click()
     await page.waitForSelector('[role=alertdialog]', { timeout: 3000 })
@@ -6877,6 +6910,55 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (separators.join() !== 'vertical,vertical')
       throw new Error(`separator orientations ${separators.join()}`)
     return 'one tab stop, click presses, disabled ignored'
+  },
+  async ToolbarVertical(page) {
+    const bar = page.locator('.host [role=toolbar]')
+    await bar.waitFor({ timeout: 3000 })
+    await attributeIs(bar, 'aria-orientation', 'vertical', 'the Root')
+    if ((await compositeStops(bar)) !== 1) throw new Error('not one tab stop')
+    const separators = await bar
+      .locator('[role=separator]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-orientation')))
+    if (separators.join() !== 'horizontal')
+      throw new Error(`separator orientations ${separators.join()}`)
+    await bar.getByRole('button', { name: 'Select' }).focus()
+    const down = await compositePath(page, Array(5).fill('ArrowDown'))
+    if (down !== 'Pen,Eraser,Zoom in,Zoom out,Select')
+      throw new Error(`ArrowDown visited ${down}`)
+    const up = await compositePath(page, ['ArrowUp', 'ArrowRight', 'ArrowLeft'])
+    if (up !== 'Zoom out,Zoom out,Zoom out')
+      throw new Error(`ArrowUp, ArrowRight, ArrowLeft visited ${up}`)
+    const pen = bar.getByRole('button', { name: 'Pen' })
+    await pen.click()
+    await compositeShows(page, 'Last pressed: Pen', 'a click on Pen')
+    await attributeIs(pen, 'tabindex', '0', 'the click')
+    if ((await compositeStops(bar)) !== 1) throw new Error('not one tab stop after the click')
+    return 'a vertical toolbar named Drawing tools with one tab stop and horizontal separators; ArrowDown and ArrowUp move through the buttons and loop, ArrowRight and ArrowLeft leave focus where it is; a click presses and moves the tab stop'
+  },
+  async ToolbarMenu(page) {
+    const bar = page.locator('.host [role=toolbar]')
+    await bar.waitFor({ timeout: 3000 })
+    const insert = bar.getByRole('button', { name: 'Insert' })
+    await attributeIs(insert, 'aria-haspopup', 'menu', 'the Insert button')
+    if ((await compositeStops(bar)) !== 1) throw new Error('not one tab stop')
+    await bar.getByRole('button', { name: 'Bold' }).focus()
+    const right = await compositePath(page, Array(3).fill('ArrowRight'))
+    if (right !== 'Italic,Insert,Bold') throw new Error(`ArrowRight visited ${right}`)
+    await insert.focus()
+    await page.keyboard.press('Enter')
+    const menu = page.locator('[role=menu]')
+    await menu.getByRole('menuitem', { name: 'Image' }).waitFor({ timeout: 3000 })
+    await countIs(menu.getByRole('menuitem'), 3, 'the menu')
+    await menu.getByRole('menuitem', { name: 'Image' }).click()
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await compositeShows(page, 'Last pressed: Insert Image', 'the Image item')
+    await focusIs(insert, true, 'the menu closing')
+    await insert.click()
+    await menu.getByRole('menuitem', { name: 'Table' }).waitFor({ timeout: 3000 })
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await focusIs(insert, true, 'Escape')
+    return 'the Insert button is a Toolbar Button and a Menu trigger in the single tab stop and the arrow order; Enter opens the menu of three items, Image presses "Insert Image" and Escape and a choice both return focus to Insert'
   },
   async Tabs(page) {
     const tabs = page.locator('.host [role=tab]')
@@ -15274,6 +15356,176 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await links.nth(2).focus()
     await attributeIs(nav, 'data-collapsed', null, 'focus entering the bar')
     return 'named "Main", Home current with the height written in px; ArrowRight, End and Home move focus without wrapping; a scroll down sets data-collapsed with the height and the four links kept, a scroll back and focus entering the bar clear it'
+  },
+  async BottomNavigationRouter(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.bottom-navigation-link')
+    const title = host.locator('.bottom-navigation-title')
+    const address = host.locator('.bottom-navigation-address')
+    const url = page.url()
+    await countIs(links, 4, 'the Links')
+    await attributeIs(links.nth(0), 'aria-current', 'page', 'on mount')
+    await textIs(title, 'Home', 'on mount')
+    await textIs(address, '/home', 'on mount')
+    await links.nth(1).click()
+    await textIs(title, 'Search', 'a click on Search')
+    await textIs(address, '/search', 'a click on Search')
+    await attributeIs(links.nth(1), 'aria-current', 'page', 'a click on Search')
+    await attributeIs(links.nth(0), 'aria-current', null, 'a click on Search')
+    if (page.url() !== url) throw new Error(`a click navigated the page to ${page.url()}`)
+    await links.nth(2).focus()
+    await page.keyboard.press('Enter')
+    await textIs(title, 'Inbox', 'Enter on Inbox')
+    await textIs(address, '/inbox', 'Enter on Inbox')
+    await attributeIs(links.nth(2), 'aria-current', 'page', 'Enter on Inbox')
+    await attributeIs(links.nth(1), 'aria-current', null, 'Enter on Inbox')
+    if (page.url() !== url) throw new Error(`Enter navigated the page to ${page.url()}`)
+    return 'four hrefs that never navigate: a click on Search and Enter on Inbox change the address, the heading and the one aria-current Link while the page URL stays'
+  },
+  async BottomNavigationMore(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.bottom-navigation-link')
+    const more = host.getByRole('button', { name: 'More' })
+    const opened = host.locator('.bottom-navigation-card')
+    const menu = page.locator('[role=menu]')
+    await countIs(links, 4, 'the Links')
+    await textIs(opened, 'Last opened from More: nothing yet', 'on mount')
+    await links.nth(3).focus()
+    await page.keyboard.press('ArrowRight')
+    await focusIs(more, true, 'ArrowRight from Profile')
+    await page.keyboard.press('ArrowRight')
+    await focusIs(more, true, 'ArrowRight at the end')
+    await page.keyboard.press('ArrowLeft')
+    await focusIs(links.nth(3), true, 'ArrowLeft from More')
+    await more.focus()
+    await page.keyboard.press('Enter')
+    await menu.getByRole('menuitem', { name: 'Downloads' }).waitFor({ timeout: 3000 })
+    await countIs(menu.getByRole('menuitem'), 3, 'the menu')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await focusIs(more, true, 'Escape')
+    await more.click()
+    await menu.getByRole('menuitem', { name: 'Settings' }).click()
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await textIs(opened, 'Last opened from More: Settings', 'the Settings item')
+    return 'four Links and a More button in the fifth Item: the arrow keys reach it from Profile and come back, Enter opens a menu of three, Escape returns focus to More, and Settings is reported'
+  },
+  async BottomNavigationFloating(page) {
+    const host = page.locator('.host')
+    const phone = host.locator('.bottom-navigation-phone')
+    const nav = host.locator('.bottom-navigation')
+    const labels = host.locator('.bottom-navigation-label')
+    const scroller = host.locator('.bottom-navigation-page')
+    const gaps = async () => {
+      const [outer, bar] = await Promise.all([phone.boundingBox(), nav.boundingBox()])
+      if (!outer || !bar) throw new Error('the bar or the phone has no box')
+      return {
+        left: bar.x - outer.x,
+        right: outer.x + outer.width - bar.x - bar.width,
+        bottom: outer.y + outer.height - bar.y - bar.height,
+      }
+    }
+    const near = (value: number) => value >= 10 && value <= 15
+    const scrollTo = (share: number) =>
+      scroller.evaluate((el, at) => {
+        const box = el as unknown as { scrollTop: number; scrollHeight: number; clientHeight: number }
+        box.scrollTop = Math.round((box.scrollHeight - box.clientHeight) * at)
+      }, share)
+    const labelOpacity = () =>
+      labels.first().evaluate((el) =>
+        (
+          globalThis as unknown as { getComputedStyle(e: unknown): { opacity: string } }
+        ).getComputedStyle(el).opacity,
+      )
+    const before = await gaps()
+    if (!near(before.left) || !near(before.right) || !near(before.bottom))
+      throw new Error(`the bar is not inside a 12px gap: ${JSON.stringify(before)}`)
+    const radius = await nav.evaluate((el) =>
+      parseFloat(
+        (
+          globalThis as unknown as { getComputedStyle(e: unknown): { borderTopLeftRadius: string } }
+        ).getComputedStyle(el).borderTopLeftRadius,
+      ),
+    )
+    if (radius < 20) throw new Error(`the bar's radius is ${radius}px`)
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    await until(page, labelOpacity, '1', (got) => `the labels are at opacity ${got} on mount`)
+    await scrollTo(0.8)
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll down')
+    await until(page, labelOpacity, '0', (got) => `the collapsed labels are at opacity ${got}`)
+    await countIs(host.locator('.bottom-navigation-link'), 4, 'the collapsed Links')
+    const collapsed = await gaps()
+    if (!near(collapsed.left) || !near(collapsed.bottom))
+      throw new Error(`the collapsed bar left its gap: ${JSON.stringify(collapsed)}`)
+    await scrollTo(1)
+    await attributeIs(nav, 'data-collapsed', null, 'the end of the page')
+    await until(
+      page,
+      async () => {
+        const [card, bar] = await Promise.all([
+          host.locator('.bottom-navigation-card').last().boundingBox(),
+          nav.boundingBox(),
+        ])
+        return !!card && !!bar && card.y + card.height <= bar.y + 1
+      },
+      true,
+      () => 'the last card is under the bar at the end of the page',
+    )
+    return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async BottomNavigationChat(page) {
+    const host = page.locator('.host')
+    const nav = host.locator('.bottom-navigation')
+    const scroller = host.locator('.bottom-navigation-messages')
+    const messages = host.locator('.bottom-navigation-message')
+    const input = host.getByLabel('Message', { exact: true })
+    const lastIsVisible = () =>
+      until(
+        page,
+        async () => {
+          const [last, list] = await Promise.all([
+            messages.last().boundingBox(),
+            scroller.boundingBox(),
+          ])
+          return !!last && !!list && last.y + last.height <= list.y + list.height + 1 && last.y >= list.y
+        },
+        true,
+        () => 'the last message is not in view at the bottom of the list',
+      )
+    await countIs(messages, 14, 'the messages')
+    await lastIsVisible()
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    const room = await scroller.evaluate((el) => {
+      const box = el as unknown as { scrollHeight: number; clientHeight: number }
+      return box.scrollHeight - box.clientHeight
+    })
+    if (room < 120) throw new Error(`the list scrolls ${room}px, too little to test`)
+    await scroller.evaluate((el) => {
+      const box = el as unknown as { scrollTop: number; scrollHeight: number; clientHeight: number }
+      box.scrollTop = -Math.round((box.scrollHeight - box.clientHeight) * 0.5)
+    })
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll up')
+    await scroller.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 0
+    })
+    await attributeIs(nav, 'data-collapsed', null, 'a scroll back to the bottom')
+    await input.fill('On my way')
+    await input.press('Enter')
+    await countIs(messages, 15, 'the messages after Send')
+    await textIs(messages.last(), 'On my way', 'the sent message')
+    await inputValueIs(input, '', 'the input after Send')
+    await lastIsVisible()
+    const size = page.viewportSize()
+    if (!size) throw new Error('the page has no viewport size')
+    await input.focus()
+    await attributeIs(nav, 'data-keyboard-open', null, 'focus in the input with no keyboard')
+    await page.setViewportSize({ width: size.width, height: size.height - 300 })
+    await attributeIs(nav, 'data-keyboard-open', '', 'a shorter viewport with the input focused')
+    if (await nav.isVisible()) throw new Error('the bar stays visible while the keyboard is open')
+    await page.setViewportSize(size)
+    await attributeIs(nav, 'data-keyboard-open', null, 'the viewport back to its size')
+    await until(page, () => nav.isVisible(), true, () => 'the bar did not come back')
+    return 'fourteen messages from the bottom of a column-reverse list; a scroll up collapses the bar and a scroll back expands it; Enter sends and the new message stays in view; a shorter viewport with the input focused sets data-keyboard-open and hides the bar, and the original size brings it back'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')

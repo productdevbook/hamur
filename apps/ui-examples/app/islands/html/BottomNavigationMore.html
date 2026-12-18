@@ -1,0 +1,112 @@
+<div class="bottom-navigation-phone">
+  <div class="bottom-navigation-page" role="region" aria-label="Home feed">
+    <h3 class="bottom-navigation-title">Home</h3>
+    <p class="bottom-navigation-card">
+      Last opened from More: <span id="opened">nothing yet</span>
+    </p>
+  </div>
+  <hamur-bottom-navigation class="bottom-navigation" aria-label="Main">
+    <hamur-bottom-navigation-list class="bottom-navigation-list">
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link active>
+          <a class="bottom-navigation-link" href="#home">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Home</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#search">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM10.8 10.8 14 14" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Search</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#inbox">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 9.5h3.5l1 2h3l1-2H14M2 9.5 4 3h8l2 6.5V13H2z" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Inbox</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#profile">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 13.5c.5-2.5 2.5-4 5.5-4s5 1.5 5.5 4"
+                />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Profile</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-menu>
+          <hamur-menu-trigger>
+            <button type="button" class="bottom-navigation-link bottom-navigation-more">
+              <span class="bottom-navigation-icon">
+                <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                  <circle cx="3.5" cy="8" r="1" />
+                  <circle cx="8" cy="8" r="1" />
+                  <circle cx="12.5" cy="8" r="1" />
+                </svg>
+              </span>
+              <span class="bottom-navigation-label">More</span>
+            </button>
+          </hamur-menu-trigger>
+          <hamur-menu-portal>
+            <hamur-menu-positioner side="top" align="end" side-offset="8">
+              <hamur-menu-popup class="menu">
+                <hamur-menu-item class="menu-item">Settings</hamur-menu-item>
+                <hamur-menu-item class="menu-item">Downloads</hamur-menu-item>
+                <hamur-menu-item class="menu-item">Help</hamur-menu-item>
+              </hamur-menu-popup>
+            </hamur-menu-positioner>
+          </hamur-menu-portal>
+        </hamur-menu>
+      </hamur-bottom-navigation-item>
+    </hamur-bottom-navigation-list>
+  </hamur-bottom-navigation>
+</div>
+
+<style>
+  hamur-menu-popup,
+  hamur-menu-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/bottom-navigation'
+  import '@hamur/ui-web/menu'
+
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest?.('hamur-menu-item')
+    if (item) document.querySelector('#opened').textContent = item.textContent.trim()
+  })
+</script>
