@@ -16,6 +16,7 @@ import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
+import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { isSingleton } from "./singletons.ts"
 
@@ -97,14 +98,7 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
-    if (!drafts)
-      terms.push(
-        `${column("status")} IN ('published', 'scheduled')`,
-        `${column("published_at")} <= ${bound(now)}`,
-        `(${column("unpublish_at")} IS NULL OR ${column("unpublish_at")} > ${bound(now)})`,
-      )
-    if (!hidden) terms.push(`${column("hidden")} = 0`)
-    terms.push(`${column("trashed_at")} IS NULL`)
+    terms.push(...liveTerms(column, bound, now, { drafts, hidden }))
     return { text: terms.join(" AND "), values }
   })
 }

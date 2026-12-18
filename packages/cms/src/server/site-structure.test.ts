@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
@@ -8,6 +8,8 @@ import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.t
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
+import openClient from "../../../db/src/connectors/client.ts"
+import { fakeMysqlPool } from "../../../db/src/connectors/client-fakes.ts"
 import openD1 from "../../../db/src/connectors/d1.ts"
 import { fakeD1 } from "../../../db/src/connectors/d1-fake.ts"
 import type { Connector } from "../../../db/src/runtime/connector.ts"
@@ -17,6 +19,7 @@ import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
+import type { ContentEntry } from "@hamur/content"
 import type { HamurEvent } from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
 import { setAppEvents } from "../../../hamur/src/server/app-events.ts"
@@ -24,7 +27,17 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { settingsTag } from "./cache-tags.ts"
 import { createEntryStore } from "./entries.ts"
-import { createMenu, createMenuReader, deleteMenu, listMenus, menuItems, updateMenu } from "./menus.ts"
+import {
+  announceMenus,
+  createMenu,
+  createMenuReader,
+  deleteMenu,
+  listMenus,
+  menuItems,
+  updateMenu,
+  type MenuAnnouncement,
+} from "./menus.ts"
+import type { MixedFiles } from "./mixed-files.ts"
 import {
   announceEntry,
   createEntry,
@@ -49,6 +62,8 @@ const store = createStore(
   },
   { cache: false },
 )
+
+const HOUR = 3_600_000
 
 const failure = (promise: Promise<unknown>) =>
   promise.then(
@@ -110,7 +125,9 @@ function suite(
         "cms_revisions",
         "cms_audit",
         "cms_redirects",
+        "cms_redirect_sets",
         "cms_menus",
+        "cms_menu_writes",
         "cms_tenants",
         "cms_collections",
       ])
@@ -128,10 +145,19 @@ function suite(
       await createEntry(writer(now), "posts", { id, path, data: { title: id } })
       await publishEntry(writer(now), "posts", id, { version: 1 })
     }
-    const site = () => ({ db, tenant })
-    const rows = async () => (await listRedirects(db, tenant)).items.map(({ from, to, source }) => [from, to, source])
-    const answer = async (path: string) => {
-      const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
+    const site = () => ({
+      db,
+      tenant,
+      announce: (announcement: MenuAnnouncement) => announceMenus(db, announcement),
+    })
+    const rows = async () => (await listRedirects(site())).items.map(({ from, to, source }) => [from, to, source])
+    const answer = async (path: string, files?: MixedFiles) => {
+      const step = createRequestStep({
+        database: () => db,
+        baseURL: "/",
+        adminPath: "/admin",
+        ...(files ? { files } : {}),
+      })
       const response = await step(createEvent(new Request(new URL(path, "https://a.test"))))
       return response && [response.status, response.headers.get("location"), response.headers.get("cache-control")]
     }
@@ -155,68 +181,96 @@ function suite(
     }
 
     describe("slug changes", () => {
-      test("a slug change of a published entry writes its redirect with the save, answered 301 and no-store", async () => {
+      test("a slug change of a live entry writes a row that follows it, answered 301 and no-store", async () => {
         await live("a")
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
         expect(await rows()).toEqual([["/a", "/b", "slug"]])
+        expect((await listRedirects(site())).items[0]).toMatchObject({ entry: "posts/a", heldBy: null, status: 301 })
         expect(await answer("/a?x=1")).toEqual([301, "/b?x=1", "no-store"])
         expect(await answer("/b")).toBeUndefined()
       })
 
-      test("a chain of slug changes is collapsed, and a change back leaves no loop", async () => {
+      test("three renames and a rename back answer in one hop", async () => {
         await live("a")
-        await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
-        await updateEntry(writer(), "posts", "a", { version: 3, path: "/c" })
-        expect(await rows()).toEqual([
-          ["/a", "/c", "slug"],
-          ["/b", "/c", "slug"],
-        ])
-        await updateEntry(writer(), "posts", "a", { version: 4, path: "/a" })
-        expect(await rows()).toEqual([
-          ["/b", "/a", "slug"],
-          ["/c", "/a", "slug"],
+        for (const [version, path] of [
+          [2, "/b"],
+          [3, "/c"],
+          [4, "/d"],
+        ] as const)
+          await updateEntry(writer(), "posts", "a", { version, path })
+        for (const path of ["/a", "/b", "/c"]) expect(await answer(path), path).toEqual([301, "/d", "no-store"])
+        await updateEntry(writer(), "posts", "a", { version: 5, path: "/a" })
+        expect(await answer("/a")).toBeUndefined()
+        for (const path of ["/b", "/c", "/d"]) expect(await answer(path), path).toEqual([301, "/a", "no-store"])
+        expect((await listRedirects(site())).items.map(({ from, heldBy }) => [from, heldBy])).toEqual([
+          ["/a", "posts/a"],
+          ["/b", null],
+          ["/c", null],
+          ["/d", null],
         ])
       })
 
-      test("a save that loses, a save of the same path and a draft never published write no redirect", async () => {
+      test("a save that loses and one of the same path write no row", async () => {
         await live("a")
         expect(await failure(updateEntry(writer(), "posts", "a", { version: 1, path: "/b" }))).toMatchObject({
           status: 409,
         })
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/a" })
-        await createEntry(writer(), "posts", { id: "d", path: "/d", data: {} })
-        await updateEntry(writer(), "posts", "d", { version: 1, path: "/e" })
         expect(await rows()).toEqual([])
       })
 
-      test("an entry unpublished, moved back and published again is on its path", async () => {
+      test("renaming an entry visitors do not read changes no row, whoever renames it and however often", async () => {
+        await live("other", "/taken")
+        await updateEntry(writer(), "posts", "other", { version: 2, path: "/free" })
+        const before = await rows()
+        const rename = async (id: string, version: number, paths: string[]) => {
+          for (const [index, path] of paths.entries())
+            await updateEntry(writer(), "posts", id, { version: version + index, path })
+          expect(await rows(), id).toEqual(before)
+        }
+        await createEntry(writer(), "posts", { id: "draft", path: "/draft", data: {} })
+        await rename("draft", 1, ["/taken", "/draft-2", "/taken", "/draft-3"])
+        await live("gone")
+        await unpublishEntry(writer(), "posts", "gone", { version: 2 })
+        await rename("gone", 3, ["/taken", "/gone-2", "/free-2"])
+        await createEntry(writer(), "posts", { id: "later", path: "/later", data: {} })
+        await publishEntry(writer(), "posts", "later", { version: 1, at: new Date(Date.now() + HOUR) })
+        await rename("later", 2, ["/later-2"])
+        const past = new Date(Date.now() - HOUR)
+        await createEntry(writer(past), "posts", { id: "over", path: "/over", data: {} })
+        await publishEntry(writer(past), "posts", "over", { version: 1, until: new Date(Date.now() - 1000) })
+        await rename("over", 2, ["/over-2"])
+        expect(await answer("/taken")).toEqual([301, "/free", "no-store"])
+        for (const path of ["/gone", "/draft", "/later", "/over"]) expect(await answer(path), path).toBeUndefined()
+      })
+
+      test("a slug change leaves a hand-made row of the old path and takes one that follows another entry", async () => {
+        await live("a")
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+          values (${tenant}, '/a', '/hand', 302, 'manual', ${new Date()})`
+        await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
+        expect(await answer("/a")).toEqual([302, "/hand", "no-store"])
+        await live("c", "/b-2")
+        await updateEntry(writer(), "posts", "c", { version: 2, path: "/c" })
+        await updateEntry(writer(), "posts", "a", { version: 3, path: "/b-2" })
+        await updateEntry(writer(), "posts", "a", { version: 4, path: "/e" })
+        expect((await listRedirects(site())).items.map(({ from, entry }) => [from, entry])).toEqual([
+          ["/a", null],
+          ["/b", "posts/a"],
+          ["/b-2", "posts/a"],
+        ])
+      })
+
+      test("a row follows its entry only while it is live, also after renames no row was written for", async () => {
         await live("a")
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
         await unpublishEntry(writer(), "posts", "a", { version: 3 })
-        await updateEntry(writer(), "posts", "a", { version: 4, path: "/a" })
-        expect(await rows()).toEqual([["/b", "/a", "slug"]])
+        expect(await answer("/a")).toBeUndefined()
+        expect(await rows()).toEqual([["/a", null, "slug"]])
+        await updateEntry(writer(), "posts", "a", { version: 4, path: "/c" })
         await publishEntry(writer(), "posts", "a", { version: 5 })
-        expect(await rows()).toEqual([["/b", "/a", "slug"]])
-      })
-
-      test("an entry that goes live by a publish, the sweep or a restore takes its path from a redirect; a draft does not", async () => {
-        await saveRedirect(site(), { from: "/p", to: "/x" })
-        await createEntry(writer(), "posts", { id: "p", path: "/p", data: {} })
-        expect(await rows()).toEqual([["/p", "/x", "manual"]])
-        await publishEntry(writer(), "posts", "p", { version: 1 })
-        expect(await rows()).toEqual([])
-        await trashEntry(writer(), "posts", "p", { version: 2 })
-        await saveRedirect(site(), { from: "/p", to: "/x" })
-        await restoreEntry(writer(), "posts", "p", { version: 3 })
-        expect(await rows()).toEqual([])
-
-        const at = new Date(Date.now() + 3_600_000)
-        await createEntry(writer(), "posts", { id: "s", path: "/s", data: {} })
-        await saveRedirect(site(), { from: "/s", to: "/x" })
-        await publishEntry(writer(), "posts", "s", { version: 1, at })
-        expect(await rows()).toEqual([["/s", "/x", "manual"]])
-        await sweepDue(db, { now: new Date(at.getTime() + 1000), announce: async () => {} })
-        expect(await rows()).toEqual([])
+        expect(await answer("/a")).toEqual([301, "/c", "no-store"])
+        expect(await answer("/b")).toBeUndefined()
       })
 
       test("a path outside ASCII is matched from the request's encoded path and sent encoded", async () => {
@@ -230,6 +284,52 @@ function suite(
     })
 
     describe("manual redirects", () => {
+      test("a redirect is inert while an entry is live at its path and answers again after each end, kept by every write", async () => {
+        const hand = [302, "/x", "no-store"]
+        await saveRedirect(site(), { from: "/p", to: "/x", status: 302 })
+        await createEntry(writer(), "posts", { id: "p", path: "/p", data: {} })
+        expect(await answer("/p")).toEqual(hand)
+        await publishEntry(writer(), "posts", "p", { version: 1 })
+        expect(await answer("/p")).toBeUndefined()
+        expect((await listRedirects(site())).items).toMatchObject([{ from: "/p", to: "/x", heldBy: "posts/p" }])
+        await unpublishEntry(writer(), "posts", "p", { version: 2 })
+        expect(await answer("/p")).toEqual(hand)
+        await publishEntry(writer(), "posts", "p", { version: 3 })
+        await trashEntry(writer(), "posts", "p", { version: 4 })
+        expect(await answer("/p")).toEqual(hand)
+        await restoreEntry(writer(), "posts", "p", { version: 5 })
+        expect(await answer("/p")).toBeUndefined()
+      })
+
+      test("a published_at that comes and an unpublish_at that passes count with no write and no sweep", async () => {
+        const start = Date.now()
+        await saveRedirect(site(), { from: "/s", to: "/x" })
+        await createEntry(writer(), "posts", { id: "s", path: "/s", data: {} })
+        await publishEntry(writer(), "posts", "s", {
+          version: 1,
+          at: new Date(start + HOUR),
+          until: new Date(start + 2 * HOUR),
+        })
+        try {
+          const seen = []
+          for (const hours of [0, 1.5, 2.5]) {
+            setSystemTime(new Date(start + hours * HOUR))
+            seen.push(await answer("/s"))
+          }
+          expect(seen).toEqual([[301, "/x", "no-store"], undefined, [301, "/x", "no-store"]])
+        } finally {
+          setSystemTime()
+        }
+      })
+
+      test("an entry of another tenant makes no row inert and follows none", async () => {
+        await saveRedirect(site(), { from: "/p", to: "/x" })
+        const other = { ...writer(), tenant: "other" }
+        await createEntry(other, "posts", { id: "p", path: "/p", data: {} })
+        await publishEntry(other, "posts", "p", { version: 1 })
+        expect(await answer("/p")).toEqual([301, "/x", "no-store"])
+      })
+
       test("a redirect from a live entry's path is the 409 word for word; a draft's path is free", async () => {
         await live("a")
         expect(await failure(saveRedirect(site(), { from: "/a", to: "/b" }))).toEqual({
@@ -244,22 +344,58 @@ function suite(
         })
       })
 
-      test("A to B and B to C become A to C and B to C, in either order of the writes", async () => {
-        const both = [
-          ["/a", "/c", "manual"],
-          ["/b", "/c", "manual"],
-        ]
-        await saveRedirect(site(), { from: "/a", to: "/b" })
-        await saveRedirect(site(), { from: "/b", to: "/c" })
-        expect(await rows()).toEqual(both)
-        await db.exec("delete from cms_redirects")
-        await saveRedirect(site(), { from: "/b", to: "/c" })
-        expect(await saveRedirect(site(), { from: "/a", to: "/b" })).toEqual({ from: "/a", to: "/c", status: 301 })
-        expect(await rows()).toEqual(both)
+      test("a redirect is stored as typed over any row of its path", async () => {
+        await live("a")
+        await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
+        expect(await saveRedirect(site(), { from: "/a", to: "/c?x=1#y" })).toEqual({
+          from: "/a",
+          to: "/c?x=1#y",
+          status: 301,
+        })
+        expect((await listRedirects(site())).items).toMatchObject([
+          { from: "/a", to: "/c?x=1#y", source: "manual", entry: null },
+        ])
       })
 
-      test("a redirect that would loop is a 409, with a query on the way too, and a wrong one a 400", async () => {
+      test("a chain is followed to its last target in one hop, and to an entry that is live in its middle", async () => {
+        await saveRedirect(site(), { from: "/a", to: "/b?b=1" })
+        await saveRedirect(site(), { from: "/b", to: "/c#end" })
+        expect(await answer("/a?x=1")).toEqual([301, "/c?b=1#end", "no-store"])
+        expect(await answer("/b?x=1")).toEqual([301, "/c?x=1#end", "no-store"])
+        await live("middle", "/b")
+        expect(await answer("/a")).toEqual([301, "/b?b=1", "no-store"])
+        expect(await answer("/b")).toBeUndefined()
+        await updateEntry(writer(), "posts", "middle", { version: 2, path: "/moved" })
+        expect(await answer("/a")).toEqual([301, "/c?b=1#end", "no-store"])
+        await saveRedirect(site(), { from: "/c", to: "/middle" })
+        await live("last", "/middle")
+        await updateEntry(writer(), "posts", "last", { version: 2, path: "/end" })
+        expect(await answer("/a")).toEqual([301, "/end?b=1#end", "no-store"])
+        await deleteRedirect(site(), "/c")
+        await saveRedirect(site(), { from: "/c", to: "/admin/x" })
+        expect(await answer("/a")).toEqual([301, "/admin/x?b=1#end", "no-store"])
+      })
+
+      test("a permanent status becomes temporary when a later row of the chain is; a first temporary one stays", async () => {
+        const chain = async (first: number, second: number) => {
+          await saveRedirect(site(), { from: "/a", to: "/b", status: first })
+          await saveRedirect(site(), { from: "/b", to: "/c", status: second })
+          return (await answer("/a"))?.[0]
+        }
+        expect([await chain(301, 302), await chain(308, 307), await chain(301, 308), await chain(302, 301)]).toEqual([
+          302, 307, 301, 302,
+        ])
+      })
+
+      test("a walk follows ten rows and leaves the rest to the next request", async () => {
+        for (let i = 0; i < 12; i++) await saveRedirect(site(), { from: `/w${i}`, to: `/w${i + 1}` })
+        expect(await answer("/w0")).toEqual([301, "/w10", "no-store"])
+        expect(await answer("/w10")).toEqual([301, "/w12", "no-store"])
+      })
+
+      test("a redirect that would loop is a 409, with a query on the way and through an inert row too, and a wrong one a 400", async () => {
         await saveRedirect(site(), { from: "/a", to: "/b" })
+        await live("a")
         for (const [from, to] of [
           ["/b", "/a"],
           ["/b", "/a?x=1"],
@@ -280,16 +416,109 @@ function suite(
         expect(await rows()).toEqual([["/a", "/b", "manual"]])
       })
 
+      test("two saves at once that would loop together leave one row and one 409", async () => {
+        for (let round = 0; round < 5; round++) {
+          await db.exec("delete from cms_redirects")
+          if (round % 2) await db.exec("delete from cms_redirect_sets")
+          const outcomes = await Promise.all([
+            failure(saveRedirect(site(), { from: "/a", to: "/b" })),
+            failure(saveRedirect(site(), { from: "/b", to: "/a" })),
+          ])
+          const [refused] = outcomes.filter((outcome) => outcome !== undefined)
+          expect(outcomes.filter((outcome) => outcome === undefined)).toHaveLength(1)
+          expect(refused!.status).toBe(409)
+          expect(refused!.message).toMatch(/^a redirect from (\/a to \/b|\/b to \/a) would loop$/)
+          expect(await rows()).toHaveLength(1)
+        }
+      })
+
+      test("a save another one beats between its walk and its batch walks again, and gives up after five", async () => {
+        let beaten = 0
+        const beating = (times: number) =>
+          ({
+            ...db,
+            batch: async (statements: Parameters<Database["batch"]>[0]) => {
+              if (beaten++ < times) await saveRedirect(site(), { from: "/b", to: `/a?${beaten}` })
+              return db.batch(statements)
+            },
+          }) as Database
+        expect(await failure(saveRedirect({ db: beating(1), tenant }, { from: "/a", to: "/b" }))).toEqual({
+          status: 409,
+          message: "a redirect from /a to /b would loop",
+        })
+        beaten = 0
+        expect(await failure(saveRedirect({ db: beating(9), tenant }, { from: "/c", to: "/d" }))).toEqual({
+          status: 409,
+          message: "The redirects of this site changed while this one was saved. Save it again.",
+        })
+        expect(beaten).toBe(5)
+        beaten = 0
+        await saveRedirect({ db: beating(4), tenant }, { from: "/c", to: "/d" })
+        expect(await rows()).toEqual([
+          ["/b", "/a?4", "manual"],
+          ["/c", "/d", "manual"],
+        ])
+      })
+
       test("the list is paged by from, and a delete removes one row of the site", async () => {
         for (let i = 0; i <= REDIRECT_PAGE; i++)
-          await saveRedirect(site(), { from: `/r${String(i).padStart(3, "0")}`, to: "/x" })
-        const first = await listRedirects(db, tenant)
+          await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+            values (${tenant}, ${`/r${String(i).padStart(3, "0")}`}, '/x', 301, 'manual', ${new Date()})`
+        const first = await listRedirects(site())
         expect([first.items.length, first.nextCursor]).toEqual([REDIRECT_PAGE, "/r049"])
-        const rest = await listRedirects(db, tenant, first.nextCursor!)
+        const rest = await listRedirects(site(), first.nextCursor!)
         expect([rest.items.map(({ from }) => from), rest.nextCursor]).toEqual([["/r050"], null])
         expect(await failure(deleteRedirect({ db, tenant: "other" }, "/r050"))).toMatchObject({ status: 404 })
         await deleteRedirect(site(), "/r050")
-        expect((await listRedirects(db, tenant, "/r049")).items).toEqual([])
+        expect((await listRedirects(site(), "/r049")).items).toEqual([])
+      })
+    })
+
+    describe("redirects and file entries", () => {
+      const docs = [{ collection: "docs", id: "intro", path: "/intro", title: "Intro" }] as unknown as ContentEntry[]
+      const files: MixedFiles = { collections: ["docs"], files: async () => docs }
+      const mixedSite = () => ({ db, tenant, files })
+      const mixedWriter = (): Writer => ({
+        ...writer(),
+        mixed: { maxRows: 100, files: async (name) => (name === "docs" ? docs : undefined) },
+      })
+      const ask = (path: string) => answer(path, files)
+
+      test("a path only a file holds makes a row inert and is refused in from", async () => {
+        await saveRedirect(site(), { from: "/intro", to: "/x" })
+        expect(await answer("/intro")).toEqual([301, "/x", "no-store"])
+        expect(await ask("/intro")).toBeUndefined()
+        expect((await listRedirects(mixedSite())).items).toMatchObject([{ heldBy: "docs/intro" }])
+        expect(await failure(saveRedirect(mixedSite(), { from: "/intro", to: "/x" }))).toEqual({
+          status: 409,
+          message: "/intro is the path of docs/intro; a redirect cannot hide it",
+        })
+      })
+
+      test("an edit that moves a file entry redirects from the file's path once it is published, and follows it back", async () => {
+        const { version } = await updateEntry(mixedWriter(), "docs", "intro", { version: 0, path: "/start" })
+        expect((await listRedirects(mixedSite())).items).toMatchObject([
+          { from: "/intro", to: "/intro", entry: "docs/intro", heldBy: "docs/intro" },
+        ])
+        expect(await ask("/intro")).toBeUndefined()
+        await publishEntry(mixedWriter(), "docs", "intro", { version })
+        expect(await ask("/intro")).toEqual([301, "/start", "no-store"])
+        await updateEntry(mixedWriter(), "docs", "intro", { version: version + 1, path: "/begin" })
+        expect(await ask("/intro")).toEqual([301, "/begin", "no-store"])
+        expect(await ask("/start")).toEqual([301, "/begin", "no-store"])
+        await unpublishEntry(mixedWriter(), "docs", "intro", { version: version + 2 })
+        expect(await ask("/intro")).toBeUndefined()
+        expect(await ask("/start")).toEqual([301, "/intro", "no-store"])
+        await updateEntry(mixedWriter(), "docs", "intro", { version: version + 3, path: "/again" })
+        expect((await listRedirects(mixedSite())).items.map(({ from, to }) => [from, to])).toEqual([
+          ["/intro", "/intro"],
+          ["/start", "/intro"],
+        ])
+      })
+
+      test("an edit that keeps the file's path writes no row", async () => {
+        await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Changed" } })
+        expect(await rows()).toEqual([])
       })
     })
 
@@ -319,6 +548,40 @@ function suite(
         expect(await read()).toEqual([{ label: "Start", url: "/" }])
         await deleteMenu(site(), "main", { version: 9 })
         expect(await read()).toEqual([])
+      })
+
+      test("a menu write whose announce failed is announced by the sweep, a delete too, and only once", async () => {
+        const read = cached((event) => useMenu(event, "main"))
+        expect(await read()).toEqual([])
+        const kept = async () => (await db.sql`select tenant_id from cms_menu_writes`).length
+        const refusing = {
+          ...site(),
+          announce: async () => {
+            throw new Error("the queue is down")
+          },
+        }
+        expect(await createMenu(refusing, "main", [{ label: "Home", url: "/" }])).toEqual({ name: "main", version: 1 })
+        expect([await read(), await kept()]).toEqual([[], 1])
+        await sweepDue(db)
+        expect([await read(), await kept()]).toEqual([[{ label: "Home", url: "/" }], 0])
+        await deleteMenu(refusing, "main", { version: 1 })
+        expect([await read(), await kept()]).toEqual([[{ label: "Home", url: "/" }], 1])
+        await sweepDue(db)
+        expect([await read(), await kept()]).toEqual([[], 0])
+      })
+
+      test("an announce leaves the row of a later menu write", async () => {
+        const written: MenuAnnouncement[] = []
+        const queued = {
+          ...site(),
+          announce: async (announcement: MenuAnnouncement) => void written.push(announcement),
+        }
+        await createMenu(queued, "main", [])
+        await updateMenu(queued, "main", { version: 1, items: [] })
+        await announceMenus(db, written[0]!)
+        expect(await db.sql`select write_id from cms_menu_writes`).toMatchObject([{ write_id: written[1]!.menus }])
+        await announceMenus(db, written[1]!)
+        expect(await db.sql`select write_id from cms_menu_writes`).toEqual([])
       })
 
       test("an item whose entry visitors cannot read goes, or stays as a heading of the children they can", async () => {
@@ -444,5 +707,27 @@ suite(
   "bun-sql (mysql)",
   "mysql",
   () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
+)
+/** `mysql2/promise` on the structural `MysqlPool`. */
+const mysql2 = () => {
+  const pool = fakeMysqlPool(mysql!)
+  const on = (to: Pick<typeof pool, "query" | "execute">) => async (text: string, params: unknown[]) => {
+    const [result] = params.length ? await to.execute(text, params) : await to.query(text)
+    return Array.isArray(result) ? { rows: result } : { rows: [], changes: result.affectedRows }
+  }
+  return {
+    query: on(pool),
+    async reserve() {
+      const connection = await pool.getConnection()
+      return { query: on(connection), release: () => connection.release() }
+    },
+    end: () => pool.end(),
+  }
+}
+suite(
+  "client (mysql, found rows counted as mysql2 counts them)",
+  "mysql",
+  () => openClient({ name: "default", dialect: "mysql", client: async () => ({ default: mysql2 }) }),
   mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
 )

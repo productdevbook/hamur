@@ -68,17 +68,26 @@ test("a menu is edited as a tree and saved at its version; a refusal is shown", 
 })
 
 test("a redirect is added, listed and deleted; a refusal keeps the form", async () => {
-  const row = { from: "/a", to: "/b", status: 301, source: "slug", createdAt: "2026-01-01T00:00:00.000Z" }
+  const row = {
+    from: "/a",
+    to: "/b",
+    status: 301,
+    source: "slug",
+    entry: "posts/b",
+    heldBy: null,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  }
   const refused = "/c is the path of posts/c; a redirect cannot hide it"
   const { doc, calls, click, field } = await mount("/admin/redirects", (call) => {
     if (call.method === "POST") return [409, { message: refused }]
     return [200, call.method === "GET" ? { items: [row], nextCursor: null } : { from: "/a" }]
   })
-  expect([...doc.querySelectorAll("tbody td")].slice(0, 4).map((cell) => cell.textContent)).toEqual([
+  expect([...doc.querySelectorAll("tbody td")].slice(0, 5).map((cell) => cell.textContent)).toEqual([
     "/a",
     "/b",
     "301",
     "slug",
+    "",
   ])
   field("From path")[0]!.value = "/c"
   field("To path")[0]!.value = "/b"
@@ -93,4 +102,17 @@ test("a redirect is added, listed and deleted; a refusal keeps the form", async 
   await click("Delete")
   expect(calls[2]).toEqual({ method: "DELETE", url: "/admin/api/redirects", body: { from: "/a" } })
   expect(doc.querySelectorAll("tbody tr")).toHaveLength(0)
+})
+
+test("a redirect that does not answer says why", async () => {
+  const row = { from: "/a", to: "/b", status: 301, source: "manual", entry: null, heldBy: null, createdAt: "" }
+  const items = [
+    { ...row, heldBy: "posts/b" },
+    { ...row, to: null, source: "slug", entry: "posts/a" },
+  ]
+  const { doc } = await mount("/admin/redirects", () => [200, { items, nextCursor: null }])
+  expect([...doc.querySelectorAll("tbody tr")].map((line) => line.children[4]!.textContent)).toEqual([
+    "inactive while posts/b is live at this path",
+    "inactive: posts/a is not live",
+  ])
 })

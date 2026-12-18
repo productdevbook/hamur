@@ -99,9 +99,11 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "id"],
   },
   cms_redirects: {
-    columns: ["tenant_id", "from_path", "to_path", "status", "source", "created_at"],
+    columns: ["tenant_id", "from_path", "to_path", "status", "source", "collection", "entry_id", "created_at"],
     primaryKey: ["tenant_id", "from_path"],
   },
+  cms_redirect_sets: { columns: ["tenant_id", "version", "write_id"], primaryKey: ["tenant_id"] },
+  cms_menu_writes: { columns: ["tenant_id", "write_id"], primaryKey: ["tenant_id"] },
   cms_audit: {
     columns: ["tenant_id", "id", "at", "user_id", "action", "collection", "entry_id", "version", "detail"],
     primaryKey: ["tenant_id", "id"],
@@ -136,6 +138,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
   cms_entries: [
     { unique: true, columns: ["tenant_id", "collection", "locale", "path"] },
     { unique: false, columns: ["tenant_id", "collection", "status", "published_at"] },
+    { unique: false, columns: ["tenant_id", "path"] },
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
   cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
@@ -224,7 +227,7 @@ const sameColumns = (found: IndexRow, wanted: IndexRow, dialect: Dialect) =>
 
 async function readBack(db: Database): Promise<void> {
   for (const [table, shape] of Object.entries(TABLES)) {
-    expect(await columnsOf(db, table), `${table} columns`).toEqual(shape.columns)
+    expect((await columnsOf(db, table)).sort(), `${table} columns`).toEqual([...shape.columns].sort())
     expect(await primaryKeyOf(db, table), `${table} primary key`).toEqual(shape.primaryKey)
     const found = await indexesOf(db, table)
     const wanted = INDEXES[table] ?? []
@@ -288,21 +291,36 @@ function suite(
         ? files.reduce((done, file) => done.then(() => database.exec(file.sql)), Promise.resolve())
         : migrate(database, files)
 
+    const reset = async () => {
+      for (const table of [...Object.keys(TABLES), "_hamur_migrations"]) await db.exec(`drop table if exists ${table}`)
+    }
+
     beforeAll(async () => {
       db = createDatabase("default", dialect, open)
-      if (dialect !== "sqlite") {
-        for (const table of [...Object.keys(TABLES), "_hamur_migrations"])
-          await db.exec(`drop table if exists ${table}`)
-      }
+      if (dialect !== "sqlite") await reset()
       await apply(db, await migrationsOf(dialect))
     })
 
     afterAll(async () => {
-      if (dialect !== "sqlite") {
-        for (const table of [...Object.keys(TABLES), "_hamur_migrations"])
-          await db.exec(`drop table if exists ${table}`)
-      }
+      if (dialect !== "sqlite") await reset()
       await db.close()
+    })
+
+    test("a redirect stored before the rules of its target came is there after them, as a hand-made one", async () => {
+      const files = await migrationsOf(dialect)
+      const before = files.findIndex(({ id }) => id === "0006")
+      await reset()
+      await apply(db, files.slice(0, before))
+      await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+        values ('a', '/hand', '/x', 302, 'manual', ${iso}), ('a', '/moved', '/y', 301, 'slug', ${iso})`
+      await apply(db, wrangler ? files.slice(before) : files)
+      expect(
+        await db.sql`select from_path, to_path, source, collection, entry_id from cms_redirects order by from_path`,
+      ).toEqual([
+        { from_path: "/hand", to_path: "/x", source: "manual", collection: null, entry_id: null },
+        { from_path: "/moved", to_path: "/y", source: "manual", collection: null, entry_id: null },
+      ])
+      await db.exec("delete from cms_redirects")
     })
 
     test("every table's columns, primary key and indexes read back as designed", async () => {
@@ -336,6 +354,18 @@ function suite(
       await expect(
         (async () => await db.run`update cms_redirects set to_path = '//evil.test' where to_path = '/'`)(),
       ).rejects.toThrow()
+    })
+
+    test("a redirect has a target or the entry it follows, as its source says", async () => {
+      const insert = async (from: string, source: string, to: string | null, entry: string | null) =>
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, collection, entry_id, created_at)
+          values ('check', ${from}, ${to}, 301, ${source}, ${entry && "posts"}, ${entry}, ${iso})`
+      await insert("/manual", "manual", "/x", null)
+      await insert("/slug", "slug", null, "a")
+      await expect(insert("/1", "manual", null, null)).rejects.toThrow()
+      await expect(insert("/2", "manual", "/x", "a")).rejects.toThrow()
+      await expect(insert("/3", "slug", "/x", null)).rejects.toThrow()
+      await expect(insert("/4", "slug", "/x", "a")).rejects.toThrow()
     })
 
     test("a row of 1,900,000 bytes is saved, one of 1,900,001 answers 413", async () => {
@@ -394,10 +424,15 @@ describe("the files", () => {
     for (const file of sqlite!) expect(file).toMatch(NAME)
   })
 
-  test("every table is created once per dialect, with its tenant first in the key", async () => {
+  test("every dialect creates the same tables, with its tenant first in the key", async () => {
     for (const dialect of DIALECTS) {
       const sql = (await migrationsOf(dialect)).map((migration) => migration.sql).join("\n")
-      const created = [...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1]!)
+      const renamed = new Map(
+        [...sql.matchAll(/^alter table (\w+) rename to (\w+);/gm)].map((match) => [match[1]!, match[2]!]),
+      )
+      const created = [
+        ...new Set([...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => renamed.get(match[1]!) ?? match[1]!)),
+      ]
       expect(created.sort(), dialect).toEqual(Object.keys(TABLES).sort())
     }
     for (const [table, shape] of Object.entries(TABLES))

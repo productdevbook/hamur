@@ -8,6 +8,7 @@ import type { Connector } from "../../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
+import type { ContentEntry } from "@hamur/content"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { statement } from "../publish.ts"
@@ -524,9 +525,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
         expect((await api("redirects", { method: "POST", json: { from: "/old", to: "/a" } })).status).toBe(201)
         expect(await (await api("redirects")).json()).toMatchObject({
-          items: [{ from: "/old", to: "/a", status: 301, source: "manual" }],
+          items: [{ from: "/old", to: "/a", status: 301, source: "manual", entry: null, heldBy: null }],
           nextCursor: null,
         })
+        const file = { collection: "docs", id: "intro", path: "/intro" } as unknown as ContentEntry
+        const mixed = { ...deps, files: { collections: ["docs"], files: async () => [file] } }
+        const held = await answerAdminApi(
+          request("/admin/api/redirects", { user: "ada", method: "POST", json: { from: "/intro", to: "/b" } }),
+          mixed,
+        )
+        expect(await json(held)).toEqual([
+          409,
+          { message: "/intro is the path of docs/intro; a redirect cannot hide it" },
+        ])
         expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(200)
         expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(404)
       })

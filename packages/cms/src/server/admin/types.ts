@@ -1,6 +1,8 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
-import type { Writer } from "../publish.ts"
+import type { MenuAnnouncement } from "../menus.ts"
+import type { MixedFiles } from "../mixed-files.ts"
+import type { Announcement } from "../publish.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
 export interface AdminCollection {
@@ -32,7 +34,9 @@ export interface AdminDeps {
   /** `auth.redirect.login`, the app path of the app's sign-in page. */
   login: string
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
-  announce?: Writer["announce"]
+  announce?(announcement: Announcement | MenuAnnouncement): Promise<void>
+  /** The file entries of the collections of files and rows, whose paths a redirect cannot hide. */
+  files?: MixedFiles
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

@@ -27,9 +27,19 @@ export function redirectsPage({ doc, api }: DashboardContext): { element: HTMLEl
   const more = button(doc, "Load more", () => void load(cursor))
   more.element.hidden = true
 
+  /** Why the row does not answer now, `""` for one that does. */
+  const inactive = (row: AdminRedirect): string =>
+    row.heldBy !== null
+      ? `inactive while ${row.heldBy} is live at this path`
+      : row.to === null
+        ? `inactive: ${row.entry} is not live`
+        : ""
+
   const lineOf = (row: AdminRedirect): HTMLElement => {
     const line = el(doc, "tr", {}, [
-      ...[row.from, row.to, String(row.status), row.source].map((text) => el(doc, "td", {}, [text])),
+      ...[row.from, row.to ?? "", String(row.status), row.source, inactive(row)].map((text) =>
+        el(doc, "td", {}, [text]),
+      ),
       el(doc, "td", {}, [
         button(
           doc,
@@ -84,7 +94,7 @@ export function redirectsPage({ doc, api }: DashboardContext): { element: HTMLEl
           doc,
           "tr",
           {},
-          ["From", "To", "Status", "Source", ""].map((name) => el(doc, "th", { scope: "col" }, [name])),
+          ["From", "To", "Status", "Source", "Note", ""].map((name) => el(doc, "th", { scope: "col" }, [name])),
         ),
       ]),
       body,

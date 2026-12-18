@@ -1,4 +1,13 @@
-import { cacheTag, createError, revalidateTag, useSiteConfig, type HamurEvent } from "hamur/server"
+import {
+  cacheTag,
+  createError,
+  enqueue,
+  revalidateTag,
+  useLogger,
+  useSiteConfig,
+  type HamurEvent,
+  type TaskName,
+} from "hamur/server"
 import { isCacheFork } from "hamur/server/internal"
 import type { Database } from "@hamur/db"
 import type { CmsMenuItem } from "../types.ts"
@@ -101,11 +110,20 @@ export function menuItems(value: unknown, at = "items"): CmsMenuItem[] {
   })
 }
 
+/** One write of the menus of a tenant, for `cms:announce`. */
+export interface MenuAnnouncement {
+  tenant: string
+  /** The `write_id` of the write's row in `cms_menu_writes`. */
+  menus: string
+}
+
 /** Who writes a menu. */
 export interface MenuWriter {
   db: Database
   tenant: string
   now?: Date
+  /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
+  announce?(announcement: MenuAnnouncement): Promise<void>
 }
 
 /** A menu as the admin edits it. */
@@ -129,20 +147,52 @@ export async function listMenus(db: Database, tenant: string): Promise<AdminMenu
   }))
 }
 
-const dropMenus = (tenant: string) => revalidateTag(menusTag(tenant), { mode: "expire" })
+/** The statement of a menu write's batch that keeps the write in `cms_menu_writes` until it is announced. */
+const unannounced = (db: Database, tenant: string, writeId: string) =>
+  db.run`${statement((bind, dialect) => {
+    const conflict =
+      dialect === "mysql"
+        ? "ON DUPLICATE KEY UPDATE write_id = VALUES(write_id)"
+        : "ON CONFLICT (tenant_id) DO UPDATE SET write_id = excluded.write_id"
+    return `INSERT INTO cms_menu_writes (tenant_id, write_id) VALUES (${bind(tenant)}, ${bind(writeId)}) ${conflict}`
+  })}`
+
+/** Drops what read a menu of the tenant, then the write's row, unless a later write has taken it. */
+export async function announceMenus(db: Database, { tenant, menus }: MenuAnnouncement): Promise<void> {
+  await revalidateTag(menusTag(tenant), { mode: "expire" })
+  await db.run`DELETE FROM cms_menu_writes WHERE tenant_id = ${tenant} AND write_id = ${menus}`
+}
+
+/** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */
+async function announced({ tenant, announce }: MenuWriter, menus: string): Promise<void> {
+  try {
+    await (announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never)))({ tenant, menus })
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(error, `cms: a menu of ${tenant} was written but not announced; the next sweep announces it`)
+  }
+}
 
 /** A new menu at version 1, whose name is its id, so a site has one menu of a name; 409 for a taken one. */
 export async function createMenu(
-  { db, tenant, now = new Date() }: MenuWriter,
+  writer: MenuWriter,
   name: string,
   items: CmsMenuItem[],
 ): Promise<{ name: string; version: number }> {
-  const written = await db.run`${statement((bind, dialect) => {
-    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
-    return `INSERT INTO cms_menus (tenant_id, id, name, items, version, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(name)}, ${bindJson(bind, dialect, items)}, 1, ${bind(now)}) ${conflict}`
-  })}`
-  if (written.changes === 0) throw createError({ status: 409, message: `the menu ${shown(name)} exists already` })
-  await dropMenus(tenant)
+  const { db, tenant, now = new Date() } = writer
+  const writeId = crypto.randomUUID()
+  const insert = statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_menus (tenant_id, id, name, items, version, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(name)}, ${bindJson(bind, dialect, items)}, 1, ${bind(now)})`,
+  )
+  try {
+    await db.batch([db.run`${insert}`, unannounced(db, tenant, writeId)])
+  } catch (error) {
+    const taken = await db.first`SELECT id FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name}`
+    throw taken ? createError({ status: 409, message: `the menu ${shown(name)} exists already` }) : error
+  }
+  await announced(writer, writeId)
   return { name, version: 1 }
 }
 
@@ -161,27 +211,30 @@ async function refusal(db: Database, tenant: string, name: string, version: numb
 
 /** A save of the items of a menu at the version the editor opened. */
 export async function updateMenu(
-  { db, tenant, now = new Date() }: MenuWriter,
+  writer: MenuWriter,
   name: string,
   { version, items }: { version: number; items: CmsMenuItem[] },
 ): Promise<{ name: string; version: number }> {
-  const written = await db.run`${statement(
+  const { db, tenant, now = new Date() } = writer
+  const writeId = crypto.randomUUID()
+  const update = statement(
     (bind, dialect) =>
       `UPDATE cms_menus SET items = ${bindJson(bind, dialect, items)}, version = version + 1, updated_at = ${bind(now)} WHERE tenant_id = ${bind(tenant)} AND id = ${bind(name)} AND version = ${bind(version)}`,
-  )}`
+  )
+  const [written] = await db.batch([db.run`${update}`, unannounced(db, tenant, writeId)])
   if (written.changes === 0) throw await refusal(db, tenant, name, version)
-  await dropMenus(tenant)
+  await announced(writer, writeId)
   return { name, version: version + 1 }
 }
 
 /** Deletes a menu at the version the editor opened. */
-export async function deleteMenu(
-  { db, tenant }: MenuWriter,
-  name: string,
-  { version }: { version: number },
-): Promise<void> {
-  const written =
-    await db.run`DELETE FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name} AND version = ${version}`
+export async function deleteMenu(writer: MenuWriter, name: string, { version }: { version: number }): Promise<void> {
+  const { db, tenant } = writer
+  const writeId = crypto.randomUUID()
+  const [written] = await db.batch([
+    db.run`DELETE FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name} AND version = ${version}`,
+    unannounced(db, tenant, writeId),
+  ])
   if (written.changes === 0) throw await refusal(db, tenant, name, version)
-  await dropMenus(tenant)
+  await announced(writer, writeId)
 }

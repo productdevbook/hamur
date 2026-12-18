@@ -3,6 +3,7 @@ import { admin, connection, login, schemas } from "#hamur/cms/admin"
 import { getUserSession } from "@hamur/auth/server"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
+import { appFiles } from "../app-files.ts"
 import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -22,6 +23,7 @@ const deps: AdminDeps = {
   user: userOf,
   tenant: (event) => useSiteConfig(event).tenant,
   login,
+  files: appFiles,
 }
 
 export const adminPage = (event: HamurEvent): Promise<Response> => answerAdminPage(event, deps)

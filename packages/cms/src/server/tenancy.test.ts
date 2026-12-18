@@ -311,7 +311,7 @@ describe("the CMS's request step", () => {
   test("a cms_redirects row of the path answers its status to to_path with the query, never cached; other methods pass", async () => {
     await tenant("c", [{ host: "c.com", primary: true }])
     await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
-      values ('c', '/old', '/new', 301, 'slug', ${NOW}), ('base', '/moved', '/', 308, 'manual', ${NOW})`
+      values ('c', '/old', '/new', 301, 'manual', ${NOW}), ('base', '/moved', '/', 308, 'manual', ${NOW})`
     const { get } = serve()
     const moved = await get("http://c.com/old?x=1")
     expect(moved.status).toBe(301)

@@ -1,6 +1,8 @@
 import { createError, type SqlFragment } from "hamur/server"
 import type { Database } from "@hamur/db"
-import { bindAs, iso, statement, type Bind } from "./publish.ts"
+import { live } from "./live.ts"
+import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
+import { bindAs, iso, statement } from "./publish.ts"
 import { decodedPath, redirectRowProblem } from "./request.ts"
 
 /** The rows one page of the admin's list holds. */
@@ -9,20 +11,24 @@ export const REDIRECT_PAGE = 50
 /** The longest `from_path` every database of the CMS holds. */
 const FROM_MAX = 512
 
+/** The times a save of a redirect runs again after another save came first. */
+const SAVE_TRIES = 5
+
 /** A row of `cms_redirects` as the admin lists it. */
 export interface AdminRedirect {
   from: string
-  to: string
+  /** The target of a `manual` row; the path of the entry a `slug` row follows, `null` while that entry is not live. */
+  to: string | null
   status: number
   source: "slug" | "manual"
+  /** The entry a `slug` row follows, as `posts/a`. */
+  entry: string | null
+  /** The live entry that holds `from`, while which the row does not answer. */
+  heldBy: string | null
   createdAt: string
 }
 
-/** The condition of a row of `cms_entries`, `alias` before its columns, that visitors read at `now`. */
-const live = (bind: Bind, alias: string, now: Date) =>
-  `${alias}.status IN ('published', 'scheduled') AND ${alias}.published_at <= ${bind(now)} AND (${alias}.unpublish_at IS NULL OR ${alias}.unpublish_at > ${bind(now)}) AND ${alias}.hidden = 0 AND ${alias}.trashed_at IS NULL`
-
-/** The write of an entry whose batch a redirect statement is part of. */
+/** The write of an entry whose batch a slug change's redirect is part of. */
 export interface EntryWrite {
   tenant: string
   collection: string
@@ -31,49 +37,33 @@ export interface EntryWrite {
   now: Date
 }
 
-const written = (bind: Bind, alias: string, { tenant, collection, id, writeId }: EntryWrite) =>
-  `${alias}.tenant_id = ${bind(tenant)} AND ${alias}.collection = ${bind(collection)} AND ${alias}.id = ${bind(id)} AND ${alias}.write_id = ${bind(writeId)}`
-
-/** Deletes the redirect from the path of the entry the write left live, which it would hide. */
-export const releasePath = (write: EntryWrite): SqlFragment =>
-  statement(
-    (bind) =>
-      `DELETE FROM cms_redirects WHERE tenant_id = ${bind(write.tenant)} AND from_path = (SELECT e.path FROM cms_entries e WHERE ${written(bind, "e", write)} AND ${live(bind, "e", write.now)})`,
-  )
-
-/** An entry's path as a redirect's target, where a `?` or a `#` would start a query or a fragment. */
-const asTarget = (path: string) => path.replace(/[?#]/g, encodeURIComponent)
-
-/** The ways a row names `path` as its target: as it is and percent-encoded. */
-const targetsOf = (path: string) => [asTarget(path), asTarget(encodeURI(path.toWellFormed()))]
+/** A path visitors read an entry at before a write moved it: its row's path while the row is live, its file's while it is not. */
+export interface LeftPath {
+  path: string
+  heldBy: "row" | "file"
+}
 
 /**
- * What a slug change of an entry that was published adds to its batch: the new path is no longer redirected, the rows to the old
- * path point to the new one, and the old path redirects to it with 301. An entry never published, and an old path another live
- * entry holds, change no row.
+ * The redirect from the path an entry leaves to the entry itself, part of the write's batch: only when visitors read the entry there
+ * at that moment, which the written row still tells, as the write changes nothing that makes a row live. A hand-made redirect of the
+ * path stays; one that follows another entry gives way.
  */
-export function slugRedirects(write: EntryWrite, from: string, to: string): SqlFragment[] {
-  const target = asTarget(to)
-  if (from.length > FROM_MAX || redirectRowProblem(target, 301)) return []
-  const { tenant, now } = write
-  const moved = (bind: Bind) =>
-    `${written(bind, "e", write)} AND e.published_at <= ${bind(now)} AND NOT EXISTS (SELECT 1 FROM cms_entries o WHERE o.tenant_id = ${bind(tenant)} AND o.path = ${bind(from)} AND ${live(bind, "o", now)})`
-  const when = (bind: Bind) => `EXISTS (SELECT 1 FROM cms_entries e WHERE ${moved(bind)})`
+export function slugRedirect(
+  { tenant, collection, id, writeId, now }: EntryWrite,
+  { path, heldBy }: LeftPath,
+): SqlFragment[] {
+  if (path.length > FROM_MAX) return []
   return [
-    statement(
-      (bind) =>
-        `DELETE FROM cms_redirects WHERE tenant_id = ${bind(tenant)} AND from_path = ${bind(to)} AND to_path IN (${targetsOf(from).map(bind).join(", ")}) AND ${when(bind)}`,
-    ),
-    statement(
-      (bind) =>
-        `UPDATE cms_redirects SET to_path = ${bind(target)} WHERE tenant_id = ${bind(tenant)} AND to_path IN (${targetsOf(from).map(bind).join(", ")}) AND ${when(bind)}`,
-    ),
     statement((bind, dialect) => {
-      const set =
+      const from = bindAs(bind, dialect, path, "text")
+      const at = bindAs(bind, dialect, now, "timestamptz")
+      const where = `e.tenant_id = ${bind(tenant)} AND e.collection = ${bind(collection)} AND e.id = ${bind(id)} AND e.write_id = ${bind(writeId)} AND ${heldBy === "file" ? `NOT (${live(bind, "e", now, { hidden: true })})` : live(bind, "e", now)}`
+      const followed = ["collection", "entry_id", "created_at"]
+      const conflict =
         dialect === "mysql"
-          ? "ON DUPLICATE KEY UPDATE to_path = VALUES(to_path), status = VALUES(status), source = VALUES(source), created_at = VALUES(created_at)"
-          : "ON CONFLICT (tenant_id, from_path) DO UPDATE SET to_path = excluded.to_path, status = excluded.status, source = excluded.source, created_at = excluded.created_at"
-      return `INSERT INTO cms_redirects (tenant_id, from_path, to_path, status, source, created_at) SELECT e.tenant_id, ${bindAs(bind, dialect, from, "text")}, ${bindAs(bind, dialect, target, "text")}, 301, 'slug', ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_entries e WHERE ${moved(bind)} ${set}`
+          ? `ON DUPLICATE KEY UPDATE ${followed.map((name) => `${name} = IF(cms_redirects.source = 'slug', VALUES(${name}), cms_redirects.${name})`).join(", ")}`
+          : `ON CONFLICT (tenant_id, from_path) DO UPDATE SET ${followed.map((name) => `${name} = excluded.${name}`).join(", ")} WHERE cms_redirects.source = 'slug'`
+      return `INSERT INTO cms_redirects (tenant_id, from_path, source, collection, entry_id, status, created_at) SELECT e.tenant_id, ${from}, 'slug', e.collection, e.id, 301, ${at} FROM cms_entries e WHERE ${where} ${conflict}`
     }),
   ]
 }
@@ -90,55 +80,93 @@ function fromPath(from: unknown): string {
   return path
 }
 
-/** The path of a target, without its query and fragment, as `from_path` holds it. */
-const pathOfTarget = (to: string) => decodedPath(to.replace(/[?#].*$/s, ""))
+/** A site whose redirects are written; `files` are its collections of files and rows. */
+export interface RedirectSite {
+  db: Database
+  tenant: string
+  now?: Date
+  files?: MixedFiles
+}
+
+/** The live entry that holds `path`, as `posts/a`. */
+async function holderOf({ db, tenant, files }: RedirectSite, path: string, now: Date): Promise<string | undefined> {
+  const row = await db.first<{ collection: string; id: string }>`${statement(
+    (bind) =>
+      `SELECT e.collection, e.id FROM cms_entries e WHERE e.tenant_id = ${bind(tenant)} AND e.path = ${bind(path)} AND ${live(bind, "e", now)} ORDER BY e.collection, e.id`,
+  )}`
+  const entry = row ?? (files && (await fileEntryAt(db, tenant, files, [path], now)))
+  return entry && `${entry.collection}/${entry.id}`
+}
+
+/** Whether the hand-made rows lead from `to` back to `from`, those that do not answer now too: they answer again when an entry leaves. */
+async function loops(db: Database, tenant: string, from: string, to: string): Promise<boolean> {
+  const seen = new Set<string>()
+  for (let target: string | undefined = to; target !== undefined;) {
+    const raw: string = target.replace(/[?#].*$/s, "")
+    const path = decodedPath(raw)
+    if (path === from) return true
+    if (seen.has(path)) return false
+    seen.add(path)
+    const next: { to_path: string } | undefined = await db.first<{
+      to_path: string
+    }>`SELECT to_path FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path IN (${raw}, ${path}) AND source = 'manual' ORDER BY CASE WHEN from_path = ${raw} THEN 0 ELSE 1 END`
+    target = next?.to_path
+  }
+  return false
+}
 
 /**
- * A manual redirect, over one the path has already. A path a live entry holds is refused with 409, and so is a redirect that comes
- * back to its own path; a chain is collapsed: the new row goes to the end of it, and the rows to its path go there too.
+ * A hand-made redirect, stored as it was typed over any row of the path. One from a live entry's path is refused with 409, and so is
+ * one that leads back to its own path: the rows walked are the site's `cms_redirect_sets` version, which the batch takes, so a save
+ * that another one beat writes nothing and walks again.
  */
 export async function saveRedirect(
-  { db, tenant, now = new Date() }: { db: Database; tenant: string; now?: Date },
+  site: RedirectSite,
   input: { from: unknown; to: unknown; status?: unknown },
 ): Promise<{ from: string; to: string; status: number }> {
+  const { db, tenant, now = new Date() } = site
   const from = fromPath(input.from)
   const problem = redirectRowProblem(input.to, input.status ?? 301)
   if (problem) throw bad(problem.replace("to_path", "to"))
+  const to = input.to as string
   const status = Number(input.status ?? 301)
-  const entry = await db.first<{ collection: string; id: string }>`${statement(
-    (bind) =>
-      `SELECT e.collection, e.id FROM cms_entries e WHERE e.tenant_id = ${bind(tenant)} AND e.path = ${bind(from)} AND ${live(bind, "e", now)} ORDER BY e.collection, e.id`,
-  )}`
-  if (entry)
-    throw createError({
-      status: 409,
-      message: `${from} is the path of ${entry.collection}/${entry.id}; a redirect cannot hide it`,
+  const holder = await holderOf(site, from, now)
+  if (holder !== undefined)
+    throw createError({ status: 409, message: `${from} is the path of ${holder}; a redirect cannot hide it` })
+  for (let attempt = 0; attempt < SAVE_TRIES; attempt++) {
+    const set = await db.first<{
+      version: number | string
+    }>`SELECT version FROM cms_redirect_sets WHERE tenant_id = ${tenant}`
+    const version = Number(set?.version ?? 0)
+    if (await loops(db, tenant, from, to))
+      throw createError({ status: 409, message: `a redirect from ${from} to ${to} would loop` })
+    const writeId = crypto.randomUUID()
+    const row = statement((bind, dialect) => {
+      const text = (value: string) => bindAs(bind, dialect, value, "text")
+      const selected = `${text(from)}, ${text(to)}, ${status}, 'manual', NULL, NULL, ${bindAs(bind, dialect, now, "timestamptz")}`
+      const columns = ["to_path", "status", "source", "collection", "entry_id", "created_at"]
+      const conflict =
+        dialect === "mysql"
+          ? `ON DUPLICATE KEY UPDATE ${columns.map((name) => `${name} = VALUES(${name})`).join(", ")}`
+          : `ON CONFLICT (tenant_id, from_path) DO UPDATE SET ${columns.map((name) => `${name} = excluded.${name}`).join(", ")}`
+      return `INSERT INTO cms_redirects (tenant_id, from_path, to_path, status, source, collection, entry_id, created_at) SELECT tenant_id, ${selected} FROM cms_redirect_sets WHERE tenant_id = ${bind(tenant)} AND write_id = ${bind(writeId)} ${conflict}`
     })
-  let to = input.to as string
-  let step = to
-  let collapse = true
-  const seen = new Set([from])
-  for (;;) {
-    const path = pathOfTarget(step)
-    if (seen.has(path))
-      throw createError({ status: 409, message: `a redirect from ${from} to ${input.to as string} would loop` })
-    seen.add(path)
-    const next = await db.first<{
-      to_path: string
-    }>`SELECT to_path FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${path}`
-    if (!next) break
-    // A target with a query or a fragment of its own keeps them, so it is followed for a loop but not replaced.
-    collapse &&= !/[?#]/.test(step)
-    step = next.to_path
-    if (collapse) to = step
+    // On MySQL this insert takes the row exclusively; INSERT IGNORE would share it, and two saves would deadlock at the UPDATE.
+    const first = statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_redirect_sets (tenant_id, version) VALUES (${bind(tenant)}, 0) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE tenant_id = VALUES(tenant_id)" : "ON CONFLICT DO NOTHING"}`,
+    )
+    const [, taken] = await db.batch([
+      db.run`${first}`,
+      db.run`UPDATE cms_redirect_sets SET version = version + 1, write_id = ${writeId} WHERE tenant_id = ${tenant} AND version = ${version}`,
+      db.run`${row}`,
+    ])
+    if (taken.changes > 0) return { from, to, status }
   }
-  const [plain, encoded] = targetsOf(from)
-  await db.batch([
-    db.run`DELETE FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${from}`,
-    db.run`INSERT INTO cms_redirects (tenant_id, from_path, to_path, status, source, created_at) VALUES (${tenant}, ${from}, ${to}, ${status}, 'manual', ${now})`,
-    db.run`UPDATE cms_redirects SET to_path = ${to} WHERE tenant_id = ${tenant} AND to_path IN (${plain!}, ${encoded!})`,
-  ])
-  return { from, to, status }
+  throw createError({
+    status: 409,
+    message: "The redirects of this site changed while this one was saved. Save it again.",
+  })
 }
 
 /** Deletes the redirect from a path; 404 without one. */
@@ -153,28 +181,38 @@ export async function deleteRedirect(
   return { from }
 }
 
-/** One page of the redirects of `tenant`, by `from`; the cursor of the next is the last `from` of this one. */
+/** One page of the redirects of the site, by `from`; the cursor of the next is the last `from` of this one. */
 export async function listRedirects(
-  db: Database,
-  tenant: string,
+  site: RedirectSite,
   after: string = "",
 ): Promise<{ items: AdminRedirect[]; nextCursor: string | null }> {
+  const { db, tenant, files, now = new Date() } = site
   const rows = await db.sql<{
     from_path: string
-    to_path: string
+    to_path: string | null
     status: number | string
     source: AdminRedirect["source"]
+    collection: string | null
+    entry_id: string | null
+    entry_path: string | null
     created_at: unknown
   }>`${statement(
     (bind) =>
-      `SELECT from_path, to_path, status, source, created_at FROM cms_redirects WHERE tenant_id = ${bind(tenant)} AND from_path > ${bind(after)} ORDER BY from_path LIMIT ${REDIRECT_PAGE + 1}`,
+      `SELECT r.from_path, r.to_path, r.status, r.source, r.collection, r.entry_id, t.path AS entry_path, r.created_at FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path > ${bind(after)} ORDER BY r.from_path LIMIT ${REDIRECT_PAGE + 1}`,
   )}`
-  const items = rows.slice(0, REDIRECT_PAGE).map((row) => ({
-    from: row.from_path,
-    to: row.to_path,
-    status: Number(row.status),
-    source: row.source,
-    createdAt: iso(row.created_at)!,
-  }))
+  const items: AdminRedirect[] = []
+  for (const row of rows.slice(0, REDIRECT_PAGE)) {
+    const slug = row.source === "slug"
+    const held = slug && files ? await fileEntryPath(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
+    items.push({
+      from: row.from_path,
+      to: slug ? (held === undefined ? row.entry_path : held) : row.to_path,
+      status: Number(row.status),
+      source: row.source,
+      entry: slug ? `${row.collection}/${row.entry_id}` : null,
+      heldBy: (await holderOf(site, row.from_path, now)) ?? null,
+      createdAt: iso(row.created_at)!,
+    })
+  }
   return { items, nextCursor: rows.length > REDIRECT_PAGE ? items.at(-1)!.from : null }
 }

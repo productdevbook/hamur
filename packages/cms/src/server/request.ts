@@ -1,6 +1,9 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, unownedRequestHost } from "hamur/server/internal"
+import { live } from "./live.ts"
+import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
+import { statement } from "./publish.ts"
 import { isSuspended } from "./tenants.ts"
 
 export const SUSPENDED = "This site is suspended."
@@ -23,6 +26,8 @@ export interface RequestStepOptions {
   baseURL: string
   /** The admin's path below `app.baseURL`, which no row redirects. */
   adminPath: string
+  /** The file entries of the collections of files and rows, whose paths no row holds. */
+  files?: MixedFiles
 }
 
 const plain = (status: number, text: string, headers: Record<string, string> = {}) =>
@@ -89,9 +94,67 @@ function warnSkipped(event: HamurEvent, tenant: string, from: string, problem: s
     .warn(`cms: the cms_redirects row of ${tenant} from ${JSON.stringify(from)} is skipped: ${problem}`)
 }
 
-/** The CMS's request step: a `cms_redirects` row of a `GET` or `HEAD` path answers its status to `to_path`, never stored by a cache. */
-export function createRequestStep({ database, baseURL, adminPath }: RequestStepOptions) {
+/** The rows one walk follows; the next request goes on from the last target. */
+const WALK_MAX = 10
+
+interface RedirectRow {
+  from_path: string
+  source: "slug" | "manual"
+  status: number | string
+  to_path: string | null
+  collection: string | null
+  entry_id: string | null
+  entry_path: string | null
+}
+
+/** The rows of `paths` that may answer at `now`: no live entry holds the path. A `slug` row has its entry's path while it is live. */
+const answeringRows = (tenant: string, paths: readonly [string, string], now: Date) =>
+  statement((bind) => {
+    const list = () => paths.map((path) => bind(path)).join(", ")
+    return `SELECT r.from_path, r.source, r.status, r.to_path, r.collection, r.entry_id, t.path AS entry_path FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path IN (${list()}) AND NOT EXISTS (SELECT 1 FROM cms_entries e WHERE e.tenant_id = r.tenant_id AND e.path IN (${list()}) AND ${live(bind, "e", now)}) ORDER BY CASE WHEN r.from_path = ${bind(paths[0])} THEN 0 ELSE 1 END`
+  })
+
+/** An entry's path as a URL path: a `?` or a `#` in it starts no query and no fragment. */
+const urlPath = (path: string) => path.toWellFormed().split("/").map(encodeURIComponent).join("/")
+
+/** A target's path, query and fragment. */
+function partsOf(target: string): { path: string; query: string; fragment: string } {
+  const [, path, query, fragment] = /^([^?#]*)(\?[^#]*)?(#.*)?$/s.exec(target)!
+  return { path: path!, query: query ?? "", fragment: fragment ?? "" }
+}
+
+const PERMANENT = new Set([301, 308])
+
+/** The status of a walk: the first row's, temporary once a later row is. */
+const statusOf = (first: number, later: number) =>
+  PERMANENT.has(later) ? first : first === 301 ? 302 : first === 308 ? 307 : first
+
+/**
+ * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry holds the path, and a `slug` row
+ * while its entry is live, at that entry's path; what makes a row answer or not is read at the request, so no write has to follow a
+ * publish or a date. A chain is followed to its last target and answered in one hop, never stored by a cache.
+ */
+export function createRequestStep({ database, baseURL, adminPath, files }: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
+  /** The target of the row that answers `path`, as it is in the URL. */
+  const targetOf = async (event: HamurEvent, tenant: string, path: string, now: Date) => {
+    const db = database()
+    const paths = [path, decodedPath(path)] as const
+    const rows = await db.sql<RedirectRow>`${answeringRows(tenant, paths, now)}`
+    if (!rows.length || (files && (await fileEntryAt(db, tenant, files, paths, now)))) return undefined
+    for (const row of rows) {
+      const slug = row.source === "slug"
+      const held =
+        slug && files ? await fileEntryPath(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
+      const entryPath = held === undefined ? row.entry_path : held
+      if (slug && entryPath === null) continue
+      const to = slug ? urlPath(entryPath!) : row.to_path
+      const problem = redirectRowProblem(to, row.status)
+      if (!problem) return { to: to!, status: Number(row.status), slug }
+      warnSkipped(event, tenant, row.from_path, problem)
+    }
+    return undefined
+  }
   return async (event: HamurEvent): Promise<Response | undefined> => {
     if (isPrerender(event.request)) return undefined
     const { method } = event.request
@@ -99,19 +162,22 @@ export function createRequestStep({ database, baseURL, adminPath }: RequestStepO
     const path = below(event.url.pathname, baseURL)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     const { tenant } = useSiteConfig(event)
-    const row = await database().first<{ to_path: unknown; status: unknown }>`select to_path, status
-      from cms_redirects where tenant_id = ${tenant} and from_path in (${path}, ${decodedPath(path)})
-      order by case when from_path = ${path} then 0 else 1 end`
-    if (!row) return undefined
-    const problem = redirectRowProblem(row.to_path, row.status)
-    if (problem) {
-      warnSkipped(event, tenant, path, problem)
-      return undefined
+    const now = new Date()
+    const first = await targetOf(event, tenant, path, now)
+    if (!first) return undefined
+    let { status } = first
+    let last = partsOf(first.to)
+    let ended = first.slug
+    for (let rows = 1; !ended && rows < WALK_MAX && !inAdmin(last.path, adminPath); rows++) {
+      const next = await targetOf(event, tenant, last.path, now)
+      if (!next) break
+      const parts = partsOf(next.to)
+      last = { path: parts.path, query: parts.query || last.query, fragment: parts.fragment || last.fragment }
+      status = statusOf(status, next.status)
+      ended = next.slug
     }
-    const target = asLocation(`${base}${row.to_path as string}`)
-    const hash = target.indexOf("#")
-    const [to, fragment] = hash === -1 ? [target, ""] : [target.slice(0, hash), target.slice(hash)]
-    const location = to.includes("?") ? target : `${to}${event.url.search}${fragment}`
-    return new Response(null, { status: Number(row.status), headers: { location, "cache-control": "no-store" } })
+    if (decodedPath(last.path) === decodedPath(path)) return undefined
+    const location = asLocation(`${base}${last.path}${last.query || event.url.search}${last.fragment}`)
+    return new Response(null, { status, headers: { location, "cache-control": "no-store" } })
   }
 }

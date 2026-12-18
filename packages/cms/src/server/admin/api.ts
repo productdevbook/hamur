@@ -10,8 +10,8 @@ import {
   type NewEntry,
   type Writer,
 } from "../publish.ts"
-import { createMenu, deleteMenu, entryRef, listMenus, menuItems, updateMenu } from "../menus.ts"
-import { deleteRedirect, listRedirects, saveRedirect } from "../redirects.ts"
+import { createMenu, deleteMenu, entryRef, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
+import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
 import type { CmsMenuItem } from "../../types.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
@@ -175,7 +175,7 @@ function itemsOf(body: Body, collections: readonly string[]): CmsMenuItem[] {
 /** `menus` and `menus/<name>`. */
 async function menus(
   event: HamurEvent,
-  site: { db: Database; tenant: string },
+  site: MenuWriter,
   collections: readonly string[],
   name: string | undefined,
 ): Promise<Response> {
@@ -200,11 +200,11 @@ async function menus(
 }
 
 /** `redirects`. */
-async function redirects(event: HamurEvent, site: { db: Database; tenant: string }): Promise<Response> {
+async function redirects(event: HamurEvent, site: RedirectSite): Promise<Response> {
   const { method } = event.request
   if (method === "GET") {
     const cursor = new URL(event.request.url).searchParams.get("cursor")
-    return answer(await listRedirects(site.db, site.tenant, cursor ?? ""))
+    return answer(await listRedirects(site, cursor ?? ""))
   }
   if (method === "POST") {
     const { from, to, status } = await bodyOf(event)
@@ -221,17 +221,20 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (access.state === "signed-out") return answerMessage(401, "Unauthorized")
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const { method } = event.request
+  const announce = deps.announce ? { announce: deps.announce } : {}
   const names = deps.admin.collections.map(({ name }) => name)
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
   if (first === "dashboard" && collection === undefined && method === "GET")
     return answer(await dashboard(db, tenant, names))
   if ((first === "menus" && id === undefined) || (first === "redirects" && collection === undefined)) {
     if (access.role !== "admin" && access.role !== "editor") return answerMessage(403, EDITORS_ONLY)
-    return first === "menus" ? menus(event, { db, tenant }, names, collection) : redirects(event, { db, tenant })
+    return first === "menus"
+      ? menus(event, { db, tenant, ...announce }, names, collection)
+      : redirects(event, { db, tenant, ...(deps.files ? { files: deps.files } : {}) })
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   if (!names.includes(collection)) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
-  const writer: Writer = { db, tenant, user: access.user, ...(deps.announce ? { announce: deps.announce } : {}) }
+  const writer: Writer = { db, tenant, user: access.user, ...announce }
   const publisher = access.role === "admin"
   if (id === undefined) {
     if (method === "GET")
