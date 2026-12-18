@@ -241,8 +241,10 @@ export interface CacheFill {
   tagsOnly?: true
   /** `noStore` ran within the fill: nothing stores it, its answer goes to its own request and the stored entry is evicted. */
   noStore?: true
-  /** An authorization check ran within the fill, or its request left the caches, so a caller that waited for it runs its own. */
+  /** An authorization check ran within the fill, so a caller that waited for it runs its own. */
   checked?: true
+  /** The request that runs the fill left the caches before it ended, so the callers that waited for it share a new one. */
+  skipped?: true
   /** The version reads `cacheTag` started, which the fill awaits before it stores. */
   reads?: Promise<void>[]
   /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
@@ -1329,7 +1331,7 @@ export function createCache<T>(
     /** Whether the request that runs the fill left the caches since: the fill then neither writes nor removes the entry. */
     const skipped = () => {
       if (!skipsCaches(event)) return false
-      fill.checked = true
+      fill.skipped = true
       return true
     }
     const work = (async (): Promise<Answered<T> | typeof SKIPPED> => {
@@ -1426,7 +1428,7 @@ export function createCache<T>(
           return answered
         },
         (error: unknown) => {
-          if (evict && !run.detached) {
+          if (!skipped() && evict && !run.detached) {
             const now = Date.now()
             for (const [other, until] of retryAt) if (until <= now) retryAt.delete(other)
             retryAt.set(key, now + RETRY_AFTER)
@@ -1532,16 +1534,19 @@ export function createCache<T>(
     span?.setAttributes({ "hamur.cache.hit": false, "hamur.cache.stale": false, "hamur.cache.status": "MISS" })
     const fillOwn = (alone: boolean) =>
       refresh(s, key, produce, store, entry !== undefined, fail, discard, known, runs, event, true, alone)
-    const joined = runs?.get(key)
+    let joined = runs?.get(key)
     let call = fillOwn(false)
-    // What a checked fill gave, its error too, is the answer of the caller that ran it
-    if (joined) {
+    // What a checked or skipped fill gave, its error too, is the answer of the caller that ran it
+    while (joined) {
       await joined.call.catch(() => {})
       if (skipsCaches(event)) {
         watcher.end()
         return SKIPPED
       }
-      if (joined.fill.checked) call = fillOwn(true)
+      const { checked, skipped } = joined.fill
+      if (!checked && !skipped) break
+      joined = checked ? undefined : runs?.get(key)
+      call = fillOwn(checked === true)
     }
     try {
       const filled = await call

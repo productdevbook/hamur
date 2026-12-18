@@ -4076,6 +4076,74 @@ describe("bypassCache", () => {
     }
   })
 
+  test("a fill that throws or times out after its request left hands no error to the requests that waited, and they share one new fill", async () => {
+    for (const kind of ["function", "handler"])
+      for (const end of ["returns", "throws", "times out"]) {
+        const base = freshBase()
+        let runs = 0
+        const started = Promise.withResolvers<void>()
+        const gate = Promise.withResolvers<void>()
+        const run = async () => {
+          const n = ++runs
+          started.resolve()
+          if (n === 1) {
+            await gate.promise
+            if (end === "throws") throw new Error("draft title")
+            if (end === "times out") await Bun.sleep(60)
+          }
+          return `${n}`
+        }
+        const options = { maxAge: 60, base, ...(end === "times out" ? { maxResolveTime: 0.03 } : {}) }
+        const fn = defineCachedFunction(run, { ...options, getKey: () => "k" })
+        const page = cachedHandler(run, options)
+        const ask = (e: HamurEvent) =>
+          context()
+            .run({ event: e }, async () => (kind === "function" ? fn() : (await runHandler(page, e)).text()))
+            .catch((error: Error) => error.message)
+        const secret = event("/p")
+        const first = ask(secret)
+        await started.promise
+        const waiting = [1, 2, 3].map(() => ask(event("/p")))
+        await Bun.sleep(5)
+        bypassCache(secret)
+        gate.resolve()
+        const own = { returns: "1", throws: "draft title", "times out": "Cache fill timed out after 0.03s" }[end]
+        expect([kind, end, await first]).toEqual([kind, end, own])
+        expect([kind, end, await Promise.all(waiting)]).toEqual([kind, end, ["2", "2", "2"]])
+        expect([kind, end, await ask(event("/p")), runs]).toEqual([kind, end, "2", 2])
+      }
+  })
+
+  test("a refresh that fails after its request left pauses no later refresh", async () => {
+    at(0)
+    let runs = 0
+    const started = Promise.withResolvers<void>()
+    const gate = Promise.withResolvers<void>()
+    const fn = defineCachedFunction(
+      async () => {
+        const n = ++runs
+        if (n !== 2) return n
+        started.resolve()
+        await gate.promise
+        throw new Error("down")
+      },
+      { maxAge: 10, swr: true, base: freshBase(), getKey: () => "k" },
+    )
+    const waits: Promise<unknown>[] = []
+    const ask = (e: HamurEvent) => context().run({ event: e }, () => fn())
+    expect(await ask(event("/p"))).toBe(1)
+    at(11)
+    const secret = event("/p", { waits })
+    expect(await ask(secret)).toBe(1)
+    await started.promise
+    bypassCache(secret)
+    gate.resolve()
+    await Promise.all(waits)
+    expect(await ask(event("/p", { waits }))).toBe(1)
+    await Promise.all(waits)
+    expect([await ask(event("/p")), runs]).toEqual([3, 3])
+  })
+
   test("called while the request waits for another request's fill, it runs its own and leaves that fill stored", async () => {
     let runs = 0
     const gate = Promise.withResolvers<void>()
