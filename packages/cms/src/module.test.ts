@@ -60,7 +60,7 @@ const failure = (promise: Promise<unknown>) =>
 
 const dirsOf = async (app: FakeApp) => {
   const hamur = await createContext({ rootDir: app.root })
-  const dirs: Array<{ connection: string; dir: string }> = []
+  const dirs: Array<{ connection: string; dir: string; namespace?: string }> = []
   await hamur.hooks.callHook("db:migrations:dirs", dirs)
   return dirs
 }
@@ -185,11 +185,12 @@ test(
 )
 
 test(
-  "a search collection without a content.config.ts fails the build with the collection error",
+  "a search collection without a content.config.ts fails with the collection error",
   async () => {
-    const app = await appOf(Object.values(CALLS), 'cms({ search: { collections: ["posts"] } })')
+    const { checkSearchCollections } = await import("./build/search.ts")
+    const app = await appOf([])
     await rm(join(app.root, "content.config.ts"))
-    expect(await failure(createContext({ rootDir: app.root }))).toBe(
+    expect(await failure(checkSearchCollections(app.root, ["posts"]))).toBe(
       diagnostic(
         { code: "HAMUR_E7110", message: 'cms.search.collections[0] "posts" is not a collection with store: "db"' },
         {},

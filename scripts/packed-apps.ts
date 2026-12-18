@@ -238,7 +238,7 @@ class App {
     })
   }
 
-  /** Every package in one app, each entry imported, with the declarations checked too: `skipLibCheck` hides an error in them. A package that another one names an optional peer is added in a second round, so the first is the app of a user who installs the one without the other. */
+  /** Every package in one app, each entry imported, with the declarations checked too: `skipLibCheck` hides an error in them. A package that another one names an optional peer is added in a second round, so the first is the app of a user who installs the one without the other; a package that needs one of the second round waits for it. */
   private async checkPackages(manifests: Json[]): Promise<void> {
     const packages = this.packages(manifests)
     const optional = new Set(
@@ -248,7 +248,24 @@ class App {
           .map(([name]) => name),
       ),
     )
-    const alone = packages.filter(({ name }) => !optional.has(name))
+    const later = new Set(optional)
+    for (let grew = true; grew;) {
+      grew = false
+      for (const { name, peerDependencies = {}, peerDependenciesMeta = {} } of packages) {
+        if (later.has(name)) continue
+        const needs = Object.keys(peerDependencies).filter(
+          (peer) =>
+            peer.startsWith("@hamur/") &&
+            !peer.startsWith("@hamur/adapter-") &&
+            !(peerDependenciesMeta as Json)[peer]?.optional,
+        )
+        if (needs.some((peer) => later.has(peer))) {
+          later.add(name)
+          grew = true
+        }
+      }
+    }
+    const alone = packages.filter(({ name }) => !later.has(name))
     const config = readFileSync(join(this.dir, "hamur.config.ts"), "utf8")
     await this.typecheck(alone, config)
     if (alone.length < packages.length) await this.typecheck(packages, config)

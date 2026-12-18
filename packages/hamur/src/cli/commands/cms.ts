@@ -3,10 +3,7 @@ import { CliError, defineCommand } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
 const SUBCOMMANDS = ["migrate"]
-const NEEDS = {
-  code: "HAMUR_E7114",
-  message: "hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use",
-} as const
+const NEEDS = () => diagnostic("HAMUR_E0102", { command: "cms", package: "@hamur/cms" })
 
 type RunCmsCommand = (args: { command: string; out(line: string): void }, hamur: unknown) => Promise<number>
 
@@ -40,7 +37,7 @@ export const cms = defineCommand({
       try {
         entry = Bun.resolveSync("@hamur/cms/cli", hamur.options.rootDir)
       } catch {
-        throw new CliError(NEEDS, {})
+        throw new CliError("HAMUR_E0102", NEEDS())
       }
       const { runCmsCommand } = (await import(entry)) as { runCmsCommand: RunCmsCommand }
       return await runCmsCommand({ command, out: out.line }, hamur)

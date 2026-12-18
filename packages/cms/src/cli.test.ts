@@ -82,7 +82,9 @@ test(
     const app = await appOf(["content", "db", "auth", "blob"], false)
     const result = await hamur("cms", "migrate", app.root)
     expect(result.code).toBe(1)
-    expect(result.err).toContain("HAMUR_E7114 hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use")
+    expect(result.err).toContain(
+      "HAMUR_E0102 hamur cms needs @hamur/cms (bun add @hamur/cms, then add its call to use)",
+    )
   },
   TIMEOUT,
 )

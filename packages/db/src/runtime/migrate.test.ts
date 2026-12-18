@@ -191,7 +191,7 @@ function migrationSuite(
       await migrate(db, [
         await migration("0001_init.sql", INIT),
         await migration("0003_add.sql", ADD),
-        await migration("0001_tenants.sql", "create table m_b (id integer primary key);", "cms"),
+        await migration("0001_tenants.sql", "-- tenants\n", "cms"),
       ])
       const second = await migration("0002_media.sql", "create table m_c (id integer);", "cms")
       expect(
