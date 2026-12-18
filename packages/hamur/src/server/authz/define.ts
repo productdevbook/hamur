@@ -98,6 +98,13 @@ export function setAuthz(next: AuthzModules | undefined): void {
 
 export const hasAuthz = (): boolean => modules !== undefined
 
+/** Whether the app's compiled policy set declares `action`; `false` for an app without policies. */
+export async function declaresAction(action: string): Promise<boolean> {
+  if (!modules) return false
+  const { default: set } = await modules.policies()
+  return Object.hasOwn(set.actions, action)
+}
+
 export function authzModules(): AuthzModules {
   if (!modules) throw new DiagnosticError(HAMUR_E2296, {})
   return modules

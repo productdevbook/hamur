@@ -14,6 +14,7 @@ import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
 import { dataModule } from "./data-module.ts"
+import { rowsAtBuild, rowsOnly, runTimeRows } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
 import type {
   CollectionDefinition,
@@ -383,11 +384,11 @@ export async function collectionEntries(
   return kept.map(({ entry }) => entry)
 }
 
-/** Every collection's entries, built once per build context. */
+/** Every collection's entries read from files or a loader, built once per build context; a collection of rows only is not in it. */
 export async function buildIndex(config: ContentConfig, ctx: IndexContext): Promise<Record<string, ContentEntry[]>> {
   const index: Record<string, ContentEntry[]> = {}
   for (const [name, collection] of Object.entries(config.collections))
-    index[name] = await collectionEntries(name, collection, ctx)
+    if (!rowsOnly(collection)) index[name] = await collectionEntries(name, collection, ctx)
   return index
 }
 
@@ -508,11 +509,20 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
         parseMarkdown: parse,
       }
     })())
+  const rowNames = runTimeRows(config, hamur)
   let index: Promise<Record<string, ContentEntry[]>> | undefined
-  const read = () =>
+  const readFiles = () =>
     (index ??= (async () => {
       const entries = await buildIndex(config, await contextOf())
       if (dev) for (const [name, list] of Object.entries(entries)) await writeDevChunk(buildDir, name, list)
+      return entries
+    })())
+  let withRows: Promise<Record<string, ContentEntry[]>> | undefined
+  const read = () =>
+    (withRows ??= (async () => {
+      const entries = { ...(await readFiles()) }
+      for (const [name, collection] of Object.entries(config.collections))
+        if (rowsOnly(collection) && !rowNames.has(name)) entries[name] = await rowsAtBuild(name, collection)
       return entries
     })())
   const rebuild = async (name: string): Promise<ContentEntry[]> => {
@@ -527,6 +537,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   })
   if (dev) read().catch(() => {})
   for (const name of Object.keys(config.collections)) {
+    if (rowNames.has(name)) continue
     addTemplate({
       filename: `content/chunks/${name}.json`,
       getContents: async () => JSON.stringify((await read())[name]),
@@ -535,7 +546,7 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   const ranges: Record<string, ChunkRange[]> = {}
   if (!dev) {
     hamur.hooks.hook("templates:extend", async () => {
-      for (const [name, entries] of Object.entries(await read())) {
+      for (const [name, entries] of Object.entries(await readFiles())) {
         const chunks = splitChunks(entries, chunkSize)
         ranges[name] = chunkRangesOf(chunks)
         chunks.forEach((chunk, at) =>
@@ -550,9 +561,9 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
   addTemplate({
     filename: "content/store",
     getContents: async (_hamur, module) => {
-      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges)
+      if (!dev) return storeModule(config, module.importPath(store), undefined, ranges, rowNames)
       await read()
-      return storeModule(config, store, { module: devStore, buildDir })
+      return storeModule(config, store, { module: devStore, buildDir }, undefined, rowNames)
     },
   })
   return {
@@ -560,18 +571,21 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
     rebuild,
     file: (collection, id) => files.get(fileKey(collection, id)),
     body: (collection, id) => bodies.get(fileKey(collection, id)),
-    reset: () => void (index = undefined),
+    reset: () => void (index = withRows = undefined),
   }
 }
 
-/** `#hamur/content/store`; in `hamur dev` each collection is read from its dev file on every query. */
+/** `#hamur/content/store`; in `hamur dev` each collection is read from its dev file on every query. A collection of `rows` has no chunk: its queries go to the db store. */
 export function storeModule(
   config: ContentConfig,
   store: string,
   dev?: { module: string; buildDir: string },
   chunks?: Record<string, ChunkRange[]>,
+  rows: ReadonlySet<string> = new Set(),
 ): string {
   const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
+    if (rows.has(name))
+      return `  ${JSON.stringify(name)}: ${JSON.stringify({ type, expose, ...(order ? { order } : {}), store: "db" })},`
     const meta = JSON.stringify({ type, expose, ...(order ? { order } : {}) }).slice(0, -1)
     const ranges = chunks?.[name]
     if (ranges) {

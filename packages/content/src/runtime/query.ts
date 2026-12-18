@@ -1,4 +1,6 @@
+import type { HamurEvent } from "hamur/server"
 import type { CollectionDefinition, ContentEntry } from "../types.ts"
+import { dbStore } from "./server-store.ts"
 import type { ContentStore } from "./store.ts"
 
 export type QueryOperator =
@@ -183,14 +185,18 @@ const nonNegative = (value: unknown, name: string): void => {
   if (!Number.isSafeInteger(value) || (value as number) < 0) fail(`${name} must be a non-negative integer`)
 }
 
-/** The strict check of a query object, so a client cannot make an engine do unbounded work. */
-export function checkQuery(value: unknown, fields: ReadonlySet<string>, collection: string): CollectionQuery {
+/** The strict check of a query object, so a client cannot make an engine do unbounded work; without `fields` any field name passes. */
+export function checkQuery(
+  value: unknown,
+  fields: ReadonlySet<string> | undefined,
+  collection: string,
+): CollectionQuery {
   if (!isRecord(value)) fail(`query must be an object (got ${shown(value)})`)
   const query = value as Record<string, unknown>
   for (const key of Object.keys(query)) if (!QUERY_KEYS.has(key)) fail(`unknown query key ${shown(key)}`)
   const field = (name: unknown): void => {
     checkFieldPath(name)
-    if (!fields.has((name as string).split(".")[0]!))
+    if (fields && !fields.has((name as string).split(".")[0]!))
       fail(`unknown field ${shown(name)} in collection ${shown(collection)}`)
   }
   let conditions = 0
@@ -425,6 +431,7 @@ function pick(entry: ContentEntry, select: readonly string[]): Record<string, un
 export interface QueriedCollection {
   type: CollectionDefinition["type"]
   order?: CollectionDefinition["order"]
+  store?: CollectionDefinition["store"]
 }
 
 /** What a request from outside may read of a page collection. */
@@ -433,6 +440,8 @@ export interface QueryAccess {
   enforce(path: string): Promise<void>
   /** The entries whose page the request may read; `undefined` for all. */
   visible(entries: readonly ContentEntry[]): Promise<((entry: ContentEntry) => boolean) | undefined>
+  /** Whether the app has an access rule, so `visible` may leave an entry out; without one a query keeps `skip`, `limit` and `count` in SQL. */
+  restricted(): boolean
 }
 
 /** The path a query asks one page by, as `.path(path)` writes it. */
@@ -464,16 +473,62 @@ export function runQuery(
   return query.select ? page.map((entry) => pick(entry, query.select!)) : page.map((entry) => structuredClone(entry))
 }
 
-/** The server's run of a query: any collection, exposed or not. */
-export async function queryStore(store: ContentStore, name: string, query: unknown): Promise<unknown> {
+/**
+ * A query of a collection with `store: "db"`, run by the store `setDbStore` set: the collection's `order` when the query
+ * has none, then `select` over the entries it found. A page query by path is refused as the page is; under an access rule the
+ * pages the request may not read are left out before `skip`, `limit` and `count`. A `QueryError` of the store names the
+ * collection.
+ */
+export async function queryRows(
+  name: string,
+  collection: QueriedCollection,
+  value: unknown,
+  event?: HamurEvent,
+  access?: QueryAccess,
+): Promise<ContentEntry[] | Record<string, unknown>[] | number> {
+  const rows =
+    dbStore() ?? fail(`collection ${shown(name)} has store: "db", which @hamur/cms provides; add cms() to use`)
+  const query = checkQuery(value, undefined, name)
+  const page = access !== undefined && collection.type === "page"
+  const path = page ? askedPath(query) : undefined
+  if (path !== undefined) await access!.enforce(path)
+  const ordered = query.order || query.count || !collection.order ? query : { ...query, order: [collection.order] }
+  const filtered = page && access!.restricted()
+  const { count, skip = 0, limit, select, ...all } = ordered
+  const found = await rows.query(name, filtered ? all : ordered, event).catch((error: unknown) => {
+    throw error instanceof QueryError && !error.message.startsWith("queryCollection(")
+      ? new QueryError(`queryCollection(${shown(name)}): ${error.message}`)
+      : error
+  })
+  if (typeof found === "number") return found
+  const visible = filtered ? await access!.visible(found) : undefined
+  const readable = visible ? found.filter(visible) : found
+  if (filtered && count) return readable.length
+  const window = filtered ? readable.slice(skip, limit === undefined ? undefined : skip + limit) : readable
+  return select ? window.map((entry) => pick(entry, select)) : window
+}
+
+/** The server's run of a query: any collection, exposed or not; `event` is the request a handler names. */
+export async function queryStore(
+  store: ContentStore,
+  name: string,
+  query: unknown,
+  event?: HamurEvent,
+): Promise<unknown> {
   const collection = Object.hasOwn(store.collections, name)
     ? store.collections[name]!
     : fail(`unknown collection ${shown(name)}`)
+  if (collection.store === "db") return queryRows(name, collection, query, event)
   return runQuery(name, collection, await store.entries(name), query)
 }
 
 /** What `POST /_hamur/content/query` answers for its body `{ collection, query }`; a query for one page by its path is refused as the page is. */
-export async function answerQuery(store: ContentStore, body: unknown, access?: QueryAccess): Promise<unknown> {
+export async function answerQuery(
+  store: ContentStore,
+  body: unknown,
+  access?: QueryAccess,
+  event?: HamurEvent,
+): Promise<unknown> {
   if (!isRecord(body)) fail("the body must be { collection, query }")
   const { collection, query, ...rest } = body as Record<string, unknown>
   for (const key of Object.keys(rest)) fail(`unknown key ${shown(key)}; the body is { collection, query }`)
@@ -483,6 +538,7 @@ export async function answerQuery(store: ContentStore, body: unknown, access?: Q
     ? store.collections[name]!
     : fail(`unknown collection ${shown(name)}`)
   if (!meta.expose) fail(`collection ${shown(name)} is not exposed`)
+  if (meta.store === "db") return queryRows(name, meta, query ?? {}, event, access)
   const entries = await store.entries(name)
   if (!access || meta.type !== "page") return runQuery(name, meta, entries, query ?? {})
   const path = askedPath(query)
@@ -537,7 +593,9 @@ export interface CollectionQueryBuilder<T = ContentEntry, S extends string = nev
 }
 
 const prefixed = (error: unknown): unknown =>
-  error instanceof QueryError ? new QueryError(`queryCollection: ${error.message}`) : error
+  error instanceof QueryError && !error.message.startsWith("queryCollection(")
+    ? new QueryError(`queryCollection: ${error.message}`)
+    : error
 
 function clauseAdder(clauses: QueryClause[], join: "AND" | "OR") {
   return (

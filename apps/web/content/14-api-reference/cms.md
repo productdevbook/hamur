@@ -83,7 +83,7 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 The tables of the CMS start with `cms_`, and the prefix is the module's. The build refuses a tagged template (`.sql`, `.first` or `.run`) of a server file outside `@hamur/cms` that names a table starting with `cms_`, one of the app's own too, since SQL written by hand has no tenant scope:
 
 ```
-server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection
+server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection, which scopes it to the request's tenant
 ```
 
 A template whose text the build cannot read, such as a table name given by `${value}`, is not checked. Scope an app's own tables with `useSiteConfig(event).tenant`.
@@ -132,6 +132,18 @@ Every table has `tenant_id`, first in its primary key and in each unique index, 
 Dates are ISO 8601 text on SQLite and `timestamptz` (postgres) or `datetime(3)` (mysql) elsewhere; JSON columns are text on SQLite and D1, `jsonb` on postgres and `json` on mysql; a flag is a whole number, `0` or `1`. A MySQL table is `utf8mb4_bin`, so a path is case-sensitive as on the other databases, and the one primary domain of a tenant is a unique index over an expression, which needs MySQL 8.0.13.
 
 An entry is one row: a save whose row would pass 1,900,000 bytes (the byte length of its text and JSON columns as written) is refused on every connector, whatever the database holds, with status 413 and `This entry is 2.1 MB; an entry holds at most 1.9 MB of text and blocks. Move images to the media library or split the page.`
+
+### Collections read from rows
+
+A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
+
+1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
+2. `status` published, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id })` allows it; an app whose `server/policies/` schema declares no action `"cms:readDrafts"` (principal the signed-in type, resource `Tenant`), or that has no policies, allows no one, and its draft requests read the published rows;
+3. not hidden and not in the trash.
+
+`status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
+
+In a cached answer the query first awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a lookup of one entry (`first()`, `path()`, a `where` on `id` or `path` with `=`) adds `cms:<tenant>:<collection>:<id>` for the entry it finds. A prerender that reads one fails, through a cached function or an in-process `$fetch` too: `/docs/a was prerendered and read collection "docs", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`. On the static preset the build reads the base site's published rows through the connection as the prerender opens it, at its first read and after the migrations the build applies before its prerender, and `@hamur/content` writes them as it writes files; `hamur dev` and `hamur db` open nothing for it, and under `hamur dev` the rows are read at run time.
 
 ## `@hamur/cms/server`
 

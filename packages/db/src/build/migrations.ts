@@ -145,6 +145,12 @@ async function applyDev(hamur: HamurContext, options: ResolvedDbOptions): Promis
   if (names.length) await applyAll(hamur, { ...options, connections: { ...options.connections, ...devs } }, names)
 }
 
+/** What the build applies before its prerender: every connection's migrations with `migrate: "build"`, then each `dev` connection's. */
+export async function applyBeforePrerender(hamur: HamurContext, options: ResolvedDbOptions): Promise<void> {
+  if (options.migrate === "build") await applyAll(hamur, options)
+  await applyDev(hamur, options)
+}
+
 /** The connections whose migrations Hamur applies; wrangler applies a d1 connection's. */
 export const notD1 = (options: ResolvedDbOptions): string[] =>
   Object.keys(options.connections).filter((name) => options.connections[name]!.connector !== "d1")
@@ -261,8 +267,7 @@ export const setupMigrations: DbSetup = (options, hamur) => {
     }
     await loadMigrations(hamur, options)
   })
-  if (!dev && options.migrate === "build") hamur.hooks.hook("prerender:routes", () => applyAll(hamur, options))
-  if (!dev) hamur.hooks.hook("prerender:routes", () => applyDev(hamur, options))
+  if (!dev) hamur.hooks.hook("prerender:routes", () => applyBeforePrerender(hamur, options))
   if (!dev && preset === "cloudflare") hamur.hooks.hook("build:done", () => writeD1Migrations(hamur, options))
   if (dev && options.migrate !== false)
     applyChanges(hamur, options, async () => {

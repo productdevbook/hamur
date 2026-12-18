@@ -1,0 +1,54 @@
+import { setDbStore, type DbStore } from "@hamur/content/db"
+import { runtimeName, type HamurContext } from "hamur/kit"
+import { createEntryStore } from "../server/entries.ts"
+import type { ResolvedCmsOptions } from "../types.ts"
+import { connectionOf, dbCli } from "./db.ts"
+import type { EntriesPlugin } from "./door.ts"
+
+type Databases = { use(name: string): import("@hamur/db").Database; close(): Promise<void> }
+
+const D1_MAX_VALUES = 100
+
+/**
+ * On a server preset and under `hamur dev` the rows are read at run time, through the door's plugin. A static build reads the
+ * base site's published rows through the connection as the prerender opens it, at the first query `@hamur/content` runs for its
+ * outputs, once the build's migrations ran; a context that only runs a command opens nothing. Returns what the door's plugin
+ * reads, set in `modules:done`, where the app's `@hamur/db` resolves; `undefined` for a static build.
+ */
+export function setupEntries(
+  { connection }: ResolvedCmsOptions,
+  hamur: HamurContext,
+): (() => EntriesPlugin | undefined) | undefined {
+  if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) {
+    let cli: string | undefined
+    hamur.hooks.hook("modules:done", () => void (cli = dbCli(hamur)))
+    let rows: Promise<DbStore> | undefined
+    let opened: { close(): Promise<void> } | undefined
+    const close = () => {
+      const databases = opened
+      opened = undefined
+      return databases?.close()
+    }
+    hamur.hooks.hook("build:done", close)
+    hamur.hooks.hook("close", close)
+    const open = () =>
+      (rows ??= (async () => {
+        const { prerenderDatabases } = (await import(cli ?? dbCli(hamur))) as {
+          prerenderDatabases(hamur: HamurContext): Promise<Databases | undefined>
+        }
+        const databases = (opened = (await prerenderDatabases(hamur))!)
+        return createEntryStore({
+          database: () => databases.use(connection),
+          request: async () => ({ tenant: "base", drafts: false, now: new Date() }),
+        })
+      })())
+    setDbStore({ query: async (name, query, event) => (await open()).query(name, query, event) })
+    return undefined
+  }
+  let plugin: EntriesPlugin | undefined
+  hamur.hooks.hook("modules:done", async () => {
+    const { connector } = await connectionOf(hamur, connection)
+    plugin = { connection, ...(connector === "d1" ? { maxValues: D1_MAX_VALUES } : {}) }
+  })
+  return () => plugin
+}

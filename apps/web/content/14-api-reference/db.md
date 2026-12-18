@@ -338,10 +338,22 @@ The view of the `database` tab of `@hamur/devtools`, which the module registers 
 ### `connectionsOf`
 
 ```ts
-function connectionsOf(hamur: HamurContext): Record<string, { dialect: "sqlite" | "postgres" | "mysql" }> | undefined
+function connectionsOf(
+  hamur: HamurContext,
+): Record<string, { connector: string; dialect: "sqlite" | "postgres" | "mysql" }> | undefined
 ```
 
-For a module that needs a connection's dialect in the build (`@hamur/cms` picks its migrations by it): the connections `db()` resolved, each with its `dialect`, or `undefined` when `db()` is not in use.
+For a module that needs a connection's dialect or connector in the build (`@hamur/cms` picks its migrations by the dialect, and its query limit by the connector): the connections `db()` resolved, each with its `connector` and `dialect`, or `undefined` when `db()` is not in use.
+
+### `prerenderDatabases`
+
+```ts
+function prerenderDatabases(
+  hamur: HamurContext,
+): Promise<{ use(name?: string): Database; close(): Promise<void> } | undefined>
+```
+
+For a module that reads a connection in the build as the prerender does (`@hamur/cms` reads the rows of its collections on the static preset): each connection's `dev` when it has one, else the connection, on Bun, opened at its first query. It resolves once the migrations the build applies before its prerender ran (every connection's with `migrate: "build"`, then each `dev` connection's), so a module reads them first; `undefined` when `db()` is not in use. Close it when the build is done.
 
 ### `readAppSqlTables`
 

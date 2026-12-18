@@ -1,0 +1,12 @@
+import { setDbStore } from "@hamur/content/db"
+import { useDatabase } from "@hamur/db/server"
+import { definePlugin } from "hamur/server"
+import { createEntryStore } from "./entries.ts"
+
+/** The server plugin that answers the collections with `store: "db"` from `cms_entries` on `connection`; `maxValues` is set for D1. */
+export const installEntries = (connection: string, maxValues?: number) =>
+  definePlugin(() =>
+    setDbStore(
+      createEntryStore({ database: () => useDatabase(connection), ...(maxValues === undefined ? {} : { maxValues }) }),
+    ),
+  )

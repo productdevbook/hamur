@@ -209,6 +209,9 @@ A `Hero.ts`, `Hero.tsx`, `Hero.js`, `Hero.jsx` or `Hero.mjs` exports `propsSchem
 | `schema` | `StandardSchemaV1`         | none: every field is kept as written | validates each entry's frontmatter or data at build; its output replaces it                                                                                     |
 | `expose` | `boolean`                  | `true`                               | `false` keeps the collection server-only: no client chunk, refused by `/_hamur/content/query`, and `queryCollection` in the browser throws; the server reads it |
 | `order`  | `[field, "ASC" \| "DESC"]` | the source order                     | the collection's default order; stored with the collection, the entries stay in source order                                                                    |
+| `store`  | `"db"`                     | —                                    | the entries are rows that `@hamur/cms` keeps, read at run time; without `source` it needs neither `source` nor `loader`, and it never takes `loader`            |
+
+A `store` other than `"db"` fails with `collection "posts": store must be "db" (got "sql")`, `store: "db"` with a `loader` with `content.config.ts: collection "posts" sets store: "db" and loader; set one`, and `store: "db"` without `cms()` in `use` with `collection "posts" has store: "db", which @hamur/cms provides; add cms() to use`. On a server preset the build writes nothing of such a collection, so it refuses what would: `content.clientQuery: "local"` with it exposed, `content.search.collections` naming it, `content.raw` or `content.prerender` with it a page collection, and a `content.llms` section reading it (`content.raw cannot write the Markdown of collection "docs", which has store: "db"; its rows are not in the build output`). A route prerendered through `routeRules` that reads it fails the prerender. On the static preset none of these is refused: the build reads the base site's published rows, after the migrations it applies before its prerender, and writes them as it writes files. Neither `hamur dev` nor `hamur db` reads a row while it starts: under `hamur dev` the rows are read at run time on every preset, and the browser asks `POST /_hamur/content/query` for them.
 
 A schema failure fails the build with the file below the root, the issue's path joined by `.` and its message: `content/blog/a.md: date: Expected string`. The output must be JSON: a `Date` is stored as its ISO string, and a function, a `Map` or another class instance fails (`content/blog/a.md: date: a schema output must be JSON (got function)`).
 
@@ -662,6 +665,30 @@ The cache is the `cache` mount, so with a shared driver (Redis, a KV) one instan
 ### `POST /_hamur/content/refresh`
 
 In `hamur dev` only, never in a build: a CMS webhook target. The body is empty or `{ "collections": ["posts"] }`. It runs the loaders of the build-time collections named (default all) again, as a saved file does, so their pages update, then drops the live results like `refreshContent`, and answers `204`. An unknown name or another body answers `400`.
+
+## `@hamur/content/db`
+
+What a module that keeps the rows of the collections with `store: "db"` builds on; `@hamur/cms` is that module.
+
+### `setDbStore`
+
+`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns. When the app has an access rule, a query of a page collection reaches the store without `skip`, `limit`, `count` and `select`, and `@hamur/content` applies them to the pages the request may read.
+
+### `DbStore`
+
+`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number> }`: the entries in the query's order, or their number with `count`. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+
+### `toSql`
+
+`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once. With `table.maxValues` a query that would bind more values throws a `QueryError`, `this query is too large for D1 (140 bound values, at most 100); use fewer conditions`, which `@hamur/content` prefixes with `queryCollection("posts"): `.
+
+### `SqlTable`
+
+`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, and the most values one statement may bind (`@hamur/cms` sets `100` on a `d1` connection).
+
+### `QueryError`
+
+A query the engine refuses: the message is the 400 of `POST /_hamur/content/query` and REST, and `queryCollection` throws it.
 
 ## `@hamur/content/render`
 

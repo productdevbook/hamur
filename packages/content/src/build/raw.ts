@@ -1,4 +1,5 @@
 import { DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
+import { stringifyMarkdown } from "hamur/markdown"
 import { rawPath } from "../runtime/raw-path.ts"
 import { runQuery, type QueryClause, type QueryCondition } from "../runtime/query.ts"
 import type { ContentConfig, ContentEntry, ContentOptions, LlmsOptions, PageEntry } from "../types.ts"
@@ -9,6 +10,9 @@ import { HAMUR_E5328 } from "../diagnostics/HAMUR_E5328.ts"
 import { HAMUR_E5329 } from "../diagnostics/HAMUR_E5329.ts"
 import { HAMUR_E5330 } from "../diagnostics/HAMUR_E5330.ts"
 import { HAMUR_E5331 } from "../diagnostics/HAMUR_E5331.ts"
+import { HAMUR_E5395 } from "../diagnostics/HAMUR_E5395.ts"
+import { HAMUR_E5396 } from "../diagnostics/HAMUR_E5396.ts"
+import { buildsRows, dbCollections, rowsOnly } from "./db.ts"
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
@@ -118,9 +122,16 @@ export function setupRaw(
   const raw = resolveRaw(options.raw)
   const llms = resolveLlms(options.llms, config, hamur.options.site.url)
   if (!raw && !llms) return
+  if (!buildsRows(hamur)) {
+    const page = raw ? dbCollections(config).find(([, { type }]) => type === "page") : undefined
+    if (page) throw new DiagnosticError(HAMUR_E5395, { name: page[0] })
+    const section = llms?.sections.find(({ collection }) => config.collections[collection]!.store === "db")
+    if (section) throw new DiagnosticError(HAMUR_E5396, { title: section.title, name: section.collection })
+  }
   hamur.hooks.hook("build:before", async () => {
     const entries = await index.read()
     const text = async (entry: PageEntry): Promise<string | undefined> => {
+      if (rowsOnly(config.collections[entry.collection]!)) return stringifyMarkdown(entry.body)
       if (raw === "body") return index.body(entry.collection, entry.id)
       const file = index.file(entry.collection, entry.id)
       return file === undefined ? undefined : Bun.file(file).text()

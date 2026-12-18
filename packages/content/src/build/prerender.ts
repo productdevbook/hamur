@@ -2,6 +2,8 @@ import type { HamurContext } from "hamur/kit"
 import type { ContentConfig, ContentEntry, ContentOptions, PageEntry } from "../types.ts"
 import { DiagnosticError, runtimeName } from "hamur/kit"
 import { HAMUR_E5334 } from "../diagnostics/HAMUR_E5334.ts"
+import { HAMUR_E5397 } from "../diagnostics/HAMUR_E5397.ts"
+import { buildsRows, dbCollections } from "./db.ts"
 
 /** `content.prerender`, `true` by default on a static preset. */
 export function resolvePrerender(value: unknown, preset: string): boolean {
@@ -28,6 +30,8 @@ export function setupPrerender(
   hamur: HamurContext,
 ): void {
   if (!resolvePrerender(options.prerender, hamur.options.preset)) return
+  const [rows] = buildsRows(hamur) ? [] : dbCollections(config).filter(([, { type }]) => type === "page")
+  if (rows) throw new DiagnosticError(HAMUR_E5397, { name: rows[0] })
   hamur.hooks.hook("prerender:routes", async (routes) => {
     for (const path of pagePaths(config, await entries())) routes.add(path)
   })

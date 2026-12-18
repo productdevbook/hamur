@@ -8,6 +8,7 @@ import { setupRaw } from "./build/raw.ts"
 import { setupSearch } from "./build/search.ts"
 import { setupTypes } from "./build/types.ts"
 import { setupConfig } from "./config.ts"
+import { setupDb } from "./build/db.ts"
 import type { ContentOptions } from "./types.ts"
 
 export default defineModule<ContentOptions>({
@@ -18,6 +19,7 @@ export default defineModule<ContentOptions>({
   },
   async setup(options, hamur) {
     const config = await setupConfig(hamur.options.rootDir)
+    setupDb(config, hamur)
     const index = setupIndex(hamur, config, options)
     setupQuery(options, config, index.read, hamur)
     setupPrerender(options, config, index.read, hamur)

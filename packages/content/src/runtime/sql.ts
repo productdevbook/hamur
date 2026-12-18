@@ -1,6 +1,12 @@
 import type { SqlFragment } from "hamur/server"
 import { createSqlFragment, sqlFragment } from "hamur/server/internal"
-import type { CollectionQuery, QueryClause, QueryCondition, QueryDirection } from "./query.ts"
+import {
+  QueryError,
+  type CollectionQuery,
+  type QueryClause,
+  type QueryCondition,
+  type QueryDirection,
+} from "./query.ts"
 
 type Dialect = "sqlite" | "postgres" | "mysql"
 type Values = ReturnType<SqlFragment[typeof sqlFragment]>["values"]
@@ -15,6 +21,8 @@ export interface SqlTable {
   data: string
   /** Added with AND to every query. */
   conditions: readonly SqlFragment[]
+  /** The most values one statement may bind; a query over it is refused before it runs. Set for D1, which binds at most 100. */
+  maxValues?: number
 }
 
 /**
@@ -68,9 +76,12 @@ class Writer {
     return this.table.dialect
   }
 
-  /** A bound value; postgres gets the type the expression needs, since a placeholder alone has none, and reuses its number. */
+  /**
+   * A bound value; postgres gets the type the expression needs, since a placeholder alone has none. On postgres and sqlite a
+   * value written again reuses its number (`?NNN` on sqlite), since D1 binds at most 100 values in one statement.
+   */
   param(value: string | number, type: "text" | "double precision" | "bigint"): string {
-    if (this.dialect !== "postgres") {
+    if (this.dialect === "mysql") {
       this.values.push(value)
       return "?"
     }
@@ -78,7 +89,8 @@ class Writer {
     let placeholder = this.#bound.get(key)
     if (placeholder === undefined) {
       this.values.push(value)
-      placeholder = `CAST($${this.firstIndex + this.values.length - 1} AS ${type})`
+      const index = this.firstIndex + this.values.length - 1
+      placeholder = this.dialect === "postgres" ? `CAST($${index} AS ${type})` : `?${index}`
       this.#bound.set(key, placeholder)
     }
     return placeholder
@@ -419,12 +431,21 @@ class Writer {
 /**
  * The query as one SQL statement over `table`, every value bound: the rows of its columns (named by their fields) and the
  * JSON column, or `count` with `query.count`. It answers what the in-memory engine answers; ties, and a query without
- * `order`, keep `id` order. `query` is one `checkQuery` accepted.
+ * `order`, keep `id` order. `query` is one `checkQuery` accepted; over `table.maxValues` bound values it throws a `QueryError`.
  */
 export function toSql(query: CollectionQuery, table: SqlTable): SqlFragment {
-  return createSqlFragment((_dialect, firstIndex) => {
+  const write = (firstIndex: number) => {
     const writer = new Writer(table, firstIndex)
     const text = writer.statement(query)
     return { text, values: writer.values }
-  }, table.dialect)
+  }
+  const { maxValues } = table
+  if (maxValues !== undefined) {
+    const bound = write(1).values.length
+    if (bound > maxValues)
+      throw new QueryError(
+        `this query is too large for D1 (${bound} bound values, at most ${maxValues}); use fewer conditions`,
+      )
+  }
+  return createSqlFragment((_dialect, firstIndex) => write(firstIndex), table.dialect)
 }

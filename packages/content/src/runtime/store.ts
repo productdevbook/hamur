@@ -11,6 +11,8 @@ export interface StoredCollection {
   type: CollectionDefinition["type"]
   expose: boolean
   order?: CollectionDefinition["order"]
+  /** `"db"`: the entries are rows, read through the store `setDbStore` sets. */
+  store?: "db"
   /** Imports the whole collection as one JSON chunk (`hamur dev`). */
   load?(): Promise<{ default: ContentEntry[] }>
   /** The collection's chunks in source order, each imported on the collection's first read. */

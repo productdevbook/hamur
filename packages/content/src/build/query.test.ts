@@ -10,6 +10,11 @@ test("the dev door adds the refresh route; no production door has it", () => {
   expect(doorOf("static", true)).toBe("../server/door-dev-static.ts")
 })
 
+test("under hamur dev a static preset whose rows are read at run time keeps the query endpoint; its build does not", () => {
+  expect(doorOf("static", true, true)).toBe("../server/door-dev.ts")
+  expect(doorOf("static", false, true)).toBe("../server/door-static.ts")
+})
+
 test('content.clientQuery is "api" by default and "local" on the static preset', () => {
   expect(resolveClientQuery(undefined, "bun")).toBe("api")
   expect(resolveClientQuery(undefined, "static")).toBe("local")

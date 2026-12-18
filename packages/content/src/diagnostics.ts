@@ -561,4 +561,62 @@ export const DIAGNOSTICS = {
       "`search()` or `init()` of `useSearchCollection` is called while the server renders. The server bundle of a page holds no search index.",
     fix: "Call them in the browser, from an event or after mount, or search in a handler with `searchCollection` from `@hamur/content/server`.",
   },
+  HAMUR_E5391: {
+    title: "A collection's store is not db",
+    message: 'collection "{name}": store must be "db" (got {shown})',
+    cause: '`store` of a collection in `content.config.ts` is set to a value other than `"db"`.',
+    fix: 'Set `store: "db"` for a collection whose entries `@hamur/cms` keeps, or remove `store`.',
+  },
+  HAMUR_E5392: {
+    title: "A collection with store db without @hamur/cms",
+    message: 'collection "{name}" has store: "db", which @hamur/cms provides; add cms() to use',
+    cause:
+      'A collection sets `store: "db"`, and `cms()` is not in `use`: its rows are read through the store `@hamur/cms` adds.',
+    fix: "Add `cms()` to `use`, or read the collection from files with `source`.",
+  },
+  HAMUR_E5393: {
+    title: "content.clientQuery local with a collection of store db",
+    message:
+      'content.clientQuery "local" cannot serve collection "{name}", which has store: "db"; its rows are read at run time',
+    cause:
+      '`content.clientQuery` is `"local"` on a server preset, and an exposed collection sets `store: "db"`. A chunk written at build would never show a publish.',
+    fix: 'Use `clientQuery: "api"`, or set `expose: false` on the collection.',
+  },
+  HAMUR_E5394: {
+    title: "content.search lists a collection of store db",
+    message: 'content.search.collections[{index}] "{name}" has store: "db"; its rows are not in the build output',
+    cause:
+      '`content.search.collections` names a collection with `store: "db"` on a server preset. An index built at build would never show a publish.',
+    fix: 'Remove it from `content.search.collections`; on a server preset the search index has no collection with `store: "db"`.',
+  },
+  HAMUR_E5395: {
+    title: "content.raw with a page collection of store db",
+    message:
+      'content.raw cannot write the Markdown of collection "{name}", which has store: "db"; its rows are not in the build output',
+    cause:
+      '`content.raw` is on, on a server preset, and a page collection sets `store: "db"`. A file written at build would never show a publish.',
+    fix: 'Turn `content.raw` off; on a server preset the entries of a collection with `store: "db"` have no `<path>.md`.',
+  },
+  HAMUR_E5396: {
+    title: "content.llms reads a collection of store db",
+    message:
+      'content.llms section "{title}" reads collection "{name}", which has store: "db"; its rows are not in the build output',
+    cause:
+      'A section of `content.llms` reads a collection with `store: "db"` on a server preset. A file written at build would never show a publish.',
+    fix: 'Remove the section from `content.llms`; on a server preset `/llms.txt` lists no collection with `store: "db"`.',
+  },
+  HAMUR_E5397: {
+    title: "content.prerender with a page collection of store db",
+    message:
+      'content.prerender cannot prerender collection "{name}", which has store: "db"; a prerendered file never shows a publish',
+    cause: '`content.prerender` is on, on a server preset, and a page collection sets `store: "db"`.',
+    fix: "Turn `content.prerender` off, or cache the pages with `swr` or `cache` route rules.",
+  },
+  HAMUR_E5398: {
+    title: "A collection sets both store db and loader",
+    message: 'content.config.ts: collection "{name}" sets store: "db" and loader; set one',
+    cause:
+      'A collection sets `store: "db"` and `loader`. A loader reads the entries at build; the rows of `store: "db"` are read at run time, so one collection cannot take both.',
+    fix: 'Keep `store: "db"` for entries kept in `@hamur/cms`, or `loader` for entries read at build; only `source` joins `store`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>
