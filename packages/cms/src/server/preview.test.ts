@@ -72,7 +72,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
 
     /** An app without tenants below `/site/`, whose every page lists the titles of posts and of the mixed docs it reads. */
-    function serve() {
+    function serve(trailingSlash?: "always" | "redirect") {
       const entries = createEntryStore({ database: () => db })
       const titles = (found: unknown) => (found as Array<{ title: string }>).map(({ title }) => title).join(",")
       const handler = createAppHandler({
@@ -86,6 +86,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         },
         rootId: "r",
         baseURL: "/site/",
+        ...(trailingSlash ? { trailingSlash } : {}),
         runtime: { name: "bun" },
         asyncContext: () => new AsyncLocalStorage<RequestStore>(),
         server: { logLevel: "silent" },
@@ -153,6 +154,22 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect([query.get("page"), query.get("q"), query.get("cms-preview")]).toEqual(["2", "a b", "posts/2026/hello"])
       expect(await (await get(link)).text()).toContain("<p>Pathless draft</p>")
       expect(await (await get("/site/team?page=2&q=a%20b")).text()).toContain("<p></p>")
+    })
+
+    test("a link in the form of app.trailingSlash opens its entry with no redirect", async () => {
+      await draft("posts", "hello", "/hello", "Draft")
+      for (const [trailingSlash, path] of [
+        ["always", "/site/hello/"],
+        ["redirect", "/site/hello"],
+      ] as const) {
+        const link = await previewLink(path, { tenant: "base", collection: "posts", id: "hello" })
+        const response = await serve(trailingSlash)(link)
+        expect([path, response.status, await response.text()]).toEqual([
+          path,
+          200,
+          expect.stringContaining("<p>Draft</p>"),
+        ])
+      }
     })
 
     test("a trashed or hidden entry stays out with its own link", async () => {

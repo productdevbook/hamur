@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
+import { slashForm } from "hamur/server/internal"
 import {
   createEntry,
   publishEntry,
@@ -142,21 +143,30 @@ const originOf = ({ origin }: URL) => (origin === HERE ? "" : origin)
 
 const ON_SITE = /^\/(?![/\\])[^\x00-\x1f\x7f]*$/
 
+/** `url` in the form of `app.trailingSlash`: the redirect to it would leave a signature behind that covers the other path. */
+function answeredAt({ baseURL, trailingSlash }: AdminDeps["admin"], url: URL): URL {
+  const { pathname } = url
+  if (trailingSlash === "always") url.pathname = slashForm(pathname, baseURL) ?? pathname
+  else if (trailingSlash === "redirect" && (below(pathname, baseURL)?.length ?? 0) > 1)
+    url.pathname = pathname.replace(/\/$/, "")
+  return url
+}
+
 /** The URL of the page of an entry with a `path`, `app.baseURL` included: in the entry's locale when `@hamur/i18n` has it, whose domain it then may be on. */
 async function pageOf(event: HamurEvent, deps: AdminDeps, entry: AdminEntry["entry"]): Promise<URL | undefined> {
   if (entry.path === null) return undefined
   const path = entry.path.split("/").map(encodeURIComponent).join("/")
   const located = (await deps.localePath?.(event, path, entry.locale)) ?? path
   const url = new URL(located.startsWith("/") ? urlOf(deps.admin.baseURL, located) : located, HERE)
-  return ON_SITE.test(url.pathname) ? url : undefined
+  return ON_SITE.test(url.pathname) ? answeredAt(deps.admin, url) : undefined
 }
 
 /** The page a `path` sent names: a path and query as the address bar shows it. */
-function sentPage(path: unknown): URL {
+function sentPage({ admin }: AdminDeps, path: unknown): URL {
   const url = typeof path === "string" && ON_SITE.test(path) ? new URL(path, HERE) : undefined
   if (!url || !ON_SITE.test(url.pathname))
     throw bad(`path must be a path on this site, one "/" first and never "//" or a scheme (got ${shown(path)})`)
-  return url
+  return answeredAt(admin, url)
 }
 
 /** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
@@ -172,7 +182,7 @@ async function sharePreview(
   const found = await readEntry(db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
-  const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(path)
+  const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(deps, path)
   if (!page) throw bad(`${collection}/${id} has no page of its own; send the path of a page that shows it`)
   const { baseURL, path: adminPath } = deps.admin
   const appPath = below(page.pathname, baseURL)

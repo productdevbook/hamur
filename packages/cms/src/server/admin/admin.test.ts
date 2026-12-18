@@ -30,6 +30,7 @@ const CHANGED = (from: number, now: number) =>
 const admin: AdminConfig = {
   path: "/admin",
   baseURL: "/",
+  trailingSlash: "ignore",
   assets: { script: "/_hamur/cms/admin/main.abc123.js", styles: ["/_hamur/cms/admin/main.def456.css"] },
   collections: [
     { name: "posts", type: "page", schema: { type: "object", properties: { title: { type: "string" } } } },
@@ -553,6 +554,33 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         eventInternals(visit).tenant = { tenant: "a" } as SiteConfig
         await readPreviewLink(visit)
         expect(previewOf(visit)?.id).toBe("a b")
+      })
+
+      test("a link, its own page or a path sent, has the slash app.trailingSlash asks for, so no redirect loses its signature", async () => {
+        await insert("hello")
+        await db.exec("update cms_entries set path = '/blog/hello'")
+        const forms = async (trailingSlash: AdminConfig["trailingSlash"], baseURL: string) => {
+          const as = { ...deps, admin: { ...admin, baseURL, trailingSlash } }
+          const base = baseURL.slice(0, -1)
+          const url = `${base}/admin/api/c/posts/hello`
+          const linkOf = async (json: unknown) => {
+            const response = await answerAdminApi(request(`${url}/preview`, { method: "POST", user: "ada", json }), as)
+            return ((await response.json()) as { url: string }).url.split("?")[0]
+          }
+          const { page } = (await (await answerAdminApi(request(url, { user: "ada" }), as)).json()) as { page: string }
+          const sent = ["/list?page=2", "/list/", "/", "/feed.xml"].map((path) => linkOf({ path: `${base}${path}` }))
+          return [page, await linkOf({}), ...(await Promise.all(sent))]
+        }
+        for (const base of ["", "/site"]) {
+          const at = (...paths: string[]) => paths.map((path) => `${base}${path}`)
+          const slashed = at("/blog/hello/", "/blog/hello/", "/list/", "/list/", "/", "/feed.xml")
+          expect(await forms("always", `${base}/`)).toEqual(slashed)
+          const bare = at("/blog/hello", "/blog/hello", "/list", "/list", "/", "/feed.xml")
+          expect(await forms("redirect", `${base}/`)).toEqual(bare)
+          const kept = at("/blog/hello", "/blog/hello", "/list", "/list/", "/", "/feed.xml")
+          expect(await forms("ignore", `${base}/`)).toEqual(kept)
+          expect(await forms("strict", `${base}/`)).toEqual(kept)
+        }
       })
 
       test("a path that is no page of this site is 400, word for word", async () => {

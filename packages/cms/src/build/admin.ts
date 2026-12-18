@@ -5,6 +5,7 @@ import {
   addPublicAssets,
   addTemplate,
   diagnostic,
+  hasModule,
   runtimeName,
   useInstalledModules,
   useLogger,
@@ -107,7 +108,7 @@ export function setupAdmin(
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
   if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
-  const { baseURL } = hamur.options.app
+  const { baseURL, trailingSlash } = hamur.options.app
   if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
   else {
     const warn = () => useLogger("cms").warn(diagnostic(HAMUR_W7120, {}))
@@ -117,8 +118,9 @@ export function setupAdmin(
   const { rootDir } = hamur.options
   let i18n: string | undefined
   hamur.hooks.hook("modules:done", () => {
-    const installed = useInstalledModules().find(({ name }) => name === "i18n")
-    if (installed) i18n = Bun.resolveSync("@hamur/i18n/server", installed.file ? dirname(installed.file) : rootDir)
+    if (!hasModule("@hamur/i18n")) return
+    const file = useInstalledModules().find(({ name }) => name === "i18n")?.file
+    i18n = Bun.resolveSync("@hamur/i18n/server", file ? dirname(file) : rootDir)
   })
   addTemplate({
     filename: "cms/admin",
@@ -127,6 +129,7 @@ export function setupAdmin(
       const config: AdminConfig = {
         path: admin.path,
         baseURL,
+        trailingSlash,
         assets: adminAssets(baseURL, manifest),
         collections: await adminCollections(rootDir),
       }

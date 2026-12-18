@@ -15,6 +15,8 @@ export interface AdminConfig {
   path: string
   /** `app.baseURL`, which every URL the admin writes starts with. */
   baseURL: string
+  /** `app.trailingSlash`, the form of a page's address the app answers without a redirect. */
+  trailingSlash: "ignore" | "redirect" | "always" | "strict"
   /** The URLs of the prebuilt entry and its styles; no `script` when `admin-dist/` was not built. */
   assets: { script?: string; styles: string[] }
   collections: AdminCollection[]

@@ -404,7 +404,10 @@ test(
       const app = await appOf(calls, cms, { "content.config.ts": ADMIN_CONFIG })
       const config = join(app.root, "hamur.config.ts")
       const text = await Bun.file(config).text()
-      await Bun.write(config, `import i18n from ${JSON.stringify(join(PACKAGES, "i18n/src/index.ts"))}\n${text}`)
+      const imports = `import i18n from ${JSON.stringify(join(PACKAGES, "i18n/src/index.ts"))}
+import { defineModule } from ${JSON.stringify(join(PACKAGES, "hamur/src/kit/index.ts"))}
+`
+      await Bun.write(config, `${imports}${text}`)
       return (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
     }
     const calls = Object.values(CALLS)
@@ -413,6 +416,8 @@ test(
       expect(source).toMatch(/^import \{ localePath as pathIn \} from ".*i18n\/src\/server\/index\.ts";$/m)
     }
     expect(await sourceOf(calls, "cms()")).toContain("export const localePath = undefined;")
+    const own = `defineModule({ meta: { name: "i18n" }, setup() {} })()`
+    expect(await sourceOf([...calls, own], "cms()")).toContain("export const localePath = undefined;")
   },
   TIMEOUT,
 )
