@@ -4,7 +4,7 @@ import { tenantEntryProblems } from "../shared/tenant-check.ts"
 import { tenantRequestHost } from "./config.ts"
 import { requestStore } from "./context.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
-import { unlistedForwardedHost } from "./utils.ts"
+import { ownRequestURL, unlistedForwardedHost } from "./utils.ts"
 
 /** The default export of the server file `addTenantSource` names: it answers a host that `site.tenants` does not list. */
 export interface TenantSource {
@@ -363,10 +363,19 @@ async function findTenant(resolver: TenantResolver, event: HamurEvent, host: str
   state.tenant = (await resolver.resolve(host)) ?? null
 }
 
+const callers = new WeakMap<Request, HamurEvent | null>()
+
+/** An in-process `$fetch`: the request is served as the tenant `caller` was resolved to, or as the base site when no request made it. */
+export function linkTenant(request: Request, caller: HamurEvent | undefined): void {
+  callers.set(request, caller ?? null)
+}
+
 /** Whether the app handler matched the request to no tenant while its own host is not the base site's: a host nobody owns. False for an app without tenants, a prerender request and a request no app handler resolved. */
 export function unownedRequestHost(event: HamurEvent): boolean {
   const { tenantResolver, tenant } = eventInternals(event)
   if (!tenantResolver?.active || tenant !== null) return false
+  const caller = callers.get(event.request)
+  if (caller !== undefined) return caller !== null && unownedRequestHost(caller)
   const host = tenantRequestHost(event)
   return host !== undefined && !tenantResolver.baseHost(host)
 }
@@ -374,13 +383,22 @@ export function unownedRequestHost(event: HamurEvent): boolean {
 /**
  * Resolves the request's tenant once, before the middleware and the route rules. Under `server.trustProxy` an `X-Forwarded-Host`
  * that a `server.allowedHosts` list does not name is taken only when the source answers it with a tenant; else the request's own
- * host is matched. A failing source answers 503, with the request's site `failed`, never the base site.
+ * host is matched. A failing source answers 503, with the request's site `failed`, never the base site. An in-process request takes
+ * the tenant and the origin of the request it was made in, never those of its own host and headers.
  */
 export async function resolveRequestTenant(resolver: TenantResolver | undefined, event: HamurEvent): Promise<void> {
   if (!resolver) return
   const state = eventInternals(event)
   state.tenantResolver = resolver
   if (!resolver.active) return
+  const caller = callers.get(event.request)
+  if (caller !== undefined) {
+    const from = caller && eventInternals(caller)
+    state.tenant = (from?.tenantResolver === resolver && from.tenant) || null
+    state.ownOrigin = caller ? ownRequestURL(caller).origin : event.url.origin
+    if (state.tenant === resolver.failed) throw createError({ status: 503 })
+    return
+  }
   const host = tenantRequestHost(event)
   if (host === undefined) {
     state.tenant = null

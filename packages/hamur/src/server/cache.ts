@@ -1878,6 +1878,7 @@ export function cacheFork(
     baseURL: state.baseURL,
     tenant: state.tenant,
     admittedHost: state.admittedHost,
+    ownOrigin: state.ownOrigin,
     tenantResolver: state.tenantResolver,
     cacheFork: true,
     cacheFill: fill,

@@ -173,6 +173,8 @@ export interface EventInternals {
   tenant?: SiteConfig | null
   /** An `x-forwarded-host` `server.allowedHosts` does not list, which the tenant source answered with a tenant. */
   admittedHost?: string
+  /** The origin `ownRequestURL` gives an in-process request of an app with tenants: that of the request it was made in. */
+  ownOrigin?: string
   /** The tenants of the app whose handler serves the request, shared with its cache forks. */
   tenantResolver?: TenantResolver
 }

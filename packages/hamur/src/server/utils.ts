@@ -147,10 +147,11 @@ export function unlistedForwardedHost(event: HamurEvent): { host: string; name: 
   return { host, name: new URL(`http://${host}`).hostname.replace(/\.$/, "") }
 }
 
-/** The URL as the request sent it, whatever the public origin: `x-forwarded-proto`, and an `x-forwarded-host` that `server.allowedHosts` admits or the tenant source answered, apply only when `server.trustProxy` is set. */
+/** The URL as the request sent it, whatever the public origin: `x-forwarded-proto`, and an `x-forwarded-host` that `server.allowedHosts` admits or the tenant source answered, apply only when `server.trustProxy` is set. An in-process request of an app with tenants has the origin of the request it was made in, whatever its headers. */
 export function ownRequestURL(event: HamurEvent): URL {
   const url = new URL(event.url)
   const state = eventInternals(event)
+  if (state.ownOrigin !== undefined) return withOrigin(url, state.ownOrigin)
   if (!state.trustProxy) return url
   const proto = firstEntry(requestHeaders(event.request).get("x-forwarded-proto"))?.toLowerCase()
   if (proto === "http" || proto === "https") url.protocol = `${proto}:`

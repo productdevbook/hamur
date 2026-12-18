@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, jest, setSystemTime, test } from "bun:test"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import type { RenderContext } from "../adapter/types.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import type { LogRecord } from "../log/index.ts"
+import type { RequestStore } from "./context.ts"
+import type { HamurEvent } from "./event.ts"
 import { createContext } from "../build/context.ts"
 import * as kit from "../kit/index.ts"
 import { checkPreset } from "../presets/check.ts"
@@ -12,14 +15,20 @@ import { createAppHandler } from "../runtime/handler.ts"
 import { defineHandler } from "../runtime/function.ts"
 import { resolveSite, siteBase, type SiteTenant } from "../shared/site.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
+import { createHooks } from "../hooks/index.ts"
+import { defineCachedFunction } from "./cache.ts"
 import { useSiteConfig } from "./config.ts"
+import { $fetch, createFetch } from "./fetch.ts"
+import type { ServerHooks } from "./plugin.ts"
 import {
   createTenantResolver,
   defineTenantSource,
   setTenantResolver,
   siteOfTenant,
   type TenantSource,
+  unownedRequestHost,
 } from "./tenant-source.ts"
+import { getRequestURL } from "./utils.ts"
 
 const apps: FakeApp[] = []
 afterEach(async () => {
@@ -261,6 +270,173 @@ describe("a tenant source", () => {
     const other = await get("http://internal/", { "x-forwarded-host": "evil.test" })
     expect(other.html).toContain('<link rel="canonical" href="https://example.com/" data-hamur-head>')
     expect(asked).toEqual(["d.com", "evil.test", "internal"])
+  })
+
+  describe("an in-process $fetch", () => {
+    type Call = (fetch: typeof $fetch) => Promise<unknown>
+    const D: Answer = { id: "d", hosts: ["d.com"], url: "https://d.com", name: "D" }
+    const read = (tenant: string, origin: string, unowned = false) => ({ tenant, origin, unowned })
+
+    /** An app behind a proxy that sends every host to `http://internal`; `a.com` is in `site.tenants`. */
+    function behindProxy(table: Record<string, Answer | Error>, call: Call = (fetch) => fetch("/api/site")) {
+      const { source, asked } = sourceOf(table)
+      const hooks = createHooks<ServerHooks>()
+      const asks = (path: string, run: (event: HamurEvent) => unknown) => ({
+        name: path,
+        path,
+        handler: async () => ({ default: run }),
+      })
+      const cachedRead = defineCachedFunction((_origin: string) => $fetch("/api/site"), {
+        name: `read-${crypto.randomUUID()}`,
+        maxAge: 60,
+      })
+      const handler = createAppHandler({
+        routes: [route("index", "/")],
+        adapter: { render: async (ctx: RenderContext) => ({ body: JSON.stringify(await call(ctx.app.fetch)) }) },
+        rootId: "r",
+        runtime: { name: "bun" },
+        asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+        site: siteBase(
+          {
+            url: "https://example.com",
+            name: "Example",
+            tenants: [{ id: "a", hosts: ["a.com"], url: "https://a.com", name: "A" }],
+          },
+          "production",
+        ),
+        siteEnv: {},
+        tenantSource: source,
+        server: { trustProxy: true, allowedHosts: ["example.com", "a.com"], logLevel: "silent" },
+        hooks,
+        serverRoutes: rawRoutes([
+          asks("/api/site", (event) => ({
+            tenant: useSiteConfig(event).tenant ?? "base",
+            origin: getRequestURL(event).origin,
+            unowned: unownedRequestHost(event),
+          })),
+          asks("/api/bound", (event) => call(createFetch({ local: () => handler.fetch, event }))),
+          asks("/api/bare", () => call($fetch)),
+          asks("/api/deep", () => $fetch("/api/bare")),
+          asks("/api/cached", (event) => cachedRead(getRequestURL(event).origin)),
+        ]),
+      } as unknown as Parameters<typeof createAppHandler>[0])
+      const get = async (path: string, forwarded?: string, host = "internal") => {
+        const response = await handler.fetch(
+          new Request(`http://${host}${path}`, {
+            headers: {
+              accept: path === "/" ? "text/html" : "application/json",
+              ...(forwarded ? { "x-forwarded-host": forwarded, "x-forwarded-proto": "https" } : {}),
+            },
+          }),
+        )
+        const text = await response.text()
+        if (path !== "/") return response.ok ? (JSON.parse(text) as unknown) : response.status
+        return JSON.parse(/<div id="r">(.*?)<\/div>/.exec(text)![1]!) as unknown
+      }
+      return { get, asked, hooks, handler }
+    }
+    const DOORS = ["/", "/api/bound", "/api/bare", "/api/deep", "/api/cached"]
+
+    test.each(DOORS)(
+      "from %s has the tenant and the origin of its request, and the source is asked once",
+      async (door) => {
+        const { get, asked } = behindProxy({ "c.com": C, internal: D, localhost: D })
+        expect(await get(door, "c.com")).toEqual(read("c", "https://c.com"))
+        expect(asked).toEqual(["c.com"])
+        expect(await get(door, "a.com")).toEqual(read("a", "https://a.com"))
+        expect(await get(door, "example.com")).toEqual(read("base", "https://example.com"))
+        expect(await get(door, undefined, "c.com")).toEqual(read("c", "http://c.com"))
+        expect(asked).toEqual(["c.com"])
+      },
+    )
+
+    test.each(DOORS)("from %s on a host nobody owns is as unowned as its request", async (door) => {
+      const { get } = behindProxy({})
+      expect(await get(door, undefined, "evil.test")).toEqual(read("base", "http://evil.test", true))
+    })
+
+    test.each(["/", "/api/bound", "/api/bare"])(
+      "from %s takes no tenant from a header of the call or of a hook",
+      async (door) => {
+        const other = {
+          host: "a.com",
+          "x-forwarded-host": "a.com",
+          "x-forwarded-proto": "http",
+          forwarded: "host=a.com",
+        }
+        const copied = behindProxy({ "c.com": C }, (fetch) => fetch("/api/site", { headers: other }))
+        expect(await copied.get(door, "c.com")).toEqual(read("c", "https://c.com"))
+        const hooked = behindProxy({ "c.com": C })
+        hooked.hooks.hook("fetch:request", ({ request }) => new Request(request, { headers: other }))
+        expect(await hooked.get(door, "c.com")).toEqual(read("c", "https://c.com"))
+      },
+    )
+
+    test.each(["/", "/api/bound", "/api/bare"])(
+      "from %s with serverCache keeps one answer per tenant",
+      async (door) => {
+        const { get } = behindProxy({ "c.com": C, "d.com": D }, (fetch) =>
+          fetch("/api/site", { serverCache: { maxAge: 60 } }),
+        )
+        for (const [host, tenant] of [
+          ["c.com", "c"],
+          ["d.com", "d"],
+          ["c.com", "c"],
+          ["example.com", "base"],
+        ] as const)
+          expect(await get(door, host)).toEqual(read(tenant, `https://${host}`))
+      },
+    )
+
+    test("made by no request is the base site's, whose host no gate takes for one nobody owns", async () => {
+      const { get, asked } = behindProxy({ localhost: D })
+      await get("/api/site", "a.com")
+      expect(await $fetch("/api/site")).toEqual(read("base", "http://localhost"))
+      expect(asked).toEqual([])
+    })
+
+    test("made while its request answers a failed lookup is a 503", async () => {
+      const { handler, hooks } = behindProxy({ "c.com": new Error("down") })
+      let inner: unknown
+      let failures = 0
+      hooks.hook("error", async (_error, event) => {
+        if (failures++) return
+        const fetch = createFetch({ local: () => handler.fetch, ...(event ? { event } : {}) })
+        inner = await fetch("/api/site").catch((error: { status: number }) => error.status)
+      })
+      await handler.fetch(new Request("http://c.com/"))
+      expect(inner).toBe(503)
+    })
+  })
+
+  test("a $fetch of an absolute URL is sent as it is, with nothing of the tenant", async () => {
+    const seen: Array<[string, string | null]> = []
+    using upstream = Bun.serve({
+      port: 0,
+      fetch(request) {
+        seen.push([new URL(request.url).pathname, request.headers.get("x-forwarded-host")])
+        return Response.json("upstream")
+      },
+    })
+    const { source } = sourceOf({ "c.com": C })
+    const handler = createAppHandler({
+      routes: [],
+      adapter: { render: async () => ({ body: "" }) },
+      rootId: "r",
+      runtime: { name: "bun" },
+      site: siteBase({ url: "https://example.com" }, "production"),
+      siteEnv: {},
+      tenantSource: source,
+      server: { trustProxy: true, allowedHosts: ["example.com"] },
+      serverRoutes: rawRoutes([
+        { name: "out", path: "/out", handler: async () => ({ default: () => $fetch(`${upstream.url.origin}/x`) }) },
+      ]),
+    } as unknown as Parameters<typeof createAppHandler>[0])
+    const response = await handler.fetch(
+      new Request("http://internal/out", { headers: { "x-forwarded-host": "c.com" } }),
+    )
+    expect(await response.text()).toContain("upstream")
+    expect(seen).toEqual([["/x", null]])
   })
 
   test("a failing lookup's error page carries none of the base site's name or url, and its site has tenant \"\"", async () => {
