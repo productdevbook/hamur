@@ -142,6 +142,24 @@ function serve(maxValues?: number, routeRules: Record<string, unknown> = {}) {
     const { call, args } = (await event.request.json()) as { call: "create"; args: [never] }
     return createEntryWriter(event, "posts", deps)[call](...args)
   }
+  /** Changes of one request in turn, with `status` another editor's and with `role` a new role of every member between them; each answers its result or its refusal. */
+  const writes = async (event: HamurEvent) => {
+    const steps = (await event.request.json()) as Array<
+      { call: "create"; args: [never] } | { status: string } | { role: string }
+    >
+    const answers: unknown[] = []
+    for (const step of steps)
+      if ("status" in step)
+        await db.run`update cms_entries set status = ${step.status}, version = version + 1 where tenant_id = 'a'`
+      else if ("role" in step) await db.run`update cms_memberships set role = ${step.role} where tenant_id = 'a'`
+      else
+        answers.push(
+          await createEntryWriter(event, "posts", deps)
+            [step.call](...step.args)
+            .catch((error: { status: number; message: string }) => [error.status, error.message]),
+        )
+    return answers
+  }
   const handler = createAppHandler({
     routes: [],
     adapter: { render: async () => ({ body: "" }) },
@@ -182,6 +200,7 @@ function serve(maxValues?: number, routeRules: Record<string, unknown> = {}) {
             { route: "/revoke", handler: json((event) => revokeAccessToken(event, event.url.searchParams.get("id")!)) },
             { route: "/draft", handler: json(async (event) => useDraftMode(event).enable()) },
             { route: "/write", handler: json(write) },
+            { route: "/writes", handler: json(writes) },
             { route: "/token-write", handler: requireAccessToken },
             { route: "/token-write", handler: json(write) },
           ],
@@ -576,6 +595,8 @@ function suite(
             version: 1,
           })
           expect(await drafts("docs/two?drafts=1")).toEqual(noEntry("two", "docs")[1])
+          expect(await read(call("/api/_cms/docs?where[draft]=true"))).toEqual([200, []])
+          expect(await drafts("docs?drafts=1&where[draft]=true")).toEqual([])
           const entries = (await read(call("/api/_cms/docs")))[1] as Array<{ id: string }>
           expect(entries.map(({ id }) => id)).toEqual(["one", "two", "three"])
           expect(await summary("secret?drafts=1")).toEqual([["s", "s", "draft", 1]])
@@ -770,6 +791,36 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         expect(await run(path, await as("zoe"), "create", { data })).toMatchObject(NOT_A_MEMBER)
         expect(await run(path, {}, "create", { data })).toMatchObject(UNAUTHORIZED)
       }
+    })
+
+    test("each change of cmsEntry in a request is decided on the entry and the role as they are then", async () => {
+      const run = async (user: string, steps: unknown[]) =>
+        (await read(call("/writes", { method: "POST", json: steps, headers: await session(user) })))[1]
+      const step = (name: string, ...args: unknown[]) => ({ call: name, args })
+      const data = { title: "T" }
+      await insert("a", { author: "dee" })
+      expect(
+        await run("dee", [
+          step("update", "a", { version: 1, data }),
+          { status: "published" },
+          step("update", "a", { version: 2, data }),
+          step("update", "a", { version: 3, data }),
+        ]),
+      ).toEqual([{ version: 2 }, [403, "Forbidden"], [403, "Forbidden"]])
+      expect(
+        await run("bob", [
+          step("update", "new", { version: 1, data }),
+          step("create", { id: "new", data }),
+          step("publish", "new", { version: 1 }),
+        ]),
+      ).toEqual([[404, "posts/new does not exist"], { id: "new", version: 1 }, { version: 2, status: "published" }])
+      expect(
+        await run("bob", [
+          step("unpublish", "new", { version: 2 }),
+          { role: "contributor" },
+          step("publish", "new", { version: 3 }),
+        ]),
+      ).toEqual([{ version: 3, status: "draft" }, [403, "Forbidden"]])
     })
 
     test("under a caching route rule ?drafts=1 is read for its caller and stored nowhere", async () => {

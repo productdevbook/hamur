@@ -1,6 +1,6 @@
 import type { Database } from "@hamur/db"
 import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
-import { slashForm } from "hamur/server/internal"
+import { clearMemo, slashForm } from "hamur/server/internal"
 import {
   changed,
   createEntry,
@@ -148,6 +148,7 @@ const keyOf = (segment: PropertyKey | StandardSchemaV1.PathSegment) => {
 /** A collection the request writes to, what its `data` must pass, whether files are under its rows and whether the site made it. */
 interface Edited {
   name: string
+  type: "page" | "data"
   schema: StandardSchemaV1 | undefined
   form: AdminCollection["schema"]
   mixed: boolean
@@ -160,13 +161,23 @@ function editedOf(deps: AdminDeps, made: readonly SiteCollection[], name: string
   if (own)
     return {
       name,
+      type: own.type,
       schema: deps.schemas[name],
       form: own.schema,
       mixed: deps.mixed?.collections.includes(name) ?? false,
       made: false,
     }
   const found = made.find((collection) => collection.name === name)
-  return found && { name, schema: jsonSchema(found.schema), form: found.schema, mixed: false, made: true }
+  return (
+    found && {
+      name,
+      type: found.type,
+      schema: jsonSchema(found.schema),
+      form: found.schema,
+      mixed: false,
+      made: true,
+    }
+  )
 }
 
 /**
@@ -424,7 +435,8 @@ async function invites(
 
 /**
  * `allow` of a change of an entry, and the version the write is guarded by. A version the entry did not have before the check is
- * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back.
+ * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back. The check
+ * reads the entry after that version, never as an earlier check of the request kept it.
  */
 async function allowChange(
   event: HamurEvent,
@@ -434,6 +446,7 @@ async function allowChange(
   body: Body,
 ): Promise<number> {
   const before = await entryVersion(db, tenant, entry.collection, entry.id)
+  clearMemo(event)
   await allow(event, tenant, action, entry)
   const version = versionOf(body)
   if (version > before) throw changed(version, before)

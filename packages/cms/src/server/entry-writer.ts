@@ -1,4 +1,5 @@
 import type { HamurEvent } from "hamur/server"
+import { clearMemo } from "hamur/server/internal"
 import { entryChanges, openCollection, type OpenCollection } from "./admin/api.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { memberOf } from "./content-api.ts"
@@ -36,19 +37,31 @@ type Sent = Record<string, unknown>
 /** What is sent, as JSON holds it: what the routes check. */
 const sent = (value: object): Sent => JSON.parse(JSON.stringify(value)) as Sent
 
-/** `cmsEntry` over `deps`: the checks and writes of the routes for the user of `event`, whose refusals it throws. */
+/**
+ * `cmsEntry` over `deps`: the checks and writes of the routes for the user of `event`, whose refusals it throws. Each change is decided as
+ * one of a request of its own is, and what the request reads after it sees it.
+ */
 export function createEntryWriter(event: HamurEvent, collection: string, deps: AdminDeps): CmsEntryWriter {
-  const open = async (): Promise<OpenCollection> => openCollection(event, deps, await memberOf(event, deps), collection)
+  async function change<T>(run: (open: OpenCollection) => Promise<T>): Promise<T> {
+    clearMemo(event)
+    try {
+      return await run(await openCollection(event, deps, await memberOf(event, deps), collection))
+    } finally {
+      clearMemo(event)
+    }
+  }
   return {
-    create: async (entry) => entryChanges.create(await open(), sent(entry)),
-    async update(id, change) {
-      const { version } = await entryChanges.update(await open(), id, sent(change))
-      return { version }
-    },
-    publish: async (id, options) => entryChanges.publish(await open(), id, sent(options)),
-    unpublish: async (id, options) => entryChanges.unpublish(await open(), id, sent(options)),
-    async delete(id, { purge = false, ...options }) {
-      await entryChanges[purge ? "purge" : "trash"](await open(), id, sent(options))
-    },
+    create: (entry) => change((open) => entryChanges.create(open, sent(entry))),
+    update: (id, edit) =>
+      change(async (open) => {
+        const { version } = await entryChanges.update(open, id, sent(edit))
+        return { version }
+      }),
+    publish: (id, options) => change((open) => entryChanges.publish(open, id, sent(options))),
+    unpublish: (id, options) => change((open) => entryChanges.unpublish(open, id, sent(options))),
+    delete: (id, { purge = false, ...options }) =>
+      change(async (open) => {
+        await entryChanges[purge ? "purge" : "trash"](open, id, sent(options))
+      }),
   }
 }
