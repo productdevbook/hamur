@@ -590,4 +590,19 @@ export const DIAGNOSTICS = {
       "`openDatabase(name, …)` is called with a name that `db.connections` has, the name `useDatabase(name)` returns that connection for.",
     fix: "Give the database opened at run time a name of its own, such as the tenant's id.",
   },
+  HAMUR_E5587: {
+    title: "openDatabase names an opened database with another connection",
+    message: "{at} was called before with another connection; one name opens one connection",
+    cause:
+      "`openDatabase(name, connection)` is called with a name it opened before and another `connector`, `path`, `url` or `searchPath`.",
+    fix: "Give each connection a name of its own, or pass the name's connection again.",
+  },
+  HAMUR_E5588: {
+    title: "An openDatabase url does not name its database by its scheme",
+    message:
+      "{at}.url does not start with the scheme of its database; start it with postgres://, mysql://, mariadb:// or sqlite://",
+    cause:
+      "The `bun-sql` url of `openDatabase` has no scheme that names its database (`:memory:`, say), so Bun.SQL opens another database than the dialect read from the url.",
+    fix: "Write the url with the scheme of its database.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

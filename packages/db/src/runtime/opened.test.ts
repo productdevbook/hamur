@@ -3,6 +3,7 @@ import { existsSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import openBunSql from "../connectors/bun-sql.ts"
 import openBunSqlite from "../connectors/bun-sqlite.ts"
 import type { Connector, ConnectorOptions } from "./connector.ts"
 import { createOpenedDatabases, type IdleTimers, type Openable } from "./opened.ts"
@@ -103,7 +104,7 @@ test("close after idle: the connection closes idleTimeout seconds after its last
   clock.advance(1)
   await settle()
   expect(closed()).toBe(1)
-  expect(databases.find("t1")).toBeUndefined()
+  expect(databases.find("t1")).toBe(db)
   expect(await db.first<{ n: number }>`select count(*) as n from notes`).toEqual({ n: 1 })
   expect(opened.length).toBe(2)
   expect(databases.find("t1")).toBe(db)
@@ -134,16 +135,70 @@ test("close after idle: the default idle time is 300 seconds, and a connection i
   expect(closed()).toBe(1)
 })
 
-test("a database opened again after its idle close is a new one", async () => {
-  const { databases, clock } = setup()
+test("one name is one Database: after an idle close the same name returns it, and its next query opens one connection", async () => {
+  const { databases, opened, closed, clock } = setup()
   const path = join(dir, "again.sqlite")
-  const first = databases.open("t1", { connector: "bun-sqlite", path }, { idleTimeout: 1 })
-  await first.sql`select 1`
+  const held = databases.open("t1", { connector: "bun-sqlite", path }, { idleTimeout: 1 })
+  await held.exec("create table if not exists notes (id integer primary key)")
   clock.advance(1000)
   await settle()
-  const second = databases.open("t1", { connector: "bun-sqlite", path })
-  expect(second).not.toBe(first)
-  expect(databases.find("t1")).toBe(second)
+  expect(closed()).toBe(1)
+  const again = databases.open("t1", { connector: "bun-sqlite", path })
+  expect(again).toBe(held)
+  expect(databases.find("t1")).toBe(held)
+  await Promise.all([held.run`insert into notes default values`, again.run`insert into notes default values`])
+  expect(await held.first<{ n: number }>`select count(*) as n from notes`).toEqual({ n: 2 })
+  expect(opened.length).toBe(2)
+  await databases.close()
+  expect(closed()).toBe(2)
+})
+
+test("the same name with another connection throws; the same connection, given again, returns the same Database", () => {
+  const { databases } = setup(
+    { preset: "bun", presets: PRESETS, connectors: { "bun-sql": async () => ({ default: openBunSql }) } },
+    { TENANT_URL: "postgres://db/app" },
+  )
+  const path = join(dir, "same.sqlite")
+  const db = databases.open("t1", { connector: "bun-sqlite", path })
+  expect(databases.open("t1", { connector: "bun-sqlite", path: join(dir, "same.sqlite") })).toBe(db)
+  const message = 'openDatabase("t1") was called before with another connection; one name opens one connection'
+  expect(() => databases.open("t1", { connector: "bun-sqlite", path: join(dir, "other.sqlite") })).toThrow(message)
+  expect(() => databases.open("t1", { connector: "node-sqlite", path })).toThrow(message)
+  const pg = databases.open("t2", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "t2" })
+  expect(databases.open("t2", { connector: "bun-sql", url: { "~env": "TENANT_URL" }, searchPath: "t2" })).toBe(pg)
+  expect(() => databases.open("t2", { connector: "bun-sql", url: { "~env": "TENANT_URL" } })).toThrow(
+    'openDatabase("t2") was called before',
+  )
+  expect(() => databases.open("t2", { connector: "bun-sql", url: "TENANT_URL", searchPath: "t2" })).toThrow(
+    'openDatabase("t2") was called before',
+  )
+})
+
+test("after the drain openDatabase throws, and the closed Database rejects its queries", async () => {
+  const { databases, closed } = setup()
+  const path = join(dir, "drained.sqlite")
+  const db = databases.open("t1", { connector: "bun-sqlite", path })
+  await db.sql`select 1`
+  await databases.close()
+  expect(closed()).toBe(1)
+  expect(() => databases.open("t1", { connector: "bun-sqlite", path })).toThrow('Database "t1" is closed')
+  expect(() => databases.open("t2", { connector: "bun-sqlite", path: join(dir, "late.sqlite") })).toThrow(
+    'Database "t2" is closed',
+  )
+  expect(databases.find("t1")).toBe(db)
+  await expect(Promise.resolve(db.sql`select 1`)).rejects.toThrow('Database "t1" is closed')
+  expect(existsSync(join(dir, "late.sqlite"))).toBe(false)
+})
+
+test("a Database's own close() frees its name for another connection", async () => {
+  const { databases } = setup()
+  const db = databases.open("t1", { connector: "bun-sqlite", path: join(dir, "own-a.sqlite") })
+  await db.sql`select 1`
+  await db.close()
+  expect(databases.find("t1")).toBeUndefined()
+  const next = databases.open("t1", { connector: "bun-sqlite", path: join(dir, "own-b.sqlite") })
+  expect(next).not.toBe(db)
+  expect(await next.first`select 1 as one`).toEqual({ one: 1 })
   await databases.close()
 })
 
@@ -192,14 +247,73 @@ test("a name of db.connections, a wrong connection and a wrong idleTimeout are r
     'openDatabase("t1").path is required for the bun-sqlite connector',
   )
   expect(() => databases.open("t1", { connector: "bun-sql" } as never)).toThrow(
-    'openDatabase("t1").url must be a URL or env("NAME") (got undefined)',
+    'openDatabase("t1").url must be a URL string or env("NAME") (got undefined)',
   )
   expect(() => databases.open("t1", { connector: "bun-sqlite", path: "x.sqlite" }, { idleTimeout: -1 })).toThrow(
-    'openDatabase("t1").idleTimeout must be a number of seconds, 0 or more (got -1)',
+    'openDatabase("t1").idleTimeout must be a number of seconds from 0 to 2147483 (got -1)',
   )
+  expect(() =>
+    databases.open("t1", { connector: "bun-sqlite", path: "x.sqlite" }, { idleTimeout: 30 * 86_400 }),
+  ).toThrow('openDatabase("t1").idleTimeout must be a number of seconds from 0 to 2147483 (got 2592000)')
+  expect(
+    databases.open("t1", { connector: "bun-sqlite", path: join(dir, "max.sqlite") }, { idleTimeout: 2_147_483 }).name,
+  ).toBe("t1")
   expect(() => databases.open("", { connector: "bun-sqlite", path: "x.sqlite" })).toThrow(
     'The name of openDatabase must be a non-empty string (got "")',
   )
+})
+
+test("a url that is not a string is named by its kind, never by its text", () => {
+  const { databases } = setup()
+  for (const [url, kind] of [
+    [new URL("postgres://admin:s3cret@db/app"), "a URL object"],
+    [{ host: "db", password: "s3cret" }, "an object"],
+  ] as const) {
+    let message = ""
+    try {
+      databases.open("t1", { connector: "bun-sql", url } as never)
+    } catch (error) {
+      message = (error as Error).message
+    }
+    expect(message).toContain(`openDatabase("t1").url must be a URL string or env("NAME") (got ${kind})`)
+    expect(message).not.toContain("s3cret")
+  }
+})
+
+test("bun-sql takes its dialect from an env url's scheme, and a url Bun.SQL opens as another database names openDatabase's url", async () => {
+  const options: ConnectorOptions[] = []
+  const fake = async () => ({
+    default: (given: ConnectorOptions) => (options.push(given), openBunSqlite({ ...given, path: ":memory:" })),
+  })
+  const { databases } = setup(
+    { preset: "bun", presets: PRESETS, connectors: { "bun-sql": fake } },
+    { MYSQL_URL: "mysql://db/app", MARIA_URL: "mariadb://db/app" },
+  )
+  const mysql = databases.open("t1", { connector: "bun-sql", url: { "~env": "MYSQL_URL" } })
+  expect(mysql.dialect).toBe("mysql")
+  await mysql.exec("select 1")
+  expect(options).toEqual([{ name: "t1", dialect: "mysql", url: "mysql://db/app" }])
+  expect(databases.open("t2", { connector: "bun-sql", url: { "~env": "MARIA_URL" } }).dialect).toBe("mysql")
+  await databases.close()
+
+  const real = setup({
+    preset: "bun",
+    presets: PRESETS,
+    connectors: { "bun-sql": async () => ({ default: openBunSql }) },
+  }).databases
+  const memory = real.open("t3", { connector: "bun-sql", url: ":memory:" })
+  expect(memory.dialect).toBe("postgres")
+  let message = ""
+  try {
+    await memory.sql`select 1`
+  } catch (error) {
+    message = (error as Error).message
+  }
+  expect(message).toContain(
+    'openDatabase("t3").url does not start with the scheme of its database; start it with postgres://, mysql://, mariadb:// or sqlite://',
+  )
+  expect(message).not.toContain("db.connections")
+  await real.close()
 })
 
 test("bun-sql opens with the url read from env and the searchPath, its dialect from the url", async () => {

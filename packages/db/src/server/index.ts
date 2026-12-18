@@ -11,7 +11,7 @@ export function useDatabase(name?: DatabaseName | (string & {})): Database {
   return opened.find(name ?? "default") ?? databases.use(name)
 }
 
-/** The database `name` on `connection`, opened at its first query and closed after `idleTimeout` seconds (default 300) without one; the same `name` returns the same `Database` while it is open. */
+/** The database `name` on `connection`, opened at its first query and closed after `idleTimeout` seconds (default 300) without one; the same `name` returns the same `Database` until its `close()`, and another `connection` for it throws. */
 export function openDatabase(
   name: string,
   connection: RuntimeConnection,

@@ -1709,6 +1709,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5584](/errors/HAMUR_E5584) | A module's table lacks a column |  |
 | [HAMUR_E5585](/errors/HAMUR_E5585) | The db setup found several problems |  |
 | [HAMUR_E5586](/errors/HAMUR_E5586) | openDatabase names a connection of db.connections |  |
+| [HAMUR_E5587](/errors/HAMUR_E5587) | openDatabase names an opened database with another connection |  |
+| [HAMUR_E5588](/errors/HAMUR_E5588) | An openDatabase url does not name its database by its scheme |  |
 
 ## @hamur/devtools (5601 – 5700)
 

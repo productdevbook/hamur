@@ -1,9 +1,13 @@
 import { DiagnosticError, isEnvRef } from "hamur/server/internal"
 import { HAMUR_E5505 } from "../diagnostics/HAMUR_E5505.ts"
 import { HAMUR_E5517 } from "../diagnostics/HAMUR_E5517.ts"
+import { HAMUR_E5531 } from "../diagnostics/HAMUR_E5531.ts"
+import { HAMUR_E5537 } from "../diagnostics/HAMUR_E5537.ts"
 import { HAMUR_E5547 } from "../diagnostics/HAMUR_E5547.ts"
 import { HAMUR_E5586 } from "../diagnostics/HAMUR_E5586.ts"
-import type { Database, RuntimeConnection, Secret } from "../types.ts"
+import { HAMUR_E5587 } from "../diagnostics/HAMUR_E5587.ts"
+import { HAMUR_E5588 } from "../diagnostics/HAMUR_E5588.ts"
+import type { Database, Dialect, RuntimeConnection, Secret } from "../types.ts"
 import { dialectOf, type Connector } from "./connector.ts"
 import { createDatabase } from "./database.ts"
 import { secret, type ConnectorLoaders, type EnvReader } from "./registry.ts"
@@ -26,13 +30,15 @@ export interface IdleTimers {
 
 export interface OpenedDatabases {
   open(name: string, connection: RuntimeConnection, options?: { idleTimeout?: number }): Database
-  /** The database opened as `name` while its connection is open or in use. */
+  /** The database opened as `name`, until its own `close()`. */
   find(name: string): Database | undefined
-  /** Closes every database opened. */
+  /** Closes every database opened; `open` throws after it. */
   close(): Promise<void>
 }
 
 const DEFAULT_IDLE_TIMEOUT = 300
+// setTimeout fires at once for a delay above 2^31 - 1 ms.
+const MAX_IDLE_TIMEOUT = Math.floor((2 ** 31 - 1) / 1000)
 
 const GLOBAL_TIMERS: IdleTimers = {
   setTimeout: (fn, ms) => setTimeout(fn, ms),
@@ -46,8 +52,32 @@ function shown(value: unknown): string {
   return JSON.stringify(value)
 }
 
+/** What a wrong url is, never its text: a URL object or an options object holds the password. */
+function kindOf(value: unknown): string {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return shown(value)
+  const name = (Object.getPrototypeOf(value) as { constructor?: { name?: string } } | null)?.constructor?.name
+  return name && name !== "Object" ? `a ${name} object` : "an object"
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
+
+const sameUrl = (a: Secret, b: Secret): boolean =>
+  typeof a === "string" || typeof b === "string" ? a === b : a["~env"] === b["~env"]
+
+function sameConnection(a: RuntimeConnection, b: RuntimeConnection): boolean {
+  if (a.connector === "bun-sql")
+    return b.connector === "bun-sql" && sameUrl(a.url, b.url) && a.searchPath === b.searchPath
+  return b.connector !== "bun-sql" && b.connector === a.connector && b.path === a.path
+}
+
+/** A `bun-sql` url's dialect by its scheme; an `env("NAME")` url is read for it, and one not set yet reads as postgres. */
+function dialectFor(connection: RuntimeConnection, env: EnvReader): Dialect {
+  if (connection.connector !== "bun-sql") return "sqlite"
+  if (typeof connection.url === "string") return dialectOf(connection.url)
+  const read = env(connection.url["~env"])
+  return dialectOf(typeof read === "string" ? read : undefined)
+}
 
 function checked(at: string, input: unknown): RuntimeConnection {
   const connection = isObject(input) ? input : {}
@@ -67,8 +97,8 @@ function checked(at: string, input: unknown): RuntimeConnection {
   if ((typeof url !== "string" || !url) && !isEnvRef(url))
     throw new DiagnosticError(HAMUR_E5505, {
       subject: `${at}.url`,
-      expected: 'a URL or env("NAME")',
-      shown: shown(url),
+      expected: 'a URL string or env("NAME")',
+      shown: kindOf(url),
     })
   if (searchPath !== undefined && (typeof searchPath !== "string" || !searchPath))
     throw new DiagnosticError(HAMUR_E5505, {
@@ -83,7 +113,7 @@ function checked(at: string, input: unknown): RuntimeConnection {
  * A connector that opens on first use, counts the calls in flight, and closes `ms` after the last one settles; the next call
  * opens it again.
  */
-function idleConnector(start: () => Promise<Connector>, ms: number, timers: IdleTimers, onIdle: () => void): Connector {
+function idleConnector(start: () => Promise<Connector>, ms: number, timers: IdleTimers): Connector {
   let open: Promise<Connector> | undefined
   let busy = 0
   let timer: unknown
@@ -99,7 +129,6 @@ function idleConnector(start: () => Promise<Connector>, ms: number, timers: Idle
     if (busy) return
     const closing = open
     open = undefined
-    onIdle()
     // Nothing awaits an idle close; a failure leaves nothing to clean up.
     void closing?.then(
       (connector) => connector.close().catch(() => {}),
@@ -141,14 +170,18 @@ function idleConnector(start: () => Promise<Connector>, ms: number, timers: Idle
   }
 }
 
-/** The databases `openDatabase` opens by name at run time, each closed after its idle time. */
+/**
+ * The databases `openDatabase` opens by name at run time: one `Database` per name until its own `close()` or the drain, its
+ * connection closed after its idle time and opened again by the next query.
+ */
 export function createOpenedDatabases(
   openable: Openable,
   env: EnvReader,
   configured: (name: string) => boolean,
   timers: IdleTimers = GLOBAL_TIMERS,
 ): OpenedDatabases {
-  const opened = new Map<string, Database>()
+  const opened = new Map<string, { database: Database; connection: RuntimeConnection; close: () => Promise<void> }>()
+  let drained = false
 
   return {
     open(name, connection, options = {}) {
@@ -161,10 +194,15 @@ export function createOpenedDatabases(
       const at = `openDatabase(${JSON.stringify(name)})`
       const given = checked(at, connection)
       const idleTimeout = options.idleTimeout ?? DEFAULT_IDLE_TIMEOUT
-      if (typeof idleTimeout !== "number" || !Number.isFinite(idleTimeout) || idleTimeout < 0)
+      if (
+        typeof idleTimeout !== "number" ||
+        !Number.isFinite(idleTimeout) ||
+        idleTimeout < 0 ||
+        idleTimeout > MAX_IDLE_TIMEOUT
+      )
         throw new DiagnosticError(HAMUR_E5505, {
           subject: `${at}.idleTimeout`,
-          expected: "a number of seconds, 0 or more",
+          expected: `a number of seconds from 0 to ${MAX_IDLE_TIMEOUT}`,
           shown: shown(idleTimeout),
         })
       const loader = openable.connectors[given.connector]
@@ -176,44 +214,50 @@ export function createOpenedDatabases(
           presets: openable.presets[given.connector].join(", "),
         })
       if (configured(name)) throw new DiagnosticError(HAMUR_E5586, { name })
+      if (drained) throw new DiagnosticError(HAMUR_E5537, { name })
       const existing = opened.get(name)
-      if (existing) return existing
-
-      const dialect = given.connector === "bun-sql" ? dialectOf(given.url) : "sqlite"
-      const forget = () => {
-        if (opened.get(name) === database) opened.delete(name)
+      if (existing) {
+        if (!sameConnection(existing.connection, given)) throw new DiagnosticError(HAMUR_E5587, { at })
+        return existing.database
       }
+
+      const dialect = dialectFor(given, env)
       const connector = idleConnector(
         async () => {
-          if (!opened.has(name)) opened.set(name, database)
           const url = given.connector === "bun-sql" ? await secret(at, given.url, env) : undefined
           const { default: start } = await loader()
-          return start({
-            name,
-            dialect,
-            ...(url === undefined ? {} : { url }),
-            ...(given.connector === "bun-sql" ? {} : { path: given.path }),
-            ...(given.connector === "bun-sql" && given.searchPath !== undefined
-              ? { searchPath: given.searchPath }
-              : {}),
-          })
+          try {
+            return await start({
+              name,
+              dialect,
+              ...(url === undefined ? {} : { url }),
+              ...(given.connector === "bun-sql" ? {} : { path: given.path }),
+              ...(given.connector === "bun-sql" && given.searchPath !== undefined
+                ? { searchPath: given.searchPath }
+                : {}),
+            })
+          } catch (error) {
+            if ((error as { code?: unknown } | null)?.code === HAMUR_E5531.code)
+              throw new DiagnosticError(HAMUR_E5588, { at }, { cause: error })
+            throw error
+          }
         },
         idleTimeout * 1000,
         timers,
-        forget,
       )
       const database = createDatabase(name, dialect, () => connector)
       const close = database.close
       database.close = () => {
-        forget()
+        if (opened.get(name)?.database === database) opened.delete(name)
         return close()
       }
-      opened.set(name, database)
+      opened.set(name, { database, connection: given, close })
       return database
     },
-    find: (name) => opened.get(name),
+    find: (name) => opened.get(name)?.database,
     async close() {
-      await Promise.all([...opened.values()].map((database) => database.close()))
+      drained = true
+      await Promise.all([...opened.values()].map((entry) => entry.close()))
     },
   }
 }
