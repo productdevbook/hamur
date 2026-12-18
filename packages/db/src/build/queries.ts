@@ -545,32 +545,81 @@ const TABLE_INTRO = new Set(["from", "join", "into", "update", "table", "using",
 const LIST_INTRO = new Set(["from", "using"])
 const LIST_END = new Set([...END_OF_FROM, "set", "on", "values", "select", ...COMPOUND, ...JOIN_START])
 const TABLE_FILLER = new Set(["only", "if", "not", "exists", "of"])
+const READS_ROWS = new Set(["select", "delete", "update"])
+const NOT_A_TABLE = new Set(["select", "with", "values"])
+const MAY_CALL = new Set(["from", "join", "using"])
+const MAY_NEST = new Set(["from", "join"])
 
-/** The tables a statement names where a table goes: after from, join, into, update, table, using and truncate, through the comma list of from and using, a schema qualifier read through. */
+interface Scope {
+  reads: boolean
+  list: boolean
+  cte?: string
+}
+
+/** The index of the `(` that opens the body of a common table expression named by the token at `at`, or -1. */
+function cteBody(tokens: Token[], at: number): number {
+  let i = at + 1
+  if (isPunct(tokens[i], "(")) {
+    for (let depth = 0; i < tokens.length; i++) {
+      if (isPunct(tokens[i], "(")) depth++
+      else if (isPunct(tokens[i], ")") && --depth === 0) {
+        i++
+        break
+      }
+    }
+  }
+  if (!isWord(tokens[i], "as")) return -1
+  i++
+  if (isWord(tokens[i], "not")) i++
+  if (isWord(tokens[i], "materialized")) i++
+  return isPunct(tokens[i], "(") ? i : -1
+}
+
+/** The tables a statement names where a table goes: after from, join, into, update, table, using and truncate, through the comma list of from and using, a schema qualifier read through; a from outside a select, delete or update (`extract(year from x)`), a function called in from, and a common table expression are no table. */
 function tablesOf(sql: string, dialect: Dialect): string[] {
   const tokens = tokenize(sql, dialect)
   const names: string[] = []
+  const ctes = new Set<string>()
+  const scopes: Scope[] = [{ reads: false, list: false }]
   let expect = false
-  let list = -1
-  let depth = 0
+  let intro = ""
+  let recursive = false
+  let pending: { name: string; open: number } | undefined
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!
-    if (isPunct(token, "(")) depth++
-    else if (isPunct(token, ")")) {
-      depth--
-      if (depth < list) list = -1
+    if (isPunct(token, "(")) {
+      const cte = pending?.open === i ? pending.name : undefined
+      if (cte && recursive) ctes.add(cte)
+      scopes.push({ reads: false, list: false, cte })
+    } else if (isPunct(token, ")") && scopes.length > 1) {
+      const closed = scopes.pop()!
+      if (closed.cte) ctes.add(closed.cte)
     }
-    if (token.kind === "word" && TABLE_INTRO.has(token.lower)) {
+    const scope = scopes[scopes.length - 1]!
+    if (token.kind === "word" && READS_ROWS.has(token.lower)) scope.reads = true
+    else if (isWord(token, "recursive") && isWord(tokens[i - 1], "with")) recursive = true
+    else if (!expect && isName(token)) {
+      const open = cteBody(tokens, i)
+      if (open !== -1) pending = { name: token.text.toLowerCase(), open }
+    }
+    if (token.kind === "word" && TABLE_INTRO.has(token.lower) && (token.lower !== "from" || scope.reads)) {
       expect = true
-      list = LIST_INTRO.has(token.lower) ? depth : -1
+      intro = token.lower
+      scope.list = LIST_INTRO.has(token.lower)
     } else if (expect) {
       if (isPunct(token, ".") || (token.kind === "word" && TABLE_FILLER.has(token.lower))) continue
-      if (isName(token)) {
-        names.push(token.text)
-        expect = isPunct(tokens[i + 1], ".")
+      if (isPunct(token, "(") && MAY_NEST.has(intro)) continue
+      if (isName(token) && !(token.kind === "word" && NOT_A_TABLE.has(token.lower))) {
+        const after = tokens[i + 1]
+        const qualifier = isPunct(after, ".")
+        const called = isPunct(after, "(") && MAY_CALL.has(intro)
+        if (!qualifier && !called && !ctes.has(token.text.toLowerCase())) names.push(token.text)
+        expect = qualifier
       } else expect = false
-    } else if (isPunct(token, ",") && depth === list) expect = true
-    else if (token.kind === "word" && LIST_END.has(token.lower) && depth === list) list = -1
+    } else if (isPunct(token, ",") && scope.list) {
+      expect = true
+      intro = "from"
+    } else if (token.kind === "word" && LIST_END.has(token.lower) && scope.list) scope.list = false
   }
   return names
 }

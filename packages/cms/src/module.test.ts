@@ -220,8 +220,7 @@ const names = (table: string) =>
   diagnostic(
     {
       code: "HAMUR_E7115",
-      message:
-        "{file}: SQL names the CMS table {table}; read CMS content with queryCollection, which scopes it to the request's tenant",
+      message: "{file}: SQL names the CMS table {table}; read CMS content with queryCollection",
     },
     { file: STATS, table },
   )
@@ -232,7 +231,7 @@ test(
     const app = await appOf(Object.values(CALLS), "cms()", sqlFile("select count(*) from cms_entries"))
     expect(await failure(createContext({ rootDir: app.root }))).toBe(names("cms_entries"))
     expect(names("cms_entries")).toContain(
-      "server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection, which scopes it to the request's tenant",
+      "server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection",
     )
   },
   TIMEOUT,
