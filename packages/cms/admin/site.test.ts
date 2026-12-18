@@ -159,7 +159,7 @@ test("a redirect is added, listed and deleted; a refusal keeps the form", async 
     heldBy: null,
     createdAt: "2026-01-01T00:00:00.000Z",
   }
-  const refused = "/c is the path of posts/c; a redirect cannot hide it"
+  const refused = "/c is the path of a live entry; a redirect cannot hide it"
   const { doc, calls, click, field } = await mount("/admin/redirects", (call) => {
     if (call.method === "POST") return [409, { message: refused }]
     return [200, call.method === "GET" ? { items: [row], nextCursor: null } : { from: "/a" }]

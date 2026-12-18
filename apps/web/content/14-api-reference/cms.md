@@ -220,7 +220,7 @@ Every write of an entry (a create, a save, a publish or schedule, an unpublish, 
 This entry changed since you opened it (version 7, now 8). Reload to see the changes.
 ```
 
-A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
+A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of another entry`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
 
 ### Redirects and slug changes
 
@@ -231,7 +231,7 @@ A save that gives an entry another path writes the row from the old path to the 
 A redirect added in the admin is stored over any row of its path, both paths as a browser asks for them: `.` and `..` segments resolved and no slash at the end. A chain of them is followed at the request, at most 10 rows, and answered in one hop: with `/a` to `/b` and `/b` to `/c`, `/a` goes to `/c`, and to `/b` while an entry is live there. The status is the first row's, made temporary when a later row's is (301 becomes 302, 308 becomes 307). One from the path of an entry visitors read is refused with 409, and so is one that leads back to its own path through the redirects you made, the inactive ones too. Two saves at the same moment are checked one after the other; one that other saves beat five times is refused as well:
 
 ```
-/a is the path of posts/a; a redirect cannot hide it
+/a is the path of a live entry; a redirect cannot hide it
 a redirect from /b to /a would loop
 The redirects of this site changed while this one was saved. Save it again.
 ```
@@ -244,7 +244,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 ### Singletons
 
-A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds the entry events/fair; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds 1 entry beside events/main; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are emitted. A [search index](#search-at-run-time) that cannot be asked for holds back no event: the announce logs it and keeps it as a row in `cms_search_asks`, and each sweep asks again until one succeeds, which removes the row. Each step is safe to repeat.
 
@@ -420,7 +420,7 @@ A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` 
 | `Cms::menus`, `Cms::redirects`, `Cms::collections` | yes   | yes    | no          | no          |
 | `Cms::users`, `Cms::settings`                      | yes   | no     | no          | no          |
 
-Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`. The navigation of the admin shows the menus, the redirects and the users to those who may edit them.
+Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`. No refusal names an entry the request did not name. The page of the admin holds the collections and their schemas only for a member who may `Cms::read`. Its navigation shows the menus, the redirects and the users to those who may edit them.
 
 The schema declares everything in the namespace `Cms`, so an app may have a `User`, a `Tenant` or a `publish` of its own beside it. A policy writes the full name, `Cms::User` and `Cms::Action::"publish"`, and code the name `Cms::publish`:
 

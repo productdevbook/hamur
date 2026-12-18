@@ -221,14 +221,11 @@ async function refusal(
   return createError({ status: 409, message: refused(row, name) })
 }
 
-/** The 409 of a path another entry of the collection and locale holds, or `undefined`. */
+/** The 409 of a path another entry of the collection and locale holds, or `undefined`. It leaves out which: the user may not read it. */
 async function pathTaken(db: Database, tenant: string, collection: string, locale: string, path: string, id: string) {
-  const other = await db.first<{
-    id: string
-  }>`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
-  return other
-    ? createError({ status: 409, message: `${path} is the path of ${label(collection, other.id)}` })
-    : undefined
+  const other =
+    await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
+  return other ? createError({ status: 409, message: `${path} is the path of another entry` }) : undefined
 }
 
 const inTrash = (row: Row) => row.trashed_at !== null && row.trashed_at !== undefined

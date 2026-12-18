@@ -99,13 +99,15 @@ async function holderOf(
   { db, tenant, files, outputAt }: RedirectSite,
   path: string,
   now: Date,
-): Promise<string | undefined> {
+): Promise<{ name: string; entry: boolean } | undefined> {
   const row = await db.first<{ collection: string; id: string }>`${statement(
     (bind) =>
       `SELECT e.collection, e.id FROM cms_entries e WHERE e.tenant_id = ${bind(tenant)} AND e.path = ${bind(path)} AND ${live(bind, "e", now)} ORDER BY e.collection, e.id`,
   )}`
   const entry = row ?? (files && (await fileEntryAt(db, tenant, files, [path], now)))
-  return entry ? `${entry.collection}/${entry.id}` : outputAt?.(path)
+  if (entry) return { name: `${entry.collection}/${entry.id}`, entry: true }
+  const output = await outputAt?.(path)
+  return output === undefined ? undefined : { name: output, entry: false }
 }
 
 /** Whether the hand-made rows lead from `to` back to `from`, those that do not answer now too: they answer again when an entry leaves. */
@@ -142,7 +144,10 @@ export async function saveRedirect(
   const status = Number(input.status ?? 301)
   const holder = await holderOf(site, from, now)
   if (holder !== undefined)
-    throw createError({ status: 409, message: `${from} is the path of ${holder}; a redirect cannot hide it` })
+    throw createError({
+      status: 409,
+      message: `${from} is the path of ${holder.entry ? "a live entry" : holder.name}; a redirect cannot hide it`,
+    })
   for (let attempt = 0; attempt < SAVE_TRIES; attempt++) {
     const set = await db.first<{
       version: number | string
@@ -221,7 +226,7 @@ export async function listRedirects(
       status: Number(row.status),
       source: row.source,
       entry: slug ? `${row.collection}/${row.entry_id}` : null,
-      heldBy: (await holderOf(site, row.from_path, now)) ?? null,
+      heldBy: (await holderOf(site, row.from_path, now))?.name ?? null,
       createdAt: iso(row.created_at)!,
     })
   }

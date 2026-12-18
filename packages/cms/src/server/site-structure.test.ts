@@ -344,7 +344,7 @@ function suite(
         await live("a")
         expect(await failure(saveRedirect(site(), { from: "/a", to: "/b" }))).toEqual({
           status: 409,
-          message: "/a is the path of posts/a; a redirect cannot hide it",
+          message: "/a is the path of a live entry; a redirect cannot hide it",
         })
         await createEntry(writer(), "posts", { id: "d", path: "/d", data: {} })
         expect(await saveRedirect(site(), { from: "/d", to: "/b", status: 302 })).toEqual({
@@ -508,7 +508,7 @@ function suite(
         expect(await rows()).toEqual([])
         expect(await failure(createEntry(writer(), "posts", { id: "b", path: "/a/", data: {} }))).toEqual({
           status: 409,
-          message: "/a is the path of posts/a",
+          message: "/a is the path of another entry",
         })
       })
 
@@ -521,7 +521,7 @@ function suite(
         for (const from of ["/a/", "/./a", "/x/../a/", "/x/%2E%2e/a", "/x\\..\\a"])
           expect(await failure(saveRedirect(site(), { from, to: "/x" })), from).toEqual({
             status: 409,
-            message: "/a is the path of posts/a; a redirect cannot hide it",
+            message: "/a is the path of a live entry; a redirect cannot hide it",
           })
       })
 
@@ -570,7 +570,7 @@ function suite(
         expect((await listRedirects(mixedSite())).items).toMatchObject([{ heldBy: "docs/intro" }])
         expect(await failure(saveRedirect(mixedSite(), { from: "/intro", to: "/x" }))).toEqual({
           status: 409,
-          message: "/intro is the path of docs/intro; a redirect cannot hide it",
+          message: "/intro is the path of a live entry; a redirect cannot hide it",
         })
       })
 
@@ -846,7 +846,7 @@ function suite(
           else
             expect(outcome).toEqual([
               undefined,
-              "events holds the entry events/fair; a singleton holds events/main alone",
+              "events holds 1 entry beside events/main; a singleton holds events/main alone",
             ])
         }
       })
@@ -865,7 +865,7 @@ function suite(
           await failure(updateCollection({ ...editor(), db: late }, current, version, { ...page, singleton: true })),
         ).toEqual({
           status: 409,
-          message: "events holds the entry events/fair; a singleton holds events/main alone",
+          message: "events holds 1 entry beside events/main; a singleton holds events/main alone",
         })
         const early: Database = {
           ...db,
@@ -955,7 +955,7 @@ function suite(
           )
         expect(await create("fair")).toBeUndefined()
         expect(await create("fair")).toEqual({ status: 409, message: "events/fair exists already" })
-        expect(await create("other")).toEqual({ status: 409, message: "/fair is the path of events/fair" })
+        expect(await create("other")).toEqual({ status: 409, message: "/fair is the path of another entry" })
         expect(await create("x", "gone", null)).toEqual({ status: 404, message: 'no collection "gone" on this site' })
         expect(await create("app", "posts")).toBeUndefined()
       })

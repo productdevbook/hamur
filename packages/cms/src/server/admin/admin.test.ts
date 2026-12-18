@@ -26,7 +26,7 @@ import { answerAdminApi } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import type { AdminInvite } from "./invites.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
-import { adminShell, answerAdminPage } from "./shell.ts"
+import { adminShell, answerAdminPage, type AdminState } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
 import { refuseWrite } from "./write.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
@@ -400,7 +400,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const change = await api("collections/events", { method: "PATCH", json: { version: 1, singleton: true } })
         expect(await json(change)).toEqual([
           409,
-          { message: "events holds the entry events/fair; a singleton holds events/main alone" },
+          { message: "events holds 1 entry beside events/main; a singleton holds events/main alone" },
         ])
       })
 
@@ -1377,6 +1377,38 @@ when { principal.role == "contributor" && ${when} };`
         })
       })
 
+      test("no refusal of a collection, a path or a redirect names the entry", async () => {
+        const schema = { type: "object" }
+        const made = await api("collections", { method: "POST", json: { name: "events", type: "page", schema } })
+        expect(made.status).toBe(201)
+        const live = { collection: "events", status: "published", published_at: at(0) }
+        await insert("secret", live)
+        await insert("other", { collection: "events" })
+        const rule = `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry)
+when { principal.role == "editor" && resource.id == "secret" };`
+        const ask = async (method: string, path: string, body: unknown) => {
+          const response = await api(path, { user: "bob", method, json: body })
+          return [response.status, ((await response.json()) as { message: string }).message]
+        }
+        try {
+          await policies({ "closed.cedar": rule })
+          expect((await api("c/events/secret", { user: "bob" })).status).toBe(403)
+          expect(await ask("PATCH", "collections/events", { version: 1, singleton: true })).toEqual([
+            409,
+            "events holds 2 entries beside events/main; a singleton holds events/main alone",
+          ])
+          const taken = [409, "/secret is the path of another entry"]
+          expect(await ask("POST", "c/events", { id: "new", path: "/secret", data: {} })).toEqual(taken)
+          expect(await ask("PATCH", "c/events/other", { version: 1, path: "/secret" })).toEqual(taken)
+          expect(await ask("POST", "redirects", { from: "/secret", to: "/x" })).toEqual([
+            409,
+            "/secret is the path of a live entry; a redirect cannot hide it",
+          ])
+        } finally {
+          await policies()
+        }
+      })
+
       test("leaves out a row, with the file under it, and a file no row changed, over full pages", async () => {
         const count = PAGE_SIZE * 2 + 3
         const names = Array.from({ length: count }, (_, index) => `f${String(index).padStart(3, "0")}`)
@@ -1552,6 +1584,29 @@ when { resource in principal.tenant && resource.collection == "posts" };
         expect(await can("bob")).toEqual(["Cms::menus", "Cms::redirects", "Cms::collections"])
         expect(await can("dee")).toEqual([])
       })
+    })
+
+    test("the shell holds the collections and their schemas for a member who may Cms::read alone", async () => {
+      const schema = { type: "object", title: "Deals", properties: { amount: { type: "number" } } }
+      await api("collections", { method: "POST", json: { name: "deals", type: "data", schema } })
+      const shell = async (user: string) => {
+        const response = await answerAdminPage(request("/admin", { user }), deps)
+        const page = await response.text()
+        const state = JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(page)![1]!) as AdminState
+        return { status: response.status, page, names: state.collections.map(({ name }) => name) }
+      }
+      try {
+        await policies({
+          "closed.cedar": `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"read", resource) when { principal.role == "contributor" };`,
+        })
+        expect((await api("collections", { user: "dee" })).status).toBe(403)
+        const closed = await shell("dee")
+        expect([closed.status, closed.names]).toEqual([200, []])
+        expect(closed.page).not.toContain("amount")
+        expect((await shell("cy")).names).toEqual(["posts", "authors", "deals"])
+      } finally {
+        await policies()
+      }
     })
 
     describe("a collection only admins see", () => {
@@ -2066,7 +2121,7 @@ when { context has role && context.role == "author" };`,
         const hidden = await api("redirects", { method: "POST", json: { from: "/a", to: "/b" } })
         expect([hidden.status, await hidden.text()]).toEqual([
           409,
-          '{"message":"/a is the path of posts/a; a redirect cannot hide it"}',
+          '{"message":"/a is the path of a live entry; a redirect cannot hide it"}',
         ])
         expect((await api("redirects", { method: "POST", json: { from: "/old", to: "/a" } })).status).toBe(201)
         expect(await (await api("redirects")).json()).toMatchObject({
@@ -2081,7 +2136,7 @@ when { context has role && context.role == "author" };`,
         )
         expect(await json(held)).toEqual([
           409,
-          { message: "/intro is the path of docs/intro; a redirect cannot hide it" },
+          { message: "/intro is the path of a live entry; a redirect cannot hide it" },
         ])
         expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(200)
         expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(404)

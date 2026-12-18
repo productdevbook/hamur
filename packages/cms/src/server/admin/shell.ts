@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
 import { listCollections } from "../collections.ts"
-import { NOT_A_MEMBER, adminAccess, siteActions, type CmsAction } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allows, siteActions, type CmsAction } from "./access.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
@@ -12,6 +12,7 @@ export interface AdminState {
   user: string
   /** The site-wide actions the policies let the user do; the API asks them again. */
   can: CmsAction[]
+  /** None for a user the policies refuse `Cms::read`. */
   collections: AdminCollection[]
   /** Why no one can be invited, shown in place of the form. */
   noInvites?: string
@@ -123,7 +124,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     base,
     user: access.user,
     can: await siteActions(event, tenant),
-    collections: await editedCollections(deps, db, tenant),
+    collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
   })
 }

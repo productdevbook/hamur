@@ -132,13 +132,14 @@ async function announced({ tenant }: CollectionWriter, name: string, deleted = f
 
 /** The 409 of a singleton over entries beside `main`, which no page would show. */
 async function refuseOthers({ db, tenant }: CollectionWriter, name: string): Promise<void> {
-  const other = await db.first<{
-    id: string
-  }>`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${name} AND id <> ${SINGLETON_ID}`
-  if (other)
+  const held = (await db.first<{
+    entries: number | string
+  }>`SELECT count(*) AS entries FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${name} AND id <> ${SINGLETON_ID}`)!
+  const entries = Number(held.entries)
+  if (entries > 0)
     throw createError({
       status: 409,
-      message: `${name} holds the entry ${name}/${other.id}; a singleton holds ${name}/${SINGLETON_ID} alone`,
+      message: `${name} holds ${entries} ${entries === 1 ? "entry" : "entries"} beside ${name}/${SINGLETON_ID}; a singleton holds ${name}/${SINGLETON_ID} alone`,
     })
 }
 
