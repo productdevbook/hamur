@@ -524,7 +524,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 - `cache: false` turns both off.
 - A redirect, a reload or an error answer is not stored.
 - `swr: true` and a `cache` without `maxAge` both mean 1 second.
-- The key holds the build id, the host, the path and the query, and the values of the `varies` headers, nothing else.
+- The key holds the build id, the tenant id when the app has tenants (`site.tenants` or a tenant source), the host, the path and the query, and the values of the `varies` headers, nothing else.
 - The cookie is not in it, and the page renders on a cache fork with an empty `event.context`, so a page whose data depends on the user needs `varies: ["cookie"]` and reads the session itself rather than a value server middleware set.
 - A request with an `authorization` header is neither served from the rule cache nor stored in it, unless `varies` lists `authorization`.
 - A WebSocket upgrade is never cached.
