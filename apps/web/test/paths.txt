@@ -1863,6 +1863,7 @@
 /errors/HAMUR_E7112
 /errors/HAMUR_E7113
 /errors/HAMUR_E7114
+/errors/HAMUR_E7115
 /errors/HAMUR_E7116
 /errors/HAMUR_E7118
 /errors/HAMUR_E7119

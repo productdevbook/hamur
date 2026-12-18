@@ -2130,6 +2130,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7112](/errors/HAMUR_E7112) | A cms option has an invalid value |  |
 | [HAMUR_E7113](/errors/HAMUR_E7113) | @hamur/cms needs a module that is not in use |  |
 | [HAMUR_E7114](/errors/HAMUR_E7114) | hamur cms runs in an app without cms() in use |  |
+| [HAMUR_E7115](/errors/HAMUR_E7115) | App SQL names a CMS table |  |
 | [HAMUR_E7116](/errors/HAMUR_E7116) | @hamur/cms needs a tag index shared by every instance |  |
 | [HAMUR_W7117](/errors/HAMUR_W7117) | The tag index of @hamur/cms is in one process |  |
 | [HAMUR_E7118](/errors/HAMUR_E7118) | An isr rule on vercel with @hamur/cms |  |
