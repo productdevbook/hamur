@@ -1,3 +1,25 @@
+// First, so that an app's `Prose<Tag>` file that this module reaches can extend a default of it.
+export {
+  ProseA,
+  ProseBlockquote,
+  ProseCode,
+  ProseEm,
+  ProseH1,
+  ProseH2,
+  ProseH3,
+  ProseH4,
+  ProseH5,
+  ProseH6,
+  ProseHr,
+  ProseImg,
+  ProseLi,
+  ProseOl,
+  ProseP,
+  ProsePre,
+  ProseStrong,
+  ProseTable,
+  ProseUl,
+} from "./vue-prose.ts"
 import {
   computed,
   defineComponent,
@@ -10,14 +32,15 @@ import {
   type ComputedRef,
   type PropType,
 } from "vue"
-import { Link, MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-vue"
+import { MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-vue"
 import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
 import { EDIT_ATTRIBUTE, editAttributes, type EditTarget } from "./edit.ts"
 import { checkPageCollection, loadPage, pageHead, pageKey, pageSeo, settledPage, type ContentPage } from "./page.ts"
-import { isInternal, prepare } from "./prose.ts"
+import { prepare } from "./prose.ts"
+import { DEFAULTS } from "./vue-prose.ts"
 import {
   ignore,
   searchCollectionOf,
@@ -40,80 +63,6 @@ export interface ContentRendererProps {
   excerpt?: boolean
   /** Space-separated tags whose element is dropped and whose children are kept. */
   unwrap?: string
-}
-
-const plain = (tag: string, name: string) =>
-  defineComponent({
-    name,
-    setup(_props, { slots }) {
-      return () => h(tag, null, slots.default?.())
-    },
-  })
-
-export const ProseH1 = plain("h1", "ProseH1")
-export const ProseH2 = plain("h2", "ProseH2")
-export const ProseH3 = plain("h3", "ProseH3")
-export const ProseH4 = plain("h4", "ProseH4")
-export const ProseH5 = plain("h5", "ProseH5")
-export const ProseH6 = plain("h6", "ProseH6")
-export const ProseP = plain("p", "ProseP")
-export const ProseUl = plain("ul", "ProseUl")
-export const ProseOl = plain("ol", "ProseOl")
-export const ProseLi = plain("li", "ProseLi")
-export const ProseBlockquote = plain("blockquote", "ProseBlockquote")
-export const ProseCode = plain("code", "ProseCode")
-export const ProseImg = plain("img", "ProseImg")
-export const ProseTable = plain("table", "ProseTable")
-export const ProseHr = plain("hr", "ProseHr")
-export const ProseStrong = plain("strong", "ProseStrong")
-export const ProseEm = plain("em", "ProseEm")
-
-/** An internal `href` is a `Link`, as `MarkdownRenderer` writes it. */
-export const ProseA = defineComponent({
-  name: "ProseA",
-  inheritAttrs: false,
-  props: { href: { type: String, default: undefined } },
-  setup(props, { attrs, slots }) {
-    return () =>
-      isInternal(props.href)
-        ? h(Link, { ...attrs, to: props.href }, { default: slots.default })
-        : h("a", { href: props.href, ...attrs }, slots.default?.())
-  },
-})
-
-export const ProsePre = defineComponent({
-  name: "ProsePre",
-  props: {
-    language: { type: String, default: undefined },
-    filename: { type: String, default: undefined },
-    highlights: { type: Array as PropType<number[]>, default: undefined },
-    code: { type: String, default: undefined },
-  },
-  setup(props, { slots }) {
-    return () => h("pre", props.filename === undefined ? null : { "data-filename": props.filename }, slots.default?.())
-  },
-})
-
-const DEFAULTS = {
-  a: ProseA,
-  h1: ProseH1,
-  h2: ProseH2,
-  h3: ProseH3,
-  h4: ProseH4,
-  h5: ProseH5,
-  h6: ProseH6,
-  p: ProseP,
-  ul: ProseUl,
-  ol: ProseOl,
-  li: ProseLi,
-  blockquote: ProseBlockquote,
-  pre: ProsePre,
-  code: ProseCode,
-  img: ProseImg,
-  table: ProseTable,
-  hr: ProseHr,
-  strong: ProseStrong,
-  em: ProseEm,
 }
 
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */

@@ -86,9 +86,12 @@ export const checks: ConformanceCheck[] = [
     ],
   },
   {
-    name: "the app's ProseA and ProsePre files replace the defaults in a ContentRenderer: every link has data-prose-a and the pre gets its language as a prop",
+    name: "the app's ProseA and ProsePre files replace the defaults in a ContentRenderer: the internal link carries the file's data-prose-a and Link's markup on one element, and the pre gets its language as a prop",
     path: "/content-renderer",
-    contains: [/<a\b[^>]*\bdata-prose-a\b[^>]*>/, /<pre\b[^>]*\bdata-language="ts"[^>]*>/],
+    contains: [
+      /<a\b(?=[^>]*\bdata-prose-a\b)(?=[^>]*\bhref="\/about")(?=[^>]*\bdata-hamur-prefetch\b)[^>]*>/,
+      /<pre\b[^>]*\bdata-language="ts"[^>]*>/,
+    ],
   },
   {
     name: "K85 · the app's ProsePre gets the pre's filename and highlights as props",
