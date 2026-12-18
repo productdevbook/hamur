@@ -1,4 +1,13 @@
-import { createError, enqueue, revalidateTag, useLogger, withLock, type SqlFragment, type TaskName } from "hamur/server"
+import {
+  createError,
+  enqueue,
+  revalidateTag,
+  useLogger,
+  useStorage,
+  withLock,
+  type SqlFragment,
+  type TaskName,
+} from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
 import type { Database } from "@hamur/db"
 import { assertEntryFits } from "./entry-size.ts"
@@ -85,7 +94,7 @@ function rowJson(dialect: Dialect): string {
   return `${fn}(${pairs.join(", ")})`
 }
 
-/** Statements 2 and 3 of a write: the revision and the audit row of the row `writeId` wrote, selected from it. */
+/** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it. */
 function records(
   tenant: string,
   collection: string,
@@ -94,15 +103,16 @@ function records(
   action: string,
   user: string | null,
   now: Date,
+  auditId: string = crypto.randomUUID(),
 ) {
   return [
     statement(
       (bind, dialect) =>
-        `INSERT INTO cms_revisions (tenant_id, entry_id, version, entry, author, created_at) SELECT tenant_id, id, version, ${rowJson(dialect)}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+        `INSERT INTO cms_revisions (tenant_id, collection, entry_id, version, entry, author, created_at) SELECT tenant_id, collection, id, version, ${rowJson(dialect)}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
     ),
     statement(
       (bind, dialect) =>
-        `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, id, version FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+        `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, auditId, "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, collection, id, version FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
     ),
   ]
 }
@@ -237,7 +247,10 @@ export interface NewEntry {
   body?: unknown
 }
 
-/** A new `draft` at version 1: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. */
+/**
+ * A new `draft`: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. Its version is 1, or for
+ * the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`.
+ */
 export async function createEntry(
   writer: Writer,
   collection: string,
@@ -262,7 +275,7 @@ export async function createEntry(
       bindJson(bind, dialect, entry.data),
       bindJson(bind, dialect, entry.body),
       bind(user),
-      "1",
+      `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)}), 0) + 1`,
       bind(writeId),
       bind(now),
       bind(now),
@@ -270,7 +283,8 @@ export async function createEntry(
     const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
     return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
   })
-  const [revision, audit] = records(tenant, collection, id, writeId, "create", user, now)
+  const auditId = crypto.randomUUID()
+  const [revision, audit] = records(tenant, collection, id, writeId, "create", user, now, auditId)
   const [, written] = await db.batch([db.run`${insert}`, db.run`${revision!}`, db.run`${audit!}`])
   if (written.changes === 0) {
     const taken =
@@ -281,8 +295,12 @@ export async function createEntry(
       createError({ status: 409, message: `${label(collection, id)} exists already` })
     )
   }
-  await announced(writer, { tenant, collection, id, version: 1 })
-  return { id, version: 1 }
+  const created = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${auditId}`
+  const version = versionOf(created!.version)
+  await announced(writer, { tenant, collection, id, version })
+  return { id, version }
 }
 
 export interface EntryEdit {
@@ -344,7 +362,10 @@ export interface EntryPublish {
   until?: Date | null
 }
 
-/** A `draft` or `scheduled` entry to `published` from `at` (default now), or to `scheduled` when `at` is later than now. */
+/**
+ * A `draft` entry to `published` from `at` (default now), or a `draft` or `scheduled` one to `scheduled` when `at` is later than
+ * now; only `cms:due` moves a `scheduled` entry to `published`.
+ */
 export async function publishEntry(
   writer: Writer,
   collection: string,
@@ -357,7 +378,7 @@ export async function publishEntry(
   const change: Change = {
     action: status === "scheduled" ? "schedule" : "publish",
     set: (bind) => `status = '${status}', published_at = ${bind(from)}, unpublish_at = ${bind(until ?? null)}`,
-    ...statusRule("publish", ["draft", "scheduled"]),
+    ...(status === "scheduled" ? statusRule("schedule", ["draft", "scheduled"]) : statusRule("publish", ["draft"])),
   }
   return { version: await write({ ...writer, now }, collection, id, version, change), status }
 }
@@ -439,7 +460,7 @@ export async function deleteEntry(
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)} AND trashed_at IS NOT NULL`
   const audit = statement(
     (bind, dialect) =>
-      `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, 'delete', id, version FROM cms_entries WHERE ${guard(bind)}`,
+      `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, 'delete', collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
   )
   const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
   const [written] = await db.batch([db.run`${audit}`, db.run`${remove}`])
@@ -463,13 +484,18 @@ export const entryTags = (tenant: string, collection: string, id: string): strin
 
 /**
  * The body of `cms:announce`: revalidates the entry's tags, then sets `announced_version` where it is lower, so a repeat costs a
- * counter and nothing else. A deleted entry has no row to mark.
+ * counter and nothing else. A deleted entry has no row to mark. `expired`, for an entry whose `unpublish_at` has passed, announces
+ * it even when its version is announced.
  */
-export async function announceEntry(db: Database, { tenant, collection, id, version }: Announcement): Promise<void> {
+export async function announceEntry(
+  db: Database,
+  { tenant, collection, id, version }: Announcement,
+  { expired = false }: { expired?: boolean } = {},
+): Promise<void> {
   const row = await db.first<{
     announced_version: number | string
   }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-  if (row && versionOf(row.announced_version) >= version) return
+  if (!expired && row && versionOf(row.announced_version) >= version) return
   await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
   if (row)
     await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
@@ -477,72 +503,103 @@ export async function announceEntry(db: Database, { tenant, collection, id, vers
 
 export interface Sweep {
   now?: Date
+  /** The `now` of the last sweep that ran to its end: an entry whose `unpublish_at` passed after it is announced. Default: every entry past its `unpublish_at`. */
+  since?: Date
+  /** Whether the lock's lease still holds; the sweep stops before the first step after it does not. */
+  holds?(): boolean
   /** Default `announceEntry` on `db`. */
-  announce?(announcement: Announcement): Promise<void>
+  announce?(announcement: Announcement, expired: boolean): Promise<void>
   log?: { error(error: unknown, message: string): void }
 }
 
+type Due = { tenant_id: string; id: string; collection: string; version: number | string }
+
 /**
- * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published`, each
- * `published` entry whose `unpublish_at` has passed to `draft` (both through the write batch, so an edit at the same time wins
- * or loses as a whole), then `cms:announce` for every entry whose `announced_version` is behind its `version`.
+ * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published` through the write
+ * batch, so an edit at the same time wins or loses as a whole; an announce of each entry whose `unpublish_at` passed since `since`,
+ * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`.
+ * Resolves the `since` of the next sweep: `now` once every expired entry is announced, else the point the announces stopped at.
  */
-export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<void> {
+export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<Date | undefined> {
   const now = sweep.now ?? new Date()
-  const announce = sweep.announce ?? ((announcement: Announcement) => announceEntry(db, announcement))
+  const holds = sweep.holds ?? (() => true)
+  const announce =
+    sweep.announce ?? ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired }))
   const log = sweep.log ?? useLogger().child({ name: "cms" })
-  type Due = { tenant_id: string; id: string; collection: string; version: number | string }
-  const moves: Array<[Due[], Change]> = [
-    [
-      await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL`,
-      {
-        action: "publish",
-        set: () => "status = 'published'",
-        where: "status = 'scheduled' AND trashed_at IS NULL",
-        refused: () => "",
-      },
-    ],
-    [
-      await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'published' AND unpublish_at <= ${now} AND trashed_at IS NULL`,
-      {
-        action: "unpublish",
-        set: () => "status = 'draft'",
-        where: "status = 'published' AND trashed_at IS NULL",
-        refused: () => "",
-      },
-    ],
-  ]
-  for (const [rows, change] of moves)
-    for (const row of rows) {
-      try {
-        await commit(db, row.tenant_id, row.collection, row.id, versionOf(row.version), change, null, now)
-      } catch (error) {
-        if ((error as { status?: number }).status !== 409 && (error as { status?: number }).status !== 404)
-          log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be moved by the sweep`)
-      }
-    }
-  const behind = await db.sql<{
-    tenant_id: string
-    collection: string
-    id: string
-    version: number | string
-  }>`SELECT tenant_id, collection, id, version FROM cms_entries WHERE announced_version < version`
-  for (const row of behind) {
-    const announcement = {
-      tenant: row.tenant_id,
-      collection: row.collection,
-      id: row.id,
-      version: versionOf(row.version),
-    }
+  const announcementOf = (row: Due): Announcement => ({
+    tenant: row.tenant_id,
+    collection: row.collection,
+    id: row.id,
+    version: versionOf(row.version),
+  })
+  const publish: Change = {
+    action: "publish",
+    set: () => "status = 'published'",
+    where: "status = 'scheduled' AND trashed_at IS NULL",
+    refused: () => "",
+  }
+  const due =
+    await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL`
+  for (const row of due) {
+    if (!holds()) return sweep.since
     try {
-      await announce(announcement)
+      await commit(db, row.tenant_id, row.collection, row.id, versionOf(row.version), publish, null, now)
+    } catch (error) {
+      if ((error as { status?: number }).status !== 409 && (error as { status?: number }).status !== 404)
+        log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be published by the sweep`)
+    }
+  }
+  const since = sweep.since
+  const pastUnpublish = statement(
+    (bind) =>
+      `SELECT tenant_id, id, collection, version, unpublish_at FROM cms_entries WHERE status IN ('published', 'scheduled') AND trashed_at IS NULL AND unpublish_at <= ${bind(now)}${since ? ` AND unpublish_at > ${bind(since)}` : ""} ORDER BY unpublish_at`,
+  )
+  const expired = await db.sql<Due & { unpublish_at: string | Date }>`${pastUnpublish}`
+  for (const row of expired) {
+    if (!holds()) return new Date(new Date(row.unpublish_at).getTime() - 1)
+    try {
+      await announce(announcementOf(row), true)
     } catch (error) {
       log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
     }
   }
+  const behind =
+    await db.sql<Due>`SELECT tenant_id, collection, id, version FROM cms_entries WHERE announced_version < version`
+  for (const row of behind) {
+    if (!holds()) break
+    try {
+      await announce(announcementOf(row), false)
+    } catch (error) {
+      log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
+    }
+  }
+  return now
 }
 
-/** `cms:due`: the sweep under `withLock("cms:due")`, so one instance sweeps at a time; a run that finds the lock held does nothing and resolves `false`. */
+/** The lease of `cms:due` in seconds, one schedule apart: the sweep stops taking steps `SWEEP_MARGIN` ms before it ends. */
+const LEASE = 60
+const SWEEP_MARGIN = 10_000
+const SINCE_KEY = "cms:due:since"
+
+/**
+ * `cms:due`: the sweep under `withLock("cms:due")`, so one instance sweeps at a time, and within the lock's lease, so the next
+ * minute's run finds it released; what is left is swept then. A run that finds the lock held does nothing and resolves `false`.
+ */
 export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean> {
-  return (await withLock("cms:due", () => sweepDue(db, log ? { log } : {}))).ran
+  const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
+  const outcome = await withLock(
+    "cms:due",
+    async () => {
+      const storage = useStorage("data")
+      const stored = await storage.getItem<string>(SINCE_KEY)
+      const since = await sweepDue(db, {
+        holds: () => Date.now() < stop,
+        ...(typeof stored === "string" ? { since: new Date(stored) } : {}),
+        ...(log ? { log } : {}),
+      })
+      if (since) await storage.setItem(SINCE_KEY, since.toISOString())
+    },
+    { ttl: LEASE },
+  )
+  return outcome.ran
 }

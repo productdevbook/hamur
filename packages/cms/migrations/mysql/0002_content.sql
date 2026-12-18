@@ -40,10 +40,11 @@ create index cms_entries_status on cms_entries (tenant_id, collection, status, p
 
 create table cms_revisions (
   tenant_id varchar(64) not null,
+  collection varchar(128) not null,
   entry_id varchar(191) not null,
   version bigint not null,
   entry json not null,
   author varchar(191),
   created_at datetime(3) not null,
-  primary key (tenant_id, entry_id, version)
+  primary key (tenant_id, collection, entry_id, version)
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;

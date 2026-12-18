@@ -5,7 +5,7 @@ import { cachedHandler } from "../../../hamur/src/server/cache.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
-import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
+import { mountStorage, useStorage } from "../../../hamur/src/server/storage/index.ts"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import openD1 from "../../../db/src/connectors/d1.ts"
@@ -199,12 +199,12 @@ function suite(
       expect(await publishEntry(writer(), "posts", "a", { version: 1 })).toEqual({ version: 2, status: "published" })
       expect(await failure(publishEntry(writer(), "posts", "a", { version: 2 }))).toEqual({
         status: 409,
-        message: "posts/a is published; publish takes a draft or scheduled entry",
+        message: "posts/a is published; publish takes a draft entry",
       })
       expect(await archiveEntry(writer(), "posts", "a", { version: 2 })).toEqual({ version: 3, status: "archived" })
       expect(await failure(publishEntry(writer(), "posts", "a", { version: 3 }))).toEqual({
         status: 409,
-        message: "posts/a is archived; publish takes a draft or scheduled entry",
+        message: "posts/a is archived; publish takes a draft entry",
       })
       expect(await unpublishEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4, status: "draft" })
       expect(await failure(unpublishEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
@@ -215,12 +215,27 @@ function suite(
         version: 5,
         status: "scheduled",
       })
-      expect(await unpublishEntry(writer(), "posts", "a", { version: 5 })).toEqual({ version: 6, status: "draft" })
+      expect(await failure(publishEntry(writer(), "posts", "a", { version: 5 }))).toEqual({
+        status: 409,
+        message: "posts/a is scheduled; publish takes a draft entry",
+      })
+      expect(await publishEntry(writer(), "posts", "a", { version: 5, at: new Date(Date.now() + 2 * HOUR) })).toEqual({
+        version: 6,
+        status: "scheduled",
+      })
+      expect(
+        await failure(publishEntry(writer(), "posts", "a", { version: 6, at: new Date(Date.now() - HOUR) })),
+      ).toEqual({
+        status: 409,
+        message: "posts/a is scheduled; publish takes a draft entry",
+      })
+      expect(await unpublishEntry(writer(), "posts", "a", { version: 6 })).toEqual({ version: 7, status: "draft" })
       expect((await audit("a")).map(([action]) => action)).toEqual([
         "create",
         "publish",
         "archive",
         "unpublish",
+        "schedule",
         "schedule",
         "unpublish",
       ])
@@ -230,9 +245,10 @@ function suite(
         "archived",
         "draft",
         "scheduled",
+        "scheduled",
         "draft",
       ])
-      expect(announced.map(({ version }) => version)).toEqual([1, 2, 3, 4, 5, 6])
+      expect(announced.map(({ version }) => version)).toEqual([1, 2, 3, 4, 5, 6, 7])
     })
 
     test("trash hides an entry in every status, restore brings it back as it was, and a delete from the trash keeps its revisions", async () => {
@@ -276,6 +292,25 @@ function suite(
       expect(announced.at(-1)).toEqual({ tenant, collection: "posts", id: "a", version: 5 })
     })
 
+    test("an id deleted from the trash can be created again: its versions go on after the revisions kept of it", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await trashEntry(writer(), "posts", "a", { version: 1 })
+      await deleteEntry(writer(), "posts", "a", { version: 2 })
+      expect(await createEntry(writer(), "posts", post("a", "again"))).toEqual({ id: "a", version: 3 })
+      expect(await row("a")).toMatchObject({ status: "draft", trashed_at: null })
+      expect(Number((await row("a"))!.version)).toBe(3)
+      const kept = await revisions("a")
+      expect(kept.map(({ version }) => version)).toEqual([1, 2, 3])
+      expect(kept[2]!.entry).toMatchObject({ status: "draft", data: { title: "again" } })
+      expect((await audit("a")).at(-1)).toEqual(["create", 3, "ada"])
+      expect(announced.at(-1)).toEqual({ tenant, collection: "posts", id: "a", version: 3 })
+      expect(await updateEntry(writer(), "posts", "a", { version: 3, data: { title: "on" } })).toEqual({ version: 4 })
+      const [stored] = await db.sql<{
+        collection: string
+      }>`select collection from cms_revisions where tenant_id = ${tenant} and entry_id = 'a' and version = 4`
+      expect(stored).toEqual({ collection: "posts" })
+    })
+
     test("a scheduled entry is absent before its time and present after it in a fresh render, without a sweep", async () => {
       const now = new Date()
       await createEntry(writer(now), "posts", post("a"))
@@ -290,7 +325,7 @@ function suite(
       expect(await row("a")).toMatchObject({ status: "scheduled" })
     })
 
-    test("the sweep publishes what is due, unpublishes what expired, and leaves announced_version equal to version", async () => {
+    test("the sweep publishes what is due, announces what expired without moving it, and leaves announced_version equal to version", async () => {
       const now = new Date()
       await createEntry(writer(now), "posts", post("due"))
       await createEntry(writer(now), "posts", post("later"))
@@ -300,17 +335,31 @@ function suite(
       await publishEntry(writer(now), "posts", "ends", { version: 1, until: new Date(now.getTime() + HOUR) })
       const sweepAt = new Date(now.getTime() + 2 * HOUR)
       expect(await visible(sweepAt)).toEqual(["due"])
-      await sweepDue(db, { now: sweepAt })
+      const calls: Array<[string, boolean]> = []
+      const announce = async (announcement: Announcement, expired: boolean) => {
+        if (announcement.tenant === tenant) calls.push([announcement.id, expired])
+        await announceEntry(db, announcement, { expired })
+      }
+      const since = await sweepDue(db, { now: sweepAt, announce })
+      expect(since).toEqual(sweepAt)
+      expect(calls).toContainEqual(["ends", true])
       expect(await row("due")).toMatchObject({ status: "published" })
       expect(await row("later")).toMatchObject({ status: "scheduled" })
-      expect(await row("ends")).toMatchObject({ status: "draft" })
+      expect(await row("ends")).toMatchObject({ status: "published" })
+      expect(Number((await row("ends"))!.version)).toBe(2)
       for (const id of ["due", "later", "ends"]) {
         const { version, announced_version } = (await row(id))!
         expect(Number(announced_version), id).toBe(Number(version))
       }
       expect((await audit("due")).at(-1)).toEqual(["publish", 3, null])
-      expect((await audit("ends")).at(-1)).toEqual(["unpublish", 3, null])
+      expect(await audit("ends")).toEqual([
+        ["create", 1, "ada"],
+        ["publish", 2, "ada"],
+      ])
       expect(await visible(sweepAt)).toEqual(["due"])
+      calls.length = 0
+      await sweepDue(db, { now: new Date(sweepAt.getTime() + 60_000), since, announce })
+      expect(calls).toEqual([])
     })
 
     test("when a scheduled publish or unpublish time passes, cms:due drops the cached answers that read the collection or the entry", async () => {
@@ -351,20 +400,28 @@ function suite(
       expect(await answer(page, "/ends")).toBe("")
     })
 
-    test("a publish and a sweep at once: one wins, the other changes nothing", async () => {
+    test("an unpublish and a sweep at once: one wins, the other changes nothing", async () => {
       const now = new Date()
       await createEntry(writer(now), "posts", post("a"))
       await publishEntry(writer(now), "posts", "a", { version: 1, at: new Date(now.getTime() + HOUR) })
       const later = new Date(now.getTime() + 2 * HOUR)
-      const [published] = await Promise.all([
-        failure(publishEntry(writer(later), "posts", "a", { version: 2 })),
+      const [unpublished] = await Promise.all([
+        failure(unpublishEntry(writer(later), "posts", "a", { version: 2 })),
         sweepDue(db, { now: later, announce: async () => {} }),
       ])
-      if (published !== undefined) expect(published).toEqual({ status: 409, message: CHANGED(2, 3) })
-      expect(await row("a")).toMatchObject({ status: "published" })
-      expect(Number((await row("a"))!.version)).toBe(3)
+      const { status, version } = (await row("a"))!
+      expect(Number(version)).toBe(3)
+      if (unpublished === undefined) expect(status).toBe("draft")
+      else {
+        expect(unpublished).toEqual({ status: 409, message: CHANGED(2, 3) })
+        expect(status).toBe("published")
+      }
       expect((await revisions("a")).map(({ version }) => version)).toEqual([1, 2, 3])
-      expect((await audit("a")).filter(([action]) => action === "publish")).toHaveLength(1)
+      expect((await audit("a")).map(([action]) => action)).toEqual([
+        "create",
+        "schedule",
+        unpublished === undefined ? "unpublish" : "publish",
+      ])
     })
 
     test("a queue run that throws after the commit is announced by the next sweep, and the announce drops the cached answers", async () => {
@@ -411,8 +468,57 @@ function suite(
       expect(Number((await row("a"))!.announced_version)).toBe(3)
     })
 
-    test("cms:due holds the lock: of two runs at once one sweeps", async () => {
+    test("a sweep whose lease ends stops before its next step, and the next sweep does the rest", async () => {
+      const now = new Date()
+      for (const id of ["a", "b"]) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, at: new Date(now.getTime() + HOUR) })
+      }
+      const sweepAt = new Date(now.getTime() + 2 * HOUR)
+      let steps = 0
+      expect(await sweepDue(db, { now: sweepAt, holds: () => steps++ < 1 })).toBeUndefined()
+      const statuses = async () => [(await row("a"))!.status, (await row("b"))!.status].sort()
+      expect(await statuses()).toEqual(["published", "scheduled"])
+      await sweepDue(db, { now: sweepAt })
+      expect(await statuses()).toEqual(["published", "published"])
+    })
+
+    test("a sweep stopped among the expired entries resumes at the first one it did not announce", async () => {
+      const now = new Date()
+      for (const [id, hours] of [
+        ["x", 10],
+        ["y", 11],
+      ] as const) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
+      }
+      const sweepAt = new Date(now.getTime() + 12 * HOUR)
+      await sweepDue(db, { now: sweepAt, since: sweepAt, announce: async () => {} })
+      const expired: string[] = []
+      const announce = async (announcement: Announcement, isExpired: boolean) => {
+        if (isExpired && announcement.tenant === tenant) expired.push(announcement.id)
+      }
+      let steps = 0
+      const first = await sweepDue(db, {
+        now: sweepAt,
+        since: new Date(now.getTime() + 9 * HOUR),
+        announce,
+        holds: () => steps++ < 1,
+      })
+      expect(expired).toEqual(["x"])
+      expect(first).toEqual(new Date(now.getTime() + 11 * HOUR - 1))
+      const second = await sweepDue(db, { now: sweepAt, since: first, announce })
+      expect(expired).toEqual(["x", "y"])
+      expect(second).toEqual(sweepAt)
+      await sweepDue(db, { now: new Date(sweepAt.getTime() + 60_000), since: second, announce })
+      expect(expired).toEqual(["x", "y"])
+    })
+
+    test("cms:due holds the lock: of two runs at once one sweeps, and a run that ends keeps where its next one starts", async () => {
+      await useStorage("data").removeItem("cms:due:since")
       expect((await Promise.all([runDue(db), runDue(db)])).sort()).toEqual([false, true])
+      const since = await useStorage("data").getItem<string>("cms:due:since")
+      expect(typeof since).toBe("string")
       expect(await runDue(db)).toBe(true)
     })
 

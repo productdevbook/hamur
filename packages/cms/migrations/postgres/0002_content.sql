@@ -40,10 +40,11 @@ create index cms_entries_status on cms_entries (tenant_id, collection, status, p
 
 create table cms_revisions (
   tenant_id text not null,
+  collection text not null,
   entry_id text not null,
   version bigint not null,
   entry jsonb not null,
   author text,
   created_at timestamptz not null,
-  primary key (tenant_id, entry_id, version)
+  primary key (tenant_id, collection, entry_id, version)
 );

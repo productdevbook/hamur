@@ -61,8 +61,8 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "id"],
   },
   cms_revisions: {
-    columns: ["tenant_id", "entry_id", "version", "entry", "author", "created_at"],
-    primaryKey: ["tenant_id", "entry_id", "version"],
+    columns: ["tenant_id", "collection", "entry_id", "version", "entry", "author", "created_at"],
+    primaryKey: ["tenant_id", "collection", "entry_id", "version"],
   },
   cms_media: {
     columns: [
@@ -87,8 +87,8 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "id"],
   },
   cms_media_usage: {
-    columns: ["tenant_id", "media_id", "entry_id"],
-    primaryKey: ["tenant_id", "media_id", "entry_id"],
+    columns: ["tenant_id", "media_id", "collection", "entry_id"],
+    primaryKey: ["tenant_id", "media_id", "collection", "entry_id"],
   },
   cms_menus: {
     columns: ["tenant_id", "id", "name", "items", "version", "updated_at"],
@@ -99,7 +99,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "from_path"],
   },
   cms_audit: {
-    columns: ["tenant_id", "id", "at", "user_id", "action", "entry_id", "version", "detail"],
+    columns: ["tenant_id", "id", "at", "user_id", "action", "collection", "entry_id", "version", "detail"],
     primaryKey: ["tenant_id", "id"],
   },
   cms_usage: { columns: ["tenant_id", "metric", "value"], primaryKey: ["tenant_id", "metric"] },
@@ -108,7 +108,18 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "id"],
   },
   cms_comments: {
-    columns: ["tenant_id", "id", "entry_id", "parent_id", "author_name", "user_id", "body", "status", "created_at"],
+    columns: [
+      "tenant_id",
+      "id",
+      "collection",
+      "entry_id",
+      "parent_id",
+      "author_name",
+      "user_id",
+      "body",
+      "status",
+      "created_at",
+    ],
     primaryKey: ["tenant_id", "id"],
   },
 }
@@ -123,10 +134,10 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: false, columns: ["tenant_id", "collection", "status", "published_at"] },
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
-  cms_media_usage: [{ unique: false, columns: ["tenant_id", "entry_id"] }],
+  cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
   cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],
   cms_submissions: [{ unique: false, columns: ["tenant_id", "form", "created_at"] }],
-  cms_comments: [{ unique: false, columns: ["tenant_id", "entry_id", "status"] }],
+  cms_comments: [{ unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] }],
 }
 
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]

@@ -5,6 +5,7 @@ import { defineTask } from "hamur/server"
 import { runDue } from "../publish.ts"
 
 export default defineTask({
-  description: "Publish and unpublish the entries that are due, then announce every write not announced yet",
+  description:
+    "Publish the scheduled entries that are due, announce those past their unpublish time, then every write not announced yet",
   run: (_payload: undefined, ctx) => runDue(useDatabase(connection), ctx.log),
 })

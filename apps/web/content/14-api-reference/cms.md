@@ -156,7 +156,7 @@ An entry is in one status, and moves only as the table says:
 | `published` | yes, until `unpublish_at` | `draft`, `archived`                 |
 | `archived`  | no                        | `draft`                             |
 
-The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions`.
+The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions`. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it.
 
 Every write of an entry (a create, a save, a publish or schedule, an unpublish, an archive, a trash, a restore) is one `db.batch`, atomic on every connector, D1 included: an `UPDATE` of the row that requires the version the editor loaded and stamps the write's own id, then the revision and the `cms_audit` row, both selected by that id. A write that lost to another one changes nothing and answers 409 with the version it had and the version now:
 
@@ -164,11 +164,11 @@ Every write of an entry (a create, a save, a publish or schedule, an unpublish, 
 This entry changed since you opened it (version 7, now 8). Reload to see the changes.
 ```
 
-A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is archived; publish takes a draft or scheduled entry`), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
+A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. Each step is safe to repeat.
 
-The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published` and each `published` entry whose `unpublish_at` has passed to `draft`, through the same batch, so an edit at the same moment wins or loses as a whole, then runs `cms:announce` for every entry whose `announced_version` is behind its version: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")`, so of several instances one sweeps at a time; the lock needs the `data` storage mount on a driver with an atomic increment. On the static preset nothing is scheduled.
+The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there the time it last finished. On the static preset nothing is scheduled.
 
 ## `@hamur/cms/server`
 
