@@ -13,6 +13,9 @@ import type {
 } from "../index.ts"
 import type { ContentEntry } from "../types.ts"
 
+const queryOf = <T, K extends string = string>(event: HamurEvent, name: string) =>
+  createQuery<T, K>((query) => queryStore(store, name, query, event))
+
 type Collections = keyof HamurContentCollections | keyof HamurRunTimeCollections
 
 /** The names of `content.config.ts` and of the collections made at run time, `string` while typegen has written none of either. */
@@ -25,7 +28,7 @@ export function queryCollection<N extends QueriedName>(
 ): CollectionQueryBuilder<CollectionItem<N>, never, CollectionField<N>>
 export function queryCollection<T = ContentEntry>(event: HamurEvent, name: QueriedName): CollectionQueryBuilder<T>
 export function queryCollection(event: HamurEvent, name: string): CollectionQueryBuilder<any, never, any> {
-  return createQuery((query) => queryStore(store, name, query, event))
+  return queryOf(event, name)
 }
 
 /** The navigation tree from a handler, over any collection. */
@@ -34,7 +37,7 @@ export function queryCollectionNavigation(
   name: CollectionName,
   extraFields?: string[],
 ): Promise<NavigationItem[]> {
-  return navigationOf(() => queryCollection<ContentEntry>(event, name), extraFields)
+  return navigationOf(() => queryOf<ContentEntry>(event, name), extraFields)
 }
 
 /** The entries around `path` from a handler. */
@@ -44,7 +47,7 @@ export function queryCollectionItemSurroundings<N extends CollectionName, F exte
   path: string,
   options?: SurroundingsOptions<F>,
 ) {
-  return surroundingsOf<CollectionItem<N>, F>(() => queryCollection<CollectionItem<N>>(event, name), path, options)
+  return surroundingsOf<CollectionItem<N>, F>(() => queryOf<CollectionItem<N>>(event, name), path, options)
 }
 
 /** The sections of a collection's pages from a handler, over any collection. */
@@ -53,5 +56,5 @@ export function queryCollectionSearchSections(
   name: CollectionName,
   options?: SearchSectionsOptions,
 ): Promise<SearchSection[]> {
-  return searchSectionsOf(() => queryCollection<Record<string, unknown>>(event, name), options)
+  return searchSectionsOf(() => queryOf<Record<string, unknown>>(event, name), options)
 }

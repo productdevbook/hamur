@@ -18,10 +18,20 @@ const typesFile = (hamur: HamurContext) => join(hamur.options.buildDir, "types",
 /** The first line of a file `hamur cms pull` wrote. */
 const PULLED = "// Written by hamur cms pull"
 
+/** What a pull of no collection writes: a key that is no name, so `queryCollection(event, name)` is closed also when `content.config.ts` has none. */
+const NO_NAMES = `declare const pulled: unique symbol
+
+declare module "@hamur/content" {
+  interface HamurRunTimeCollections {
+    [pulled]: never
+  }
+}
+`
+
 /** `.hamur/types/cms.d.ts` as a pull writes it: the item of each of `collections`, which `queryCollection(event, name)` gives its query. */
 export function collectionTypes(collections: readonly SiteCollection[]): string {
   const head = [PULLED, 'import type {} from "@hamur/cms"', 'import type {} from "@hamur/content"', ""]
-  if (!collections.length) return [...head, "export {}", ""].join("\n")
+  if (!collections.length) return [...head, NO_NAMES].join("\n")
   return [
     ...head,
     'declare module "@hamur/content" {',

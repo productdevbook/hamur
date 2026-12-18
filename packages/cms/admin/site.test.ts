@@ -91,6 +91,32 @@ test("the navigation follows the list of the collections page, which another adm
   expect(doc.querySelector("main")!.textContent).not.toContain("No page of the admin is here.")
 })
 
+test("the list of a collections page left meanwhile does not change the navigation", async () => {
+  const made = (name: string) => ({ name, type: "page" as const, singleton: false, schema: { type: "object" } })
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://a.test/admin/collections",
+  })
+  const doc = window.document as unknown as Document
+  const answers: Array<(name: string) => void> = []
+  mountAdmin(
+    doc,
+    { base: "/admin", user: "ada", role: "admin", collections: [made("gone")] },
+    () =>
+      new Promise((resolve) =>
+        answers.push((name) => resolve(Response.json({ items: [{ ...made(name), app: false, version: 1 }] }))),
+      ),
+  )
+  const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")]
+  links()
+    .find((link) => link.textContent === "Collections")!
+    .click()
+  answers[1]!("fresh")
+  await settle()
+  answers[0]!("gone")
+  await settle()
+  expect(links()[1]!.textContent).toBe("fresh")
+})
+
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {
   let saves = 0
   const { doc, calls, click, field } = await mount("/admin/menus", (call) => {

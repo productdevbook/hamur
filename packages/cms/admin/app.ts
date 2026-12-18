@@ -78,7 +78,9 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     view.history.pushState(null, "", `${state.base}${path}`)
     render()
   }
+  let shows = 0
   const render = () => {
+    const own = ++shows
     const page = pageOf(state.base, view.location.pathname)
     const collection =
       page.name === "list" || page.name === "entry"
@@ -89,7 +91,14 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       page.name === "dashboard"
         ? dashboardPage(context).element
         : page.name === "collections"
-          ? collectionsPage({ doc, api, role: state.role, listed, saved, removed }).element
+          ? collectionsPage({
+              doc,
+              api,
+              role: state.role,
+              listed: (items) => own === shows && listed(items),
+              saved,
+              removed,
+            }).element
           : page.name === "menus"
             ? menusPage(context).element
             : page.name === "redirects"

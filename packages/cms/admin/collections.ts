@@ -46,11 +46,11 @@ const isLines = (value: unknown): value is string[] =>
   Array.isArray(value) &&
   value.every((item) => typeof item === "string" && item !== "" && item === item.trim() && !/[\r\n]/.test(item))
 
-/** The trimmed text of `input`, which shows `stored`, or `stored` as it is while nobody changed it. */
-const textOf = (input: HTMLInputElement, stored: string): (() => string) => {
-  const untouched = input.value
-  return () => (input.value === untouched ? stored : input.value.trim())
-}
+/** The trimmed text of `input`, or `stored` as it is while the input still shows it as `untouched`. */
+const textOf =
+  (input: HTMLInputElement, stored: string, untouched = input.value): (() => string) =>
+  () =>
+    input.value === untouched ? stored : input.value.trim()
 
 /** The kind `schema` is edited as; one its form has no control for is edited as JSON. */
 function kindOf(schema: JsonSchema): string {
@@ -260,6 +260,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       }
       const { title: _, ...rest } = schema
       const given = titleOf()
+      const typed = labelInput.value
       const changed = {
         type: type.value as ListedCollection["type"],
         singleton,
@@ -273,7 +274,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       if (!answer.ok) return
       version = answer.data.version
       schema = changed.schema
-      titleOf = textOf(labelInput, given)
+      titleOf = textOf(labelInput, given, typed)
       label = collectionLabel({ name, schema })
       title.textContent = label
       ctx.saved?.({ name, app: false, version, ...changed })
@@ -330,6 +331,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
   ])
   create.addEventListener("submit", async (event) => {
     event.preventDefault()
+    const asked = name.value
     await loaded
     const made = {
       type: "page" as const,
@@ -337,12 +339,12 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       schema: { type: "object", properties: { title: { type: "string", maxLength: 200 } }, required: [] },
     }
     const answer = await api.send<{ name: string; version: number }>("POST", "collections", {
-      name: name.value,
+      name: asked,
       ...made,
     })
     notice.textContent = answer.ok ? "" : answer.message
     if (!answer.ok) return
-    name.value = ""
+    if (name.value === asked) name.value = ""
     const collection = { ...made, ...answer.data, app: false }
     show(collection)
     ctx.saved?.(collection)

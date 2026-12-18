@@ -442,6 +442,22 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await save("POST", "c/posts", { id: "own", data: { title: "Hi", seo: {} } })).toBe(422)
       })
 
+      test("a data entry keeps its own readingTime and navigationDirs in the form, a page's are the build's", async () => {
+        const both = [
+          { collection: "posts", id: "fact", title: "Fact", readingTime: 7, navigationDirs: ["a"] },
+          { collection: "posts", id: "page", path: "/p", title: "Page", readingTime: 1, navigationDirs: [], toc: [] },
+        ] as unknown as ContentEntry[]
+        const own: AdminDeps = { ...mixed, mixed: { collections: ["posts"], files: async () => both, maxRows: 5 } }
+        const call = async (id: string, init = {}) =>
+          json(await answerAdminApi(request(`/admin/api/c/posts/${id}`, { user: "ada", ...init }), own))
+        const data = async (id: string) => ((await call(id))[1] as { entry: { data: unknown } }).entry.data
+        expect(await data("fact")).toEqual({ title: "Fact", readingTime: 7, navigationDirs: ["a"] })
+        expect(await data("page")).toEqual({ title: "Page" })
+        const saved = { title: "Fact", readingTime: 9 }
+        expect((await call("fact", { method: "PATCH", json: { version: 0, data: saved } }))[0]).toBe(200)
+        expect(await data("fact")).toEqual(saved)
+      })
+
       test("an emptied field of a file entry stays empty when it opens again, and the form saves as it opened", async () => {
         const save = (version: number, data: Record<string, unknown>) =>
           send("c/posts/intro", { method: "PATCH", json: { version, data } })

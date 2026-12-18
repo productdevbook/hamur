@@ -91,7 +91,7 @@ test(
 
 const REPO = join(PACKAGES, "..")
 
-/** What tsc says of the app's `server/titles.ts` and of the pulled types. */
+/** What tsc says of the app's `server/titles.ts`, of the pulled types and of the sources they import. */
 async function typecheck(root: string): Promise<string[]> {
   await Bun.write(
     join(root, "tsconfig.check.json"),
@@ -107,8 +107,9 @@ async function typecheck(root: string): Promise<string[]> {
     { cwd: root, stdout: "pipe", stderr: "pipe" },
   )
   const lines = (await new Response(proc.stdout).text()).split("\n")
-  await proc.exited
-  return lines.filter((line) => /^(server|\.hamur|error)/.test(line)).map((line) => line.replace(/\(\d+,/, "("))
+  const errors = lines.filter((line) => /error TS\d+/.test(line)).map((line) => line.replace(/\(\d+,/, "("))
+  expect((await proc.exited) === 0).toBe(errors.length === 0)
+  return errors
 }
 
 const serverFile = (rows: string, name = "events") => `import { queryCollection } from "@hamur/content/server"
@@ -169,6 +170,13 @@ test(
       await app.write("server/titles.ts", serverFile("return events.length", name))
       expect([name, (await typecheck(app.root)).length]).toEqual([name, errors])
     }
+    const emptied = new Database(join(app.root, ".data/site.sqlite"))
+    emptied.run("delete from cms_collections")
+    emptied.close()
+    expect((await hamur("cms", "pull", app.root)).code).toBe(0)
+    expect((await typecheck(app.root)).join("\n")).toContain("server/titles.ts(")
+    await app.write("server/titles.ts", "export {}")
+    expect(await typecheck(app.root)).toEqual([])
   },
   TIMEOUT,
 )

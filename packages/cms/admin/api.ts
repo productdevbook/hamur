@@ -16,13 +16,14 @@ export const segment = (value: string) => encodeURIComponent(value)
 /** The API at `<base>/api/`, through `fetcher`. */
 export function createApi(base: string, fetcher: Fetcher): AdminApi {
   const call = async <T>(path: string, init: RequestInit): Promise<Answer<T>> => {
-    let response: Response
+    let response: Response | undefined
     let text: string
     try {
       response = await fetcher(`${base}/api/${path}`, { credentials: "same-origin", ...init })
       text = await response.text()
     } catch {
-      return { ok: false, status: 0, message: "The server did not answer; check the connection and try again" }
+      const message = "The server did not answer; check the connection and try again"
+      return { ok: false, status: response?.status ?? 0, message }
     }
     let data: unknown
     try {

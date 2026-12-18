@@ -83,20 +83,23 @@ const DERIVED = new Set([
   "body",
   "stem",
   "extension",
-  "navigationDirs",
   "excerpt",
   "headings",
   "toc",
-  "readingTime",
 ])
+/** What it derives for a page alone; a data entry, which never has a `toc`, may have a field of its own by that name. */
+const PAGE_DERIVED = new Set(["navigationDirs", "readingTime"])
+
+const isDerived = (entry: ContentEntry, field: string): boolean =>
+  DERIVED.has(field) || (PAGE_DERIVED.has(field) && Object.hasOwn(entry, "toc"))
 
 /** The fields of `entry` its form does not hold, which a save of the form keeps. */
 export const derivedFields = (entry: ContentEntry): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(entry).filter(([field]) => DERIVED.has(field)))
+  Object.fromEntries(Object.entries(entry).filter(([field]) => isDerived(entry, field)))
 
 /** The fields of `entry` its form holds, without those the edit `row` cleared, which are stored as `null`. */
 export const formFields = (entry: ContentEntry, row?: MixedRow): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(entry).filter(([field]) => !DERIVED.has(field) && row?.data[field] !== null))
+  Object.fromEntries(Object.entries(entry).filter(([field]) => !isDerived(entry, field) && row?.data[field] !== null))
 
 const OWN = new Set(["id", "path", "locale", "body"])
 

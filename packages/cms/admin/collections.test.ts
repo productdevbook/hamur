@@ -143,6 +143,41 @@ test("a request that fails is said where it was made, and the page goes on", asy
   expect(list.element.textContent).toContain(message)
 })
 
+test("what is typed while a request runs is kept for the next one", async () => {
+  const bodies: Array<Record<string, unknown>> = []
+  let open = Promise.withResolvers<void>()
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) bodies.push(JSON.parse(String(init.body)))
+    await open.promise
+    return Response.json(init.method ? { name: bodies.at(-1)!.name ?? "events", version: 4 } : { items: [events] })
+  })
+  const page = collectionsPage({ doc, api, role: "admin" })
+  doc.body.replaceChildren(page.element)
+  const name = labelled(doc.body, "Collection name")[0]!
+  name.value = "fairs"
+  submit()
+  name.value = "shows"
+  open.resolve()
+  await page.loaded
+  await settle()
+  expect([bodies[0]!.name, name.value]).toEqual(["fairs", "shows"])
+  open = Promise.withResolvers<void>()
+  const label = labelled(section("events"), "Collection label")[0]!
+  label.value = "Spring"
+  await press(section("events"), "Save")
+  label.value = "Summer"
+  open.resolve()
+  await settle()
+  await press(section("events"), "Save")
+  expect(bodies.slice(1).map(({ schema }) => (schema as { title: string }).title)).toEqual(["Spring", "Summer"])
+})
+
+test("an answer whose body breaks off keeps its status", async () => {
+  const broken = () => new ReadableStream({ start: (controller) => controller.error(new TypeError("cut off")) })
+  const api = createApi("/admin", async () => new Response(broken(), { status: 409 }))
+  expect(await api.send("PATCH", "c/posts/a", {})).toMatchObject({ ok: false, status: 409 })
+})
+
 test("a collection made while the list loads is shown once", async () => {
   const stored: ListedCollection[] = []
   const answer = Promise.withResolvers<void>()

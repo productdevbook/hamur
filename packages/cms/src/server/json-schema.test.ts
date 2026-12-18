@@ -53,6 +53,18 @@ describe("schemaProblem", () => {
     )
   })
 
+  test("an object over the number of values is read no further than it", async () => {
+    let reads = 0
+    const wide = Object.defineProperties(
+      {},
+      Object.fromEntries(
+        Array.from({ length: 60_000 }, (_, at) => [`f${at}`, { enumerable: true, get: () => void reads++ }]),
+      ),
+    )
+    expect(schemaProblem(object({ a: { type: "string", default: wide } }))).toBe("schema holds more than 50000 values")
+    expect(reads).toBeLessThanOrEqual(50_000)
+  })
+
   test("a number JSON writes as null is refused, wherever the schema holds it", () => {
     const huge = JSON.parse("1e400") as number
     for (const field of [

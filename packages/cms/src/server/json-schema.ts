@@ -68,9 +68,8 @@ function outgrows(value: unknown, left: number, count: { values: number }): bool
   if (++count.values > VALUES_MAX) return true
   if (typeof value !== "object" || value === null) return false
   if (left === 0) return true
-  for (const item of Array.isArray(value) ? value : Object.values(value))
-    if (outgrows(item, left - 1, count)) return true
-  return false
+  if (Array.isArray(value)) return value.some((item) => outgrows(item, left - 1, count))
+  return Object.keys(value).some((name) => outgrows((value as Record<string, unknown>)[name], left - 1, count))
 }
 
 function nameProblem(at: string, name: string, root: boolean): string | undefined {

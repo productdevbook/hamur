@@ -919,6 +919,34 @@ function suite(
         ])
       })
 
+      test("an entry deleted for good between the check of a write and the write lets neither the write nor its audit row through", async () => {
+        const { version } = await createCollection(editor(), "events", page)
+        await createEntry({ ...writer(), app }, "events", { id: "fair", data: {} })
+        const audit = () => db.sql`select action from cms_audit where collection = 'events' and entry_id is null`
+        const before = await audit()
+        const racing: Database = {
+          ...db,
+          batch: (async (runs: Parameters<Database["batch"]>[0]) => {
+            const checked = await db.batch(runs.slice(0, 2))
+            await db.run`delete from cms_entries where collection = 'events'`
+            return [...checked, ...(await db.batch(runs.slice(2)))]
+          }) as Database["batch"],
+        }
+        const current = { name: "events", version, ...page }
+        const again = {
+          status: 409,
+          message: 'the last entry that kept the collection "events" from changing is gone now; try again',
+        }
+        expect(await failure(deleteCollection({ ...editor(), db: racing }, "events", version))).toEqual(again)
+        await createEntry({ ...writer(), app }, "events", { id: "fair", data: {} })
+        expect(
+          await failure(updateCollection({ ...editor(), db: racing }, current, version, { ...page, singleton: true })),
+        ).toEqual(again)
+        expect(await audit()).toEqual(before)
+        expect(await deleteCollection(editor(), "events", version)).toEqual({ name: "events" })
+        expect(await audit()).toHaveLength(before.length + 1)
+      })
+
       test("an entry of a site's collection is made with a path and a taken one refused; one of a collection that is gone is 404", async () => {
         await createCollection(editor(), "events", page)
         const create = (id: string, collection = "events", path: string | null = "/fair") =>

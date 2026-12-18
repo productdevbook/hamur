@@ -1,8 +1,8 @@
-import type { Database, Dialect } from "@hamur/db"
+import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
 import { DRAFT, schemaProblem, type JsonSchema } from "./json-schema.ts"
-import { bindAs, bindJson, readJson, statement, type Bind } from "./publish.ts"
+import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import { SINGLETON_ID } from "./singletons.ts"
 
 /** A collection a site made in the admin, a row of `cms_collections`. */
@@ -194,12 +194,19 @@ const changed = (from: number, now: number) =>
     message: `This collection changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`,
   })
 
+const unblocked = (name: string) =>
+  createError({
+    status: 409,
+    message: `the last entry that kept the collection ${shown(name)} from changing is gone now; try again`,
+  })
+
 async function holdsEntries({ db, tenant }: CollectionWriter, name: string) {
   const held = (await db.first<{
     entries: number | string
     trashed: number | string
   }>`SELECT count(*) AS entries, count(trashed_at) AS trashed FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${name}`)!
   const [entries, trashed] = [Number(held.entries), Number(held.trashed)]
+  if (entries === 0) return unblocked(name)
   return createError({
     status: 409,
     message: `the collection ${shown(name)} holds ${entries} ${entries === 1 ? "entry" : "entries"}${trashed ? ` (${trashed} in the trash)` : ""}; delete every entry for good first`,
@@ -209,7 +216,8 @@ async function holdsEntries({ db, tenant }: CollectionWriter, name: string) {
 /**
  * One change of the collection `name` at `version`, where `allowed` holds, with its audit row at `to`; whether it was made. The batch locks
  * the collection's row before it reads the entries, which the insert of an entry locks too, so a create at the same moment is seen here or
- * sees this change, and a second write at `version` finds the row moved on before it writes its audit row.
+ * sees this change, and a second write at `version` finds the row moved on. The audit row is the one decision: the change is made only
+ * with it, whatever a delete of an entry for good, which takes no lock here, removes in between.
  */
 async function changeCollection(
   writer: CollectionWriter,
@@ -224,16 +232,17 @@ async function changeCollection(
 ): Promise<boolean> {
   const { db, tenant, now = new Date() } = writer
   const at = (bind: Bind) => `name = ${bind(name)} AND version = ${bind(version)}`
-  const where = (bind: Bind) => `${at(bind)} AND ${change.allowed(bind)}`
+  const id = crypto.randomUUID()
   const lock = statement(
     (bind) => `UPDATE cms_collections SET version = version WHERE tenant_id = ${bind(tenant)} AND ${at(bind)}`,
   )
   const write = statement(
-    (bind, dialect) => `${change.write(bind, dialect, now)} WHERE tenant_id = ${bind(tenant)} AND ${where(bind)}`,
+    (bind, dialect) =>
+      `${change.write(bind, dialect, now)} WHERE tenant_id = ${bind(tenant)} AND ${at(bind)} AND EXISTS (SELECT 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)})`,
   )
   const [, , written] = await db.batch([
     db.run`${lock}`,
-    db.run`${audited(writer, crypto.randomUUID(), change.action, change.to, now, where)}`,
+    db.run`${audited(writer, id, change.action, change.to, now, (bind) => `${at(bind)} AND ${change.allowed(bind)}`)}`,
     db.run`${write}`,
   ])
   return written.changes > 0
@@ -260,8 +269,9 @@ export async function updateCollection(
   if (!saved) {
     const stored = await storedVersion(writer, name)
     if (stored === undefined) throw noCollection(name)
-    if (stored === version) await refuseOthers(writer, name)
-    throw changed(version, stored)
+    if (stored !== version) throw changed(version, stored)
+    await refuseOthers(writer, name)
+    throw unblocked(name)
   }
   await announced(writer, name)
   return { name, version: version + 1 }
