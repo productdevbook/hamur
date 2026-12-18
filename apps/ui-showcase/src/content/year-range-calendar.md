@@ -47,9 +47,10 @@ Grid (APG date picker grid) of years with a range selection, the gridcell as the
 
 ## Examples
 
-| Example | How                                                                                                         |
-| ------- | ----------------------------------------------------------------------------------------------------------- |
-| `hero`  | Model years 2021 to 2024 in `defaultValue`: two presses commit a new range, and a backwards one is ordered. |
+| Example      | How                                                                                                                                                              |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`       | Model years 2021 to 2024 in `defaultValue`: two presses commit a new range, and a backwards one is ordered.                                                      |
+| `controlled` | `value` and `onValueChange` keep the range in state; buttons outside set it to a preset or clear it to `null`, and two presses or the keyboard commit a new one. |
 
 ## Animation
 
