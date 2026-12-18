@@ -189,4 +189,11 @@ export const DIAGNOSTICS = {
     cause: "A `seo.sitemap` option has a value the module does not accept. The message names the option.",
     fix: "Fix the option as the message says.",
   },
+  HAMUR_E6432: {
+    title: "addSitemapSource takes a file path",
+    message: "addSitemapSource takes an absolute .ts, .js or .mjs path (got {shown})",
+    cause:
+      "`addSitemapSource` was called with something other than the absolute path of a `.ts`, `.js` or `.mjs` file.",
+    fix: 'Pass the absolute path of the file that default-exports `defineSitemapSource(…)`, for example `createResolver(import.meta.url).resolve("./sitemap.ts")`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

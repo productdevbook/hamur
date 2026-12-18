@@ -1788,6 +1788,7 @@
 /errors/HAMUR_E6429
 /errors/HAMUR_E6430
 /errors/HAMUR_E6431
+/errors/HAMUR_E6432
 /errors/HAMUR_E6501
 /errors/HAMUR_E6502
 /errors/HAMUR_E6503

@@ -2019,6 +2019,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6429](/errors/HAMUR_E6429) | A seo.sitemap option has an invalid value (unknown option without a list) |  |
 | [HAMUR_E6430](/errors/HAMUR_E6430) | A seo.sitemap option has an invalid value (seo.sitemap.sources[…] … is a route of the sitemap itself) |  |
 | [HAMUR_E6431](/errors/HAMUR_E6431) | A seo.sitemap option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6432](/errors/HAMUR_E6432) | addSitemapSource takes a file path |  |
 
 ## @hamur/test-utils (6501 – 6600)
 

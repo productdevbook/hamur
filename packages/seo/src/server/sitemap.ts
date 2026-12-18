@@ -1,11 +1,12 @@
 /// <reference path="../env.d.ts" />
-import { alternates, baseURL, chunkSize, paths, signature, sources } from "#hamur/seo/sitemap"
+import { alternates, baseURL, chunkSize, modules, paths, signature, sources } from "#hamur/seo/sitemap"
 import {
   $fetch,
   defineCachedFunction,
   defineHandler,
   FetchError,
   prerenderRoutes,
+  useEvent,
   useLogger,
   useSiteConfig,
   type HamurEvent,
@@ -15,6 +16,7 @@ import { pathBelow } from "../llms/paths.ts"
 import { mergeUrls, oversize, partCount, partRange, rootXml } from "../sitemap/answer.ts"
 import { readCount, readRows, readSource } from "../sitemap/entries.ts"
 import { absoluteUrl, urlsetXml, type SitemapUrl } from "../sitemap/xml.ts"
+import type { SitemapSource } from "./source.ts"
 
 const NEEDS_URL = "@hamur/seo: sitemap needs site.url (set site.url or HAMUR_SITE_URL)"
 const LOOP = "@hamur/seo: a sitemap source fetched the sitemap"
@@ -60,7 +62,7 @@ interface Listing {
   paged: PagedCount[]
 }
 
-async function askSource(source: string, offset: number, limit: number): Promise<unknown> {
+async function askUrl(source: string, offset: number, limit: number): Promise<unknown> {
   try {
     return (await $fetch.raw<unknown>(source, { retry: 0, query: { offset, limit }, headers: { [LOOP_HEADER]: "1" } }))
       .data
@@ -69,9 +71,47 @@ async function askSource(source: string, offset: number, limit: number): Promise
   }
 }
 
+async function askModule(
+  { name, load }: (typeof modules)[number],
+  event: HamurEvent,
+  offset: number,
+  limit: number,
+): Promise<unknown> {
+  const failed = (why: string) => new SourceFailure(name, `sitemap source ${name} failed: ${why}`)
+  let source: SitemapSource | undefined
+  try {
+    source = (await load()).default as SitemapSource | undefined
+  } catch (error) {
+    throw failed(reason(error))
+  }
+  if (typeof source !== "function") throw failed("its default export is not defineSitemapSource(…)")
+  try {
+    return await source(event, { offset, limit })
+  } catch (error) {
+    throw failed(reason(error))
+  }
+}
+
+const sourceNames = [...sources, ...modules.map(({ name }) => name)]
+
+const askSource = (name: string, event: HamurEvent, offset: number, limit: number): Promise<unknown> => {
+  const module = modules.find((added) => added.name === name)
+  return module ? askModule(module, event, offset, limit) : askUrl(name, offset, limit)
+}
+
+/** The event a source in a cached fill runs on: the fill's fork, so `cacheTag(event, …)` tags the list. */
+function fillEvent(event: HamurEvent): HamurEvent {
+  try {
+    return useEvent()
+  } catch {
+    return event
+  }
+}
+
 const cachedListing = defineCachedFunction(
   async (event: HamurEvent, origin: string): Promise<Listing> => {
     const log = useLogger(event).child({ name: "seo" })
+    const forked = fillEvent(event)
     const pages = paths.map((path): SitemapUrl => {
       const alternate = alternates[path]
       return {
@@ -87,8 +127,8 @@ const cachedListing = defineCachedFunction(
       }
     })
     const settled = await Promise.allSettled(
-      sources.map(async (source): Promise<{ urls: SitemapUrl[] } | { count: PagedCount }> => {
-        const data = await askSource(source, 0, 0)
+      sourceNames.map(async (source): Promise<{ urls: SitemapUrl[] } | { count: PagedCount }> => {
+        const data = await askSource(source, forked, 0, 0)
         try {
           if (Array.isArray(data))
             return { urls: readSource(source, data, { origin, baseURL, warn: (message) => log.warn(message) }) }
@@ -110,7 +150,11 @@ const cachedListing = defineCachedFunction(
       paged: answers.flatMap((answer) => ("count" in answer ? [answer.count] : [])),
     }
   },
-  { maxAge: 600, swr: false, getKey: (_event, origin) => `${signature}:${origin}` },
+  {
+    maxAge: 600,
+    swr: false,
+    getKey: (event, origin) => JSON.stringify([signature, useSiteConfig(event).tenant, origin]),
+  },
 )
 
 const total = (listing: Listing): number => listing.paged.reduce((sum, { total }) => sum + total, listing.urls.length)
@@ -129,7 +173,7 @@ async function readRange(
     const lo = Math.max(from, start)
     const hi = Math.min(to, start + total)
     if (lo < hi) {
-      const data = await askSource(source, lo - start, hi - lo)
+      const data = await askSource(source, event, lo - start, hi - lo)
       try {
         urls.push(
           ...listable(
