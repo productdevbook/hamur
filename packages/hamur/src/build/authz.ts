@@ -35,7 +35,7 @@ const DEFINE_ENTITIES = join(import.meta.dir, "../server/authz/define.ts")
 const ENGINE = join(import.meta.dir, "../server/authz/check.ts")
 const WHERE = join(import.meta.dir, "../server/authz/where.ts")
 
-/** A `.cedar` or `.cedarschema` file of `server/policies/` of the app or a layer. */
+/** A `.cedar` or `.cedarschema` file of `server/policies/` of the app or a layer, or of a module's folder. */
 export interface PolicyFile {
   file: string
   /** Below `server/policies/`, `/`-separated: the key an app file shares with the layer's it replaces. */
@@ -118,11 +118,16 @@ async function walk(dir: string, prefix: string, open: ReadonlySet<string> = new
   return found
 }
 
-/** The policy and schema files of the app and its layers; a path below `server/policies/` is taken from the highest-priority root that has it. */
-export async function scanPolicyFiles(options: ResolvedConfig): Promise<PolicyFile[]> {
+/** `server/policies/` of the app and its layers, highest priority first, then the folders modules added with `addPolicies`. */
+const policyRoots = (options: ResolvedConfig, added: readonly string[]): string[] => [
+  ...sourceDirs(options).map(({ serverDir }) => join(serverDir, "policies")),
+  ...added,
+]
+
+/** The policy and schema files of the app, its layers and the folders `added` by modules; a path below the folder is taken from the highest-priority root that has it. */
+export async function scanPolicyFiles(options: ResolvedConfig, added: readonly string[] = []): Promise<PolicyFile[]> {
   const byPath = new Map<string, PolicyFile>()
-  for (const { serverDir } of sourceDirs(options)) {
-    const dir = join(serverDir, "policies")
+  for (const dir of policyRoots(options, added)) {
     for (const path of await walk(dir, "")) {
       if (byPath.has(path)) continue
       const file = join(dir, path)
@@ -256,14 +261,15 @@ export function readEntitySources(code: string, shown: string): string[] {
   return keysOf(open, close).map((key) => key.name)
 }
 
-/** Finds and checks `server/policies/entities.ts`; an app's file replaces a layer's. */
+/** Finds and checks `entities.ts`; an app's file replaces a layer's, and either replaces a module's. */
 async function findEntities(
   options: ResolvedConfig,
+  added: readonly string[],
   schema: ResolvedSchema,
   hasPolicies: boolean,
 ): Promise<string | undefined> {
-  for (const { serverDir } of sourceDirs(options)) {
-    const file = join(serverDir, "policies/entities.ts")
+  for (const dir of policyRoots(options, added)) {
+    const file = join(dir, "entities.ts")
     let code: string
     try {
       code = await readFile(file, "utf8")
@@ -351,11 +357,14 @@ async function checkListCalls(options: ResolvedConfig, state: AuthzState): Promi
 }
 
 /**
- * Reads, parses, validates and compiles `server/policies/` of the app and its layers; `undefined` when none has a
- * policy or schema file. Each stage throws its errors as one `PolicyError` before the next runs.
+ * Reads, parses, validates and compiles `server/policies/` of the app and its layers and the folders `added` by modules;
+ * `undefined` when none has a policy or schema file. Each stage throws its errors as one `PolicyError` before the next runs.
  */
-export async function compileAuthz(options: ResolvedConfig): Promise<AuthzState | undefined> {
-  const files = await scanPolicyFiles(options)
+export async function compileAuthz(
+  options: ResolvedConfig,
+  added: readonly string[] = [],
+): Promise<AuthzState | undefined> {
+  const files = await scanPolicyFiles(options, added)
   if (!files.length) return undefined
   const byShown = new Map(files.map((file) => [file.shown, file]))
   const placed = (code: DiagnosticCode, error: CedarSyntaxError | CedarValidationError) => {
@@ -423,7 +432,7 @@ export async function compileAuthz(options: ResolvedConfig): Promise<AuthzState 
     ).map((error) => placed("HAMUR_E1257", error)),
   )
 
-  const entities = await findEntities(options, resolved.schema, policies.length > 0)
+  const entities = await findEntities(options, added, resolved.schema, policies.length > 0)
   const state: AuthzState = {
     files,
     schema: resolved.schema,

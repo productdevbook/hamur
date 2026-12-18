@@ -100,6 +100,7 @@ test("names, paths and options of a kit call are checked", async () => {
     }),
   ).toBe("HAMUR_E1274")
   expect(await inModule(() => kit.addTool({ src: "a.ts" }))).toBe("HAMUR_E1275")
+  expect(await inModule(() => kit.addPolicies("policies"))).toBe("HAMUR_E1275")
   expect(await inModule(() => kit.setLogSink("./sink.ts"))).toBe("HAMUR_E1276")
   expect(await inModule(() => kit.addPublicAssets({ dir: "missing" }))).toBe("HAMUR_E1278")
   expect(await inModule(() => kit.addPublicAssets({ dir: ".", baseURL: "/x" }))).toBe("HAMUR_E1279")

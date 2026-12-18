@@ -1206,7 +1206,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     if (files.some(touchesPolicies)) {
       const last = hamur.authz
       try {
-        hamur.authz = await compileAuthz(hamur.options)
+        hamur.authz = await compileAuthz(hamur.options, kitState(hamur).policies)
         await rescan(files)
       } catch (error) {
         hamur.authz = last

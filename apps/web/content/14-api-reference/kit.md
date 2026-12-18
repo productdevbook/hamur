@@ -773,6 +773,14 @@ Adds the app's tenant source: `path` is an absolute `.ts`, `.js` or `.mjs` serve
 function addTenantSource(path: string): void
 ```
 
+### `addPolicies`
+
+Adds a module's folder of [policies](/authorization): `dir` is an absolute path. Its `.cedar` and `.cedarschema` files join those of `server/policies/` of the app and its layers, and its `entities.ts` serves an app and layers that have none. The folder has the lowest priority: a file of the app or a layer at the same path below `server/policies/` replaces the module's file, so an app edits a shipped policy by writing one of its name. The set is compiled as one, so an entity type or action declared twice fails the build. A relative path throws `hamur/kit: addPolicies dir "./policies" must be an absolute path`. From `build:before` on it throws.
+
+```ts
+function addPolicies(dir: string): void
+```
+
 ### `servesTenants`
 
 True when the app has tenants to serve: `site.tenants` lists one, or a module added a tenant source with `addTenantSource`. A module that needs a tenant column in its tables checks it with this at `build:before` or later, when the config is final, and not with `site.tenants` alone. `@hamur/auth` checks the `tenant_id` column of its access token table with it.

@@ -541,6 +541,21 @@ export function addTenantSource(path: string): void {
   }
 }
 
+/**
+ * A module's folder of policies: its `.cedar` and `.cedarschema` files join those of `server/policies/`, where a file of the app or a
+ * layer at the same path below the folder replaces them, and its `entities.ts` serves an app and layers that have none.
+ */
+export function addPolicies(dir: string): void {
+  assertNotAfterRead("addPolicies")
+  if (typeof dir !== "string" || !isAbsolute(dir))
+    throw new DiagnosticError(
+      "HAMUR_E1275",
+      diagnostic("HAMUR_E1275", { fn: "addPolicies", argument: "dir", value: show(dir), kind: "an absolute path" }),
+    )
+  const hamur = useHamur()
+  kitState(hamur).policies.push(appFile(hamur, dir))
+}
+
 /** The adapter of framework id `name` is the default export of `from`; `createContext` loads it after the last setup. */
 export function addAdapter(options: { name: string; from: string }): void {
   const hamur = useHamur()

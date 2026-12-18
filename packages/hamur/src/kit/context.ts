@@ -100,6 +100,8 @@ export interface KitState {
   logSink?: { src: string; by: string; shown: string; applied: boolean }
   /** The `addTenantSource` call: `file` is absolute, `by` the adding module's `meta.name` or entry. */
   tenantSource?: { file: string; by: string }
+  /** `addPolicies` folders in call order, absolute. */
+  policies: string[]
   /** `addAdapter` calls; `from` is an absolute path or a package specifier, `by` the adding module's `meta.name`, `base` its file's directory. */
   adapters: Array<{ name: string; from: string; by: string; base?: string }>
   /** `addTransform` calls in call order. */
@@ -189,6 +191,7 @@ export function kitState(hamur: HamurContext): KitState {
         prerenderPageBy: [],
         modules: [],
         adapters: [],
+        policies: [],
         transforms: [],
         importHooks: [],
         highlightLanguages: [],

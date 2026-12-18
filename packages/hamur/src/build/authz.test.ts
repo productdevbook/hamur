@@ -3,6 +3,7 @@ import { mkdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { diagnosticURL } from "../shared/diagnostic-link.ts"
+import { addPolicies, defineModule } from "../kit/index.ts"
 import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import { authzModule } from "./authz.ts"
 import { build } from "./build.ts"
@@ -134,6 +135,30 @@ test("the scan reads the app's and a layer's server/policies, skips _, . and *.t
     ],
   })
   expect(authz!.actions.all).toEqual({ type: "Action", id: "all", groups: [] })
+})
+
+test("a module's folder joins below the app and its layers: a file of theirs at its path replaces it, and its entities.ts serves an app without one", async () => {
+  const files = {
+    "module/schema.cedarschema": SCHEMA,
+    "module/docs.cedar": DOCS,
+    "module/entities.ts": ENTITIES,
+  }
+  const inUse = async (more: Record<string, string> = {}) => {
+    const { app } = await context({ ...files, ...more })
+    const module = defineModule({ meta: { name: "policies" }, setup: () => addPolicies(join(app.root, "module")) })
+    const { authz } = await createContext({ rootDir: app.root, overrides: { use: [module()] } })
+    return { app, authz: authz! }
+  }
+  const alone = await inUse()
+  expect(alone.authz.files.map(({ shown }) => shown)).toEqual(["module/docs.cedar", "module/schema.cedarschema"])
+  expect(alone.authz.entities).toBe(join(alone.app.root, "module/entities.ts"))
+  const own = await inUse({
+    "server/policies/docs.cedar": '@id("own") permit (principal, action == Action::"view", resource);\n',
+    "server/policies/entities.ts": ENTITIES,
+  })
+  expect(own.authz.files.map(({ shown }) => shown)).toEqual(["server/policies/docs.cedar", "module/schema.cedarschema"])
+  expect(own.authz.policies.map(({ id }) => id)).toEqual(["own"])
+  expect(own.authz.entities).toBe(join(own.app.root, "server/policies/entities.ts"))
 })
 
 test("#hamur/authz/policies holds the frozen trees, the groups and the index for the server, null for the client and for an app without policies", async () => {
