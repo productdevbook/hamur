@@ -16,6 +16,7 @@ interface Entry {
 
 const snapshots = new WeakMap<object, (name: PropertyKey) => Entry[]>()
 const wrappers = new WeakMap<object, HookWrap>()
+const binders = new WeakMap<object, (fn: HookFn) => HookFn>()
 
 /** Runs one hook call (`run`) and gives its promise back; the dev tools count and time calls through it. */
 export type HookWrap = (name: string, run: () => Promise<void>) => Promise<void>
@@ -27,6 +28,22 @@ export interface HooksOptions {
 const wrapped = (hooks: object, name: PropertyKey, run: () => Promise<void>): Promise<void> => {
   const wrap = wrappers.get(hooks)
   return wrap ? wrap(String(name), run) : run()
+}
+
+/** Runs `run` with each hook registered on `hooks` meanwhile called through `bind(fn)`; `removeHook` still finds it by `fn`. */
+export async function bindingHooks<T extends HooksShape<T>, R>(
+  hooks: Hooks<T>,
+  bind: (fn: HookFn) => HookFn,
+  run: () => Promise<R>,
+): Promise<R> {
+  const outer = binders.get(hooks)
+  binders.set(hooks, bind)
+  try {
+    return await run()
+  } finally {
+    if (outer) binders.set(hooks, outer)
+    else binders.delete(hooks)
+  }
 }
 
 /** Runs the hooks in order, as `callHook` does, and returns what each returned; for hooks whose return value counts. */
@@ -86,14 +103,15 @@ export function createHooks<T extends HooksShape<T>>(options: HooksOptions = {})
 
   const hooks: Hooks<T> = {
     hook(name, fn) {
-      return add(name, { fn, original: fn })
+      return add(name, { fn: binders.get(hooks)?.(fn) ?? fn, original: fn })
     },
     hookOnce(name, fn) {
+      const run = binders.get(hooks)?.(fn) ?? fn
       const entry: Entry = {
         original: fn,
         fn: (...args) => {
           remove(name, entry)
-          return fn(...args)
+          return run(...args)
         },
       }
       return add(name, entry)

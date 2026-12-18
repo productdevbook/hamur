@@ -22,11 +22,11 @@ import {
   moduleLabel,
   sourceFiles,
 } from "../config/use.ts"
-import { hookCount } from "../hooks/index.ts"
+import { bindingHooks, hookCount, type HookFn } from "../hooks/index.ts"
 import { buildLogger, setBuildLogSink, type LogSinkFactory } from "../log/index.ts"
 import { isPlainObject, merge } from "../shared/merge.ts"
 import pkg from "../../package.json" with { type: "json" }
-import { kitState, useHamur, withHamur } from "./context.ts"
+import { asModule, kitState, useHamur, withHamur } from "./context.ts"
 import { importSource, isPackageSpecifier, packageNameOf } from "../config/imports.ts"
 
 export { moduleFile, moduleLabel }
@@ -386,8 +386,12 @@ async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
   const defaults = typeof module.defaults === "function" ? await module.defaults(hamur) : module.defaults
   const options = await validate(loaded, merge(loaded.options, defaults))
   const pageHooks = hookCount(hamur.hooks, "prerender:page")
+  const owner = module.meta?.name ?? entry
+  const own = <T>(fn: () => T): T => (owner === undefined ? fn() : asModule(hamur, owner, fn))
+  const bind = (fn: HookFn): HookFn => (owner === undefined ? fn : (...args) => own(() => fn(...args)))
   for (const [name, fns] of Object.entries(module.hooks ?? {})) {
-    for (const fn of Array.isArray(fns) ? fns : [fns]) hamur.hooks.hook(name as keyof HamurHooks, fn as never)
+    for (const fn of Array.isArray(fns) ? fns : [fns])
+      hamur.hooks.hook(name as keyof HamurHooks, bind(fn as HookFn) as never)
   }
   const state = kitState(hamur)
   const started = performance.now()
@@ -406,7 +410,9 @@ async function run(hamur: HamurContext, loaded: Loaded): Promise<void> {
   const before = hamur.options.debug?.modules ? copyOptions(hamur.options) : undefined
   try {
     await lifecycle(hamur, loaded, options as Record<string, unknown>)
-    await hamur.trace.step(`module:${loaded.label}`, () => withHamur(hamur, () => module.setup?.(options, hamur)))
+    await hamur.trace.step(`module:${loaded.label}`, () =>
+      bindingHooks(hamur.hooks, bind, () => withHamur(hamur, () => own(() => module.setup?.(options, hamur)))),
+    )
   } finally {
     delete state.currentModule
     delete state.currentEntry

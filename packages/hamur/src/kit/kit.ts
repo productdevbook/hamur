@@ -44,7 +44,15 @@ import { mapImport } from "../build/imports.ts"
 import { pagesDirs } from "../build/layers.ts"
 import { layerName } from "../config/layers.ts"
 import { FIRST_PARTY_ADAPTERS, UNPUBLISHED_ADAPTERS } from "../adapter/load.ts"
-import { activeHamur, assertNotAfterRead, extending, kitState, useHamur, type TypeContext } from "./context.ts"
+import {
+  activeHamur,
+  assertNotAfterRead,
+  extending,
+  kitState,
+  runningModule,
+  useHamur,
+  type TypeContext,
+} from "./context.ts"
 import { moduleRuleKeys } from "./module.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
@@ -733,6 +741,34 @@ export function addTask({ name, file }: { name: string; file: string }): void {
     file: appFile(hamur, file),
     ...(state.currentModule ? { module: state.currentModule } : {}),
   })
+}
+
+/** A module's app events; `file` default-exports `defineAppEvents({ … })` and is read as `server/events.ts` is, after the app's and the layers'. */
+export function addAppEvents(file: string): void {
+  assertNotAfterRead("addAppEvents")
+  if (typeof file !== "string" || !isAbsolute(file) || !/\.(?:ts|m?js)$/.test(file))
+    throw new DiagnosticError(
+      "HAMUR_E1275",
+      diagnostic("HAMUR_E1275", {
+        fn: "addAppEvents",
+        argument: "file",
+        value: show(file),
+        kind: "an absolute .ts, .js or .mjs path",
+      }),
+    )
+  const hamur = useHamur()
+  const state = kitState(hamur)
+  const added = appFile(hamur, file)
+  if (state.appEvents.some((entry) => entry.file === added))
+    throw new DiagnosticError(
+      "HAMUR_E1279",
+      diagnostic("HAMUR_E1279", {
+        fn: "addAppEvents",
+        subject: `file ${JSON.stringify(file)}`,
+        problem: "is added twice",
+      }),
+    )
+  state.appEvents.push({ file: added, module: runningModule(state) ?? "hamur.config.ts" })
 }
 
 /** A module's SDL file and resolvers module, merged with the app's `server/graphql/` while `server.graphql` is on. */

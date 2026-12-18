@@ -769,6 +769,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1486](/errors/HAMUR_E1486) | Two optional params stand before other segments |  |
 | [HAMUR_E1487](/errors/HAMUR_E1487) | meta.parents names no parent of the page |  |
 | [HAMUR_E1488](/errors/HAMUR_E1488) | A second tenant source is added |  |
+| [HAMUR_E1489](/errors/HAMUR_E1489) | addAppEvents names a file that does not exist |  |
+| [HAMUR_E1490](/errors/HAMUR_E1490) | A module's app event is declared again |  |
 
 ## Server (2001 – 2999)
 

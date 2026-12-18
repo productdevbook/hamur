@@ -3180,4 +3180,18 @@ export const DIAGNOSTICS = {
       "Two modules, or the config and a module, call `addTenantSource`. An app answers the hosts `site.tenants` does not list from one source.",
     fix: "Add the tenant source from one module.",
   },
+  HAMUR_E1489: {
+    title: "addAppEvents names a file that does not exist",
+    message: "addAppEvents() names a file that does not exist",
+    cause: "A module calls `addAppEvents` with a file that does not exist when `createContext` reads the app events.",
+    fix: "Fix the path, for example one made with `createResolver(import.meta.url).resolve(...)`.",
+  },
+  HAMUR_E1490: {
+    title: "A module's app event is declared again",
+    message:
+      "app event {name} is declared by the module {module} ({file}) already; the events of a module are declared once",
+    cause:
+      "A name a module declares with `addAppEvents` is a key of another `defineAppEvents`: the app's or a layer's `server/events.ts`, or another module's file. A module's event is its contract, so no other file declares it.",
+    fix: "Listen to the module's event under its name and remove it from the other file, or give your own event another name.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

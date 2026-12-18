@@ -353,8 +353,9 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     routeTable,
   ])
   await structure.scan()
+  const moduleEventFiles = new Set(kitState(hamur).appEvents.map(({ file }) => file))
   // Compared with the files once the watcher reports: a save made while the server starts must not be missed.
-  const startPaths = [...rootDirs, ...publicFolders, ...kitState(hamur).watchFiles]
+  const startPaths = [...rootDirs, ...publicFolders, ...kitState(hamur).watchFiles, ...moduleEventFiles]
   const ignored = (file: string) => ignoreRules.ignored(file)
   const startFiles = await snapshotFiles(startPaths, ignored)
   await publicSources(hamur)
@@ -1189,6 +1190,19 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       if (files.every(inTools)) return
     }
 
+    if (files.some((file) => moduleEventFiles.has(file))) {
+      try {
+        await rescan(files)
+      } catch (error) {
+        report(error)
+        return
+      }
+      await typegen(hamur)
+      const edited = files.filter((file) => moduleEventFiles.has(file)).map((file) => shownPath(rootDir, file))
+      await rebuildServer(`${edited.join(", ")} changed`)
+      if (files.every((file) => moduleEventFiles.has(file))) return
+    }
+
     if (files.some(touchesPolicies)) {
       const last = hamur.authz
       try {
@@ -1430,7 +1444,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     poll === false ? undefined : poll,
   )
 
-  const outside = [...watchedFiles].filter(
+  const outside = [...watchedFiles, ...moduleEventFiles].filter(
     (file) => ![...rootDirs].some((dir) => isInside(file, dir) && !isIgnored(relative(dir, file))),
   )
   const outsideChanged = (file: string) => {
@@ -1441,7 +1455,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       outsideWatchers.push(
         watch(dir, (_event, name) => {
           const file = name ? join(dir, String(name)) : undefined
-          if (file && watchedFiles.has(file)) outsideChanged(file)
+          if (file && (watchedFiles.has(file) || moduleEventFiles.has(file))) outsideChanged(file)
         }),
       )
     } catch {}

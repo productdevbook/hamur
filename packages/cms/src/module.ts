@@ -1,4 +1,4 @@
-import { defineModule, type HamurContext } from "hamur/kit"
+import { addAppEvents, createResolver, defineModule, type HamurContext } from "hamur/kit"
 import { requireModules } from "./build/modules.ts"
 import { checkSearchCollections } from "./build/search.ts"
 import { setupMigrations } from "./build/migrations.ts"
@@ -26,6 +26,7 @@ export default defineModule<CmsOptions>({
     setupTenancy(options, hamur)
     setupDoor(hamur, entries, options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` })
     setupPublish(options, hamur)
+    addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))

@@ -2684,9 +2684,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E2416: {
     title: "An app event is emitted that is not declared",
-    message: "{label}: not an app event; declare it in server/events.ts",
-    cause: "`emitAppEvent` was given a name that `server/events.ts` does not declare.",
-    fix: "Declare the event in `server/events.ts` with `defineAppEvents`, or fix the name.",
+    message: "{label}: not an app event; declare it in server/events.ts or in a module's addAppEvents file",
+    cause:
+      "`emitAppEvent` was given a name that neither `server/events.ts` nor a module's `addAppEvents` file declares.",
+    fix: "Declare the event with `defineAppEvents` in `server/events.ts`, or in the file the module passes to `addAppEvents`, or fix the name.",
   },
   HAMUR_E2417: {
     title: "The payload of an app event is refused by its schema",

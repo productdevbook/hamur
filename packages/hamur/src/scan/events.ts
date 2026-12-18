@@ -7,10 +7,12 @@ import { ScanError } from "./pages.ts"
 import { files, shownTaskFile } from "./tasks.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 
-/** An `events.ts` of the app or a layer and the event names it declares. */
+/** An `events.ts` of the app or a layer, or a module's `addAppEvents` file, and the event names it declares. */
 export interface AppEventsFile {
   file: string
   names: string[]
+  /** The `meta.name` of the module that added the file. */
+  module?: string
 }
 
 /** A file of `server/listeners/**` the build knows without importing it. */
@@ -100,13 +102,18 @@ export function readListener(code: string, shown: string): { on: string; queue: 
   return { on, queue }
 }
 
-/** Each `server/events.ts` of the app and its layers, and `server/listeners/**`, read without running them; a listener of the app wins over a layer's of one name. */
+/**
+ * Each `server/events.ts` of the app and its layers, then the modules' `addAppEvents` files, and `server/listeners/**`, read without
+ * running them; a listener of the app wins over a layer's of one name. A name a module's file declares is declared by no other file.
+ */
 export async function scanAppEvents({
   serverDirs,
   rootDir,
+  modules = [],
 }: {
   serverDirs: readonly string[]
   rootDir: string
+  modules?: ReadonlyArray<{ file: string; module: string }>
 }): Promise<AppEventsScan> {
   const eventFiles: AppEventsFile[] = []
   const known = new Set<string>()
@@ -124,6 +131,30 @@ export async function scanAppEvents({
       for (const event of names) known.add(event)
       break
     }
+  }
+  for (const { file, module } of modules) {
+    let code: string
+    try {
+      code = await readFile(file, "utf8")
+    } catch {
+      throw new ScanError("HAMUR_E1489", diagnostic("HAMUR_E1489", {}), { at: file })
+    }
+    const shown = shownTaskFile(rootDir, file)
+    const names = readEventNames(code, shown)
+    for (const name of names) {
+      const other = eventFiles.find((declared) => declared.names.includes(name))
+      if (!other) continue
+      const otherShown = shownTaskFile(rootDir, other.file)
+      const [at, owner, ownerFile] =
+        other.module === undefined ? [otherShown, module, shown] : [shown, other.module, otherShown]
+      throw new ScanError(
+        "HAMUR_E1490",
+        diagnostic("HAMUR_E1490", { name: JSON.stringify(name), module: JSON.stringify(owner), file: ownerFile }),
+        { at },
+      )
+    }
+    eventFiles.push({ file, names, module })
+    for (const event of names) known.add(event)
   }
   const listeners: ListenerRecord[] = []
   for (const dir of serverDirs) {
