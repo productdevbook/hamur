@@ -7,8 +7,15 @@ import { checkModules } from "./check-modules.ts"
 const roots: string[] = []
 const ALL = ["html", "preact", "react", "solid", "svelte", "vue"]
 const LIST = [
-  { name: "i18n", package: "@hamur/i18n", description: "d", libraries: ALL, kind: "module" as const },
-  { name: "alpine", package: "@hamur/alpine", description: "d", libraries: ["html"], kind: "module" as const },
+  { name: "i18n", package: "@hamur/i18n", page: "/i18n", description: "d", libraries: ALL, kind: "module" as const },
+  {
+    name: "alpine",
+    package: "@hamur/alpine",
+    page: "/alpine",
+    description: "d",
+    libraries: ["html"],
+    kind: "module" as const,
+  },
 ]
 
 const entry = (over: Record<string, unknown> = {}) => ({

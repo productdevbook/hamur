@@ -50,6 +50,15 @@ describe("the block", () => {
     expect(vue).toEndWith(END)
     expect(agentsBlock("html", "bun")).toContain("with plain HTML (")
   })
+
+  test("points at the module table before a package is added, and its heading is the one the skill quotes", async () => {
+    const heading = "Use a first-party module before you add a package"
+    expect(block).toContain(
+      `- Before you add a package, read the section "${heading}" of \`node_modules/hamur/docs/agents/hamur.md\`. Use a \`@hamur/*\` module when one does the job; add a third-party package only when none does.`,
+    )
+    const skill = await Bun.file(join(import.meta.dir, "../../skills/hamur/SKILL.md")).text()
+    expect(skill).toContain(`read the section "${heading}" of \`agents/hamur.md\`; \`bunx hamur module replaces\``)
+  })
 })
 
 describe("writeAgents", () => {

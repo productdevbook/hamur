@@ -171,6 +171,9 @@ describe("hamur init", () => {
       expect(agents).toStartWith(`# ${library}-agents\n\n<!-- hamur:begin -->\n\n## Hamur\n`)
       expect(agents).toContain(`(\`@hamur/adapter-${library}\`)`)
       expect(agents).toContain("`pnpm run typecheck`")
+      expect(agents).toContain(
+        '- Before you add a package, read the section "Use a first-party module before you add a package" of `node_modules/hamur/docs/agents/hamur.md`.',
+      )
       expect(agents).toEndWith("<!-- hamur:end -->\n")
       expect(JSON.parse(await readFile(join(dir, ".vscode/settings.json"), "utf8"))).toEqual({
         "explorer.fileNesting.enabled": true,

@@ -1,12 +1,17 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseMarkdown } from "hamur/markdown"
 import { jsxOf } from "../../packages/hamur/src/build/source-scan.ts"
+import { MODULE_REPLACEMENTS } from "../../packages/hamur/src/cli/migrate/modules.ts"
+import { agentsBlock } from "../../packages/hamur/src/cli/agents.ts"
+import { FIRST_PARTY_MODULES } from "../../packages/hamur/src/cli/modules.ts"
 import { documentedNames, entryPoints, exportNames } from "../../scripts/check-api-docs.ts"
 import { docsEntries } from "./build/docs-loader.ts"
+import registry from "./data/modules.json" with { type: "json" }
 import { publishedId } from "./lib/heading-id.ts"
+import { firstPartySentence, type RegistryEntry } from "./lib/module-list.ts"
 import { SECTIONS, pagesOf, sectionOf } from "./lib/nav-groups.ts"
 
 const docsSite = import.meta.dir
@@ -148,6 +153,130 @@ describe("heading anchors", () => {
       publishedId("--analyzehtml"),
       publishedId("post-_hamurcontentquery"),
     ]).toEqual(["approotid", "hamur-preview-check", "analyzehtml", "post-hamurcontentquery"])
+  })
+})
+
+const MODULE_HEADING = "Use a first-party module before you add a package"
+
+/** Published `@hamur/*` packages that are not modules, with the reason. */
+const NOT_MODULES: Record<string, string> = {
+  "@hamur/fumadocs": "the Fumadocs provider",
+  "@hamur/starters": "the files of `hamur init --template`",
+}
+
+describe("the module table of the agent page", () => {
+  const entries = registry as RegistryEntry[]
+  const firstParty = entries.filter((entry) => entry.firstParty)
+
+  async function section(): Promise<string> {
+    const page = (await docsEntries(docsSite)).find((entry) => entry.path === "/agents/hamur")!.body
+    const start = page.indexOf(`## ${MODULE_HEADING}\n`)
+    expect(start).toBeGreaterThan(-1)
+    const end = page.indexOf("\n## ", start + 1)
+    return page.slice(start, end === -1 ? undefined : end)
+  }
+
+  async function rows(): Promise<Array<{ use: string; text: string; page: string }>> {
+    return [...(await section()).matchAll(/^\|[^|]+\|\s*`([^`]+)`\s*\|\s*\[([^\]]+)\]\(([^)]+)\)\s*\|$/gm)].map(
+      (match) => ({
+        use: match[1]!,
+        text: match[2]!,
+        page: match[3]!.split("#")[0]!,
+      }),
+    )
+  }
+
+  test("has one row for each first-party module of the registry, in its order", async () => {
+    expect((await rows()).map((row) => row.use)).toEqual(firstParty.map((entry) => entry.npm))
+  })
+
+  test("each row links the page its module has, and that page exists", async () => {
+    const pages = new Set((await docsEntries(docsSite)).map((entry) => entry.path))
+    for (const row of await rows()) {
+      const module = FIRST_PARTY_MODULES.find((entry) => entry.package === row.use)
+      expect(module, row.use).toBeDefined()
+      expect(row.page, row.use).toBe(module!.page)
+      expect(pages.has(row.page), row.page).toBe(true)
+    }
+  })
+
+  test("every published @hamur package is a registry entry, an adapter, a package of the UI kit or in NOT_MODULES", async () => {
+    const listed = new Set(entries.map((entry) => entry.npm))
+    const unlisted: string[] = []
+    for (const dir of await readdir(join(docsSite, "../../packages"))) {
+      const file = Bun.file(join(docsSite, "../../packages", dir, "package.json"))
+      if (!(await file.exists())) continue
+      const pkg = (await file.json()) as { name: string; private?: boolean }
+      if (pkg.private || !pkg.name.startsWith("@hamur/")) continue
+      if (dir.startsWith("adapter-") || dir === "ui" || dir.startsWith("ui-")) continue
+      if (!listed.has(pkg.name) && !(pkg.name in NOT_MODULES))
+        unlisted.push(`packages/${dir} is published and is not in apps/web/data/modules.json`)
+    }
+    expect(unlisted).toEqual([])
+    for (const name of Object.keys(NOT_MODULES)) expect(listed.has(name), name).toBe(false)
+  })
+
+  test("names the commands and the two rules", async () => {
+    const text = await section()
+    for (const part of [
+      "bunx hamur module add",
+      "bunx hamur module replaces",
+      "Prefer the module.",
+      "A package is fine when no row fits.",
+    ])
+      expect(text).toContain(part)
+  })
+
+  test("the heading that the rules block and the skill quote is a heading of the page", async () => {
+    const page = (await docsEntries(docsSite)).find((entry) => entry.path === "/agents/hamur")!.body
+    const headings = [...page.matchAll(/^## (.+)$/gm)].map((match) => match[1])
+    const skill = await Bun.file(join(docsSite, "../../packages/hamur/skills/hamur/SKILL.md")).text()
+    for (const text of [agentsBlock("react", "bun"), skill]) {
+      const quoted = /section "([^"]+)"/.exec(text)?.[1]
+      expect(headings).toContain(quoted ?? "")
+    }
+    expect(headings).toContain(MODULE_HEADING)
+  })
+
+  test("every module of MODULE_REPLACEMENTS has a row", async () => {
+    const used = new Set((await rows()).map((row) => row.use))
+    const missing = MODULE_REPLACEMENTS.map((entry) => `@hamur/${entry.module}`).filter((name) => !used.has(name))
+    expect(missing).toEqual([])
+  })
+})
+
+describe("firstPartySentence", () => {
+  const entry = (name: string, firstParty = true): RegistryEntry => ({
+    name,
+    npm: `@hamur/${name}`,
+    description: "",
+    category: "",
+    frameworks: "all",
+    repo: "",
+    firstParty,
+  })
+
+  test("joins two entries with and", () => {
+    expect(firstPartySentence([entry("a"), entry("b")])).toBe(
+      "Its first-party modules are `@hamur/a` and `@hamur/b`; use one before you add a package for the same job.",
+    )
+  })
+
+  test("joins three entries with commas and an and before the last, in file order", () => {
+    expect(firstPartySentence([entry("a"), entry("b"), entry("c")])).toBe(
+      "Its first-party modules are `@hamur/a`, `@hamur/b` and `@hamur/c`; use one before you add a package for the same job.",
+    )
+  })
+
+  test("skips an entry that is not first-party", () => {
+    expect(firstPartySentence([entry("a"), entry("x", false), entry("b")])).toContain("`@hamur/a` and `@hamur/b`;")
+  })
+
+  test("names every first-party package of the registry once and holds one full stop", () => {
+    const sentence = firstPartySentence()
+    for (const entry of (registry as RegistryEntry[]).filter((entry) => entry.firstParty))
+      expect(sentence.split(`\`${entry.npm}\``)).toHaveLength(2)
+    expect(sentence.match(/\./g)).toHaveLength(1)
   })
 })
 

@@ -11,6 +11,7 @@ This is someone's real project. At every moment the old app must be one `git swi
 - Never run `git stash`, `git reset`, `git clean` or a forced checkout, and never push, deploy, or run migrations or seeds against a database that holds the user's data. A URL that needs tables and a user cannot be compared without them: start a throwaway database for it (a local container is enough), point the app at it, and remove it after.
 - Never delete or overwrite a file that git does not track, such as `.env` or a local database.
 - Delete nothing of the old app before step 6. Code that is not moved yet waits in `old/`.
+- Never swap a package for a first-party module in passing: the old app must stay one `git switch` away, and a swap changes code that works. A package the report lists with "it runs without" stays installed until step 6.
 
 ## 1. Look
 
@@ -43,11 +44,11 @@ The docs of this version are now in `node_modules/hamur/docs/`; every `docs/…`
 
 **With a codemod**, run it before you write any file of the new app:
 
-1. `bunx hamur migrate <from>` writes only `hamur-migration.md`, the list of what the app uses and what replaces it. Read it and commit it; the next command refuses uncommitted changes.
+1. `bunx hamur migrate <from>` writes only `hamur-migration.md`, the list of what the app uses and what replaces it. Read it and commit it; the next command refuses uncommitted changes. A `manual` row that names a module and says "it runs without" stays as it is. One that says "it needs" cannot run on Hamur: replace it in the part that moves its feature, after you read the page of the module.
 2. `bunx hamur migrate <from> --write --dry-run` shows the rewrite: each file it rewrites, each file it **moves** (images and fonts too, copied byte for byte) and each file it **deletes**, such as the old framework's entry files. Read the deletes before the next step; nothing is deleted without `--write`.
 3. `bunx hamur migrate <from> --write` does it. Commit this alone, so `git` can bring back a deleted file. The new `hamur-migration.md` lists what is left, and a move it refused because the target exists. Commit this alone. The new `hamur-migration.md` lists what is left.
 
-**Without a guide** (a Vite single-page app, Express, Gatsby, …), make the list yourself from `docs/directory-structure.md`, `docs/routing.md`, `docs/data.md`, `docs/handlers.md` and `docs/server.md`: each route becomes a page, each endpoint a handler with a `route`, each thing the server puts into a page a handler that the page calls. A single-page app can start with `ssr: false` (`docs/rendering-modes.md`). A backend in another language keeps running; handlers call it.
+**Without a guide** (a Vite single-page app, Express, Gatsby, …), make the list yourself from `docs/directory-structure.md`, `docs/routing.md`, `docs/data.md`, `docs/handlers.md` and `docs/server.md`: each route becomes a page, each endpoint a handler with a `route`, each thing the server puts into a page a handler that the page calls. A single-page app can start with `ssr: false` (`docs/rendering-modes.md`). A backend in another language keeps running; handlers call it. Once `hamur` is installed, run `bunx hamur module replaces` and read its notes the same way.
 
 **Then, for every app:**
 
@@ -88,5 +89,6 @@ When every URL of step 1 answers as before, tell the user:
 - what moved, and every difference a visitor or another service can notice
 - the new environment variables and the deploy steps
 - what is left to delete: `old/`, `hamur-migration.md`, the old framework's packages
+- the packages that stay beside a first-party module (`bunx hamur module replaces` lists them); the skill `improve` offers to swap them
 
 Ask before you delete. After a yes, delete it in one commit and run the checks again. The user merges and deploys. The skill `improve` of this plugin then replaces what Hamur already does.

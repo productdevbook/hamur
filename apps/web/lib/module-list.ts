@@ -20,6 +20,13 @@ function row(entry: RegistryEntry): string {
   return `<tr data-module data-search="${escapeHtml(search)}" data-category="${escapeHtml(entry.category)}"><td><a href="${escapeHtml(entry.repo)}" rel="noreferrer"><code>${escapeHtml(entry.npm)}</code></a>${badge}</td><td>${escapeHtml(entry.description)}</td><td>${escapeHtml(entry.category)}</td><td>${escapeHtml(frameworksOf(entry))}</td></tr>`
 }
 
+/** The sentence that names the first-party modules, for the description of `llms.txt`. */
+export function firstPartySentence(entries: RegistryEntry[] = registry as RegistryEntry[]): string {
+  const names = entries.filter((entry) => entry.firstParty).map((entry) => `\`${entry.npm}\``)
+  const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+  return `Its first-party modules are ${list}; use one before you add a package for the same job.`
+}
+
 /** The module registry as a filterable table; every value is escaped text. */
 export function moduleList(entries: RegistryEntry[] = registry as RegistryEntry[]): string {
   const categories = [...new Set(entries.map((entry) => entry.category))].sort()

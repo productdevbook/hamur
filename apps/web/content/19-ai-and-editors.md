@@ -27,7 +27,7 @@ Every docs page is also served as Markdown, with its code samples in place: add 
 
 @include samples/ai/fetch-docs.sh
 
-The `hamur` package carries the same Markdown for the version you installed, in `node_modules/hamur/docs/`: `docs/<path>.md` is the page `/<path>`, and `docs/index.md` is the home page. An agent should read that folder first, because the web shows the latest version. [Hamur for coding agents](/agents/hamur) is the long instructions to start from.
+The `hamur` package carries the same Markdown for the version you installed, in `node_modules/hamur/docs/`: `docs/<path>.md` is the page `/<path>`, and `docs/index.md` is the home page. An agent should read that folder first, because the web shows the latest version. [Hamur for coding agents](/agents/hamur) is the long instructions to start from; its [module table](/agents/hamur#use-a-first-party-module-before-you-add-a-package) lists the first-party modules an agent uses before it adds a package.
 
 ## The docs MCP server
 
@@ -58,7 +58,7 @@ An app can serve its own MCP endpoint too; that is a different thing, described 
 
 ## Agent files
 
-`hamur init` writes `AGENTS.md` with the agent rules block, the text between `<!-- hamur:begin -->` and `<!-- hamur:end -->`. It names your library and adapter, tells the agent to read `node_modules/hamur/docs/agents/hamur.md` first, says where pages, layouts, loaders and server code live, and gives your package manager's `typecheck` command. For one version and one library every app has the same block, and nothing outside the markers is touched.
+`hamur init` writes `AGENTS.md` with the agent rules block, the text between `<!-- hamur:begin -->` and `<!-- hamur:end -->`. It names your library and adapter, tells the agent to read `node_modules/hamur/docs/agents/hamur.md` first, says where pages, layouts, loaders and server code live, says to use a first-party module before it adds a package (the module table is on [Hamur for coding agents](/agents/hamur)), and gives your package manager's `typecheck` command. For one version and one library every app has the same block, and nothing outside the markers is touched.
 
 `hamur agents` is the only writer of the block. `hamur upgrade` runs it after the install, so the block follows the version. `--check` writes nothing and exits `1` when the block is missing or differs.
 

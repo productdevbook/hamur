@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { docsEntries } from "../apps/web/build/docs-loader.ts"
+import { MODULE_REPLACEMENTS } from "../packages/hamur/src/cli/migrate/modules.ts"
 import { findCommand } from "../packages/hamur/src/cli/registry.ts"
 
 const ROOT = join(import.meta.dir, "..")
@@ -85,6 +86,21 @@ test.each(["improve", "migrate", "report"])("every command and flag of hamur tha
     return flags.filter((flag) => !known.includes(flag)).map((flag) => `${called} --${flag}`)
   })
   expect(unknown).toEqual([])
+})
+
+test("improve has its five kinds in order", () => {
+  const headings = [...skill("improve").matchAll(/^### (.+)$/gm)].map((match) => match[1])
+  expect(headings).toEqual(["Types", "Calls", "`shared/`", "Leftovers", "Packages a module replaces"])
+})
+
+test.each(["improve", "migrate"])("%s names hamur module replaces, a subcommand of module", (name) => {
+  expect(skill(name)).toContain("hamur module replaces")
+  expect(findCommand("module")!.subcommands).toContain("replaces")
+})
+
+test.each(SKILLS)("%s names no package of the replacement list", (name) => {
+  const code = new Set(codeOf(skill(name)))
+  expect(MODULE_REPLACEMENTS.map((entry) => entry.package).filter((pkg) => code.has(pkg))).toEqual([])
 })
 
 test("report names every field of the issue form", () => {
