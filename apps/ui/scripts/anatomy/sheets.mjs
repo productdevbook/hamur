@@ -9249,3 +9249,75 @@ export function phoneInputCover() {
     path(`M${x0 + tw + 82} ${y - 8}V${y + 8}`, 'caret'),
   ])
 }
+
+// ════ Bottom Navigation ══════════════════════════════════════════════════════════════════════
+// Root a wide bar, the List inside it, four Items each holding a Link; the first is current
+// (its Icon in a tinted pill), the third carries a Badge and every Link its Icon and Label
+export function bottomNavigationDrawing() {
+  const S = 1.4,
+    w = 240 * S,
+    h = 62 * S,
+    x0 = 84,
+    x1 = x0 + w,
+    top = 110,
+    inset = 5,
+    iw = (w - inset * 2) / 4,
+    cx = (k) => x0 + inset + iw * (k + 0.5),
+    iy = top + h * 0.36,
+    ly = top + h * 0.78
+  const items = [0, 1, 2, 3].flatMap((k) => [
+    rect(x0 + inset + iw * k + 3, top + inset + 3, iw - 6, h - inset * 2 - 6, 4, 'thin dashed'),
+    k === 0 ? rect(cx(k) - 17, iy - 10, 34, 20, 10, 'part tintp') : '',
+    circle(cx(k), iy, 5.5, k === 0 ? 'part fw' : 'ink'),
+    bar(cx(k) - 12, ly, 24, 4),
+  ])
+  return frame({
+    name: 'Bottom Navigation',
+    total: 7,
+    scale: S,
+    parts: [
+      ['Root', 'nav · fixed bottom'],
+      ['List', 'ul · list'],
+      ['Item', 'li · data-active'],
+      ['Link', 'a · aria-current'],
+      ['Icon', 'aria-hidden'],
+      ['Label', 'names the Link'],
+      ['Badge', 'describes the Link'],
+    ],
+    body: [
+      rect(x0, top, w, h, 14, 'part'),
+      rect(x0 + inset, top + inset, w - inset * 2, h - inset * 2, 10, 'thin dashed'),
+      ...items,
+      circle(cx(2) + 11, iy - 8, 5, 'part fw'),
+      text(x0, top - 28, '--bottom-navigation-height', 'dim start'),
+      text(x0, top - 14, '[data-collapsed] · [data-keyboard-open]', 'dim start'),
+      dimH(x0, x1, top + h + 24, top + h + 4, '336'),
+    ],
+    bals: [
+      [1, x1, top + h - 8],
+      [2, x1 - inset, top + 18],
+      [3, x0 + inset + iw * 3 + iw - 3, top + 26],
+      [4, x0 + inset + iw * 3 + iw - 6, top + h / 2 + 2],
+      [5, cx(3) + 5.5, iy],
+      [6, cx(3) + 12, ly],
+      [7, cx(2) + 16, iy - 8],
+    ],
+  })
+}
+export function bottomNavigationCover() {
+  const w = 190,
+    h = 40,
+    x0 = 45,
+    top = 30,
+    iw = w / 4,
+    cx = (k) => x0 + iw * (k + 0.5)
+  return cover('Bottom Navigation', [
+    rect(x0, top, w, h, 12, 'part'),
+    rect(cx(0) - 14, top + 7, 28, 16, 8, 'part tintp'),
+    ...[0, 1, 2, 3].flatMap((k) => [
+      circle(cx(k), top + 15, 4.5, k === 0 ? 'part fw' : 'ink'),
+      bar(cx(k) - 9, top + 30, 18, 3),
+    ]),
+    circle(cx(2) + 8, top + 8, 3.5, 'part fw'),
+  ])
+}

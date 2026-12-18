@@ -17,6 +17,7 @@ const anatomy = {
   'angle-slider': [K.angleSliderCover, K.angleSliderDrawing],
   autocomplete: [K.autocompleteCover, K.autocompleteDrawing],
   avatar: [K.avatarCover, K.avatarDrawing],
+  'bottom-navigation': [K.bottomNavigationCover, K.bottomNavigationDrawing],
   breadcrumb: [K.breadcrumbCover, K.breadcrumbDrawing],
   button: [K.buttonCover, K.buttonDrawing],
   calendar: [K.calendarCover, K.calendarDrawing],
