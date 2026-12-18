@@ -2124,6 +2124,20 @@ const unsorted: ComponentInfo[] = [
     keys: [['Ctrl+B ⌘B', 'Collapses or expands the sidebar']],
   },
   {
+    id: 'bottom-navigation',
+    label: 'Bottom Navigation',
+    group: 'Layout',
+    blurb:
+      'The bar at the bottom of a phone-sized screen that holds an app’s top-level destinations.',
+    more: 'A landmark of links that collapses on scroll, hides for the keyboard and publishes its height for the page.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Icon', 'Label', 'Badge'],
+    keys: [
+      ['Tab', 'Moves through every link; the bar is never a single tab stop'],
+      ['← →', 'Moves between the destinations, mirrored right to left'],
+      ['Home End', 'Moves to the first or the last destination'],
+    ],
+  },
+  {
     id: 'breadcrumb',
     label: 'Breadcrumb',
     group: 'Layout',
@@ -5656,6 +5670,7 @@ export const lockedComponents = ['Fieldset']
 
 /** The ten most recently added components: the sidebar and the search mark them `new`. */
 export const newComponents = new Set([
+  'bottom-navigation',
   'treegrid',
   'phone-input',
   'image-compare',
@@ -5665,7 +5680,6 @@ export const newComponents = new Set([
   'sidebar',
   'time-picker',
   'emoji-picker',
-  'agent-avatar',
 ])
 
 /** `0` -> `01` */

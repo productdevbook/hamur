@@ -104,6 +104,23 @@
       "issues": []
     },
     {
+      "id": "bottom-navigation",
+      "component": "BottomNavigation",
+      "parts": 7,
+      "props": 25,
+      "ported": [],
+      "notPorted": [
+        "vue",
+        "svelte",
+        "angular",
+        "solid"
+      ],
+      "web": true,
+      "openParity": 0,
+      "openUpstream": 0,
+      "issues": []
+    },
+    {
       "id": "breadcrumb",
       "component": "Breadcrumb",
       "parts": 8,

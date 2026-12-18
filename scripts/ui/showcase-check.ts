@@ -416,6 +416,7 @@ const components = [
   'CascaderLazy',
   'ImageCompare',
   'PhoneInput',
+  'BottomNavigation',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -15206,6 +15207,67 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     if (!back) throw new Error('focus did not return to the Trigger')
     return 'a group with a tel Input and a combobox Trigger that opens a dialog; 5551234567 gives +15551234567 in the United States; +49 30 123456 moves the country to DE; the picker lists 12 countries, "turk" leaves Türkiye, which keeps the digits (+9030123456) and returns focus to the Trigger'
+  },
+  async BottomNavigation(page) {
+    const nav = page.locator('.host .bottom-navigation')
+    const links = page.locator('.host .bottom-navigation-link')
+    const scroller = page.locator('.host .bottom-navigation-page')
+    const height = () =>
+      page.evaluate(() =>
+        (
+          globalThis as unknown as {
+            document: { documentElement: { style: { getPropertyValue(name: string): string } } }
+          }
+        ).document.documentElement.style.getPropertyValue('--bottom-navigation-height'),
+      )
+    const focusedLink = async (index: number, step: string) => {
+      const at = await links.evaluateAll((els) =>
+        els.findIndex(
+          (el) =>
+            el ===
+            (globalThis as unknown as { document: { activeElement: unknown } }).document
+              .activeElement,
+        ),
+      )
+      if (at !== index) throw new Error(`${step}: focus is on link ${at}, expected ${index}`)
+    }
+    await attributeIs(nav, 'aria-label', 'Main', 'on mount')
+    await attributeIs(links.nth(0), 'aria-current', 'page', 'on mount')
+    await attributeIs(links.nth(1), 'aria-current', null, 'on mount')
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    const expanded = await height()
+    if (!/^\d+(\.\d+)?px$/.test(expanded))
+      throw new Error(`--bottom-navigation-height is "${expanded}"`)
+    await links.nth(0).focus()
+    await page.keyboard.press('ArrowRight')
+    await focusedLink(1, 'ArrowRight')
+    await page.keyboard.press('End')
+    await focusedLink(3, 'End')
+    await page.keyboard.press('ArrowRight')
+    await focusedLink(3, 'ArrowRight at the end')
+    await page.keyboard.press('Home')
+    await focusedLink(0, 'Home')
+    await scroller.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 400
+    })
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll down')
+    if ((await height()) !== expanded) throw new Error('the height changed while the bar collapsed')
+    if ((await links.count()) !== 4) throw new Error('a collapsed bar lost a link')
+    const hidden = await links.evaluateAll((els) =>
+      els.map((el) => (el as unknown as { ariaHidden: string | null }).ariaHidden),
+    )
+    if (hidden.some((value) => value === 'true')) throw new Error('a collapsed link is aria-hidden')
+    await scroller.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 0
+    })
+    await attributeIs(nav, 'data-collapsed', null, 'a scroll back to the top')
+    await scroller.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 400
+    })
+    await attributeIs(nav, 'data-collapsed', '', 'a second scroll down')
+    await links.nth(2).focus()
+    await attributeIs(nav, 'data-collapsed', null, 'focus entering the bar')
+    return 'named "Main", Home current with the height written in px; ArrowRight, End and Home move focus without wrapping; a scroll down sets data-collapsed with the height and the four links kept, a scroll back and focus entering the bar clear it'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')
