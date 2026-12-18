@@ -561,16 +561,18 @@ describe("tenants and the handler under a public origin", () => {
     return { get, renders }
   }
 
-  test("the default cache key is the request's own host, so a tenant whose url is the public origin shares nothing", async () => {
+  test("the default cache key is the tenant's own host under a public origin, else the public origin's", async () => {
     expect(siteKey(createEvent(new Request("http://a.com/p?q=1")))).toBe("a.com/p?q=1")
     const { get } = handlerOf([{ hosts: ["a.com"], url: "https://example.com" }], {
       routeRules: { "/": { cache: { maxAge: 60 } } },
     })
     const text = async (url: string) => (await get(url)).text()
-    expect(await text("http://a.com/")).toContain("render 1")
-    expect(await text("http://evil.test/")).toContain("render 2")
-    expect(await text("http://a.com/")).toContain("render 1")
-    expect(await text("http://evil.test/")).toContain("render 2")
+    expect(await text("http://example.com/")).toContain("render 1")
+    expect(await text("http://evil.test/")).toContain("render 1")
+    expect(await text("http://other.test:8080/")).toContain("render 1")
+    expect(await text("http://a.com/")).toContain("render 2")
+    expect(await text("http://a.com:9000/")).toContain("render 2")
+    expect(await text("http://evil.test/")).toContain("render 1")
   })
 
   test("two tenants with one url keep their own cache entries", async () => {
@@ -583,6 +585,17 @@ describe("tenants and the handler under a public origin", () => {
     )
     expect(await (await get("http://a.com/")).text()).toContain("render 1")
     expect(await (await get("http://b.com/")).text()).toContain("render 2")
+    expect(await (await get("http://a.com/")).text()).toContain("render 1")
+    expect(await (await get("http://b.com/")).text()).toContain("render 2")
+  })
+
+  test("a tenant whose url is the public origin shares no entry with the base site", async () => {
+    const { get } = handlerOf([{ hosts: ["a.com"], url: "https://example.com" }], {
+      routeRules: { "/": { cache: { maxAge: 60 } } },
+    })
+    expect(await (await get("http://a.com/")).text()).toContain("render 1")
+    expect(await (await get("http://example.com/")).text()).toContain("render 2")
+    expect(await (await get("http://a.com/")).text()).toContain("render 1")
   })
 
   test("a route rule conditioned on the request's own host still fires for a tenant", async () => {

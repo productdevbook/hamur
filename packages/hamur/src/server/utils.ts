@@ -162,6 +162,16 @@ export function getRequestURL(event: HamurEvent): URL {
   return pinned ? withOrigin(own, pinned) : own
 }
 
+/** The host a cache key carries: a `site.tenants` host as the request sent it (bounded by the config) under a public origin, else the host of `getRequestURL`, so a client-sent `Host` never makes a key of its own. */
+export function cacheHost(event: HamurEvent): string {
+  const { origin, runtimeConfig } = eventInternals(event)
+  if (origin && runtimeConfig && !isPrerender(event.request)) {
+    const host = ownRequestURL(event).hostname.replace(/\.$/, "")
+    if (tenantOfConfig(runtimeConfig, () => host)) return host
+  }
+  return getRequestURL(event).host
+}
+
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */
 export function pinnedOrigin(event: HamurEvent, own = ownRequestURL(event)): string | undefined {
   const { origin, runtimeConfig } = eventInternals(event)

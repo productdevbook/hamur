@@ -16,7 +16,7 @@ import {
   type CacheSeed,
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
-import { ownRequestURL } from "../../server/utils.ts"
+import { cacheHost, ownRequestURL } from "../../server/utils.ts"
 import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"
@@ -47,7 +47,7 @@ export interface CacheContext {
   render: (event: HamurEvent, rule: RouteRule, cached: boolean) => Promise<Response>
 }
 
-export const siteKey = (event: HamurEvent) => `${ownRequestURL(event).host}${event.url.pathname}${event.url.search}`
+export const siteKey = (event: HamurEvent) => `${cacheHost(event)}${event.url.pathname}${event.url.search}`
 
 export function cacheOptions(rule: RouteRule, request: Request) {
   const cache = ruleCache(rule)
