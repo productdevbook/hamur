@@ -4107,7 +4107,7 @@ describe("bypassCache", () => {
         await Bun.sleep(5)
         bypassCache(secret)
         gate.resolve()
-        const own = { returns: "1", throws: "draft title", "times out": "Cache fill timed out after 0.03s" }[end]
+        const own = end === "returns" ? "1" : end === "throws" ? "draft title" : "Cache fill timed out after 0.03s"
         expect([kind, end, await first]).toEqual([kind, end, own])
         expect([kind, end, await Promise.all(waiting)]).toEqual([kind, end, ["2", "2", "2"]])
         expect([kind, end, await ask(event("/p")), runs]).toEqual([kind, end, "2", 2])

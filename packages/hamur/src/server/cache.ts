@@ -2303,7 +2303,10 @@ export function cachedHandler<T>(
     )
     let value: Produced | typeof SKIPPED
     if (streamed) {
-      const first = await Promise.race([filled.then((found) => ({ found })), streamed])
+      const first = await Promise.race([
+        filled.then((found): { found: Produced | typeof SKIPPED } => ({ found })),
+        streamed,
+      ])
       if (!("found" in first)) {
         handed = true
         // the rest of the body and the write go on after the answer; a fill error then reaches only the requests that waited for it
