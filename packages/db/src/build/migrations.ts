@@ -10,7 +10,16 @@ import {
   useLogger,
   type HamurContext,
 } from "hamur/kit"
-import { checksumOf, compareIds, migrate, withoutBom, type Migration } from "../runtime/migrate.ts"
+import {
+  checksumOf,
+  compareIds,
+  compareMigrations,
+  labelOf,
+  migrate,
+  outputFileOf,
+  withoutBom,
+  type Migration,
+} from "../runtime/migrate.ts"
 import type { DbSetup, ResolvedDbOptions } from "../types.ts"
 import { bindingKey, cloudflareId } from "./connections.ts"
 import { devConnections, openDatabases } from "./databases.ts"
@@ -28,6 +37,8 @@ const STARTS = ["bun", "node"]
 export interface MigrationDir {
   connection: string
   dir: string
+  /** The module's name: its numbers are its own, so a file `0001_x.sql` of a module and the app's `0001_init.sql` both apply. */
+  namespace?: string
 }
 
 export const shown = (rootDir: string, path: string) => {
@@ -67,30 +78,37 @@ export async function loadMigrations(
   const { rootDir } = hamur.options
   const byConnection: Record<string, Map<string, { migration: Migration; dir: string }>> = {}
   for (const connection of Object.keys(options.connections)) byConnection[connection] = new Map()
-  for (const { connection, dir } of await migrationDirs(hamur, options)) {
+  for (const { connection, dir, namespace } of await migrationDirs(hamur, options)) {
     const found = byConnection[connection]
     if (!found) continue
     for (const file of (await sqlFiles(dir)).sort()) {
       const match = NAME.exec(file)
       if (!match) throw new DiagnosticError(HAMUR_E5506, { shown: shown(rootDir, join(dir, file)) })
-      const other = found.get(file)
+      const key = `${namespace ?? ""}/${file}`
+      const other = found.get(key)
       if (other)
         throw new DiagnosticError(HAMUR_E5507, { file, first: shown(rootDir, other.dir), second: shown(rootDir, dir) })
       const sql = withoutBom(await readFile(join(dir, file), "utf8"))
-      found.set(file, {
+      found.set(key, {
         dir,
-        migration: { id: match[1]!, name: match[2]!, file, sql, checksum: await checksumOf(sql) },
+        migration: {
+          id: match[1]!,
+          ...(namespace === undefined ? {} : { namespace }),
+          name: match[2]!,
+          file,
+          sql,
+          checksum: await checksumOf(sql),
+        },
       })
     }
   }
   const result: Record<string, Migration[]> = {}
   for (const [connection, found] of Object.entries(byConnection)) {
-    const list = [...found.values()]
-      .map(({ migration }) => migration)
-      .sort((a, b) => compareIds(a.id, b.id) || a.file.localeCompare(b.file))
+    const list = [...found.values()].map(({ migration }) => migration).sort(compareMigrations)
     for (let i = 1; i < list.length; i++) {
       const [a, b] = [list[i - 1]!, list[i]!]
-      if (compareIds(a.id, b.id) === 0) throw new DiagnosticError(HAMUR_E5508, { a: a.file, b: b.file, number: a.id })
+      if (a.namespace === b.namespace && compareIds(a.id, b.id) === 0)
+        throw new DiagnosticError(HAMUR_E5508, { a: a.file, b: b.file, number: a.id })
     }
     result[connection] = list
   }
@@ -110,8 +128,7 @@ export async function applyAll(
     for (const name of names) {
       const applied = await migrate(databases.use(name), all[name] ?? [], {
         warn: (message) => log.warn(message),
-        applied: (migration, ms) =>
-          log.info(`Applied ${migration.id}_${migration.name} to "${name}" (${Math.round(ms)} ms)`),
+        applied: (migration, ms) => log.info(`Applied ${labelOf(migration)} to "${name}" (${Math.round(ms)} ms)`),
       })
       if (applied.length) log.info(`${applied.length} migration${applied.length === 1 ? "" : "s"} applied to "${name}"`)
     }
@@ -158,7 +175,7 @@ async function writeD1Migrations(hamur: HamurContext, options: ResolvedDbOptions
     const files = all[name] ?? []
     if (!files.length) continue
     await mkdir(dir, { recursive: true })
-    for (const migration of files) await writeFile(join(dir, migration.file), migration.sql)
+    for (const migration of files) await writeFile(join(dir, outputFileOf(migration)), migration.sql)
     const entry = wrangler.d1_databases?.find((database) => database.binding === binding)
     if (entry && entry.migrations_dir === undefined) entry.migrations_dir = `migrations/${name}`
   }

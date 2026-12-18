@@ -47,6 +47,13 @@ const PACKAGE_ERROR = /^(?:(?:\.\.\/)*node_modules\/(?:@hamur\/[\w-]+|hamur)\/.*
 type Json = Record<string, any>
 type Env = Record<string, string | undefined>
 
+/** The first-party modules a package cannot work without: its `@hamur/*` peers that are no adapter and not optional. */
+const needsOf = ({ peerDependencies = {}, peerDependenciesMeta = {} }: Json): string[] =>
+  Object.keys(peerDependencies).filter(
+    (peer) =>
+      peer.startsWith("@hamur/") && !peer.startsWith("@hamur/adapter-") && !peerDependenciesMeta[peer]?.optional,
+  )
+
 /** An npm registry on a free port: the packages of `tarballs` come from there, every other one from npm. */
 export function serveRegistry(tarballs: string): {
   server: Bun.Server<undefined>
@@ -228,17 +235,28 @@ class App {
     await this.serve([hamur, "preview", "--port", "0"], (origin) => this.answers(origin))
   }
 
-  /** The packages an app of this library can install; `@hamur/alpine` names no adapter and works with html alone. */
+  /** The packages an app of this library can install; `@hamur/alpine` names no adapter and works with html alone, and a package that needs one this library cannot install is left out with it. */
   private packages(manifests: Json[]): Json[] {
-    return manifests.filter(({ name, exports, peerDependencies = {} }) => {
+    const fits = manifests.filter(({ name, exports, peerDependencies = {} }) => {
       if (name === "hamur" || name.startsWith("@hamur/adapter-") || Object.keys(exports).length === 1) return false
       if (name === "@hamur/alpine") return this.library === "html"
       const adapters = Object.keys(peerDependencies).filter((peer) => peer.startsWith("@hamur/adapter-"))
       return !adapters.length || adapters.includes(`@hamur/adapter-${this.library}`)
     })
+    const kept = new Set(fits.map(({ name }) => name as string))
+    for (let shrank = true; shrank;) {
+      shrank = false
+      for (const manifest of fits) {
+        if (kept.has(manifest.name) && needsOf(manifest).some((peer) => !kept.has(peer))) {
+          kept.delete(manifest.name)
+          shrank = true
+        }
+      }
+    }
+    return fits.filter(({ name }) => kept.has(name))
   }
 
-  /** Every package in one app, each entry imported, with the declarations checked too: `skipLibCheck` hides an error in them. A package that another one names an optional peer is added in a second round, so the first is the app of a user who installs the one without the other. */
+  /** Every package in one app, each entry imported, with the declarations checked too: `skipLibCheck` hides an error in them. A package that another one names an optional peer is added in a second round, so the first is the app of a user who installs the one without the other; a package that needs one of the second round waits for it. */
   private async checkPackages(manifests: Json[]): Promise<void> {
     const packages = this.packages(manifests)
     const optional = new Set(
@@ -248,7 +266,18 @@ class App {
           .map(([name]) => name),
       ),
     )
-    const alone = packages.filter(({ name }) => !optional.has(name))
+    const later = new Set(optional)
+    for (let grew = true; grew;) {
+      grew = false
+      for (const manifest of packages) {
+        if (later.has(manifest.name)) continue
+        if (needsOf(manifest).some((peer) => later.has(peer))) {
+          later.add(manifest.name)
+          grew = true
+        }
+      }
+    }
+    const alone = packages.filter(({ name }) => !later.has(name))
     const config = readFileSync(join(this.dir, "hamur.config.ts"), "utf8")
     await this.typecheck(alone, config)
     if (alone.length < packages.length) await this.typecheck(packages, config)

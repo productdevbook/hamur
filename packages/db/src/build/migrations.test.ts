@@ -93,6 +93,39 @@ test(
 )
 
 test(
+  "a module's directory under a namespace keeps its numbers apart from the app's, applies first, and still refuses a shared number of its own",
+  async () => {
+    const hook = (namespace: string) =>
+      `{ preset: "bun", hooks: { "db:migrations:dirs": (dirs) => void dirs.push({ connection: "default", dir: Bun.fileURLToPath(new URL("./extra", import.meta.url)), namespace: "${namespace}" }) } }`
+    const db = `{ connections: { default: { connector: "bun-sqlite", path: ".data/db.sqlite" } } }`
+    const all = await migrationsOf(
+      await appOf(
+        {
+          "server/db/migrations/0001_init.sql": INIT,
+          "extra/0001_tenants.sql": "create table t (id integer);",
+          "extra/0002_more.sql": "-- more\n",
+        },
+        hook("mod"),
+        db,
+      ),
+    )
+    expect(all.default!.map((migration) => [migration.namespace, migration.file])).toEqual([
+      ["mod", "0001_tenants.sql"],
+      ["mod", "0002_more.sql"],
+      [undefined, "0001_init.sql"],
+    ])
+    expect(
+      await failure(
+        migrationsOf(await appOf({ "extra/0001_a.sql": "-- a\n", "extra/0001_b.sql": "-- b\n" }, hook("mod"), db)),
+      ),
+    ).toBe(
+      diagnostic({ code: "HAMUR_E5508", message: "Migrations 0001_a.sql and 0001_b.sql share the number 0001" }, {}),
+    )
+  },
+  TIMEOUT,
+)
+
+test(
   "a bad name, a shared number and one file in two directories fail naming the files",
   async () => {
     const config = `{ preset: "bun" }`

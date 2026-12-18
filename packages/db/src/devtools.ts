@@ -186,7 +186,11 @@ export default defineDevtoolsApp({
               "li",
               { className: "flex items-center gap-2 min-h-7 px-2.5" },
               chip,
-              element("code", { className: "min-w-0 truncate font-mono text-xs text-fg" }, `${state.id}_${state.name}`),
+              element(
+                "code",
+                { className: "min-w-0 truncate font-mono text-xs text-fg" },
+                `${state.namespace === undefined ? "" : `${state.namespace}:`}${state.id}_${state.name}`,
+              ),
               ...(state.state === "applied"
                 ? [element("span", { className: "text-2xs text-fg-4" }, state.appliedAt)]
                 : []),

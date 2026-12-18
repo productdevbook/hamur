@@ -3,7 +3,7 @@ import { DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E5534 } from "../diagnostics/HAMUR_E5534.ts"
 import { migrations } from "#hamur/db/migrations"
 import type { Logger } from "hamur/server"
-import { migrate } from "../runtime/migrate.ts"
+import { labelOf, migrate, outputFileOf } from "../runtime/migrate.ts"
 import { active, databases } from "./databases.ts"
 
 /** What a server run applied: each connection's file names, in order. */
@@ -18,10 +18,9 @@ export async function applyMigrations(log: Pick<Logger, "info" | "warn">, only?:
     const database = databases.use(name)
     const done = await migrate(database, migrations[name] ?? [], {
       warn: (message) => log.warn(message),
-      applied: (migration, ms) =>
-        log.info(`Applied ${migration.id}_${migration.name} to "${name}" (${Math.round(ms)} ms)`),
+      applied: (migration, ms) => log.info(`Applied ${labelOf(migration)} to "${name}" (${Math.round(ms)} ms)`),
     })
-    applied[name] = done.map((migration) => migration.file)
+    applied[name] = done.map(outputFileOf)
   }
   return applied
 }

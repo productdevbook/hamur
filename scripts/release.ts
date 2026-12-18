@@ -695,11 +695,12 @@ export function copySources(pkgDir: string, publishDir: string, isCore: boolean)
     return filter(source) && path !== "authz/corpus" && (isCore || path !== "test")
   }
   cpSync(join(pkgDir, "src"), join(publishDir, "src"), { recursive: true, filter: published })
-  if (existsSync(join(pkgDir, "templates")))
-    cpSync(join(pkgDir, "templates"), join(publishDir, "templates"), {
-      recursive: true,
-      filter: (source) => basename(source) !== "node_modules",
-    })
+  for (const folder of ["templates", "migrations"])
+    if (existsSync(join(pkgDir, folder)))
+      cpSync(join(pkgDir, folder), join(publishDir, folder), {
+        recursive: true,
+        filter: (source) => basename(source) !== "node_modules",
+      })
 }
 
 /** The Markdown of every docs page of this version, `docs/<path>.md`, without the generated `/errors/<code>` pages. */
@@ -855,6 +856,7 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
     "src",
     ...(pkg.bin ? ["bin"] : []),
     ...(existsSync(join(publishDir, "templates")) ? ["templates"] : []),
+    ...(existsSync(join(publishDir, "migrations")) ? ["migrations"] : []),
     ...(isCore ? ["docs", "skills"] : []),
   ]
   return {

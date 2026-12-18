@@ -1,0 +1,20 @@
+import { defineModule, type HamurContext } from "hamur/kit"
+import { requireModules } from "./build/modules.ts"
+import { checkSearchCollections } from "./build/search.ts"
+import { setupMigrations } from "./build/migrations.ts"
+import { resolveOptions } from "./options.ts"
+import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
+
+/** The options each context's setup resolved, for `runCmsCommand`. */
+export const resolvedOptions = new WeakMap<HamurContext, ResolvedCmsOptions>()
+
+export default defineModule<CmsOptions>({
+  meta: { name: "cms" },
+  setup(input, hamur) {
+    const options = resolveOptions(input)
+    requireModules()
+    setupMigrations(options, hamur)
+    hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
+    resolvedOptions.set(hamur, options)
+  },
+})

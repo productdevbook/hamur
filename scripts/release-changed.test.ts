@@ -5,6 +5,7 @@ import { basename, dirname, join, resolve } from "node:path"
 import {
   breakNeeds,
   consumerBreaks,
+  copySources,
   internalEntries,
   moveExamples,
   rehearse,
@@ -50,6 +51,23 @@ function git(cwd: string, ...args: string[]): string {
   if (proc.exitCode !== 0) throw new Error(proc.stderr.toString())
   return proc.stdout.toString().trim()
 }
+
+test("copySources ships a package's migrations folder, every dialect's files, and leaves node_modules out", () => {
+  const pkg = folder({
+    "src/index.ts": "export {}\n",
+    "migrations/sqlite/0001_init.sql": "create table a (id integer);\n",
+    "migrations/postgres/0001_init.sql": "create table a (id integer);\n",
+    "migrations/node_modules/x.sql": "",
+  })
+  const publish = folder({})
+  copySources(pkg, publish, false)
+  expect(readdirSync(join(publish, "migrations"), { recursive: true }).sort()).toEqual([
+    "postgres",
+    "postgres/0001_init.sql",
+    "sqlite",
+    "sqlite/0001_init.sql",
+  ])
+})
 
 test("the internal entries are the exports keys whose last segment is internal, a third one included", () => {
   const core = {

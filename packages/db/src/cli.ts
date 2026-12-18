@@ -5,7 +5,7 @@ import { openDatabases } from "./build/databases.ts"
 import { loadMigrations } from "./build/migrations.ts"
 import { queueOptions } from "./build/queue.ts"
 import { resolvedOptions } from "./module.ts"
-import { compareIds, migrate, migrationStatus } from "./runtime/migrate.ts"
+import { compareIds, labelOf, migrate, migrationStatus } from "./runtime/migrate.ts"
 import { createQueueTable } from "./runtime/queue.ts"
 import { HAMUR_E5501 } from "./diagnostics/HAMUR_E5501.ts"
 import { HAMUR_E5502 } from "./diagnostics/HAMUR_E5502.ts"
@@ -17,6 +17,9 @@ import { HAMUR_E5524 } from "./diagnostics/HAMUR_E5524.ts"
 import { HAMUR_E5534 } from "./diagnostics/HAMUR_E5534.ts"
 
 export { tableProblem } from "./build/tables.ts"
+
+/** The connections `db()` resolved for `hamur`, with their dialects; `undefined` when `db()` is not in use. */
+export const connectionsOf = (hamur: HamurContext) => resolvedOptions.get(hamur)?.connections
 
 export interface DbCommand {
   command: "migrate" | "status" | "new"
@@ -50,6 +53,7 @@ export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promis
     const target = connection ?? "default"
     if (!Object.hasOwn(options.connections, target)) throw new DiagnosticError(HAMUR_E5502, { name: target })
     const last = (all[target] ?? [])
+      .filter((migration) => migration.namespace === undefined)
       .map((migration) => migration.id)
       .sort(compareIds)
       .at(-1)
@@ -73,7 +77,7 @@ export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promis
       if (args.command === "migrate") {
         const applied = await migrate(databases.use(name), list, {
           warn: (message) => useLogger("hamur").warn(message),
-          applied: (migration, ms) => out(`Applied ${migration.id}_${migration.name} (${Math.round(ms)} ms)`),
+          applied: (migration, ms) => out(`Applied ${labelOf(migration)} (${Math.round(ms)} ms)`),
         })
         out(
           applied.length
@@ -86,11 +90,7 @@ export async function runDbCommand(args: DbCommand, hamur: HamurContext): Promis
       const states = await migrationStatus(databases.use(name), list)
       if (!states.length) out(`No migrations on "${name}"`)
       for (const state of states)
-        out(
-          [`${state.id}_${state.name}`, state.state, ...(state.state === "applied" ? [state.appliedAt] : [])].join(
-            "  ",
-          ),
-        )
+        out([labelOf(state), state.state, ...(state.state === "applied" ? [state.appliedAt] : [])].join("  "))
     }
   } finally {
     await databases.close()

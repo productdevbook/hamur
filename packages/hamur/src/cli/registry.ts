@@ -1,5 +1,6 @@
 import { add } from "./commands/add.ts"
 import { build, generate } from "./commands/build.ts"
+import { cms } from "./commands/cms.ts"
 import { agents } from "./commands/agents.ts"
 import { cleanup } from "./commands/cleanup.ts"
 import { upgrade } from "./commands/upgrade.ts"
@@ -39,6 +40,7 @@ export const commands: Command[] = [
   up,
   db,
   i18n,
+  cms,
   init,
   add,
   moduleCommand,

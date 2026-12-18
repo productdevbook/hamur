@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { DiagnosticError, diagnostic } from "hamur/server/internal"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -14,9 +14,16 @@ import { checksumOf, migrate, migrationStatus, mysqlStatements, type Migration }
 const dir = await mkdtemp(join(tmpdir(), "hamur-migrate-"))
 afterAll(() => rm(dir, { recursive: true, force: true }))
 
-async function migration(file: string, sql: string): Promise<Migration> {
+async function migration(file: string, sql: string, namespace?: string): Promise<Migration> {
   const [, id, name] = /^(\d+)_(.+)\.sql$/.exec(file)!
-  return { id: id!, name: name!, file, sql, checksum: await checksumOf(sql) }
+  return {
+    id: id!,
+    ...(namespace === undefined ? {} : { namespace }),
+    name: name!,
+    file,
+    sql,
+    checksum: await checksumOf(sql),
+  }
 }
 
 const INIT = "create table m_a (title varchar(64) not null);"
@@ -54,8 +61,9 @@ function migrationSuite(
       for (const table of ["_hamur_migrations", "m_a", "m_b", "m_c"]) await db.exec(`drop table if exists ${table}`)
       await db.close()
     })
-    afterAll(async () => {
-      for (const db of opened) await db.close()
+    // Bun.SQL opens its whole pool on the first query; a test's databases held to the end would outnumber the server's connections.
+    afterEach(async () => {
+      for (const db of opened.splice(0)) await db.close()
     })
 
     test("each file runs once, in order, recorded with its checksum; a second run applies nothing", async () => {
@@ -153,6 +161,47 @@ function migrationSuite(
         "Migration 0002_mid.sql is numbered below 0003_add.sql, which is already applied; renumber it after 0003",
       )
       await expect(Promise.resolve(db.sql`select id from m_c`)).rejects.toThrow()
+    })
+
+    test("a module's file and the app's of one number both apply, each module's numbers kept apart in the table", async () => {
+      const db = database()
+      const list = [
+        await migration("0001_tenants.sql", "create table m_b (id integer primary key);", "cms"),
+        await migration("0001_init.sql", INIT),
+        await migration("0002_add.sql", "insert into m_b (id) values (1);"),
+      ]
+      expect((await migrate(db, list)).map((m) => m.file)).toEqual([
+        "0001_tenants.sql",
+        "0001_init.sql",
+        "0002_add.sql",
+      ])
+      expect((await db.sql<{ id: string }>`select id from _hamur_migrations order by id`).map((row) => row.id)).toEqual(
+        ["0001", "0002", "cms:0001"],
+      )
+      expect(await migrate(db, list)).toEqual([])
+      const states = await migrationStatus(db, list)
+      expect(states.map((state) => [state.namespace, state.id, state.state])).toEqual([
+        ["cms", "0001", "applied"],
+        [undefined, "0001", "applied"],
+        [undefined, "0002", "applied"],
+      ])
+    })
+
+    test("a module's pending file below its own highest applied one fails; below the app's it does not", async () => {
+      const db = database()
+      await migrate(db, [
+        await migration("0001_init.sql", INIT),
+        await migration("0003_add.sql", ADD),
+        await migration("0001_tenants.sql", "-- tenants\n", "cms"),
+      ])
+      const second = await migration("0002_media.sql", "create table m_c (id integer);", "cms")
+      expect(
+        (await migrate(db, [await migration("0002_x.sql", "-- x\n", "other"), second])).map((m) => m.file),
+      ).toEqual(["0002_x.sql", "0002_media.sql"])
+      await migrate(db, [await migration("0005_late.sql", "-- late\n", "cms")])
+      await expect(migrate(db, [await migration("0004_mid.sql", "-- mid\n", "cms")])).rejects.toThrow(
+        "Migration 0004_mid.sql is numbered below 0005_late.sql, which is already applied; renumber it after 0005",
+      )
     })
 
     test("status lists applied, pending, changed and missing files; an applied id without a file is a warning, not a failure", async () => {

@@ -430,6 +430,13 @@ test("@hamur/starters ships its starter folders with empty dependencies, and eac
   expect(existsSync(join(dir, "blog/starter.json"))).toBe(true)
 })
 
+test("the published cms ships its migrations folder and lists it in files", () => {
+  const dir = publishDirs.find((path) => basename(path) === "cms")!
+  for (const dialect of ["sqlite", "postgres", "mysql"])
+    expect(existsSync(join(dir, "migrations", dialect, "0001_tenants.sql")), dialect).toBe(true)
+  expect(manifest("cms").files).toContain("migrations")
+})
+
 test("every published package has a README and it is copied into dist-publish", () => {
   const names = readdirSync(join(repo, "packages")).filter(
     (name) => !isUiFolder(join(repo, "packages", name)) && existsSync(join(repo, "packages", name, "package.json")),

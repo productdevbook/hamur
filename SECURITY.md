@@ -36,7 +36,7 @@ supported there, and a Windows-only CI failure does not block a release.
 
 In scope: `hamur`, `create-hamur`, the adapters (`@hamur/adapter-react`, `@hamur/adapter-vue`, `@hamur/adapter-preact`,
 `@hamur/adapter-svelte`, `@hamur/adapter-solid`, `@hamur/adapter-angular`, `@hamur/adapter-html`) and the modules `@hamur/alpine`,
-`@hamur/auth`, `@hamur/blob`, `@hamur/content`, `@hamur/css`, `@hamur/db`, `@hamur/devtools`, `@hamur/fonts`, `@hamur/fumadocs`,
+`@hamur/auth`, `@hamur/blob`, `@hamur/cms`, `@hamur/content`, `@hamur/css`, `@hamur/db`, `@hamur/devtools`, `@hamur/fonts`, `@hamur/fumadocs`,
 `@hamur/i18n`, `@hamur/icon`, `@hamur/image`, `@hamur/mail`, `@hamur/notifications`, `@hamur/og-image`, `@hamur/pwa`, `@hamur/scripts`,
 `@hamur/seo`, `@hamur/starters`, `@hamur/tailwind`, `@hamur/test-utils` and `@hamur/vite-compat`.
 
