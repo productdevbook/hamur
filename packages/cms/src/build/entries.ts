@@ -1,33 +1,24 @@
-import { join } from "node:path"
 import { setDbStore, type DbStore } from "@hamur/content/db"
-import { addServer, addTemplate, createResolver, importPath, runtimeName, type HamurContext } from "hamur/kit"
+import { runtimeName, type HamurContext } from "hamur/kit"
 import { createEntryStore } from "../server/entries.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 import { connectionOf, dbCli } from "./db.ts"
+import type { EntriesPlugin } from "./door.ts"
 
 type Databases = { use(name: string): import("@hamur/db").Database; close(): Promise<void> }
 
-const FOLDER = "cms/server"
 const D1_MAX_VALUES = 100
-
-/** `.hamur/cms/server/door.ts`: the server plugin that sets the store of the collections with `store: "db"`. */
-export function entriesDoor(connection: string, install: string, maxValues?: number): string {
-  const args = [JSON.stringify(connection), ...(maxValues === undefined ? [] : [String(maxValues)])]
-  return [
-    `import { defineServer } from "hamur/server";`,
-    `import { installEntries } from ${JSON.stringify(install)};`,
-    "",
-    `export default defineServer({ plugins: [installEntries(${args.join(", ")})] });`,
-    "",
-  ].join("\n")
-}
 
 /**
  * On a server preset and under `hamur dev` the rows are read at run time, through the door's plugin. A static build reads the
  * base site's published rows through the connection as the prerender opens it, at the first query `@hamur/content` runs for its
- * outputs, once the build's migrations ran; a context that only runs a command opens nothing.
+ * outputs, once the build's migrations ran; a context that only runs a command opens nothing. Returns what the door's plugin
+ * reads, `undefined` for a static build.
  */
-export function setupEntries({ connection }: ResolvedCmsOptions, hamur: HamurContext): void {
+export function setupEntries(
+  { connection }: ResolvedCmsOptions,
+  hamur: HamurContext,
+): (() => Promise<EntriesPlugin>) | undefined {
   if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) {
     let rows: Promise<DbStore> | undefined
     const open = () =>
@@ -43,19 +34,10 @@ export function setupEntries({ connection }: ResolvedCmsOptions, hamur: HamurCon
         })
       })())
     setDbStore({ query: async (name, query, event) => (await open()).query(name, query, event) })
-    return
+    return undefined
   }
-  const doorDir = join(hamur.options.buildDir, FOLDER)
-  const install = createResolver(import.meta.url).resolve("../server/install.ts")
-  addTemplate({
-    filename: `${FOLDER}/door.ts`,
-    write: true,
-    getContents: async () =>
-      entriesDoor(
-        connection,
-        importPath(join(doorDir, "door.ts"), install),
-        (await connectionOf(hamur, connection)).connector === "d1" ? D1_MAX_VALUES : undefined,
-      ),
+  return async () => ({
+    connection,
+    ...((await connectionOf(hamur, connection)).connector === "d1" ? { maxValues: D1_MAX_VALUES } : {}),
   })
-  addServer(join(doorDir, "door.ts"))
 }

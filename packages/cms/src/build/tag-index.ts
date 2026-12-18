@@ -1,12 +1,4 @@
-import {
-  addServer,
-  addTemplate,
-  createResolver,
-  DiagnosticError,
-  driverLabel,
-  runtimeName,
-  type HamurContext,
-} from "hamur/kit"
+import { addTemplate, DiagnosticError, driverLabel, runtimeName, type HamurContext } from "hamur/kit"
 import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
 import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
@@ -68,7 +60,6 @@ export function setupTagIndex(options: ResolvedCmsOptions, hamur: HamurContext):
     filename: "cms/tag-index",
     getContents: () => `export const tagIndex = ${JSON.stringify(inProcess === undefined ? {} : { inProcess })};\n`,
   })
-  addServer(createResolver(import.meta.url).resolve("../server/door.ts"))
   hamur.hooks.hook("build:before", async () => {
     inProcess = undefined
     if (hamur.options.dev) return

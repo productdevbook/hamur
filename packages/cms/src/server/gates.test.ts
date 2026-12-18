@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { answerTags, cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
 import { createEvent, eventInternals } from "../../../hamur/src/server/event.ts"
-import { defineEntities, setAuthz } from "../../../hamur/src/server/authz/define.ts"
+import { defineEntities, setAuthz, type AuthzSet } from "../../../hamur/src/server/authz/define.ts"
 import { parsePolicies } from "../../../hamur/src/authz/parse.ts"
 import { parseSchema } from "../../../hamur/src/authz/schema.ts"
 import { resolveSchema } from "../../../hamur/src/authz/validate.ts"
@@ -227,7 +227,7 @@ permit (principal == User::"editor", action == Action::"cms:readDrafts", resourc
         "server/policies/cms.cedar",
       )
     : []
-  const set = {
+  const set: AuthzSet = {
     policies: policies.map((policy) => ({ id: "editor-drafts", source: "cms.cedar:1", policy })),
     index: declared ? { "cms:readDrafts|User|Tenant": [0] } : {},
     contexts: declared ? { "cms:readDrafts": { kind: "record" as const, attributes: new Map() } } : {},
