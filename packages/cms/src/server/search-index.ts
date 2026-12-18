@@ -41,6 +41,8 @@ interface ReplacedIndex {
   access: string
   /** Whether a page rendered before `at` may still fetch it: every page it holds was readable then. */
   served: boolean
+  /** A sweep is deleting the file; a run that stores this hash again leaves both its `wanted` and this to the sweeps. */
+  deleting?: true
 }
 
 /** An ask for an index that no stored index answers yet. */
@@ -300,6 +302,7 @@ export function createSearchIndexes({
     let warning: string | undefined
     let taken = false
     let revalidate = false
+    let deleting = false
     const change = (state: SearchState): SearchState | undefined => {
       if (Date.now() >= leaseEnd) {
         warning = `${named} took longer than ${LEASE} seconds; the previous index stays`
@@ -320,7 +323,8 @@ export function createSearchIndexes({
       const replaced = (state.replaced ?? []).map((old) => (ended ? { ...old, served: false } : old))
       if (current !== undefined && (withdrawn || (!tooLarge && current !== hash)))
         replaced.push({ hash: current, at: new Date().toISOString(), access: from?.access ?? "", served: !ended })
-      const old = tooLarge ? replaced : replaced.filter((one) => one.hash !== hash)
+      const old = tooLarge ? replaced : replaced.filter((one) => one.hash !== hash || one.deleting)
+      deleting = !tooLarge && old.some((one) => one.hash === hash)
       const kept = {
         ...(asked === undefined ? {} : { asked }),
         ...(mark ? { wanted: mark } : {}),
@@ -348,14 +352,30 @@ export function createSearchIndexes({
     // A sweep may have deleted the file of a hash that comes back after this run stored it.
     if (!tooLarge && !(await blob().head(fileOf(run, hash)))) await store()
     await revalidateTag(collectionTag(tenant, collection), { mode: "expire" })
+    if (deleting) return
     await changeState(run, CHANGE_LEASE * 1000, ({ wanted, ...state }) => (wanted?.id === answers ? state : undefined))
   }
 
-  /** Deletes the files `state` lists as replaced for long enough, outside the state's lock, then takes those from the state. */
+  /**
+   * Marks the files a state lists as replaced for long enough as `deleting`, deletes them outside the state's lock, then takes them from
+   * the state. What a sweep left marked, as it was killed or found the lock held, the next one deletes again, the state's own file too.
+   */
   async function deleteReplaced(run: SearchRun, state: SearchState, until: number, log: SweepLog): Promise<void> {
+    const isOver = ({ hash, at, deleting }: ReplacedIndex, current: string | undefined) =>
+      deleting || (hash !== current && since(at) >= KEEP_REPLACED_MS)
+    if (Date.now() >= until || !state.replaced?.some((old) => isOver(old, state.hash))) return
+    const over = new Set<string>()
+    const marked = await changeState(run, ASK_PATIENCE_MS, (now) => {
+      const replaced = (now.replaced ?? []).map((old): ReplacedIndex => {
+        if (!isOver(old, now.hash)) return old
+        over.add(old.hash)
+        return { ...old, deleting: true }
+      })
+      return over.size ? { ...now, replaced } : undefined
+    })
+    if (!marked) return
     const deleted = new Set<string>()
-    for (const { hash, at } of state.replaced ?? []) {
-      if (hash === state.hash || since(at) < KEEP_REPLACED_MS) continue
+    for (const hash of over) {
       if (Date.now() >= until) break
       const path = fileOf(run, hash)
       try {

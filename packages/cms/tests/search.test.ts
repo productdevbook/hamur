@@ -967,6 +967,75 @@ describe("runs and files", () => {
     expect((await statusOf(urlOf("a.com", "posts", first)))[0]).toBe(200)
   })
 
+  /** Mounts a `data` storage whose lock of the state another change holds for as long as `held.now`; each try for it takes 5 seconds. */
+  const holdState = () => {
+    const held = { now: false }
+    const data = memoryDriver()
+    const increment = data.increment!.bind(data)
+    data.increment = (key, ...rest) => {
+      if (!held.now || key !== "lock:cms:search-state:a:posts") return increment(key, ...rest)
+      later(5000)
+      return Promise.resolve(2)
+    }
+    mountStorage("data", data)
+    return held
+  }
+  /** The index `first` replaced an hour ago, its content back in the rows. */
+  async function returned() {
+    own(one)
+    await build("a")
+    const first = (await stateOf("a"))!.hash!
+    rows.one = "other"
+    await build("a")
+    later(KEEP_REPLACED_MS)
+    rows.one = "first"
+    return first
+  }
+
+  test("a sweep that cannot change the state after its delete leaves the index that came back to the next ones", async () => {
+    const held = holdState()
+    const first = await returned()
+    const store = blobWith()()
+    own({
+      ...one,
+      blob: blobWith({
+        delete: async (paths) => {
+          await indexes.run(A, { log })
+          await store.delete(paths)
+          held.now = true
+        },
+      }),
+    })
+    await sweep()
+    held.now = false
+    own(one)
+    expect((await stateOf("a"))!.hash).toBe(first)
+    expect(await statusOf(urlOf("a.com", "posts", first))).toEqual(GONE)
+    await sweep()
+    expect(await serve().payload("http://a.com/")).toEqual({ posts: null })
+    later(WANTED_AFTER_MS)
+    await sweep()
+    expect(queued).toEqual([A])
+    await runQueued()
+    const state = (await stateOf("a"))!
+    expect([state.hash, state.wanted]).toEqual([first, undefined])
+    expect(state.replaced?.map(({ hash }) => hash)).not.toContain(first)
+    expect((await statusOf(urlOf("a.com", "posts", first)))[0]).toBe(200)
+  })
+
+  test("a sweep that cannot mark a replaced file in the state deletes nothing, and the next one does", async () => {
+    const held = holdState()
+    const first = await returned()
+    const kept = async () => (await files()).some((name) => name.includes(first))
+    held.now = true
+    await sweep()
+    expect(await kept()).toBe(true)
+    held.now = false
+    await sweep()
+    expect(await kept()).toBe(false)
+    expect((await stateOf("a"))!.replaced).toBeUndefined()
+  })
+
   test("a run whose file a sweep deletes before the state names it stores the file again", async () => {
     own(one)
     await build("a")
