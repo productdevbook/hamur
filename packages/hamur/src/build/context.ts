@@ -302,7 +302,7 @@ export interface HamurContext {
   pageTools: PageToolEntry[]
   /** `server/tasks/**` of the app and its layers, and the modules' `addTask`. */
   tasks: TaskRecord[]
-  /** `server/events.ts` and `server/listeners/**` of the app and its layers. */
+  /** `server/events.ts` and `server/listeners/**` of the app and its layers, and the modules' `addAppEvents` files. */
   appEvents: AppEventsScan
   /** `server/policies/` of the app and its layers, compiled; absent when none has a policy or schema file. */
   authz?: AuthzState
@@ -524,6 +524,7 @@ function scanAppEventsOf(hamur: HamurContext): Promise<AppEventsScan> {
   return scanAppEvents({
     serverDirs: sourceDirs(hamur.options).map(({ serverDir }) => serverDir),
     rootDir: hamur.options.rootDir,
+    modules: kitState(hamur).appEvents,
   })
 }
 

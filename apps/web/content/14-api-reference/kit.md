@@ -422,6 +422,18 @@ Adds a task to the app's: `file` is an absolute `.ts` path whose default export 
 function addTask(task: { name: string; file: string }): void
 ```
 
+### `addAppEvents`
+
+Declares the [app events](/events) a module emits: `file` is an absolute `.ts`, `.js` or `.mjs` path whose default export is `defineAppEvents({ … })` of `hamur/server`. `createContext` reads it as it reads `server/events.ts` (the names written out, the name rule, the same errors with the module's file shown) and lists it in `hamur.appEvents.files` after the app's and the layers' files, in `modules` order. From then on the event is the app's: the app's listeners name it in `on`, the module's server code emits it with `emitAppEvent`, and typegen writes it into `HamurAppEvents`. A module names its events with its own prefix (`cms.published`), and one with no dependencies writes its schemas as Standard Schema objects by hand. Called in `setup` or in a hook the module registered, `modules:done` among them, the file is that module's; `hamur dev` reads it again when it is saved, with the app's listeners and typegen, inside the app's folder or outside it.
+
+A name the module declares is declared by no other file: `server/events.ts: app event "orders.shipped" is declared by the module "orders" (node_modules/orders/events.ts) already; the events of a module are declared once` ([HAMUR_E1490](/errors/HAMUR_E1490)), with the second module's file shown first when two modules declare one name. A relative path throws `hamur/kit: addAppEvents file "./events.ts" must be an absolute .ts, .js or .mjs path`, a file added twice `hamur/kit: addAppEvents file "/app/modules/orders/events.ts" is added twice`, and a file that does not exist fails `createContext` with `/app/modules/orders/events.ts: addAppEvents() names a file that does not exist` ([HAMUR_E1489](/errors/HAMUR_E1489)). An adding call: from `build:before` on it throws as the others do.
+
+@include samples/modules/orders.ts
+
+```ts
+function addAppEvents(file: string): void
+```
+
 ### `addTool`
 
 Adds a module's WebMCP tool to the `#hamur/webmcp` list. `src` is an absolute `.ts`, `.js` or `.mjs` path of a file whose default export is `defineTool(…)`; the tool's name is `name`, else the `name` inside `defineTool`, else the file name, and follows the rule of `app/tools` names. The app wins over layers and layers over modules, and modules go in `use` order: a tool whose name is taken is dropped and the build logs once `WebMCP tool "search" from module "x" is shadowed by app/tools/search.ts`. With `experimental.webmcp` off the call does nothing and logs nothing. An adding call: from `build:before` on it throws as the others do.

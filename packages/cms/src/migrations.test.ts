@@ -65,7 +65,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "collection", "entry_id", "version"],
   },
   cms_deletes: {
-    columns: ["tenant_id", "collection", "entry_id", "version"],
+    columns: ["tenant_id", "collection", "entry_id", "version", "announced_version"],
     primaryKey: ["tenant_id", "collection", "entry_id", "version"],
   },
   cms_media: {
