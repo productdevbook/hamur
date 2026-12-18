@@ -1807,4 +1807,10 @@ export const DIAGNOSTICS = {
     cause: "The request for the theme's files failed, or its answer is not a theme. Nothing was written.",
     fix: "Check the network and the code, and run the command again.",
   },
+  HAMUR_E0270: {
+    title: "hamur module replaces runs where there is no package.json",
+    message: "No package.json in {root}; run hamur module replaces in the folder of the app",
+    cause: "The current folder has no `package.json`, so there are no dependencies to list.",
+    fix: "Run the command in the app's folder.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

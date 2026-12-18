@@ -13,7 +13,8 @@ export type Match =
   | { kind: "config"; key: string }
   | { kind: "module"; name: string }
   | { kind: "file"; glob: string }
-  | { kind: "dependency"; name: string }
+  /** `below` also matches every package under the scope `name` and every deep import of `name`: `@fontsource/inter`, `next-intl/server`. */
+  | { kind: "dependency"; name: string; below?: true }
   /** `name` is an exported name, or `async default`, an `async` default export; `files` limits it to the paths it matches. */
   | { kind: "export"; name: string; files?: RegExp }
   | { kind: "directive"; name: string }

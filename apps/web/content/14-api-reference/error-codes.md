@@ -275,6 +275,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E0267](/errors/HAMUR_E0267) | --theme is not a theme code |  |
 | [HAMUR_E0268](/errors/HAMUR_E0268) | --theme is used with a library or a starter it has no files for |  |
 | [HAMUR_E0269](/errors/HAMUR_E0269) | The theme cannot be downloaded |  |
+| [HAMUR_E0270](/errors/HAMUR_E0270) | hamur module replaces runs where there is no package.json |  |
 
 ## Scan, build and dev (1001 – 1999)
 

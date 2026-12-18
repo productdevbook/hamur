@@ -35,6 +35,7 @@ import { unifiedDiff, writeAtomically } from "../upgrade.ts"
 import { configFunction } from "../config-edit.ts"
 import type { FixResult, Match, MigrationRow, MigrationSource, SourceFile, Status } from "./types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
+import { moduleRows } from "./modules.ts"
 
 export const REPORT = "hamur-migration.md"
 
@@ -121,6 +122,10 @@ function sourceOf(match: Match): string {
       return match.key
     case "file":
       return match.glob
+    case "dependency":
+      return match.below === true && match.name.startsWith("@") && !match.name.includes("/")
+        ? `${match.name}/*`
+        : match.name
     case "directive":
       return JSON.stringify(match.name)
     case "query":
@@ -542,7 +547,7 @@ function codeUses(file: SourceFile, context: Context): Found[] {
             (row.match.below === true && statement.specifier.startsWith(`${row.match.from}/`))),
       )
       if (!matching.length) {
-        const installed = rows.find((row) => row.match.kind === "dependency" && row.match.name === statement.specifier)
+        const installed = dependencyRow(rows, statement.specifier)
         if (installed) {
           found.push({ item: itemOf(installed, installed.note, false), at })
           continue
@@ -852,6 +857,14 @@ function dependencyNames(text: string | undefined): Set<string> {
   return names
 }
 
+function dependencyRow(rows: MigrationRow[], name: string): MigrationRow | undefined {
+  return rows.find(
+    ({ match }) =>
+      match.kind === "dependency" &&
+      (match.name === name || (match.below === true && name.startsWith(`${match.name}/`))),
+  )
+}
+
 function dependencyUses(text: string, context: Context): Found[] {
   let manifest: Record<string, unknown>
   try {
@@ -865,9 +878,7 @@ function dependencyUses(text: string, context: Context): Found[] {
     if (!declaredIn || typeof declaredIn !== "object") continue
     const from = text.indexOf(`"${field}"`)
     for (const name of Object.keys(declaredIn)) {
-      const row = context.source.rows.find(
-        (candidate) => candidate.match.kind === "dependency" && candidate.match.name === name,
-      )
+      const row = dependencyRow(context.source.rows, name)
       if (!row && !context.source.specifiers.test(name)) continue
       const key = new RegExp(`${JSON.stringify(name).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}\\s*:`, "g")
       key.lastIndex = from
@@ -1486,7 +1497,8 @@ async function readAliases(dir: string): Promise<NonNullable<SourceFile["aliases
   return []
 }
 
-export async function planApp(dir: string, source: MigrationSource): Promise<Plan> {
+export async function planApp(dir: string, own: MigrationSource): Promise<Plan> {
+  const source = { ...own, rows: [...own.rows, ...moduleRows(own)] }
   const { files, notRead, config, assets } = await collect(dir, source, source.dirs.includes(""))
   const texts = new Map<string, string>()
   for (const path of files) texts.set(path, await readFile(join(dir, path), "utf8"))

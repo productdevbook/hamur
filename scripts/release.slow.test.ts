@@ -579,6 +579,8 @@ test("the published hamur carries the docs Markdown and the skill, and lists bot
     "llms.txt",
     "/api/mcp",
     ".hamur/dev.lock",
+    "Use a first-party module before you add a package",
+    "bunx hamur module replaces",
   ])
     expect(skill, pointer).toContain(pointer)
   expect(

@@ -6,10 +6,12 @@ import { addModule } from "../config-edit.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule, moduleRange, type FirstPartyModule } from "../modules.ts"
 import { dependencySpans, registryJson, registryURL, unifiedDiff } from "../upgrade.ts"
 import { codedDiagnostic } from "../diagnostic.ts"
+import { replacementOf } from "../migrate/modules.ts"
 import { CliError, defineCommand, type OptionValues } from "../types.ts"
 import type { Output } from "../output.ts"
 import { packageManager } from "./info.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
+import { isPlainObject } from "../../shared/merge.ts"
 
 const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
 const ADD_VERB: Record<string, string> = { bun: "add", pnpm: "add", yarn: "add", npm: "install" }
@@ -318,27 +320,100 @@ async function search(query: string, out: Output): Promise<number> {
   return 0
 }
 
+interface Replacement {
+  package: string
+  version: string
+  field: "dependencies" | "devDependencies"
+  module: string
+  page: string
+  installed: boolean
+  note: string
+}
+
+async function replaces(out: Output): Promise<number> {
+  const root = resolve(".")
+  const file = join(root, "package.json")
+  const source = await Bun.file(file)
+    .text()
+    .catch(() => undefined)
+  if (source === undefined) throw new CliError("HAMUR_E0270", diagnostic("HAMUR_E0270", { root }))
+  let manifest: Record<string, unknown>
+  try {
+    manifest = JSON.parse(source) as Record<string, unknown>
+  } catch (error) {
+    throw new CliError(
+      "HAMUR_E0127",
+      diagnostic("HAMUR_E0127", { file, error: error instanceof Error ? error.message : String(error) }),
+    )
+  }
+  const sections = (["dependencies", "devDependencies"] as const).map((field) => {
+    const value = manifest[field]
+    return { field, ranges: isPlainObject(value) ? value : {} }
+  })
+  const rows: Replacement[] = []
+  for (const { field, ranges } of sections) {
+    for (const name of Object.keys(ranges).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
+      const found = replacementOf(name)
+      const first = found && findFirstPartyModule(found.module)
+      if (!found || !first) continue
+      rows.push({
+        package: name,
+        version: typeof ranges[name] === "string" ? (ranges[name] as string) : "",
+        field,
+        module: first.package,
+        page: first.page,
+        installed: sections.some((section) => first.package in section.ranges),
+        note: found.note,
+      })
+    }
+  }
+  out.result({ replaces: rows })
+  const widths = (pick: (row: Replacement) => string) => Math.max(0, ...rows.map((row) => pick(row).length))
+  const packageWidth = widths((row) => row.package)
+  const fieldWidth = widths((row) => row.field)
+  const moduleWidth = widths((row) => row.module)
+  for (const row of rows)
+    out.line(
+      row.package.padEnd(packageWidth) +
+        "  " +
+        row.field.padEnd(fieldWidth) +
+        "  " +
+        row.module.padEnd(moduleWidth) +
+        "  " +
+        row.page,
+    )
+  const summary =
+    rows.length === 0
+      ? "no package that a module replaces"
+      : `${rows.length} package${rows.length === 1 ? "" : "s"} that a module replaces`
+  out.detail(summary)
+  out.summary(summary)
+  return 0
+}
+
 export const moduleCommand = defineCommand({
   name: "module",
-  summary: "Add a module to the app or search for one",
-  usage: "hamur module add <name...> [--dry-run] [--no-install] [--debug] | hamur module search [query] [--debug]",
+  summary: "Add a module to the app, search for one or list the packages a module replaces",
+  usage:
+    "hamur module add <name...> [--dry-run] [--no-install] [--debug] | hamur module search [query] [--debug] | hamur module replaces [--debug]",
   positional: "name",
   positionals: 1000,
-  subcommands: ["add", "search"],
+  subcommands: ["add", "search", "replaces"],
   rootOf: () => undefined,
   options: moduleOptions,
   async run({ positionals, values, out }) {
     const [sub = "", ...rest] = positionals
     if (sub === "add") return add(rest, values, out)
-    if (sub === "search") {
+    if (sub === "search" || sub === "replaces") {
       if (values["dry-run"] === true || values["no-install"] === true)
         throw new CliError("HAMUR_E0131", diagnostic("HAMUR_E0131", {}))
-      if (rest.length > 1) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: rest[1]! }))
-      return search(rest[0] ?? "", out)
+      const takes = sub === "search" ? 1 : 0
+      if (rest.length > takes) throw new CliError("HAMUR_E0068", diagnostic("HAMUR_E0068", { argument: rest[takes]! }))
+      return sub === "search" ? search(rest[0] ?? "", out) : replaces(out)
     }
     throw new CliError(
       "HAMUR_E0073",
-      diagnostic("HAMUR_E0073", { group: "module", sub: sub ? " " + sub : "", commands: "add or search" }),
+      diagnostic("HAMUR_E0073", { group: "module", sub: sub ? " " + sub : "", commands: "add, search or replaces" }),
     )
   },
 })

@@ -20,6 +20,7 @@ export function agentsBlock(framework: string, manager: string): string {
     "- Read `node_modules/hamur/docs/agents/hamur.md` first, then the page of your topic in `node_modules/hamur/docs/`. They match the installed version.",
     "- Pages are `app/pages/`, layouts `app/layouts/`, a page's data is its `x.load.ts`, server code is `server/` as `defineHandler`. `app/` holds no server code.",
     `- Import every name where you use it, from \`hamur/app\`, \`hamur/server\`, \`${adapter}\`, a module or a relative path. There are no auto-imports.`,
+    '- Before you add a package, read the section "Use a first-party module before you add a package" of `node_modules/hamur/docs/agents/hamur.md`. Use a `@hamur/*` module when one does the job; add a third-party package only when none does.',
     "- `.hamur/` and `.output/` are generated: never edit them. Config is `hamur.config.ts`.",
     `- Check a change with \`${manager} run typecheck\`.`,
     "- While `hamur dev` runs, `.hamur/dev.lock` has its `mcp` URL: call `get_errors` after an edit and `get_routes` or `get_page` before guessing a route.",

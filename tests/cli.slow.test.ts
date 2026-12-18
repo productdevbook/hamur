@@ -1786,6 +1786,7 @@ describe("hamur upgrade", () => {
     const text = await Bun.file(join(root, "AGENTS.md")).text()
     expect(text).toStartWith("# app\n\nmine\n\n<!-- hamur:begin -->\n\n## Hamur\n")
     expect(text).toContain("`bun run typecheck`")
+    expect(text).toContain("- Before you add a package, read the section")
     expect(text).toEndWith("<!-- hamur:end -->\n\nmore of mine\n")
   })
 
@@ -2691,6 +2692,102 @@ writeFileSync("package.json", manifest.replace(/"dependencies": \\{\\n/, (line) 
       env: env({ npm_config_registry: url }),
     })
     expect(agent.stdout.split("\n")[0]).toBe("hamur module search: ok. 1 warning. 1 module.")
+  })
+
+  async function manifestDir(manifest?: unknown): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), "hamur-replaces-"))
+    dirs.push(dir)
+    if (manifest !== undefined) await writeFile(join(dir, "package.json"), JSON.stringify(manifest))
+    return dir
+  }
+  const replacesEnv = () => ({
+    ...withPath(cleanEnv(), fakes, process.env.PATH ?? ""),
+    npm_config_registry: "http://127.0.0.1:" + registry!.port,
+  })
+
+  test("module replaces prints a line for each dependency a module replaces, dependencies first, then the count, and asks the registry nothing", async () => {
+    const dir = await manifestDir({
+      name: "app",
+      dependencies: { nodemailer: "^6.9.0", react: "^19.0.0", "@fontsource/inter": "^5.0.0" },
+      devDependencies: { "next-intl": "^3.0.0", typescript: "^5.0.0" },
+    })
+    requests.length = 0
+    const result = await hamur(["module", "replaces"], { cwd: dir, env: replacesEnv() })
+    expect(result.code, result.stderr).toBe(0)
+    expect(result.stdout).toBe(
+      "@fontsource/inter  dependencies     @hamur/fonts  /fonts\n" +
+        "nodemailer         dependencies     @hamur/mail   /mail\n" +
+        "next-intl          devDependencies  @hamur/i18n   /i18n\n" +
+        "3 packages that a module replaces\n",
+    )
+    expect(requests).toEqual([])
+    expect(await Bun.file(join(dir, "package.json")).exists()).toBe(true)
+    expect((await readdir(dir)).sort()).toEqual(["package.json"])
+  })
+
+  test("module replaces says so when no package is replaced, and counts one package in the singular", async () => {
+    const none = await manifestDir({ name: "app", dependencies: { react: "^19.0.0", "drizzle-orm": "^0.40.0" } })
+    const empty = await hamur(["module", "replaces"], { cwd: none, env: replacesEnv() })
+    expect([empty.code, empty.stdout]).toEqual([0, "no package that a module replaces\n"])
+    const one = await manifestDir({ dependencies: { nodemailer: "^6.9.0" } })
+    const single = await hamur(["module", "replaces"], { cwd: one, env: replacesEnv() })
+    expect(single.stdout).toBe("nodemailer  dependencies  @hamur/mail  /mail\n1 package that a module replaces\n")
+  })
+
+  test("module replaces --format json has each package with its range, field, module, page, whether the module is installed and the note", async () => {
+    const dir = await manifestDir({
+      dependencies: { nodemailer: "^6.9.0", "@hamur/mail": "1.2.3" },
+      devDependencies: { "@fontsource/roboto": "^5.0.0" },
+    })
+    const json = await hamur(["module", "replaces", "--format", "json"], { cwd: dir, env: replacesEnv() })
+    expect(json.code, json.stderr).toBe(0)
+    const document = JSON.parse(json.stdout) as { schema: string; result: { replaces: Array<Record<string, unknown>> } }
+    expect(document.schema).toBe("hamur.module-replaces/1")
+    expect(document.result.replaces).toEqual([
+      {
+        package: "nodemailer",
+        version: "^6.9.0",
+        field: "dependencies",
+        module: "@hamur/mail",
+        page: "/mail",
+        installed: true,
+        note: "SMTP is a transport of `@hamur/mail`",
+      },
+      {
+        package: "@fontsource/roboto",
+        version: "^5.0.0",
+        field: "devDependencies",
+        module: "@hamur/fonts",
+        page: "/fonts",
+        installed: false,
+        note: "`@hamur/fonts` writes the `@font-face` rules and serves the files from your origin",
+      },
+    ])
+    const none = await manifestDir({ dependencies: {} })
+    const empty = await hamur(["module", "replaces", "--format", "json"], { cwd: none, env: replacesEnv() })
+    expect(JSON.parse(empty.stdout).result).toEqual({ replaces: [] })
+    const agent = await hamur(["module", "replaces", "--format", "agent"], { cwd: dir, env: replacesEnv() })
+    expect(agent.stdout.split("\n")[0]).toBe(
+      "hamur module replaces: ok. no problems. 2 packages that a module replaces.",
+    )
+  })
+
+  test("module replaces outside an app, with a flag of add or with an argument is an error", async () => {
+    const empty = await manifestDir()
+    const missing = await hamur(["module", "replaces"], { cwd: empty, env: replacesEnv() })
+    expect(missing.code).toBe(1)
+    expect(missing.stderr).toContain("error: HAMUR_E0270 No package.json in ")
+    expect(missing.stderr).toContain("; run hamur module replaces in the folder of the app")
+    const dir = await manifestDir({ dependencies: {} })
+    const flag = await hamur(["module", "replaces", "--dry-run"], { cwd: dir, env: replacesEnv() })
+    expect(flag.code).toBe(2)
+    expect(flag.stderr).toContain("HAMUR_E0131")
+    const extra = await hamur(["module", "replaces", "nodemailer"], { cwd: dir, env: replacesEnv() })
+    expect(extra.code).toBe(2)
+    expect(extra.stderr).toContain("HAMUR_E0068")
+    const unknown = await hamur(["module", "replace"], { cwd: dir, env: replacesEnv() })
+    expect(unknown.code).toBe(2)
+    expect(unknown.stderr).toContain('HAMUR_E0073 Unknown command "hamur module replace"; use add, search or replaces')
   })
 })
 

@@ -3,6 +3,8 @@ import pkg from "../../package.json" with { type: "json" }
 export interface FirstPartyModule {
   name: string
   package: string
+  /** The docs path of the module's page. */
+  page: string
   description: string
   libraries: string[]
   /** `package` is installed and the config is left alone; `usage` says how to use it. */
@@ -19,12 +21,14 @@ const ALL = ["html", "preact", "react", "solid", "svelte", "vue"]
 
 const entry = (
   name: string,
+  page: string,
   description: string,
   libraries: string[] = ALL,
   start: Pick<FirstPartyModule, "options" | "files"> = {},
 ): FirstPartyModule => ({
   name,
   package: "@hamur/" + name,
+  page,
   description,
   libraries,
   kind: "module",
@@ -43,8 +47,8 @@ export default defineContentConfig({
   "content/notes/hello.md": "# Hello\n\nThe first note.\n",
 }
 
-const plain = (name: string, description: string, usage: string, dev = false): FirstPartyModule => ({
-  ...entry(name, description),
+const plain = (name: string, page: string, description: string, usage: string, dev = false): FirstPartyModule => ({
+  ...entry(name, page, description),
   kind: "package",
   dev,
   usage,
@@ -52,30 +56,36 @@ const plain = (name: string, description: string, usage: string, dev = false): F
 
 /** The first-party modules; each is written at the version `hamur.templateVersions` of this core names. */
 export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
-  entry("alpine", "Alpine.js for html apps", ["html"]),
-  entry("auth", "Sessions, providers and guards"),
-  entry("blob", "File storage with drivers"),
-  entry("content", "Markdown and data collections", ["html", "preact", "qwik", "react", "solid", "svelte", "vue"], {
-    files: CONTENT_FILES,
-  }),
-  entry("css", "CSS compilers and preprocessors"),
-  entry("db", "SQL database and migrations"),
-  entry("devtools", "Dev panel with tabs from modules"),
-  entry("fonts", "Font providers and preloading"),
-  entry("i18n", "Routing and messages for every library", ALL, {
+  entry("alpine", "/alpine", "Alpine.js for html apps", ["html"]),
+  entry("auth", "/auth", "Sessions, providers and guards"),
+  entry("blob", "/blob", "File storage with drivers"),
+  entry(
+    "content",
+    "/content",
+    "Markdown and data collections",
+    ["html", "preact", "qwik", "react", "solid", "svelte", "vue"],
+    {
+      files: CONTENT_FILES,
+    },
+  ),
+  entry("css", "/styling", "CSS compilers and preprocessors"),
+  entry("db", "/database", "SQL database and migrations"),
+  entry("devtools", "/devtools", "Dev panel with tabs from modules"),
+  entry("fonts", "/fonts", "Font providers and preloading"),
+  entry("i18n", "/i18n", "Routing and messages for every library", ALL, {
     options: '{ locales: ["en"], defaultLocale: "en" }',
   }),
-  entry("icon", "Icon collections as components"),
-  entry("image", "Image optimisation and responsive images"),
-  entry("mail", "Mail with MIME, transports and an outbox", ALL, {
+  entry("icon", "/icons", "Icon collections as components"),
+  entry("image", "/image", "Image optimisation and responsive images"),
+  entry("mail", "/mail", "Mail with MIME, transports and an outbox", ALL, {
     options: '{ from: "My app <hello@example.com>" }',
   }),
-  entry("notifications", "Notifications by mail and webhook"),
-  entry("og-image", "Open Graph images from a page"),
-  entry("pwa", "Web app manifest and service worker"),
-  entry("scripts", "Third-party scripts with a loading policy"),
-  entry("seo", "Meta tags, sitemap and robots"),
-  entry("tailwind", "Tailwind CSS 4 through Oxide, without PostCSS", [
+  entry("notifications", "/notifications", "Notifications by mail and webhook"),
+  entry("og-image", "/og-image", "Open Graph images from a page"),
+  entry("pwa", "/pwa", "Web app manifest and service worker"),
+  entry("scripts", "/scripts", "Third-party scripts with a loading policy"),
+  entry("seo", "/seo", "Meta tags, sitemap and robots"),
+  entry("tailwind", "/styling", "Tailwind CSS 4 through Oxide, without PostCSS", [
     "angular",
     "html",
     "preact",
@@ -87,12 +97,14 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   ]),
   plain(
     "test-utils",
+    "/testing",
     "Helpers to test a Hamur app",
     'Use it in a test: import { mountSuspended } from "@hamur/test-utils/react" (or vue, preact, svelte, solid)',
     true,
   ),
   plain(
     "vite-compat",
+    "/vite-plugins",
     "Run Vite plugins in a Hamur build",
     'Wrap a Vite plugin: import { fromVite } from "@hamur/vite-compat" and use: [fromVite(plugin)] in hamur.config.ts',
   ),
