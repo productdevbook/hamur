@@ -152,6 +152,9 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
   cms_comments: [{ unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] }],
 }
 
+/** Milliseconds for a test that applies every file again, which MySQL syncs to disk one statement at a time. */
+const MIGRATE_TIMEOUT = 60_000
+
 const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
 
 async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
@@ -312,44 +315,52 @@ function suite(
       await db.close()
     })
 
-    test("a redirect stored before the rules of its target came is there after them, as a hand-made one", async () => {
-      const files = await migrationsOf(dialect)
-      const before = files.findIndex(({ id }) => id === "0006")
-      await reset()
-      await apply(db, files.slice(0, before))
-      await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+    test(
+      "a redirect stored before the rules of its target came is there after them, as a hand-made one",
+      async () => {
+        const files = await migrationsOf(dialect)
+        const before = files.findIndex(({ id }) => id === "0006")
+        await reset()
+        await apply(db, files.slice(0, before))
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
         values ('a', '/hand', '/x', 302, 'manual', ${iso}), ('a', '/moved', '/y', 301, 'slug', ${iso})`
-      await apply(db, wrangler ? files.slice(before) : files)
-      expect(
-        await db.sql`select from_path, to_path, source, collection, entry_id from cms_redirects order by from_path`,
-      ).toEqual([
-        { from_path: "/hand", to_path: "/x", source: "manual", collection: null, entry_id: null },
-        { from_path: "/moved", to_path: "/y", source: "manual", collection: null, entry_id: null },
-      ])
-      await db.exec("delete from cms_redirects")
-    })
+        await apply(db, wrangler ? files.slice(before) : files)
+        expect(
+          await db.sql`select from_path, to_path, source, collection, entry_id from cms_redirects order by from_path`,
+        ).toEqual([
+          { from_path: "/hand", to_path: "/x", source: "manual", collection: null, entry_id: null },
+          { from_path: "/moved", to_path: "/y", source: "manual", collection: null, entry_id: null },
+        ])
+        await db.exec("delete from cms_redirects")
+      },
+      MIGRATE_TIMEOUT,
+    )
 
-    test("a domain stored before two sites could claim one is there after, and only one of them has it verified", async () => {
-      const files = await migrationsOf(dialect)
-      const before = files.findIndex(({ name }) => name === "domain_claims")
-      await reset()
-      await apply(db, files.slice(0, before))
-      await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
-        values ('a.com', 'a', 't', ${iso}, 1)`
-      await apply(db, wrangler ? files.slice(before) : files)
-      const claim = async (host: string, tenant: string, verified: string | null, primary = 0) =>
+    test(
+      "a domain stored before two sites could claim one is there after, and only one of them has it verified",
+      async () => {
+        const files = await migrationsOf(dialect)
+        const before = files.findIndex(({ name }) => name === "domain_claims")
+        await reset()
+        await apply(db, files.slice(0, before))
         await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
+        values ('a.com', 'a', 't', ${iso}, 1)`
+        await apply(db, wrangler ? files.slice(before) : files)
+        const claim = async (host: string, tenant: string, verified: string | null, primary = 0) =>
+          await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
           values (${host}, ${tenant}, 't', ${verified}, ${primary})`
-      await claim("a.com", "b", null)
-      await claim("a.com", "c", null)
-      await expect(claim("a.com", "d", iso)).rejects.toThrow()
-      await expect(claim("a.com", "b", null)).rejects.toThrow()
-      await expect(claim("other.com", "a", iso, 1)).rejects.toThrow()
-      expect(await db.sql`select tenant_id from cms_domains where host = 'a.com' and verified_at is not null`).toEqual([
-        { tenant_id: "a" },
-      ])
-      await db.exec("delete from cms_domains")
-    })
+        await claim("a.com", "b", null)
+        await claim("a.com", "c", null)
+        await expect(claim("a.com", "d", iso)).rejects.toThrow()
+        await expect(claim("a.com", "b", null)).rejects.toThrow()
+        await expect(claim("other.com", "a", iso, 1)).rejects.toThrow()
+        expect(
+          await db.sql`select tenant_id from cms_domains where host = 'a.com' and verified_at is not null`,
+        ).toEqual([{ tenant_id: "a" }])
+        await db.exec("delete from cms_domains")
+      },
+      MIGRATE_TIMEOUT,
+    )
 
     test("every table's columns, primary key and indexes read back as designed", async () => {
       await readBack(db)
