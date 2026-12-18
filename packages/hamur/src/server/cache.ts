@@ -241,6 +241,10 @@ export interface CacheFill {
   noStore?: true
   /** An authorization check ran within the fill, so a caller that waited for it runs its own. */
   checked?: true
+  /** The version reads `cacheTag` started, which the fill awaits before it stores. */
+  reads?: Promise<void>[]
+  /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
+  ended?: true
 }
 
 /** A stored entry; a handler's `value` is its stored answer, `{ status, statusText, headers, body }`. */
@@ -506,18 +510,30 @@ function createCounter(key: string): Promise<number> {
   })
 }
 
+/** `versions` of `tag` with each counter read as absent created. */
+const withCounters = (tag: string, versions: TagVersions): Promise<TagVersions> =>
+  Promise.all(
+    versions.map(async (version, i) => (version !== ABSENT ? version : createCounter(await counterKey(tag, i === 1)))),
+  ) as Promise<TagVersions>
+
 async function createCounters(fill: CacheFill): Promise<void> {
   await Promise.all(
     [...fill.tags].map(async ([tag, versions]) => {
       if (!versions?.includes(ABSENT)) return
-      const made = await Promise.all(
-        versions.map(async (version, i) =>
-          version !== ABSENT ? version : createCounter(await counterKey(tag, i === 1)),
-        ),
-      )
-      if (fill.tags.get(tag) === versions) fill.tags.set(tag, made as TagVersions)
+      const made = await withCounters(tag, versions)
+      if (fill.tags.get(tag) === versions) fill.tags.set(tag, made)
     }),
   )
+}
+
+/** Reads the versions of `tags` for the fill now, creating a counter read as absent, so a revalidation after this read reaches the entry. */
+async function readTags(fill: CacheFill, tags: string[]): Promise<void> {
+  const read = await tagVersions(tags)
+  const made = await Promise.all(tags.map((tag, i) => withCounters(tag, read[i]!)))
+  tags.forEach((tag, i) => {
+    const current = fill.tags.get(tag)
+    fill.tags.set(tag, current ? merge(current, made[i]!) : made[i])
+  })
 }
 
 /** The versions to store, `undefined` when one is unread, absent or in conflict. */
@@ -624,15 +640,25 @@ export function noStore(event?: HamurEvent): void {
   markNoStore(target)
 }
 
-/** Adds tags to the fill running on `event`; on an event that is no cache fork it does nothing. */
-export function cacheTag(event: HamurEvent, ...tags: string[]): void {
+/**
+ * Adds tags to the fill running on `event` and resolves once the versions of those new to it are read, so a revalidation after
+ * that reaches the entry; on an event that is no cache fork it does nothing and resolves at once. A bad tag throws at the call.
+ */
+export function cacheTag(event: HamurEvent, ...tags: string[]): Promise<void> {
   for (const tag of tags) checkCacheTag(tag, false)
   const fill = eventInternals(event).cacheFill
-  if (fill) {
-    for (const tag of tags) if (!fill.tags.has(tag)) fill.tags.set(tag, undefined)
-    return
+  if (!fill) {
+    warnOutside(event, `cacheTag() ran outside a cached answer on ${event.url.pathname}; it tags nothing there`)
+    return Promise.resolve()
   }
-  warnOutside(event, `cacheTag() ran outside a cached answer on ${event.url.pathname}; it tags nothing there`)
+  const added = [...new Set(tags)].filter((tag) => !fill.tags.has(tag))
+  for (const tag of added) fill.tags.set(tag, undefined)
+  if (fill.tagsOnly || fill.ended) return Promise.resolve()
+  if (added.length) (fill.reads ??= []).push(readTags(fill, added))
+  return Promise.all(fill.reads ?? []).then(
+    () => undefined,
+    () => undefined,
+  )
 }
 
 function warnOutside(event: HamurEvent, message: string): void {
@@ -1266,6 +1292,11 @@ export function createCache<T>(
           () => true,
           (error) => (fail(error), false),
         )
+      const tagged = (): Promise<boolean> =>
+        Promise.all(fill.reads ?? []).then(
+          () => true,
+          (error) => (fail(error), false),
+        )
       let value: T
       let before: boolean
       let unstorable = false
@@ -1275,6 +1306,7 @@ export function createCache<T>(
         value = await produce(deadline?.signal, fill, waited)
       } finally {
         clearTimeout(timer)
+        fill.ended = true
       }
       if (deadline?.signal.aborted) {
         discard(value)
@@ -1282,7 +1314,12 @@ export function createCache<T>(
       }
       if (!fill.noStore && store(value)) {
         const tags =
-          before && !fill.unstorable && (await versioned()) && (await created()) && !revalidatedDuring(fill)
+          before &&
+          !fill.unstorable &&
+          (await tagged()) &&
+          (await versioned()) &&
+          (await created()) &&
+          !revalidatedDuring(fill)
             ? storedVersions(fill)
             : undefined
         // a back-fill of the entry this fill replaces must land first, or it would put the older copy back over the new one

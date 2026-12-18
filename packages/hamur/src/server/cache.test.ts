@@ -1228,8 +1228,8 @@ describe("cache tags", () => {
       let runs = 0
       let late = true
       const handler = cachedHandler(
-        (e) => {
-          cacheTag(e, "mid")
+        async (e) => {
+          await cacheTag(e, "mid")
           if (late) {
             late = false
             hook = () => cacheTag(e, "late")

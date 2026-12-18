@@ -7,7 +7,7 @@ export const feed = defineHandler({
   method: "GET",
   raw: true,
   async handler(_, { event }) {
-    cacheTag(event, "posts")
+    await cacheTag(event, "posts")
     return new Response(await renderFeed(), { headers: { "content-type": "application/rss+xml" } })
   },
 })

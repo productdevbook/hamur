@@ -23,8 +23,9 @@ export const getPost = defineHandler({
   method: "GET",
   cache: { maxAge: 3600 },
   async handler(input: { slug: string }, { event }) {
+    await cacheTag(event, "posts")
     const post = await db.posts.get(input.slug)
-    cacheTag(event, "posts", `author:${post.author}`)
+    await cacheTag(event, `author:${post.author}`)
     if (post.draft) noStore(event)
     return post
   },
