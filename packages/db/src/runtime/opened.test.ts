@@ -155,7 +155,14 @@ test("one name is one Database: after an idle close the same name returns it, an
 
 test("the same name with another connection throws; the same connection, given again, returns the same Database", () => {
   const { databases } = setup(
-    { preset: "bun", presets: PRESETS, connectors: { "bun-sql": async () => ({ default: openBunSql }) } },
+    {
+      preset: "bun",
+      presets: PRESETS,
+      connectors: {
+        "bun-sql": async () => ({ default: openBunSql }),
+        "node-sqlite": async () => ({ default: openBunSqlite }),
+      },
+    },
     { TENANT_URL: "postgres://db/app" },
   )
   const path = join(dir, "same.sqlite")
