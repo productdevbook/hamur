@@ -116,6 +116,5 @@ function source(library: ModuleLibrary): string {
   ].join("\n")
 }
 
-export const reloadAppPage = (library: ModuleLibrary): Record<string, string> => ({
-  [pagePath(library, "reload-state")]: source(library),
-})
+export const reloadAppPage = (library: ModuleLibrary): Record<string, string> =>
+  library === "qwik" ? {} : { [pagePath(library, "reload-state")]: source(library) }
