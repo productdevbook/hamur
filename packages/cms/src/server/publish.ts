@@ -1,0 +1,548 @@
+import { createError, enqueue, revalidateTag, useLogger, withLock, type SqlFragment, type TaskName } from "hamur/server"
+import { createSqlFragment } from "hamur/server/internal"
+import type { Database } from "@hamur/db"
+import { assertEntryFits } from "./entry-size.ts"
+
+export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
+
+/** The payload of `cms:announce`: the write that moved an entry to `version`. */
+export interface Announcement {
+  tenant: string
+  collection: string
+  id: string
+  version: number
+}
+
+/** Who writes, where, and how the write is announced once it committed. */
+export interface Writer {
+  db: Database
+  tenant: string
+  /** The user who writes: the author of a new entry, and the user of its revision and audit row. */
+  user?: string | null
+  now?: Date
+  /** Default `enqueue("cms:announce", announcement)`. */
+  announce?(announcement: Announcement): Promise<void>
+}
+
+type Dialect = Database["dialect"]
+type Value = string | number | boolean | null | Date
+type Bind = (value: Value) => string
+type Row = { version: number | string; status: EntryStatus; locale: string; trashed_at: unknown }
+
+/** A statement written for the connection's dialect, every value bound. */
+const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment =>
+  createSqlFragment((dialect, first) => {
+    const values: Value[] = []
+    const bind: Bind = (value) => {
+      values.push(value)
+      const index = first + values.length - 1
+      return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
+    }
+    return { text: write(bind, dialect), values }
+  })
+
+const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
+  const text = value === undefined || value === null ? null : JSON.stringify(value)
+  if (text === null || dialect === "sqlite") return bind(text)
+  return dialect === "postgres" ? `CAST(CAST(${bind(text)} AS text) AS jsonb)` : `CAST(${bind(text)} AS JSON)`
+}
+
+const ROW_COLUMNS = [
+  "tenant_id",
+  "id",
+  "collection",
+  "locale",
+  "path",
+  "status",
+  "data",
+  "body",
+  "author",
+  "version",
+  "write_id",
+  "published_at",
+  "unpublish_at",
+  "announced_version",
+  "hidden",
+  "trashed_at",
+  "translation_of",
+  "review",
+  "created_at",
+  "updated_at",
+]
+
+/** A value in a select list, which postgres types only when it is cast. */
+const bindAs = (bind: Bind, dialect: Dialect, value: Value, type: "text" | "timestamptz"): string =>
+  dialect === "postgres" ? `CAST(${bind(value)} AS ${type})` : bind(value)
+
+/** The whole row of `cms_entries` as one JSON value, the `entry` of its revision. */
+function rowJson(dialect: Dialect): string {
+  const pairs = ROW_COLUMNS.map((column) =>
+    dialect === "sqlite" && (column === "data" || column === "body")
+      ? `'${column}', json(${column})`
+      : `'${column}', ${column}`,
+  )
+  const fn = dialect === "postgres" ? "jsonb_build_object" : dialect === "mysql" ? "JSON_OBJECT" : "json_object"
+  return `${fn}(${pairs.join(", ")})`
+}
+
+/** Statements 2 and 3 of a write: the revision and the audit row of the row `writeId` wrote, selected from it. */
+function records(
+  tenant: string,
+  collection: string,
+  id: string,
+  writeId: string,
+  action: string,
+  user: string | null,
+  now: Date,
+) {
+  return [
+    statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_revisions (tenant_id, entry_id, version, entry, author, created_at) SELECT tenant_id, id, version, ${rowJson(dialect)}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+    ),
+    statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, id, version FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+    ),
+  ]
+}
+
+const label = (collection: string, id: string) => `${collection}/${id}`
+
+const versionOf = (value: number | string): number => Number(value)
+
+/** What one write changes, what it requires of the row beside its version, and the refusal when the row does not meet it. */
+interface Change {
+  action: string
+  set(bind: Bind, dialect: Dialect): string
+  where?: string
+  refused(row: Row, name: string): string
+}
+
+async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
+  return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+}
+
+/** The refusal of a write that changed no row: the row is gone, another write moved its version, or its state refuses the change. */
+async function refusal(
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  version: number,
+  refused: (row: Row, name: string) => string,
+) {
+  const row = await readRow(db, tenant, collection, id)
+  const name = label(collection, id)
+  if (!row) return createError({ status: 404, message: `${name} does not exist` })
+  const now = versionOf(row.version)
+  if (now !== version)
+    return createError({
+      status: 409,
+      message: `This entry changed since you opened it (version ${version}, now ${now}). Reload to see the changes.`,
+    })
+  return createError({ status: 409, message: refused(row, name) })
+}
+
+/** The 409 of a path another entry of the collection and locale holds, or `undefined`. */
+async function pathTaken(db: Database, tenant: string, collection: string, locale: string, path: string, id: string) {
+  const other = await db.first<{
+    id: string
+  }>`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
+  return other
+    ? createError({ status: 409, message: `${path} is the path of ${label(collection, other.id)}` })
+    : undefined
+}
+
+const inTrash = (row: Row) => row.trashed_at !== null && row.trashed_at !== undefined
+
+const trashed = (name: string) => `${name} is in the trash; restore it first`
+
+/** `a draft or scheduled`, `a published, scheduled or archived`. */
+function listOf(statuses: readonly EntryStatus[]): string {
+  const words = statuses.length > 1 ? `${statuses.slice(0, -1).join(", ")} or ${statuses.at(-1)}` : statuses[0]!
+  return `${/^[aeiou]/.test(words) ? "an" : "a"} ${words}`
+}
+
+/** The rule of a change that needs the entry out of the trash and in one of `statuses`. */
+function statusRule(verb: string, statuses: readonly EntryStatus[]): Pick<Change, "where" | "refused"> {
+  return {
+    where: `trashed_at IS NULL AND status IN (${statuses.map((status) => `'${status}'`).join(", ")})`,
+    refused: (row, name) =>
+      inTrash(row) ? trashed(name) : `${name} is ${row.status}; ${verb} takes ${listOf(statuses)} entry`,
+  }
+}
+
+/**
+ * One write of an entry as one `db.batch`: the guarded `UPDATE` (its version and `write_id`), then the revision and the audit row
+ * selected by `write_id`, so a write another one beat writes neither. Resolves the new version; refuses with the 409 or 404 of
+ * `refusal`.
+ */
+async function commit(
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  version: number,
+  change: Change,
+  user: string | null,
+  now: Date,
+): Promise<number> {
+  const writeId = crypto.randomUUID()
+  const update = statement(
+    (bind, dialect) =>
+      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}`,
+  )
+  const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
+  const [, written] = await db.batch([db.run`${update}`, db.run`${revision!}`, db.run`${audit!}`])
+  if (written.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
+  return version + 1
+}
+
+/** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */
+async function announced(writer: Writer, announcement: Announcement): Promise<void> {
+  const announce = writer.announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never))
+  try {
+    await announce(announcement)
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(
+        error,
+        `cms: entry ${announcement.id} of ${announcement.tenant} was written but not announced; the next sweep announces it`,
+      )
+  }
+}
+
+async function write(writer: Writer, collection: string, id: string, version: number, change: Change): Promise<number> {
+  const next = await commit(
+    writer.db,
+    writer.tenant,
+    collection,
+    id,
+    version,
+    change,
+    writer.user ?? null,
+    writer.now ?? new Date(),
+  )
+  await announced(writer, { tenant: writer.tenant, collection, id, version: next })
+  return next
+}
+
+export interface NewEntry {
+  id?: string
+  path?: string | null
+  locale?: string
+  data: Record<string, unknown>
+  body?: unknown
+}
+
+/** A new `draft` at version 1: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. */
+export async function createEntry(
+  writer: Writer,
+  collection: string,
+  entry: NewEntry,
+): Promise<{ id: string; version: number }> {
+  const { db, tenant } = writer
+  const id = entry.id ?? crypto.randomUUID()
+  const locale = entry.locale ?? ""
+  const path = entry.path ?? null
+  const user = writer.user ?? null
+  const now = writer.now ?? new Date()
+  assertEntryFits({ id, collection, locale, path, data: entry.data, body: entry.body ?? null })
+  const writeId = crypto.randomUUID()
+  const insert = statement((bind, dialect) => {
+    const values = [
+      bind(tenant),
+      bind(id),
+      bind(collection),
+      bind(locale),
+      bind(path),
+      "'draft'",
+      bindJson(bind, dialect, entry.data),
+      bindJson(bind, dialect, entry.body),
+      bind(user),
+      "1",
+      bind(writeId),
+      bind(now),
+      bind(now),
+    ]
+    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
+    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
+  })
+  const [revision, audit] = records(tenant, collection, id, writeId, "create", user, now)
+  const [, written] = await db.batch([db.run`${insert}`, db.run`${revision!}`, db.run`${audit!}`])
+  if (written.changes === 0) {
+    const taken =
+      await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+    if (taken || path === null) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
+    throw (
+      (await pathTaken(db, tenant, collection, locale, path, id)) ??
+      createError({ status: 409, message: `${label(collection, id)} exists already` })
+    )
+  }
+  await announced(writer, { tenant, collection, id, version: 1 })
+  return { id, version: 1 }
+}
+
+export interface EntryEdit {
+  version: number
+  data?: Record<string, unknown>
+  body?: unknown
+  path?: string | null
+}
+
+/** A save: the given `data`, `body` and `path` of an entry out of the trash, in any status. */
+export async function updateEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  edit: EntryEdit,
+): Promise<{ version: number }> {
+  const { db, tenant } = writer
+  const stored = await db.first<{
+    data: unknown
+    body: unknown
+    path: string | null
+    locale: string
+  }>`SELECT data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  if (stored) {
+    const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
+    assertEntryFits({
+      id,
+      collection,
+      locale: stored.locale,
+      path: edit.path === undefined ? stored.path : edit.path,
+      data: edit.data ?? parsed(stored.data),
+      body: edit.body === undefined ? parsed(stored.body) : edit.body,
+    })
+  }
+  const change: Change = {
+    action: "update",
+    set: (bind, dialect) =>
+      [
+        ...(edit.data === undefined ? [] : [`data = ${bindJson(bind, dialect, edit.data)}`]),
+        ...(edit.body === undefined ? [] : [`body = ${bindJson(bind, dialect, edit.body)}`]),
+        ...(edit.path === undefined ? [] : [`path = ${bind(edit.path)}`]),
+      ].join(", ") || "status = status",
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => trashed(name),
+  }
+  try {
+    return { version: await write(writer, collection, id, edit.version, change) }
+  } catch (error) {
+    if (!stored || typeof edit.path !== "string" || (error as { status?: number }).status !== undefined) throw error
+    throw (await pathTaken(db, tenant, collection, stored.locale, edit.path, id)) ?? error
+  }
+}
+
+export interface EntryPublish {
+  version: number
+  /** A time after `now` schedules the entry: `scheduled` until `cms:due` moves it. */
+  at?: Date
+  /** When it stops being read: its `unpublish_at`. */
+  until?: Date | null
+}
+
+/** A `draft` or `scheduled` entry to `published` from `at` (default now), or to `scheduled` when `at` is later than now. */
+export async function publishEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version, at, until }: EntryPublish,
+): Promise<{ version: number; status: EntryStatus }> {
+  const now = writer.now ?? new Date()
+  const from = at ?? now
+  const status: EntryStatus = from.getTime() > now.getTime() ? "scheduled" : "published"
+  const change: Change = {
+    action: status === "scheduled" ? "schedule" : "publish",
+    set: (bind) => `status = '${status}', published_at = ${bind(from)}, unpublish_at = ${bind(until ?? null)}`,
+    ...statusRule("publish", ["draft", "scheduled"]),
+  }
+  return { version: await write({ ...writer, now }, collection, id, version, change), status }
+}
+
+/** A `published`, `scheduled` or `archived` entry back to `draft`. */
+export async function unpublishEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number; status: EntryStatus }> {
+  const change: Change = {
+    action: "unpublish",
+    set: () => "status = 'draft'",
+    ...statusRule("unpublish", ["published", "scheduled", "archived"]),
+  }
+  return { version: await write(writer, collection, id, version, change), status: "draft" }
+}
+
+/** A `published` entry to `archived`. */
+export async function archiveEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number; status: EntryStatus }> {
+  const change: Change = {
+    action: "archive",
+    set: () => "status = 'archived'",
+    ...statusRule("archive", ["published"]),
+  }
+  return { version: await write(writer, collection, id, version, change), status: "archived" }
+}
+
+/** An entry to the trash, in any status: `trashed_at` hides it everywhere. */
+export async function trashEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number }> {
+  const now = writer.now ?? new Date()
+  const change: Change = {
+    action: "trash",
+    set: (bind) => `trashed_at = ${bind(now)}`,
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => `${name} is in the trash already`,
+  }
+  return { version: await write({ ...writer, now }, collection, id, version, change) }
+}
+
+/** An entry out of the trash, in the status it had. */
+export async function restoreEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<{ version: number }> {
+  const change: Change = {
+    action: "restore",
+    set: () => "trashed_at = NULL",
+    where: "trashed_at IS NOT NULL",
+    refused: (_row, name) => `${name} is not in the trash`,
+  }
+  return { version: await write(writer, collection, id, version, change) }
+}
+
+/** Deletes an entry from the trash: its audit row, then the row; its revisions stay. */
+export async function deleteEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<void> {
+  const { db, tenant } = writer
+  const user = writer.user ?? null
+  const now = writer.now ?? new Date()
+  const guard = (bind: Bind) =>
+    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)} AND trashed_at IS NOT NULL`
+  const audit = statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, 'delete', id, version FROM cms_entries WHERE ${guard(bind)}`,
+  )
+  const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
+  const [written] = await db.batch([db.run`${audit}`, db.run`${remove}`])
+  if (written.changes === 0)
+    throw await refusal(
+      db,
+      tenant,
+      collection,
+      id,
+      version,
+      (_row, name) => `${name} is not in the trash; trash it first`,
+    )
+  await announced(writer, { tenant, collection, id, version })
+}
+
+/** The cache tags of an entry's event: its collection's list and the entry itself. */
+export const entryTags = (tenant: string, collection: string, id: string): string[] => [
+  `cms:${tenant}:${collection}`,
+  `cms:${tenant}:${collection}:${id}`,
+]
+
+/**
+ * The body of `cms:announce`: revalidates the entry's tags, then sets `announced_version` where it is lower, so a repeat costs a
+ * counter and nothing else. A deleted entry has no row to mark.
+ */
+export async function announceEntry(db: Database, { tenant, collection, id, version }: Announcement): Promise<void> {
+  const row = await db.first<{
+    announced_version: number | string
+  }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  if (row && versionOf(row.announced_version) >= version) return
+  await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+  if (row)
+    await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
+}
+
+export interface Sweep {
+  now?: Date
+  /** Default `announceEntry` on `db`. */
+  announce?(announcement: Announcement): Promise<void>
+  log?: { error(error: unknown, message: string): void }
+}
+
+/**
+ * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published`, each
+ * `published` entry whose `unpublish_at` has passed to `draft` (both through the write batch, so an edit at the same time wins
+ * or loses as a whole), then `cms:announce` for every entry whose `announced_version` is behind its `version`.
+ */
+export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<void> {
+  const now = sweep.now ?? new Date()
+  const announce = sweep.announce ?? ((announcement: Announcement) => announceEntry(db, announcement))
+  const log = sweep.log ?? useLogger().child({ name: "cms" })
+  type Due = { tenant_id: string; id: string; collection: string; version: number | string }
+  const moves: Array<[Due[], Change]> = [
+    [
+      await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL`,
+      {
+        action: "publish",
+        set: () => "status = 'published'",
+        where: "status = 'scheduled' AND trashed_at IS NULL",
+        refused: () => "",
+      },
+    ],
+    [
+      await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'published' AND unpublish_at <= ${now} AND trashed_at IS NULL`,
+      {
+        action: "unpublish",
+        set: () => "status = 'draft'",
+        where: "status = 'published' AND trashed_at IS NULL",
+        refused: () => "",
+      },
+    ],
+  ]
+  for (const [rows, change] of moves)
+    for (const row of rows) {
+      try {
+        await commit(db, row.tenant_id, row.collection, row.id, versionOf(row.version), change, null, now)
+      } catch (error) {
+        if ((error as { status?: number }).status !== 409 && (error as { status?: number }).status !== 404)
+          log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be moved by the sweep`)
+      }
+    }
+  const behind = await db.sql<{
+    tenant_id: string
+    collection: string
+    id: string
+    version: number | string
+  }>`SELECT tenant_id, collection, id, version FROM cms_entries WHERE announced_version < version`
+  for (const row of behind) {
+    const announcement = {
+      tenant: row.tenant_id,
+      collection: row.collection,
+      id: row.id,
+      version: versionOf(row.version),
+    }
+    try {
+      await announce(announcement)
+    } catch (error) {
+      log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
+    }
+  }
+}
+
+/** `cms:due`: the sweep under `withLock("cms:due")`, so one instance sweeps at a time; a run that finds the lock held does nothing and resolves `false`. */
+export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean> {
+  return (await withLock("cms:due", () => sweepDue(db, log ? { log } : {}))).ran
+}

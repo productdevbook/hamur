@@ -138,12 +138,37 @@ An entry is one row: a save whose row would pass 1,900,000 bytes (the byte lengt
 A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
 
 1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
-2. `status` published, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id })` allows it; an app whose `server/policies/` schema declares no action `"cms:readDrafts"` (principal the signed-in type, resource `Tenant`), or that has no policies, allows no one, and its draft requests read the published rows;
+2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id })` allows it; an app whose `server/policies/` schema declares no action `"cms:readDrafts"` (principal the signed-in type, resource `Tenant`), or that has no policies, allows no one, and its draft requests read the published rows;
 3. not hidden and not in the trash.
 
 `status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
 
 In a cached answer the query first awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a lookup of one entry (`first()`, `path()`, a `where` on `id` or `path` with `=`) adds `cms:<tenant>:<collection>:<id>` for the entry it finds. A prerender that reads one fails, through a cached function or an in-process `$fetch` too: `/docs/a was prerendered and read collection "docs", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`. On the static preset the build reads the base site's published rows through the connection as the prerender opens it, at its first read and after the migrations the build applies before its prerender, and `@hamur/content` writes them as it writes files; `hamur dev` and `hamur db` open nothing for it, and under `hamur dev` the rows are read at run time.
+
+### Publishing
+
+An entry is in one status, and moves only as the table says:
+
+| Status      | Read by visitors          | Moves to                            |
+| ----------- | ------------------------- | ----------------------------------- |
+| `draft`     | no                        | `scheduled`, `published`            |
+| `scheduled` | from `published_at`       | `published` (by `cms:due`), `draft` |
+| `published` | yes, until `unpublish_at` | `draft`, `archived`                 |
+| `archived`  | no                        | `draft`                             |
+
+The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions`.
+
+Every write of an entry (a create, a save, a publish or schedule, an unpublish, an archive, a trash, a restore) is one `db.batch`, atomic on every connector, D1 included: an `UPDATE` of the row that requires the version the editor loaded and stamps the write's own id, then the revision and the `cms_audit` row, both selected by that id. A write that lost to another one changes nothing and answers 409 with the version it had and the version now:
+
+```
+This entry changed since you opened it (version 7, now 8). Reload to see the changes.
+```
+
+A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is archived; publish takes a draft or scheduled entry`), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
+
+Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. Each step is safe to repeat.
+
+The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published` and each `published` entry whose `unpublish_at` has passed to `draft`, through the same batch, so an edit at the same moment wins or loses as a whole, then runs `cms:announce` for every entry whose `announced_version` is behind its version: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")`, so of several instances one sweeps at a time; the lock needs the `data` storage mount on a driver with an atomic increment. On the static preset nothing is scheduled.
 
 ## `@hamur/cms/server`
 

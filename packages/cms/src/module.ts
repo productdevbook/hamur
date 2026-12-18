@@ -5,6 +5,7 @@ import { setupMigrations } from "./build/migrations.ts"
 import { setupEntries } from "./build/entries.ts"
 import { setupDoor } from "./build/door.ts"
 import { setupTagIndex } from "./build/tag-index.ts"
+import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
 import { resolveOptions } from "./options.ts"
 import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
@@ -21,6 +22,7 @@ export default defineModule<CmsOptions>({
     const entries = setupEntries(options, hamur)
     setupTagIndex(options, hamur)
     setupDoor(hamur, entries)
+    setupPublish(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))
     resolvedOptions.set(hamur, options)

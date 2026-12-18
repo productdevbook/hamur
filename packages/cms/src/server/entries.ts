@@ -79,7 +79,7 @@ function refuseInternal(name: string, query: CollectionQuery): void {
     )
 }
 
-/** The three gates of the request: its tenant, the published rows at its clock unless it reads drafts, no hidden or trashed row. */
+/** The three gates of the request: its tenant, the published and scheduled rows read at its clock unless it reads drafts, no hidden or trashed row. */
 export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest): SqlFragment {
   return createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
@@ -92,7 +92,7 @@ export function entryGates(collection: string, { tenant, drafts, now }: EntryReq
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
     if (!drafts)
       terms.push(
-        `${column("status")} = 'published'`,
+        `${column("status")} IN ('published', 'scheduled')`,
         `${column("published_at")} <= ${bound(now)}`,
         `(${column("unpublish_at")} IS NULL OR ${column("unpublish_at")} > ${bound(now)})`,
       )
