@@ -183,6 +183,27 @@
   outline-offset: 2px;
 }
 
+.bottom-navigation-address {
+  margin: 0 0 4px;
+  color: var(--demo-muted);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+}
+.bottom-navigation-more {
+  appearance: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.bottom-navigation-more[data-popup-open] {
+  color: var(--demo-text);
+}
+
 /* Collapsed: icons only and a shorter bar; the accessory moves down beside it, its text faded. */
 .bottom-navigation[data-collapsed] .bottom-navigation-link {
   min-height: 3rem;

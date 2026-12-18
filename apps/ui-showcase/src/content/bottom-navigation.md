@@ -59,9 +59,11 @@ Navigation landmark of links (APG), with the current page marked by aria-current
 
 ## Examples
 
-| Example | How                                                                                                                                                                                                                                 |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | A phone frame with four destinations, their labels and a badge on one; the safe-area padding; a page that pads and scroll-pads by the bar's height; `collapseOnScroll` "down"; an accessory after the nav; and the fallbacks below. |
+| Example  | How                                                                                                                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A phone frame with four destinations, their labels and a badge on one; the safe-area padding; a page that pads and scroll-pads by the bar's height; `collapseOnScroll` "down"; an accessory after the nav; and the fallbacks below. |
+| `router` | Links that drive a small in-memory router: each click or `Enter` is prevented, sets the route, and moves `active` with the page heading and address, while the `href`s stay real.                                                   |
+| `more`   | Four Links and a More button in the fifth Item that opens a Menu above the bar with the other destinations; the arrow keys reach the button and focus returns to it.                                                                |
 
 ## Animation
 
