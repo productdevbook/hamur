@@ -300,6 +300,8 @@ const components = [
   'CalendarLocale',
   'CalendarControlledMonth',
   'RangeCalendar',
+  'RangeCalendarTwoMonths',
+  'RangeCalendarUnavailable',
   'WeekCalendar',
   'WeekCalendarIso',
   'WeekCalendarLimits',
@@ -326,8 +328,11 @@ const components = [
   'MonthCalendarMultiple',
   'MonthCalendarLimits',
   'MonthRangeCalendar',
+  'MonthRangeCalendarLimits',
   'YearCalendar',
+  'YearCalendarMultiple',
   'YearRangeCalendar',
+  'YearRangeCalendarControlled',
   'MonthField',
   'YearField',
   'MonthPicker',
@@ -10203,6 +10208,62 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await cellAttribute(page, '2026-11-19', 'data-in-range', '', 'the committed range')
     return 'click, hover preview and click commit'
   },
+  async RangeCalendarTwoMonths(page) {
+    await headingsAre(page, ['November 2026', 'December 2026'], 'on mount')
+    await readoutShows(page, 'Trip: 2026-11-26 to 2026-12-03', 'on mount')
+    if ((await page.locator('.host [role=grid]').count()) !== 2)
+      throw new Error('the calendar has no two grids')
+    await cellAttribute(page, '2026-11-30', 'data-in-range', '', 'on mount, the last day of November')
+    await cellAttribute(page, '2026-12-01', 'data-in-range', '', 'on mount, the first day of December')
+    // A start in the first grid and an end in the second.
+    await calendarCell(page, '2026-11-20').click()
+    await calendarCell(page, '2026-12-05').click()
+    await readoutShows(page, 'Trip: 2026-11-20 to 2026-12-05', 'a range across the two grids')
+    await cellAttribute(page, '2026-12-01', 'data-in-range', '', 'the committed range')
+    await cellAttribute(page, '2026-12-05', 'data-range-end', '', 'the committed range')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Trip: 2026-12-05 to 2026-12-06', 'Enter, ArrowRight, Enter')
+    await calendarNav(page, 'Next month').click()
+    await headingsAre(page, ['January 2027', 'February 2027'], 'Next month')
+    return 'two grids, a range committed across the month end by click and by keyboard, Next moves both'
+  },
+  async RangeCalendarUnavailable(page) {
+    await headingsAre(page, ['November 2026'], 'on mount')
+    await readoutShows(page, 'Stay: none', 'on mount')
+    const described = await page
+      .locator('.host [role=group][aria-label="Stay"]')
+      .getAttribute('aria-describedby')
+    if (described !== 'range-calendar-unavailable-rule')
+      throw new Error(`the calendar is described by ${described}`)
+    await cellAttribute(page, '2026-11-17', 'data-unavailable', '', 'a booked night')
+    await cellAttribute(page, '2026-11-20', 'data-unavailable', null, 'before a start is set')
+    await calendarCell(page, '2026-11-10').click()
+    await cellAttribute(page, '2026-11-20', 'data-unavailable', '', 'past the booked nights')
+    await cellAttribute(page, '2026-11-15', 'data-unavailable', null, 'before the booked nights')
+    await calendarCell(page, '2026-11-20').click({ force: true })
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Stay: none', 'a press past the booked nights')
+    await cellAttribute(page, '2026-11-10', 'data-preview-start', '', 'the start stays')
+    await calendarCell(page, '2026-11-15').click()
+    await readoutShows(page, 'Stay: 2026-11-10 to 2026-11-15', 'a press before the booked nights')
+    await cellAttribute(page, '2026-11-20', 'data-unavailable', null, 'after the commit')
+    // From November 16 the booked nights take focus but cannot end the stay.
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await focusedDateIs(page, '2026-11-17', 'ArrowRight onto a booked night')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Stay: 2026-11-10 to 2026-11-15', 'Enter on a booked night')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await cellAttribute(page, '2026-11-19', 'data-unavailable', '', 'past the booked nights from November 16')
+    await page.keyboard.press('Escape')
+    await cellAttribute(page, '2026-11-19', 'data-unavailable', null, 'Escape')
+    return 'described by the rule, booked nights unavailable, days past them refused once a start is set, a click and Enter on them do nothing, a stay before them commits'
+  },
   async CalendarForm(page) {
     const group = page.locator('.host .calendar[role=group]')
     await group.waitFor({ timeout: 3000 })
@@ -11067,6 +11128,37 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Lease: 2026-05 to 2026-08', 'Enter, ArrowLeft x3, Enter')
     return 'the range marked start, in range and end, click, hover preview and click commit, Escape cancels, a backwards range is ordered'
   },
+  async MonthRangeCalendarLimits(page) {
+    await headingsAre(page, ['2026'], 'on mount')
+    await readoutShows(page, 'Lease: none', 'on mount')
+    const described = await page
+      .locator('.host [role=group][aria-label="Lease"]')
+      .getAttribute('aria-describedby')
+    if (described !== 'month-range-calendar-limits-rule')
+      throw new Error(`the calendar is described by ${described}`)
+    await cellAttribute(page, '2026-10', 'aria-disabled', 'true', 'before min')
+    if ((await calendarNav(page, 'Previous year').getAttribute('aria-disabled')) !== 'true')
+      throw new Error('Previous year is not aria-disabled at min')
+    await cellAttribute(page, '2026-12', 'data-unavailable', '', 'December')
+    await calendarCell(page, '2026-12').click({ force: true })
+    await page.waitForTimeout(100)
+    await cellAttribute(page, '2026-12', 'data-preview-start', null, 'a press on the closed December')
+    await readoutShows(page, 'Lease: none', 'a press on the closed December')
+    await calendarNav(page, 'Next year').click()
+    await headingsAre(page, ['2027'], 'Next year')
+    await cellAttribute(page, '2027-11', 'aria-disabled', 'true', 'after max')
+    if ((await calendarNav(page, 'Next year').getAttribute('aria-disabled')) !== 'true')
+      throw new Error('Next year is not aria-disabled at max')
+    await calendarCell(page, '2027-02').click()
+    await calendarCell(page, '2027-05').click()
+    await readoutShows(page, 'Lease: 2027-02 to 2027-05', 'two presses')
+    await cellAttribute(page, '2027-03', 'data-in-range', '', 'the committed range')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Lease: 2027-05 to 2027-06', 'Enter, ArrowRight, Enter')
+    return 'described by the rule, months outside min and max disabled, the buttons aria-disabled at the bounds, a press on the closed December starts nothing, two presses and the keyboard commit a range'
+  },
   async YearCalendar(page) {
     await headingsAre(page, ['2015 – 2026'], 'on mount (the page ends at max)')
     await labelIs(calendarNav(page, 'Previous years'), 'Previous years', 'Previous', page)
@@ -11090,6 +11182,26 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await headingsAre(page, ['2003 – 2014'], 'Previous years')
     return 'a page of twelve years ending at max, Next years aria-disabled, this year marked, a click and Enter set the hidden input, Previous years moves a page'
   },
+  async YearCalendarMultiple(page) {
+    if ((await page.locator('.host [role=grid]').getAttribute('aria-multiselectable')) !== 'true')
+      throw new Error('the grid is not multiselectable')
+    await headingsAre(page, ['2020 – 2031'], 'on mount')
+    await readoutShows(page, 'Selected (2 of 3): 2022, 2024', 'on mount')
+    await calendarCell(page, '2026').click()
+    await readoutShows(page, 'Selected (3 of 3): 2022, 2024, 2026', 'a click on 2026')
+    await calendarCell(page, '2020').click()
+    await page.waitForTimeout(100)
+    await cellAttribute(page, '2020', 'aria-selected', 'false', 'a click past maxSelected')
+    await readoutShows(page, 'Selected (3 of 3): 2022, 2024, 2026', 'a click past maxSelected')
+    await calendarCell(page, '2022').click()
+    await readoutShows(page, 'Selected (2 of 3): 2024, 2026', 'a click on 2022')
+    await calendarCell(page, '2020').click()
+    await readoutShows(page, 'Selected (3 of 3): 2020, 2024, 2026', 'a click on 2020')
+    await page.keyboard.press('Space')
+    await readoutShows(page, 'Selected (2 of 3): 2024, 2026', 'Space')
+    await cellAttribute(page, '2020', 'aria-selected', 'false', 'Space')
+    return 'multiselectable, a click adds in ascending order, a fourth year past maxSelected is not added, Space toggles off'
+  },
   async YearRangeCalendar(page) {
     await headingsAre(page, ['2020 – 2031'], 'on mount')
     await readoutShows(page, 'Model years: 2021 to 2024', 'on mount')
@@ -11101,6 +11213,25 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Model years: 2026 to 2029', 'a backwards range')
     await cellAttribute(page, '2027', 'data-in-range', '', 'the committed range')
     return 'the range marked start, in range and end, two presses commit, a backwards range is ordered'
+  },
+  async YearRangeCalendarControlled(page) {
+    await readoutShows(page, 'Model years: 2021 to 2024', 'on mount')
+    await cellAttribute(page, '2021', 'data-range-start', '', 'on mount')
+    await page.locator('.host .button', { hasText: '2024 to 2026' }).click()
+    await readoutShows(page, 'Model years: 2024 to 2026', 'the 2024 to 2026 button')
+    await cellAttribute(page, '2025', 'data-in-range', '', 'the 2024 to 2026 button')
+    await cellAttribute(page, '2021', 'data-range-start', null, 'the 2024 to 2026 button')
+    await page.locator('.host .button', { hasText: 'Clear' }).click()
+    await readoutShows(page, 'Model years: none', 'the Clear button')
+    await cellAttribute(page, '2024', 'aria-selected', 'false', 'the Clear button')
+    await calendarCell(page, '2021').click()
+    await calendarCell(page, '2023').click()
+    await readoutShows(page, 'Model years: 2021 to 2023', 'two presses')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Model years: 2022 to 2023', 'Enter, ArrowLeft, Enter')
+    return 'the buttons set and clear the value, two presses and the keyboard commit a range into the state'
   },
   async MonthField(page) {
     await fieldNamedBy(page, 'Expiry date')
