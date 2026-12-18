@@ -1,0 +1,7 @@
+declare module "#hamur/cms/tag-index" {
+  /** What the start reads to warn of a tag index in one process. */
+  export const tagIndex: {
+    /** The driver of the `cache:tags` mount (else `cache`) when it keeps its counters in one process of the bun or node preset. */
+    inProcess?: string
+  }
+}
