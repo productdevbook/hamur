@@ -29,7 +29,7 @@ export function tenantEntryProblems(tenant: unknown, at: string, needsId = false
   if (!Array.isArray(hosts) || hosts.length === 0)
     problems.push(`${at}.hosts must be a non-empty array of host names (got ${showJson(hosts)})`)
   else
-    hosts.forEach((host: unknown, position) => {
+    Array.from(hosts).forEach((host: unknown, position) => {
       if (tenantHost(host) === undefined)
         problems.push(
           `${at}.hosts[${position}] ${show(host)} must be a host name in lower case, without a port or wildcard`,

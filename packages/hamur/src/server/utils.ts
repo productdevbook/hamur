@@ -183,10 +183,9 @@ export function requestTenant(
   return tenantOfConfig(config, () => (own ?? ownRequestURL(event)).hostname.replace(/\.$/, ""))
 }
 
-/** The host a cache key carries: a tenant's host as the request sent it (bounded by the config or the tenant source) under a public origin, else the host of `getRequestURL`, so a client-sent `Host` never makes a key of its own. */
+/** The host a cache key carries: a tenant's host name as the request sent it, without its port (bounded by the config or the tenant source), else the host of `getRequestURL`, so under a public origin a client-sent `Host` never makes a key of its own. */
 export function cacheHost(event: HamurEvent): string {
-  const { origin } = eventInternals(event)
-  if (origin && requestTenant(event)) return ownRequestURL(event).hostname.replace(/\.$/, "")
+  if (requestTenant(event)) return ownRequestURL(event).hostname.replace(/\.$/, "")
   return getRequestURL(event).host
 }
 

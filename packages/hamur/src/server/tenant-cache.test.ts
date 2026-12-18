@@ -70,6 +70,12 @@ describe("the key of a request's cache entry", () => {
     expect(await keyOf("http://evil.test/p")).toBe("base|evil.test/p")
   })
 
+  test("a tenant's key carries its host name without the port, with or without a public origin", async () => {
+    expect(await keyOf("http://c.com:8443/p")).toBe("c|c.com/p")
+    expect(await keyOf("http://a.com:8443/p")).toBe("a|a.com/p")
+    expect(await keyOf("http://c.com:8443/p", { origin: "https://example.com" })).toBe("c|c.com/p")
+  })
+
   test("under a public origin a tenant keeps its own host after its id, and any other host has the public origin's", async () => {
     const origin = "https://example.com"
     expect(await keyOf("http://a.com:3000/p", { origin })).toBe("a|a.com/p")
@@ -218,6 +224,16 @@ for (const origin of [undefined, "https://example.com"])
       expect((await get("http://d.com/api/count")).text).toBe("2")
       expect((await get("http://a.com/api/count")).text).toBe("1")
       expect((await get("http://d.com/api/count")).text).toBe("2")
+    })
+
+    test("invalidate(url) of a tenant's URL on a non-default port clears the entry its requests read", async () => {
+      const { get, stamp } = serve({ origin })
+      expect((await get("http://c.com:8443/api/stamp")).text).toBe("stamp 1")
+      expect((await get("http://a.com:8443/api/stamp")).text).toBe("stamp 2")
+      await stamp.invalidate("http://c.com:8443/api/stamp")
+      await stamp.expire("http://a.com:8443/api/stamp")
+      expect((await get("http://c.com:8443/api/stamp")).text).toBe("stamp 3")
+      expect((await get("http://a.com:8443/api/stamp")).text).toBe("stamp 4")
     })
   })
 
