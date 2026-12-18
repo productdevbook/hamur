@@ -39,3 +39,21 @@
 .checkbox-indicator:not([data-indeterminate]) .checkbox-dash {
   display: none;
 }
+
+.checkbox-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.nested {
+  padding-left: 28px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}

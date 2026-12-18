@@ -63,9 +63,11 @@ Pick by when the change takes effect.
 
 ## Examples
 
-| Example | How                                               |
-| ------- | ------------------------------------------------- |
-| `hero`  | A switch with a sliding Thumb inside a `<label>`. |
+| Example  | How                                                                                                                                                             |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A switch with a sliding Thumb inside a `<label>`.                                                                                                               |
+| `form`   | Two switches in a `<form>`: `name` and `value` submit the on state, `uncheckedValue` sends "off" for one, and the other sends nothing when off.                 |
+| `action` | `checkedChangeAction` with a 700 ms save: the switch shows the new value with `data-pending`, and a failing save puts it back and writes the error in an alert. |
 
 ## Animation
 
