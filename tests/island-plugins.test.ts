@@ -8,7 +8,6 @@ import { staticGraph, type GraphFile } from "./utils/static-graph.ts"
 const I18N = "@hamur/i18n/src/runtime/plugin.ts"
 const CONTENT = "@hamur/content/src/runtime/page-plugin.ts"
 const SEO = "@hamur/seo/src/runtime/schema-plugin.ts"
-const PROSE = "@hamur/content/src/runtime/prose-plugin.ts"
 
 /** An input of the client metafile from the source of `@hamur/i18n`. */
 const I18N_SOURCE = /\/i18n\/src\//
@@ -135,7 +134,7 @@ describe("an island page runs the client plugins its islands can read · i18n, c
 
   test("a page with a server island gets every plugin an island can read, since its answer brings islands", async () => {
     const html = await app.html("/shared")
-    expect([...(payloadOf(html).plugins ?? [])].sort()).toEqual([CONTENT, I18N, PROSE, SEO].sort())
+    expect([...(payloadOf(html).plugins ?? [])].sort()).toEqual([CONTENT, I18N, SEO].sort())
   })
 })
 

@@ -1,10 +1,9 @@
-import { expect } from "bun:test"
+import { expect, mock } from "bun:test"
 import { createAppContext, createHead, createState, type RenderContext } from "hamur/adapter"
 import { withBase } from "hamur/app"
 import type { MdRoot } from "hamur/markdown"
 import { buildSearchIndex } from "../../runtime/search.ts"
 import { setPageSource } from "../../runtime/page-source.ts"
-import { setProseFiles } from "../prose.ts"
 import searches from "../../runtime/search-loaders.ts"
 import type { PageEntry } from "../../types.ts"
 import { startPreviewMode } from "../../../../hamur/src/app/preview.ts"
@@ -12,9 +11,9 @@ import { MARKDOWN_AST, expectMarkdownHtml } from "../../../../../tests/utils/mar
 
 export { MARKDOWN_AST }
 
-/** The content module's plugins hand over the prose files and the page source; a unit test has no app, so the app has no prose files and the two collections `docs` (page) and `authors` (data). It also installs the one search collection a unit test has. */
+/** The build writes `#hamur/markdown-components` and the page source; a unit test has no app, so the app has no prose files and the two collections `docs` (page) and `authors` (data). It also installs the one search collection a unit test has. */
 export const noProseFiles = (): void => {
-  setProseFiles({})
+  mock.module("#hamur/markdown-components", () => ({ prose: {}, default: {} }))
   setPageSource({
     query: () => {
       throw new Error("no query in a unit test")

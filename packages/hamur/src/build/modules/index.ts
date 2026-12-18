@@ -23,6 +23,7 @@ import layouts from "./layouts.ts"
 import logSink from "./log-sink.ts"
 import manifest from "./manifest.ts"
 import markdownComponents from "./markdown-components.ts"
+import markdownProse from "./markdown-prose.ts"
 import mcp from "./mcp.ts"
 import middleware from "./middleware.ts"
 import params from "./params.ts"
@@ -75,6 +76,7 @@ export const VIRTUAL_MODULES: readonly VirtualModuleSpec[] = [
   logSink,
   manifest,
   markdownComponents,
+  markdownProse,
   mcp,
   middleware,
   params,

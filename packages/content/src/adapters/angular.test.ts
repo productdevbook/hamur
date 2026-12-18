@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test"
+import { afterAll, expect, mock, test } from "bun:test"
 import { mkdir, mkdtemp, readdir, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -7,13 +7,12 @@ import { withBase } from "hamur/app"
 import { startPreviewMode } from "../../../hamur/src/app/preview.ts"
 import { compileStep, linkStep } from "../../../adapter-angular/src/compile.ts"
 import { setPageSource } from "../runtime/page-source.ts"
-import { setProseFiles } from "./prose.ts"
 import { ENTRY, MARKDOWN_AST, WITHOUT_EXCERPT } from "./test/support.ts"
 
 const ADAPTER = resolve(import.meta.dir, "../../../adapter-angular")
 const PACKAGE = resolve(import.meta.dir, "../..")
 
-setProseFiles({})
+mock.module("#hamur/markdown-components", () => ({ prose: {}, default: {} }))
 const PAGE = { ...ENTRY, title: "About", description: "About us", seo: {}, path: "/blog/a" }
 setPageSource({
   query: () => ({ path: () => ({ first: async () => PAGE }) }) as never,

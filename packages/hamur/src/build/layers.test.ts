@@ -1,8 +1,9 @@
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { afterEach, expect, test } from "bun:test"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
-import { createContext } from "./context.ts"
+import { createContext, rescanSources } from "./context.ts"
+import { PROSE_FILES } from "./layers.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -40,6 +41,20 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
   await expect(createContext({ rootDir: made.root })).rejects.toThrow(
     `layers/base/app/app.config.js: ${diagnostic("HAMUR_E1245", REMOVED)}`,
   )
+})
+
+test("an app with a Prose<Tag> file runs the prose plugin before its own, with no module, and one without has none", async () => {
+  const made = await app({
+    "app/plugins/own.ts": "export default () => {};",
+    "app/components/content/Alert.ts": "export default () => '';",
+  })
+  const hamur = await createContext({ rootDir: made.root })
+  const names = () => hamur.plugins.map(({ src }) => basename(src))
+  expect(names()).toEqual(["own.ts"])
+  await Bun.write(join(made.root, "app/components/content/ProseA.ts"), "export default () => '';")
+  await rescanSources(hamur)
+  expect(names()).toEqual(["prose-plugin.ts", "own.ts"])
+  expect(hamur.plugins[0]!.islands).toEqual({ files: [PROSE_FILES], links: false })
 })
 
 test("a middleware file name that says global, a side or an order fails the scan, in the app and in a layer", async () => {

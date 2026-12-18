@@ -15,6 +15,13 @@ import type { AppPlugin, DocumentFile, Layout, ParamMatcherEntry, RouteRecord, T
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
+/** A prose component of `app/components/content/`: `Prose<Tag>`. */
+export const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
+
+export const PROSE_FILES = join(import.meta.dir, "../app/prose-files.ts")
+
+const PROSE_PLUGIN = join(import.meta.dir, "../runtime/prose-plugin.ts")
+
 export interface Sources {
   routes: RouteRecord[]
   layouts: Layout[]
@@ -243,13 +250,18 @@ export async function scanLayeredDocuments(options: ResolvedConfig): Promise<Doc
   return byPriority(lists, (document) => document.name)
 }
 
-export async function scanLayeredPlugins(options: ResolvedConfig): Promise<AppPlugin[]> {
+/** The plugin files of the app and its layers, after the prose plugin of an app with a `Prose<Tag>` file. */
+export async function scanLayeredPlugins(options: ResolvedConfig, extensions: string[]): Promise<AppPlugin[]> {
   const lists = await Promise.all(
     sourceDirs(options).map(({ srcDir }) =>
       scanPlugins({ pluginsDir: join(srcDir, "plugins"), ignore: ignoreOf(options), rootDir: options.rootDir }),
     ),
   )
-  return byPriority(lists, (plugin) => basename(plugin.src))
+  const components = await scanLayeredMarkdownComponents(options, extensions)
+  const prose: AppPlugin[] = components.some(({ name }) => PROSE_FILE.test(name))
+    ? [{ src: PROSE_PLUGIN, islands: { files: [PROSE_FILES], links: false } }]
+    : []
+  return [...prose, ...byPriority(lists, (plugin) => basename(plugin.src))]
 }
 
 export async function scanLayeredTools(options: ResolvedConfig): Promise<ToolEntry[]> {

@@ -492,7 +492,7 @@ async function scanAgain(hamur: HamurContext) {
   const clientComponents = await scanClientComponentFiles(options, adapter, serverComponents)
   const serverIslands = await scanServerIslandFiles(options, adapter)
   const islands = await scanIslandFiles(options, adapter, hamur.islandLibraries)
-  const plugins = await scanLayeredPlugins(options)
+  const plugins = await scanLayeredPlugins(options, adapter.extensions)
   const serverRoutes = handlerRouteRecords(hamur)
   await hooks.callHook("server:extend", serverRoutes)
   checkRoutes(hamur, serverRoutes)
@@ -788,7 +788,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
     const { plugins, tools, pageTools, serverRoutes } = await trace.step(
       "scan/server",
       async () => {
-        const plugins = await scanLayeredPlugins(resolved)
+        const plugins = await scanLayeredPlugins(resolved, adapter.extensions)
         const tools = resolved.experimental.webmcp
           ? await mergeModuleTools(hamur, await scanLayeredTools(resolved))
           : []
