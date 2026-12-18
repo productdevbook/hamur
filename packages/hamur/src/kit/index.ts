@@ -2,6 +2,7 @@ export { defineModule, getModuleVersion, hasModule, installModule } from "./modu
 export type { HamurModule, ModuleMeta, ModuleUse } from "./module.ts"
 export type { HamurModuleRouteRules, ResolvedConfig, RouteRuleKey } from "../config/types.ts"
 export { readImageMeta } from "../build/image-size.ts"
+export { driverLabel } from "../storage/built-in.ts"
 export { writeAppKey } from "../build/app-key.ts"
 export type { WriteAppKeyResult } from "../build/app-key.ts"
 export type { BuildOutputs, DevChange, HamurContext, HamurHooks, Manifest, TsConfigFile } from "../build/context.ts"

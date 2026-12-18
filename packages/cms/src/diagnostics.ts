@@ -94,4 +94,35 @@ export const DIAGNOSTICS = {
       "A tagged template of a `server` file, outside `@hamur/cms`, names a table that starts with `cms_`. The prefix is the CMS's: SQL written by hand has no tenant scope, so it could read or change another tenant's rows.",
     fix: "Read CMS content with `queryCollection`, which scopes it to the request's tenant. Rename a table of your own that starts with `cms_`.",
   },
+  HAMUR_E7116: {
+    title: "@hamur/cms needs a tag index shared by every instance",
+    message:
+      '@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis, planetscale or dbStorage (got {driver})',
+    cause:
+      "`@hamur/cms` is in use on a preset whose instances share no memory (vercel, netlify or cloudflare), and the `cache:tags` storage mount (else `cache`) is not on a driver whose `increment` is atomic across instances. A publish on one instance would not drop the cached pages of the others.",
+    fix: 'Mount `storage["cache:tags"]` on `redis`, `planetscale` or `dbStorage(...)` from `@hamur/db/storage`. The entries in `cache:pages` and `cache` may stay per instance.',
+  },
+  HAMUR_W7117: {
+    title: "The tag index of @hamur/cms is in one process",
+    message: '@hamur/cms: storage "cache:tags" is {driver}; a publish drops the cached pages of this process only',
+    cause:
+      "`@hamur/cms` runs on the bun or node preset, and the `cache:tags` storage mount (else `cache`) is `memory`, and `server.pubsub` is off. A publish in this process drops its own cached pages, and no other process sees it.",
+    fix: 'Run one process, set `server.pubsub`, or mount `storage["cache:tags"]` on `redis`, `planetscale` or `dbStorage(...)` from `@hamur/db/storage`.',
+  },
+  HAMUR_E7118: {
+    title: "An isr rule on vercel with @hamur/cms",
+    message:
+      "routeRules[{pattern}] sets isr, which the vercel preset keeps in its CDN by path and @hamur/cms cannot purge; use swr or cache",
+    cause:
+      "A route rule sets `isr` on the vercel preset. Vercel keeps ISR pages by path and `cache.allowQuery`, ignores `Vary` and reads no tag, so a publish cannot drop them.",
+    fix: "Use `swr` or `cache` in the rule.",
+  },
+  HAMUR_E7119: {
+    title: "An isr rule on netlify with tenants and @hamur/cms",
+    message:
+      "routeRules[{pattern}] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache",
+    cause:
+      "A route rule sets `isr` on the netlify preset while the app has tenants. The durable cache of netlify is not known to key on the host, so one tenant's page could answer another's.",
+    fix: "Use `swr` or `cache` in the rule.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
