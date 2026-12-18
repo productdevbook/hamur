@@ -115,6 +115,7 @@ const components = [
   'TooltipDetachedTriggersControlled',
   'TooltipDetachedTriggersFull',
   'Separator',
+  'SeparatorLabelled',
   'Button',
   'ButtonLoading',
   'Clipboard',
@@ -123,6 +124,7 @@ const components = [
   'Input',
   'Toggle',
   'Avatar',
+  'AvatarGroup',
   'QRCode',
   'QRCodeLogo',
   'QRCodeDownload',
@@ -145,12 +147,16 @@ const components = [
   'SchedulerAgenda',
   'SchedulerUnavailable',
   'Progress',
+  'ProgressUpload',
   'Meter',
+  'MeterFormat',
   'MeterGroup',
   'MeterGroupOverflow',
   'ProgressGroup',
   'ProgressGroupIndeterminate',
   'Collapsible',
+  'CollapsibleControlled',
+  'CollapsibleHiddenUntilFound',
   'Checkbox',
   'CheckboxGroup',
   'CheckboxGroupParent',
@@ -351,6 +357,8 @@ const components = [
   'RatingReadOnly',
   'RatingCustom',
   'RatingDisplay',
+  'RatingDisplayHalves',
+  'DirectionProvider',
   'FileUpload',
   'FileUploadImages',
   'FileUploadForm',
@@ -4998,6 +5006,35 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('the vertical separator has no size')
     return `${count} separators, orientations ${orientations.join('/')}, not focusable`
   },
+  async SeparatorLabelled(page) {
+    const separators = page.locator('.host [role=separator]')
+    const count = await separators.count()
+    if (count !== 2) throw new Error(`${count} separators, expected 2`)
+    for (let i = 0; i < 2; i++) {
+      const orientation = await separators.nth(i).getAttribute('data-orientation')
+      if (orientation !== 'horizontal') throw new Error(`separator ${i} is ${orientation}`)
+    }
+    const word = page.locator('.host .separator-or .muted')
+    if ((await word.textContent())?.trim() !== 'or') throw new Error('the word between is not "or"')
+    const [first, middle, last] = await Promise.all([
+      separators.nth(0).boundingBox(),
+      word.boundingBox(),
+      separators.nth(1).boundingBox(),
+    ])
+    if (!first || !middle || !last) throw new Error('a separator or the word has no box')
+    if (first.width < 40 || last.width < 40) throw new Error('a line is shorter than 40px')
+    if (Math.abs(first.width - last.width) > 2) throw new Error('the two lines differ in length')
+    if (first.x + first.width > middle.x || middle.x + middle.width > last.x)
+      throw new Error('the lines are not on either side of the word')
+    if (Math.abs(first.y - (middle.y + middle.height / 2)) > 4)
+      throw new Error('the lines are not centred on the word')
+    // Tab goes from one button to the next and skips both separators.
+    await page.locator('.host button', { hasText: 'Sign in with a passkey' }).focus()
+    await page.keyboard.press('Tab')
+    const focused = await page.evaluate(() => document.activeElement?.textContent?.trim())
+    if (focused !== 'Send a sign-in link') throw new Error(`Tab reached "${focused}"`)
+    return 'two horizontal separators of equal length either side of "or", centred on it, skipped by Tab'
+  },
   async Button(page) {
     const buttons = page.locator('.host button.button')
     if ((await buttons.count()) !== 3) throw new Error('expected 3 buttons')
@@ -5196,6 +5233,43 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The third has no image and shows its initials once the delay has passed.
     await avatars.nth(2).getByText('KJ').waitFor({ timeout: 3000 })
     return 'image shown without initials, failed image shows "GH", "KJ" shows after its 600 ms delay'
+  },
+  async AvatarGroup(page) {
+    const group = page.locator('.host [role=group]')
+    if ((await group.getAttribute('aria-label')) !== 'Project members')
+      throw new Error('the group is not named Project members')
+    const avatars = group.locator('.profile')
+    const count = await avatars.count()
+    if (count !== 4) throw new Error(`${count} avatars, expected 4`)
+    await page.waitForFunction(
+      () => {
+        const img = document.querySelector<HTMLImageElement>('.host .profile img')
+        return !!img && img.complete && img.naturalWidth > 0
+      },
+      undefined,
+      { timeout: 3000 },
+    )
+    if (await avatars.nth(0).getByText('AL').count()) throw new Error('"AL" shows beside the image')
+    for (const [index, text] of [
+      [1, 'GH'],
+      [2, 'KJ'],
+      [3, '+2'],
+    ] as const)
+      await avatars.nth(index).getByText(text).waitFor({ timeout: 3000 })
+    const boxes = await avatars.evaluateAll((els) =>
+      els.map((el) => {
+        const box = el.getBoundingClientRect()
+        return { x: box.x, width: box.width, height: box.height }
+      }),
+    )
+    for (const [index, box] of boxes.entries()) {
+      if (Math.round(box.width) !== 44 || Math.round(box.height) !== 44)
+        throw new Error(`avatar ${index} is ${box.width}x${box.height}`)
+      const before = boxes[index - 1]
+      if (before && !(box.x > before.x && box.x < before.x + before.width))
+        throw new Error(`avatar ${index} does not overlap the one before it`)
+    }
+    return 'four 44px avatars in a named group, each overlapping the one before; the image replaces "AL", initials and "+2" show'
   },
   async QRCode(page) {
     const frame = await qrCodeFrameIs(page, 'https://example.com/r/42', 33, 'on mount')
@@ -6024,6 +6098,56 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'aria-valuenow 20 -> 40 by click, 100 after five quick clicks (data-complete), indeterminate without a value, 20 by Enter on Reset'
   },
+  async ProgressUpload(page) {
+    const bar = page.locator('.host [role=progressbar]')
+    const now = async () => Number(await bar.getAttribute('aria-valuenow'))
+    const button = page.locator('.host .row button')
+    const status = page.locator('.host [role=status]')
+    const text = async (el: typeof button) => (await el.textContent())?.trim()
+    if ((await now()) !== 0) throw new Error(`starts at ${await now()}`)
+    if ((await text(button)) !== 'Start') throw new Error(`the button reads ${await text(button)}`)
+    if ((await text(status)) !== 'Ready to upload') throw new Error('the status is not Ready to upload')
+    await button.click()
+    await page.waitForFunction(
+      () => Number(document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow')) > 0,
+      undefined,
+      { timeout: 3000 },
+    )
+    if ((await text(button)) !== 'Pause') throw new Error('the button does not read Pause while running')
+    if ((await text(status)) !== 'Uploading…') throw new Error('the status is not Uploading…')
+    // Pause by keyboard: the value stops where it is.
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await page.locator('.host .row button', { hasText: 'Resume' }).waitFor({ timeout: 3000 })
+    await page.waitForTimeout(100)
+    const held = await now()
+    await page.waitForTimeout(800)
+    if ((await now()) !== held) throw new Error(`the value moved from ${held} to ${await now()} while paused`)
+    if ((await text(status)) !== 'Paused') throw new Error('the status is not Paused')
+    await button.click()
+    await page.waitForFunction(
+      () => document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow') === '100',
+      undefined,
+      { timeout: 8000 },
+    )
+    if ((await bar.getAttribute('data-complete')) === null) throw new Error('no data-complete at 100')
+    const width = await page.locator('.host .range-fill').evaluate((el) => (el as HTMLElement).style.width)
+    if (width !== '100%') throw new Error(`the indicator is ${width} wide at 100`)
+    if ((await text(status)) !== 'Upload complete') throw new Error('the status is not Upload complete')
+    if ((await text(button)) !== 'Restart') throw new Error('the button does not read Restart')
+    await button.focus()
+    await page.keyboard.press('Space')
+    await page.waitForFunction(
+      () => {
+        const value = document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow')
+        return value !== null && value !== undefined && Number(value) < 100
+      },
+      undefined,
+      { timeout: 3000 },
+    )
+    if ((await text(button)) !== 'Pause') throw new Error('Restart does not run the upload again')
+    return 'Start runs the value up, Enter pauses it (held for 800 ms), a click resumes to 100 (data-complete, "Upload complete"), Space on Restart runs it again'
+  },
   async Meter(page) {
     const meter = page.locator('.host [role=meter]')
     const now = () => meter.getAttribute('aria-valuenow')
@@ -6060,6 +6184,38 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       { timeout: 3000 },
     )
     return 'aria-valuenow 24 -> 34 (labelled, "34%", indicator 34%), 0 after five quick clicks, 10 by Space'
+  },
+  async MeterFormat(page) {
+    const meters = page.locator('.host [role=meter]')
+    await meters.first().waitFor({ timeout: 3000 })
+    const count = await meters.count()
+    if (count !== 2) throw new Error(`${count} meters, expected 2`)
+    const read = (n: number) =>
+      meters.nth(n).evaluate((el) => ({
+        now: el.getAttribute('aria-valuenow'),
+        min: el.getAttribute('aria-valuemin'),
+        max: el.getAttribute('aria-valuemax'),
+        text: el.getAttribute('aria-valuetext'),
+        label: document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent?.trim(),
+      }))
+    const temperature = await read(0)
+    if (temperature.label !== 'Room temperature') throw new Error(`first meter is "${temperature.label}"`)
+    if (temperature.now !== '21' || temperature.min !== '10' || temperature.max !== '30')
+      throw new Error(`the scale is ${temperature.min}..${temperature.max} at ${temperature.now}`)
+    if (!/^21\s?°C$/.test(temperature.text ?? '')) throw new Error(`aria-valuetext "${temperature.text}"`)
+    const budget = await read(1)
+    if (budget.label !== 'Budget spent') throw new Error(`second meter is "${budget.label}"`)
+    if (budget.now !== '340' || budget.min !== '0' || budget.max !== '500')
+      throw new Error(`the scale is ${budget.min}..${budget.max} at ${budget.now}`)
+    if (budget.text !== '$340') throw new Error(`aria-valuetext "${budget.text}"`)
+    const shown = await page.locator('.host .range-head .muted').allTextContents()
+    if (shown[0]?.trim() !== temperature.text || shown[1]?.trim() !== budget.text)
+      throw new Error(`the visible values read ${shown.join(' / ')}`)
+    const widths = await page
+      .locator('.host .range-fill')
+      .evaluateAll((els) => els.map((el) => (el as HTMLElement).style.width))
+    if (widths.join() !== '55%,68%') throw new Error(`the indicators are ${widths.join(' / ')} wide`)
+    return `"${temperature.text}" on 10..30 (indicator 55%) and "${budget.text}" on 0..500 (indicator 68%), as aria-valuetext and as visible text`
   },
   async MeterGroup(page) {
     await groupLabelIs(page, 'Storage used')
@@ -6207,6 +6363,61 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await expanded()) !== 'true' || !(await panel.count()))
       throw new Error('three Enter presses did not leave the panel open')
     return 'closed panel absent, opened and closed by click, open after three quick Enter presses'
+  },
+  async CollapsibleControlled(page) {
+    const trigger = page.locator('.host button', { hasText: 'Delivery notes' })
+    const note = page.locator('.host').getByText('Leave the parcel')
+    const button = (name: string) => page.locator('.host').getByRole('button', { name, exact: true })
+    const state = (word: string) =>
+      page.locator('.host', { hasText: `Panel is ${word}` }).waitFor({ timeout: 3000 })
+    const expanded = () => trigger.getAttribute('aria-expanded')
+    if ((await expanded()) !== 'false') throw new Error(`starts with aria-expanded ${await expanded()}`)
+    if (await note.count()) throw new Error('the closed panel shows its text')
+    // A button outside the panel opens it.
+    await button('Open').click()
+    await state('open')
+    await note.waitFor({ timeout: 3000 })
+    if ((await expanded()) !== 'true') throw new Error('Open left aria-expanded false')
+    // A button inside it closes it.
+    await button('Done').click()
+    await state('closed')
+    await note.waitFor({ state: 'detached', timeout: 3000 })
+    if ((await expanded()) !== 'false') throw new Error('Done left aria-expanded true')
+    // The trigger still works, and the Close button outside closes it by keyboard.
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await state('open')
+    await note.waitFor({ timeout: 3000 })
+    await button('Close').focus()
+    await page.keyboard.press('Space')
+    await state('closed')
+    await note.waitFor({ state: 'detached', timeout: 3000 })
+    if ((await expanded()) !== 'false') throw new Error('Close left aria-expanded true')
+    return 'Open, Done, Enter on the trigger and Space on Close each change the state the text reads and aria-expanded'
+  },
+  async CollapsibleHiddenUntilFound(page) {
+    const trigger = page.locator('.host button', { hasText: 'Billing details' })
+    const panel = page.locator('.host .collapsible-panel')
+    const expanded = () => trigger.getAttribute('aria-expanded')
+    if ((await panel.getAttribute('hidden')) !== 'until-found')
+      throw new Error(`the closed panel is hidden="${await panel.getAttribute('hidden')}"`)
+    if ((await expanded()) !== 'false') throw new Error('the panel starts open')
+    if (!(await panel.getByText('bank transfer').count()))
+      throw new Error('the closed panel is not in the page')
+    // A find-in-page match fires beforematch on the panel, which opens it.
+    await panel.evaluate((el) => el.dispatchEvent(new Event('beforematch', { bubbles: true })))
+    await page.locator('.host', { hasText: 'Panel is open' }).waitFor({ timeout: 3000 })
+    if ((await expanded()) !== 'true') throw new Error('a match left aria-expanded false')
+    if ((await panel.getAttribute('hidden')) !== null) throw new Error('the found panel is hidden')
+    await trigger.click()
+    await page.locator('.host', { hasText: 'Panel is closed' }).waitFor({ timeout: 3000 })
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.host .collapsible-panel')?.getAttribute('hidden') === 'until-found',
+      undefined,
+      { timeout: 3000 },
+    )
+    return 'closed panel is hidden="until-found" and in the page, a match opened it, the trigger closed it back to hidden="until-found"'
   },
   async Checkbox(page) {
     const boxes = page.locator('.host [role=checkbox]')
@@ -11804,6 +12015,72 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       )
     if (!/70%/.test(clip)) throw new Error(`the fifth star's fill is clipped at ${clip}`)
     return 'one image named Rated 4.3 out of 5, four full stars and the fifth partial at 30% (clipped at 70% from the end), nothing focusable or with a role inside'
+  },
+  async RatingDisplayHalves(page) {
+    const roots = page.locator('.host [role=img]')
+    await roots.first().waitFor({ timeout: 3000 })
+    const count = await roots.count()
+    if (count !== 3) throw new Error(`${count} ratings, expected 3`)
+    const names = await roots.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+    if (names.join() !== 'Rated 4.5 out of 5,Rated 3.5 out of 5,Rated 2 out of 3')
+      throw new Error(`the ratings are named ${names.join(' / ')}`)
+    const want = [
+      'full full full full partial:50%',
+      'full full full partial:50% empty',
+      'full full empty',
+    ]
+    for (const [index, expected] of want.entries()) {
+      const fills = (
+        await roots
+          .nth(index)
+          .locator('.rating-item')
+          .evaluateAll((els) =>
+            els.map((el) => {
+              const fill = el.getAttribute('data-fill')
+              return fill === 'partial'
+                ? `partial:${(el as HTMLElement).style.getPropertyValue('--rating-item-fill')}`
+                : fill
+            }),
+          )
+      ).join(' ')
+      if (fills !== expected) throw new Error(`rating ${index} fills ${fills}, expected ${expected}`)
+    }
+    await ratingTargetsOk(page)
+    return 'three images named Rated 4.5 out of 5, 3.5 out of 5 and 2 out of 3; the halves fill 50% of the partial item and the scale of three has three items'
+  },
+  async DirectionProvider(page) {
+    const thumb = page.locator('.host input[type=range]')
+    await thumb.waitFor({ timeout: 3000 })
+    const now = () => thumb.getAttribute('aria-valuenow')
+    const waitNow = (want: string) =>
+      page.waitForFunction(
+        (expected) =>
+          document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow') === expected,
+        want,
+        { timeout: 3000 },
+      )
+    if ((await now()) !== '30') throw new Error(`starts at ${await now()}`)
+    const track = (await page.locator('.host .slider-track').boundingBox())!
+    const fill = (await page.locator('.host .slider-indicator').boundingBox())!
+    if (Math.abs(fill.x + fill.width - (track.x + track.width)) > 2)
+      throw new Error('the fill does not end at the right edge of the track')
+    if (fill.width < track.width * 0.2 || fill.width > track.width * 0.4)
+      throw new Error(`the fill is ${fill.width} of ${track.width} wide at 30`)
+    // ArrowLeft raises the value in right-to-left.
+    await thumb.focus()
+    await page.keyboard.press('ArrowLeft')
+    await waitNow('31')
+    await page.keyboard.press('ArrowRight')
+    await waitNow('30')
+    // A click near the left end is a high value.
+    const control = (await page.locator('.host .slider-control').boundingBox())!
+    await page.mouse.click(control.x + control.width * 0.2, control.y + control.height / 2)
+    await page.waitForFunction(
+      () => Number(document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow')) > 70,
+      undefined,
+      { timeout: 3000 },
+    )
+    return 'the fill ends at the right edge, ArrowLeft raises 30 to 31 and ArrowRight lowers it, a click at 20% from the left gives a value above 70'
   },
   async FileUpload(page) {
     const dropzone = page.locator('.host .file-upload-dropzone')

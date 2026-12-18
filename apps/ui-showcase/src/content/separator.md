@@ -34,9 +34,10 @@ Pick by where the line sits.
 
 ## Examples
 
-| Example | How                                     |
-| ------- | --------------------------------------- |
-| `hero`  | A vertical line between links in a row. |
+| Example    | How                                                                                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`     | A vertical line between links in a row.                                                                                                                 |
+| `labelled` | Two separators around the word "or", between a passkey button and a sign-in link button; both lines keep `role="separator"` and the word is plain text. |
 
 ## Animation
 
