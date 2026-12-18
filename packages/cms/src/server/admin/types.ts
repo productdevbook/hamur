@@ -37,6 +37,8 @@ export interface AdminDeps {
   localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?: Writer["announce"]
+  /** The collections of a site whose search index the last run could not store; none when it is not set. */
+  searchIndex?(tenant: string): Promise<Array<{ collection: string; message: string }>>
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

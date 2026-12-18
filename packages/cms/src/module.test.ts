@@ -72,7 +72,7 @@ test("the module is named cms", () => {
 })
 
 test(
-  "the module adds cms:announce and cms:due and runs cms:due every minute, after the app's own tasks of that expression",
+  "the module adds cms:announce, cms:due and cms:search and runs cms:due every minute, after the app's own tasks of that expression",
   async () => {
     const app = await appOf(Object.values(CALLS), "cms()", {
       "server/tasks/ping.ts":
@@ -82,6 +82,7 @@ test(
     expect(plain.tasks.map(({ name }) => name).filter((name) => name.startsWith("cms:"))).toEqual([
       "cms:announce",
       "cms:due",
+      "cms:search",
     ])
     expect(plain.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
     const shared = await createContext({
@@ -273,6 +274,66 @@ test(
         {},
       ),
     )
+  },
+  TIMEOUT,
+)
+
+test.each([
+  [
+    "a data collection",
+    'type: "data", store: "db"',
+    "HAMUR_E7121",
+    'cms.search.collections[0] "posts" is not a page collection; only pages have sections',
+  ],
+  [
+    "a collection with expose: false",
+    'type: "page", store: "db", expose: false',
+    "HAMUR_E7122",
+    'cms.search.collections[0] "posts" is not exposed to the client (expose: false); the search index is served to the browser',
+  ],
+])(
+  "%s in cms.search.collections fails the build",
+  async (_, posts, code, message) => {
+    const app = await appOf(Object.values(CALLS), 'cms({ search: { collections: ["posts"] } })', {
+      "content.config.ts": `export default { collections: { posts: { ${posts} } } }`,
+    })
+    expect(await failure(createContext({ rootDir: app.root }))).toBe(diagnostic({ code, message }, {}))
+  },
+  TIMEOUT,
+)
+
+test(
+  "cms.search.collections reaches the server, the payload plugin and the browser's loaders on a server preset only",
+  async () => {
+    const app = await appOf(Object.values(CALLS), 'cms({ search: { collections: ["posts"], maxBytes: 1024 } })', {
+      "content.config.ts": 'export default { collections: { posts: { type: "page", store: "db" } } }',
+    })
+    const plugins = (hamur: Awaited<ReturnType<typeof createContext>>) =>
+      hamur.plugins
+        .filter(({ src }) => src.includes("/cms/src/runtime/"))
+        .map(({ src, mode, payload, islands }) => [src.slice(src.lastIndexOf("/") + 1), mode, payload, islands?.files])
+    const hamur = await createContext({ rootDir: app.root })
+    expect(await hamur.vfs.source("#hamur/cms/search", "server")).toBe(
+      'export const collections = ["posts"];\nexport const maxBytes = 1024;\n',
+    )
+    expect(await hamur.vfs.source("#hamur/cms/search-client", "client")).toContain(
+      'export default searchLoaders(["posts"]);',
+    )
+    const client = await hamur.vfs.source("#hamur/content/search-client", "client")
+    expect(client).toContain('import cms from "#hamur/cms/search-client";')
+    expect(client).toContain('  "posts": false,\n  ...cms,\n')
+    expect(await hamur.vfs.source("#hamur/content/search", "server")).toBe('export default {\n  "posts": false,\n};\n')
+    expect(plugins(hamur)).toEqual([
+      ["search-payload.ts", "server", undefined, undefined],
+      ["search-plugin.ts", "client", ["cms"], [join(import.meta.dir, "runtime/search-client.ts")]],
+    ])
+    await mkdir(join(app.root, ".data"), { recursive: true })
+    const site = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
+    expect(await site.vfs.source("#hamur/cms/search", "server")).toContain("collections = [];")
+    expect(plugins(site)).toEqual([])
+    const none = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
+    expect(await none.vfs.source("#hamur/cms/search-client", "client")).toBe("export default {};\n")
+    expect(plugins(none)).toEqual([])
   },
   TIMEOUT,
 )

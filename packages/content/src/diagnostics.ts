@@ -469,10 +469,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5376: {
     title: "A search collection is not in content.search.collections",
-    message: "{call}({name}): add {name} to content.search.collections",
+    message: "{call}({name}): add {name} to {option}",
     cause:
-      "`useSearchCollection` or `searchCollection` names a collection that `content.search.collections` does not list.",
-    fix: "Add the collection to `content.search.collections`.",
+      '`useSearchCollection` or `searchCollection` names a collection that `content.search.collections` does not list, nor, for one with `store: "db"` on a server preset, `cms.search.collections`.',
+    fix: 'Add the collection to `content.search.collections`; on a server preset one with `store: "db"` goes in `cms.search.collections`.',
   },
   HAMUR_E5377: {
     title: "renderEntry is called with an entry of a data collection",
@@ -584,10 +584,11 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5394: {
     title: "content.search lists a collection of store db",
-    message: 'content.search.collections[{index}] "{name}" has store: "db"; its rows are not in the build output',
+    message:
+      'content.search.collections[{index}] "{name}" has store: "db"; @hamur/cms builds its search index at run time',
     cause:
       '`content.search.collections` names a collection with `store: "db"` on a server preset. An index built at build would never show a publish.',
-    fix: 'Remove it from `content.search.collections`; on a server preset the search index has no collection with `store: "db"`.',
+    fix: "Move it to `cms.search.collections`: the task `cms:search` builds its index after each publish.",
   },
   HAMUR_E5395: {
     title: "content.raw with a page collection of store db",

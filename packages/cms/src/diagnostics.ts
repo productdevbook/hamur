@@ -133,4 +133,24 @@ export const DIAGNOSTICS = {
       "`@hamur/cms` runs from its repository, where `admin-dist/` is not committed, and `scripts/build-admin.ts` has not run. A released `@hamur/cms` always holds it.",
     fix: "Run `bun scripts/build-admin.ts` in the repository, then build or start the app again.",
   },
+  HAMUR_E7121: {
+    title: "cms.search.collections names a data collection",
+    message: "cms.search.collections[{index}] {name} is not a page collection; only pages have sections",
+    cause: 'An entry of `cms.search.collections` is a collection of `type: "data"`, whose entries have no page.',
+    fix: "Remove the entry, or make the collection a page collection.",
+  },
+  HAMUR_E7122: {
+    title: "cms.search.collections names a collection with expose false",
+    message:
+      "cms.search.collections[{index}] {name} is not exposed to the client (expose: false); the search index is served to the browser",
+    cause: "An entry of `cms.search.collections` is a collection with `expose: false`, and the index is a public file.",
+    fix: "Remove the entry, or remove `expose: false` from the collection.",
+  },
+  HAMUR_E7123: {
+    title: "useSearchCollection on a page without a search index",
+    message: "useSearchCollection({name}): this page names no search index; a prerendered page has none",
+    cause:
+      "The server writes the hash of each site's search index into the payload of a page it renders for a request. A prerendered page is one file for every site and time, so it has no hash.",
+    fix: "Render the page on request, with `swr` or `cache` in its route rule instead of `prerender`. When the page is rendered on request, read the server's log: the data storage did not answer.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

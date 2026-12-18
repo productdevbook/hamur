@@ -29,6 +29,21 @@ declare module "#hamur/cms/admin" {
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
 
+declare module "#hamur/cms/search" {
+  /** `cms.search.collections`; none on a static preset, whose build writes the indexes. */
+  export const collections: readonly string[]
+  /** `cms.search.maxBytes`. */
+  export const maxBytes: number
+}
+
+declare module "#hamur/cms/files" {
+  /** The store of `content.config.ts`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
+  export const store: {
+    readonly collections: Readonly<Record<string, { mixed?: true }>>
+    entries(name: string): Promise<import("@hamur/content").ContentEntry[]>
+  }
+}
+
 declare module "#hamur/cms/tenancy" {
   /** `app.baseURL`. */
   export const baseURL: string

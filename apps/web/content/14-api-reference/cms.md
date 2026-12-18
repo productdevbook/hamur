@@ -66,17 +66,17 @@ interface CmsOptions {
 
 A key the module does not have fails with `cms.tenants is not an option` (a nested one with its path, `cms.admin.mount is not an option`). The other messages, each with the value it got:
 
-| Option                                                                                         | Message                                                                                                                                                                                                        |
-| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `admin.path`                                                                                   | `cms.admin.path must start with "/" and not end with "/" (got "admin/")`                                                                                                                                       |
-| `admin.deployment`                                                                             | `cms.admin.deployment must be "same" or "separate" (got "x")`                                                                                                                                                  |
-| `rebuildHook`                                                                                  | `cms.rebuildHook must be an https URL (got "x")`; with `admin.deployment` `"same"`: `cms.rebuildHook is set but cms.admin.deployment is "same"; the hook runs only from the admin deployment of a static site` |
-| `tenancy.baseDomain`                                                                           | `cms.tenancy.baseDomain must be a host name in lower case, without a port or wildcard (got "*.a.com")`                                                                                                         |
-| `tenancy.isolation`, `plans.<name>.isolation`                                                  | `cms.tenancy.isolation must be "rows" or "database" (got "x")`                                                                                                                                                 |
-| `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                         |
-| `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                        |
-| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`                                                                                                                                           |
-| any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                             |
+| Option                                                                                         | Message                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `admin.path`                                                                                   | `cms.admin.path must start with "/" and not end with "/" (got "admin/")`                                                                                                                                                                                                                                                       |
+| `admin.deployment`                                                                             | `cms.admin.deployment must be "same" or "separate" (got "x")`                                                                                                                                                                                                                                                                  |
+| `rebuildHook`                                                                                  | `cms.rebuildHook must be an https URL (got "x")`; with `admin.deployment` `"same"`: `cms.rebuildHook is set but cms.admin.deployment is "same"; the hook runs only from the admin deployment of a static site`                                                                                                                 |
+| `tenancy.baseDomain`                                                                           | `cms.tenancy.baseDomain must be a host name in lower case, without a port or wildcard (got "*.a.com")`                                                                                                                                                                                                                         |
+| `tenancy.isolation`, `plans.<name>.isolation`                                                  | `cms.tenancy.isolation must be "rows" or "database" (got "x")`                                                                                                                                                                                                                                                                 |
+| `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                                                                                                                                         |
+| `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                                                                                                                                        |
+| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser` |
+| any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                                                                                                                                             |
 
 ### Tables and app SQL
 
@@ -211,6 +211,25 @@ On a server preset the build writes no file of a collection with `store: "db"`, 
 
 Each is a cached function (600 seconds, no `swr`) keyed by the site's tenant id first, then its origin. It is read without the visitor's cookies, so a draft never reaches it, in draft mode or through a [preview link](#preview-links) too, and a page an access rule of `routeRules` protects (`basicAuth`, `ipRestriction`) is in none; a feed reads on past such pages, 10,000 rows at most, until it holds its `limit`. It is tagged `cms:<tenant>:<collection>` for each collection it read, and a feed `cms:<tenant>:settings` too, so a write's `cms:announce` shows on the next request.
 
+### Search at run time
+
+`cms.search.collections` gives collections with `store: "db"` the search index of [`content.search`](/api-reference/content#searchcollection) on a server preset: the same sections, terms and ranking, one index per site and collection. `useSearchCollection("posts")` and `searchCollection(event, "posts", query)` are called as they are for a collection of files, mixed ones too.
+
+- The task `cms:search` with `{ tenant, collection }` builds the index and stores it with `@hamur/blob` as `<tenant>/search/<collection>/<hash>.json`. Each `cms:announce` of an entry of the collection, those of `cms:due` among them, enqueues it once it has revalidated the tags.
+- A burst of publishes builds once: a run takes `withLock("cms:search:<tenant>:<collection>")`, waits 10 seconds (less when the server stops) and then reads the entries. A publish that comes after that read gets one more run.
+- The index holds what a visitor reads: no draft, no scheduled entry before its time, no page that an access rule of `routeRules` (`basicAuth`, `ipRestriction`) protects, and no entry without a `path`.
+- `/_hamur/cms/search/<collection>.<hash>.json`, below `app.baseURL`, answers the file with `cache-control: public, max-age=31536000, immutable`. A hash the request's site does not have is 404. Files of earlier hashes stay, since a page that is still open asks for the one it was rendered with.
+- A page the server renders carries the hash of each index of its site in its payload, and `useSearchCollection` fetches that file. The page is tagged `cms:<tenant>:<collection>`, which a run revalidates after it stored a new index, so a cached page names it on its next request. A prerendered page carries no hash, and a search on it rejects with [`HAMUR_E7123`](/errors/HAMUR_E7123).
+- Before the first index of a site is stored a search finds nothing. An app that turns the option on over entries published before builds each index once with a run of the task, [`runTask("cms:search", { tenant: "base", collection: "posts" })`](/api-reference/server#runtask-taskname-taskpayload-taskresult-taskpayloadargs-tasktypes-hamurtasks); `base` is the site without tenants.
+
+An index larger than `cms.search.maxBytes` (8 MiB) is not stored. The message is logged, and the admin's dashboard shows it until a run stores an index:
+
+```
+cms search index of "docs" for site "a" is 9.1 MiB, over cms.search.maxBytes (8 MiB); the previous index stays
+```
+
+The lock and the hash are in the `data` storage mount, which needs a driver all instances share. On a static preset the option does nothing: list the collection in `content.search`, whose index the build writes.
+
 ### The admin
 
 The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Every path below it answers one HTML page, the shell, which loads the admin's prebuilt script: it is built on `@hamur/ui-web` and ships inside `@hamur/cms` (`admin-dist/`), its chunks served at `/_hamur/cms/admin/<name>.<hash>.js` with `cache-control: public, max-age=31536000, immutable`. It is never part of the site's own client, and it is the same in an app of any adapter. Its script carries the request's nonce, `event.context.nonce`, when the app sets one. A static build serves no admin; its admin is a deployment of the same app on a server preset.
@@ -219,12 +238,12 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 - A request without a session is a 302 to `<admin.path>/sign-in?redirect=<the path asked for>`, which sends on to the app's sign-in page, `auth.redirect.login` of `@hamur/auth`, with the same `redirect`. A signed-in user (the session's `user.id`) who is not in `cms_memberships` for the request's site gets 403 `You are not a member of this site.`
 - Every answer of the admin is `cache-control: private, no-store`.
 
-| Page                                                          | Path below `admin.path` |
-| ------------------------------------------------------------- | ----------------------- |
-| the dashboard: entries edited last, scheduled, waiting review | `/`                     |
-| the entries of a collection                                   | `/c/<collection>`       |
-| an entry                                                      | `/c/<collection>/<id>`  |
-| the settings: the site's feeds                                | `/settings`             |
+| Page                                                                                                           | Path below `admin.path` |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored | `/`                     |
+| the entries of a collection                                                                                    | `/c/<collection>`       |
+| an entry                                                                                                       | `/c/<collection>/<id>`  |
+| the settings: the site's feeds                                                                                 | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 

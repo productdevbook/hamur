@@ -109,12 +109,12 @@ const askedPath = (path: string): string =>
   new URL(`http://site${`/${path}`.replace(/[/\\]+/g, "/")}`).pathname.replace(/(?<=.)\/$/, "")
 
 /** Whether no access rule of `routeRules` protects the page `path`, as it is stored and as a browser asks for it. */
-function isOpen(path: string): boolean {
+export function isOpen(path: string): boolean {
   const ruleOf = appAccessRuleOf()
   return !ruleOf || (ruleOf(path) === undefined && ruleOf(askedPath(path)) === undefined)
 }
 
-const pathOf = (entry: unknown): string | undefined => {
+export const pathOf = (entry: unknown): string | undefined => {
   const { path } = entry as { path?: unknown }
   return typeof path === "string" ? path : undefined
 }

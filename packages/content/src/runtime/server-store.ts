@@ -1,6 +1,7 @@
 import type { HamurEvent } from "hamur/server"
 import type { ContentEntry } from "../types.ts"
 import type { CollectionQuery } from "./query.ts"
+import type { SearchIndex } from "./search.ts"
 import type { ContentStore } from "./store.ts"
 
 let current: ContentStore | undefined
@@ -26,6 +27,8 @@ export interface DbStore {
    * its `id` field by field (`body` whole), a hidden row removes it, the entries of rows alone follow the files. `event` as in `query`.
    */
   merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>
+  /** What reads the search index of `collection` for the request's tenant; `undefined` for a collection without one. */
+  searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined
 }
 
 let db: DbStore | undefined

@@ -799,10 +799,13 @@ async function emitWrites(
   await mark(to)
 }
 
+/** Asks for a new search index of a collection a write changed: `cms:search` for one of `cms.search.collections`. */
+export type AskSearch = (tenant: string, collection: string) => Promise<void>
+
 /**
- * The body of `cms:announce`: revalidates the entry's tags, then emits `cms.published` or `cms.unpublished` for each write of the
- * entry after `announced_version` up to the version (`entryEvent`), setting `announced_version` as it goes, where it is lower: a
- * repeat costs a counter and nothing else, and a listener that throws leaves its write for the retry, which a later version's
+ * The body of `cms:announce`: revalidates the entry's tags and asks for its collection's search index, then emits `cms.published`
+ * or `cms.unpublished` for each write of the entry after `announced_version` up to the version (`entryEvent`), setting
+ * `announced_version` as it goes, where it is lower: a repeat costs a counter and nothing else, and a listener that throws leaves its write for the retry, which a later version's
  * announce does not skip. A deleted entry has no row to mark: its row in `cms_deletes` keeps the `announced_version` the row had,
  * is announced the same way from it, and goes, as does one an announce of a later version covers. `expired`, for an entry whose
  * `unpublish_at` has passed, announces it even when its version is announced.
@@ -810,7 +813,7 @@ async function emitWrites(
 export async function announceEntry(
   db: Database,
   announcement: Announcement,
-  { expired = false }: { expired?: boolean } = {},
+  { expired = false, search }: { expired?: boolean; search?: AskSearch | undefined } = {},
 ): Promise<void> {
   const { tenant, collection, id, version } = announcement
   const entry = { tenant, collection, id }
@@ -825,6 +828,7 @@ export async function announceEntry(
   const covered = !expired && announced !== undefined && announced >= version
   if (covered && !deletes.length) return
   await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+  await search?.(tenant, collection)
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
     await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, async (at) => {
@@ -862,6 +866,8 @@ export interface Sweep {
   holds?(): boolean
   /** Default `announceEntry` on `db`. */
   announce?(announcement: Announcement, expired: boolean): Promise<void>
+  /** What the default `announce` hands the collection of each entry to. */
+  search?: AskSearch
   log?: { error(error: unknown, message: string): void }
 }
 
@@ -891,7 +897,9 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const announce =
-    sweep.announce ?? ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired }))
+    sweep.announce ??
+    ((announcement: Announcement, expired: boolean) =>
+      announceEntry(db, announcement, { expired, search: sweep.search }))
   const log = sweep.log ?? useLogger().child({ name: "cms" })
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,
@@ -976,7 +984,7 @@ function cursorOf(stored: StoredCursor | null | undefined): SweepCursor | undefi
  * minute's run finds it released; what is left is swept then. Its cursor is written only inside the lease, where no other run has
  * taken the lock. A run that finds the lock held does nothing and resolves `false`.
  */
-export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean> {
+export async function runDue(db: Database, log?: Sweep["log"], search?: AskSearch): Promise<boolean> {
   const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
   const outcome = await withLock(
     "cms:due",
@@ -987,6 +995,7 @@ export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean>
         holds: () => Date.now() < stop,
         ...(since ? { since } : {}),
         ...(log ? { log } : {}),
+        ...(search ? { search } : {}),
       })
       if (next && Date.now() < stop)
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })

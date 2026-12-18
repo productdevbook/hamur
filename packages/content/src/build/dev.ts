@@ -21,7 +21,7 @@ import { chunkFile, publicIn } from "./access.ts"
 import { rowsOnly } from "./db.ts"
 import { DEV_ROUTE, REFRESH_ROUTE } from "./dev-route.ts"
 import type { ContentIndex } from "./index.ts"
-import { searchIndexOf } from "./search.ts"
+import { searchIndexOf } from "../runtime/search-index.ts"
 
 export interface ContentUpdate {
   collection: string

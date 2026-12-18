@@ -222,7 +222,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const names = deps.admin.collections.map(({ name }) => name)
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
   if (first === "dashboard" && collection === undefined && method === "GET")
-    return answer(await dashboard(db, tenant, names))
+    return answer(await dashboard(db, tenant, names, await deps.searchIndex?.(tenant)))
   if (first === "settings" && collection === undefined) {
     if (method === "GET") return answer(await readSettings(db, tenant))
     if (method !== "PATCH") return answerMessage(404, "Not Found")
