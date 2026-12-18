@@ -16,7 +16,7 @@ import {
   type CacheSeed,
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
-import { cacheHost, ownRequestURL } from "../../server/utils.ts"
+import { cacheHost } from "../../server/utils.ts"
 import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
 import { cacheTagsOf, isPrerender } from "../../shared/prerender.ts"

@@ -545,6 +545,7 @@ describe("tenants and the handler under a public origin", () => {
     tenants: Array<{ hosts: string[]; url: string }>,
     options: { routeRules?: Record<string, unknown>; origin?: string } = {},
   ) => {
+    const origin = options.origin ?? "https://example.com"
     const renders: RenderContext[] = []
     let count = 0
     const handler = createAppHandler({
@@ -552,10 +553,10 @@ describe("tenants and the handler under a public origin", () => {
       adapter: { render: async (ctx) => (renders.push(ctx), { body: `<p>render ${++count}</p>` }) },
       rootId: "r",
       runtime: { name: "bun" },
-      site: siteBase({ url: "https://example.com", name: "Example", tenants }, "production"),
+      site: siteBase({ url: origin, name: "Example", tenants }, "production"),
       siteEnv: {},
-      origin: "https://example.com",
       ...options,
+      origin,
     } as Parameters<typeof createAppHandler>[0])
     const get = (url: string) => handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
     return { get, renders }
@@ -578,24 +579,25 @@ describe("tenants and the handler under a public origin", () => {
   test("two tenants with one url keep their own cache entries", async () => {
     const { get } = handlerOf(
       [
-        { hosts: ["a.com"], url: "https://shared.test" },
-        { hosts: ["b.com"], url: "https://shared.test" },
+        { hosts: ["one.test"], url: "https://shared.test" },
+        { hosts: ["two.test"], url: "https://shared.test" },
       ],
-      { routeRules: { "/": { cache: { maxAge: 60 } } } },
+      { routeRules: { "/": { cache: { maxAge: 60 } } }, origin: "https://shared-base.test" },
     )
-    expect(await (await get("http://a.com/")).text()).toContain("render 1")
-    expect(await (await get("http://b.com/")).text()).toContain("render 2")
-    expect(await (await get("http://a.com/")).text()).toContain("render 1")
-    expect(await (await get("http://b.com/")).text()).toContain("render 2")
+    expect(await (await get("http://one.test/")).text()).toContain("render 1")
+    expect(await (await get("http://two.test/")).text()).toContain("render 2")
+    expect(await (await get("http://one.test/")).text()).toContain("render 1")
+    expect(await (await get("http://two.test/")).text()).toContain("render 2")
   })
 
   test("a tenant whose url is the public origin shares no entry with the base site", async () => {
-    const { get } = handlerOf([{ hosts: ["a.com"], url: "https://example.com" }], {
+    const { get } = handlerOf([{ hosts: ["own.test"], url: "https://own-base.test" }], {
       routeRules: { "/": { cache: { maxAge: 60 } } },
+      origin: "https://own-base.test",
     })
-    expect(await (await get("http://a.com/")).text()).toContain("render 1")
-    expect(await (await get("http://example.com/")).text()).toContain("render 2")
-    expect(await (await get("http://a.com/")).text()).toContain("render 1")
+    expect(await (await get("http://own.test/")).text()).toContain("render 1")
+    expect(await (await get("http://own-base.test/")).text()).toContain("render 2")
+    expect(await (await get("http://own.test/")).text()).toContain("render 1")
   })
 
   test("a route rule conditioned on the request's own host still fires for a tenant", async () => {
