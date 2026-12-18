@@ -28,19 +28,19 @@ export function cmsDoor(paths: { tagIndex: string; install: string }, entries?: 
 }
 
 /** Writes and registers the module's one door; `entries` is read when the door is written. */
-export function setupDoor(hamur: HamurContext, entries: (() => Promise<EntriesPlugin>) | undefined): void {
+export function setupDoor(hamur: HamurContext, entries: (() => EntriesPlugin | undefined) | undefined): void {
   const door = join(hamur.options.buildDir, FILE)
   const { resolve } = createResolver(import.meta.url)
   addTemplate({
     filename: FILE,
     write: true,
-    getContents: async () =>
+    getContents: () =>
       cmsDoor(
         {
           tagIndex: importPath(door, resolve("../server/tag-index.ts")),
           install: importPath(door, resolve("../server/install.ts")),
         },
-        await entries?.(),
+        entries?.(),
       ),
   })
   addServer(door)

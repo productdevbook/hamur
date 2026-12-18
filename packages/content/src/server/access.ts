@@ -1,5 +1,5 @@
 import type { HamurEvent } from "hamur/server"
-import { allowedPaths, requireFileAccess } from "hamur/server/internal"
+import { allowedPaths, appAccessRuleOf, requireFileAccess } from "hamur/server/internal"
 import type { ContentEntry, PageEntry } from "../types.ts"
 import type { QueryAccess } from "../runtime/query.ts"
 
@@ -23,4 +23,5 @@ export const accessFor = (event: HamurEvent): QueryAccess => ({
       })
     )
   },
+  restricted: () => appAccessRuleOf() !== undefined,
 })

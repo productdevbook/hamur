@@ -1,6 +1,15 @@
 /// <reference path="../env.d.ts" />
-import { cacheTag, can, createError, useDraftMode, useEvent, useSiteConfig, type HamurEvent } from "hamur/server"
-import { createSqlFragment, DiagnosticError, isCacheFork, isPrerender } from "hamur/server/internal"
+import {
+  cacheTag,
+  can,
+  createError,
+  useDraftMode,
+  useEvent,
+  useSiteConfig,
+  type HamurEvent,
+  type SqlFragment,
+} from "hamur/server"
+import { createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
 import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
@@ -24,9 +33,6 @@ const INTERNAL = new Set([
   "translation_of",
 ])
 
-/** An app without policies (`HAMUR_E2296`), or whose schema does not declare `cms:readDrafts` (`HAMUR_E2299`), allows no one drafts. */
-const NO_DRAFT_ACTION = new Set(["HAMUR_E2296", "HAMUR_E2299"])
-
 /** What a query of a db collection reads from its request. */
 export interface EntryRequest {
   tenant: string
@@ -47,15 +53,8 @@ export interface EntryStoreOptions {
   maxValues?: number
 }
 
-async function readsDrafts(event: HamurEvent, tenant: string): Promise<boolean> {
-  if (!useDraftMode(event).enabled) return false
-  try {
-    return await can(event, "cms:readDrafts", { type: "Tenant", id: tenant })
-  } catch (error) {
-    if (error instanceof DiagnosticError && NO_DRAFT_ACTION.has(error.code)) return false
-    throw error
-  }
-}
+const readsDrafts = async (event: HamurEvent, tenant: string): Promise<boolean> =>
+  useDraftMode(event).enabled && (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))
 
 async function fromRequest(given: HamurEvent | undefined): Promise<EntryRequest> {
   const event = given ?? useEvent()
@@ -78,7 +77,7 @@ function refuseInternal(name: string, query: CollectionQuery): void {
 }
 
 /** The three gates of the request: its tenant, the published rows at its clock unless it reads drafts, no hidden or trashed row. */
-export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest) {
+export function entryGates(collection: string, { tenant, drafts, now }: EntryRequest): SqlFragment {
   return createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
     const bound = (value: string | Date) => {

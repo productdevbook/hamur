@@ -672,7 +672,7 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `setDbStore`
 
-`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns.
+`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns. When the app has an access rule, a query of a page collection reaches the store without `skip`, `limit`, `count` and `select`, and `@hamur/content` applies them to the pages the request may read.
 
 ### `DbStore`
 

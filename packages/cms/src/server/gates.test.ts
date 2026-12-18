@@ -11,7 +11,7 @@ import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
-import { setFileAccess } from "../../../hamur/src/server/file-access.ts"
+import { createFileAccess, setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import openD1 from "../../../db/src/connectors/d1.ts"
@@ -48,7 +48,10 @@ const editor = requestOf({ tenant: "a", drafts: true })
 const outsider = requestOf({ tenant: "a", drafts: false })
 const neighbour = requestOf({ tenant: "b", drafts: false })
 
-const store = createStore({ posts: { type: "page", expose: true, store: "db" } })
+const store = createStore({
+  posts: { type: "page", expose: true, store: "db" },
+  pages: { type: "page", expose: true, store: "db" },
+})
 
 async function insert(tenant: string, id: string, row: Record<string, unknown> = {}, target: Database = db) {
   const fields = {
@@ -151,6 +154,24 @@ test('where status = "draft" is refused on every route with the same message', a
     await expect(queryStore(store, "posts", query, visitor)).rejects.toThrow("is not a field of the collection")
 })
 
+test("a page under an access rule the request does not pass is left out before skip, limit and count", async () => {
+  for (const id of ["locked", "open", "zeta"]) await insert("a", id, { collection: "pages" })
+  setFileAccess(createFileAccess({ "/locked": { basicAuth: { username: "admin", password: "secret" } } }))
+  try {
+    const order = [["path", "ASC"]]
+    const ask = (query: Record<string, unknown>) =>
+      answerQuery(store, { collection: "pages", query }, accessFor(visitor), visitor)
+    expect(idsOf(await ask({ order, limit: 1 }))).toEqual(["open"])
+    expect(idsOf(await ask({ order, skip: 1 }))).toEqual(["zeta"])
+    expect(await ask({ order, skip: 1, select: ["title"] })).toEqual([{ id: "zeta", title: "zeta" }])
+    expect(await ask({ count: true })).toBe(2)
+    expect(await answerRest(store, "pages", { limit: "1", order: "path" }, visitor)).toMatchObject([{ id: "open" }])
+  } finally {
+    setFileAccess(undefined)
+  }
+  expect(await answerQuery(store, { collection: "pages", query: { count: true } }, accessFor(visitor), visitor)).toBe(3)
+})
+
 test("select picks the fields of the rows the gates let through", async () => {
   expect(
     await createQuery((query) => queryStore(store, "posts", query, visitor))
@@ -250,25 +271,28 @@ permit (principal == User::"editor", action == Action::"cms:readDrafts", resourc
   })
 }
 
-/** A request of tenant `a` in draft mode, signed in as `user` when one is given. */
-function draftRequest(user?: string): HamurEvent {
+/** A request of tenant `a`, in draft mode unless `enabled` is false, signed in as `user` when one is given. */
+function draftRequest(user?: string, enabled = true): HamurEvent {
   const event = createEvent(new Request(`http://a.test/${user === undefined ? "" : `?user=${user}`}`))
   eventInternals(event).tenant = { tenant: "a" } as SiteConfig
-  eventInternals(event).draft = { buildId: "build", dev: false, path: "/", enabled: true }
+  eventInternals(event).draft = { buildId: "build", dev: false, path: "/", enabled }
   return event
 }
 
-test("in draft mode the request's own check decides: an editor the policies allow cms:readDrafts reads drafts, anyone else and an app that declares no such action or has no policies read what a visitor reads", async () => {
+test("in draft mode the request's own check decides: an editor the policies allow cms:readDrafts reads drafts, anyone else reads what a visitor reads, and an app that has no policies or declares no such action fails the request with the authorization error", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   try {
     const ids = async (event: HamurEvent) => idsOf(await queryStore(store, "posts", {}, event))
-    expect(await ids(draftRequest("editor"))).toEqual(["pub"])
+    await expect(ids(draftRequest("editor"))).rejects.toThrow(/^HAMUR_E2296 authorization needs policies/)
+    expect(await ids(draftRequest("editor", false))).toEqual(["pub"])
     policiesOf(true)
     expect(await ids(draftRequest("editor"))).toEqual(["draft", "due", "gone", "pub"])
     expect(await ids(draftRequest("author"))).toEqual(["pub"])
     expect(await ids(draftRequest())).toEqual(["pub"])
     policiesOf(false)
-    expect(await ids(draftRequest("editor"))).toEqual(["pub"])
+    await expect(ids(draftRequest("editor"))).rejects.toThrow(
+      /^HAMUR_E2299 "cms:readDrafts" is not an action of the authorization schema/,
+    )
   } finally {
     setAuthz(undefined)
     setDbStore(byRequest)

@@ -7,6 +7,7 @@ import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
+import { dbStore } from "../../content/src/runtime/server-store.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const FIXTURE = join(import.meta.dir, "fixtures/db-collections")
@@ -206,6 +207,56 @@ test(
       expect(dev.query("select count(*) as n from cms_entries").get()).toEqual({ n: 0 })
     } finally {
       dev.close()
+    }
+  },
+  TIMEOUT,
+)
+
+const CLOSING_CLIENT = `import { Database } from "bun:sqlite"
+import { join } from "node:path"
+
+export default () => {
+  const db = new Database(join(process.cwd(), ".data/site.sqlite"), { create: true })
+  const query = async (text: string, params: never[]) => {
+    const statement = db.query(text)
+    return /^\\s*(select|with)\\b/i.test(text) ? { rows: statement.all(...params) } : { rows: [], changes: statement.run(...params).changes }
+  }
+  return {
+    query,
+    reserve: async () => ({ query, release() {} }),
+    async end() {
+      db.close()
+      await Bun.write(join(process.cwd(), ".data/ended"), "")
+    },
+  }
+}
+`
+
+test(
+  "on the static preset the connection the build opened to read the rows ends at close, as after a failed build",
+  async () => {
+    const app = await appOf({
+      content: "{ prerender: false }",
+      config: `preset: "static", ${SITE}`,
+      connection: '{ connector: "client", dialect: "sqlite", client: "./server/db/client.ts" }',
+      files: { "server/db/client.ts": CLOSING_CLIENT },
+    })
+    await mkdir(join(app.root, ".data"), { recursive: true })
+    const cwd = process.cwd()
+    process.chdir(app.root)
+    try {
+      const migrating = await createContext({ rootDir: app.root, dev: true })
+      expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
+      await migrating.hooks.callHook("close")
+      const ended = Bun.file(join(app.root, ".data/ended"))
+      await ended.delete()
+      const hamur = await createContext({ rootDir: app.root })
+      expect(await dbStore()!.query("docs", {})).toEqual([])
+      expect(await ended.exists()).toBe(false)
+      await hamur.hooks.callHook("close")
+      expect(await ended.exists()).toBe(true)
+    } finally {
+      process.chdir(cwd)
     }
   },
   TIMEOUT,

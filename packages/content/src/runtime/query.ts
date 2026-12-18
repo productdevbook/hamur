@@ -440,6 +440,8 @@ export interface QueryAccess {
   enforce(path: string): Promise<void>
   /** The entries whose page the request may read; `undefined` for all. */
   visible(entries: readonly ContentEntry[]): Promise<((entry: ContentEntry) => boolean) | undefined>
+  /** Whether the app has an access rule, so `visible` may leave an entry out; without one a query keeps `skip`, `limit` and `count` in SQL. */
+  restricted(): boolean
 }
 
 /** The path a query asks one page by, as `.path(path)` writes it. */
@@ -473,8 +475,9 @@ export function runQuery(
 
 /**
  * A query of a collection with `store: "db"`, run by the store `setDbStore` set: the collection's `order` when the query
- * has none, then `select` over the entries it found. A page query by path is refused as the page is, and a `QueryError` of the
- * store names the collection.
+ * has none, then `select` over the entries it found. A page query by path is refused as the page is; under an access rule the
+ * pages the request may not read are left out before `skip`, `limit` and `count`. A `QueryError` of the store names the
+ * collection.
  */
 export async function queryRows(
   name: string,
@@ -490,15 +493,19 @@ export async function queryRows(
   const path = page ? askedPath(query) : undefined
   if (path !== undefined) await access!.enforce(path)
   const ordered = query.order || query.count || !collection.order ? query : { ...query, order: [collection.order] }
-  const found = await rows.query(name, ordered, event).catch((error: unknown) => {
+  const filtered = page && access!.restricted()
+  const { count, skip = 0, limit, select, ...all } = ordered
+  const found = await rows.query(name, filtered ? all : ordered, event).catch((error: unknown) => {
     throw error instanceof QueryError && !error.message.startsWith("queryCollection(")
       ? new QueryError(`queryCollection(${shown(name)}): ${error.message}`)
       : error
   })
   if (typeof found === "number") return found
-  const visible = page ? await access!.visible(found) : undefined
+  const visible = filtered ? await access!.visible(found) : undefined
   const readable = visible ? found.filter(visible) : found
-  return query.select ? readable.map((entry) => pick(entry, query.select!)) : readable
+  if (filtered && count) return readable.length
+  const window = filtered ? readable.slice(skip, limit === undefined ? undefined : skip + limit) : readable
+  return select ? window.map((entry) => pick(entry, select)) : window
 }
 
 /** The server's run of a query: any collection, exposed or not; `event` is the request a handler names. */
