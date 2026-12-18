@@ -42,7 +42,7 @@ import {
   type Announcement,
   type Writer,
 } from "./publish.ts"
-import { listenersId, withEvents } from "./listeners.ts"
+import { keptBody, listenersId } from "./listeners.ts"
 import { createRebuild } from "./rebuild.ts"
 import { dropOldWebhooks, keepRetry } from "./retries.ts"
 import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Webhook } from "./webhooks.ts"
@@ -856,7 +856,7 @@ function suite(
       expect(await db.sql`select version from cms_deletes where tenant_id = ${tenant}`).toEqual([])
     })
 
-    test("a later event waits behind one a listener refused, so the listeners get an entry's events in order", async () => {
+    test("a later event takes the place of one a listener refused, which is never emitted", async () => {
       await createEntry(writer(), "posts", post("a"))
       await publishEntry(writer(), "posts", "a", { version: 1 })
       listen = refuse
@@ -866,31 +866,52 @@ function suite(
       await unpublishEntry(writer(), "posts", "a", { version: 2 })
       await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
       expect([emitted, Number((await row("a"))!.announced_version)]).toEqual([[], 3])
+      expect(await owed()).toEqual([[tenant, "listeners", 0]])
+      await due(0.5)
+      expect(emitted).toEqual([])
       await due(1)
       const entry = { tenant, collection: "posts", id: "a", path: "/a" }
-      expect(emitted).toEqual([
-        ["cms.published", { ...entry, version: 2 }],
-        ["cms.unpublished", { ...entry, version: 3 }],
-      ])
+      expect(emitted).toEqual([["cms.unpublished", { ...entry, version: 3 }]])
+      expect(await owed()).toEqual([])
     })
 
-    test("an event added while the one before it is emitted is emitted after it, once", async () => {
+    test("an announce that covers a publish and an unpublish emits the unpublish alone", async () => {
       await createEntry(writer(), "posts", post("a"))
       await publishEntry(writer(), "posts", "a", { version: 1 })
       await unpublishEntry(writer(), "posts", "a", { version: 2 })
-      let first = true
-      listen = async () => {
-        if (!first) return
-        first = false
-        await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
-        expect(emitted).toEqual([])
-      }
-      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 })
-      expect(emitted.map(([name, { version }]) => [name, version])).toEqual([
-        ["cms.published", 2],
-        ["cms.unpublished", 3],
-      ])
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
+      expect(emitted.map(([name, { version }]) => [name, version])).toEqual([["cms.unpublished", 3]])
       expect(await owed()).toEqual([])
+    })
+
+    test("an event kept while a slow or failing listener has the one before is emitted once that is done, also when a sweep runs meanwhile", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      await unpublishEntry(writer(), "posts", "a", { version: 2 })
+      for (const fails of [false, true]) {
+        if (fails) {
+          await publishEntry(writer(), "posts", "a", { version: 3 })
+          await unpublishEntry(writer(), "posts", "a", { version: 4 })
+        }
+        const version = fails ? 4 : 2
+        emitted.length = 0
+        let calls = 0
+        listen = async () => {
+          if (calls++) return
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: version + 1 })
+          await due(0.5)
+          expect([calls, emitted]).toEqual([1, []])
+          if (fails) refuse()
+        }
+        const lines: unknown[] = []
+        const log = { error: (...args: unknown[]) => void lines.push(args.at(-1)) }
+        await announceEntry(db, { tenant, collection: "posts", id: "a", version }, { log })
+        expect(emitted.map(([name, event]) => [name, event.version])).toEqual([
+          ...(fails ? [] : [["cms.published", version]]),
+          ["cms.unpublished", version + 1],
+        ])
+        expect([calls, lines, await owed()]).toEqual([2, [], []])
+      }
     })
 
     test("a sweep whose lease ends stops before its next step, and the next sweep does the rest", async () => {
@@ -1693,29 +1714,9 @@ function suite(
         expect(await owed()).toEqual([])
         expect(logged.at(-1)).toEqual([
           "Error: the listener failed",
-          `cms: gave up on the listeners for posts/a of site ${tenant} after 24 hours; events not emitted: 1`,
+          `cms: gave up on the listeners for posts/a of site ${tenant} after 24 hours; cms.published of version 2 was not emitted`,
         ])
         expect([sent.length, asked.length, hooks.length, emitted.length]).toEqual([2, 2, 1, 1])
-      })
-
-      test("a try that emitted an event before another failed starts the waits over", async () => {
-        await published("a")
-        listen = refuse
-        await announce(2)
-        await unpublishEntry(writer(), "posts", "a", { version: 2 })
-        await announce(3)
-        for (const minutes of [1, 2, 4]) {
-          clock(minutes)
-          await runDue(db, log)
-        }
-        expect(await owed()).toEqual([[tenant, "listeners", 4]])
-        listen = ({ version }) => void (version === 3 && refuse())
-        clock(8)
-        await runDue(db, log)
-        expect(await owed()).toEqual([[tenant, "listeners", 1]])
-        expect(logged.at(-1)![1]).toBe(
-          `cms: a listener of cms.unpublished failed for posts/a of site ${tenant}; cms:due emits it again in 1 minute`,
-        )
       })
 
       test("an announce that a newer one overtakes emits nothing after it, whether the newer one's events are out or kept", async () => {
@@ -1736,13 +1737,7 @@ function suite(
           clock(1)
           await runDue(db, log)
           const own = emitted.filter(([, event]) => event.tenant === tenant)
-          expect([fails, own.map(([name, { version }]) => [name, version])]).toEqual([
-            fails,
-            [
-              ["cms.published", 2],
-              ["cms.unpublished", 3],
-            ],
-          ])
+          expect([fails, own.map(([name, { version }]) => [name, version])]).toEqual([fails, [["cms.unpublished", 3]]])
           expect(Number((await row("a"))!.announced_version)).toBe(3)
           expect(await owed()).toEqual([])
         }
@@ -1772,7 +1767,7 @@ function suite(
         expect([again, own.at(-1)?.[0], own.at(-1)?.[1].version]).toEqual([1, "cms.published", 4])
       })
 
-      test("each event has 24 hours of its own: the first is given up alone and a later one gets its tries", async () => {
+      test("an event that takes over in the 24th hour has waits and 24 hours of its own", async () => {
         await published("a")
         listen = refuse
         await announce(2)
@@ -1780,19 +1775,24 @@ function suite(
         await runDue(db, log)
         await unpublishEntry(writer(), "posts", "a", { version: 2 })
         await announce(3)
-        clock(61)
-        await runDue(db, log)
-        const gaveUp = `cms: gave up on the listeners for posts/a of site ${tenant} after 24 hours; events not emitted: 1`
-        expect(logged.filter(([, line]) => line === gaveUp)).toHaveLength(1)
-        expect(await owed()).toEqual([[tenant, "listeners", 1]])
-        clock(23 * 60)
+        logged.length = 0
+        for (const minutes of [61, 1, 2]) {
+          clock(minutes)
+          await runDue(db, log)
+        }
+        expect(logged.map(([, line]) => line)).toEqual(
+          ["1 minute", "2 minutes", "4 minutes"].map((wait) => failedFor(wait).replace("published", "unpublished")),
+        )
+        clock(22 * 60)
         await runDue(db, log)
         expect(await owed()).toHaveLength(1)
-        listen = () => {}
-        clock(60)
+        clock(2 * 60)
         await runDue(db, log)
-        expect(emitted.map(([name]) => name)).toEqual(["cms.unpublished"])
         expect(await owed()).toEqual([])
+        expect(logged.at(-1)![1]).toBe(
+          `cms: gave up on the listeners for posts/a of site ${tenant} after 24 hours; cms.unpublished of version 3 was not emitted`,
+        )
+        expect(emitted).toEqual([])
       })
 
       test("a listener that never settles holds up one sweep and not the next, which repeats nothing", async () => {
@@ -1865,8 +1865,7 @@ function suite(
         for (let i = 0; i < 100; i++) {
           const entry = { collection: "posts", id: `e${i}` }
           const event: EntryWebhook = { type: "cms.published", site: first, ...entry, version: 2, path: null, at }
-          const key = { tenant: first, ...entry }
-          await keepRetry(db, await listenersId(key), "listeners", withEvents(key, undefined, [event]))
+          await keepRetry(db, await listenersId({ tenant: first, ...entry }), "listeners", keptBody(event))
         }
         clock(0.5)
         tenant = `t${++seq}`
@@ -1882,7 +1881,7 @@ function suite(
         expect(tried.slice(0, 2).toSorted()).toEqual([first, tenant].toSorted())
       })
 
-      test("a publish never announced before its unpublish_at passed is told before its end, once each", async () => {
+      test("a publish never announced before its unpublish_at passed is told to the webhooks before its end, and its end alone to the listeners", async () => {
         const now = new Date(Math.floor(Date.now() / 1000) * 1000)
         const until = new Date(now.getTime() + HOUR)
         await createEntry(writer(now), "posts", post("a"))
@@ -1890,7 +1889,7 @@ function suite(
         clock(120)
         await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { expired: true, webhooks })
         await announce(2)
-        expect(emitted.map(([name]) => name)).toEqual(["cms.published", "cms.unpublished"])
+        expect(emitted.map(([name]) => name)).toEqual(["cms.unpublished"])
         expect(sent.map(({ type, at }) => [type, at])).toEqual([
           ["cms.published", now.toISOString()],
           ["cms.unpublished", until.toISOString()],
@@ -1965,8 +1964,8 @@ function suite(
           expect([stopAt, bodies]).toEqual([stopAt, types])
           // an event whose listeners ran just before the stop is emitted once more
           const names = emitted.map(([name]) => name)
-          expect([stopAt, names.filter((name, at) => name !== names[at - 1])]).toEqual([stopAt, types.slice(0, 2)])
-          expect(names.length).toBeLessThan(4)
+          expect([stopAt, names.filter((name, at) => name !== names[at - 1])]).toEqual([stopAt, types.slice(1, 2)])
+          expect(names.length).toBeLessThan(3)
           expect([stopAt, asked.includes(tenant), hooks.length > 0]).toEqual([stopAt, true, true])
           const posts = hooks.length
           clock(61)

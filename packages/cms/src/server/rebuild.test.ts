@@ -219,3 +219,48 @@ test("a publish while an older mark is about to be posted again waits 1 minute f
   await sweeping.post()
   expect(hook.posts).toBe(posts + 1)
 })
+
+test("two instances that try one mark at once post it once, and a mark that is done is not posted again", async () => {
+  for (const status of [200, 303]) {
+    const { rebuild, instance, hook } = rebuildTo(answered(status))
+    const other = instance()
+    await rebuild.ask()
+    await Promise.all([rebuild.post(), other.post()])
+    expect(hook.posts).toBe(1)
+    for (const minutes of [1, 61, 24 * 60]) {
+      setSystemTime(START + minutes * MINUTE)
+      await Promise.all([rebuild.post(), other.post()])
+    }
+    expect(hook.posts).toBe(1)
+    setSystemTime(START)
+  }
+})
+
+test("a newer mark whose post failed is posted again when the older post ends after it, whatever that came to", async () => {
+  for (const status of [200, 303, 500]) {
+    const { rebuild, instance, publish, hook } = rebuildTo(answered(503))
+    const answer = Promise.withResolvers<Response>()
+    const reached = Promise.withResolvers<void>()
+    const other = instance()
+    hook.send = () => {
+      reached.resolve()
+      return answer.promise
+    }
+    await other.ask()
+    const older = other.post()
+    await reached.promise
+    hook.send = answered(503)
+    await publish()
+    expect(hook.posts).toBe(2)
+    answer.resolve(await answered(status)())
+    await older
+    hook.send = answered(200)
+    await other.post()
+    expect(hook.posts).toBe(2)
+    setSystemTime(START + MINUTE)
+    await other.post()
+    await rebuild.post()
+    expect(hook.posts).toBe(3)
+    setSystemTime(START)
+  }
+})

@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sealFor, unsealFor, urlProblem } from "hamur/server/internal"
-import { dropRetry, dueRetries, keepRetry, putOff, retryId, retryWait } from "./retries.ts"
+import { claimRetry, dropRetry, dueRetries, keepRetry, retryId, retryWait } from "./retries.ts"
 import { settingsOf } from "./tenants.ts"
 
 const EVENTS = ["published", "unpublished", "deleted"] as const
@@ -220,7 +220,7 @@ export function createWebhooks({
         try {
           if (webhook) await queue(webhook, body)
         } catch {
-          await putOff(db, row)
+          await claimRetry(db, row)
           continue
         }
         await dropRetry(db, { tenant: row.tenant_id, id: row.id })

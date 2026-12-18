@@ -73,19 +73,21 @@ export function dueRetries(db: Database, of: "webhooks" | "entries"): Promise<Re
 }
 
 /**
- * Counts one more failure of a row and puts its next try off by the wait, which it resolves; nothing when the row is no longer as it was
- * read, since another run took it.
+ * Claims a row for a try: counts it as failed until it succeeds and puts the next one off. Resolves the row as it is then, or nothing
+ * when it is no longer as it was read, since another run took it.
  */
-export async function putOff(
-  db: Database,
-  { tenant_id, id, body, attempts }: Retry,
-): Promise<{ ms: number; text: string } | undefined> {
-  const failures = Number(attempts) + 1
-  const wait = retryWait(failures)
+export async function claimRetry(db: Database, row: Retry): Promise<Retry | undefined> {
+  const { tenant_id, id, body } = row
+  const before = Number(row.attempts)
+  const attempts = before + 1
+  const next = new Date(Date.now() + retryWait(attempts).ms)
   const { changes } =
-    await db.run`UPDATE cms_retries SET attempts = ${failures}, next_at = ${new Date(Date.now() + wait.ms)} WHERE tenant_id = ${tenant_id} AND id = ${id} AND attempts = ${Number(attempts)} AND body = ${body}`
-  return changes ? wait : undefined
+    await db.run`UPDATE cms_retries SET attempts = ${attempts}, next_at = ${next} WHERE tenant_id = ${tenant_id} AND id = ${id} AND attempts = ${before} AND body = ${body}`
+  return changes ? { ...row, attempts } : undefined
 }
+
+/** The wait before the next try of a claimed row, as a log line says it. */
+export const waitOf = ({ attempts }: Retry): string => retryWait(Number(attempts)).text
 
 export async function dropRetry(db: Database, { tenant, id }: RetryKey): Promise<void> {
   await db.run`DELETE FROM cms_retries WHERE tenant_id = ${tenant} AND id = ${id}`

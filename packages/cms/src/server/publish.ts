@@ -24,21 +24,22 @@ import {
   type MixedState,
   type MixedWrite,
 } from "./mixed.ts"
-import { emitKept, keptText, leave, listenerFailed, listenersId, withEvents, type EntryKey } from "./listeners.ts"
+import { dropKept, emitKept, keptBody, keptRow, listenerFailed, listenersId, type EntryKey } from "./listeners.ts"
 import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
 import {
+  claimRetry,
   dropOldWebhooks,
   dropRetry,
   dueRetries,
   insertRetry,
   keepRetry,
-  putOff,
   retryId,
   retryWait,
+  waitOf,
   RETRY_FOR,
   type Retry,
 } from "./retries.ts"
@@ -1043,25 +1044,26 @@ async function bodiesOf(
   return told
 }
 
-/** Events that were kept; `text`, the row's, for the announce that made the row and emits it. */
+/** An event that was kept; `row`, as its first try claimed it, for the announce that made the row and emits it. */
 interface Kept {
-  text?: string
+  row?: Retry
 }
 
 /**
- * Keeps `events` for the listeners and marks the version, as one batch that writes nothing when another announce marked the entry since
- * it was read: its events are then out, or kept in a row, so an older one must not follow them. Resolves nothing in that case.
+ * Keeps `event` for the listeners and marks the version, as one batch that writes nothing when another announce marked the entry since
+ * it was read: a later event is then out, or kept in the row, so an older one must not follow it. Resolves nothing in that case. An
+ * event in the row is an older one: the new one takes its place, with waits and 24 hours of its own.
  */
 async function keepAndMark(
   db: Database,
   entry: EntryKey,
   { version, announced, deletes }: Unannounced,
-  events: EntryWebhook[],
+  event: EntryWebhook | undefined,
 ): Promise<Kept | undefined> {
   const { tenant, collection, id } = entry
   const key = await listenersId(entry)
-  const there = events.length ? await keptText(db, key) : undefined
-  const text = events.length ? withEvents(entry, there, events) : undefined
+  const there = event && (await keptRow(db, key))?.body
+  const text = event && keptBody(event)
   const ofEntry = (bind: Bind, at: number) =>
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND announced_version = ${bind(at)}`
   const ofDelete = (bind: Bind, at: number) =>
@@ -1095,10 +1097,11 @@ async function keepAndMark(
       : there === undefined
         ? [insertRetry(key, "listeners", text, asRead)]
         : [
-            statement(
-              (bind) =>
-                `UPDATE cms_retries SET body = ${bind(text)} WHERE tenant_id = ${bind(key.tenant)} AND id = ${bind(key.id)} AND body = ${bind(there)} AND ${asRead(bind)}`,
-            ),
+            statement((bind) => {
+              const now = new Date()
+              const next = new Date(now.getTime() + retryWait(1).ms)
+              return `UPDATE cms_retries SET body = ${bind(text)}, attempts = 0, next_at = ${bind(next)}, created_at = ${bind(now)} WHERE tenant_id = ${bind(key.tenant)} AND id = ${bind(key.id)} AND body = ${bind(there)} AND ${asRead(bind)}`
+            }),
           ]
   const moves = announced !== undefined && announced < version
   const mark = moves
@@ -1118,16 +1121,19 @@ async function keepAndMark(
   const steps = [...locks, ...keep, ...mark, ...remove]
   if (!steps.length) return {}
   const written = await db.batch(steps.map((step) => db.run`${step}`))
-  // the mark or the delete proves the whole batch; an expiry that moves no version has only the events to show for it
+  // the mark or the delete proves the whole batch; an expiry that moves no version has only the event to show for it
   const proof = mark.length || remove.length ? locks.length + keep.length : locks.length
   if ((keep.length || mark.length || remove.length) && !written[proof]!.changes) return undefined
-  return keep.length && there === undefined && text !== undefined ? { text } : {}
+  if (text === undefined || there !== undefined) return {}
+  return {
+    row: { tenant_id: key.tenant, id: key.id, what: "listeners", body: text, attempts: 1, created_at: new Date() },
+  }
 }
 
 /**
  * The body of `cms:announce`: revalidates the entry's tags, asks for its collection's search index and gives the event of each write
  * after `announced_version` up to the version (`entryEvent`) to the webhooks, and `cms.deleted` for a delete from the trash; then it
- * keeps the events for the app's listeners, marks the version, posts the rebuild hook and emits them. A deleted entry has no row to
+ * keeps the newest of them for the app's listeners, marks the version, posts the rebuild hook and emits it. A deleted entry has no row to
  * mark: its row in `cms_deletes` keeps the `announced_version` the row had, is announced the same way from it, and goes, as does one an
  * announce of a later version covers. `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is
  * announced.
@@ -1182,14 +1188,14 @@ export async function announceEntry(
       await rebuild?.ask()
       asked = true
     }
-    kept = await keepAndMark(db, entry, owed, events)
+    kept = await keepAndMark(db, entry, owed, events.at(-1))
     if (!kept) owed = await unannounced(db, announcement, expired)
   }
   if (asked) await rebuild?.post?.()
-  if (kept?.text === undefined) return
+  if (!kept?.row) return
   await marked?.()
-  const failure = await emitKept(db, entry, kept.text)
-  if (failure) logger().error(failure.error, listenerFailed(failure, retryWait(1).text))
+  const failure = await emitKept(db, kept.row)
+  if (failure) logger().error(failure.error, listenerFailed(failure, waitOf(failure.row)))
 }
 
 /**
@@ -1365,22 +1371,18 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   return next
 }
 
-/** Emits the events a row keeps. One that fails 24 hours after its first failure is given up, and the next one gets tries of its own. */
-async function retryListeners(db: Database, row: Retry, entry: EntryKey, log: Log): Promise<void> {
-  const wait = await putOff(db, row)
-  if (!wait) return
-  let failure = await emitKept(db, entry, row.body)
-  if (failure && !failure.emitted && Date.now() - timeOf(row.created_at) >= RETRY_FOR) {
-    const rest = await leave(db, entry, failure.text)
+/** Emits the event a row keeps, which is given up when it fails 24 hours after it was kept. */
+async function retryListeners(db: Database, due: Retry, log: Log): Promise<void> {
+  const claimed = await claimRetry(db, due)
+  const failure = claimed && (await emitKept(db, claimed))
+  if (!failure) return
+  const { error, event, row } = failure
+  if (Date.now() - timeOf(row.created_at) < RETRY_FOR) log.error(error, listenerFailed(failure, waitOf(row)))
+  else if (await dropKept(db, row))
     log.error(
-      failure.error,
-      `cms: gave up on the listeners for ${entry.collection}/${entry.id} of site ${entry.tenant} after 24 hours; events not emitted: 1`,
+      error,
+      `cms: gave up on the listeners for ${event.collection}/${event.id} of site ${event.site} after 24 hours; ${event.type} of version ${event.version} was not emitted`,
     )
-    failure = rest === undefined ? undefined : await emitKept(db, entry, rest)
-    if (failure) log.error(failure.error, listenerFailed(failure, retryWait(1).text))
-    return
-  }
-  if (failure) log.error(failure.error, listenerFailed(failure, failure.emitted ? retryWait(1).text : wait.text))
 }
 
 /** Announces an entry whose announce failed, as it is now. A version that is not announced leaves stale pages, so this has no end. */
@@ -1392,8 +1394,8 @@ async function retryAnnounce(
   log: Log,
 ): Promise<void> {
   const { tenant, collection, id } = entry
-  const wait = await putOff(db, row)
-  if (!wait) return
+  const claimed = await claimRetry(db, row)
+  if (!claimed) return
   try {
     const now = await db.first<
       Life & { version: number | string }
@@ -1406,7 +1408,7 @@ async function retryAnnounce(
     if (last) await announce({ ...entry, version: versionOf(last.version) }, now !== undefined && hasEnded(now))
     await dropRetry(db, { tenant, id: row.id })
   } catch (error) {
-    log.error(error, notAnnounced(entry, wait.text))
+    log.error(error, notAnnounced(entry, waitOf(claimed)))
   }
 }
 
@@ -1420,7 +1422,7 @@ async function retryEntries(
     if (Date.now() >= until) return
     const { collection, id } = JSON.parse(row.body) as Omit<EntryKey, "tenant">
     const entry = { tenant: row.tenant_id, collection, id }
-    if (row.what === "listeners") await retryListeners(db, row, entry, log)
+    if (row.what === "listeners") await retryListeners(db, row, log)
     else await retryAnnounce(db, row, entry, announce, log)
   }
 }
