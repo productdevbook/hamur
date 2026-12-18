@@ -1474,6 +1474,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5133](/errors/HAMUR_E5133) | A function of @hamur/auth got an invalid argument (… takes an object) |  |
 | [HAMUR_E5134](/errors/HAMUR_E5134) | A callback of a @hamur/auth handler returned the wrong shape (… must return an array of { id, transports? } with a base64url id) |  |
 | [HAMUR_E5135](/errors/HAMUR_E5135) | A callback of a @hamur/auth handler returned the wrong shape (webAuthnRegister getUserHandle must return a base64url user handle of 1 to … bytes, or undefined) |  |
+| [HAMUR_E5136](/errors/HAMUR_E5136) | The access_tokens table has no tenant_id column in an app with tenants |  |
 
 ## @hamur/blob (5201 – 5300)
 
@@ -1716,6 +1717,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5583](/errors/HAMUR_E5583) | A module's table is not created by the migrations |  |
 | [HAMUR_E5584](/errors/HAMUR_E5584) | A module's table lacks a column |  |
 | [HAMUR_E5585](/errors/HAMUR_E5585) | The db setup found several problems |  |
+| [HAMUR_E5586](/errors/HAMUR_E5586) | openDatabase names a connection of db.connections |  |
+| [HAMUR_E5587](/errors/HAMUR_E5587) | openDatabase names an opened database with another connection |  |
+| [HAMUR_E5588](/errors/HAMUR_E5588) | An openDatabase url does not name its database by its scheme |  |
 
 ## @hamur/devtools (5601 – 5700)
 
@@ -2027,6 +2031,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6429](/errors/HAMUR_E6429) | A seo.sitemap option has an invalid value (unknown option without a list) |  |
 | [HAMUR_E6430](/errors/HAMUR_E6430) | A seo.sitemap option has an invalid value (seo.sitemap.sources[…] … is a route of the sitemap itself) |  |
 | [HAMUR_E6431](/errors/HAMUR_E6431) | A seo.sitemap option has an invalid value (wrong value without the value) |  |
+| [HAMUR_E6432](/errors/HAMUR_E6432) | addSitemapSource takes a file path |  |
 
 ## @hamur/test-utils (6501 – 6600)
 
@@ -2138,3 +2143,8 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7112](/errors/HAMUR_E7112) | A cms option has an invalid value |  |
 | [HAMUR_E7113](/errors/HAMUR_E7113) | @hamur/cms needs a module that is not in use |  |
 | [HAMUR_E7114](/errors/HAMUR_E7114) | hamur cms runs in an app without cms() in use |  |
+| [HAMUR_E7115](/errors/HAMUR_E7115) | App SQL names a CMS table |  |
+| [HAMUR_E7116](/errors/HAMUR_E7116) | @hamur/cms needs a tag index shared by every instance |  |
+| [HAMUR_W7117](/errors/HAMUR_W7117) | The tag index of @hamur/cms is in one process |  |
+| [HAMUR_E7118](/errors/HAMUR_E7118) | An isr rule on vercel with @hamur/cms |  |
+| [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms |  |

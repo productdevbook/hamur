@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
 import { buildFixture, type Fixture, type FixtureOptions } from "../../../tests/utils/app.ts"
-import seo from "./index.ts"
+import seo, { addSitemapSource } from "./index.ts"
 import type { SitemapConfig } from "./types.ts"
 import { slashed } from "./build/sitemap.ts"
 import { mergeUrls, oversize, partCount, partRange, rootXml } from "./sitemap/answer.ts"
@@ -961,5 +961,128 @@ describe("seo-sitemap on the static preset", () => {
     } finally {
       await fixture.close()
     }
+  })
+})
+
+describe("seo-sitemap-module: a module's source called in process", () => {
+  let fixture: Fixture
+  const sitemap = async (host: string) => locs(await (await fixture.fetch(`//${host}/sitemap.xml`)).text())
+  const runs = async () => (await (await fixture.fetch("/_posts/runs")).json()) as string[]
+  beforeAll(async () => {
+    fixture = (await build({}, {}, "seo-sitemap-module")).fixture
+  })
+  afterAll(() => fixture.close())
+
+  test("each tenant gets its own list, even when tenants share a site URL, and the list is kept per tenant", async () => {
+    expect(await sitemap("a.com")).toContain("https://shared.example/a/posts/1")
+    expect(await sitemap("b.com")).toContain("https://shared.example/b/posts/1")
+    expect(await sitemap("example.com")).toContain("https://example.com/base/posts/1")
+    expect(await runs()).toEqual(["a", "b", "base"])
+    const a = await sitemap("a.com")
+    expect(a).not.toContain("https://shared.example/b/posts/1")
+    expect(a).not.toContain("https://example.com/base/posts/1")
+    expect(await sitemap("b.com")).not.toContain("https://shared.example/a/posts/1")
+    expect(await runs()).toEqual([])
+  })
+
+  test("a URL source still lists its entries beside the module's, after the pages", async () => {
+    const found = await sitemap("a.com")
+    expect(found.slice(0, 2).sort()).toEqual(["https://shared.example/", "https://shared.example/about"])
+    expect(found.slice(2)).toEqual(["https://shared.example/from-url", "https://shared.example/a/posts/1"])
+  })
+
+  test("a tag the source sets drops the list of every tenant when it is revalidated", async () => {
+    await sitemap("a.com")
+    await sitemap("b.com")
+    expect(await runs()).toEqual([])
+    expect((await fixture.fetch("/_posts/publish", { method: "POST" })).status).toBe(200)
+    expect(await sitemap("a.com")).toContain("https://shared.example/a/posts/2")
+    expect(await sitemap("b.com")).toContain("https://shared.example/b/posts/2")
+    expect(await runs()).toEqual(["a", "b"])
+    expect(await sitemap("a.com")).toContain("https://shared.example/a/posts/2")
+    expect(await runs()).toEqual([])
+  })
+})
+
+describe("seo-sitemap-module: a source that fails", () => {
+  test("answers 500 naming the source's place and no path", async () => {
+    const { fixture } = await build(
+      {
+        prepare: (root) =>
+          writeFile(
+            join(root, "modules/posts-source.ts"),
+            `import { defineSitemapSource } from "@hamur/seo/server"
+export default defineSitemapSource(async () => {
+  throw new Error("database is down")
+})
+`,
+          ),
+      },
+      {},
+      "seo-sitemap-module",
+    )
+    try {
+      const response = await fixture.fetch("/sitemap.xml")
+      expect(response.status).toBe(500)
+      const body = await response.text()
+      expect(body).toBe("@hamur/seo: sitemap source module 1 failed")
+      expect(body).not.toContain("posts-source")
+    } finally {
+      await fixture.close()
+    }
+  })
+})
+
+const visitorSource = (paged: boolean) => `import { defineSitemapSource } from "@hamur/seo/server"
+export default defineSitemapSource(async (event, { offset, limit }) => {
+  const who = (event.request.headers.get("cookie") ?? "anonymous").replace(/\\W/g, "-")
+  const rows = [0, 1].slice(offset, offset + limit).map((row) => ({ loc: \`/seen/\${who}/\${row}\` }))
+  if (${paged}) return { total: 2, entries: rows }
+  return [{ loc: \`/seen/\${who}\` }]
+})
+`
+
+describe("seo-sitemap-module: a source never sees the visitor", () => {
+  const visitor = { headers: { cookie: "visitor=ada", authorization: "Bearer ada" } }
+  const source = (paged: boolean) => (root: string) =>
+    writeFile(join(root, "modules/posts-source.ts"), visitorSource(paged))
+
+  test("without the request context the list is built on an anonymous event", async () => {
+    const { fixture } = await build(
+      { prepare: source(false), config: { server: { asyncContext: false } } },
+      {},
+      "seo-sitemap-module",
+    )
+    try {
+      const first = locs(await (await fixture.fetch("/sitemap.xml", visitor)).text())
+      expect(first).toContain("https://example.com/seen/anonymous")
+      expect(first.join(" ")).not.toContain("ada")
+      expect(locs(await (await fixture.fetch("/sitemap.xml")).text())).toEqual(first)
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  test("the rows of a paged source run on the same anonymous event as its total", async () => {
+    const { fixture } = await build({ prepare: source(true) }, {}, "seo-sitemap-module")
+    try {
+      for (const init of [visitor, {}]) {
+        const found = locs(await (await fixture.fetch("/sitemap.xml", init)).text())
+        expect(found).toContain("https://example.com/seen/anonymous/0")
+        expect(found).toContain("https://example.com/seen/anonymous/1")
+        expect(found.join(" ")).not.toContain("ada")
+      }
+    } finally {
+      await fixture.close()
+    }
+  })
+})
+
+describe("addSitemapSource", () => {
+  test("takes the absolute path of a .ts, .js or .mjs file", () => {
+    for (const path of ["sitemap.ts", "/app/sitemap.json", "/app/sitemap", 3 as never])
+      expect(() => addSitemapSource(path)).toThrow(
+        `addSitemapSource takes an absolute .ts, .js or .mjs path (got ${typeof path === "string" ? JSON.stringify(path) : path})`,
+      )
   })
 })

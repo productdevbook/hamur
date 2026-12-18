@@ -19,6 +19,12 @@ export type Connection = (
   | { connector: "client"; dialect: Dialect; client: string }
 ) & { dev?: Connection }
 
+/** A connection `openDatabase` opens at run time. */
+export type RuntimeConnection =
+  | { connector: "bun-sqlite"; path: string }
+  | { connector: "node-sqlite"; path: string }
+  | { connector: "bun-sql"; url: Secret; searchPath?: string }
+
 export interface DbConfig {
   migrate?: "dev" | "start" | "build" | false
   connections?: Record<string, Connection>

@@ -6,13 +6,20 @@ export type CmsDialect = "sqlite" | "postgres" | "mysql"
 
 type ConnectionsOf = (hamur: HamurContext) => Record<string, { dialect: CmsDialect }> | undefined
 
-/** The `@hamur/db/cli` of the app's own `@hamur/db`, which a layer may install where the app's root does not reach. */
-export function dbCli(hamur: HamurContext): string {
+function resolveDb(hamur: HamurContext, specifier: string): string {
   const installed = tryUseHamur() ? useInstalledModules().find((module) => module.name === "db") : undefined
-  return Bun.resolveSync(
-    "@hamur/db/cli",
-    installed?.file === undefined ? hamur.options.rootDir : dirname(installed.file),
-  )
+  return Bun.resolveSync(specifier, installed?.file === undefined ? hamur.options.rootDir : dirname(installed.file))
+}
+
+/** The `@hamur/db/cli` of the app's own `@hamur/db`, which a layer may install where the app's root does not reach. */
+export const dbCli = (hamur: HamurContext): string => resolveDb(hamur, "@hamur/db/cli")
+
+/** The driver a `dbStorage(...)` mount of the app's own `@hamur/db` names. */
+export async function dbStorageDriver(hamur: HamurContext): Promise<string> {
+  const { dbStorage } = (await import(resolveDb(hamur, "@hamur/db/storage"))) as {
+    dbStorage: (options: object) => { driver: string }
+  }
+  return dbStorage({}).driver
 }
 
 /** The dialect of `db.connections.<name>`, or the build error of a name `db()` does not set. */

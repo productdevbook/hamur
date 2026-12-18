@@ -16,6 +16,7 @@ import { HAMUR_E5523 } from "./diagnostics/HAMUR_E5523.ts"
 import { HAMUR_E5524 } from "./diagnostics/HAMUR_E5524.ts"
 import { HAMUR_E5534 } from "./diagnostics/HAMUR_E5534.ts"
 
+export { readAppSqlTables, type AppSqlTable } from "./build/app-sql.ts"
 export { tableProblem } from "./build/tables.ts"
 
 /** The connections `db()` resolved for `hamur`, with their dialects; `undefined` when `db()` is not in use. */

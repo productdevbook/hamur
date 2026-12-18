@@ -21,6 +21,7 @@ mock.module("#hamur/db/connections", () => ({
   },
   connectors: { "bun-sqlite": () => import("../connectors/bun-sqlite.ts") },
   clients: {},
+  openable: { preset: "bun", presets: {}, connectors: {} },
 }))
 mock.module("#hamur/db/migrations", () => ({ apply: true, migrations: bundled }))
 mock.module("#hamur/db/factories", () => ({ factories: {} }))

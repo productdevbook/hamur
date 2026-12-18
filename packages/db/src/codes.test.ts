@@ -12,7 +12,12 @@ import { createDatabase } from "./runtime/database.ts"
 import { migrate } from "./runtime/migrate.ts"
 
 mock.module("#hamur/db/factories", () => ({ factories: { default: { bad: {} } } }))
-mock.module("#hamur/db/connections", () => ({ connections: {}, connectors: {}, clients: {} }))
+mock.module("#hamur/db/connections", () => ({
+  connections: {},
+  connectors: {},
+  clients: {},
+  openable: { preset: "bun", presets: {}, connectors: {} },
+}))
 const { factory } = await import("./server/factory.ts")
 
 const sqlite = (name = "default") =>

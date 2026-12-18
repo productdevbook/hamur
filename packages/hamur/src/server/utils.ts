@@ -6,7 +6,7 @@ import { checkedStatus } from "../shared/status.ts"
 import { appTarget, isExternal, locationHeaders } from "../shared/url.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { withOrigin } from "../shared/public-url.ts"
-import { tenantOfConfig, type SiteConfig } from "../shared/site.ts"
+import { BASE_TENANT, tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
 import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
@@ -188,6 +188,12 @@ export function cacheHost(event: HamurEvent): string {
   const { origin } = eventInternals(event)
   if (origin && requestTenant(event)) return ownRequestURL(event).hostname.replace(/\.$/, "")
   return getRequestURL(event).host
+}
+
+/** What every cache key built from a request starts with: `<tenant>|<host>` once the app handler resolved a tenant for it (the app has `site.tenants` or a tenant source), else `cacheHost` alone. */
+export function cacheSite(event: HamurEvent): string {
+  if (eventInternals(event).tenant === undefined) return cacheHost(event)
+  return `${requestTenant(event)?.tenant ?? BASE_TENANT}|${cacheHost(event)}`
 }
 
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */

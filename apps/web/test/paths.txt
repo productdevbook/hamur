@@ -1338,6 +1338,7 @@
 /errors/HAMUR_E5133
 /errors/HAMUR_E5134
 /errors/HAMUR_E5135
+/errors/HAMUR_E5136
 /errors/HAMUR_E5201
 /errors/HAMUR_E5202
 /errors/HAMUR_E5203
@@ -1555,6 +1556,9 @@
 /errors/HAMUR_E5583
 /errors/HAMUR_E5584
 /errors/HAMUR_E5585
+/errors/HAMUR_E5586
+/errors/HAMUR_E5587
+/errors/HAMUR_E5588
 /errors/HAMUR_E5601
 /errors/HAMUR_E5602
 /errors/HAMUR_E5603
@@ -1796,6 +1800,7 @@
 /errors/HAMUR_E6429
 /errors/HAMUR_E6430
 /errors/HAMUR_E6431
+/errors/HAMUR_E6432
 /errors/HAMUR_E6501
 /errors/HAMUR_E6502
 /errors/HAMUR_E6503
@@ -1871,6 +1876,10 @@
 /errors/HAMUR_E7112
 /errors/HAMUR_E7113
 /errors/HAMUR_E7114
+/errors/HAMUR_E7115
+/errors/HAMUR_E7116
+/errors/HAMUR_E7118
+/errors/HAMUR_E7119
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192
@@ -2101,6 +2110,7 @@
 /errors/HAMUR_W6704
 /errors/HAMUR_W6707
 /errors/HAMUR_W6710
+/errors/HAMUR_W7117
 /events
 /experimental
 /factories-and-seeding

@@ -497,6 +497,7 @@ function templateEnd(masked: string, open: number): { end: number; text: Array<[
 }
 
 const CALL = /\.\s*(sql|first)\b\s*(?=<)/g
+const TEMPLATE_CALL = /\.\s*(?:sql|first|run)\b\s*(?=[<`])/g
 
 /** Each call sql or first with a type argument and a template literal in a file: its row read and compared with the type it names, or skipped with the reason. */
 export function readQueries(source: string, shown: string, databases: Record<string, QueryDatabase>): QueryCheck[] {
@@ -538,6 +539,70 @@ export function readQueries(source: string, shown: string, databases: Record<str
     }
   }
   return checks
+}
+
+const TABLE_INTRO = new Set(["from", "join", "into", "update", "table", "using", "truncate"])
+const LIST_INTRO = new Set(["from", "using"])
+const LIST_END = new Set([...END_OF_FROM, "set", "on", "values", "select", ...COMPOUND, ...JOIN_START])
+const TABLE_FILLER = new Set(["only", "if", "not", "exists", "of"])
+
+/** The tables a statement names where a table goes: after from, join, into, update, table, using and truncate, through the comma list of from and using, a schema qualifier read through. */
+function tablesOf(sql: string, dialect: Dialect): string[] {
+  const tokens = tokenize(sql, dialect)
+  const names: string[] = []
+  let expect = false
+  let list = -1
+  let depth = 0
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
+    if (isPunct(token, "(")) depth++
+    else if (isPunct(token, ")")) {
+      depth--
+      if (depth < list) list = -1
+    }
+    if (token.kind === "word" && TABLE_INTRO.has(token.lower)) {
+      expect = true
+      list = LIST_INTRO.has(token.lower) ? depth : -1
+    } else if (expect) {
+      if (isPunct(token, ".") || (token.kind === "word" && TABLE_FILLER.has(token.lower))) continue
+      if (isName(token)) {
+        names.push(token.text)
+        expect = isPunct(tokens[i + 1], ".")
+      } else expect = false
+    } else if (isPunct(token, ",") && depth === list) expect = true
+    else if (token.kind === "word" && LIST_END.has(token.lower) && depth === list) list = -1
+  }
+  return names
+}
+
+export interface SqlTable {
+  line: number
+  table: string
+}
+
+/** The tables named by each tagged template of a call sql, first or run in a file, with or without a type argument; a template whose text cannot be read names none, and a `${value}` is a bound parameter that names nothing. */
+export function readSqlTables(source: string, dialect: Dialect): SqlTable[] {
+  const masked = mask(source, { jsx: false })
+  const found: SqlTable[] = []
+  for (const call of masked.matchAll(TEMPLATE_CALL)) {
+    let at = call.index + call[0].length
+    if (masked[at] === "<") {
+      at = typeArgumentsEnd(masked, at)
+      if (at === -1) continue
+      while (/\s/.test(masked[at] ?? "")) at++
+    }
+    if (masked[at] !== "`") continue
+    const template = templateEnd(masked, at)
+    if (!template) continue
+    let line = 1
+    for (let i = 0; i < at; i++) if (source[i] === "\n") line++
+    const sql = template.text
+      .map(([from, to]) => source.slice(from, to))
+      .join("?")
+      .replaceAll("\\`", "`")
+    for (const table of tablesOf(sql, dialect)) found.push({ line, table })
+  }
+  return found
 }
 
 const HEAD = [

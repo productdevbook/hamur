@@ -10,6 +10,24 @@ The module, as `defineModule({ meta: { name: "cms" } })`. Its setup checks the o
 
 `@hamur/cms` needs `@hamur/content`, `@hamur/db`, `@hamur/auth` and `@hamur/blob` in `use`; a missing one fails the build, one message per module: `@hamur/cms needs @hamur/db in use; add db() to use` (the same with `content()`, `auth()` and `blob()`). A `cms.connection` that `db.connections` does not set fails with `cms.connection "x" is not a connection of db.connections`.
 
+### The tag index and `isr`
+
+A publish drops the cached pages that read the collection through the tag index, the counters `revalidateTag` writes to the `cache:tags` storage mount (else `cache`). Every instance has to read the same counters, so with `@hamur/cms` in `use` that mount needs an `increment` that is atomic across instances: `redis`, `planetscale` (its increment runs in a transaction over `fetch`, so it works on every preset), `dbStorage(...)` from `@hamur/db/storage`, or `sqlite` on one host. The entries (`cache:pages`, `cache`) may stay in each instance: every read checks the shared counters, so an entry of any instance misses after a revalidation on any other.
+
+| Preset                            | A tag index that is not shared                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vercel`, `netlify`, `cloudflare` | the build fails: `@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis, planetscale or dbStorage (got memory)`; the driver's name is in the parentheses (a driver from a path or a package by the path from the app root or the specifier), `redis with encrypt` for a mount that seals its values                                    |
+| `bun`, `node`                     | the server warns once at start, for a `memory` mount while `server.pubsub` is off: `@hamur/cms: storage "cache:tags" is memory; a publish drops the cached pages of this process only`; one process is a valid deployment, and `server.pubsub` carries a revalidation to the other processes. No warning for `fs`: processes on one host share its files, though its increment is not atomic |
+
+`sqlite` counts for a tag index on `bun` and `node` only: a file is not shared by the instances of a serverless preset.
+
+A route rule with `isr` fails the build where `@hamur/cms` cannot purge it:
+
+- `vercel` keeps `isr` pages in its CDN by path and `cache.allowQuery`, ignores `Vary` and reads no tag: `routeRules["/blog/**"] sets isr, which the vercel preset keeps in its CDN by path and @hamur/cms cannot purge; use swr or cache`.
+- `netlify` answers `isr` with the tags, so a rule is allowed without tenants. With `site.tenants` or `cms.tenancy` it fails: `routeRules["/blog/**"] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache`.
+
+The checks run in a build, not in `hamur dev`. A message names the first rule that sets `isr`.
+
 ### `CmsOptions`
 
 ```ts
@@ -59,6 +77,16 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 | `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                        |
 | `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`                                                                                                                                           |
 | any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                             |
+
+### Tables and app SQL
+
+The tables of the CMS start with `cms_`, and the prefix is the module's. The build refuses a tagged template (`.sql`, `.first` or `.run`) of a server file outside `@hamur/cms` that names a table starting with `cms_`, one of the app's own too, since SQL written by hand has no tenant scope:
+
+```
+server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection, which scopes it to the request's tenant
+```
+
+A template whose text the build cannot read, such as a table name given by `${value}`, is not checked. Scope an app's own tables with `useSiteConfig(event).tenant`.
 
 ### `CmsEntry`
 

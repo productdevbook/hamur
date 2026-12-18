@@ -14,8 +14,9 @@ import { HAMUR_E5531 } from "../diagnostics/HAMUR_E5531.ts"
 const ADAPTER: Record<string, Dialect> = { postgres: "postgres", mysql: "mysql", mariadb: "mysql", sqlite: "sqlite" }
 
 /** `new Bun.SQL(url)`, or `Bun.SQL`'s own env default without one; the adapter it chose must be the connection's dialect. */
-export default async function openBunSql({ name, dialect, url }: ConnectorOptions): Promise<Connector> {
-  const sql = url === undefined ? new Bun.SQL() : new Bun.SQL(url)
+export default async function openBunSql({ name, dialect, url, searchPath }: ConnectorOptions): Promise<Connector> {
+  const options = searchPath === undefined ? {} : { connection: { search_path: searchPath } }
+  const sql = url === undefined ? new Bun.SQL(options) : new Bun.SQL(url, options)
   const adapter = String(sql.options.adapter ?? "postgres")
   if (ADAPTER[adapter] !== dialect) {
     await sql.close()

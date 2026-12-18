@@ -1152,6 +1152,9 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
 
   const invalidateContext: InvalidateContext = {
     baseURL,
+    get tenants() {
+      return setupContext.tenants
+    },
     serverRouter,
     rules,
     cacheContext,
