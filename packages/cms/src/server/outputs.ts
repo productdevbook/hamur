@@ -11,10 +11,11 @@ import {
   type FeedInput,
   type HamurEvent,
 } from "hamur/server"
-import { appAccessRuleOf, cacheFork, createSqlFragment, isPrerender } from "hamur/server/internal"
-import { collectionTag } from "./cache-tags.ts"
+import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
+import { collectionTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { readFeeds, type Feed } from "./feeds.ts"
+import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
 import { settingsOf } from "./tenants.ts"
 
@@ -46,6 +47,8 @@ export interface OutputOptions {
   database(): Database
   /** `app.baseURL`. */
   baseURL: string
+  /** `cms.admin.path`. */
+  adminPath: string
   llms: LlmsTemplate
   /** `#hamur/content/llms-full`. */
   llmsFull: Readonly<Record<string, string>>
@@ -62,9 +65,20 @@ interface FeedAnswer {
   input: FeedInput
 }
 
+/** An entry a section of `/llms.txt` may list; `built` when the build read it and chose it. */
+interface Listed extends LlmsEntry {
+  collection: string
+  id: string
+  body?: unknown
+  built: boolean
+}
+
 const CACHE = { maxAge: 600, swr: false } as const
 const TEXT = { "content-type": "text/plain; charset=utf-8" }
 const WARNED_MAX = 1_000
+/** The rows one more read takes when access rules left a feed short, and the most a feed reads. */
+const FEED_PAGE = 500
+const FEED_ROWS_MAX = 10_000
 
 const iso = (value: unknown): string | undefined => {
   if (value === null || value === undefined) return undefined
@@ -77,19 +91,27 @@ const text = (value: unknown): string | undefined => (typeof value === "string" 
 const json = (db: Database, value: unknown): unknown =>
   db.dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
-/** The fill's own fork, or `given`, a fork of the request, where the runtime has no request context. */
+/**
+ * The fill's own fork, which carries its tags, or `given`, a fork of the request: where the runtime has no request context, and in
+ * draft mode, where the cache is passed by and the context holds the visitor's own event.
+ */
 const fillEvent = (given: HamurEvent): HamurEvent => {
   try {
-    return useEvent()
+    const event = useEvent()
+    return isCacheFork(event) ? event : given
   } catch {
     return given
   }
 }
 
-/** Whether `file` may hold the page `path`: no access rule of `routeRules` protects the page, or the file is under the same one. */
-function isOpen(path: string, file: string): boolean {
+/** `path` as a browser asks for it: one slash between segments, none at the end, dot segments resolved, no query or fragment. */
+const askedPath = (path: string): string =>
+  new URL(`http://site${`/${path}`.replace(/[/\\]+/g, "/")}`).pathname.replace(/(?<=.)\/$/, "")
+
+/** Whether no access rule of `routeRules` protects the page `path`, as it is stored and as a browser asks for it. */
+function isOpen(path: string): boolean {
   const ruleOf = appAccessRuleOf()
-  return !ruleOf || ruleOf(path, file) === undefined
+  return !ruleOf || (ruleOf(path) === undefined && ruleOf(askedPath(path)) === undefined)
 }
 
 const pathOf = (entry: unknown): string | undefined => {
@@ -97,8 +119,8 @@ const pathOf = (entry: unknown): string | undefined => {
   return typeof path === "string" ? path : undefined
 }
 
-/** The `limit` latest published rows of `collections` together, newest first, then by collection and id. */
-function feedRows(tenant: string, collections: readonly string[], now: Date, limit: number) {
+/** The published rows of `collections` together from `offset`, newest first, then by collection and id, `limit` at most. */
+function feedRows(tenant: string, collections: readonly string[], now: Date, limit: number, offset: number) {
   return createSqlFragment((dialect, first) => {
     const values: Array<string | Date> = []
     const bound = (value: string | Date) => {
@@ -120,10 +142,32 @@ function feedRows(tenant: string, collections: readonly string[], now: Date, lim
     ]
     const order = `${column("published_at")} DESC, ${column("collection")}, ${column("id")}`
     return {
-      text: `SELECT ${select} FROM cms_entries WHERE ${terms.join(" AND ")} ORDER BY ${order} LIMIT ${limit}`,
+      text: `SELECT ${select} FROM cms_entries WHERE ${terms.join(" AND ")} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`,
       values,
     }
   })
+}
+
+type FeedRow = { collection: string; id: string; path: string; data: Record<string, unknown>; published_at: unknown }
+
+/** The `limit` latest published rows no access rule protects, read on past the protected ones to `FEED_ROWS_MAX` rows. */
+async function latestRows(db: Database, tenant: string, collections: readonly string[], now: Date, limit: number) {
+  const open: FeedRow[] = []
+  const seen = new Set<string>()
+  let size = limit
+  for (let offset = 0; offset < FEED_ROWS_MAX && open.length < limit; offset += size, size = FEED_PAGE) {
+    const rows = await db.sql<Record<string, unknown>>`${feedRows(tenant, collections, now, size, offset)}`
+    for (const row of rows) {
+      const [collection, id, path] = [String(row.collection), String(row.id), String(row.path)]
+      const key = `${collection}\0${id}`
+      if (seen.has(key) || !isOpen(path)) continue
+      seen.add(key)
+      const data = (json(db, row.data) ?? {}) as Record<string, unknown>
+      open.push({ collection, id, path, data, published_at: row.published_at })
+    }
+    if (rows.length < size) break
+  }
+  return open.slice(0, limit)
 }
 
 /**
@@ -132,7 +176,7 @@ function feedRows(tenant: string, collections: readonly string[], now: Date, lim
  * and the feeds of the site's `settings.feeds`. Each is a cached function keyed by the tenant, then the site's origin, filled on a
  * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read.
  */
-export function createOutputs({ pages, query, database, baseURL, llms, llmsFull }: OutputOptions) {
+export function createOutputs({ pages, query, database, baseURL, adminPath, llms, llmsFull }: OutputOptions) {
   const pageTags = (tenant: string) => pages.map((collection) => collectionTag(tenant, collection))
 
   const pageList = defineCachedFunction(
@@ -152,7 +196,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
           const published = new Map(rows.map((row) => [String(row.id), iso(row.published_at)]))
           return entries.flatMap((entry): PagePath[] => {
             const path = pathOf(entry)
-            if (path === undefined) return []
+            if (path === undefined || !isOpen(path)) return []
             const lastmod = published.get(String((entry as { id?: unknown }).id))
             return [{ collection, path, ...(lastmod ? { lastmod } : {}) }]
           })
@@ -176,7 +220,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, path) => JSON.stringify([tenant, origin, path]),
+      getKey: (tenant, origin, path, collection) => JSON.stringify([tenant, origin, path, collection]),
       tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection)],
     },
   )
@@ -194,43 +238,43 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
         description: own("description") ?? llms.description,
       }
       const sections = await Promise.all(
-        llms.sections.map(async ({ title, collection, where, entries }) => {
-          if (entries) return { title, entries: entries.map((entry) => ({ ...entry, body: undefined, built: true })) }
-          let asked = query(event, collection)
-          for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
-            asked = asked.where(field, operator, value)
-          const found = (await asked.all()) as Array<Record<string, unknown>>
-          return {
-            title,
-            entries: found.flatMap((entry) => {
-              const path = pathOf(entry)
-              if (path === undefined) return []
-              return [
-                {
-                  collection,
-                  id: String(entry.id),
-                  path,
-                  title: text(entry.title),
-                  description: text(entry.description),
-                  body: entry.body,
-                  built: false,
-                },
-              ]
-            }),
-          }
-        }),
+        llms.sections.map(
+          async ({ title, collection, where, entries }): Promise<{ title: string; entries: Listed[] }> => {
+            if (entries) return { title, entries: entries.map((entry) => ({ ...entry, built: true })) }
+            let asked = query(event, collection)
+            for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
+              asked = asked.where(field, operator, value)
+            const found = (await asked.all()) as Array<Record<string, unknown>>
+            return {
+              title,
+              entries: found.flatMap((entry) => {
+                const path = pathOf(entry)
+                if (path === undefined || !isOpen(path)) return []
+                return [
+                  {
+                    collection,
+                    id: String(entry.id),
+                    path,
+                    title: text(entry.title),
+                    description: text(entry.description),
+                    body: entry.body,
+                    built: false,
+                  },
+                ]
+              }),
+            }
+          },
+        ),
       )
       const listed = sections.map(({ title, entries }) => ({
         title,
-        entries: entries
-          .filter(({ built, path }) => built || isOpen(path, "/llms.txt"))
-          .map(({ path, title, description }): LlmsEntry => ({ path, title, description })),
+        entries: entries.map(({ path, title, description }): LlmsEntry => ({ path, title, description })),
       }))
       const seen = new Set<string>()
       const sources: string[] = []
       for (const entry of sections.flatMap(({ entries }) => entries)) {
         const key = `${entry.collection}\0${entry.id}`
-        if (seen.has(key) || !(entry.built || isOpen(entry.path, "/llms-full.txt"))) continue
+        if (seen.has(key)) continue
         seen.add(key)
         const source = entry.built
           ? llmsFull[key]
@@ -250,14 +294,14 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
 
   const feedList = defineCachedFunction(
     async function cmsFeeds(tenant: string, _origin: string, fork: HamurEvent): Promise<Feed[]> {
-      await cacheTag(fillEvent(fork), `cms:${encodeURIComponent(tenant)}:settings`)
+      await cacheTag(fillEvent(fork), settingsTag(tenant))
       const row = await database().first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
-      return row ? readFeeds(settingsOf(row.settings).feeds) : []
+      return row ? readFeeds(settingsOf(row.settings).feeds, adminPath) : []
     },
     {
       ...CACHE,
       getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
-      tags: (tenant) => [`cms:${encodeURIComponent(tenant)}:settings`],
+      tags: (tenant) => [settingsTag(tenant)],
     },
   )
 
@@ -274,47 +318,45 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
       )
   }
 
+  const base = baseURL.replace(/\/+$/, "")
+
   const feedOf = defineCachedFunction(
-    async function cmsFeed(
-      tenant: string,
-      origin: string,
-      path: string,
-      settings: Feed,
-      fork: HamurEvent,
-    ): Promise<FeedAnswer> {
+    async function cmsFeed(tenant: string, origin: string, settings: Feed, fork: HamurEvent): Promise<FeedAnswer> {
       const event = fillEvent(fork)
       const site = useSiteConfig(event)
       const collections = settings.collections.filter((collection) => {
         if (pages.includes(collection)) return true
-        warnMissing(event, tenant, path, collection)
+        warnMissing(event, tenant, settings.path, collection)
         return false
       })
       await cacheTag(event, ...collections.map((collection) => collectionTag(tenant, collection)))
-      const db = database()
       const now = new Date()
       const rows = collections.length
-        ? await db.sql<Record<string, unknown>>`${feedRows(tenant, collections, now, settings.limit ?? 50)}`
+        ? await latestRows(database(), tenant, collections, now, settings.limit ?? 50)
         : []
-      const items = rows.flatMap((row) => {
-        const link = String(row.path)
-        if (!isOpen(link, path)) return []
-        const data = (json(db, row.data) ?? {}) as Record<string, unknown>
-        const description = text(data.description)
-        return [
-          {
-            title: text(data.title) ?? link,
-            link,
-            published: iso(row.published_at)!,
-            ...(description ? { description } : {}),
-          },
-        ]
+      const merged = new Map<string, unknown>()
+      for (const collection of new Set(
+        rows.filter(({ data }) => Object.hasOwn(data, FILE_HASH)).map((row) => row.collection),
+      ))
+        for (const entry of (await query(event, collection).all()) as Array<{ id: unknown }>)
+          merged.set(`${collection}\0${String(entry.id)}`, entry)
+      const urlOf = (path: string) => new URL(`${origin}${base}${path}`).href
+      const items = rows.map((row) => {
+        const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
+        const description = text(fields.description)
+        return {
+          title: text(fields.title) ?? row.path,
+          link: urlOf(row.path),
+          published: iso(row.published_at)!,
+          ...(description ? { description } : {}),
+        }
       })
-      const title = settings.title ?? site.name ?? new URL(origin).host
       const description = settings.description ?? site.description
       return {
         input: {
           format: settings.format ?? "rss",
-          title,
+          title: settings.title ?? site.name ?? new URL(origin).host,
+          link: urlOf("/"),
           ...(description ? { description } : {}),
           updated: items[0]?.published ?? now.toISOString(),
           items,
@@ -323,10 +365,10 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, path) => JSON.stringify([tenant, origin, path]),
-      tags: (tenant, _origin, _path, settings) => [
-        `cms:${encodeURIComponent(tenant)}:settings`,
-        ...settings.collections.map((collection) => collectionTag(tenant, collection)),
+      getKey: (tenant, origin, settings) => JSON.stringify([tenant, origin, settings]),
+      tags: (tenant, _origin, { collections }) => [
+        settingsTag(tenant),
+        ...collections.map((collection) => collectionTag(tenant, collection)),
       ],
     },
   )
@@ -352,16 +394,15 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     if (llms.raw && pages.length && file.endsWith(".md")) {
       const { tenant, origin, fork } = siteOf(event)
       const page = (await pageList(tenant, origin, fork)).find(({ path }) => rawPath(path) === file)
-      if (page && isOpen(page.path, file)) {
+      if (page) {
         const markdown = await markdownOf(tenant, origin, page.path, page.collection, fork)
         if (markdown !== null) return reply(event, markdown, { "content-type": "text/markdown; charset=utf-8" })
       }
-      return undefined
     }
     const { tenant, origin, fork } = siteOf(event)
     const settings = (await feedList(tenant, origin, fork)).find(({ path }) => path === file)
     if (!settings) return undefined
-    const { input } = await feedOf(tenant, origin, file, settings, fork)
+    const { input } = await feedOf(tenant, origin, settings, fork)
     const response = await feed(() => input)(undefined, { event } as Parameters<ReturnType<typeof feed>>[1])
     return method === "HEAD" ? new Response(null, { headers: response.headers }) : response
   }
@@ -371,7 +412,7 @@ export function createOutputs({ pages, query, database, baseURL, llms, llmsFull 
     /** The sitemap source's part `[offset, offset + limit)` of the site's published db pages, of `total`. */
     async sitemap(event: HamurEvent, { offset, limit }: { offset: number; limit: number }) {
       const { tenant, origin, fork } = siteOf(event)
-      const list = (await pageList(tenant, origin, fork)).filter(({ path }) => isOpen(path, "/sitemap.xml"))
+      const list = await pageList(tenant, origin, fork)
       return {
         total: list.length,
         entries: list

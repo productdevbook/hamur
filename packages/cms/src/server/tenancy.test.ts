@@ -17,6 +17,7 @@ import { defineMiddleware, useSession, type HamurEvent, type TenantSource } from
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createEntryStore } from "./entries.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
+import { createOutputs } from "./outputs.ts"
 import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
 import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
@@ -27,8 +28,6 @@ mock.module("#hamur/auth/access-tokens", () => ({ accessTokens: undefined }))
 mock.module("#hamur/auth/atproto", () => ({ routes: [], hostFetch: undefined }))
 mock.module("#hamur/auth/email", () => ({ email: undefined, siteUrl: null, templates: [], loadMail: undefined }))
 mock.module("#hamur/auth/webauthn", () => ({ webauthn: { used: false, listedHosts: false } }))
-mock.module("#hamur/cms/tenancy", () => ({ baseURL: "/", adminPath: "/admin", admin: "/admin" }))
-const { createOutputs } = await import("./outputs.ts")
 const { answerHandoff, handoffURL, HANDOFF } = await import("./handoff.ts")
 const { createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
 
@@ -140,6 +139,7 @@ const pages = createStore({ posts: { type: "page", expose: true, store: "db" } }
 const outputs = createOutputs({
   pages: ["posts"],
   baseURL: "/",
+  adminPath: "/admin",
   llms: { raw: true, title: "Site", description: undefined, sections: [{ title: "Posts", collection: "posts" }] },
   llmsFull: {},
   database: () => db,

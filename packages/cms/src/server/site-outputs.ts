@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
 import { pages } from "#hamur/cms/outputs"
-import { baseURL } from "#hamur/cms/tenancy"
+import { adminPath, baseURL } from "#hamur/cms/tenancy"
 import * as llms from "#hamur/content/llms"
 import llmsFull from "#hamur/content/llms-full"
 import { useDatabase } from "@hamur/db/server"
@@ -12,6 +12,7 @@ import { createOutputs } from "./outputs.ts"
 export const outputs = createOutputs({
   pages,
   baseURL,
+  adminPath,
   llms,
   llmsFull,
   database: () => useDatabase(connection),

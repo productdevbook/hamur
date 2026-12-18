@@ -10,8 +10,9 @@ import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
-import { statement } from "../publish.ts"
-import { ADMIN_ONLY, answerAdminApi } from "./api.ts"
+import { bindJson, statement } from "../publish.ts"
+import { settingsOf } from "../tenants.ts"
+import { ADMIN_ONLY, answerAdminApi, SETTINGS_ADMIN_ONLY } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
@@ -145,6 +146,75 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await db.run`delete from cms_entries`
       await db.run`delete from cms_revisions`
       await db.run`delete from cms_audit`
+      await db.run`delete from cms_tenants`
+    })
+
+    describe("the settings", () => {
+      const site = (id: string) =>
+        db.run`${statement(
+          (bind, dialect) =>
+            `insert into cms_tenants (id, slug, name, status, settings, created_at) values (${bind(id)}, ${bind(id)}, ${bind(id)}, 'active', ${bindJson(bind, dialect, { mailFrom: "a@a.test" })}, ${bind(new Date())})`,
+        )}`
+      const stored = async (id: string) =>
+        settingsOf((await db.first<{ settings: unknown }>`select settings from cms_tenants where id = ${id}`)!.settings)
+      const feeds = [{ path: "/feed.xml", collections: ["posts"], title: 'It\'s "new"', limit: 5 }]
+
+      test("an admin saves the feeds, which keeps the other settings and another site's, and writes an audit row", async () => {
+        await site("a")
+        await site("b")
+        expect(await (await api("settings")).json()).toEqual({ feeds: [] })
+        for (let round = 0; round < 2; round++) {
+          const saved = await api("settings", { method: "PATCH", json: { feeds } })
+          expect([saved.status, await saved.json()]).toEqual([200, { feeds }])
+        }
+        expect(await (await api("settings", { user: "bob" })).json()).toEqual({ feeds })
+        expect(await stored("a")).toEqual({ mailFrom: "a@a.test", feeds })
+        expect(await stored("b")).toEqual({ mailFrom: "a@a.test" })
+        const audit = await db.sql<{
+          tenant_id: string
+          user_id: string
+          action: string
+        }>`select tenant_id, user_id, action from cms_audit`
+        expect(audit.map(({ tenant_id, user_id, action }) => [tenant_id, user_id, action])).toEqual([
+          ["a", "ada", "settings"],
+          ["a", "ada", "settings"],
+        ])
+      })
+
+      test("a list checkFeeds refuses is its 422, another key 400, another role 403 and a site without a row 404; none writes", async () => {
+        await site("a")
+        const patch = async (json: unknown, user = "ada") => {
+          const response = await api("settings", { method: "PATCH", json, user })
+          return [response.status, ((await response.json()) as { message: string }).message]
+        }
+        expect(await patch({ feeds: [{ ...feeds[0], limit: 0 }] })).toEqual([
+          422,
+          "settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)",
+        ])
+        expect(await patch({ feeds: [{ path: "/f.xml", collections: ["authors"] }] })).toEqual([
+          422,
+          'settings.feeds[0].collections[0] "authors" is not a page collection the CMS stores on this site',
+        ])
+        expect((await patch({ feeds: [{ path: "/admin/f.xml", collections: ["posts"] }] }))[0]).toBe(422)
+        expect(await patch({ feeds, plan: "pro" })).toEqual([400, 'settings has no key "plan" this API saves'])
+        for (const user of ["bob", "cy", "dee"])
+          expect(await patch({ feeds }, user)).toEqual([403, SETTINGS_ADMIN_ONLY])
+        expect((await patch({ feeds }, "grace"))[0]).toBe(403)
+        expect(await stored("a")).toEqual({ mailFrom: "a@a.test" })
+        await db.run`delete from cms_tenants`
+        expect(await patch({ feeds })).toEqual([404, 'site "a" has no row in cms_tenants to keep settings in'])
+        expect(await db.sql`select id from cms_audit`).toHaveLength(0)
+      })
+
+      test("a save follows the write rules: another origin is 403, a form 415", async () => {
+        await site("a")
+        const send = (headers: Record<string, string>) =>
+          api("settings", { method: "PATCH", headers, body: JSON.stringify({ feeds }) })
+        const json = { "content-type": "application/json" }
+        expect((await send({ ...json, origin: "https://evil.test" })).status).toBe(403)
+        expect((await send({ "content-type": "text/plain", origin: SITE })).status).toBe(415)
+        expect(await stored("a")).toEqual({ mailFrom: "a@a.test" })
+      })
     })
 
     describe("the write rules", () => {

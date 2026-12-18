@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createAppHandler } from "../../hamur/src/runtime/handler.ts"
@@ -6,33 +6,42 @@ import { siteBase } from "../../hamur/src/shared/site.ts"
 import { memoryDriver } from "../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../hamur/src/server/storage/index.ts"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
+import openBunSql from "../../db/src/connectors/bun-sql.ts"
+import type { Connector } from "../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../db/src/runtime/database.ts"
+import { migrate } from "../../db/src/runtime/migrate.ts"
+import type { Database, Dialect } from "../../db/src/types.ts"
+import { eventInternals } from "../../hamur/src/server/event.ts"
+import { defineEntities, setAuthz, type AuthzSet } from "../../hamur/src/server/authz/define.ts"
+import { parsePolicies } from "../../hamur/src/authz/parse.ts"
+import { parseSchema } from "../../hamur/src/authz/schema.ts"
+import { resolveSchema } from "../../hamur/src/authz/validate.ts"
 import { setDbStore } from "../../content/src/runtime/server-store.ts"
 import { createStore } from "../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../content/src/runtime/query.ts"
 import type { ContentEntry } from "@hamur/content"
-import { defineMiddleware } from "hamur/server"
+import { defineMiddleware, revalidateTag, useSiteConfig } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createEntryStore } from "../src/server/entries.ts"
-import type { LlmsTemplate } from "../src/server/outputs.ts"
+import { answerAdminApi } from "../src/server/admin/api.ts"
+import { checkFeeds } from "../src/server/feeds.ts"
+import { settingsTag } from "../src/server/cache-tags.ts"
+import { createOutputs, type LlmsTemplate } from "../src/server/outputs.ts"
 import {
   announceEntry,
+  bindJson,
   createEntry,
   publishEntry,
+  statement,
   trashEntry,
+  updateEntry,
   type Announcement,
   type Writer,
 } from "../src/server/publish.ts"
 
-mock.module("#hamur/cms/tenancy", () => ({ baseURL: "/", adminPath: "/admin", admin: "/admin" }))
-const { createOutputs } = await import("../src/server/outputs.ts")
-const { checkFeeds } = await import("../src/server/feeds.ts")
-
-const db = createDatabase("default", "sqlite", () =>
-  openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
-)
+let db: Database
 
 setAppEvents({ events: [async () => ({ default: cmsEvents })], listeners: [] })
 
@@ -46,6 +55,7 @@ const guide = {
   extension: "md",
   path: "/start",
   title: "Start",
+  description: "From the file",
   body: md("Begin"),
 } as unknown as ContentEntry
 
@@ -97,20 +107,36 @@ async function published(
 }
 
 async function site(id: string, settings: Record<string, unknown> = {}) {
-  await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at)
-    values (${id}, ${id}, ${id}, 'free', 'active', ${JSON.stringify(settings)}, ${new Date().toISOString()})`
+  await db.run`${statement(
+    (bind, dialect) =>
+      `insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (${bind(id)}, ${bind(id)}, ${bind(id)}, 'free', 'active', ${bindJson(bind, dialect, settings)}, ${bind(new Date())})`,
+  )}`
 }
 
 const LOCKED = { "/locked": { basicAuth: { username: "admin", password: "secret" } } }
 
-function serve(llms: LlmsTemplate = LLMS, routeRules: Record<string, unknown> = LOCKED) {
+interface Served {
+  siteUrl?: string | undefined
+  baseURL?: string
+  /** Every request is in draft mode. */
+  draft?: boolean
+  /** The `db` the outputs read. */
+  database?: () => Database
+}
+
+function serve(
+  llms: LlmsTemplate = LLMS,
+  routeRules: Record<string, unknown> = LOCKED,
+  { siteUrl = "https://example.com", baseURL = "/", draft = false, database = () => db }: Served = {},
+) {
   const lines: string[] = []
   const outputs = createOutputs({
     pages: ["posts", "news", "docs"],
-    baseURL: "/",
+    baseURL,
+    adminPath: "/admin",
     llms,
     llmsFull: { "guide\0start": "# Start\n\nFrom the file.\n" },
-    database: () => db,
+    database,
     query: (event, name) => createQuery((query) => queryStore(store, name, query, event)),
   })
   const handler = createAppHandler({
@@ -120,7 +146,7 @@ function serve(llms: LlmsTemplate = LLMS, routeRules: Record<string, unknown> = 
     runtime: { name: "bun" },
     site: siteBase(
       {
-        url: "https://example.com",
+        ...(siteUrl ? { url: siteUrl } : {}),
         name: "Example",
         description: "About us",
         tenants: [
@@ -131,6 +157,7 @@ function serve(llms: LlmsTemplate = LLMS, routeRules: Record<string, unknown> = 
       "production",
     ),
     siteEnv: {},
+    baseURL,
     routeRules,
     server: { logLevel: "warn" },
     writeLine: (_level: string, line: string) => void lines.push(line),
@@ -140,6 +167,33 @@ function serve(llms: LlmsTemplate = LLMS, routeRules: Record<string, unknown> = 
         kind: "module",
         server: {
           middleware: [
+            defineMiddleware(({ event }) => {
+              if (draft) eventInternals(event).draft = { ...eventInternals(event).draft!, enabled: true }
+            }),
+            {
+              route: "/admin/api/settings",
+              handler: defineMiddleware(({ event }) =>
+                answerAdminApi(event, {
+                  admin: {
+                    path: "/admin",
+                    baseURL,
+                    assets: { styles: [] },
+                    collections: ["posts", "news", "docs"].map((name) => ({ name, type: "page" as const, schema: {} })),
+                  },
+                  schemas: {},
+                  db: () => db,
+                  user: async () => "ada",
+                  tenant: (asked) => useSiteConfig(asked).tenant,
+                  login: "/login",
+                }),
+              ),
+            },
+            {
+              route: "/_own",
+              handler: defineMiddleware(async ({ event }) =>
+                Response.json(await queryStore(store, "posts", {}, event)),
+              ),
+            },
             {
               route: "/_sitemap",
               handler: defineMiddleware(async ({ event }) => {
@@ -159,306 +213,577 @@ function serve(llms: LlmsTemplate = LLMS, routeRules: Record<string, unknown> = 
   return { get, body, lines }
 }
 
-beforeAll(async () => {
-  const dir = join(MIGRATIONS_DIR, "sqlite")
-  for (const file of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, file)).text())
-  setDbStore(createEntryStore({ database: () => db }))
-})
-afterAll(() => db.close())
-beforeEach(async () => {
-  mountStorage("cache", memoryDriver())
-  for (const table of ["cms_entries", "cms_revisions", "cms_audit", "cms_tenants"])
-    await db.exec(`delete from ${table}`)
-  pending.length = 0
-})
+async function migrationsOf(dialect: Dialect) {
+  const dir = join(MIGRATIONS_DIR, dialect)
+  return Promise.all(
+    (await readdir(dir)).sort().map(async (file) => {
+      const [, id, name] = /^(\d+)_(\w+)\.sql$/.exec(file)!
+      return { id: id!, name: name!, file, sql: await Bun.file(join(dir, file)).text(), checksum: file }
+    }),
+  )
+}
 
-describe("<path>.md", () => {
-  test("answers stringifyMarkdown(entry.body) of a published page of a db collection, on its tenant's host only", async () => {
-    await published("a", "posts", "hello", { title: "Hello" })
-    await published("a", "posts", "home", { title: "Home" })
-    await announce()
-    const { get, body } = serve()
-    const answer = await get("http://a.com/hello.md")
-    expect(answer.status).toBe(200)
-    expect(answer.headers.get("content-type")).toBe("text/markdown; charset=utf-8")
-    expect(await answer.text()).toBe("hello\n")
-    expect(await body("http://a.com/index.md")).toBe("home\n")
-    expect(await body("http://a.com/start.md")).toBe("Begin\n")
-    expect((await get("http://b.com/hello.md")).status).toBe(404)
-    const head = await get("http://a.com/hello.md", { method: "HEAD" })
-    expect([head.status, await head.text()]).toEqual([200, ""])
-  })
-
-  test("a publish shows on the next request after its announce", async () => {
-    const { get, body } = serve()
-    await createEntry(writer("a"), "posts", { id: "new", path: "/new", data: { title: "New" }, body: md("new") })
-    await announce()
-    expect((await get("http://a.com/new.md")).status).toBe(404)
-    await publishEntry(writer("a"), "posts", "new", { version: 1 })
-    expect((await get("http://a.com/new.md")).status).toBe(404)
-    await announce()
-    expect(await body("http://a.com/new.md")).toBe("new\n")
-  })
-
-  test("a draft, a data collection, a protected page, a path no entry has and another method pass on", async () => {
-    await createEntry(writer("a"), "posts", { id: "draft", path: "/draft", data: { title: "Draft" }, body: md("x") })
-    await published("a", "notes", "note", { title: "Note" })
-    await published("a", "posts", "locked", { title: "Locked" })
-    await announce()
-    const { get } = serve()
-    for (const path of ["/draft.md", "/note.md", "/locked.md", "/nobody.md"])
-      expect((await get(`http://a.com${path}`)).status, path).toBe(404)
-    expect((await get("http://a.com/locked.md", { method: "POST" })).headers.get("content-type")).not.toContain(
-      "text/markdown",
-    )
-  })
-
-  test("without content.raw nothing is answered", async () => {
-    await published("a", "posts", "hello", { title: "Hello" })
-    await announce()
-    const { get } = serve({ ...LLMS, raw: false })
-    expect((await get("http://a.com/hello.md")).status).toBe(404)
-  })
-})
-
-describe("/llms.txt and /llms-full.txt", () => {
-  test("list the built section, then the db one per tenant with its own host, title and description", async () => {
-    await published("a", "posts", "one", { title: "One", description: "First" })
-    await published("a", "posts", "two", { title: "Hidden" })
-    await published("a", "posts", "locked", { title: "Locked" })
-    await createEntry(writer("a"), "posts", { id: "draft", path: "/draft", data: { title: "Draft" }, body: md("x") })
-    await published("b", "posts", "theirs", { title: "Theirs" })
-    await announce()
-    const { get, body } = serve()
-    const answer = await get("http://a.com/llms.txt")
-    expect(answer.headers.get("content-type")).toBe("text/plain; charset=utf-8")
-    expect(await answer.text()).toBe(
-      [
-        "# Site A",
-        "",
-        "> All of it",
-        "",
-        "## Guide",
-        "",
-        "- [Start](https://a.com/start): From files",
-        "",
-        "## Posts",
-        "",
-        "- [One](https://a.com/one): First",
-        "",
-      ].join("\n"),
-    )
-    expect(await body("http://b.com/llms.txt")).toContain("# Site\n\n> All of it\n")
-    expect(await body("http://b.com/llms.txt")).toContain("- [Theirs](https://b.com/theirs)\n")
-    expect(await body("http://example.com/llms.txt")).toStartWith("# Site\n")
-    expect(await body("http://a.com/llms-full.txt")).toBe("# Start\n\nFrom the file.\n\n---\n\none\n")
-  })
-
-  test("a publish shows on the next request after its announce", async () => {
-    const { body } = serve()
-    expect(await body("http://a.com/llms.txt")).not.toContain("Later")
-    await published("a", "posts", "later", { title: "Later" })
-    expect(await body("http://a.com/llms-full.txt")).not.toContain("later")
-    await announce()
-    expect(await body("http://a.com/llms.txt")).toContain("- [Later](https://a.com/later)")
-    expect(await body("http://a.com/llms-full.txt")).toContain("later\n")
-  })
-
-  test("without a db section the build wrote the files and the step passes on", async () => {
-    const { get } = serve({ ...LLMS, sections: [] })
-    expect((await get("http://a.com/llms.txt")).status).toBe(404)
-  })
-})
-
-describe("the sitemap source", () => {
-  test("is paged over the tenant's published pages with their published_at, and shows a publish after its announce", async () => {
-    const at = new Date("2026-12-01T10:00:00.000Z")
-    await published("a", "posts", "hello", { title: "Hello" }, at)
-    await published("a", "notes", "note", { title: "Note" })
-    await published("b", "posts", "theirs", { title: "Theirs" })
-    await announce()
-    const { body } = serve()
-    expect(JSON.parse(await body("http://a.com/_sitemap?offset=0&limit=0"))).toEqual({ total: 2, entries: [] })
-    expect(JSON.parse(await body("http://a.com/_sitemap"))).toEqual({
-      total: 2,
-      entries: [{ loc: "/hello", lastmod: "2026-12-01T10:00:00.000Z" }, { loc: "/start" }],
-    })
-    expect(JSON.parse(await body("http://a.com/_sitemap?offset=1&limit=1")).entries).toEqual([{ loc: "/start" }])
-    expect(JSON.parse(await body("http://b.com/_sitemap")).entries.map(({ loc }: { loc: string }) => loc)).toEqual([
-      "/theirs",
-      "/start",
-    ])
-    await published("a", "news", "fresh", { title: "Fresh" })
-    expect(JSON.parse(await body("http://a.com/_sitemap")).total).toBe(2)
-    await announce()
-    expect(JSON.parse(await body("http://a.com/_sitemap")).total).toBe(3)
-  })
-})
-
-describe("feeds", () => {
-  const FEEDS = [
-    { path: "/feed.xml", collections: ["posts", "news"], limit: 2 },
-    { path: "/atom.xml", collections: ["posts", "news"], format: "atom", limit: 2, title: "A's atom" },
-    { path: "/feed.json", collections: ["posts", "news"], format: "json", limit: 2, description: "Latest" },
-    { path: "/empty.xml", collections: ["gone"], format: "atom" },
-  ]
-
-  async function entries() {
-    await site("a", { feeds: FEEDS })
-    await site("b")
-    await published("a", "posts", "old", { title: "Old" }, new Date("2026-12-01T00:00:00.000Z"))
-    await published("a", "news", "mid", { description: "No title" }, new Date("2026-12-02T00:00:00.000Z"))
-    await published("a", "posts", "new", { title: "New" }, new Date("2026-12-03T00:00:00.000Z"))
-    await announce()
-  }
-
-  test("rss lists the latest limit entries of its collections together, newest first", async () => {
-    await entries()
-    const { get } = serve()
-    const answer = await get("http://a.com/feed.xml")
-    expect(answer.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8")
-    const rss = await answer.text()
-    expect(rss).toContain("<title>Site A</title>")
-    expect(rss).toContain("<description>About us</description>")
-    expect(rss.indexOf("<title>New</title>")).toBeLessThan(rss.indexOf("<title>/mid</title>"))
-    expect(rss).toContain("<link>https://a.com/new</link>")
-    expect(rss).toContain("<description>No title</description>")
-    expect(rss).not.toContain("Old")
-    expect((await get("http://b.com/feed.xml")).status).toBe(404)
-  })
-
-  test("atom and json write the same items in their own shape", async () => {
-    await entries()
-    const { get, body } = serve()
-    const atom = await body("http://a.com/atom.xml")
-    expect(atom).toContain("<title>A&apos;s atom</title>")
-    expect(atom).toContain("<updated>2026-12-03T00:00:00.000Z</updated>")
-    expect(atom).toContain("<summary>No title</summary>")
-    const json = await get("http://a.com/feed.json")
-    expect(json.headers.get("content-type")).toBe("application/feed+json; charset=utf-8")
-    const feed = (await json.json()) as { description: string; items: Array<{ title: string; content_text: string }> }
-    expect(feed.description).toBe("Latest")
-    expect(feed.items.map(({ title }) => title)).toEqual(["New", "/mid"])
-    expect(feed.items[0]!.content_text).toBe("New")
-  })
-
-  test("a collection the site does not have is skipped and logged once; an empty atom feed answers", async () => {
-    await entries()
-    const { get, lines } = serve()
-    const empty = await get("http://a.com/empty.xml")
-    expect(empty.status).toBe(200)
-    expect(await empty.text()).not.toContain("<entry>")
-    await get("http://a.com/empty.xml")
-    const logged = lines.filter((line) => line.includes("cms: feed"))
-    expect(logged).toHaveLength(1)
-    expect(logged[0]).toContain(
-      'cms: feed /empty.xml of site a lists collection \\"gone\\", which this site does not have',
-    )
-  })
-
-  test("a publish shows on the next request after its announce", async () => {
-    await entries()
-    const { body } = serve()
-    expect(await body("http://a.com/feed.xml")).toContain("<title>New</title>")
-    await published("a", "posts", "newest", { title: "Newest" })
-    expect(await body("http://a.com/feed.xml")).not.toContain("Newest")
-    await announce()
-    expect(await body("http://a.com/feed.xml")).toContain("<title>Newest</title>")
-    await trashEntry(writer("a"), "posts", "newest", { version: 2 })
-    await announce()
-    expect(await body("http://a.com/feed.xml")).not.toContain("Newest")
-  })
-
-  test.each([
-    [{}, "settings.feeds must be an array (got {})"],
-    [[{ path: "/f.xml", collections: ["posts"], url: "x" }], 'settings.feeds[0] has no key "url"'],
-    [
-      [{ path: "feed.xml", collections: ["posts"] }],
-      'settings.feeds[0].path must start with "/" and hold no "?" or "#" (got "feed.xml")',
-    ],
-    [
-      [{ path: "/api/feed.xml", collections: ["posts"] }],
-      'settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another',
-    ],
-    [
-      [{ path: "/admin/feed.xml", collections: ["posts"] }],
-      'settings.feeds[0].path "/admin/feed.xml" is served by Hamur or the CMS; choose another',
-    ],
-    [
-      [{ path: "/llms.txt", collections: ["posts"] }],
-      'settings.feeds[0].path "/llms.txt" is served by Hamur or the CMS; choose another',
-    ],
-    [
-      [
-        { path: "/feed.xml", collections: ["posts"] },
-        { path: "/feed.xml", collections: ["posts"] },
-      ],
-      'settings.feeds[1].path "/feed.xml" is used twice',
-    ],
-    [[{ path: "/f.xml", collections: [] }], "settings.feeds[0].collections must name at least one collection"],
-    [
-      [{ path: "/f.xml", collections: ["authors"] }],
-      'settings.feeds[0].collections[0] "authors" is not a page collection the CMS stores on this site',
-    ],
-    [
-      [{ path: "/f.xml", collections: ["posts"], format: "xml" }],
-      'settings.feeds[0].format must be "rss", "atom" or "json" (got "xml")',
-    ],
-    [[{ path: "/f.xml", collections: ["posts"], title: 3 }], "settings.feeds[0].title must be a string (got 3)"],
-    [
-      [{ path: "/f.xml", collections: ["posts"], description: false }],
-      "settings.feeds[0].description must be a string (got false)",
-    ],
-    [
-      [{ path: "/f.xml", collections: ["posts"], limit: 0 }],
-      "settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)",
-    ],
-    [
-      [{ path: "/f.xml", collections: ["posts"], limit: 501 }],
-      "settings.feeds[0].limit must be a whole number from 1 to 500 (got 501)",
-    ],
-  ])("checkFeeds answers 422 for %j", (value, message) => {
-    let thrown: { status?: number; message?: string } | undefined
-    try {
-      checkFeeds(value, ["posts", "news"])
-    } catch (error) {
-      thrown = error as typeof thrown
+function suite(name: string, dialect: Dialect, open: () => Connector | Promise<Connector>, skip?: string) {
+  describe.skipIf(skip !== undefined)(skip ? `${name} (skipped: ${skip})` : name, () => {
+    const drop = async () => {
+      const tables = (await migrationsOf(dialect)).flatMap(({ sql }) =>
+        [...sql.matchAll(/^create table (\w+)/gm)].map((match) => match[1]!),
+      )
+      for (const table of [...tables, "_hamur_migrations"]) await db.exec(`drop table if exists ${table}`)
     }
-    expect(thrown).toMatchObject({ status: 422, message })
-  })
 
-  test("a stored feed a save would refuse is not answered", async () => {
-    await site("a", {
-      feeds: [
-        { path: "/bad.xml", collections: ["posts"], limit: "1; drop table cms_entries" },
-        { path: "/good.xml", collections: ["posts"] },
-      ],
+    beforeAll(async () => {
+      db = createDatabase("default", dialect, open)
+      if (dialect !== "sqlite") await drop()
+      await migrate(db, await migrationsOf(dialect))
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+      setDbStore(createEntryStore({ database: () => db }))
     })
-    const { get } = serve()
-    expect((await get("http://a.com/bad.xml")).status).toBe(404)
-    expect((await get("http://a.com/good.xml")).status).toBe(200)
-  })
+    afterAll(async () => {
+      if (dialect !== "sqlite") await drop()
+      await db.close()
+    })
+    beforeEach(async () => {
+      mountStorage("cache", memoryDriver())
+      for (const table of ["cms_entries", "cms_revisions", "cms_audit", "cms_tenants"])
+        await db.exec(`delete from ${table}`)
+      pending.length = 0
+    })
 
-  test("a page an access rule protects is in no llms file, sitemap or feed", async () => {
-    await entries()
-    await published("a", "posts", "locked", { title: "Locked" })
-    await announce()
-    const { body } = serve()
-    for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml"])
-      expect(await body(`http://a.com${path}`), path).not.toMatch(/locked/i)
-  })
+    describe("<path>.md", () => {
+      test("answers stringifyMarkdown(entry.body) of a published page of a db collection, on its tenant's host only", async () => {
+        await published("a", "posts", "hello", { title: "Hello" })
+        await published("a", "posts", "home", { title: "Home" })
+        await announce()
+        const { get, body } = serve()
+        const answer = await get("http://a.com/hello.md")
+        expect(answer.status).toBe(200)
+        expect(answer.headers.get("content-type")).toBe("text/markdown; charset=utf-8")
+        expect(await answer.text()).toBe("hello\n")
+        expect(await body("http://a.com/index.md")).toBe("home\n")
+        expect(await body("http://a.com/start.md")).toBe("Begin\n")
+        expect((await get("http://b.com/hello.md")).status).toBe(404)
+        const head = await get("http://a.com/hello.md", { method: "HEAD" })
+        expect([head.status, await head.text()]).toEqual([200, ""])
+      })
 
-  test("under one access rule with its page every output holds the page", async () => {
-    await entries()
-    const { get } = serve(LLMS, { "/**": { basicAuth: { username: "admin", password: "secret" } } })
-    const headers = { authorization: `Basic ${btoa("admin:secret")}` }
-    for (const path of ["/new.md", "/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml"]) {
-      expect((await get(`http://a.com${path}`)).status, path).toBe(401)
-      expect(await (await get(`http://a.com${path}`, { headers })).text(), path).toMatch(/new/i)
-    }
-  })
+      test("a publish shows on the next request after its announce", async () => {
+        const { get, body } = serve()
+        await createEntry(writer("a"), "posts", { id: "new", path: "/new", data: { title: "New" }, body: md("new") })
+        await announce()
+        expect((await get("http://a.com/new.md")).status).toBe(404)
+        await publishEntry(writer("a"), "posts", "new", { version: 1 })
+        expect((await get("http://a.com/new.md")).status).toBe(404)
+        await announce()
+        expect(await body("http://a.com/new.md")).toBe("new\n")
+      })
 
-  test("checkFeeds passes a valid list", () => {
-    expect(checkFeeds(FEEDS.slice(0, 3), ["posts", "news"])).toEqual(FEEDS.slice(0, 3))
+      test("a draft, a data collection, a protected page, a path no entry has and another method pass on", async () => {
+        await createEntry(writer("a"), "posts", {
+          id: "draft",
+          path: "/draft",
+          data: { title: "Draft" },
+          body: md("x"),
+        })
+        await published("a", "notes", "note", { title: "Note" })
+        await published("a", "posts", "locked", { title: "Locked" })
+        await announce()
+        const { get } = serve()
+        for (const path of ["/draft.md", "/note.md", "/locked.md", "/nobody.md"])
+          expect((await get(`http://a.com${path}`)).status, path).toBe(404)
+        expect((await get("http://a.com/locked.md", { method: "POST" })).headers.get("content-type")).not.toContain(
+          "text/markdown",
+        )
+      })
+
+      test("a page published in an earlier collection answers its path on the next request", async () => {
+        const at = writer("a", new Date(Date.now() - HOUR))
+        await createEntry(at, "news", { id: "about", path: "/about", data: { title: "News" }, body: md("from news") })
+        await publishEntry(at, "news", "about", { version: 1 })
+        await announce()
+        const { body } = serve()
+        expect(await body("http://a.com/about.md")).toBe("from news\n")
+        await createEntry(at, "posts", { id: "about", path: "/about", data: { title: "Post" }, body: md("from posts") })
+        await publishEntry(at, "posts", "about", { version: 1 })
+        await announce()
+        expect(await body("http://a.com/about.md")).toBe("from posts\n")
+      })
+
+      test("without content.raw nothing is answered", async () => {
+        await published("a", "posts", "hello", { title: "Hello" })
+        await announce()
+        const { get } = serve({ ...LLMS, raw: false })
+        expect((await get("http://a.com/hello.md")).status).toBe(404)
+      })
+    })
+
+    describe("/llms.txt and /llms-full.txt", () => {
+      test("list the built section, then the db one per tenant with its own host, title and description", async () => {
+        await published("a", "posts", "one", { title: "One", description: "First" })
+        await published("a", "posts", "two", { title: "Hidden" })
+        await published("a", "posts", "locked", { title: "Locked" })
+        await createEntry(writer("a"), "posts", {
+          id: "draft",
+          path: "/draft",
+          data: { title: "Draft" },
+          body: md("x"),
+        })
+        await published("b", "posts", "theirs", { title: "Theirs" })
+        await announce()
+        const { get, body } = serve()
+        const answer = await get("http://a.com/llms.txt")
+        expect(answer.headers.get("content-type")).toBe("text/plain; charset=utf-8")
+        expect(await answer.text()).toBe(
+          [
+            "# Site A",
+            "",
+            "> All of it",
+            "",
+            "## Guide",
+            "",
+            "- [Start](https://a.com/start): From files",
+            "",
+            "## Posts",
+            "",
+            "- [One](https://a.com/one): First",
+            "",
+          ].join("\n"),
+        )
+        expect(await body("http://b.com/llms.txt")).toContain("# Site\n\n> All of it\n")
+        expect(await body("http://b.com/llms.txt")).toContain("- [Theirs](https://b.com/theirs)\n")
+        expect(await body("http://example.com/llms.txt")).toStartWith("# Site\n")
+        expect(await body("http://a.com/llms-full.txt")).toBe("# Start\n\nFrom the file.\n\n---\n\none\n")
+      })
+
+      test("a publish shows on the next request after its announce", async () => {
+        const { body } = serve()
+        expect(await body("http://a.com/llms.txt")).not.toContain("Later")
+        await published("a", "posts", "later", { title: "Later" })
+        expect(await body("http://a.com/llms-full.txt")).not.toContain("later")
+        await announce()
+        expect(await body("http://a.com/llms.txt")).toContain("- [Later](https://a.com/later)")
+        expect(await body("http://a.com/llms-full.txt")).toContain("later\n")
+      })
+
+      test("without a db section the build wrote the files and the step passes on", async () => {
+        const { get } = serve({ ...LLMS, sections: [] })
+        expect((await get("http://a.com/llms.txt")).status).toBe(404)
+      })
+    })
+
+    describe("the sitemap source", () => {
+      test("is paged over the tenant's published pages with their published_at, and shows a publish after its announce", async () => {
+        const at = new Date("2026-12-01T10:00:00.000Z")
+        await published("a", "posts", "hello", { title: "Hello" }, at)
+        await published("a", "notes", "note", { title: "Note" })
+        await published("b", "posts", "theirs", { title: "Theirs" })
+        await announce()
+        const { body } = serve()
+        expect(JSON.parse(await body("http://a.com/_sitemap?offset=0&limit=0"))).toEqual({ total: 2, entries: [] })
+        expect(JSON.parse(await body("http://a.com/_sitemap"))).toEqual({
+          total: 2,
+          entries: [{ loc: "/hello", lastmod: "2026-12-01T10:00:00.000Z" }, { loc: "/start" }],
+        })
+        expect(JSON.parse(await body("http://a.com/_sitemap?offset=1&limit=1")).entries).toEqual([{ loc: "/start" }])
+        expect(JSON.parse(await body("http://b.com/_sitemap")).entries.map(({ loc }: { loc: string }) => loc)).toEqual([
+          "/theirs",
+          "/start",
+        ])
+        await published("a", "news", "fresh", { title: "Fresh" })
+        expect(JSON.parse(await body("http://a.com/_sitemap")).total).toBe(2)
+        await announce()
+        expect(JSON.parse(await body("http://a.com/_sitemap")).total).toBe(3)
+      })
+    })
+
+    describe("in draft mode", () => {
+      const ALLOWED = parsePolicies(
+        `@id("drafts")
+permit (principal == User::"editor", action == Action::"cms:readDrafts", resource is Tenant);`,
+        "server/policies/cms.cedar",
+      )
+      const SCHEMA = resolveSchema([
+        parseSchema(
+          `entity User;
+entity Tenant;
+action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
+          "server/policies/cms.cedarschema",
+        ),
+      ]).schema
+      const set: AuthzSet = {
+        policies: ALLOWED.map((policy) => ({ id: "drafts", source: "cms.cedar:1", policy })),
+        index: { "cms:readDrafts|User|Tenant": [0] },
+        contexts: { "cms:readDrafts": { kind: "record" as const, attributes: new Map() } },
+        entityTypes: SCHEMA.entityTypes,
+        actions: { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } },
+      }
+      const known = (ids: readonly string[]) => ids.map((id) => ({ id, attrs: {} }))
+
+      test("no output holds a draft, for an editor whose own query reads them too", async () => {
+        setAuthz({
+          engine: () => import("../../hamur/src/server/authz/check.ts"),
+          policies: async () => ({ default: set }),
+          entities: async () => ({
+            default: defineEntities({
+              principal: (event) => {
+                const id = event.url.searchParams.get("user")
+                return id === null ? null : { type: "User", id }
+              },
+              sources: { User: known, Tenant: known },
+            }),
+          }),
+        })
+        try {
+          await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"] }] })
+          await published("a", "posts", "open", { title: "Open" })
+          await createEntry(writer("a"), "posts", {
+            id: "secret",
+            path: "/secret",
+            data: { title: "Secret" },
+            body: md("s"),
+          })
+          await announce()
+          const { body, get } = serve(LLMS, LOCKED, { draft: true })
+          expect(await body("http://a.com/_own?user=editor")).toContain("Secret")
+          for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml", "/open.md"]) {
+            const answer = await body(`http://a.com${path}?user=editor`)
+            expect(answer, path).toMatch(/open/i)
+            expect(answer, path).not.toMatch(/secret/i)
+          }
+          expect((await get("http://a.com/secret.md?user=editor")).status).toBe(404)
+        } finally {
+          setAuthz(undefined)
+        }
+      })
+    })
+
+    describe("feeds", () => {
+      const FEEDS = [
+        { path: "/feed.xml", collections: ["posts", "news"], limit: 2 },
+        { path: "/atom.xml", collections: ["posts", "news"], format: "atom", limit: 2, title: "A's atom" },
+        { path: "/feed.json", collections: ["posts", "news"], format: "json", limit: 2, description: "Latest" },
+        { path: "/empty.xml", collections: ["gone"], format: "atom" },
+      ]
+
+      async function entries() {
+        await site("a", { feeds: FEEDS })
+        await site("b")
+        await published("a", "posts", "old", { title: "Old" }, new Date("2026-12-01T00:00:00.000Z"))
+        await published("a", "news", "mid", { description: "No title" }, new Date("2026-12-02T00:00:00.000Z"))
+        await published("a", "posts", "new", { title: "New" }, new Date("2026-12-03T00:00:00.000Z"))
+        await announce()
+      }
+
+      test("rss lists the latest limit entries of its collections together, newest first", async () => {
+        await entries()
+        const { get } = serve()
+        const answer = await get("http://a.com/feed.xml")
+        expect(answer.headers.get("content-type")).toBe("application/rss+xml; charset=utf-8")
+        const rss = await answer.text()
+        expect(rss).toContain("<title>Site A</title>")
+        expect(rss).toContain("<description>About us</description>")
+        expect(rss.indexOf("<title>New</title>")).toBeLessThan(rss.indexOf("<title>/mid</title>"))
+        expect(rss).toContain("<link>https://a.com/new</link>")
+        expect(rss).toContain("<description>No title</description>")
+        expect(rss).not.toContain("Old")
+        expect((await get("http://b.com/feed.xml")).status).toBe(404)
+      })
+
+      test("atom and json write the same items in their own shape", async () => {
+        await entries()
+        const { get, body } = serve()
+        const atom = await body("http://a.com/atom.xml")
+        expect(atom).toContain("<title>A&apos;s atom</title>")
+        expect(atom).toContain("<updated>2026-12-03T00:00:00.000Z</updated>")
+        expect(atom).toContain("<summary>No title</summary>")
+        const json = await get("http://a.com/feed.json")
+        expect(json.headers.get("content-type")).toBe("application/feed+json; charset=utf-8")
+        const feed = (await json.json()) as {
+          description: string
+          items: Array<{ title: string; content_text: string }>
+        }
+        expect(feed.description).toBe("Latest")
+        expect(feed.items.map(({ title }) => title)).toEqual(["New", "/mid"])
+        expect(feed.items[0]!.content_text).toBe("New")
+      })
+
+      test("a collection the site does not have is skipped and logged once; an empty atom feed answers", async () => {
+        await entries()
+        const { get, lines } = serve()
+        const empty = await get("http://a.com/empty.xml")
+        expect(empty.status).toBe(200)
+        expect(await empty.text()).not.toContain("<entry>")
+        await get("http://a.com/empty.xml")
+        const logged = lines.filter((line) => line.includes("cms: feed"))
+        expect(logged).toHaveLength(1)
+        expect(logged[0]).toContain(
+          'cms: feed /empty.xml of site a lists collection \\"gone\\", which this site does not have',
+        )
+      })
+
+      test("a publish shows on the next request after its announce", async () => {
+        await entries()
+        const { body } = serve()
+        expect(await body("http://a.com/feed.xml")).toContain("<title>New</title>")
+        await published("a", "posts", "newest", { title: "Newest" })
+        expect(await body("http://a.com/feed.xml")).not.toContain("Newest")
+        await announce()
+        expect(await body("http://a.com/feed.xml")).toContain("<title>Newest</title>")
+        await trashEntry(writer("a"), "posts", "newest", { version: 2 })
+        await announce()
+        expect(await body("http://a.com/feed.xml")).not.toContain("Newest")
+      })
+
+      test.each([
+        [{}, "settings.feeds must be an array (got {})"],
+        [[{ path: "/f.xml", collections: ["posts"], url: "x" }], 'settings.feeds[0] has no key "url"'],
+        [
+          [{ path: "feed.xml", collections: ["posts"] }],
+          'settings.feeds[0].path must start with "/" and hold no "?" or "#" (got "feed.xml")',
+        ],
+        [
+          [{ path: "/api/feed.xml", collections: ["posts"] }],
+          'settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another',
+        ],
+        [
+          [{ path: "/admin/feed.xml", collections: ["posts"] }],
+          'settings.feeds[0].path "/admin/feed.xml" is served by Hamur or the CMS; choose another',
+        ],
+        [
+          [{ path: "/llms.txt", collections: ["posts"] }],
+          'settings.feeds[0].path "/llms.txt" is served by Hamur or the CMS; choose another',
+        ],
+        [
+          [
+            { path: "/feed.xml", collections: ["posts"] },
+            { path: "/feed.xml", collections: ["posts"] },
+          ],
+          'settings.feeds[1].path "/feed.xml" is used twice',
+        ],
+        [[{ path: "/f.xml", collections: [] }], "settings.feeds[0].collections must name at least one collection"],
+        [
+          [{ path: "/f.xml", collections: ["authors"] }],
+          'settings.feeds[0].collections[0] "authors" is not a page collection the CMS stores on this site',
+        ],
+        [
+          [{ path: "/f.xml", collections: ["posts"], format: "xml" }],
+          'settings.feeds[0].format must be "rss", "atom" or "json" (got "xml")',
+        ],
+        [[{ path: "/f.xml", collections: ["posts"], title: 3 }], "settings.feeds[0].title must be a string (got 3)"],
+        [
+          [{ path: "/f.xml", collections: ["posts"], description: false }],
+          "settings.feeds[0].description must be a string (got false)",
+        ],
+        [
+          [{ path: "/f.xml", collections: ["posts"], limit: 0 }],
+          "settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)",
+        ],
+        [
+          [{ path: "/f.xml", collections: ["posts"], limit: 501 }],
+          "settings.feeds[0].limit must be a whole number from 1 to 500 (got 501)",
+        ],
+      ])("checkFeeds answers 422 for %j", (value, message) => {
+        let thrown: { status?: number; message?: string } | undefined
+        try {
+          checkFeeds(value, ["posts", "news"], "/admin")
+        } catch (error) {
+          thrown = error as typeof thrown
+        }
+        expect(thrown).toMatchObject({ status: 422, message })
+      })
+
+      test("a stored feed a save would refuse is not answered", async () => {
+        await site("a", {
+          feeds: [
+            { path: "/bad.xml", collections: ["posts"], limit: "1; drop table cms_entries" },
+            { path: "/good.xml", collections: ["posts"] },
+          ],
+        })
+        const { get } = serve()
+        expect((await get("http://a.com/bad.xml")).status).toBe(404)
+        expect((await get("http://a.com/good.xml")).status).toBe(200)
+      })
+
+      test("a page an access rule protects is in no llms file, sitemap or feed", async () => {
+        await entries()
+        await published("a", "posts", "locked", { title: "Locked" })
+        await announce()
+        const { body } = serve()
+        for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml"])
+          expect(await body(`http://a.com${path}`), path).not.toMatch(/locked/i)
+      })
+
+      test("a page under an access rule is in no output whichever form of its path an entry or a feed holds", async () => {
+        const at = new Date("2026-12-04T00:00:00.000Z")
+        const forms = [
+          "/locked",
+          "/locked/",
+          "/%6cocked",
+          "/locked.html",
+          "/locked/index.html",
+          "//locked",
+          "/x/../locked",
+        ]
+        await site("a", {
+          feeds: ["/locked.html", "/locked/index.html", "/feed.xml"].map((path) => ({ path, collections: ["posts"] })),
+        })
+        for (const [index, path] of forms.entries()) {
+          await createEntry(writer("a", at), "posts", {
+            id: `p${index}`,
+            path,
+            data: { title: `Secret ${index}`, description: "Secret" },
+            body: md("Secret"),
+          })
+          await publishEntry(writer("a", at), "posts", `p${index}`, { version: 1 })
+        }
+        await published("a", "posts", "open", { title: "Open" })
+        await announce()
+        const { body, get } = serve()
+        for (const path of [
+          "/feed.xml",
+          "/locked.html",
+          "/locked/index.html",
+          "/llms.txt",
+          "/llms-full.txt",
+          "/_sitemap",
+        ]) {
+          const answer = await body(`http://a.com${path}`)
+          expect(answer, path).not.toMatch(/secret|locked(?!\.html|\/index)/i)
+          expect(answer, path).toMatch(/open/i)
+        }
+        for (const path of ["/locked.md", "/%6cocked.md", "/locked.html.md", "/locked/index.html.md"])
+          expect((await get(`http://a.com${path}`)).status, path).toBe(404)
+      })
+
+      test("protected pages take no place in a feed: it reads on until it holds its limit", async () => {
+        await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"], limit: 2 }] })
+        const at = (day: number) => new Date(Date.UTC(2026, 10, day))
+        for (const day of [1, 2, 3]) await published("a", "posts", `open${day}`, { title: `Open ${day}` }, at(day))
+        for (const day of [4, 5, 6, 7]) {
+          const write = writer("a", at(day))
+          await createEntry(write, "posts", {
+            id: `m${day}`,
+            path: `/members/${day}`,
+            data: { title: "Member" },
+            body: md("m"),
+          })
+          await publishEntry(write, "posts", `m${day}`, { version: 1 })
+        }
+        await announce()
+        const { body } = serve(LLMS, { "/members/**": { basicAuth: { username: "admin", password: "secret" } } })
+        const rss = await body("http://a.com/feed.xml")
+        expect([...rss.matchAll(/<title>(Open \d|Member)<\/title>/g)].map((match) => match[1])).toEqual([
+          "Open 3",
+          "Open 2",
+        ])
+      })
+
+      test("an edited file entry is listed with the fields its file holds", async () => {
+        await site("a", { feeds: [{ path: "/feed.xml", collections: ["docs"] }] })
+        const mixed = { maxRows: 100, files: async (name: string) => (name === "docs" ? [guide] : undefined) }
+        const at = { ...writer("a", new Date(Date.now() - HOUR)), mixed }
+        await updateEntry(at, "docs", "start", { version: 0, body: md("Edited") })
+        const row = await db.first<{
+          version: number
+        }>`select version from cms_entries where tenant_id = 'a' and id = 'start'`
+        const { status } = (await db.first<{ status: string }>`select status from cms_entries where id = 'start'`)!
+        if (status === "draft") await publishEntry(at, "docs", "start", { version: Number(row!.version) })
+        await announce()
+        const rss = await serve().body("http://a.com/feed.xml")
+        expect(rss).toContain("<title>Start</title>")
+        expect(rss).toContain("<description>From the file</description>")
+      })
+
+      test("a base site without site.url answers its feeds with links of the request's origin, an empty atom feed too", async () => {
+        await site("base", {
+          feeds: [
+            { path: "/feed.xml", collections: ["posts"] },
+            { path: "/atom.xml", collections: ["news"], format: "atom" },
+          ],
+        })
+        await published("base", "posts", "hello", { title: "Hello" })
+        await announce()
+        const { get } = serve(LLMS, {}, { siteUrl: "" })
+        const rss = await get("http://localhost:3000/feed.xml")
+        expect(rss.status).toBe(200)
+        expect(await rss.text()).toContain("<link>http://localhost:3000/hello</link>")
+        expect((await get("http://localhost:3000/atom.xml")).status).toBe(200)
+      })
+
+      test("below app.baseURL a feed's path and links carry it", async () => {
+        await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"] }] })
+        await published("a", "posts", "hello", { title: "Hello" })
+        await announce()
+        const { body } = serve(LLMS, {}, { baseURL: "/shop/" })
+        expect(await body("http://a.com/shop/feed.xml")).toContain("<link>https://a.com/shop/hello</link>")
+      })
+
+      test("a feed whose path ends in .md answers with content.raw on", async () => {
+        await site("a", { feeds: [{ path: "/feed.md", collections: ["posts"] }] })
+        await published("a", "posts", "hello", { title: "Hello" })
+        await announce()
+        expect(await serve().body("http://a.com/feed.md")).toContain("<title>Hello</title>")
+      })
+
+      test("a save of the feeds through the admin's API shows on the next request", async () => {
+        await entries()
+        const { get, body } = serve()
+        const save = (feeds: unknown) =>
+          get("http://a.com/admin/api/settings", {
+            method: "PATCH",
+            headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+            body: JSON.stringify({ feeds }),
+          })
+        expect(await body("http://a.com/feed.xml")).not.toContain("<title>Old</title>")
+        expect((await save([{ path: "/feed.xml", collections: ["posts"] }])).status).toBe(200)
+        expect(await body("http://a.com/feed.xml")).toContain("<title>Old</title>")
+        expect((await save([{ path: "/new.xml", collections: ["posts"] }])).status).toBe(200)
+        expect((await get("http://a.com/feed.xml")).status).toBe(404)
+        expect((await get("http://a.com/new.xml")).status).toBe(200)
+      })
+
+      test("a save between the read of the feeds and the fill of one never keeps the old feed", async () => {
+        await entries()
+        let reads = 0
+        const database = () => {
+          const own: Database = Object.create(db)
+          own.first = (async (...args: Parameters<Database["first"]>) => {
+            const row = await db.first(...args)
+            if (++reads === 1) {
+              const feeds = [{ path: "/feed.xml", collections: ["posts", "news"], limit: 1 }]
+              await db.run`${statement((bind, dialect) => `update cms_tenants set settings = ${bindJson(bind, dialect, { feeds })} where id = 'a'`)}`
+              await revalidateTag(settingsTag("a"))
+            }
+            return row
+          }) as unknown as Database["first"]
+          return own
+        }
+        const { body } = serve(LLMS, LOCKED, { database })
+        await body("http://a.com/feed.xml")
+        const rss = await body("http://a.com/feed.xml")
+        expect(rss).toContain("<title>New</title>")
+        expect(rss).not.toContain("<title>/mid</title>")
+      })
+
+      test("checkFeeds passes a valid list", () => {
+        expect(checkFeeds(FEEDS.slice(0, 3), ["posts", "news"], "/admin")).toEqual(FEEDS.slice(0, 3))
+      })
+    })
   })
-})
+}
+
+suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
+const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+suite(
+  "bun-sql (postgres)",
+  "postgres",
+  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
+)
+const mysql = process.env.HAMUR_TEST_MYSQL_URL
+suite(
+  "bun-sql (mysql)",
+  "mysql",
+  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
+)

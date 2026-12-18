@@ -1,5 +1,3 @@
-/// <reference path="../env.d.ts" />
-import { adminPath } from "#hamur/cms/tenancy"
 import { createError } from "hamur/server"
 
 export type FeedFormat = "rss" | "atom" | "json"
@@ -28,11 +26,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
 
-/** Whether Hamur or the CMS answers `path` itself. */
-const isServed = (path: string): boolean =>
+/** Whether Hamur or the CMS, with its admin at `adminPath`, answers `path` itself. */
+const isServed = (path: string, adminPath: string): boolean =>
   SERVED.has(path) || under(path, adminPath) || under(path, "/api") || under(path, "/_hamur")
 
-function problemOf(value: unknown, collections: readonly string[]): string | undefined {
+function problemOf(value: unknown, collections: readonly string[], adminPath: string): string | undefined {
   if (!Array.isArray(value)) return `settings.feeds must be an array (got ${shown(value)})`
   const paths = new Set<string>()
   for (const [index, feed] of value.entries()) {
@@ -43,7 +41,7 @@ function problemOf(value: unknown, collections: readonly string[]): string | und
     const { path } = feed
     if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path))
       return `${at}.path must start with "/" and hold no "?" or "#" (got ${shown(path)})`
-    if (isServed(path)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
+    if (isServed(path, adminPath)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
     if (paths.has(path)) return `${at}.path ${shown(path)} is used twice`
     paths.add(path)
     const listed = feed.collections
@@ -64,25 +62,21 @@ function problemOf(value: unknown, collections: readonly string[]): string | und
 }
 
 /**
- * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores. The first problem
- * is a 422 whose message names it.
+ * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores and `adminPath` is
+ * `cms.admin.path`. The first problem is a 422 whose message names it.
  */
-export function checkFeeds(value: unknown, collections: readonly string[]): Feed[] {
-  const problem = problemOf(value, collections)
+export function checkFeeds(value: unknown, collections: readonly string[], adminPath: string): Feed[] {
+  const problem = problemOf(value, collections, adminPath)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
   return value as Feed[]
 }
 
 /** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has. */
-export function readFeeds(value: unknown): Feed[] {
+export function readFeeds(value: unknown, adminPath: string): Feed[] {
   if (!Array.isArray(value)) return []
   return value.filter((feed): feed is Feed => {
     const listed: unknown[] = isRecord(feed) && Array.isArray(feed.collections) ? feed.collections : []
-    return (
-      problemOf(
-        [feed],
-        listed.filter((name) => typeof name === "string"),
-      ) === undefined
-    )
+    const names = listed.filter((name): name is string => typeof name === "string")
+    return problemOf([feed], names, adminPath) === undefined
   })
 }
