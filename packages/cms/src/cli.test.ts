@@ -74,7 +74,7 @@ test(
     expect(tables).toContain("cms_deletes")
     expect(tables).toContain("cms_redirects")
     expect(tables).toContain("cms_redirect_sets")
-    expect(tables).toHaveLength(18)
+    expect(tables).toHaveLength(19)
   },
   TIMEOUT,
 )
