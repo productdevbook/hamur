@@ -326,6 +326,18 @@ function suite(
       expect(Number(found!.n)).toBe(2)
     })
 
+    test("a cms_redirects row is refused unless to_path is a path on this site", async () => {
+      const insert = async (to: string) =>
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at) values ('a', ${`/r${to}`}, ${to}, 301, 'manual', ${iso})`
+      for (const to of ["//evil.test", "/\\evil.test", "https://evil.test", "evil.test", ""])
+        await expect(insert(to), to).rejects.toThrow()
+      await insert("/")
+      await insert("/a//b?x=1")
+      await expect(
+        (async () => await db.run`update cms_redirects set to_path = '//evil.test' where to_path = '/'`)(),
+      ).rejects.toThrow()
+    })
+
     test("a row of 1,900,000 bytes is saved, one of 1,900,001 answers 413", async () => {
       const fits = entryRow("a", "posts/fits", "/fits", ENTRY_MAX_BYTES)
       expect(entrySize(fits)).toBe(1_900_000)

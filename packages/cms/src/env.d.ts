@@ -12,8 +12,6 @@ declare module "#hamur/cms/publish" {
 }
 
 declare module "#hamur/cms/tenancy" {
-  /** `cms.tenancy` is set. */
-  export const tenancy: boolean
   /** `app.baseURL`. */
   export const baseURL: string
   /** `cms.admin.path`. */

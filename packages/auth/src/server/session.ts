@@ -9,7 +9,7 @@ import {
   type SessionOptions,
   type HamurEvent,
 } from "hamur/server"
-import { readSecret, servesTenants, DiagnosticError } from "hamur/server/internal"
+import { BASE_TENANT, readSecret, servesTenants, DiagnosticError } from "hamur/server/internal"
 import { HAMUR_E5118 } from "../diagnostics/HAMUR_E5118.ts"
 import { HAMUR_E5119 } from "../diagnostics/HAMUR_E5119.ts"
 import type { User, UserSessionData } from "../index.ts"
@@ -64,14 +64,15 @@ const tenantOf = (event: HamurEvent): string | undefined => (servesTenants() ? u
 
 /**
  * The request's session. In an app with tenants one written on another tenant is refused with 401 and its cookie cleared: cookies
- * are per host, so it reaches another tenant only when copied.
+ * are per host, so it reaches another tenant only when copied. One written before the app had tenants holds none and is the base
+ * site's.
  */
 async function ownSession(event: HamurEvent): Promise<Session<Data>> {
   const session = await sessionOf(event)
   const tenant = tenantOf(event)
   const data = session.data as Record<string, unknown>
-  if (tenant === undefined || isTokenRequest(event) || !Object.keys(data).length || data[TENANT] === tenant)
-    return session
+  const owner = data[TENANT] ?? BASE_TENANT
+  if (tenant === undefined || isTokenRequest(event) || !Object.keys(data).length || owner === tenant) return session
   if (!isSocketEvent(event)) await session.clear()
   throw createError({ status: 401, message: "This session is not valid for this site" })
 }

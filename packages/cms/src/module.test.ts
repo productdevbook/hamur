@@ -145,12 +145,21 @@ test(
         "cms:0002_content.sql",
         "cms:0003_media.sql",
         "cms:0004_site.sql",
+        "cms:0005_redirect_target.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
       expect(await migrate(db, migrations)).toEqual([])
       const rows = await db.sql<{ id: string }>`select id from _hamur_migrations order by id`
-      expect(rows.map((row) => row.id)).toEqual(["0001", "0002", "cms:0001", "cms:0002", "cms:0003", "cms:0004"])
+      expect(rows.map((row) => row.id)).toEqual([
+        "0001",
+        "0002",
+        "cms:0001",
+        "cms:0002",
+        "cms:0003",
+        "cms:0004",
+        "cms:0005",
+      ])
     } finally {
       await db.close()
     }

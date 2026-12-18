@@ -13,11 +13,6 @@ export function tenantTopic(tenant: string, ...parts: string[]): string {
   return ["cms", tenant, ...parts].map(part).join(":")
 }
 
-/** A rate-limit key of a tenant, `<tenant>:<key>`, so one site's traffic never spends another's limit. */
-export function tenantRateKey(tenant: string, key: string): string {
-  return `${tenant}:${key}`
-}
-
 /** The sender of a tenant's mail: its `settings.mailFrom`, else `undefined`, the app's own sender. */
 export async function tenantMailFrom(db: Database, tenant: string): Promise<string | undefined> {
   const row = await db.first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`

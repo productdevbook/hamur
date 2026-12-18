@@ -3,17 +3,18 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createAppHandler } from "../../../hamur/src/runtime/handler.ts"
 import { siteBase } from "../../../hamur/src/shared/site.ts"
+import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import { setTenantResolver, siteOfTenant } from "../../../hamur/src/server/tenant-source.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
-import { defineMiddleware, type HamurEvent, type TenantSource } from "hamur/server"
+import { defineMiddleware, useSession, type HamurEvent, type TenantSource } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { tenantBlobPath, tenantMailFrom, tenantRateKey, tenantTopic } from "./keys.ts"
-import { createRequestStep, SUSPENDED, UNOWNED } from "./request.ts"
-import { createCmsTenantSource } from "./tenants.ts"
+import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
+import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
+import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
 mockAuthTemplates()
 mock.module("#hamur/auth/options", () => ({ session: {} }))
@@ -131,15 +132,26 @@ const handoffStep = defineMiddleware(({ event }) =>
   event.request.method === "GET" ? answerHandoff(event, "/admin") : undefined,
 )
 
-/** An app handler with the CMS's source and request list, the page `/` cached a minute, and test steps for the session. */
+/** The base site's prerendered page `/pricing` and its payload, as the build writes them. */
+const FILES: Record<string, string> = {
+  "pricing/index.html": "<p>prerendered pricing</p>",
+  "pricing/_payload.json": '{"data":{}}',
+}
+
+/**
+ * An app handler with the CMS's source, its gate and request list, the base site's prerendered `/pricing`, the page `/` cached
+ * a minute, a route rule's redirect, a middleware of the app, and test steps for the session.
+ */
 function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: TenantSource } = {}) {
   let renders = 0
-  const step = createRequestStep({
-    database: () => db,
-    tenancy: options.tenancy ?? true,
-    baseURL: "/",
-    adminPath: "/admin",
-  })
+  const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
+  const tenancy = options.tenancy ?? true
+  const tenantSource =
+    options.tenantSource ??
+    (tenancy
+      ? source({ maxAge: 0, missMaxAge: 0, gate: createGate({ baseURL: "/", adminPath: "/admin" }) })
+      : undefined)
+  const warnings: string[] = []
   const handler = createAppHandler({
     routes: [{ name: "index", path: "/", children: [], component: async () => ({ default: "index" }) }],
     adapter: { render: async () => ({ body: `<p>render ${++renders}</p>` }) },
@@ -147,9 +159,14 @@ function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: Ten
     runtime: { name: "bun" },
     site: siteBase({ url: "https://example.com", name: "Example" }, "production"),
     siteEnv: {},
-    tenantSource: options.tenantSource ?? source({ maxAge: 0, missMaxAge: 0 }),
-    routeRules: { "/": { cache: { maxAge: 60 } } },
-    server: { logLevel: "silent" },
+    ...(tenantSource ? { tenantSource } : {}),
+    routeRules: { "/": { cache: { maxAge: 60 } }, "/ruled": { redirect: "/" } },
+    server: { logLevel: "warn" },
+    writeLine: (_level: string, line: string) => void warnings.push(line),
+    files: {
+      read: async (path: string) =>
+        path in FILES ? { open: () => FILES[path]!, size: FILES[path]!.length, mtimeMs: 0 } : undefined,
+    },
     ...(options.origin ? { origin: options.origin } : {}),
     serverRoot: [
       {
@@ -157,6 +174,7 @@ function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: Ten
         kind: "module",
         server: {
           middleware: [
+            { route: "/app-step", handler: defineMiddleware(() => new Response("app step")) },
             defineMiddleware(({ event }) => step(event)),
             { route: "/admin/handoff", handler: handoffStep },
             {
@@ -176,6 +194,13 @@ function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: Ten
               route: "/me",
               handler: defineMiddleware(async ({ event }) => Response.json(await getUserSession(event))),
             },
+            {
+              route: "/legacy",
+              handler: defineMiddleware(async ({ event }) => {
+                await (await useSession(event)).update({ user: { id: "u0" } })
+                return new Response("old")
+              }),
+            },
           ],
         },
       },
@@ -183,7 +208,7 @@ function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: Ten
   } as unknown as Parameters<typeof createAppHandler>[0])
   const get = (url: string, init: RequestInit = {}) =>
     handler.fetch(new Request(url, { ...init, headers: { accept: "text/html", ...init.headers } }))
-  return { get }
+  return { get, fetch: (request: Request) => handler.fetch(request), warnings }
 }
 
 const cookieOf = (response: Response) =>
@@ -192,8 +217,8 @@ const cookieOf = (response: Response) =>
     .map((line) => line.split(";")[0])
     .join("; ")
 
-describe("the CMS's request step", () => {
-  test("a suspended tenant's site answers 503 before the cache, its admin aside", async () => {
+describe("the tenant source's gate", () => {
+  test("a suspended tenant's site answers 503 before the cache, the route rules and the middleware, its admin aside", async () => {
     await tenant("c", [{ host: "c.com", primary: true }])
     const { get } = serve()
     expect(await (await get("http://c.com/")).text()).toContain("render 1")
@@ -204,11 +229,60 @@ describe("the CMS's request step", () => {
     expect(suspended.headers.get("content-type")).toBe("text/plain; charset=utf-8")
     expect(suspended.headers.get("retry-after")).toBe("3600")
     expect(await suspended.text()).toBe(SUSPENDED)
+    for (const path of ["/ruled", "/app-step", "/pricing"]) expect((await get(`http://c.com${path}`)).status).toBe(503)
     expect((await get("http://c.com/admin")).status).not.toBe(503)
     expect((await get("http://c.com/admin/x")).status).not.toBe(503)
     expect((await get("http://example.com/")).status).toBe(200)
   })
 
+  test("a host that is neither a tenant's nor the base site's answers 404 before prerendered files, payloads, route rules and middleware", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve({ origin: "https://public.test" })
+    expect(await (await get("http://example.com/pricing")).text()).toBe("<p>prerendered pricing</p>")
+    expect((await get("http://example.com/pricing/_payload.json")).status).toBe(200)
+    expect((await get("http://example.com/ruled")).status).toBe(307)
+    expect(await (await get("http://example.com/app-step")).text()).toBe("app step")
+    for (const path of ["/", "/pricing", "/pricing/_payload.json", "/ruled", "/app-step", "/admin"]) {
+      const unowned = await get(`http://nobody.test${path}`)
+      expect(unowned.status, path).toBe(404)
+      expect(await unowned.text(), path).toBe(UNOWNED)
+    }
+    expect((await get("http://example.com/")).status).toBe(200)
+    expect((await get("http://public.test/")).status).toBe(200)
+    expect((await get("http://c.com/")).status).toBe(200)
+  })
+
+  test("without cms.tenancy the app has no tenants and a host nobody owns gets the base site", async () => {
+    const { get } = serve({ tenancy: false })
+    expect((await get("http://nobody.test/")).status).toBe(200)
+    expect(await (await get("http://nobody.test/pricing")).text()).toBe("<p>prerendered pricing</p>")
+  })
+
+  test("the gate answers before every stage, but never a prerender's request", async () => {
+    const { get, fetch } = serve({ tenantSource: source({ gate: () => new Response("gated", { status: 418 }) }) })
+    for (const path of ["/", "/pricing", "/ruled", "/app-step"])
+      expect((await get(`http://example.com${path}`)).status).toBe(418)
+    const prerender = markPrerender(new Request("http://example.com/", { headers: { accept: "text/html" } }))
+    expect((await fetch(prerender)).status).toBe(200)
+  })
+
+  test("a suspended status is kept past 10,000 other tenants, as long as the resolver keeps the site", async () => {
+    let row: { id: string; status: string } = { id: "s", status: "suspended" }
+    const fake = { first: async () => ({ ...row, name: row.id, settings: "{}", primary_host: `${row.id}.com` }) }
+    const { lookup } = createCmsTenantSource({ database: () => fake as never })
+    await lookup("s.com")
+    for (let i = 0; i < 10_001; i++) {
+      row = { id: `t${i}`, status: "active" }
+      await lookup(`t${i}.com`)
+    }
+    expect(isSuspended("s")).toBe(true)
+    row = { id: "s", status: "active" }
+    await lookup("s.com")
+    expect(isSuspended("s")).toBe(false)
+  })
+})
+
+describe("the CMS's request step", () => {
   test("a cms_redirects row of the path answers its status to to_path with the query, never cached; other methods pass", async () => {
     await tenant("c", [{ host: "c.com", primary: true }])
     await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
@@ -224,21 +298,67 @@ describe("the CMS's request step", () => {
     expect((await get("http://c.com/old", { method: "POST" })).status).not.toBe(301)
   })
 
-  test("with cms.tenancy a host that is neither a tenant's nor the base site's answers 404 word for word", async () => {
-    await tenant("c", [{ host: "c.com", primary: true }])
-    const { get } = serve({ origin: "https://public.test" })
-    const unowned = await get("http://nobody.test/")
-    expect(unowned.status).toBe(404)
-    expect(await unowned.text()).toBe(UNOWNED)
-    expect((await get("http://nobody.test/admin")).status).toBe(404)
-    expect((await get("http://example.com/")).status).toBe(200)
-    expect((await get("http://public.test/")).status).toBe(200)
-    expect((await get("http://c.com/")).status).toBe(200)
+  test("a row is refused when written unless to_path is a path on this site", async () => {
+    const insert = async (to: string) =>
+      await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+        values ('c', ${`/from${to}`}, ${to}, 301, 'manual', ${NOW})`
+    for (const to of ["//evil.test", "/\\evil.test", "https://evil.test", "evil.test", ""])
+      await expect(insert(to), to).rejects.toThrow("cms_redirects.to_path must be a path on this site")
+    await insert("/")
+    await insert("/a//b?x=1")
+    await expect(
+      (async () =>
+        await db.run`update cms_redirects set to_path = '//evil.test' where tenant_id = 'c' and to_path = '/'`)(),
+    ).rejects.toThrow("cms_redirects.to_path must be a path on this site")
+    await expect(
+      (async () =>
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+          values ('c', '/s', '/t', 200, 'manual', ${NOW})`)(),
+    ).rejects.toThrow()
   })
 
-  test("without cms.tenancy a host nobody owns gets the base site", async () => {
-    const { get } = serve({ tenancy: false })
-    expect((await get("http://nobody.test/")).status).toBe(200)
+  test("a stored row whose target leaves the site is skipped and logged once", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    await db.exec("drop trigger cms_redirects_to_path_insert")
+    try {
+      await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+        values ('c', '/away', '//evil.test', 301, 'manual', ${NOW}), ('c', '/far', 'https://evil.test', 302, 'manual', ${NOW})`
+    } finally {
+      const dir = join(MIGRATIONS_DIR, "sqlite")
+      await db.exec("drop trigger cms_redirects_to_path_update")
+      await db.exec(await Bun.file(join(dir, "0005_redirect_target.sql")).text())
+    }
+    const { get, warnings } = serve()
+    for (const path of ["/away", "/away", "/far"]) {
+      const answer = await get(`http://c.com${path}`)
+      expect(answer.status, path).toBe(404)
+      expect(answer.headers.get("location"), path).toBeNull()
+    }
+    const skipped = warnings.filter((line) => line.includes("cms_redirects row"))
+    expect(skipped).toHaveLength(2)
+    expect(skipped[0]).toContain(
+      'cms: the cms_redirects row of c from \\"/away\\" is skipped: to_path must be a path on this site, one \\"/\\" first and never \\"//\\" or a scheme (got \\"//evil.test\\")',
+    )
+  })
+
+  test("the check of a row reads the target and the status", () => {
+    expect(redirectRowProblem("/new", 301)).toBeUndefined()
+    expect(redirectRowProblem("/new", "308")).toBeUndefined()
+    expect(redirectRowProblem("/", 302)).toBeUndefined()
+    for (const to of [
+      "//evil.test",
+      "/\\evil.test",
+      "https://evil.test",
+      "javascript:alert(1)",
+      "",
+      "/a\r\nset-cookie: x",
+      null,
+    ])
+      expect(redirectRowProblem(to, 301), String(to)).toStartWith("to_path must be a path on this site")
+    for (const status of [200, 303, 404, 999, "x"])
+      expect(redirectRowProblem("/new", status)).toBe(
+        `status must be 301, 302, 307 or 308 (got ${JSON.stringify(status)})`,
+      )
   })
 })
 
@@ -266,6 +386,22 @@ describe("sessions per tenant", () => {
     const own = await get("http://a.com/me", { headers: { cookie, accept: "application/json" } })
     expect(own.status).toBe(200)
     expect(await own.json()).toMatchObject({ user: { id: "u1" } })
+  })
+
+  test("a session written before the app had tenants is the base site's: read there, refused with 401 on a tenant", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    const { get } = serve()
+    const cookie = cookieOf(await get("http://example.com/legacy"))
+    const json = { headers: { cookie, accept: "application/json" } }
+    const base = await get("http://example.com/me", json)
+    expect(base.status).toBe(200)
+    expect(base.headers.getSetCookie()).toEqual([])
+    expect(await base.json()).toMatchObject({ user: { id: "u0" } })
+    const refused = await get("http://a.com/me", json)
+    expect(refused.status).toBe(401)
+    expect(await refused.json()).toMatchObject({ message: "This session is not valid for this site" })
+    expect(refused.headers.getSetCookie()[0]).toContain("Max-Age=0")
+    expect(await (await get("http://example.com/me", json)).json()).toMatchObject({ user: { id: "u0" } })
   })
 })
 
@@ -345,10 +481,6 @@ describe("keys of a tenant", () => {
   test("topics are cms:<tenant>:…, as the cache tags", () => {
     expect(tenantTopic("a", "presence", "posts/1")).toBe("cms:a:presence:posts%2F1")
     expect(tenantTopic("b", "presence", "posts/1")).not.toBe(tenantTopic("a", "presence", "posts/1"))
-  })
-
-  test("rate-limit keys start with <tenant>:", () => {
-    expect(tenantRateKey("a", "ip:1.2.3.4")).toBe("a:ip:1.2.3.4")
   })
 
   test("the mail sender is the tenant's settings.mailFrom, else the app's", async () => {

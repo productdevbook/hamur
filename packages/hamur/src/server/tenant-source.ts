@@ -15,6 +15,8 @@ export interface TenantSource {
   maxAge?: number
   /** Seconds a miss is kept, default 5. */
   missMaxAge?: number
+  /** Called once per request with its tenant resolved, before the `request` hook, static files, route rules and middleware; a `Response` it returns is the answer. */
+  gate?(event: HamurEvent): Response | undefined | Promise<Response | undefined>
 }
 
 export function defineTenantSource(source: TenantSource): TenantSource {

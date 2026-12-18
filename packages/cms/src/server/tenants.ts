@@ -13,20 +13,17 @@ interface Row {
   primary_host: string | null
 }
 
-/** As many tenants as the core's resolver keeps per instance. */
-const KEPT = 10_000
+/** The tenants this instance's source last answered as `suspended`, unbounded: one dropped would serve a suspended site. */
+const suspended = new Set<string>()
 
-const statuses = new Map<string, Status>()
-
-/** The status of a tenant as this instance's source last answered it; `undefined` for one it never answered. */
-export function tenantStatus(id: string): Status | undefined {
-  return statuses.get(id)
+/** Whether this instance's source last answered tenant `id` as `suspended`. */
+export function isSuspended(id: string): boolean {
+  return suspended.has(id)
 }
 
 function noteStatus(id: string, status: Status): void {
-  statuses.delete(id)
-  if (statuses.size >= KEPT) statuses.delete(statuses.keys().next().value!)
-  statuses.set(id, status)
+  if (status === "suspended") suspended.add(id)
+  else suspended.delete(id)
 }
 
 /** A tenant's `settings`: JSON text on SQLite and D1, a value on Postgres and MySQL. */

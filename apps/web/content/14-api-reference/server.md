@@ -453,10 +453,13 @@ interface TenantSource {
   byId?(id: string): Promise<(SiteTenant & { id: string }) | undefined>
   maxAge?: number
   missMaxAge?: number
+  gate?(event: HamurEvent): Response | undefined | Promise<Response | undefined>
 }
 function defineTenantSource(source: TenantSource): TenantSource
 function siteOfTenant(id: string): Promise<SiteConfig | undefined>
 ```
+
+`gate(event)` runs once per request, as soon as its tenant is resolved and before anything else answers it: the `request` hook, static and prerendered files, `_payload.json` files, `isr` seeds, route rules, server middleware and the cache. A `Response` it returns is the answer; `undefined` lets the request go on. `useSiteConfig(event)` already holds the request's site. It never runs for a prerender's request or a rewrite's target pass. Use it to answer a host no site owns, or a site that is closed, before the base site's content can reach it.
 
 @include samples/seo/tenant-source.ts
 
@@ -1774,7 +1777,7 @@ interface RateLimitOptions {
 type RateLimitKey = "ip" | "fingerprint" | ((args: { event: HamurEvent; input: unknown }) => string | Promise<string>)
 ```
 
-The window is `window` seconds starting at `floor(now / window) · window`. Each request adds one through `increment` on the storage mount `storage` (default `ratelimit`, in memory when the config mounts none), with the window as its `ttl`. Every answer the step passes carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds to the window's end); above `limit` it throws a 429 `Too Many Requests` that adds `Retry-After` with the same seconds. `key: "ip"` (the default) counts per `getRequestIP(event)`, so set `server.requestIP` behind a proxy; a request without an address counts under `unknown`, and the first such request logs one `warn`. `key: "fingerprint"` counts per `getRequestFingerprint(event)` with its defaults. A function gets the handler's `input` in a handler list (`undefined` in a request list), so a login can count per address and email; it must return a string. The key text is hashed (SHA-256) before it becomes a storage key, so an email never lands in storage. On a handler call each handler counts apart, also for one step in `handlerMiddleware`; elsewhere, steps with the same `limit`, `window` and key text share a count. Each route rule counts apart. `memory` counts per process (per isolate on Workers): mount `storage.ratelimit` on `redis`, `db` or `sqlite` to count across instances, and the cloudflare, vercel and netlify builds warn when it is in memory.
+The window is `window` seconds starting at `floor(now / window) · window`. Each request adds one through `increment` on the storage mount `storage` (default `ratelimit`, in memory when the config mounts none), with the window as its `ttl`. Every answer the step passes carries `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset` (seconds to the window's end); above `limit` it throws a 429 `Too Many Requests` that adds `Retry-After` with the same seconds. `key: "ip"` (the default) counts per `getRequestIP(event)`, so set `server.requestIP` behind a proxy; a request without an address counts under `unknown`, and the first such request logs one `warn`. `key: "fingerprint"` counts per `getRequestFingerprint(event)` with its defaults. A function gets the handler's `input` in a handler list (`undefined` in a request list), so a login can count per address and email; it must return a string. The key text is hashed (SHA-256) before it becomes a storage key, so an email never lands in storage. On a handler call each handler counts apart, also for one step in `handlerMiddleware`; elsewhere, steps with the same `limit`, `window` and key text share a count. Each route rule counts apart. In an app with tenants (a `site.tenants` list or a tenant source) the key starts with the request's tenant id (`base` for the base site), so one client's requests to one site never spend another site's count. `memory` counts per process (per isolate on Workers): mount `storage.ratelimit` on `redis`, `db` or `sqlite` to count across instances, and the cloudflare, vercel and netlify builds warn when it is in memory.
 
 `limit` outside 1 to 1 000 000 throws `TypeError: rateLimit limit must be an integer from 1 to 1000000` where the step is made, `window` outside 1 to 86 400 `TypeError: rateLimit window must be an integer of seconds from 1 to 86400`.
 
