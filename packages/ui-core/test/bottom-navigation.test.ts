@@ -60,7 +60,6 @@ describe('BOTTOM_NAVIGATION_DEFAULTS', () => {
   it('never collapses, listens on the document and handles the arrow keys', () => {
     expect(BOTTOM_NAVIGATION_DEFAULTS).toEqual({
       collapseOnScroll: 'never',
-      scrollContainer: null,
       navigationKeys: true,
     })
   })

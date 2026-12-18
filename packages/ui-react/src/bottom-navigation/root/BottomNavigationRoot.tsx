@@ -43,7 +43,6 @@ export interface BottomNavigationRootProps extends BaseUIComponentProps<
   /**
    * The element whose scroll `collapseOnScroll` follows, or a function returning it. The
    * document's scrolling element by default.
-   * @default null
    */
   scrollContainer?: BottomNavigationScrollContainer | undefined
   /**

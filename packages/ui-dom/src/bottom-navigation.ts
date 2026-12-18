@@ -38,8 +38,7 @@ const bottomNavigationOptions = /* @__PURE__ */ defineOptions({
     default: BOTTOM_NAVIGATION_DEFAULTS.collapseOnScroll,
     doc: 'Whether the bar collapses (`data-collapsed`) when the content scrolls down, or up for content\naligned to the bottom such as a chat. It expands again on a scroll back, at either end, when\nfocus enters it, on a press inside it and when the active Link changes.',
   }),
-  scrollContainer: /* @__PURE__ */ opt.value<BottomNavigationScrollContainer>({
-    default: BOTTOM_NAVIGATION_DEFAULTS.scrollContainer,
+  scrollContainer: /* @__PURE__ */ opt.value<BottomNavigationScrollContainer | undefined>({
     doc: "The element whose scroll `collapseOnScroll` follows, or a function returning it. The\ndocument's scrolling element by default.",
   }),
   navigationKeys: /* @__PURE__ */ opt.boolean({

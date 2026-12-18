@@ -8,7 +8,6 @@ export type BottomNavigationCollapseOnScroll = 'never' | 'down' | 'up'
 
 export const BOTTOM_NAVIGATION_DEFAULTS = {
   collapseOnScroll: 'never' as BottomNavigationCollapseOnScroll,
-  scrollContainer: null,
   navigationKeys: true,
 }
 
