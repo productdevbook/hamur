@@ -23,7 +23,7 @@ export const llms = defineHandler({
       '',
       '> Unstyled, accessible components for React, Vue, Svelte, Solid and Angular. The behavior is ' +
         'written once outside any framework, and each framework gets a thin adapter that renders the ' +
-        'parts. Early preview, still research.',
+        'parts.',
       '',
       '## Guides',
       '',

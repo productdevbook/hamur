@@ -58,7 +58,7 @@ codex plugin marketplace add productdevbook/hamur
 codex plugin add hamur@hamur
 ```
 
-<sub>Early preview, built in public. Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
+<sub>Built in public. Follow along on <a href="https://x.com/productdevbook">X</a> and <a href="https://bsky.app/profile/productdevbook.com">Bluesky</a>.</sub>
 
 &nbsp;
 
