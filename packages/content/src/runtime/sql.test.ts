@@ -6,6 +6,7 @@ import {
   checkQuery,
   createQuery,
   fieldsOf,
+  QUERY_LIMITS,
   runQuery,
   type CollectionQuery,
   type CollectionQueryBuilder,
@@ -28,7 +29,25 @@ const POOLS = {
   author: [{ name: "Ada" }, { name: "Bob" }, undefined, { name: null }, {}, "Ada", { name: "ada" }, { name: 3 }],
   date: ["2026-01-05", "2026-02-01", "2026-03-01", undefined, "2025-12-31", null, "2026-01-05T10:00"],
   nil: [undefined, undefined, undefined, null],
-  v: [105, true, "1x", 1.5, false, undefined, "", [10]],
+  v: [
+    105,
+    true,
+    "1x",
+    1.5,
+    false,
+    undefined,
+    "",
+    [10],
+    1e-7,
+    1e21,
+    0.30000000000000004,
+    -2.5e-8,
+    123456789012345680000,
+  ],
+  o: [
+    ...[{ b: 1, aa: 2 }, { b: 1 }, { aa: [1.5, "x, y"], b: { c: "d: e" } }, ["x", "y"], ["x,y"], [-2, 100, true, null]],
+    ...[{}, [], "x", undefined, 1e-7, { 'x"y': "q", "a\\b": 1, "[0]": 2 }],
+  ],
 } as const
 
 /** 200 entries in id order, so the in-memory engine's source order is the SQL engine's `id` order. */
@@ -86,7 +105,7 @@ const CREATE: Record<Dialect, string> = {
 
 const INSERT: Record<Dialect, string> = {
   sqlite: `INSERT INTO ${TABLE} (id, path, data) VALUES (?, ?, ?)`,
-  postgres: `INSERT INTO ${TABLE} (id, path, data) VALUES ($1, $2, CAST($3 AS jsonb))`,
+  postgres: `INSERT INTO ${TABLE} (id, path, data) VALUES ($1, $2, CAST(CAST($3 AS text) AS jsonb))`,
   mysql: `INSERT INTO ${TABLE} (id, path, data) VALUES (?, ?, ?)`,
 }
 
@@ -136,6 +155,16 @@ const CALLS: Array<[string, (q: CollectionQueryBuilder) => Promise<unknown>]> = 
   ["id >= on a column, order by path DESC", (q) => q.where("id", ">=", "e190").order("path", "DESC").all()],
   ["order by date, v and b", (q) => q.order("date", "ASC").order("v", "DESC").order("b", "ASC").all()],
   ["skip without limit", (q) => q.order("s", "ASC").skip(195).all()],
+  ["order by tags.0: a path never indexes an array", (q) => q.order("tags.0", "DESC").all()],
+  ['o LIKE "%\",\"%": an array\'s JSON has no spaces', (q) => q.where("o", "LIKE", '%","%').all()],
+  ['o LIKE "{\"b\":1%": an object\'s JSON', (q) => q.where("o", "LIKE", '{"b":1%').all()],
+  ['o NOT LIKE "%: %"', (q) => q.where("o", "NOT LIKE", "%: %").all()],
+  ["order by o: arrays and objects by their JSON", (q) => q.order("o", "ASC").all()],
+  ['v LIKE "%e%": a number reads as String(n)', (q) => q.where("v", "LIKE", "%e%").all()],
+  ['v LIKE "0.3%" and "1234%"', (q) => q.where("v", "LIKE", "0.3%").orWhere("v", "LIKE", "1234%").all()],
+  ['o.x"y = "q": a key with a quote', (q) => q.where('o.x"y', "=", "q").all()],
+  ["o.a\\b = 1: a key with a backslash", (q) => q.where("o.a\\b", "=", 1).all()],
+  ["o.[0] IS NOT NULL: a key with a bracket", (q) => q.where("o.[0]", "IS NOT NULL").all()],
   [
     "an empty group is true",
     (q) =>
@@ -146,10 +175,8 @@ const CALLS: Array<[string, (q: CollectionQueryBuilder) => Promise<unknown>]> = 
   ],
 ]
 
-/** What the in-memory engine answers, with the collection's order when the query has none. */
-function inMemory(query: CollectionQuery, order?: [string, QueryDirection]): unknown {
-  return runQuery("things", { type: "data", ...(order ? { order } : {}) }, ENTRIES, query)
-}
+/** The largest number of bound values each database takes in one statement. */
+const BIND_LIMIT: Record<Dialect, number> = { sqlite: 32766, postgres: 65535, mysql: 65535 }
 
 function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
   describe.skipIf(Boolean(skip))(`toSql on ${dialect}${skip ? ` (${skip})` : ""}`, () => {
@@ -162,18 +189,32 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
       conditions,
     })
 
-    /** The rows as entries, through `select` as the in-memory engine picks. */
-    async function answer(query: CollectionQuery, conditions?: SqlTable["conditions"]): Promise<unknown> {
-      const { text, values } = toSql(query, table(conditions))[sqlFragment](dialect, 1)
-      const rows = await backend.all(text, values)
-      if (query.count) return Number(rows[0]!.count)
-      const entries = rows.map((row) => {
+    /** The entries as the table holds them: a jsonb or MySQL JSON column keeps an object's keys in an order of its own. */
+    let stored: ContentEntry[] = []
+
+    const entriesOf = (rows: Row[]): ContentEntry[] =>
+      rows.map((row) => {
         const data = typeof row.data === "string" ? JSON.parse(row.data) : row.data
         return { ...data, id: row.id, path: row.path } as ContentEntry
       })
+
+    /** What the in-memory engine answers over the stored entries, with the collection's order when the query has none. */
+    const inMemory = (query: CollectionQuery, order?: [string, QueryDirection]): unknown =>
+      runQuery("things", { type: "data", ...(order ? { order } : {}) }, stored, query)
+
+    /** The rows as entries, through `select` as the in-memory engine picks. */
+    async function answer(
+      query: CollectionQuery,
+      conditions?: SqlTable["conditions"],
+      all: Backend["all"] = backend.all,
+    ): Promise<unknown> {
+      const { text, values } = toSql(query, table(conditions))[sqlFragment](dialect, 1)
+      const rows = await all(text, values)
+      if (query.count) return Number(rows[0]!.count)
+      const entries = entriesOf(rows)
       if (!query.select) return entries
-      // The rows come first and `limit` keeps only them; ENTRIES make every selected field known, as a row may lack it.
-      return runQuery("things", { type: "data" }, [...entries, ...ENTRIES], {
+      // The rows come first and `limit` keeps only them; the stored entries make every selected field known, as a row may lack it.
+      return runQuery("things", { type: "data" }, [...entries, ...stored], {
         select: query.select,
         limit: entries.length,
       })
@@ -184,6 +225,7 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
       await backend.run(`DROP TABLE IF EXISTS ${TABLE}`)
       await backend.run(CREATE[dialect])
       for (const { id, path, ...data } of ENTRIES) await backend.run(INSERT[dialect], [id, path, JSON.stringify(data)])
+      stored = entriesOf(await backend.all(`SELECT id, path, data FROM ${TABLE} ORDER BY id`, []))
     })
 
     afterAll(async () => {
@@ -215,6 +257,51 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
       expect(await answer({ count: true }, [notSeven])).toBe(199)
     })
 
+    test("the largest query checkQuery accepts binds fewer values than the database takes", async () => {
+      const deep = `o${".x".repeat(99)}`
+      const list = Array.from({ length: QUERY_LIMITS.values }, (_, index) =>
+        index % 3 === 0 ? `x${index}` : index % 3 === 1 ? index : index % 2 === 0,
+      )
+      const shapes: Array<(q: CollectionQueryBuilder) => CollectionQueryBuilder> = [
+        (q) => {
+          for (let index = 0; index < QUERY_LIMITS.conditions; index++) q.orWhere("tags", "NOT IN", list)
+          return q
+        },
+        (q) => {
+          for (let index = 0; index < QUERY_LIMITS.conditions; index++) q.orWhere(deep, "NOT LIKE", "%x%")
+          return q
+        },
+      ]
+      for (const shape of shapes) {
+        const query = await capture((q) => {
+          const built = shape(q)
+          for (let index = 0; index < QUERY_LIMITS.order; index++) built.order(deep, "ASC")
+          return built.all()
+        })
+        const { values } = toSql(query, table())[sqlFragment](dialect, 1)
+        expect(values.length).toBeLessThan(BIND_LIMIT[dialect])
+        expect(await answer(query)).toEqual(inMemory(query))
+      }
+    })
+
+    test.skipIf(dialect !== "mysql")("LIKE reads the same under NO_BACKSLASH_ESCAPES", async () => {
+      const own = new Bun.SQL({ url: process.env.HAMUR_TEST_MYSQL_URL!, max: 1 })
+      try {
+        await own.unsafe("SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',NO_BACKSLASH_ESCAPES')")
+        const all: Backend["all"] = async (text, values) => [...(await own.unsafe<Row[]>(text, [...values]))]
+        for (const call of [
+          (q: CollectionQueryBuilder) => q.where("s", "LIKE", "%\\%").all(),
+          (q: CollectionQueryBuilder) => q.where("s", "NOT LIKE", "%e%").all(),
+          (q: CollectionQueryBuilder) => q.where("o", "LIKE", '%","%').all(),
+        ]) {
+          const query = await capture(call)
+          expect(await answer(query, [], all)).toEqual(inMemory(query))
+        }
+      } finally {
+        await own.close()
+      }
+    })
+
     test("a value that would be SQL is bound and matches nothing", async () => {
       const injected = "x' OR 1=1 --"
       for (const call of [
@@ -232,6 +319,14 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
     })
   })
 }
+
+test("the SQL text holds no backslash, so no sql_mode or string setting reads it another way", async () => {
+  for (const dialect of ["sqlite", "postgres", "mysql"] as const)
+    for (const [, call] of CALLS) {
+      const table: SqlTable = { name: TABLE, dialect, columns: COLUMNS, data: "data", conditions: [] }
+      expect(toSql(await capture(call), table)[sqlFragment](dialect, 1).text).not.toContain("\\")
+    }
+})
 
 test("a field named like SQL is refused by checkQuery before any SQL is written", () => {
   expect(() =>

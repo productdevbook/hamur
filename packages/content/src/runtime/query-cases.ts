@@ -49,6 +49,8 @@ export const WHERE_CASES: QueryCase[] = [
   ["b = 1: a boolean never equals a number", (q) => q.where("b", "=", 1), []],
   ['author.name = "Bob"', (q) => q.where("author.name", "=", "Bob"), ["b"]],
   ['tags = ["y"]: an array equals an equal array', (q) => q.where("tags", "=", ["y"]), ["b"]],
+  ['tags.0 = "x": a path never indexes an array', (q) => q.where("tags.0", "=", "x"), []],
+  ["tags.0 IS NOT NULL", (q) => q.where("tags.0", "IS NOT NULL"), []],
   ["b = true OR n = 2", (q) => q.where("b", "=", true).orWhere("n", "=", 2), ["a", "b", "c"]],
   [
     'n > 1 AND (s LIKE "c%" OR s LIKE "d%")',

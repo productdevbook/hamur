@@ -11,7 +11,7 @@ export interface SqlTable {
   dialect: Dialect
   /** Entry field to column, `{ id: "id", path: "path", locale: "locale" }`; a column holds text or NULL. */
   columns: Readonly<Record<string, string>>
-  /** The JSON column every other field is read from. */
+  /** The JSON column every other field is read from, holding the entry's `JSON.stringify`. */
   data: string
   /** Added with AND to every query. */
   conditions: readonly SqlFragment[]
@@ -19,8 +19,9 @@ export interface SqlTable {
 
 /**
  * One field's value as SQL. `rank` is NULL for null or missing, else 1 boolean, 2 number, 3 string, 4 array, 5 object, the
- * in-memory engine's order between types; `number` is a boolean as 0 or 1 or a number, read at rank 1 and 2; `text` is a
- * string, or an array's or object's JSON, read at rank 3 and up. Each call writes the expression again with its own values.
+ * in-memory engine's order between types; `number` is a boolean as 0 or 1 or a number, read at rank 1 and 2; `text` is
+ * what the in-memory engine reads at rank 2 and up: a number as `String(n)`, a string, an array's or object's
+ * `JSON.stringify`. Each call writes the expression again.
  */
 interface Operand {
   rank(): string
@@ -37,17 +38,26 @@ const FALSE = "(1 = 0)"
 const RANKS = { boolean: 1, number: 2, string: 3 } as const
 const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
+/** A JSON string, then a number, then anything else, in the text postgres writes for a jsonb value. */
+const TOKENS = '("(?:[^"\\\\]|\\\\.)*")|(-?[0-9][0-9.]*)|([^"0-9-]+)'
+/** A JSON string, or the space MySQL writes after a comma or colon outside one. */
+const SPACING = '("(?:[^"\\\\]++|\\\\.)*+")|([,:]) '
+
 const make = createSqlFragment(() => ({ text: "", values: [] }))[sqlFragment]
 const apply = Reflect.apply
 
-/** A lower-case pattern whose backslashes are literal under `ESCAPE '\\'`, as the in-memory LIKE reads them. */
+/** A lower-case pattern under `ESCAPE '!'`: `%` and `_` stay wildcards and every other character is literal, as in memory. */
 const pattern = (value: string): string =>
   Array.from(value, (char) => (char >= "A" && char <= "Z" ? char.toLowerCase() : char))
     .join("")
-    .replaceAll("\\", "\\\\")
+    .replaceAll("!", "!!")
+
+/** A path label SQLite reads as `segment`: inside quotes it decodes JSON escapes, and has no other way to hold a `"`. */
+const label = (segment: string): string => `."${segment.replaceAll("\\", "\\\\").replaceAll('"', "\\u0022")}"`
 
 class Writer {
   readonly values: Values = []
+  readonly #bound = new Map<string, string>()
 
   constructor(
     readonly table: SqlTable,
@@ -58,10 +68,26 @@ class Writer {
     return this.table.dialect
   }
 
-  /** A bound value; postgres gets the type the expression needs, since a placeholder alone has none. */
-  param(value: string | number, type: "text" | "double precision" | "jsonb" | "bigint"): string {
-    this.values.push(value)
-    return this.dialect === "postgres" ? `CAST($${this.firstIndex + this.values.length - 1} AS ${type})` : "?"
+  /** A bound value; postgres gets the type the expression needs, since a placeholder alone has none, and reuses its number. */
+  param(value: string | number, type: "text" | "double precision" | "bigint"): string {
+    if (this.dialect !== "postgres") {
+      this.values.push(value)
+      return "?"
+    }
+    const key = `${type} ${typeof value} ${value}`
+    let placeholder = this.#bound.get(key)
+    if (placeholder === undefined) {
+      this.values.push(value)
+      placeholder = `CAST($${this.firstIndex + this.values.length - 1} AS ${type})`
+      this.#bound.set(key, placeholder)
+    }
+    return placeholder
+  }
+
+  /** JSON text bound as text, so no driver encodes it again for a json parameter. */
+  jsonParam(json: string): string {
+    const text = this.param(json, "text")
+    return { sqlite: `json(${text})`, postgres: `CAST(${text} AS jsonb)`, mysql: `CAST(${text} AS JSON)` }[this.dialect]
   }
 
   splice(fragment: SqlFragment): string {
@@ -92,7 +118,7 @@ class Writer {
     return this.dialect === "mysql" && type === "text" ? "CAST(NULL AS CHAR CHARACTER SET utf8mb4)" : "NULL"
   }
 
-  /** A field of `columns` is its column; any other field, and a dotted path, is read from the JSON column. */
+  /** A field of `columns` is its column; any other field, and a dotted path, is read from the JSON column, object keys only. */
   operand(field: string): Operand {
     const [head, ...rest] = field.split(".")
     if (Object.hasOwn(this.table.columns, head!)) {
@@ -107,22 +133,25 @@ class Writer {
     const segments = field.split(".")
     const data = this.quote(this.table.data)
     if (this.dialect === "sqlite") {
-      const path = () => this.param(`$${segments.map((segment) => `."${segment}"`).join("")}`, "text")
-      const value = () => `json_extract(${data}, ${path()})`
-      const operand = this.sqliteOperand(() => `json_type(${data}, ${path()})`, value)
+      const path = () => this.param(`$${segments.map(label).join("")}`, "text")
+      const operand = this.sqliteOperand(
+        () => `json_type(${data}, ${path()})`,
+        () => `json_extract(${data}, ${path()})`,
+        () => `(${data} -> ${path()})`,
+      )
       operand.elements = (test) =>
         `(${operand.rank()} = 4 AND EXISTS (SELECT 1 FROM json_each(${data}, ${path()}) AS "_e" WHERE ${test(
           this.sqliteOperand(
             () => '"_e"."type"',
             () => '"_e"."value"',
+            () => `(${data} -> "_e"."fullkey")`,
           ),
         )}))`
       return operand
     }
     if (this.dialect === "postgres")
-      return this.postgresOperand(
-        () =>
-          `jsonb_extract_path(CAST(${data} AS jsonb), ${segments.map((segment) => this.param(segment, "text")).join(", ")})`,
+      return this.postgresOperand(() =>
+        segments.reduce((json, segment) => `(${json} -> ${this.param(segment, "text")})`, `CAST(${data} AS jsonb)`),
       )
     return this.mysqlOperand(
       () =>
@@ -130,12 +159,13 @@ class Writer {
     )
   }
 
-  sqliteOperand(type: () => string, value: () => string): Operand {
+  /** `raw` is the value's JSON text as stored, which for a number is the `String(n)` it was written with. */
+  sqliteOperand(type: () => string, value: () => string, raw: () => string): Operand {
     return {
       rank: () =>
         `CASE ${type()} WHEN 'true' THEN 1 WHEN 'false' THEN 1 WHEN 'integer' THEN 2 WHEN 'real' THEN 2 WHEN 'text' THEN 3 WHEN 'array' THEN 4 WHEN 'object' THEN 5 END`,
       number: value,
-      text: value,
+      text: () => `CASE ${type()} WHEN 'integer' THEN ${raw()} WHEN 'real' THEN ${raw()} ELSE ${value()} END`,
       json: value,
       elements: () => FALSE,
     }
@@ -147,7 +177,8 @@ class Writer {
         `CASE jsonb_typeof(${value()}) WHEN 'boolean' THEN 1 WHEN 'number' THEN 2 WHEN 'string' THEN 3 WHEN 'array' THEN 4 WHEN 'object' THEN 5 END`,
       number: () =>
         `CASE jsonb_typeof(${value()}) WHEN 'number' THEN CAST(${value()} AS double precision) WHEN 'boolean' THEN CASE WHEN CAST(${value()} AS boolean) THEN 1 ELSE 0 END END`,
-      text: () => `(${value()} #>> '{}')`,
+      text: () =>
+        `(SELECT CASE jsonb_typeof("_t"."v") WHEN 'string' THEN "_t"."v" #>> '{}' ELSE ${this.postgresJson('"_t"."v"')} END FROM (SELECT ${value()} AS "v") AS "_t")`,
       json: value,
       elements: (test) =>
         `CASE WHEN jsonb_typeof(${value()}) = 'array' THEN EXISTS (SELECT 1 FROM jsonb_array_elements(${value()}) AS "_e"("v") WHERE ${test(
@@ -156,20 +187,67 @@ class Writer {
     }
   }
 
+  /** postgres writes jsonb with a space after each comma and colon and a number in full, so its text is rebuilt token by token. */
+  postgresJson(value: string): string {
+    return `(SELECT string_agg(CASE WHEN "_m"."m"[1] IS NOT NULL THEN "_m"."m"[1] WHEN "_m"."m"[2] IS NOT NULL THEN ${this.numberText('"_m"."m"[2]')} ELSE replace("_m"."m"[3], ' ', '') END, '' ORDER BY "_m"."i") FROM regexp_matches(CAST(${value} AS text), ${this.param(TOKENS, "text")}, 'g') WITH ORDINALITY AS "_m"("m", "i"))`
+  }
+
   mysqlOperand(value: () => string): Operand {
+    const v = "`_t`.`v`"
+    const number = this.numberText(`JSON_UNQUOTE(${v})`)
     const operand: Operand = {
       rank: () =>
         `CASE JSON_TYPE(${value()}) WHEN 'BOOLEAN' THEN 1 WHEN 'INTEGER' THEN 2 WHEN 'UNSIGNED INTEGER' THEN 2 WHEN 'DOUBLE' THEN 2 WHEN 'DECIMAL' THEN 2 WHEN 'STRING' THEN 3 WHEN 'ARRAY' THEN 4 WHEN 'OBJECT' THEN 5 END`,
       number: () =>
         `CASE JSON_TYPE(${value()}) WHEN 'BOOLEAN' THEN IF(JSON_UNQUOTE(${value()}) = 'true', 1, 0) WHEN 'INTEGER' THEN CAST(${value()} AS DOUBLE) WHEN 'UNSIGNED INTEGER' THEN CAST(${value()} AS DOUBLE) WHEN 'DOUBLE' THEN CAST(${value()} AS DOUBLE) WHEN 'DECIMAL' THEN CAST(${value()} AS DOUBLE) END`,
-      text: () => `JSON_UNQUOTE(${value()})`,
+      text: () => {
+        const compact = `REGEXP_REPLACE(JSON_UNQUOTE(${v}), CAST(${this.param(SPACING, "text")} AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin, '$1$2')`
+        return `(SELECT CASE WHEN JSON_TYPE(${v}) = 'STRING' THEN JSON_UNQUOTE(${v}) WHEN JSON_TYPE(${v}) IN ('ARRAY', 'OBJECT') THEN ${compact} WHEN JSON_TYPE(${v}) IN ('INTEGER', 'UNSIGNED INTEGER', 'DOUBLE', 'DECIMAL') THEN ${number} END FROM JSON_TABLE(${value()}, '$' COLUMNS (\`v\` JSON PATH '$')) AS \`_t\`)`
+      },
       json: value,
       elements: (test) =>
         `(${operand.rank()} = 4 AND EXISTS (SELECT 1 FROM JSON_TABLE(${value()}, '$[*]' COLUMNS (\`v\` JSON PATH '$')) AS \`_e\` WHERE ${test(
-          this.mysqlOperand(() => "`_e`.`v`"),
+          this.mysqlOperand(() => "\`_e\`.\`v\`"),
         )}))`,
     }
     return operand
+  }
+
+  /**
+   * JavaScript's `String(n)` for the text `number` a database writes for a number: postgres in full (`0.0000001`), MySQL with
+   * an exponent past 15 digits (`1e21`). Its digits are the shortest that read back as the same number, as JavaScript's.
+   */
+  numberText(number: string): string {
+    const q = (name: string) => this.quote(name)
+    const [s, m, x, w, z, p, d, n] = ["s", "m", "x", "w", "z", "p", "d", "n"].map(q) as [
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+      string,
+    ]
+    const join = (...parts: string[]) =>
+      this.dialect === "mysql" ? `CONCAT(${parts.join(", ")})` : `(${parts.join(" || ")})`
+    const whole = this.dialect === "mysql" ? `SUBSTRING_INDEX(${m}, '.', 1)` : `split_part(${m}, '.', 1)`
+    const sign = `SELECT CASE WHEN LEFT(${number}, 1) = '-' THEN '-' ELSE '' END AS ${s}, ${
+      this.dialect === "mysql"
+        ? `SUBSTRING_INDEX(TRIM(LEADING '-' FROM ${number}), 'e', 1) AS ${m}, CASE WHEN LOCATE('e', ${number}) > 0 THEN CAST(SUBSTRING_INDEX(${number}, 'e', -1) AS SIGNED) ELSE 0 END AS ${x}`
+        : `TRIM(LEADING '-' FROM ${number}) AS ${m}, 0 AS ${x}`
+    }`
+    const digits = `SELECT ${s}, ${x}, REPLACE(${m}, '.', '') AS ${w}, TRIM(LEADING '0' FROM REPLACE(${m}, '.', '')) AS ${z}, LENGTH(${whole}) AS ${p} FROM (${sign}) AS ${q("_a")}`
+    const point = `SELECT ${s}, TRIM(TRAILING '0' FROM ${z}) AS ${d}, ${p} - LENGTH(${w}) + LENGTH(${z}) + ${x} AS ${n} FROM (${digits}) AS ${q("_b")}`
+    const k = `LENGTH(${d})`
+    const exponent = join(
+      `LEFT(${d}, 1)`,
+      `CASE WHEN ${k} > 1 THEN ${join("'.'", `SUBSTRING(${d}, 2)`)} ELSE '' END`,
+      `CASE WHEN ${n} > 0 THEN 'e+' ELSE 'e-' END`,
+      `CAST(ABS(${n} - 1) AS ${this.dialect === "mysql" ? "CHAR" : "text"})`,
+    )
+    const text = `CASE WHEN ${k} <= ${n} AND ${n} <= 21 THEN ${join(d, `REPEAT('0', ${n} - ${k})`)} WHEN ${n} > 0 AND ${n} <= 21 THEN ${join(`LEFT(${d}, ${n})`, "'.'", `SUBSTRING(${d}, ${n} + 1)`)} WHEN ${n} > -6 AND ${n} <= 0 THEN ${join("'0.'", `REPEAT('0', -${n})`, d)} ELSE ${exponent} END`
+    return `(SELECT CASE WHEN ${d} = '' THEN '0' ELSE ${join(s, text)} END FROM (${point}) AS ${q("_c")})`
   }
 
   /** The value a scalar of rank 1 to 3 is compared by, and its bound counterpart. */
@@ -182,14 +260,7 @@ class Writer {
     if (value === null || value === undefined) return FALSE
     if (Array.isArray(value)) {
       if (!operand.json) return FALSE
-      const json = JSON.stringify(value)
-      const bound = () =>
-        this.dialect === "sqlite"
-          ? `json(${this.param(json, "text")})`
-          : this.dialect === "postgres"
-            ? this.param(json, "jsonb")
-            : `CAST(${this.param(json, "text")} AS JSON)`
-      return `(${operand.rank()} = 4 AND ${operand.json()} = ${bound()})`
+      return `(${operand.rank()} = 4 AND ${operand.json()} = ${this.jsonParam(JSON.stringify(value))})`
     }
     const rank = RANKS[typeof value as keyof typeof RANKS]
     return `(${operand.rank()} = ${rank} AND ${this.key(operand, value as string | number | boolean).join(" = ")})`
@@ -203,6 +274,18 @@ class Writer {
     return `(${operand.rank()} ${other} ${rank} OR (${operand.rank()} = ${rank} AND ${this.key(operand, value as string | number | boolean).join(` ${operator} `)}))`
   }
 
+  /** The items of a list bound once as JSON, as one column of text or of numbers. */
+  list(items: ReadonlyArray<string | number>, kind: "text" | "number"): string {
+    const json = this.param(JSON.stringify(items), "text")
+    if (this.dialect === "sqlite") return `SELECT "value" FROM json_each(${json})`
+    if (this.dialect === "postgres") {
+      const item = `jsonb_array_elements_text(CAST(${json} AS jsonb))`
+      return `SELECT ${kind === "text" ? item : `CAST(${item} AS double precision)`}`
+    }
+    const item = kind === "text" ? "JSON_UNQUOTE(\`_l\`.\`v\`)" : "CAST(\`_l\`.\`v\` AS DOUBLE)"
+    return `SELECT ${item} FROM JSON_TABLE(CAST(${json} AS JSON), '$[*]' COLUMNS (\`v\` JSON PATH '$')) AS \`_l\``
+  }
+
   /** A scalar equal to one of `list`, compared per type in one `IN` each. */
   among(operand: Operand, list: readonly unknown[]): string {
     const terms: string[] = []
@@ -210,27 +293,22 @@ class Writer {
       const same = list.filter((item) => typeof item === kind) as Array<string | number | boolean>
       if (!same.length) continue
       const head = () => (kind === "string" ? this.binary(operand.text()) : operand.number())
-      const bound = () =>
-        same
-          .map((item) =>
-            typeof item === "string"
-              ? this.param(item, "text")
-              : this.param(typeof item === "boolean" ? Number(item) : item, "double precision"),
-          )
-          .join(", ")
-      terms.push(`(${operand.rank()} = ${RANKS[kind]} AND ${head()} IN (${bound()}))`)
+      const items = same.map((item) => (typeof item === "boolean" ? Number(item) : item))
+      terms.push(
+        `(${operand.rank()} = ${RANKS[kind]} AND ${head()} IN (${this.list(items, kind === "string" ? "text" : "number")}))`,
+      )
     }
     return terms.length ? `(${terms.join(" OR ")})` : FALSE
   }
 
   like(operand: Operand, value: string): string {
-    const text = `CASE WHEN ${operand.rank()} = 1 THEN CASE WHEN ${operand.number()} = 1 THEN '1' ELSE '0' END ELSE ${operand.text()} END`
-    if (this.dialect === "sqlite") return `(${text}) LIKE ${this.param(pattern(value), "text")} ESCAPE '\\'`
-    if (this.dialect === "postgres")
-      return `LOWER(${this.binary(text)}) LIKE ${this.param(pattern(value), "text")} ESCAPE '\\'`
+    const text = `CASE WHEN ${operand.rank()} = 1 THEN CASE WHEN ${operand.number()} = 1 THEN '1' ELSE '0' END WHEN ${operand.rank()} > 1 THEN ${operand.text()} END`
+    const bound = this.param(pattern(value), "text")
+    if (this.dialect === "sqlite") return `(${text}) LIKE ${bound} ESCAPE '!'`
+    if (this.dialect === "postgres") return `LOWER(${this.binary(text)}) LIKE ${bound} ESCAPE '!'`
     let folded = this.binary(text)
     for (const letter of UPPER) folded = `REPLACE(${folded}, '${letter}', '${letter.toLowerCase()}')`
-    return `${folded} LIKE ${this.param(pattern(value), "text")} ESCAPE '\\\\'`
+    return `${folded} LIKE ${bound} ESCAPE '!'`
   }
 
   condition({ field, operator, value }: QueryCondition): string {
