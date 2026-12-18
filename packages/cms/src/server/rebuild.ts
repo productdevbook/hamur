@@ -3,18 +3,31 @@ import { RETRY_FOR, retryWait } from "./retries.ts"
 
 const MARK_KEY = "cms:rebuild"
 const TIMEOUT = 10_000
+/** How long the storage keeps a mark and what posts wrote of it, in seconds: past the last try of either. */
+const KEEP = { ttl: RETRY_FOR / 1000 + 3600 }
 
-/** That a rebuild is owed: one mark, which each publish writes anew. `next` is the time of the next try. */
+/**
+ * That a rebuild is owed: one mark, which each publish writes anew, and nothing else does. What posts write is kept under its `id`, so
+ * one that still runs for an older mark changes nothing of a newer one.
+ */
 interface Mark {
   id: string
   since: number
-  attempts: number
-  next: number
 }
 
+/** What the posts of a mark came to: how many failed, or that the hook has it or was given up. */
+interface Tries {
+  failed: number
+  done: boolean
+}
+
+const triesKey = ({ id }: Mark) => `cms:rebuild-tries:${id}`
+/** There while a mark must not be posted: while a post runs and for the wait after it. */
+const waitKey = ({ id }: Mark) => `cms:rebuild-wait:${id}`
+
 const isMark = (value: unknown): value is Mark => {
-  const { id, since, attempts, next } = (value ?? {}) as Partial<Mark>
-  return typeof id === "string" && [since, attempts, next].every((field) => typeof field === "number")
+  const { id, since } = (value ?? {}) as Partial<Mark>
+  return typeof id === "string" && typeof since === "number"
 }
 
 /** The rebuild of the static site: `cms.rebuildHook`, `POST`ed for a write that changed what its visitors read. Nothing here throws. */
@@ -31,7 +44,7 @@ export type AskRebuild = Pick<Rebuild, "ask"> & Partial<Pick<Rebuild, "post">>
 export interface RebuildOptions {
   /** The URL of `cms.rebuildHook`, read when it is posted. */
   url(): string
-  storage(): Pick<Storage, "getItem" | "setItem" | "removeItem">
+  storage(): Pick<Storage, "getItem" | "setItem" | "increment">
   log(): { warn(message: string): void; error(error: unknown, message: string): void }
   send?(url: string, init: RequestInit): Promise<Response>
 }
@@ -77,40 +90,35 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
       )
     else if (!ok) throw new Error(`${host} answered ${status}`)
   }
-  const read = async () => {
-    const stored = await storage().getItem(MARK_KEY)
-    return isMark(stored) ? stored : undefined
-  }
-  const keep = (mark: Mark) => storage().setItem(MARK_KEY, { ...mark })
-  /** One post for `mark`, whose next try is set before it, so a sweep that runs meanwhile does not post too. */
+  const triesOf = async (mark: Mark): Promise<Tries> =>
+    (await storage().getItem<Tries>(triesKey(mark))) ?? { failed: 0, done: false }
+  const keepTries = (mark: Mark, tries: Tries) => storage().setItem(triesKey(mark), { ...tries }, KEEP)
+  /** One post for `mark`, unless its wait is not over: of the instances that get here at once, the increment lets one through. */
   const attempt = async (mark: Mark) => {
-    const wait = retryWait(mark.attempts + 1)
-    const tried = { ...mark, attempts: mark.attempts + 1, next: Date.now() + wait.ms }
-    await keep(tried)
+    const before = await triesOf(mark)
+    if (before.done) return
+    const wait = retryWait(before.failed + 1)
+    if ((await storage().increment(waitKey(mark), 1, { ttl: wait.ms / 1000 })) !== 1) return
+    if ((await triesOf(mark)).done) return
+    const next = Date.now() + wait.ms
+    await keepTries(mark, { failed: before.failed + 1, done: false })
     try {
       await request()
     } catch (error) {
-      if (tried.next < mark.since + RETRY_FOR) {
+      if (next < mark.since + RETRY_FOR) {
         log().error(error, `cms: the rebuild hook failed; cms:due posts it again in ${wait.text}`)
-        if (!(await read())) await keep(tried)
         return
       }
       log().error(error, "cms: gave up on the rebuild hook after 24 hours; the next publish posts it again")
     }
-    // another id is a newer publish, which the build may have missed
-    if ((await read())?.id === mark.id) await storage().removeItem(MARK_KEY)
+    await keepTries(mark, { failed: before.failed + 1, done: true })
   }
   /** An ask the storage did not take: the next post is made without a mark, once. */
   let unkept = false
-  /** The mark of the last ask, until a post takes it: a post for an older mark may clear it between its read and its delete. */
-  let asked: Mark | undefined
   return {
     async ask() {
-      const now = Date.now()
       try {
-        const mark = { id: crypto.randomUUID(), since: now, attempts: 0, next: now }
-        await keep(mark)
-        asked = mark
+        await storage().setItem(MARK_KEY, { id: crypto.randomUUID(), since: Date.now() }, KEEP)
       } catch (error) {
         unkept = true
         log().error(error, notAsked)
@@ -123,9 +131,8 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
           await request()
           return
         }
-        const mark = (await read()) ?? asked
-        if (mark?.id === asked?.id) asked = undefined
-        if (mark && mark.next <= Date.now()) await attempt(mark)
+        const mark = await storage().getItem(MARK_KEY)
+        if (isMark(mark)) await attempt(mark)
       } catch (error) {
         log().error(error, notAsked)
       }

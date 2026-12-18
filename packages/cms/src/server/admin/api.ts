@@ -35,9 +35,9 @@ import { checkFeeds } from "../feeds.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import {
-  readSettings,
   saveSettings,
   settingsChanged,
+  shownSettings,
   storedSettings,
   type SettingsChange,
   type StoredSettings,
@@ -519,7 +519,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
     const read = { webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")) }
-    if (method === "GET") return answer(await readSettings(db, tenant, read))
+    if (method === "GET") return answer(shownSettings(await storedSettings(db, tenant), read))
     const other = Object.keys(body).find((key) => !["version", "feeds", "webhooks"].includes(key))
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")
@@ -528,9 +528,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
     const change = await settingsChange(body, deps, stored, pages)
-    await saveSettings(db, tenant, access.user, change, version)
+    const saved = await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)
-    return answer(await readSettings(db, tenant, read))
+    return answer(shownSettings(saved, read))
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   await allow(event, tenant, "Cms::read")

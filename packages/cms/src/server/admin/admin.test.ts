@@ -690,6 +690,30 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           expect(await patch(2, { webhooks: late.webhooks })).toEqual([409, { message: changed(2, 3) }] as never)
         })
 
+        test("a save answers what it wrote, also when a later one has changed it by then", async () => {
+          await site("a")
+          let later: unknown
+          const followed = new Proxy(db, {
+            get: (target, key) =>
+              key === "batch"
+                ? async (statements: never) => {
+                    const written = await target.batch(statements)
+                    later = await patch(1, { feeds: [], webhooks: [] })
+                    return written
+                  }
+                : Reflect.get(target, key),
+          })
+          const [status, saved] = await send(
+            { method: "PATCH", json: { version: 0, feeds, webhooks: [webhook] } },
+            { ...deps, webhooks: true, db: () => followed },
+          )
+          expect([status, saved]).toEqual([
+            200,
+            { version: 1, feeds, webhooks: [{ id: expect.any(String), url, events: ["published"] }] },
+          ])
+          expect(later).toEqual([200, { version: 2, feeds: [], webhooks: [] }])
+        })
+
         test("a member who is not an admin neither reads nor writes them; a refused save writes nothing", async () => {
           await site("a")
           expect(await send({ user: "bob" })).toEqual([200, { version: 0, feeds: [] }] as never)

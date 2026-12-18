@@ -30,18 +30,15 @@ export async function storedSettings(db: Database, tenant: string): Promise<Stor
   return { version: Number(row?.settings_version ?? 0), settings: settingsOf(row?.settings) }
 }
 
-export async function readSettings(
-  db: Database,
-  tenant: string,
+/** Stored settings as the admin answers them; `webhooks` when the member may change them. */
+export const shownSettings = (
+  { version, settings }: StoredSettings,
   { webhooks = false }: { webhooks?: boolean } = {},
-): Promise<AdminSettings> {
-  const { version, settings } = await storedSettings(db, tenant)
-  return {
-    version,
-    feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
-    ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
-  }
-}
+): AdminSettings => ({
+  version,
+  feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
+  ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
+})
 
 /** The 409 of a save from another version than the one stored. */
 export const settingsChanged = (from: number, now: number) =>
@@ -60,15 +57,15 @@ export interface SettingsChange {
  * Saves the keys of `change` in the `settings` of `tenant`, their next version and their audit row as one `db.batch`, leaving every other
  * key as it is, then revalidates the site's settings, so the next request of a feed or of `useTenant` reads them. Settings that are no
  * longer at `version` are a 409, so a secret `change` keeps is never one that was replaced meanwhile; a site without a `cms_tenants` row
- * is a 404.
+ * is a 404. Resolves the settings as this save left them, which a later save may have changed since.
  */
 export async function saveSettings(
   db: Database,
   tenant: string,
   user: string,
   change: SettingsChange,
-  version: number,
-): Promise<void> {
+  { version, settings: before }: StoredSettings,
+): Promise<StoredSettings> {
   const now = new Date()
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
@@ -110,4 +107,5 @@ export async function saveSettings(
         `cms: the settings of ${tenant} were saved but not announced; cached answers that read them change within 600 s`,
       )
   }
+  return { version: version + 1, settings: { ...before, ...change } }
 }

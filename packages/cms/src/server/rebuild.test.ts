@@ -11,34 +11,55 @@ const answered = (status: number) => async () => new Response(null, { status, he
 
 function rebuildTo(send: () => Promise<Response>, url = HOOK) {
   const kept = new Map<string, unknown>()
+  const expires = new Map<string, number>()
+  const live = (key: string) => {
+    if ((expires.get(key) ?? Infinity) <= Date.now()) {
+      kept.delete(key)
+      expires.delete(key)
+    }
+    return kept.get(key)
+  }
+  const expiring = (key: string, options?: { ttl?: number }) => {
+    if (options?.ttl) expires.set(key, Date.now() + options.ttl * 1000)
+  }
+  const storage = {
+    getItem: async (key: string) => live(key),
+    setItem: async (key: string, value: unknown, options?: { ttl?: number }) => {
+      kept.set(key, value)
+      expiring(key, options)
+    },
+    increment: async (key: string, by = 1, options?: { ttl?: number }) => {
+      const before = live(key) as number | undefined
+      if (before === undefined) expiring(key, options)
+      kept.set(key, (before ?? 0) + by)
+      return (before ?? 0) + by
+    },
+  }
   const lines: string[] = []
   const errors: string[] = []
   const hook = { posts: 0, send }
-  const rebuild = createRebuild({
-    url: () => url,
-    storage: () =>
-      ({
-        getItem: async (key: string) => kept.get(key) ?? null,
-        setItem: async (key: string, value: unknown) => void kept.set(key, value),
-        removeItem: async (key: string) => void kept.delete(key),
-      }) as never,
-    log: () => ({
-      warn: (message) => void lines.push(message),
-      error: (error, message) => {
-        errors.push(Bun.inspect(error))
-        lines.push(message)
+  const instance = () =>
+    createRebuild({
+      url: () => url,
+      storage: () => storage as never,
+      log: () => ({
+        warn: (message) => void lines.push(message),
+        error: (error, message) => {
+          errors.push(Bun.inspect(error))
+          lines.push(message)
+        },
+      }),
+      send: async () => {
+        hook.posts++
+        return hook.send()
       },
-    }),
-    send: async () => {
-      hook.posts++
-      return hook.send()
-    },
-  })
+    })
+  const rebuild = instance()
   const publish = async () => {
     await rebuild.ask()
     await rebuild.post()
   }
-  return { rebuild, publish, hook, kept, lines, errors }
+  return { rebuild, instance, publish, hook, storage, lines, errors }
 }
 
 const failed = (wait: string) => `cms: the rebuild hook failed; cms:due posts it again in ${wait}`
@@ -81,28 +102,33 @@ test("a hook that fails is posted again after 1, 2, 4 and so on up to 60 minutes
   const minutes = await minutesOfPosts(run, 30)
   expect(minutes.slice(0, 8)).toEqual([1, 3, 7, 15, 31, 63, 123, 183])
   expect(minutes.at(-1)).toBeLessThan(24 * 60)
-  expect(run.kept.size).toBe(0)
   expect(run.lines.slice(0, 3)).toEqual([failed("1 minute"), failed("2 minutes"), failed("4 minutes")])
   const gaveUp = "cms: gave up on the rebuild hook after 24 hours; the next publish posts it again"
   expect(run.lines.filter((line) => line === gaveUp)).toEqual([gaveUp])
   expect(run.lines.at(-1)).toBe(gaveUp)
   expect(run.errors.at(-1)).toContain("hooks.test answered 500")
   await run.publish()
-  expect([run.lines.at(-1), run.kept.size]).toEqual([failed("1 minute"), 1])
+  expect(run.lines.at(-1)).toBe(failed("1 minute"))
+  const posts = run.hook.posts
+  setSystemTime(Date.now() + MINUTE)
+  await run.rebuild.post()
+  expect(run.hook.posts).toBe(posts + 1)
 })
 
 test("publishes while the hook is down owe one post, and one during the wait posts at once", async () => {
-  const { rebuild, publish, hook, kept, lines } = rebuildTo(answered(503))
+  const { rebuild, publish, hook, lines } = rebuildTo(answered(503))
   await publish()
   await publish()
-  expect([hook.posts, kept.size, lines]).toEqual([2, 1, [failed("1 minute"), failed("1 minute")]])
+  expect([hook.posts, lines]).toEqual([2, [failed("1 minute"), failed("1 minute")]])
   hook.send = answered(200)
   await rebuild.post()
   expect(hook.posts).toBe(2)
   setSystemTime(START + MINUTE)
   await rebuild.post()
   await rebuild.post()
-  expect([hook.posts, kept.size]).toEqual([3, 0])
+  setSystemTime(START + 61 * MINUTE)
+  await rebuild.post()
+  expect(hook.posts).toBe(3)
 })
 
 test("a hook that redirects, and one that does not answer in time, are logged and not posted again", async () => {
@@ -119,23 +145,25 @@ test("a hook that redirects, and one that does not answer in time, are logged an
   ] as Array<[() => Promise<Response>, string]>) {
     const run = rebuildTo(send)
     await run.publish()
-    expect([run.lines, run.kept.size]).toEqual([[`cms: the rebuild hook at hooks.test ${line}`], 0])
-    expect(await minutesOfPosts(run, 1)).toEqual([])
+    expect(run.lines).toEqual([`cms: the rebuild hook at hooks.test ${line}`])
+    expect(await minutesOfPosts(run, 2)).toEqual([])
   }
 })
 
 test("a publish while the hook is posted keeps its mark, and a sweep meanwhile posts nothing", async () => {
   for (const status of [200, 303, 500]) {
-    const { rebuild, publish, hook, kept } = rebuildTo(async () => {
+    const { rebuild, publish, hook } = rebuildTo(async () => {
       await rebuild.post()
       await rebuild.ask()
       return answered(status)()
     })
     await publish()
-    expect([hook.posts, kept.size]).toEqual([1, 1])
+    expect(hook.posts).toBe(1)
     hook.send = answered(200)
     await rebuild.post()
-    expect([hook.posts, kept.size]).toEqual([2, 0])
+    setSystemTime(Date.now() + 61 * MINUTE)
+    await rebuild.post()
+    expect(hook.posts).toBe(2)
   }
 })
 
@@ -147,7 +175,7 @@ test("storage that does not keep the mark is logged, and the publish still posts
   }
   const rebuild = createRebuild({
     url: () => HOOK,
-    storage: () => ({ getItem: down, setItem: down, removeItem: down }) as never,
+    storage: () => ({ getItem: down, setItem: down, increment: down }) as never,
     log: () => ({ warn: () => {}, error: (_error, message) => void lines.push(message) }),
     send: async () => (posts++, new Response()),
   })
@@ -156,22 +184,38 @@ test("storage that does not keep the mark is logged, and the publish still posts
   expect([posts, lines]).toEqual([1, ["cms: the rebuild of the static site could not be asked for"]])
 })
 
-test("a publish whose mark an older post clears between its read and its delete is still posted", async () => {
-  const { rebuild, publish, hook, kept } = rebuildTo(answered(200))
-  const remove = kept.delete.bind(kept)
-  kept.delete = (key) => {
-    kept.delete = remove
-    racing = rebuild.ask().then(() => {
-      remove(key)
-    })
-    return true
+test("of two instances one posts a mark, whichever of them the publish or the sweep runs on", async () => {
+  const { rebuild, instance, hook } = rebuildTo(answered(200))
+  const other = instance()
+  await rebuild.ask()
+  await other.ask()
+  await other.post()
+  for (let minute = 0; minute < 3; minute++) {
+    await Promise.all([rebuild.post(), other.post()])
+    setSystemTime(Date.now() + MINUTE)
   }
-  let racing: Promise<void> | undefined
+  expect(hook.posts).toBe(1)
+})
+
+test("a publish while an older mark is about to be posted again waits 1 minute from its own failed post", async () => {
+  const run = rebuildTo(answered(500))
+  const { publish, instance, hook, storage } = run
   await publish()
-  await racing
-  expect([hook.posts, kept.size]).toEqual([1, 0])
-  await rebuild.post()
-  expect([hook.posts, kept.size]).toEqual([2, 0])
-  await rebuild.post()
-  expect(hook.posts).toBe(2)
+  expect((await minutesOfPosts(run, 2)).at(-1)).toBe(63)
+  setSystemTime(START + 123 * MINUTE)
+  const sweeping = instance()
+  const { getItem } = storage
+  storage.getItem = async (key) => {
+    const value = await getItem(key)
+    if (key === "cms:rebuild") {
+      storage.getItem = getItem
+      await publish()
+    }
+    return value
+  }
+  await sweeping.post()
+  const posts = hook.posts
+  setSystemTime(START + 124 * MINUTE)
+  await sweeping.post()
+  expect(hook.posts).toBe(posts + 1)
 })

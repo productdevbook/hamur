@@ -11,6 +11,20 @@ const TIMEOUT = 180_000
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const ELSEWHERE = "This deployment serves the admin; the site is at https://example.com"
 
+const CONTENT_CONFIG = `import { defineCollection, defineContentConfig } from "@hamur/content"
+const title = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
+const schema = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate: (value) =>
+      typeof value?.title === "string" ? { value } : { issues: [{ message: "Expected a string", path: [{ key: "title" }] }] },
+    jsonSchema: { input: () => title, output: () => title },
+  },
+}
+export default defineContentConfig({ collections: { posts: defineCollection({ type: "page", store: "db", schema }) } })
+`
+
 const apps: FakeApp[] = []
 const servers: ServedOutput[] = []
 afterAll(async () => {
@@ -18,8 +32,14 @@ afterAll(async () => {
   for (const app of apps) await app.cleanup()
 })
 
-const route = (name: string, path: string) =>
-  `export const ${name} = defineHandler({ route: "${path}", method: "GET", handler: () => "${name}" })\n`
+const ROUTES = [
+  ["posts", "/api/posts"],
+  ["callback", "/login/github"],
+  ["outside", "/auth/github"],
+] as const
+const route = (name: string, path: string) => `import { defineHandler } from "hamur/server"
+export const ${name} = defineHandler({ route: "${path}", method: "GET", handler: () => "${name}" })
+`
 
 /** The admin deployment of a static site, built on the bun preset and served. */
 async function serve(baseURL: string): Promise<string> {
@@ -31,8 +51,9 @@ async function serve(baseURL: string): Promise<string> {
     "app/pages/about.ts": 'export default () => "about"',
     "app/pages/login.ts": 'export default () => "sign in here"',
     "public/logo.txt": "a public file",
-    "server/index.ts": `import { defineHandler } from "hamur/server"
-${route("posts", "/api/posts")}${route("callback", "/login/github")}${route("outside", "/auth/github")}`,
+    "content.config.ts": CONTENT_CONFIG,
+    "server/index.ts": ROUTES.map(([name]) => `export { ${name} } from "./${name}.ts"\n`).join(""),
+    ...Object.fromEntries(ROUTES.map(([name, path]) => [`server/${name}.ts`, route(name, path)])),
   })
   apps.push(app)
   await app.write(

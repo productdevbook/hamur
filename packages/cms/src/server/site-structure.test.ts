@@ -28,7 +28,7 @@ import { createSqlFragment } from "hamur/server/internal"
 import { setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
-import { readSettings, saveSettings, type SettingsChange } from "./admin/settings.ts"
+import { saveSettings, storedSettings, type SettingsChange } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
 import { createCollection, deleteCollection, updateCollection } from "./collections.ts"
 import { createEntryStore } from "./entries.ts"
@@ -162,7 +162,7 @@ function suite(
       announce: (announcement: MenuAnnouncement) => announceMenus(db, announcement),
     })
     const save = async (change: SettingsChange) =>
-      saveSettings(db, tenant, "ada", change, (await readSettings(db, tenant)).version)
+      saveSettings(db, tenant, "ada", change, await storedSettings(db, tenant))
     const rows = async () =>
       (await listRedirects(site(), readsAll)).items.map(({ from, to, source }) => [from, to, source])
     const answer = async (path: string, files?: MixedFiles, trailingSlash?: string) => {

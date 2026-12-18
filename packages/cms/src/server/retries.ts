@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import { statement } from "./publish.ts"
+import { bindAs, statement, type Bind } from "./publish.ts"
 
 const MINUTE = 60_000
 const WAIT_MAX = 60
@@ -43,17 +43,24 @@ export async function retryId(...name: string[]): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
-/** Keeps a row as one that failed once; `false` where it is there already, which stays as it is. */
-export async function keepRetry(db: Database, { tenant, id }: RetryKey, what: string, body: string): Promise<boolean> {
-  const insert = statement((bind, dialect) => {
+/** The statement that keeps a row as one that failed once, while `guard` holds; one that is there already stays as it is. */
+export const insertRetry = ({ tenant, id }: RetryKey, what: string, body: string, guard = (_bind: Bind) => "1 = 1") =>
+  statement((bind, dialect) => {
     const now = new Date()
-    const values = [tenant, id, what, body, 1, new Date(now.getTime() + retryWait(1).ms), now].map(bind).join(", ")
+    const text = (value: string) => bindAs(bind, dialect, value, "text")
+    const time = (value: Date) => bindAs(bind, dialect, value, "timestamptz")
+    const next = new Date(now.getTime() + retryWait(1).ms)
+    const values = [text(tenant), text(id), text(what), text(body), "1", time(next), time(now)].join(", ")
     // IGNORE and not ON DUPLICATE KEY: a client with CLIENT_FOUND_ROWS counts the row an update leaves as it is.
-    const [into, conflict] =
-      dialect === "mysql" ? ["INSERT IGNORE INTO", ""] : ["INSERT INTO", " ON CONFLICT (tenant_id, id) DO NOTHING"]
-    return `${into} cms_retries (tenant_id, id, what, body, attempts, next_at, created_at) VALUES (${values})${conflict}`
+    const [into, from, conflict] =
+      dialect === "mysql"
+        ? ["INSERT IGNORE INTO", " FROM DUAL", ""]
+        : ["INSERT INTO", "", " ON CONFLICT (tenant_id, id) DO NOTHING"]
+    return `${into} cms_retries (tenant_id, id, what, body, attempts, next_at, created_at) SELECT ${values}${from} WHERE ${guard(bind)}${conflict}`
   })
-  return (await db.run`${insert}`).changes > 0
+
+export async function keepRetry(db: Database, key: RetryKey, what: string, body: string): Promise<void> {
+  await db.run`${insertRetry(key, what, body)}`
 }
 
 /** The rows of webhooks or of entries whose wait is over, the sites in turns. */
@@ -65,19 +72,19 @@ export function dueRetries(db: Database, of: "webhooks" | "entries"): Promise<Re
   return Promise.resolve(db.sql<Retry>`${due}`)
 }
 
-/** Counts one more failure of a row and puts its next try off by the wait, which it resolves. */
-export async function putOff(db: Database, { tenant_id, id, attempts }: Retry): Promise<{ ms: number; text: string }> {
+/**
+ * Counts one more failure of a row and puts its next try off by the wait, which it resolves; nothing when the row is no longer as it was
+ * read, since another run took it.
+ */
+export async function putOff(
+  db: Database,
+  { tenant_id, id, body, attempts }: Retry,
+): Promise<{ ms: number; text: string } | undefined> {
   const failures = Number(attempts) + 1
   const wait = retryWait(failures)
-  await db.run`UPDATE cms_retries SET attempts = ${failures}, next_at = ${new Date(Date.now() + wait.ms)} WHERE tenant_id = ${tenant_id} AND id = ${id}`
-  return wait
-}
-
-/** Starts the waits and the 24 hours of a row over, at its first failure. */
-export async function startOver(db: Database, { tenant, id }: RetryKey): Promise<void> {
-  const now = new Date()
-  const next = new Date(now.getTime() + retryWait(1).ms)
-  await db.run`UPDATE cms_retries SET attempts = 1, next_at = ${next}, created_at = ${now} WHERE tenant_id = ${tenant} AND id = ${id}`
+  const { changes } =
+    await db.run`UPDATE cms_retries SET attempts = ${failures}, next_at = ${new Date(Date.now() + wait.ms)} WHERE tenant_id = ${tenant_id} AND id = ${id} AND attempts = ${Number(attempts)} AND body = ${body}`
+  return changes ? wait : undefined
 }
 
 export async function dropRetry(db: Database, { tenant, id }: RetryKey): Promise<void> {
