@@ -1,5 +1,6 @@
 import type { Dialect, DbConfig, ResolvedConnection, ResolvedDbOptions, Secret } from "./types.ts"
 import { DiagnosticError, isEnvRef } from "hamur/kit"
+import { dialectOf } from "./runtime/connector.ts"
 import { HAMUR_E5505 } from "./diagnostics/HAMUR_E5505.ts"
 import { HAMUR_E5545 } from "./diagnostics/HAMUR_E5545.ts"
 import { HAMUR_E5546 } from "./diagnostics/HAMUR_E5546.ts"
@@ -37,15 +38,6 @@ function list(values: readonly unknown[]): string {
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-
-/** The dialect a literal url names by its scheme, else postgres. */
-export function dialectOf(url: Secret | undefined): Dialect {
-  if (typeof url !== "string") return "postgres"
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1]?.toLowerCase()
-  if (scheme === "mysql" || scheme === "mariadb") return "mysql"
-  if (scheme === "sqlite" || scheme === "file") return "sqlite"
-  return "postgres"
-}
 
 function resolveConnection(at: string, input: unknown, nested = false): ResolvedConnection {
   const connection = isObject(input) ? input : {}

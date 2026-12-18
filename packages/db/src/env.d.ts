@@ -2,6 +2,7 @@ declare module "#hamur/db/connections" {
   export const connections: Record<string, import("./types.ts").ResolvedConnection>
   export const connectors: import("./runtime/registry.ts").ConnectorLoaders
   export const clients: import("./runtime/registry.ts").ClientLoaders
+  export const openable: import("./runtime/opened.ts").Openable
 }
 
 declare module "#hamur/db/queue" {

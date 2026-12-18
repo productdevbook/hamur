@@ -1,4 +1,4 @@
-import type { Dialect, RunResult } from "../types.ts"
+import type { Dialect, RunResult, Secret } from "../types.ts"
 
 /** Another process may hold the write lock (the previous `hamur dev` generation, `hamur db migrate`); wait for it, not fail. */
 export const BUSY_TIMEOUT = 5000
@@ -68,11 +68,22 @@ export interface ConnectorOptions {
   url?: string
   path?: string
   binding?: string
+  /** The Postgres `search_path` the connection sets when it opens. */
+  searchPath?: string
   /** Imports the connection's client file. */
   client?: ClientLoader
 }
 
 export type ClientLoader = () => Promise<unknown>
+
+/** The dialect a literal url names by its scheme, else postgres. */
+export function dialectOf(url: Secret | undefined): Dialect {
+  if (typeof url !== "string") return "postgres"
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1]?.toLowerCase()
+  if (scheme === "mysql" || scheme === "mariadb") return "mysql"
+  if (scheme === "sqlite" || scheme === "file") return "sqlite"
+  return "postgres"
+}
 
 export type OpenConnector = (options: ConnectorOptions) => Connector | Promise<Connector>
 
