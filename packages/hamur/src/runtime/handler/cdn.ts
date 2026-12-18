@@ -107,13 +107,7 @@ export function cdnCacheControl(
 const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
 
 /** Whether the CDN may keep `response`, by the most specific cache header it has (RFC 9213 §2.2). */
-function keptByCdn(
-  { cdnCacheHeader, cdnAnswers, runtime }: CdnContext,
-  response: Response,
-  event: HamurEvent,
-): boolean {
-  // Vercel reads no headers of an ISR function's answer
-  if (runtime.name === "vercel" && cdnAnswers.has(event)) return false
+function keptByCdn({ cdnCacheHeader }: CdnContext, response: Response): boolean {
   const { headers } = response
   const control =
     (cdnCacheHeader && headers.get(cdnCacheHeader)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control")
@@ -128,7 +122,7 @@ export function withCdnTags(context: CdnContext, response: Response, event: Hamu
   const { runtime, cdnTagHeader, cutTagRoutes, log, withHeaders, routeOf } = context
   if (!cdnTagHeader) return response
   const tenant = requestTenant(event)?.tenant
-  const own = tenant !== undefined && keptByCdn(context, response, event) ? [tenantCdnTag(tenant)] : []
+  const own = tenant !== undefined && keptByCdn(context, response) ? [tenantCdnTag(tenant)] : []
   const tags = PRIVATE.test(response.headers.get("cache-control") ?? "") ? [] : (answerTags(event) ?? [])
   if (!tags.length) {
     const set = response.headers.get(cdnTagHeader)

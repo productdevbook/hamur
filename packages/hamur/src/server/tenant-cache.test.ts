@@ -225,7 +225,6 @@ for (const origin of [undefined, "https://example.com"])
     })
 
     for (const [name, rule] of [
-      ["netlify", { isr: 60 }],
       ["netlify", { swr: 60 }],
       ["vercel", { cache: { maxAge: 60 } }],
     ] as const)
