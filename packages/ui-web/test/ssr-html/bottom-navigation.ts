@@ -59,15 +59,15 @@ function bottomNavigation(): WebBuilder {
         const own = serverInstance(ITEM, {})
         items.push(own)
         const inItem = partOf(own, itemNames, bottomNavigationItemTags)
+        const named = (slot: string, text: string) =>
+          inItem(slot, {}, text).replace(/^(<[^ >]+)/, `$1 id="${names(slot)}-${items.length}"`)
         return inItem(
           'root',
           {},
           inItem(
             'link',
             active ? { active } : {},
-            inItem('icon', {}, '*') +
-              inItem('label', {}, label) +
-              (badge ? inItem('badge', {}, badge) : ''),
+            inItem('icon', {}, '*') + named('label', label) + (badge ? named('badge', badge) : ''),
             ` href="${href}"`,
           ),
         )

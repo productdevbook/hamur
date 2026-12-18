@@ -15220,6 +15220,16 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
           }
         ).document.documentElement.style.getPropertyValue('--bottom-navigation-height'),
       )
+    // Short of the end, where the bar expands again.
+    const scrollDown = () =>
+      scroller.evaluate((el) => {
+        const box = el as unknown as {
+          scrollTop: number
+          scrollHeight: number
+          clientHeight: number
+        }
+        box.scrollTop = Math.round((box.scrollHeight - box.clientHeight) * 0.8)
+      })
     const focusedLink = async (index: number, step: string) => {
       const at = await links.evaluateAll((els) =>
         els.findIndex(
@@ -15247,9 +15257,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await focusedLink(3, 'ArrowRight at the end')
     await page.keyboard.press('Home')
     await focusedLink(0, 'Home')
-    await scroller.evaluate((el) => {
-      ;(el as unknown as { scrollTop: number }).scrollTop = 400
-    })
+    await scrollDown()
     await attributeIs(nav, 'data-collapsed', '', 'a scroll down')
     if ((await height()) !== expanded) throw new Error('the height changed while the bar collapsed')
     if ((await links.count()) !== 4) throw new Error('a collapsed bar lost a link')
@@ -15261,9 +15269,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       ;(el as unknown as { scrollTop: number }).scrollTop = 0
     })
     await attributeIs(nav, 'data-collapsed', null, 'a scroll back to the top')
-    await scroller.evaluate((el) => {
-      ;(el as unknown as { scrollTop: number }).scrollTop = 400
-    })
+    await scrollDown()
     await attributeIs(nav, 'data-collapsed', '', 'a second scroll down')
     await links.nth(2).focus()
     await attributeIs(nav, 'data-collapsed', null, 'focus entering the bar')
