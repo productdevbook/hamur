@@ -5,10 +5,10 @@ import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
-import { HAMUR_E7115 } from "./diagnostics/HAMUR_E7115.ts"
-import { HAMUR_E7117 } from "./diagnostics/HAMUR_E7117.ts"
+import { HAMUR_E7116 } from "./diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "./diagnostics/HAMUR_E7118.ts"
-import { HAMUR_W7116 } from "./diagnostics/HAMUR_W7116.ts"
+import { HAMUR_E7119 } from "./diagnostics/HAMUR_E7119.ts"
+import { HAMUR_W7117 } from "./diagnostics/HAMUR_W7117.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const TIMEOUT = 120_000
@@ -104,12 +104,12 @@ const beforeBuild = async (app: FakeApp) =>
 test.each(["vercel", "netlify", "cloudflare"])(
   "a build on %s without a shared tag index fails, with the mount's driver in the message",
   async (preset) => {
-    expect(await buildError(await appOf(preset))).toBe(diagnostic(HAMUR_E7115, { driver: "memory" }))
+    expect(await buildError(await appOf(preset))).toBe(diagnostic(HAMUR_E7116, { driver: "memory" }))
     expect(await buildError(await appOf(preset, { storage: '{ "cache:tags": memory() }' }))).toBe(
-      diagnostic(HAMUR_E7115, { driver: "memory" }),
+      diagnostic(HAMUR_E7116, { driver: "memory" }),
     )
     expect(await buildError(await appOf(preset, { storage: "{ cache: memory() }" }))).toBe(
-      diagnostic(HAMUR_E7115, { driver: "memory" }),
+      diagnostic(HAMUR_E7116, { driver: "memory" }),
     )
   },
   TIMEOUT,
@@ -127,7 +127,7 @@ test.each(["vercel", "netlify", "cloudflare"])(
     for (const storage of mounts) expect(await beforeBuild(await appOf(preset, { storage }))).toBe("")
     expect(await beforeBuild(await appOf(preset, { storage: '{ "cache:tags": redis(), cache: memory() }' }))).toBe("")
     expect(await buildError(await appOf(preset, { storage: '{ "cache:tags": memory(), cache: dbStorage({}) }' }))).toBe(
-      diagnostic(HAMUR_E7115, { driver: "memory" }),
+      diagnostic(HAMUR_E7116, { driver: "memory" }),
     )
   },
   TIMEOUT,
@@ -139,13 +139,13 @@ test(
     const storage = '{ "cache:tags": dbStorage({}) }'
     const routeRules = '{ "/blog/**": { isr: 60 } }'
     expect(await buildError(await appOf("vercel", { storage, routeRules }))).toBe(
-      diagnostic(HAMUR_E7117, { pattern: '"/blog/**"' }),
+      diagnostic(HAMUR_E7118, { pattern: '"/blog/**"' }),
     )
     expect(await beforeBuild(await appOf("netlify", { storage, routeRules }))).toBe("")
 
     const site = '{ tenants: [{ id: "a", url: "https://a.example.com", hosts: ["a.example.com"] }] }'
     const app = await appOf("netlify", { storage, routeRules, site })
-    expect(await buildError(app)).toBe(diagnostic(HAMUR_E7118, { pattern: '"/blog/**"' }))
+    expect(await buildError(app)).toBe(diagnostic(HAMUR_E7119, { pattern: '"/blog/**"' }))
     expect(await beforeBuild(await appOf("vercel", { storage, routeRules: '{ "/blog/**": { swr: 60 } }' }))).toBe("")
   },
   TIMEOUT,
@@ -171,13 +171,13 @@ test(
     await build(await createContext({ rootDir: memoryApp.root }))
     const warned = await serveOutput(memoryApp.root, "bun", { HAMUR_KEY: KEY })
     servers.push(warned)
-    expect(output(warned)).toContain(diagnostic(HAMUR_W7116, { driver: "memory" }))
+    expect(output(warned)).toContain(diagnostic(HAMUR_W7117, { driver: "memory" }))
 
     const sharedApp = await appOf("bun", { connections: BUN_SQLITE, storage: '{ "cache:tags": dbStorage({}) }' })
     await build(await createContext({ rootDir: sharedApp.root }))
     const quiet = await serveOutput(sharedApp.root, "bun", { HAMUR_KEY: KEY })
     servers.push(quiet)
-    expect(output(quiet).filter((line) => line.includes("HAMUR_W7116"))).toEqual([])
+    expect(output(quiet).filter((line) => line.includes("HAMUR_W7117"))).toEqual([])
   },
   TIMEOUT,
 )

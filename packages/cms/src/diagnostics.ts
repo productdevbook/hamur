@@ -86,7 +86,7 @@ export const DIAGNOSTICS = {
     cause: "`hamur cms` is run, and `@hamur/cms` is not in the app's `use`.",
     fix: "Install `@hamur/cms` and add `cms()` to `use`.",
   },
-  HAMUR_E7115: {
+  HAMUR_E7116: {
     title: "@hamur/cms needs a tag index shared by every instance",
     message:
       '@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis or dbStorage (got {driver})',
@@ -94,14 +94,14 @@ export const DIAGNOSTICS = {
       "`@hamur/cms` is in use on a preset whose instances share no memory (vercel, netlify or cloudflare), and the `cache:tags` storage mount (else `cache`) is not on a driver whose `increment` is atomic across instances. A publish on one instance would not drop the cached pages of the others.",
     fix: 'Mount `storage["cache:tags"]` on `redis` or on `dbStorage(...)` from `@hamur/db/storage`. The entries in `cache:pages` and `cache` may stay per instance.',
   },
-  HAMUR_W7116: {
+  HAMUR_W7117: {
     title: "The tag index of @hamur/cms is in one process",
     message: '@hamur/cms: storage "cache:tags" is {driver}; a publish drops the cached pages of this process only',
     cause:
       "`@hamur/cms` runs on the bun or node preset, and the `cache:tags` storage mount (else `cache`) is in the memory of this process (`memory` or `fs`). A publish in this process drops its own cached pages, and no other process sees it.",
     fix: 'Run one process, or mount `storage["cache:tags"]` on `redis` or `dbStorage(...)` from `@hamur/db/storage`.',
   },
-  HAMUR_E7117: {
+  HAMUR_E7118: {
     title: "An isr rule on vercel with @hamur/cms",
     message:
       "routeRules[{pattern}] sets isr, which the vercel preset keeps in its CDN by path and @hamur/cms cannot purge; use swr or cache",
@@ -109,7 +109,7 @@ export const DIAGNOSTICS = {
       "A route rule sets `isr` on the vercel preset. Vercel keeps ISR pages by path and `cache.allowQuery`, ignores `Vary` and reads no tag, so a publish cannot drop them.",
     fix: "Use `swr` or `cache` in the rule.",
   },
-  HAMUR_E7118: {
+  HAMUR_E7119: {
     title: "An isr rule on netlify with tenants and @hamur/cms",
     message:
       "routeRules[{pattern}] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache",

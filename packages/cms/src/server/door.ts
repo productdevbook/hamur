@@ -2,7 +2,7 @@
 import { tagIndex } from "#hamur/cms/tag-index"
 import { definePlugin, defineServer, useLogger } from "hamur/server"
 import { diagnostic } from "hamur/server/internal"
-import { HAMUR_W7116 } from "../diagnostics/HAMUR_W7116.ts"
+import { HAMUR_W7117 } from "../diagnostics/HAMUR_W7117.ts"
 
 export default defineServer({
   plugins: [
@@ -11,7 +11,7 @@ export default defineServer({
       if (tagIndex.inProcess !== undefined)
         useLogger()
           .child({ name: "cms" })
-          .warn(diagnostic(HAMUR_W7116, { driver: tagIndex.inProcess }))
+          .warn(diagnostic(HAMUR_W7117, { driver: tagIndex.inProcess }))
     }),
   ],
 })

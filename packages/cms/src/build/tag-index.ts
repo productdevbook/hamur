@@ -1,7 +1,7 @@
 import { addServer, addTemplate, createResolver, DiagnosticError, runtimeName, type HamurContext } from "hamur/kit"
-import { HAMUR_E7115 } from "../diagnostics/HAMUR_E7115.ts"
-import { HAMUR_E7117 } from "../diagnostics/HAMUR_E7117.ts"
+import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
+import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 import { dbStorageDriver } from "./db.ts"
 
@@ -30,7 +30,7 @@ export function tagIndexMount(hamur: HamurContext, dbDriver: string): TagIndexMo
 /** The build error of a tag index that instances on `runtime` cannot share, or `undefined`. */
 export function tagIndexProblem(mount: TagIndexMount, runtime: string): DiagnosticError | undefined {
   if (!SERVERLESS.includes(runtime) || (SHARED.includes(mount.driver) && !mount.encrypt)) return undefined
-  return new DiagnosticError(HAMUR_E7115, { driver: mount.encrypt ? `${mount.driver} with encrypt` : mount.driver })
+  return new DiagnosticError(HAMUR_E7116, { driver: mount.encrypt ? `${mount.driver} with encrypt` : mount.driver })
 }
 
 /** The driver of a tag index that lives in one process of the bun or node preset, for the warning at start. */
@@ -49,7 +49,7 @@ export function isrProblem(rules: Rules, preset: string, tenants: boolean): Diag
   for (const [pattern, value] of Object.entries(rules)) {
     if (!(Array.isArray(value) ? value : [value]).some(hasIsr)) continue
     const values = { pattern: JSON.stringify(pattern) }
-    return runtime === "vercel" ? new DiagnosticError(HAMUR_E7117, values) : new DiagnosticError(HAMUR_E7118, values)
+    return runtime === "vercel" ? new DiagnosticError(HAMUR_E7118, values) : new DiagnosticError(HAMUR_E7119, values)
   }
   return undefined
 }
