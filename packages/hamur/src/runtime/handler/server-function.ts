@@ -277,12 +277,8 @@ async function functionRoute(
       }
       const statusOf = (current: number) => (current === 200 ? (info.status ?? 200) : current)
       const routeCache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
-      const bypass =
-        routeCache !== undefined &&
-        (skipsCaches(event) || (await cacheHooks(routeCache, "defineHandler cache").bypass([input, event])))
-      if (bypass && routeCache) markCacheBypass(event, routeCache.statusHeader)
-      if (routeCache && !bypass) {
-        return await cachedFunction(
+      if (routeCache) {
+        const kept = await cachedFunction(
           context,
           event,
           info.id,
@@ -295,6 +291,8 @@ async function functionRoute(
           false,
           { encode: (value, on) => routeJson(value, label, taintCheck(on, dev)), status: statusOf },
         )
+        if (kept) return kept
+        markCacheBypass(event, routeCache.statusHeader)
       }
       const value = await run(event)
       if (!info.raw) return answerOf(value, statusOf(event.response.status), event.response.headers)
@@ -414,14 +412,8 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
           : "prerender" in options && options.prerender
             ? DEFAULT_PRERENDER_CACHE
             : undefined
-      const bypass =
-        !options.batch &&
-        cacheOptions !== undefined &&
-        (skipsCaches(event) || (await cacheHooks(cacheOptions, "defineHandler cache").bypass([input, event])))
-      if (bypass && cacheOptions && (request.method === "GET" || request.method === "HEAD"))
-        markCacheBypass(event, cacheOptions.statusHeader)
-      if (!options.batch && cacheOptions && !bypass)
-        return await cachedFunction(
+      if (!options.batch && cacheOptions) {
+        const kept = await cachedFunction(
           context,
           event,
           id,
@@ -433,6 +425,9 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
           answerOf,
           !("cache" in options && options.cache),
         )
+        if (kept) return kept
+        if (request.method === "GET" || request.method === "HEAD") markCacheBypass(event, cacheOptions.statusHeader)
+      }
       const value = await run(event)
       const status = event.response.status
       if ("live" in options && options.live && isStreamResult(value)) {
@@ -516,7 +511,8 @@ const isFilledAnswer = (value: unknown): value is FilledAnswer => {
 /**
  * A cached `GET` function. The middleware and the handler run on a cache fork that carries only the
  * `varies` headers, keyed by `<id>:<stringify(input)>`, the `varies` values and `x-hamur-context`; a value answer
- * with a 2xx status and no cookie is stored, any other answer goes to the caller that ran it.
+ * with a 2xx status and no cookie is stored, any other answer goes to the caller that ran it. `undefined` for a request that
+ * skips the cache: `shouldBypassCache` said so, or `bypassCache` ran, in a hook too.
  */
 async function cachedFunction(
   context: ServerFunctionContext,
@@ -530,9 +526,11 @@ async function cachedFunction(
   answerOf: (value: unknown, status: number, init: Headers) => Response,
   byBuild = false,
   route?: { encode(value: unknown, on: HamurEvent): string; status(current: number): number },
-): Promise<Response> {
+): Promise<Response | undefined> {
   const { functionCaches, liveOwners, buildId, serverTiming, dev } = context
   const { request } = event
+  const hooks = cacheHooks(options, "defineHandler cache")
+  if (skipsCaches(event) || (await hooks.bypass([input, event]))) return undefined
   const varies = (options.varies ?? []).map((name) => name.toLowerCase()).sort()
   const allow = keyAllow(options, "defineHandler cache")
   const swr = options.swr ?? false
@@ -603,7 +601,9 @@ async function cachedFunction(
       variantKey(event.context),
     route ? "" : (request.headers.get(CONTEXT_HEADER) ?? ""),
   ]
-  if (await cacheHooks(options, "defineHandler cache").invalidate([input, event])) await cache.remove(key)
+  const invalidated = await hooks.invalidate([input, event])
+  if (skipsCaches(event)) return undefined
+  if (invalidated) await cache.remove(key)
   const answer: { life?: CacheLife; tags?: string[]; rescued?: boolean } = {}
   let status: CacheStatus = "MISS"
   const statusName = statusHeaderName(options.statusHeader)

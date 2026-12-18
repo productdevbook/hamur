@@ -145,6 +145,8 @@ export interface EventInternals {
   cacheFork?: boolean
   /** The fill a cache fork runs, which `cacheTag` and nested cached reads add tags to. */
   cacheFill?: CacheFill
+  /** The fills of cached functions given this event by code that runs for no request of it, while they run. */
+  givenFills?: Set<CacheFill>
   /** The request's `timeout`, while a route rule or the handler set one. */
   deadline?: Deadline
   /** On the upgrade event of a JSON-RPC socket, the peer's lifetime: `ctx.signal` of the methods it calls. */

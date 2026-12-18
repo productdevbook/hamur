@@ -7,8 +7,8 @@ import { isRedirect, redirect, type HamurRedirect } from "../app/redirect.ts"
 import { serverFunctionStub } from "../app/server-function-call.ts"
 import { defineMiddleware, encodeSendContext, isHandlerReference, type Handler } from "../app/server-function.ts"
 import { setBuildId } from "../app/data.ts"
-import { noStore } from "../server/cache.ts"
-import { createEvent } from "../server/event.ts"
+import { bypassCache, noStore } from "../server/cache.ts"
+import { createEvent, type HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
 import { useStorage } from "../server/storage/index.ts"
@@ -1290,6 +1290,37 @@ test("a GET function's cache takes shouldBypassCache and shouldInvalidateCache w
   expect(() =>
     defineHandler({ method: "GET", cache: { maxAge: 1, shouldBypassCache: 1 as never }, handler: () => 1 }),
   ).toThrow(diagnostic("HAMUR_E2400", "defineHandler cache shouldBypassCache must be a function (got 1)"))
+})
+
+test("a hook of a GET function's or route's cache that calls bypassCache and answers false takes the request out of the cache", async () => {
+  for (const hook of ["shouldBypassCache", "shouldInvalidateCache"] as const) {
+    let runs = 0
+    const base = `hook-${hook.toLowerCase()}`
+    const { call } = app({
+      hooked: defineHandler({
+        method: "GET",
+        cache: {
+          maxAge: 60,
+          base,
+          statusHeader: true,
+          [hook]: (_input: unknown, event: HamurEvent) => {
+            if (event.request.headers.has("x-private")) bypassCache(event)
+            return false
+          },
+        },
+        handler: () => ++runs,
+      }),
+    })
+    const send = async (headers: Record<string, string> = {}) => {
+      const response = await call("hooked", { headers })
+      return [(await body(response)).value, response.headers.get("x-hamur-cache")]
+    }
+    expect([hook, await send({ "x-private": "1" })]).toEqual([hook, [1, "BYPASS"]])
+    expect(await useStorage(base).getKeys()).toEqual([])
+    expect(await send()).toEqual([2, "MISS"])
+    expect(await send({ "x-private": "1" })).toEqual([3, "BYPASS"])
+    expect(await send()).toEqual([2, "HIT"])
+  }
 })
 
 test("noStore in a GET function's cache answers private, no-store and stores nothing", async () => {

@@ -2754,7 +2754,8 @@ Where it is called decides what it reaches:
 
 - in the tenant source's `gate` or a `request` hook: every cache, and a prerendered page file, which renders on demand (an HTML file at a path a page matches; any other file is served);
 - in a request step (`middleware`): the caches of handler routes and pages, but not a prerendered page file, which has been answered by then;
-- in a handler, a page's `load` or route middleware, on the request's own event: the caches called after it.
+- in a handler, a page's `load` or route middleware, on the request's own event: the caches called after it;
+- in a cache's `shouldBypassCache` or `shouldInvalidateCache`, on the request's own event: that cache, whatever the hook answers, and the caches called after it.
 
 On a cache fork, while a fill runs (a cached function's body, a cached page's render), or once the answer is made (`beforeResponse`, `afterResponse`) it throws `bypassCache() ran on /p after its cache was looked up; call it in the tenant source's gate, a request hook or a request step`, and the fill it ran in is not stored. In a prerender it throws a `500`: `/p called bypassCache() and cannot be prerendered`. Outside a request and without an event: `bypassCache() needs an event outside a request`.
 
