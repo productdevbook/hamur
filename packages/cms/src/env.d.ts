@@ -35,6 +35,19 @@ declare module "#hamur/cms/admin" {
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
 
+declare module "#hamur/cms/search" {
+  /** `cms.search.collections`; none on a static preset, whose build writes the indexes. */
+  export const collections: readonly string[]
+  /** `cms.search.maxBytes`. */
+  export const maxBytes: number
+  /** `accessFingerprint(hamur)` of `hamur/kit`: which paths the build's access rules protect. */
+  export const accessFingerprint: string
+  /** The ids of `site.tenants`. */
+  export const siteTenants: readonly string[]
+  /** Whether the app has `cms.tenancy`. */
+  export const tenancy: boolean
+}
+
 declare module "#hamur/cms/files" {
   /** The store of `content.config.ts`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
   export const store: {

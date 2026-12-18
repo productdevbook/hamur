@@ -6,7 +6,8 @@ import { defineMiddleware, definePlugin } from "hamur/server"
 import { appFiles } from "./app-files.ts"
 import { answerHandoff } from "./handoff.ts"
 import { createPreviewHook, createRequestStep } from "./request.ts"
-import { outputs } from "./site-outputs.ts"
+import { outputAt, outputs } from "./site-outputs.ts"
+import { searchIndexes } from "./site-search.ts"
 
 const options = {
   database: () => useDatabase(connection),
@@ -14,12 +15,14 @@ const options = {
   adminPath,
   trailingSlash,
   files: appFiles,
-  outputAt: outputs.at,
+  outputAt,
 }
 const step = createRequestStep(options)
 
-/** The CMS's request step, first in the module's request list: its redirects, then its outputs at run time. */
-export const cmsStep = defineMiddleware(async ({ event }) => (await step(event)) ?? outputs.answer(event))
+/** The CMS's request step, first in the module's request list: its search index files, its redirects, then its outputs at run time. */
+export const cmsStep = defineMiddleware(
+  async ({ event }) => (await searchIndexes.answer(event)) ?? (await step(event)) ?? outputs.answer(event),
+)
 
 /** `<admin.path>/handoff`, listed on that route when the app has `cms.tenancy`. */
 export const handoffStep = defineMiddleware(({ event }) =>

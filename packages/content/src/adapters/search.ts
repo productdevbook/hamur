@@ -1,4 +1,5 @@
 import searches from "../runtime/search-loaders.ts"
+import { searchOption } from "../runtime/search-option.ts"
 import { createSearchCollection, type SearchCollection } from "../runtime/search-store.ts"
 
 export type { SearchHit } from "../runtime/search.ts"
@@ -14,10 +15,15 @@ export interface UseSearchCollectionOptions {
 
 const collections = new Map<string, SearchCollection>()
 
-/** The collection's search state, one per page load and, on the server, one per call, whose `search()` and `init()` reject; throws for a collection that `content.search.collections` does not list. */
+/** The collection's search state, one per page load and, on the server, one per call, whose `search()` and `init()` reject; throws for a collection that neither `content.search.collections` nor `cms.search.collections` lists. */
 export function searchCollectionOf(name: string): SearchCollection {
   const load = Object.hasOwn(searches, name) ? searches[name] : undefined
-  if (!load) throw new DiagnosticError(HAMUR_E5376, { call: "useSearchCollection", name: JSON.stringify(name) })
+  if (!load)
+    throw new DiagnosticError(HAMUR_E5376, {
+      call: "useSearchCollection",
+      name: JSON.stringify(name),
+      option: searchOption(load),
+    })
   if (import.meta.server)
     return createSearchCollection(() => {
       throw new DiagnosticError(HAMUR_E5390, { name: JSON.stringify(name) })

@@ -39,6 +39,8 @@ export interface AdminDeps {
   localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?(announcement: Announcement | MenuAnnouncement): Promise<void>
+  /** The collections of a site whose search index the last run could not store; none when it is not set. */
+  searchIndex?(tenant: string): Promise<Array<{ collection: string; message: string }>>
   /** The collections of files and rows, whose file entries a save writes rows over, and `cms.mixed.maxRows`. */
   mixed?: MixedFiles & { maxRows: number }
   /** The output of the request's site at a path, such as `a feed`, which no redirect hides. */

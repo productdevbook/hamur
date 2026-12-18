@@ -105,6 +105,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   },
   cms_redirect_sets: { columns: ["tenant_id", "version", "write_id"], primaryKey: ["tenant_id"] },
   cms_menu_writes: { columns: ["tenant_id", "write_id"], primaryKey: ["tenant_id"] },
+  cms_search_asks: { columns: ["tenant_id", "collection", "write_id"], primaryKey: ["tenant_id", "collection"] },
   cms_audit: {
     columns: ["tenant_id", "id", "at", "user_id", "action", "collection", "entry_id", "version", "detail"],
     primaryKey: ["tenant_id", "id"],

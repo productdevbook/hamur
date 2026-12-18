@@ -446,6 +446,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(board.scheduled!.map(({ id }) => id)).toEqual(["b"])
         expect(board.review!.map(({ id }) => id)).toEqual(["c"])
         expect(board.searchIndex).toEqual([])
+        const problem = { collection: "posts", message: "over cms.search.maxBytes" }
+        const searchIndex = async (tenant: string) => (tenant === "a" ? [problem] : [])
+        const answer = await answerAdminApi(request("/admin/api/dashboard", { user: "ada" }), { ...deps, searchIndex })
+        expect(((await answer.json()) as { searchIndex: unknown }).searchIndex).toEqual([problem])
       })
     })
 

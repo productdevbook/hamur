@@ -554,6 +554,21 @@ function runtimeName(preset: string): string
 function runsOn(presets: string[], preset: string): boolean
 ```
 
+### `accessFingerprint`
+
+The SHA-256, in hex, of which patterns of `routeRules` a `basicAuth` or an `ipRestriction` protects. A module that stores something built from the pages a visitor may read keeps it beside that, and builds again when the app's is another. It changes when a pattern gets, loses or opens (`false`) such a rule, and not with a password or an address range. Call it in a template's `getContents`, when the rules of the config, the pages and every module are merged.
+
+```ts
+function accessFingerprint(hamur: HamurContext): string
+```
+
+```ts
+addTemplate({
+  filename: "reports/access",
+  getContents: (hamur) => `export const access = ${JSON.stringify(accessFingerprint(hamur))}`,
+})
+```
+
 ### `runsScheduledTasks`
 
 True when the preset `name` runs `scheduledTasks`: `bun`, `bun-compile`, `node` and its host aliases, `vercel`, `netlify` and `cloudflare`. On any other preset, `cloudflare-pages` and every static one among them, `hamur build` fails when `scheduledTasks` has an entry (`scheduledTasks is not supported on the "cloudflare-pages" preset: Pages has no cron triggers; use the cloudflare preset`), so a module that schedules a task of its own asks first; pass `hamur.options.preset`. A name no preset has is false. It works anywhere, in `setup` or a hook.

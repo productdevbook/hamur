@@ -64,7 +64,7 @@ export interface Dashboard {
   recent: AdminRow[]
   scheduled: AdminRow[]
   review: AdminRow[]
-  /** The collections whose search index the last run could not store; none until the index is built at run time. */
+  /** The collections whose search index the last run of `cms:search` could not store. */
   searchIndex: Array<{ collection: string; message: string }>
 }
 
@@ -199,9 +199,17 @@ export async function listEntries(
   return { items: page.map((row) => rowOf(db.dialect, row)), nextCursor }
 }
 
-/** The dashboard of `tenant` over `collections`: the entries edited last, those scheduled, soonest first, and those waiting for review. */
-export async function dashboard(db: Database, tenant: string, collections: readonly string[]): Promise<Dashboard> {
-  if (!collections.length) return { recent: [], scheduled: [], review: [], searchIndex: [] }
+/**
+ * The dashboard of `tenant` over `collections`: the entries edited last, those scheduled, soonest first, those waiting for review,
+ * and `searchIndex` as it is given.
+ */
+export async function dashboard(
+  db: Database,
+  tenant: string,
+  collections: readonly string[],
+  searchIndex: Dashboard["searchIndex"] = [],
+): Promise<Dashboard> {
+  if (!collections.length) return { recent: [], scheduled: [], review: [], searchIndex }
   const rows = (condition: string, order: string) =>
     db.sql<StoredRow>`${statement(
       (bind) =>
@@ -213,7 +221,7 @@ export async function dashboard(db: Database, tenant: string, collections: reado
     rows(" AND review = 'requested'", "updated_at DESC, id DESC"),
   ])
   const rowsOf = (list: StoredRow[]) => list.map((row) => rowOf(db.dialect, row))
-  return { recent: rowsOf(recent), scheduled: rowsOf(scheduled), review: rowsOf(review), searchIndex: [] }
+  return { recent: rowsOf(recent), scheduled: rowsOf(scheduled), review: rowsOf(review), searchIndex }
 }
 
 /** The latest row of an entry of `tenant`, drafts and the trash included, or `undefined`. */
