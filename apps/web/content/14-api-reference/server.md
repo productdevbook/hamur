@@ -2614,12 +2614,12 @@ export const findUser = memo((id: number) => db.users.find(id))
 
 ### `cacheTag`, `revalidateTag`
 
-A cache tag names entries so that one call drops them all, on every instance that shares the tag index. Tags come from the `tags` option of `defineCachedFunction` and a `GET` handler's `cache` (`(input, event) => string[]` there), from a route rule's `cache: { tags }`, and from `cacheTag(event, ...tags)` while a cached answer is being computed: in a `load` (`ctx.event`), a handler (`{ event }`) or code that runs on the cache fork (`useEvent()`). `cacheTag` on an event that is no cache fork does nothing, and `hamur dev` warns once: `cacheTag() ran outside a cached answer on /x; it tags nothing there`. A cached function or handler `cache` read while another entry is being computed adds its tags to that entry, so revalidating a tag of the inner read also drops the page that used it.
+A cache tag names entries so that one call drops them all, on every instance that shares the tag index. Tags come from the `tags` option of `defineCachedFunction` and a `GET` handler's `cache` (`(input, event) => string[]` there), from a route rule's `cache: { tags }`, and from `cacheTag(event, ...tags)` while a cached answer is being computed: in a `load` (`ctx.event`), a handler (`{ event }`) or code that runs on the cache fork (`useEvent()`). `cacheTag` reads the current versions of the tags new to the entry and resolves when it has them; await it before the query that reads the tagged data, so a revalidation on any instance after that point reaches the entry. Not awaited, the entry still waits for that read before it is stored, but a revalidation on another instance between your query and the read is lost. A bad tag throws at the call. On an event that is no cache fork `cacheTag` does nothing and resolves at once, and `hamur dev` warns once: `cacheTag() ran outside a cached answer on /x; it tags nothing there`. A cached function or handler `cache` read while another entry is being computed adds its tags to that entry, so revalidating a tag of the inner read also drops the page that used it.
 
 Hamur adds its own tags: `path:<pathname>` (below `app.baseURL`, no query, no trailing `/`) to every cached answer, `route:<route name>` to a page cached by a rule, and `layout:<prefix>` for each path prefix (`/blog/a` gives `layout:/`, `layout:/blog`, `layout:/blog/a`) to the pages and server routes cached by a rule.
 
 ```ts
-function cacheTag(event: HamurEvent, ...tags: string[]): void
+function cacheTag(event: HamurEvent, ...tags: string[]): Promise<void>
 function revalidateTag(tags: string | string[], options?: { mode?: "expire" | "stale" }): Promise<void>
 ```
 
