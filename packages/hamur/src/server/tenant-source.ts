@@ -174,6 +174,11 @@ export function setTenantResolver(resolver: TenantResolver | undefined): void {
   current = resolver
 }
 
+/** Whether the app serves tenants: `site.tenants` lists one or a tenant source is added. */
+export function servesTenants(): boolean {
+  return current?.active === true
+}
+
 /** A tenant's site outside a request: the `site.tenants` entry of `id`, else the tenant source's answer for the primary host of an id this instance has served; `undefined` for any other id. */
 export function siteOfTenant(id: string): Promise<SiteConfig | undefined> {
   return current ? current.byId(id) : Promise.resolve(undefined)

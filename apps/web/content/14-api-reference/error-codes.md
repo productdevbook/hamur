@@ -1474,6 +1474,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5133](/errors/HAMUR_E5133) | A function of @hamur/auth got an invalid argument (… takes an object) |  |
 | [HAMUR_E5134](/errors/HAMUR_E5134) | A callback of a @hamur/auth handler returned the wrong shape (… must return an array of { id, transports? } with a base64url id) |  |
 | [HAMUR_E5135](/errors/HAMUR_E5135) | A callback of a @hamur/auth handler returned the wrong shape (webAuthnRegister getUserHandle must return a base64url user handle of 1 to … bytes, or undefined) |  |
+| [HAMUR_E5136](/errors/HAMUR_E5136) | The access_tokens table has no tenant_id column in an app with tenants |  |
 
 ## @hamur/blob (5201 – 5300)
 

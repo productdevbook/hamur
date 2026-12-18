@@ -18,6 +18,7 @@ export { namedDriver, storageMountDriver, storageMounts } from "./storage/index.
 export { refusedKeyText } from "./storage/keys.ts"
 export { replaceFile } from "./storage/replace-file.ts"
 export { listedRequestHost } from "./utils.ts"
+export { servesTenants } from "./tenant-source.ts"
 export { slashForm } from "../shared/url.ts"
 export { absoluteUrl, cdata, escapeXml, resolveUrl } from "../shared/xml.ts"
 export { readImageMeta } from "../build/image-size.ts"

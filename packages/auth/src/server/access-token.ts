@@ -1,11 +1,12 @@
 /// <reference path="../env.d.ts" />
 import { accessTokens } from "#hamur/auth/access-tokens"
-import { createError, noStore, type FunctionMiddleware, type HamurEvent } from "hamur/server"
+import { createError, noStore, useSiteConfig, type FunctionMiddleware, type HamurEvent } from "hamur/server"
 import {
   assertStaticRead,
   isCacheFork,
   perCaller,
   requestHeaders,
+  servesTenants,
   sha256Hex,
   timingSafeEqual,
   toBase64Url,
@@ -48,6 +49,7 @@ interface Row {
   scopes: string
   expires_at: string | null
   last_used_at: string | null
+  tenant_id?: string | null
 }
 
 const shown = (value: unknown): string => (typeof value === "string" ? JSON.stringify(value) : String(value))
@@ -97,8 +99,12 @@ export async function createAccessToken(
   const hash = await sha256Hex(secret)
   const now = Date.now()
   const expiresAt = expiresIn === undefined ? null : iso(now + expiresIn * 1000)
-  await db.run`insert into access_tokens (id, user_id, name, token_hash, scopes, expires_at, last_used_at, created_at)
-    values (${id}, ${userId}, ${name}, ${hash}, ${JSON.stringify(scopes)}, ${expiresAt}, ${null}, ${iso(now)})`
+  if (servesTenants())
+    await db.run`insert into access_tokens (id, user_id, name, token_hash, scopes, expires_at, last_used_at, created_at, tenant_id)
+      values (${id}, ${userId}, ${name}, ${hash}, ${JSON.stringify(scopes)}, ${expiresAt}, ${null}, ${iso(now)}, ${useSiteConfig(event).tenant})`
+  else
+    await db.run`insert into access_tokens (id, user_id, name, token_hash, scopes, expires_at, last_used_at, created_at)
+      values (${id}, ${userId}, ${name}, ${hash}, ${JSON.stringify(scopes)}, ${expiresAt}, ${null}, ${iso(now)})`
   return { id, token: `hamur_${id}_${secret}` }
 }
 
@@ -109,9 +115,9 @@ export async function revokeAccessToken(event: HamurEvent, id: string): Promise<
   await db.run`delete from access_tokens where id = ${id} and user_id = ${userId}`
 }
 
-function refuse(event: HamurEvent, challenge: string): never {
+function refuse(event: HamurEvent, challenge: string, message = "Unauthorized"): never {
   event.response.headers.set("www-authenticate", challenge)
-  throw createError({ status: 401, message: "Unauthorized" })
+  throw createError({ status: 401, message })
 }
 
 /** Every refused token takes one hash, one lookup by id and one comparison, so its time does not say why it was refused. */
@@ -123,12 +129,13 @@ async function authenticate(event: HamurEvent): Promise<RequiredAccessToken> {
   const [, id = NO_ID, secret = ""] = TOKEN.exec(bearer[1] ?? "") ?? []
   const db = await database()
   const hash = await sha256Hex(secret)
-  const row = await db.first<Row>`select id, user_id, token_hash, scopes, expires_at, last_used_at
-    from access_tokens where id = ${id}`
+  const row = await db.first<Row>`select * from access_tokens where id = ${id}`
   const now = Date.now()
   const matches = timingSafeEqual(hash, row?.token_hash ?? NO_HASH)
   const current = !row?.expires_at || new Date(row.expires_at).getTime() > now
   if (!row || !matches || !current) return refuse(event, 'Bearer error="invalid_token"')
+  if (servesTenants() && (row.tenant_id ?? null) !== useSiteConfig(event).tenant)
+    return refuse(event, 'Bearer error="invalid_token"', "This token is not valid for this site")
   const { default: userOf } = await configured().loadUser()
   const user = await userOf(String(row.user_id))
   if (!user) return refuse(event, 'Bearer error="invalid_token"')

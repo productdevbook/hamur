@@ -1,9 +1,17 @@
 import { resolve } from "node:path"
-import { DiagnosticError, addTemplate, hasModule, type HamurContext, type VirtualModule } from "hamur/kit"
+import {
+  DiagnosticError,
+  addTemplate,
+  hasModule,
+  servesTenants,
+  type HamurContext,
+  type VirtualModule,
+} from "hamur/kit"
 import type { ResolvedAuthOptions } from "../types.ts"
 import { moduleEntry } from "./module-entry.ts"
 import { HAMUR_E5108 } from "../diagnostics/HAMUR_E5108.ts"
 import { HAMUR_E5125 } from "../diagnostics/HAMUR_E5125.ts"
+import { HAMUR_E5136 } from "../diagnostics/HAMUR_E5136.ts"
 
 const TABLE = {
   table: "access_tokens",
@@ -39,5 +47,7 @@ export function setupAccessTokens({ accessTokens }: ResolvedAuthOptions, hamur: 
     const { tableProblem } = (await import(cli)) as { tableProblem: TableProblem }
     const problem = await tableProblem(hamur, TABLE)
     if (problem) throw problem
+    if (servesTenants(hamur) && (await tableProblem(hamur, { ...TABLE, columns: ["tenant_id"] })))
+      throw new DiagnosticError(HAMUR_E5136, {})
   })
 }
