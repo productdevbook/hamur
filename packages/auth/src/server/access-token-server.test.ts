@@ -18,8 +18,11 @@ const MIGRATION = `create table access_tokens (
 );
 `
 
+const MIGRATION_FILE = "server/db/migrations/0001_access_tokens.sql"
+const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
+
 const FILES: Record<string, string> = {
-  "server/db/migrations/0001_access_tokens.sql": MIGRATION,
+  [MIGRATION_FILE]: MIGRATION,
   "server/token-user.ts": `export default async (id) => (id === "gone" ? null : { id, role: "member" });\n`,
   "server/policies/schema.cedarschema": `entity User;
 entity Report;
@@ -89,12 +92,13 @@ export const rpcSocket = defineHandler({ route: "/rpc/ws", websocket: { origin: 
 export const who = defineHandler({ route: "/who", method: "GET", raw: true, handler: (_, { event }) => identity(event) });
 export const loaded = defineHandler({ route: "/loaded", method: "GET", raw: true, handler: () => globalThis.loaded ?? {} });
 export const act = defineHandler({ route: "/act", method: "POST", raw: true, async handler(_, { event }) {
-  const { login, idless, create, revoke, expire } = await event.request.json();
+  const { login, idless, create, revoke, expire, appToken } = await event.request.json();
   if (login) await setUserSession(event, { user: { id: login } });
   if (idless) await setUserSession(event, { user: { name: idless } });
   if (create) return createAccessToken(event, create);
   if (revoke) await revokeAccessToken(event, revoke);
   if (expire) await useDatabase().run\`update access_tokens set expires_at = \${new Date(Date.now() - 1).toISOString()} where id = \${expire}\`;
+  if (appToken) await useDatabase().run\`update access_tokens set tenant_id = null where id = \${appToken}\`;
   return { done: true };
 } });
 export const rows = defineHandler({ route: "/rows", method: "GET", raw: true, handler: () => useDatabase().sql\`select * from access_tokens\` });
@@ -112,12 +116,12 @@ export const report = defineHandler({ route: "/report", method: "GET", raw: true
 `,
 }
 
-async function appOf(files: Record<string, string>, modules = "auth, db"): Promise<FakeApp> {
+async function appOf(files: Record<string, string>, modules = "auth, db", site?: string): Promise<FakeApp> {
   const app = await createApp(
     { "app/pages/index.ts": `export default () => "home";`, ...files },
     `import auth from "@hamur/auth";
 import db from "@hamur/db";
-import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/ruled": { swr: 60 } }, use: [${modules
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", ${site ? `site: ${site}, ` : ""}routeRules: { "/ruled": { swr: 60 } }, use: [${modules
       .split(", ")
       .map((name) =>
         name === "auth"
@@ -354,6 +358,81 @@ describe("access tokens in a built app", () => {
   })
 })
 
+describe("access tokens in an app with site.tenants", () => {
+  let app: FakeApp
+  let server: ServedOutput
+  beforeAll(async () => {
+    app = await appOf(
+      {
+        ...FILES,
+        [MIGRATION_FILE]: MIGRATION.replace("created_at text not null", "created_at text not null, tenant_id text"),
+      },
+      undefined,
+      TENANTS,
+    )
+    await build(await createContext({ rootDir: app.root }))
+    server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
+  }, TIMEOUT)
+  afterAll(async () => {
+    await server?.stop()
+    await app?.cleanup()
+  })
+
+  const BASE = "127.0.0.1"
+  const act = (host: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(`${server.origin}/act`, {
+      method: "POST",
+      headers: { host, "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    })
+  const create = async (host: string) => {
+    const cookie = (await act(host, { login: "u1" })).headers
+      .getSetCookie()
+      .map((line) => line.split(";")[0])
+      .join("; ")
+    return (await (await act(host, { create: { name: "script" } }, { cookie })).json()) as { id: string; token: string }
+  }
+  const me = async (host: string, token: string) => {
+    const answer = await fetch(`${server.origin}/me`, {
+      headers: { host, authorization: `Bearer ${token}`, accept: "application/json" },
+    })
+    return [answer.status, answer.headers.get("www-authenticate"), await answer.json()]
+  }
+  const rowOf = async (id: string) =>
+    ((await (await fetch(`${server.origin}/rows`)).json()) as Array<Record<string, string | null>>).find(
+      (row) => row.id === id,
+    )!
+  const REFUSED = [
+    401,
+    'Bearer error="invalid_token"',
+    { status: 401, message: "This token is not valid for this site" },
+  ]
+
+  test("a token made on A is accepted on A and refused on B and on the base site before the handler", async () => {
+    const { id, token } = await create("a.test")
+    expect((await rowOf(id)).tenant_id).toBe("a")
+    expect((await me("a.test", token))[0]).toBe(200)
+    const used = await rowOf(id)
+    expect(await me("b.test", token)).toEqual(REFUSED)
+    expect(await me(BASE, token)).toEqual(REFUSED)
+    expect(await rowOf(id)).toEqual(used)
+  })
+
+  test("a token made on the base site carries base and works only there", async () => {
+    const { id, token } = await create(BASE)
+    expect((await rowOf(id)).tenant_id).toBe("base")
+    expect((await me(BASE, token))[0]).toBe(200)
+    expect(await me("a.test", token)).toEqual(REFUSED)
+  })
+
+  test("an app token is refused by every route that requires a tenant's token", async () => {
+    const { id, token } = await create("a.test")
+    await act(BASE, { appToken: id })
+    expect((await rowOf(id)).tenant_id).toBeNull()
+    for (const host of ["a.test", "b.test", BASE]) expect(await me(host, token)).toEqual(REFUSED)
+  })
+})
+
 describe("access tokens without auth.accessTokens", () => {
   let app: FakeApp
   let server: ServedOutput
@@ -404,8 +483,8 @@ describe("the build checks of auth.accessTokens", () => {
     for (const app of apps.splice(0)) await app.cleanup()
   })
   const USER = { "server/token-user.ts": FILES["server/token-user.ts"]! }
-  async function buildError(files: Record<string, string>, modules?: string): Promise<string> {
-    const app = await appOf(files, modules)
+  async function buildError(files: Record<string, string>, modules?: string, site?: string): Promise<string> {
+    const app = await appOf(files, modules, site)
     apps.push(app)
     return createContext({ rootDir: app.root })
       .then(build)
@@ -418,7 +497,7 @@ describe("the build checks of auth.accessTokens", () => {
   test(
     "the table, its columns, @hamur/db and the user file must be there",
     async () => {
-      const migration = "server/db/migrations/0001_access_tokens.sql"
+      const migration = MIGRATION_FILE
       expect(await buildError({ ...USER, [migration]: MIGRATION.replace("user_id text not null, ", "") })).toBe(
         diagnostic({ code: "HAMUR_E5584", message: 'table "access_tokens" has no column "user_id"' }, {}),
       )
@@ -453,6 +532,22 @@ export const list = defineHandler({ method: "GET", route: "/list", middleware: [
       expect(await buildError(own)).toBe("")
       expect(await buildError({})).toBe(
         diagnostic({ code: "HAMUR_E5125", message: 'Cannot find auth.accessTokens.user "server/token-user.ts"' }, {}),
+      )
+    },
+    TIMEOUT,
+  )
+
+  test(
+    "with site.tenants the table needs tenant_id",
+    async () => {
+      expect(await buildError({ ...USER, [MIGRATION_FILE]: MIGRATION }, undefined, TENANTS)).toBe(
+        diagnostic(
+          {
+            code: "HAMUR_E5136",
+            message: '@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with site.tenants needs it',
+          },
+          {},
+        ),
       )
     },
     TIMEOUT,

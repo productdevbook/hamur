@@ -285,10 +285,11 @@ create table access_tokens (
 );
 ```
 
-The table is in the `default` connection. The build reads its columns from the migrations and fails when one is missing: `@hamur/auth: table "access_tokens" has no column "user_id"`. On mysql, write `varchar(36)` for the key. A list of the user's tokens is a query on the table.
+The table is in the `default` connection. The build reads its columns from the migrations and fails when one is missing: `@hamur/auth: table "access_tokens" has no column "user_id"`. On mysql, write `varchar(36)` for the key. A list of the user's tokens is a query on the table. When the config lists `site.tenants`, the table also needs `tenant_id text`, else the build fails with `@hamur/auth: table "access_tokens" has no column "tenant_id"; an app with site.tenants needs it`.
 
 - **`createAccessToken`** makes a token for the user of the session, whose `id` must be a string or a number. Without a session it throws 401. `expiresIn` is in seconds; without it the token works until it is revoked. The token is returned once: the table keeps only the SHA-256 of its secret part, so show it to the user right away.
 - **`revokeAccessToken`** deletes a token of the session's user. Another user's token stays.
+- With tenants (`site.tenants` or a tenant source), `createAccessToken` writes `useSiteConfig(event).tenant` to `tenant_id`, `"base"` on the base site; without them it leaves `tenant_id` out.
 
 ```ts
 export const addToken = defineHandler({
@@ -719,6 +720,7 @@ export const listReports = defineHandler({
 A Cedar policy then asks for a scope with `context.scopes.contains("reports:read")`. The principal of `defineEntities` must be the token's user for such a request: return `event.context.user` when `event.context.accessToken` is set.
 
 - A token that is malformed, unknown, expired or revoked, or whose user is `null`, answers the same 401 with `www-authenticate: Bearer error="invalid_token"`. A request without a bearer token answers 401 with `www-authenticate: Bearer`, even when it carries a session cookie.
+- With tenants, a token whose `tenant_id` is not the request's tenant answers 401 `This token is not valid for this site` with `www-authenticate: Bearer error="invalid_token"`, before the user function and the handler run. A token with `tenant_id` null, made while the app had no tenants, is refused this way on every host.
 - The answer is `Cache-Control: private, no-store`, and no cache of the app keeps it.
 - The request has no user session: `getUserSession` returns no data, whatever cookie it carries, and `setUserSession`, `replaceUserSession` and `clearUserSession` throw.
 - `last_used_at` is written at most once a minute.
