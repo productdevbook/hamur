@@ -260,3 +260,57 @@ test("a prop that has no attribute form throws", () => {
     'stringifyMarkdown: prop "a.b" of "card" cannot be written as an attribute',
   )
 })
+
+const roundTrips = async (ast: MdRoot, frontmatter?: Record<string, unknown>): Promise<void> => {
+  const parsed = await parseMarkdown(stringifyMarkdown(ast, { frontmatter }), options)
+  expect(parsed.ast).toEqual(ast)
+  expect(parsed.frontmatter).toEqual(frontmatter ?? {})
+}
+
+test("a rule first in a document without frontmatter is *** so it is not read as frontmatter", async () => {
+  expect(write([["hr", {}]])).toBe("***\n")
+  await roundTrips(["root", {}, ["hr", {}]])
+  await roundTrips(["root", {}, ["hr", {}], ["p", {}, "x"], ["hr", {}], ["p", {}, "y"]])
+  await roundTrips(["root", {}, ["hr", {}], ["hr", {}]])
+  await roundTrips(["root", {}, ["hr", {}], ["p", {}, "x"]], { title: "T" })
+  await roundTrips(["root", {}, ["hr", {}], ["p", {}, "x"]], {})
+})
+
+test("adjacent strong runs use different marks so they stay two runs", async () => {
+  expect(write([["p", {}, ["strong", {}, "a"], ["strong", {}, "b"]]])).toBe("**a**__b__\n")
+  await roundTrips(["root", {}, ["p", {}, ["strong", {}, "a"], ["strong", {}, "b"]]])
+  await roundTrips(["root", {}, ["p", {}, ["strong", {}, "a"], ["strong", {}, "b"], ["strong", {}, "c"]]])
+  await roundTrips(["root", {}, ["p", {}, ["strong", {}, "a"], ["em", {}, "b"], ["strong", {}, "c"]]])
+})
+
+test("spaces at the start of a line are character references so they cannot expose block syntax", async () => {
+  expect(write([["p", {}, "  # h"]])).toBe("&#32; # h\n")
+  for (const text of ["  # h", "  - x", "   > q", "    code", "\t- x", "  1. x", "a\n  # h", "a\n  - x", " x"]) {
+    await roundTrips(["root", {}, ["p", {}, text]])
+  }
+  await roundTrips(["root", {}, ["p", {}, ["em", {}, "a"], "\n  # h"]])
+  await roundTrips(["root", {}, ["p", {}, "a", ["br", {}], "  # h"]])
+})
+
+test("a pipe in a paragraph is escaped so two lines cannot form a table", async () => {
+  expect(write([["p", {}, "a|b\n---|---"]])).toBe("a\\|b\n---\\|---\n")
+  await roundTrips(["root", {}, ["p", {}, "a|b\n---|---"]])
+  await roundTrips(["root", {}, ["p", {}, "| a | b |\n| - | - |"]])
+  await roundTrips(["root", {}, ["p", {}, "x ", ["code", {}, "a|b"], " | y"]])
+  await roundTrips(["root", {}, ["p", {}, ["a", { href: "/p|q" }, "l|r"]]])
+})
+
+test("pipes in table cells are escaped once", async () => {
+  const cell = (tag: string, ...children: unknown[]): unknown => [tag, {}, ...children]
+  const ast = [
+    "root",
+    {},
+    [
+      "table",
+      {},
+      ["thead", {}, ["tr", {}, cell("th", "a|b"), cell("th", ["code", {}, "c|d"])]],
+      ["tbody", {}, ["tr", {}, cell("td", "e|f"), cell("td", ["code", {}, "g|h"])]],
+    ],
+  ] as MdRoot
+  await roundTrips(ast)
+})

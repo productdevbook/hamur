@@ -37,6 +37,9 @@ const WORD = /[\p{L}\p{N}]/u
 const LINE_SYNTAX = /^(?:#|>|[-+](?:\s|$)|-+\s*$|=+\s*$|::|\{%)/
 const LIST_NUMBER = /^(\d{1,9})([.)])(?=\s|$)/
 
+// A table cell escapes every pipe once, after its inline source is built; elsewhere the text escapes its own.
+let inCell = false
+
 interface Context {
   /** The colons a component of this level opens with, less two. */
   depth: number
@@ -45,7 +48,7 @@ interface Context {
   separator: string
   /** Inside a list item a rule is `***`: `- ---` is itself a rule. */
   item: boolean
-  /** The first block after a component's opening line is not `---`, which opens YAML props there. */
+  /** The first block after a component's opening line, or of a document without frontmatter, is not `---`: that opens YAML there. */
   afterOpen: boolean
 }
 
@@ -53,8 +56,8 @@ interface Context {
 export function stringifyMarkdown(ast: MdRoot, options: { frontmatter?: Record<string, unknown> } = {}): string {
   const children = childrenOf(ast)
   check(children, "")
-  const body = blocks(children, { depth: 0, inner: false, separator: "\n\n", item: false, afterOpen: false })
   const yaml = options.frontmatter ? stringifyYaml(options.frontmatter) : ""
+  const body = blocks(children, { depth: 0, inner: false, separator: "\n\n", item: false, afterOpen: yaml === "" })
   const head = yaml === "" ? "" : `---\n${yaml}---\n`
   return head + (head !== "" && body !== "" ? "\n" : "") + (body === "" ? "" : `${body}\n`)
 }
@@ -209,10 +212,15 @@ function table(node: MdElement): string {
     .flatMap((section) => (section[0] === "thead" || section[0] === "tbody" ? elements(section, "tr") : []))
   const cells = (row: MdElement): MdElement[] =>
     childrenOf(row).filter((cell): cell is MdElement => typeof cell !== "string")
-  const text = (row: MdElement): string =>
-    `| ${cells(row)
-      .map((cell) => inline(childrenOf(cell), false, cell[0]).replaceAll("|", "\\|").replaceAll("\n", " "))
-      .join(" | ")} |`
+  const cell = (node: MdElement): string => {
+    inCell = true
+    try {
+      return inline(childrenOf(node), false, node[0]).replaceAll("|", "\\|").replaceAll("\n", " ")
+    } finally {
+      inCell = false
+    }
+  }
+  const text = (row: MdElement): string => `| ${cells(row).map(cell).join(" | ")} |`
   if (head === undefined) return ""
   const rule = cells(head).map((cell) => {
     const align = cell[1].align
@@ -291,9 +299,11 @@ function inline(nodes: MdNode[], lineStart: boolean, parent: string): string {
         out += `${mark}${inline(children, false, "em")}${mark}`
         return
       }
-      case "strong":
-        out += `**${inline(children, false, "strong")}**`
+      case "strong": {
+        const mark = out.endsWith("*") ? "__" : "**"
+        out += `${mark}${inline(children, false, "strong")}${mark}`
         return
+      }
       case "del":
         out += `~~${inline(children, false, "del")}~~`
         return
@@ -369,6 +379,10 @@ function escapeText(text: string, lineStart: boolean): string {
   for (let index = 0; index < text.length; index++) {
     const char = text[index]!
     if (index === 0 ? lineStart : text[index - 1] === "\n") {
+      if (char === " " || char === "\t") {
+        out += `&#${char.charCodeAt(0)};`
+        continue
+      }
       const end = text.indexOf("\n", index)
       const line = text.slice(index, end === -1 ? undefined : end)
       const number = LIST_NUMBER.exec(line)
@@ -393,6 +407,9 @@ function escapeText(text: string, lineStart: boolean): string {
       case "<":
       case "~":
         out += `\\${char}`
+        break
+      case "|":
+        out += inCell ? char : "\\|"
         break
       case "_":
         out += before !== undefined && after !== undefined && WORD.test(before) && WORD.test(after) ? char : "\\_"
