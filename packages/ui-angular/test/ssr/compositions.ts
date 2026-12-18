@@ -87,6 +87,7 @@ import { MaskedInput } from '../../src/masked-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
+import { BottomNavigation } from '../../src/bottom-navigation'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { WeekCalendar } from '../../src/week-calendar'
@@ -2290,6 +2291,28 @@ export const compositions: Record<string, Type<unknown>> = {
       <div hamurImageCompareAfter>After</div>
       <div hamurImageCompareHandle aria-label="Comparison"></div>
     </div>
+    <p>after</p>`,
+  ),
+  'bottom-navigation': root(
+    [BottomNavigation],
+    `
+    <nav hamurBottomNavigationRoot aria-label="Main">
+      <ul hamurBottomNavigationList>
+        <li hamurBottomNavigationItem>
+          <a hamurBottomNavigationLink href="/home" [active]="true">
+            <span hamurBottomNavigationIcon>H</span>
+            <span hamurBottomNavigationLabel>Home</span>
+          </a>
+        </li>
+        <li hamurBottomNavigationItem>
+          <a hamurBottomNavigationLink href="/inbox">
+            <span hamurBottomNavigationIcon>I</span>
+            <span hamurBottomNavigationLabel>Inbox</span>
+            <span hamurBottomNavigationBadge>3</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
     <p>after</p>`,
   ),
   'sortable-list': root(
