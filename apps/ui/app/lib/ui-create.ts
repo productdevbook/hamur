@@ -22,6 +22,8 @@ export interface CreateData {
   starts: Record<string, string[]>
   /** The UI libraries each module of the server framework supports, by its name. */
   modules: Record<string, string[]>
+  /** Every styled component with a React preview, for the Components preview and Find. */
+  components: { name: string; title: string }[]
 }
 
 /** Tailwind CSS's steps 300, 400, 500, 600, 700, 800 and 950 of each hue, as `oklch()` values. */

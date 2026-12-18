@@ -25,7 +25,6 @@ import {
   type CreateData,
   type Part,
 } from '../lib/ui-create'
-import { CARDS } from './cards'
 
 export function Segments<T extends string | number>({
   label,
@@ -404,25 +403,19 @@ export function OpenWindow({
   )
 }
 
-const title = (name: string) => {
-  const text = name.replaceAll('-', ' ')
-  return text[0].toUpperCase() + text.slice(1)
-}
-const SHOWN = [...new Set(CARDS.flatMap(({ names }) => names))].toSorted()
-
 export function FindWindow({
   open,
   onClose,
   onPick,
+  items,
 }: {
   open: boolean
   onClose: () => void
   onPick: (name: string) => void
+  items: { name: string; title: string }[]
 }) {
   const [text, setText] = useState('')
-  const found = SHOWN.filter((name) =>
-    title(name).toLowerCase().includes(text.trim().toLowerCase()),
-  )
+  const found = items.filter(({ title }) => title.toLowerCase().includes(text.trim().toLowerCase()))
   return (
     <Window title="Find a component" open={open} onClose={onClose}>
       <form
@@ -431,7 +424,7 @@ export function FindWindow({
           event.preventDefault()
           if (!found[0]) return
           setText('')
-          onPick(found[0])
+          onPick(found[0].name)
         }}
       >
         <input
@@ -443,12 +436,10 @@ export function FindWindow({
           onChange={(event) => setText(event.currentTarget.value)}
         />
         <p role="status" className="uc-note">
-          {found.length
-            ? `${found.length} on the cards of this page`
-            : 'None on this page. All components has the rest.'}
+          {found.length ? `${found.length} found` : 'None by that name.'}
         </p>
         <ul className="uc-found">
-          {found.map((name) => (
+          {found.map(({ name, title }) => (
             <li key={name}>
               <button
                 type="button"
@@ -457,7 +448,7 @@ export function FindWindow({
                   onPick(name)
                 }}
               >
-                {title(name)}
+                {title}
               </button>
             </li>
           ))}

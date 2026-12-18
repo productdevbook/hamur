@@ -663,6 +663,16 @@ button.uc-card-name {
   font: 12px/16px var(--font-mono);
   color: color-mix(in oklab, var(--ui-foreground) 75%, var(--ui-background));
 }
+.uc-component {
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 24px;
+  overflow: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-background);
+}
 .uc-card-name span {
   position: absolute;
   inset-inline-end: 0;

@@ -257,6 +257,10 @@ export function createData(baseUrl: string): CreateData {
       }),
     ),
     modules: Object.fromEntries(FIRST_PARTY_MODULES.map((item) => [item.name, item.libraries])),
+    components: uiItems()
+      .filter(({ ready }) => ready.includes('react'))
+      .map(({ name, title }) => ({ name, title }))
+      .toSorted((a, b) => a.title.localeCompare(b.title, 'en')),
     bases: BASES.map((name) => {
       const preset = join(UI, 'tokens/themes', `${name}.css`)
       const file = existsSync(preset) ? preset : join(UI, 'tokens/create', `${name}.css`)
