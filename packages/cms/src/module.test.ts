@@ -211,3 +211,65 @@ test("dbCollections names the collections of content.config.ts read from rows", 
   })
   expect([...(await dbCollections(app.root))]).toEqual(["posts"])
 })
+
+const STATS = "server/api/stats.ts"
+const sqlFile = (text: string) => ({
+  [STATS]: "export default async (db: any) => await db.sql" + "`" + text + "`" + "\n",
+})
+const names = (table: string) =>
+  diagnostic(
+    {
+      code: "HAMUR_E7115",
+      message:
+        "{file}: SQL names the CMS table {table}; read CMS content with queryCollection, which scopes it to the request's tenant",
+    },
+    { file: STATS, table },
+  )
+
+test(
+  "app SQL that names a cms table fails the build with the file and the table",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", sqlFile("select count(*) from cms_entries"))
+    expect(await failure(createContext({ rootDir: app.root }))).toBe(names("cms_entries"))
+    expect(names("cms_entries")).toContain(
+      "server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with queryCollection, which scopes it to the request's tenant",
+    )
+  },
+  TIMEOUT,
+)
+
+test(
+  "a cms_ table of the app's own is refused too",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", sqlFile("insert into cms_entries_archive (id) values (1)"))
+    expect(await failure(createContext({ rootDir: app.root }))).toBe(names("cms_entries_archive"))
+  },
+  TIMEOUT,
+)
+
+test(
+  "app SQL that names no cms table, or whose table the build cannot read, passes",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      ...sqlFile("select cms_id, title from posts join tags on tags.id = posts.id where cms_flag = 1"),
+      "server/api/dynamic.ts":
+        "export default async (db: any, table: string) => await db.sql" + "`select * from ${table}`" + "\n",
+    })
+    expect(await failure(createContext({ rootDir: app.root }))).toBe("")
+  },
+  TIMEOUT,
+)
+
+test("appCmsTable skips the files of @hamur/cms itself and tables without the prefix", async () => {
+  const { appCmsTable } = await import("./build/sql.ts")
+  const at = (path: string, table: string) => ({ path, file: path, line: 1, table })
+  const root = "/srv/node_modules/@hamur/cms"
+  const found = [
+    at(root + "/src/server/entries.ts", "cms_entries"),
+    at("/srv/app/server/a.ts", "posts"),
+    at("/srv/app/server/b.ts", "CMS_Media"),
+    at("/srv/app/server/c.ts", "cms_audit"),
+  ]
+  expect(await appCmsTable(found, root)).toBe(found[2])
+  expect(await appCmsTable([found[0]!, found[1]!], root)).toBeUndefined()
+})

@@ -86,4 +86,12 @@ export const DIAGNOSTICS = {
     cause: "`hamur cms` is run, and `@hamur/cms` is not in the app's `use`.",
     fix: "Install `@hamur/cms` and add `cms()` to `use`.",
   },
+  HAMUR_E7115: {
+    title: "App SQL names a CMS table",
+    message:
+      "{file}: SQL names the CMS table {table}; read CMS content with queryCollection, which scopes it to the request's tenant",
+    cause:
+      "A tagged template of a `server` file, outside `@hamur/cms`, names a table that starts with `cms_`. The prefix is the CMS's: SQL written by hand has no tenant scope, so it could read or change another tenant's rows.",
+    fix: "Read CMS content with `queryCollection`, which scopes it to the request's tenant. Rename a table of your own that starts with `cms_`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
