@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, rm, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { diagnostic } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
@@ -319,3 +320,77 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
   expect(await appCmsTable(found, root)).toBe(found[2])
   expect(await appCmsTable([found[0]!, found[1]!], root)).toBeUndefined()
 })
+
+const ADMIN_CONFIG =
+  'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
+
+test(
+  "the admin: a route rule keeps every page below admin.path out of frames, its chunks are served immutable and its answers read the db collections with their JSON Schema",
+  async () => {
+    const app = await appOf(Object.values(CALLS), 'cms({ admin: { path: "/editor" } })', {
+      "content.config.ts": ADMIN_CONFIG,
+    })
+    const { ADMIN_POLICY, setupAdmin } = await import("./build/admin.ts")
+    expect(ADMIN_POLICY).toBe("frame-ancestors 'none'")
+    const hamur = await createContext({ rootDir: app.root })
+    expect(hamur.routeRules?.["/editor/**"]).toEqual({
+      headers: { "content-security-policy": "frame-ancestors 'none'" },
+    })
+    const source = await hamur.vfs.source("#hamur/cms/admin", "server")
+    const config = JSON.parse(source.match(/^export const admin = (.*);$/m)![1]!)
+    expect(config).toMatchObject({ path: "/editor", baseURL: "/" })
+    expect(config.collections).toEqual([
+      {
+        name: "posts",
+        type: "page",
+        schema: { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] },
+      },
+      { name: "authors", type: "data", schema: {} },
+    ])
+    expect(source).toContain('export const connection = "default";')
+    const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
+    expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages } from "./admin.ts";')
+    const handlers = await Bun.file(join(hamur.options.buildDir, "cms/server/admin.ts")).text()
+    for (const route of [
+      'route: "/editor", method: "GET"',
+      'route: "/editor/**:page", method: "GET"',
+      'route: "/editor/api/**:path", method: "*"',
+    ])
+      expect(handlers).toContain(route)
+    expect(typeof setupAdmin).toBe("function")
+  },
+  TIMEOUT,
+)
+
+test("admin-dist/manifest.json names the hashed entry and styles, served below /_hamur/cms/admin/ under app.baseURL", async () => {
+  const { adminAssets, readAdminManifest } = await import("./build/admin.ts")
+  const dir = join(tmpdir(), `cms-admin-dist-${crypto.randomUUID()}`)
+  await mkdir(dir, { recursive: true })
+  try {
+    expect(readAdminManifest(dir)).toBeUndefined()
+    await Bun.write(join(dir, "manifest.json"), JSON.stringify({ script: "main.k3j2.js", styles: ["main.a1b2.css"] }))
+    const manifest = readAdminManifest(dir)
+    expect(adminAssets("/", manifest)).toEqual({
+      script: "/_hamur/cms/admin/main.k3j2.js",
+      styles: ["/_hamur/cms/admin/main.a1b2.css"],
+    })
+    expect(adminAssets("/site/", manifest).script).toBe("/site/_hamur/cms/admin/main.k3j2.js")
+    expect(adminAssets("/", undefined)).toEqual({ styles: [] })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test(
+  "a static build serves no admin, and only a door with the admin re-exports its handlers",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
+    const { cmsAdminHandlers, cmsDoor } = await import("./build/door.ts")
+    expect(cmsAdminHandlers("./a.ts", "/admin")).toContain('import { adminApi, adminPage } from "./a.ts";')
+    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts" })).not.toContain("cmsAdmin")
+    const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
+    expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
+    expect(await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()).not.toContain("cmsAdmin")
+  },
+  TIMEOUT,
+)

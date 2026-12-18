@@ -1,0 +1,226 @@
+import { describe, expect, test } from "bun:test"
+import { JSDOM } from "jsdom"
+import { CODE_NOTE, entryForm, fieldControl, type FormContext } from "./form.ts"
+import { fieldOf, TEXT_MAX } from "./schema.ts"
+
+const { window } = new JSDOM("<!doctype html><body></body>")
+const doc = window.document as unknown as Document
+
+const ctx = (references: Record<string, Array<{ id: string; title: string }>> = {}): FormContext => ({
+  doc,
+  references: async (collection) => references[collection] ?? [],
+})
+
+/** The control of `schema` holding `value`, mounted in the document. */
+function render(schema: Record<string, unknown>, value: unknown, context = ctx(), required = false) {
+  const control = fieldControl(context, schema, value, "Field", required)
+  doc.body.replaceChildren(control.element)
+  return control
+}
+
+const one = <T extends Element>(selector: string) => doc.body.querySelector(selector) as T
+const type = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+  element.value = value
+  element.dispatchEvent(new window.Event("input", { bubbles: true }))
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe("each field type of the schema", () => {
+  test("text: an input in hamur-input, limited by maxLength; long text: a textarea", () => {
+    const text = render({ type: "string", maxLength: 80 }, "Hello")
+    const input = one<HTMLInputElement>("hamur-input > input")
+    expect([input.type, input.value, input.maxLength]).toEqual(["text", "Hello", 80])
+    type(input, "Hi there")
+    expect(text.value()).toBe("Hi there")
+    type(input, "")
+    expect(text.value()).toBeUndefined()
+
+    for (const schema of [
+      { type: "string", "x-hamur-cms": "textarea" },
+      { type: "string", maxLength: TEXT_MAX + 1 },
+    ]) {
+      const long = render(schema, "line one\nline two")
+      const area = one<HTMLTextAreaElement>("textarea")
+      expect(area.value).toBe("line one\nline two")
+      type(area, "changed")
+      expect(long.value()).toBe("changed")
+    }
+  })
+
+  test("rich text: the Markdown AST as JSON, which keeps the last value that parsed and says why another does not", () => {
+    const ast = { type: "root", children: [{ type: "text", value: "Hi" }] }
+    const rich = render({ type: "object", "x-hamur-cms": "markdown" }, ast)
+    const area = one<HTMLTextAreaElement>("textarea[data-cms-markdown]")
+    expect(JSON.parse(area.value)).toEqual(ast)
+    type(area, '{"type":"root","children":[]}')
+    expect(rich.value()).toEqual({ type: "root", children: [] })
+    type(area, '{"type":')
+    expect(rich.value()).toEqual({ type: "root", children: [] })
+    expect(one('[role="alert"]').textContent).toStartWith("Not valid JSON: ")
+  })
+
+  test("number and integer: a number input that reads back a number", () => {
+    const price = render({ type: "number", minimum: 0 }, 9.5)
+    const input = one<HTMLInputElement>("input")
+    expect([input.type, input.step, input.min, input.value]).toEqual(["number", "any", "0", "9.5"])
+    type(input, "12.25")
+    expect(price.value()).toBe(12.25)
+    const count = render({ type: "integer" }, undefined)
+    expect(one<HTMLInputElement>("input").step).toBe("1")
+    expect(count.value()).toBeUndefined()
+  })
+
+  test("boolean: a switch whose checkedchange sets the value", () => {
+    const flag = render({ type: "boolean" }, true)
+    const element = one<HTMLElement>("hamur-switch")
+    expect(element.hasAttribute("checked")).toBe(true)
+    expect(element.querySelector("hamur-switch-thumb")).not.toBeNull()
+    expect(flag.value()).toBe(true)
+    element.dispatchEvent(new window.CustomEvent("checkedchange", { detail: { value: false } }))
+    expect(flag.value()).toBe(false)
+  })
+
+  test("date and date-time: a date input, and a local date and time read back as an ISO instant", () => {
+    const day = render({ type: "string", format: "date" }, "2026-03-04")
+    const date = one<HTMLInputElement>("input")
+    expect([date.type, date.value]).toEqual(["date", "2026-03-04"])
+    expect(day.value()).toBe("2026-03-04")
+
+    const instant = "2026-03-04T10:30:00.000Z"
+    const moment = render({ type: "string", format: "date-time" }, instant)
+    const local = one<HTMLInputElement>("input")
+    expect(local.type).toBe("datetime-local")
+    expect(local.value).toMatch(/^2026-03-0\dT\d\d:30$/)
+    expect(moment.value()).toBe(instant)
+  })
+
+  test("select: one of the enum, any JSON value; multi-select: an array of enum", () => {
+    const size = render({ enum: ["s", "m", 3] }, "m")
+    const select = one<HTMLSelectElement>("select")
+    expect([...select.options].map((option) => option.textContent)).toEqual(["—", "s", "m", "3"])
+    expect(size.value()).toBe("m")
+    select.value = "2"
+    expect(size.value()).toBe(3)
+    select.value = ""
+    expect(size.value()).toBeUndefined()
+
+    const tags = render({ type: "array", items: { enum: ["news", "tips", "jobs"] } }, ["jobs", "news"])
+    const many = one<HTMLSelectElement>("select")
+    expect(many.multiple).toBe(true)
+    expect(tags.value()).toEqual(["news", "jobs"])
+    many.options[1]!.selected = true
+    expect(tags.value()).toEqual(["news", "tips", "jobs"])
+  })
+
+  test("media: the id of a media file", () => {
+    const cover = render({ type: "string", "x-hamur-cms": "media" }, "media_1")
+    const input = one<HTMLInputElement>("input[data-cms-media]")
+    expect(input.value).toBe("media_1")
+    type(input, "media_2")
+    expect(cover.value()).toBe("media_2")
+  })
+
+  test("reference: a select of the collection's entries, which keeps the current id while they load", async () => {
+    const author = render(
+      { type: "string", "x-hamur-cms": { reference: "authors" } },
+      "ada",
+      ctx({
+        authors: [
+          { id: "grace", title: "Grace Hopper" },
+          { id: "ada", title: "Ada Lovelace" },
+        ],
+      }),
+    )
+    const select = one<HTMLSelectElement>('select[data-cms-reference="authors"]')
+    expect(author.value()).toBe("ada")
+    await settle()
+    expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+      ["", "—"],
+      ["ada", "Ada Lovelace"],
+      ["grace", "Grace Hopper"],
+    ])
+    select.value = "grace"
+    expect(author.value()).toBe("grace")
+  })
+
+  test("repeater: sub-forms of the item, moved up and down, removed and added with the item's defaults", () => {
+    const item = {
+      type: "object",
+      properties: { label: { type: "string" }, open: { type: "boolean", default: true } },
+      required: ["label", "open"],
+    }
+    const links = render({ type: "array", items: item }, [{ label: "A" }, { label: "B", open: false }])
+    const buttons = (text: string) =>
+      [...doc.body.querySelectorAll("button")].filter((button) => button.textContent === text) as HTMLButtonElement[]
+    expect(buttons("Up")[0]!.disabled).toBe(true)
+    expect(buttons("Down")[1]!.disabled).toBe(true)
+    buttons("Down")[0]!.click()
+    expect(links.value()).toEqual([
+      { label: "B", open: false },
+      { label: "A", open: false },
+    ])
+    buttons("Remove")[0]!.click()
+    buttons("Add Field")[0]!.click()
+    expect(links.value()).toEqual([
+      { label: "A", open: false },
+      { label: "", open: true },
+    ])
+    expect(doc.body.querySelectorAll("ol.cms-repeater > li")).toHaveLength(2)
+  })
+
+  test("group: a fieldset of its fields, which keeps the keys its schema does not name", () => {
+    const seo = render(
+      {
+        type: "object",
+        properties: { title: { type: "string", title: "SEO title" }, noindex: { type: "boolean" } },
+      },
+      { title: "Hi", legacy: 7 },
+    )
+    expect(one("fieldset > legend").textContent).toBe("Field")
+    expect([...doc.body.querySelectorAll("label")].map((label) => label.textContent)).toEqual(["SEO title", "noindex"])
+    type(one<HTMLInputElement>("input"), "Hello")
+    expect(seo.value()).toEqual({ legacy: 7, title: "Hello", noindex: false })
+  })
+
+  test("a field the form cannot render shows its value as read-only JSON with the note, and keeps it", () => {
+    for (const schema of [
+      { anyOf: [{ type: "string" }, { type: "number" }] },
+      { $ref: "#/$defs/x" },
+      { type: "string", "x-hamur-cms": "color" },
+      { type: "array", items: { type: "string" } },
+      { type: "object" },
+      { type: "null" },
+    ]) {
+      expect(fieldOf(schema).kind).toBe("code")
+      const value = { kept: [1, "two"] }
+      const field = render(schema, value)
+      expect(doc.body.querySelector("input, textarea, select")).toBeNull()
+      expect(JSON.parse(one("pre").textContent!)).toEqual(value)
+      expect(one(".cms-hint").textContent).toBe(CODE_NOTE)
+      expect(field.value()).toBe(value)
+    }
+  })
+})
+
+test("the entry form is the schema's fields, labelled by title or key, each with its description", () => {
+  const form = entryForm(
+    ctx(),
+    {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Shown in the tab" },
+        views: { type: "integer" },
+        tags: { type: "array", items: { enum: ["a", "b"] } },
+      },
+      required: ["title"],
+    },
+    { title: "Hi", views: 3, extra: true },
+  )
+  doc.body.replaceChildren(form.element)
+  expect(doc.body.querySelector("legend")).toBeNull()
+  const title = one<HTMLInputElement>("input")
+  expect(title.required).toBe(true)
+  expect(one(".cms-hint").textContent).toBe("Shown in the tab")
+  type(title, "")
+  expect(form.value()).toEqual({ extra: true, title: "", views: 3, tags: [] })
+})

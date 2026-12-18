@@ -2111,6 +2111,7 @@
 /errors/HAMUR_W6707
 /errors/HAMUR_W6710
 /errors/HAMUR_W7117
+/errors/HAMUR_W7120
 /events
 /experimental
 /factories-and-seeding

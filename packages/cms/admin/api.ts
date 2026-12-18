@@ -1,0 +1,41 @@
+/** An answer of the admin's API: its JSON, or the `message` of a refusal. */
+export type Answer<T> = { ok: true; status: number; data: T } | { ok: false; status: number; message: string }
+
+/** `fetch`, as the admin calls it. */
+export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
+
+export interface AdminApi {
+  get<T>(path: string, query?: URLSearchParams): Promise<Answer<T>>
+  /** A write: JSON, as every CMS write must be. */
+  send<T>(method: "POST" | "PATCH" | "DELETE", path: string, body: unknown): Promise<Answer<T>>
+}
+
+/** A segment of an API path, encoded. */
+export const segment = (value: string) => encodeURIComponent(value)
+
+/** The API at `<base>/api/`, through `fetcher`. */
+export function createApi(base: string, fetcher: Fetcher): AdminApi {
+  const call = async <T>(path: string, init: RequestInit): Promise<Answer<T>> => {
+    const response = await fetcher(`${base}/api/${path}`, { credentials: "same-origin", ...init })
+    const text = await response.text()
+    let data: unknown
+    try {
+      data = text === "" ? undefined : JSON.parse(text)
+    } catch {
+      data = undefined
+    }
+    if (response.ok) return { ok: true, status: response.status, data: data as T }
+    const message = (data as { message?: unknown } | undefined)?.message
+    return { ok: false, status: response.status, message: typeof message === "string" ? message : response.statusText }
+  }
+  return {
+    get: (path, query) =>
+      call(query && [...query].length ? `${path}?${query}` : path, { headers: { accept: "application/json" } }),
+    send: (method, path, body) =>
+      call(path, {
+        method,
+        headers: { accept: "application/json", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+  }
+}

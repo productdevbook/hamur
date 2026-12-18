@@ -11,6 +11,13 @@ declare module "#hamur/cms/publish" {
   export const connection: string
 }
 
+declare module "#hamur/cms/admin" {
+  /** What the build tells the admin's answers. */
+  export const admin: import("./server/admin/types.ts").AdminConfig
+  /** `cms.connection`: the connection that holds the CMS tables. */
+  export const connection: string
+}
+
 interface ImportMeta {
   /** `true` in the server bundle while the build prerenders. */
   readonly prerender?: boolean

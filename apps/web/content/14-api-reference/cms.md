@@ -182,6 +182,57 @@ Once the batch has committed, never inside it, the write enqueues the task `cms:
 
 The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version and every delete left in `cms_deletes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
 
+### The admin
+
+The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Every path below it answers one HTML page, the shell, which loads the admin's prebuilt script: it is built on `@hamur/ui-web` and ships inside `@hamur/cms` (`admin-dist/`), its chunks served at `/_hamur/cms/admin/<name>.<hash>.js` with `cache-control: public, max-age=31536000, immutable`. It is never part of the site's own client, and it is the same in an app of any adapter. Its script carries the request's nonce, `event.context.nonce`, when the app sets one. A static build serves no admin; its admin is a deployment of the same app on a server preset.
+
+- The module adds a route rule on `<admin.path>/**` that sends `content-security-policy: frame-ancestors 'none'`, so the admin is never framed.
+- A request without a session is a 302 to `<admin.path>/sign-in?redirect=<the path asked for>`, which sends on to the app's sign-in page, `auth.redirect.login` of `@hamur/auth`, with the same `redirect`. A signed-in user (the session's `user.id`) who is not in `cms_memberships` for the request's site gets 403 `You are not a member of this site.`
+- Every answer of the admin is `cache-control: private, no-store`.
+
+| Page                                                          | Path below `admin.path` |
+| ------------------------------------------------------------- | ----------------------- |
+| the dashboard: entries edited last, scheduled, waiting review | `/`                     |
+| the entries of a collection                                   | `/c/<collection>`       |
+| an entry                                                      | `/c/<collection>/<id>`  |
+
+A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
+
+The form of an entry is built from the JSON Schema of its collection, as `content.config.ts` gives it (the schema's input, draft 2020-12):
+
+| Field     | JSON Schema                                                                  | Control                                       |
+| --------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
+| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                      |
+| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                    |
+| rich text | `{ "type": "object", "x-hamur-cms": "markdown" }`                            | the Markdown AST as JSON                      |
+| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                |
+| boolean   | `{ "type": "boolean" }`                                                      | a switch                                      |
+| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                    |
+| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                   |
+| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | the id of a media file                        |
+| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries          |
+| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added |
+| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                    |
+
+A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
+
+#### Writes
+
+The admin's API is below `<admin.path>/api/`, for a member of the request's site:
+
+| Method and path                      | Body                                                       | Answer                                                          |
+| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
+| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                    |
+| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                         |
+| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                           |
+| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed }` |
+| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                   |
+| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                           |
+| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                           |
+| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                     |
+
+Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else the host of `Origin` against the site's own), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
 ## `@hamur/cms/server`
 
 Server code of the app. Nothing is exported yet.

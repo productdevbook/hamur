@@ -20,6 +20,7 @@ import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts
 import { SOURCE_CONDITION } from "../packages/hamur/src/build/source-condition.ts"
 import { packageDirs, readPackageJson, relativePath } from "./lib/source.ts"
 import { readRows } from "./check-diagnostics.ts"
+import { buildAdmin } from "./build-admin.ts"
 
 export interface ReleaseOptions {
   root: string
@@ -695,7 +696,7 @@ export function copySources(pkgDir: string, publishDir: string, isCore: boolean)
     return filter(source) && path !== "authz/corpus" && (isCore || path !== "test")
   }
   cpSync(join(pkgDir, "src"), join(publishDir, "src"), { recursive: true, filter: published })
-  for (const folder of ["templates", "migrations"])
+  for (const folder of ["templates", "migrations", "admin-dist"])
     if (existsSync(join(pkgDir, folder)))
       cpSync(join(pkgDir, folder), join(publishDir, folder), {
         recursive: true,
@@ -843,6 +844,7 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
   await declarations(root, [{ dir, outdir }])
 
   cpSync(outdir, join(publishDir, "dist"), { recursive: true })
+  if (existsSync(join(dir, "admin/main.ts"))) await buildAdmin(dir)
   copySources(dir, publishDir, isCore)
   if (angular) writeAngularFiles(angular, dir, publishDir)
   if (qwik) writeQwikFiles(qwik, dir, publishDir)
@@ -857,6 +859,7 @@ async function buildCopy(options: ReleaseOptions, dir: string): Promise<Built> {
     ...(pkg.bin ? ["bin"] : []),
     ...(existsSync(join(publishDir, "templates")) ? ["templates"] : []),
     ...(existsSync(join(publishDir, "migrations")) ? ["migrations"] : []),
+    ...(existsSync(join(publishDir, "admin-dist")) ? ["admin-dist"] : []),
     ...(isCore ? ["docs", "skills"] : []),
   ]
   return {

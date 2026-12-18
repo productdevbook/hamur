@@ -55,13 +55,13 @@ export interface MixedCollections {
   files(collection: string): Promise<readonly ContentEntry[] | undefined>
 }
 
-type Dialect = Database["dialect"]
+export type Dialect = Database["dialect"]
 type Value = string | number | boolean | null | Date
-type Bind = (value: Value) => string
+export type Bind = (value: Value) => string
 type Row = { version: number | string; status: EntryStatus; locale: string; trashed_at: unknown }
 
 /** A statement written for the connection's dialect, every value bound. */
-const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment =>
+export const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment =>
   createSqlFragment((dialect, first) => {
     const values: Value[] = []
     const bind: Bind = (value) => {
@@ -411,7 +411,7 @@ type StoredRow = {
 const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
 
 /** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
-const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
+export const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
 
 function mixedRowOf(dialect: Dialect, id: string, stored: StoredRow): MixedRow {
   return {

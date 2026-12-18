@@ -125,4 +125,12 @@ export const DIAGNOSTICS = {
       "A route rule sets `isr` on the netlify preset while the app has tenants. The durable cache of netlify is not known to key on the host, so one tenant's page could answer another's.",
     fix: "Use `swr` or `cache` in the rule.",
   },
+  HAMUR_W7120: {
+    title: "The admin of @hamur/cms is not built",
+    message:
+      "@hamur/cms: admin-dist/manifest.json is missing, so the admin's pages have no script; bun scripts/build-admin.ts builds it",
+    cause:
+      "`@hamur/cms` runs from its repository, where `admin-dist/` is not committed, and `scripts/build-admin.ts` has not run. A released `@hamur/cms` always holds it.",
+    fix: "Run `bun scripts/build-admin.ts` in the repository, then build or start the app again.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
