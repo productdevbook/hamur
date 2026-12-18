@@ -1,0 +1,116 @@
+<div class="bottom-navigation-phone bottom-navigation-chat">
+  <div class="bottom-navigation-messages" role="log" aria-label="Messages" tabindex="0">
+    <div class="bottom-navigation-thread">
+      <p class="bottom-navigation-message">Morning! Did you see the new timetable?</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">
+        Not yet. Is the 6:40 train gone?
+      </p>
+      <p class="bottom-navigation-message">Yes, they moved it to 6:55.</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">
+        Fine, that gives us more time.
+      </p>
+      <p class="bottom-navigation-message">Are we still meeting at the station?</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">
+        Yes, 6:30 at the main entrance.
+      </p>
+      <p class="bottom-navigation-message">Good. I will bring the tickets.</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">
+        Perfect. Is the café there open?
+      </p>
+      <p class="bottom-navigation-message">It closes at seven, so we have time.</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">Then coffee first.</p>
+      <p class="bottom-navigation-message">Deal. The train is on platform 4.</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">Got it. See you soon.</p>
+      <p class="bottom-navigation-message">Running two minutes late.</p>
+      <p class="bottom-navigation-message bottom-navigation-message-own">
+        No problem, I am already here.
+      </p>
+    </div>
+  </div>
+  <form class="bottom-navigation-composer">
+    <input class="input" name="message" aria-label="Message" autocomplete="off" />
+    <button type="submit" class="button">Send</button>
+  </form>
+  <hamur-bottom-navigation class="bottom-navigation" aria-label="Main" collapse-on-scroll="up">
+    <hamur-bottom-navigation-list class="bottom-navigation-list">
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#home">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Home</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#search">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM10.8 10.8 14 14" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Search</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link active>
+          <a class="bottom-navigation-link" href="#inbox">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 9.5h3.5l1 2h3l1-2H14M2 9.5 4 3h8l2 6.5V13H2z" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Inbox</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#profile">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 13.5c.5-2.5 2.5-4 5.5-4s5 1.5 5.5 4"
+                />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Profile</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+    </hamur-bottom-navigation-list>
+  </hamur-bottom-navigation>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/bottom-navigation'
+
+  document.querySelector('hamur-bottom-navigation').scrollContainer = () =>
+    document.querySelector('.bottom-navigation-messages')
+
+  const form = document.querySelector('.bottom-navigation-composer')
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const text = String(new FormData(form).get('message') ?? '').trim()
+    if (text) {
+      const message = document.createElement('p')
+      message.className = 'bottom-navigation-message bottom-navigation-message-own'
+      message.textContent = text
+      document.querySelector('.bottom-navigation-thread').append(message)
+    }
+    form.reset()
+  })
+</script>

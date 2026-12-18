@@ -422,6 +422,8 @@ const components = [
   'BottomNavigation',
   'BottomNavigationRouter',
   'BottomNavigationMore',
+  'BottomNavigationFloating',
+  'BottomNavigationChat',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -15407,6 +15409,123 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
     await textIs(opened, 'Last opened from More: Settings', 'the Settings item')
     return 'four Links and a More button in the fifth Item: the arrow keys reach it from Profile and come back, Enter opens a menu of three, Escape returns focus to More, and Settings is reported'
+  },
+  async BottomNavigationFloating(page) {
+    const host = page.locator('.host')
+    const phone = host.locator('.bottom-navigation-phone')
+    const nav = host.locator('.bottom-navigation')
+    const labels = host.locator('.bottom-navigation-label')
+    const scroller = host.locator('.bottom-navigation-page')
+    const gaps = async () => {
+      const [outer, bar] = await Promise.all([phone.boundingBox(), nav.boundingBox()])
+      if (!outer || !bar) throw new Error('the bar or the phone has no box')
+      return {
+        left: bar.x - outer.x,
+        right: outer.x + outer.width - bar.x - bar.width,
+        bottom: outer.y + outer.height - bar.y - bar.height,
+      }
+    }
+    const near = (value: number) => value >= 10 && value <= 15
+    const scrollTo = (share: number) =>
+      scroller.evaluate((el, at) => {
+        const box = el as unknown as { scrollTop: number; scrollHeight: number; clientHeight: number }
+        box.scrollTop = Math.round((box.scrollHeight - box.clientHeight) * at)
+      }, share)
+    const labelOpacity = () =>
+      labels.first().evaluate((el) =>
+        (
+          globalThis as unknown as { getComputedStyle(e: unknown): { opacity: string } }
+        ).getComputedStyle(el).opacity,
+      )
+    const before = await gaps()
+    if (!near(before.left) || !near(before.right) || !near(before.bottom))
+      throw new Error(`the bar is not inside a 12px gap: ${JSON.stringify(before)}`)
+    const radius = await nav.evaluate((el) =>
+      parseFloat(
+        (
+          globalThis as unknown as { getComputedStyle(e: unknown): { borderTopLeftRadius: string } }
+        ).getComputedStyle(el).borderTopLeftRadius,
+      ),
+    )
+    if (radius < 20) throw new Error(`the bar's radius is ${radius}px`)
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    await until(page, labelOpacity, '1', (got) => `the labels are at opacity ${got} on mount`)
+    await scrollTo(0.8)
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll down')
+    await until(page, labelOpacity, '0', (got) => `the collapsed labels are at opacity ${got}`)
+    await countIs(host.locator('.bottom-navigation-link'), 4, 'the collapsed Links')
+    const collapsed = await gaps()
+    if (!near(collapsed.left) || !near(collapsed.bottom))
+      throw new Error(`the collapsed bar left its gap: ${JSON.stringify(collapsed)}`)
+    await scrollTo(1)
+    await attributeIs(nav, 'data-collapsed', null, 'the end of the page')
+    await until(
+      page,
+      async () => {
+        const [card, bar] = await Promise.all([
+          host.locator('.bottom-navigation-card').last().boundingBox(),
+          nav.boundingBox(),
+        ])
+        return !!card && !!bar && card.y + card.height <= bar.y + 1
+      },
+      true,
+      () => 'the last card is under the bar at the end of the page',
+    )
+    return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async BottomNavigationChat(page) {
+    const host = page.locator('.host')
+    const nav = host.locator('.bottom-navigation')
+    const scroller = host.locator('.bottom-navigation-messages')
+    const messages = host.locator('.bottom-navigation-message')
+    const input = host.getByLabel('Message', { exact: true })
+    const lastIsVisible = () =>
+      until(
+        page,
+        async () => {
+          const [last, list] = await Promise.all([
+            messages.last().boundingBox(),
+            scroller.boundingBox(),
+          ])
+          return !!last && !!list && last.y + last.height <= list.y + list.height + 1 && last.y >= list.y
+        },
+        true,
+        () => 'the last message is not in view at the bottom of the list',
+      )
+    await countIs(messages, 14, 'the messages')
+    await lastIsVisible()
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    const room = await scroller.evaluate((el) => {
+      const box = el as unknown as { scrollHeight: number; clientHeight: number }
+      return box.scrollHeight - box.clientHeight
+    })
+    if (room < 120) throw new Error(`the list scrolls ${room}px, too little to test`)
+    await scroller.evaluate((el) => {
+      const box = el as unknown as { scrollTop: number; scrollHeight: number; clientHeight: number }
+      box.scrollTop = -Math.round((box.scrollHeight - box.clientHeight) * 0.5)
+    })
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll up')
+    await scroller.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 0
+    })
+    await attributeIs(nav, 'data-collapsed', null, 'a scroll back to the bottom')
+    await input.fill('On my way')
+    await input.press('Enter')
+    await countIs(messages, 15, 'the messages after Send')
+    await textIs(messages.last(), 'On my way', 'the sent message')
+    await inputValueIs(input, '', 'the input after Send')
+    await lastIsVisible()
+    const size = page.viewportSize()
+    if (!size) throw new Error('the page has no viewport size')
+    await input.focus()
+    await attributeIs(nav, 'data-keyboard-open', null, 'focus in the input with no keyboard')
+    await page.setViewportSize({ width: size.width, height: size.height - 300 })
+    await attributeIs(nav, 'data-keyboard-open', '', 'a shorter viewport with the input focused')
+    if (await nav.isVisible()) throw new Error('the bar stays visible while the keyboard is open')
+    await page.setViewportSize(size)
+    await attributeIs(nav, 'data-keyboard-open', null, 'the viewport back to its size')
+    await until(page, () => nav.isVisible(), true, () => 'the bar did not come back')
+    return 'fourteen messages from the bottom of a column-reverse list; a scroll up collapses the bar and a scroll back expands it; Enter sends and the new message stays in view; a shorter viewport with the input focused sets data-keyboard-open and hides the bar, and the original size brings it back'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')

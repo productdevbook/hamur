@@ -2218,6 +2218,30 @@ const unsorted: ComponentInfo[] = [
     ],
   },
   {
+    id: 'bottom-navigation-floating',
+    label: 'Bottom Navigation Floating',
+    group: 'Layout',
+    blurb: 'A rounded bar that floats a gap above the bottom edge and keeps only its icons when collapsed.',
+    more: 'The bar sits inside its gap from the sides and the bottom; the page pads by the published height plus the same gap.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Icon', 'Label'],
+    keys: [
+      ['Tab', 'Moves through every link; focusing one expands a collapsed bar'],
+      ['← →', 'Moves between the destinations'],
+    ],
+  },
+  {
+    id: 'bottom-navigation-chat',
+    label: 'Bottom Navigation Chat',
+    group: 'Layout',
+    blurb: 'A message list aligned to the bottom, a message input, and a bar that collapses on a scroll up.',
+    more: 'collapseOnScroll="up" follows a column-reverse list that starts at its end; focusing the input with the keyboard open sets data-keyboard-open and hides the bar.',
+    parts: ['Root', 'List', 'Item', 'Link', 'Icon', 'Label'],
+    keys: [
+      ['Enter', 'Sends the message in the input'],
+      ['← →', 'Moves between the destinations'],
+    ],
+  },
+  {
     id: 'breadcrumb',
     label: 'Breadcrumb',
     group: 'Layout',
