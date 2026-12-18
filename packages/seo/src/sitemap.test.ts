@@ -1005,7 +1005,7 @@ describe("seo-sitemap-module: a module's source called in process", () => {
 })
 
 describe("seo-sitemap-module: a source that fails", () => {
-  test("answers 500 naming the source's file, and the log holds the reason", async () => {
+  test("answers 500 naming the source's place and no path", async () => {
     const { fixture } = await build(
       {
         prepare: (root) =>
@@ -1024,7 +1024,54 @@ export default defineSitemapSource(async () => {
     try {
       const response = await fixture.fetch("/sitemap.xml")
       expect(response.status).toBe(500)
-      expect(await response.text()).toBe("@hamur/seo: sitemap source modules/posts-source.ts failed")
+      const body = await response.text()
+      expect(body).toBe("@hamur/seo: sitemap source module 1 failed")
+      expect(body).not.toContain("posts-source")
+    } finally {
+      await fixture.close()
+    }
+  })
+})
+
+const visitorSource = (paged: boolean) => `import { defineSitemapSource } from "@hamur/seo/server"
+export default defineSitemapSource(async (event, { offset, limit }) => {
+  const who = (event.request.headers.get("cookie") ?? "anonymous").replace(/\\W/g, "-")
+  const rows = [0, 1].slice(offset, offset + limit).map((row) => ({ loc: \`/seen/\${who}/\${row}\` }))
+  if (${paged}) return { total: 2, entries: rows }
+  return [{ loc: \`/seen/\${who}\` }]
+})
+`
+
+describe("seo-sitemap-module: a source never sees the visitor", () => {
+  const visitor = { headers: { cookie: "visitor=ada", authorization: "Bearer ada" } }
+  const source = (paged: boolean) => (root: string) =>
+    writeFile(join(root, "modules/posts-source.ts"), visitorSource(paged))
+
+  test("without the request context the list is built on an anonymous event", async () => {
+    const { fixture } = await build(
+      { prepare: source(false), config: { server: { asyncContext: false } } },
+      {},
+      "seo-sitemap-module",
+    )
+    try {
+      const first = locs(await (await fixture.fetch("/sitemap.xml", visitor)).text())
+      expect(first).toContain("https://example.com/seen/anonymous")
+      expect(first.join(" ")).not.toContain("ada")
+      expect(locs(await (await fixture.fetch("/sitemap.xml")).text())).toEqual(first)
+    } finally {
+      await fixture.close()
+    }
+  })
+
+  test("the rows of a paged source run on the same anonymous event as its total", async () => {
+    const { fixture } = await build({ prepare: source(true) }, {}, "seo-sitemap-module")
+    try {
+      for (const init of [visitor, {}]) {
+        const found = locs(await (await fixture.fetch("/sitemap.xml", init)).text())
+        expect(found).toContain("https://example.com/seen/anonymous/0")
+        expect(found).toContain("https://example.com/seen/anonymous/1")
+        expect(found.join(" ")).not.toContain("ada")
+      }
     } finally {
       await fixture.close()
     }

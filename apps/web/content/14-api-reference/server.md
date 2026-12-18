@@ -2615,6 +2615,16 @@ True when the event is a cache fork: the copy of the request that the `swr` and 
 function isCacheFork(event: HamurEvent): boolean
 ```
 
+### `cacheFork`
+
+The cache fork of an event: the copy of the request that a cached answer runs on, with an empty `context`, no cookie, `authorization` header or client address, and the tenant and runtime of the event it was made from. Code that must not depend on the visitor but has no cache fork to run on (a source that fills a list shared by every visitor, on a runtime without the request context) calls it to get the anonymous event. A fork made this way is tied to no cache entry, so `cacheTag(event, …)` on it tags nothing.
+
+```ts
+function cacheFork(event: HamurEvent, varies: string[]): HamurEvent
+```
+
+`varies` lists the request headers the fork keeps; `[]` keeps none.
+
 ### `memo`
 
 Runs an async function once per request for the same arguments. The returned function keys each call by the serialized arguments (`stringify(args, "args")`); a call that arrives while the first one runs joins it, and every caller gets the same value object, which they must not change. A rejection reaches every call that joined it and is then dropped, so the next call runs again. Outside a request (no request context) it calls `fn` every time. An argument the serializer refuses (an event, a function) rejects with the serializer's `TypeError`. The memo belongs to the request's event and goes with it; a cache fork has its own, empty memo, and an in-process call of a handler that is not `GET`, a request-bound fetch call that is not `GET` or `HEAD` (each before it runs and once it settles), or `refresh(event, fn, input)` clears it. In-process calls of `GET` handlers and the `GET` and `HEAD` calls of the request-bound fetch are memoized the same way without `memo`; see [Request memoization](/api-reference/storage-details#request-memoization).

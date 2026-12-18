@@ -11,7 +11,7 @@ import {
   useSiteConfig,
   type HamurEvent,
 } from "hamur/server"
-import { appAccessRuleOf } from "hamur/server/internal"
+import { appAccessRuleOf, cacheFork } from "hamur/server/internal"
 import { pathBelow } from "../llms/paths.ts"
 import { mergeUrls, oversize, partCount, partRange, rootXml } from "../sitemap/answer.ts"
 import { readCount, readRows, readSource } from "../sitemap/entries.ts"
@@ -99,12 +99,12 @@ const askSource = (name: string, event: HamurEvent, offset: number, limit: numbe
   return module ? askModule(module, event, offset, limit) : askUrl(name, offset, limit)
 }
 
-/** The event a source in a cached fill runs on: the fill's fork, so `cacheTag(event, …)` tags the list. */
+/** The event a source in a cached fill runs on: the fill's fork, so `cacheTag(event, …)` tags the list; without a request context an anonymous fork, which tags nothing. */
 function fillEvent(event: HamurEvent): HamurEvent {
   try {
     return useEvent()
   } catch {
-    return event
+    return cacheFork(event, [])
   }
 }
 
@@ -167,13 +167,14 @@ async function readRange(
   to: number,
 ): Promise<SitemapUrl[]> {
   const log = useLogger(event).child({ name: "seo" })
+  const anonymous = cacheFork(event, [])
   const urls = listing.urls.slice(from, to)
   let start = listing.urls.length
   for (const { source, total } of listing.paged) {
     const lo = Math.max(from, start)
     const hi = Math.min(to, start + total)
     if (lo < hi) {
-      const data = await askSource(source, event, lo - start, hi - lo)
+      const data = await askSource(source, anonymous, lo - start, hi - lo)
       try {
         urls.push(
           ...listable(
@@ -194,9 +195,15 @@ async function readRange(
   return urls
 }
 
+/** What the public body calls a source: a module's file stays in the log, since its real path can lie outside the app. */
+const publicName = (source: string): string => {
+  const index = modules.findIndex(({ name }) => name === source)
+  return index < 0 ? source : `module ${index + 1}`
+}
+
 const sourceFailed = (event: HamurEvent, error: unknown): Response =>
   error instanceof SourceFailure
-    ? failed(event, error.message, `@hamur/seo: sitemap source ${error.source} failed`)
+    ? failed(event, error.message, `@hamur/seo: sitemap source ${publicName(error.source)} failed`)
     : failed(event, `sitemap failed: ${reason(error)}`, "@hamur/seo: sitemap failed")
 
 async function sitemapListing(event: HamurEvent): Promise<{ listing: Listing; origin: string } | Response> {
