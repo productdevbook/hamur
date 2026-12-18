@@ -6,7 +6,7 @@
   import type { PageFields } from "../types.ts"
   import { EDIT_ATTRIBUTE } from "./edit.ts"
   import { prepare } from "./prose.ts"
-  import { DEFAULTS } from "./svelte-defaults.ts"
+  import { DEFAULTS } from "./svelte-prose.ts"
 
   let {
     value,

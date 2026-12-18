@@ -1,9 +1,4 @@
-import { assertInInjectionContext } from "@angular/core"
-import { injectApp } from "@hamur/adapter-angular"
-import { previewDraft } from "hamur/adapter"
-import { editAttributes, type EditTarget } from "./edit.ts"
-
-export { ContentRenderer } from "./angular-renderer.ts"
+// First, so that an app's `Prose<Tag>` file that this module reaches can extend a default of it.
 export {
   ProseA,
   ProseBlockquote,
@@ -25,6 +20,12 @@ export {
   ProseTable,
   ProseUl,
 } from "./angular-prose.ts"
+import { assertInInjectionContext } from "@angular/core"
+import { injectApp } from "@hamur/adapter-angular"
+import { previewDraft } from "hamur/adapter"
+import { editAttributes, type EditTarget } from "./edit.ts"
+
+export { ContentRenderer } from "./angular-renderer.ts"
 export { injectContentPage } from "./angular-page.ts"
 export type { ContentPage } from "./angular-page.ts"
 export { injectSearchCollection } from "./angular-search.ts"

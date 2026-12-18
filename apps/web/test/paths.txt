@@ -1260,7 +1260,6 @@
 /errors/HAMUR_E3077
 /errors/HAMUR_E3078
 /errors/HAMUR_E3079
-/errors/HAMUR_E3080
 /errors/HAMUR_E4001
 /errors/HAMUR_E4002
 /errors/HAMUR_E4101

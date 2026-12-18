@@ -520,11 +520,4 @@ export const DIAGNOSTICS = {
       "An object given to `Link to`, `navigate`, `redirect` or another call that takes a location has both a `name` and a `path` or none of `name`, `path` and `query`, or its `path` holds a query or a hash or does not start with `/`.",
     fix: "Write `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` with a path that starts with `/`, or `{ query, hash? }` for the page on screen.",
   },
-  HAMUR_E3080: {
-    title: "A prose component is rendered before the app's plugins ran",
-    message: "{name} of app/components/content is not loaded: the app's plugins have not run",
-    cause:
-      "`ContentRenderer` rendered before the plugin that loads the app's `Prose<Tag>` files ran. On an island page a plugin failed, or the plugins took longer than the islands wait for them.",
-    fix: "Fix the plugin error logged before this one, or make the plugins of the page faster.",
-  },
 } as const satisfies Record<string, DiagnosticRow>

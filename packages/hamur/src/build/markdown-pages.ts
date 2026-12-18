@@ -24,9 +24,10 @@ import { QUERY_NAMESPACE } from "./query.ts"
 import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
-import { PROSE_FILE, PROSE_FILES, scanLayeredMarkdownComponents } from "./layers.ts"
+import { scanLayeredMarkdownComponents } from "./layers.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
+const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
 const RENDER = join(import.meta.dir, "../markdown/render.ts")
 const pageFiles = new WeakMap<RouteRecord[], Map<string, string>>()
 
@@ -255,22 +256,15 @@ async function proseFiles(hamur: HamurContext): Promise<{ prose: ComponentEntry[
   return { prose, rest }
 }
 
-/** `#hamur/markdown-components`, a loader per `app/components/content/<PascalName>.<ext>` by its Markdown name (`MyCard` → `my-card`), for documents rendered at run time, and `prose`, the `Prose<Tag>` files by `Prose<Tag>`, which it reads late and does not import. */
+/** Whether the app or a layer has a `Prose<Tag>` file. */
+export const hasProseFiles = async (hamur: HamurContext): Promise<boolean> => (await proseFiles(hamur)).prose.length > 0
+
+/** `#hamur/markdown-components`, a loader per `app/components/content/<PascalName>.<ext>` by its Markdown name (`MyCard` → `my-card`), for documents rendered at run time, and `prose`, the `Prose<Tag>` files imported by `Prose<Tag>` and read through getters, since such a file may import the content entry that imports this module. */
 export async function markdownComponentsModule(hamur: HamurContext): Promise<string> {
   const { prose, rest } = await proseFiles(hamur)
   const q = (value: string) => JSON.stringify(value)
-  const files = prose.length
-    ? `import { proseFiles } from ${q(PROSE_FILES)};\nexport const prose = proseFiles(${q(prose.map(({ name }) => name))});\n`
-    : "export const prose = {};\n"
-  return `${files}export default {${rest.map(({ name, file }) => `\n  ${q(markdownName(name))}: () => import(${q(file)}),`).join("")}${rest.length ? "\n" : ""}};\n`
-}
-
-/** `#hamur/markdown-prose`, the `Prose<Tag>` files themselves; only the prose plugin imports it. */
-export async function markdownProseModule(hamur: HamurContext): Promise<string> {
-  const { prose } = await proseFiles(hamur)
-  const q = (value: string) => JSON.stringify(value)
   const imports = prose.map(({ file }, index) => `import Prose${index} from ${q(file)};\n`).join("")
-  return `${imports}export const files = {${prose.map(({ name }, index) => `\n  ${q(name)}: Prose${index},`).join("")}${prose.length ? "\n" : ""}};\n`
+  return `${imports}export const prose = {${prose.map(({ name }, index) => `\n  get ${q(name)}() { return Prose${index} },`).join("")}${prose.length ? "\n" : ""}};\nexport default {${rest.map(({ name, file }) => `\n  ${q(markdownName(name))}: () => import(${q(file)}),`).join("")}${rest.length ? "\n" : ""}};\n`
 }
 
 const markdownName = (pascal: string) => pascal.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "-").toLowerCase()

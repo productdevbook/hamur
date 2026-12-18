@@ -7,12 +7,10 @@ import { markdownPageCode } from "../adapter/markdown.ts"
 import { readImportSources } from "../config/imports.ts"
 import { configValue } from "../config/tree.ts"
 import { configSource } from "../config/use.ts"
-import { setProseFiles } from "../app/prose-files.ts"
 import { assetPlugin } from "./assets.ts"
 import type { HamurContext, HamurHooks } from "./context.ts"
 import { createHooks, type Hooks } from "../hooks/index.ts"
 import { addBuildLogSink } from "../log/index.ts"
-import { PROSE_FILES } from "./layers.ts"
 import { globalCssImports } from "./module-parts.ts"
 import { addHighlightLanguage } from "../kit/markdown.ts"
 import { withHamur } from "../kit/context.ts"
@@ -22,7 +20,6 @@ import {
   markdownImportModule,
   markdownPageModule,
   markdownPagePlugin,
-  markdownProseModule,
 } from "./markdown-pages.ts"
 import { queryPlugin } from "./query.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -180,7 +177,7 @@ test("a page's component nodes resolve to app/components/content/<PascalName>, i
   )
 })
 
-test("a Prose<Tag> file is a page component, named by the components module and imported by the prose module only, not a lazy Markdown component; a name that is no Markdown element fails", async () => {
+test("a Prose<Tag> file is a page component and a named export of the components module, not a lazy Markdown component; a name that is no Markdown element fails", async () => {
   const { seen, root, hamur } = await page(
     "# Hi\n",
     {},
@@ -193,10 +190,7 @@ test("a Prose<Tag> file is a page component, named by the components module and 
   expect(seen[0]!.components).toEqual({ ProseA: file })
   expect(markdownPageCode(seen[0]!).props).toBe('{ value, components: { "ProseA": MarkdownComponent0 } }')
   expect(await markdownComponentsModule(hamur)).toBe(
-    `import { proseFiles } from ${JSON.stringify(PROSE_FILES)};\nexport const prose = proseFiles(["ProseA"]);\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n};\n`,
-  )
-  expect(await markdownProseModule(hamur)).toBe(
-    `import Prose0 from ${JSON.stringify(file)};\nexport const files = {\n  "ProseA": Prose0,\n};\n`,
+    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  get "ProseA"() { return Prose0 },\n};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n};\n`,
   )
   const wrong = await page(
     "# Hi\n",
@@ -206,29 +200,6 @@ test("a Prose<Tag> file is a page component, named by the components module and 
   expect((wrong as Error).message).toBe(
     `app/components/content/ProseFoo.tsx: ${diagnostic("HAMUR_E1134", '"foo" is not a Markdown element; a Markdown component is named in kebab case in Markdown and in PascalCase here (Foo.tsx)')}`,
   )
-})
-
-test("a Prose<Tag> file that extends a class of the module that reads the components module evaluates, whichever is imported first", async () => {
-  for (const first of ["entry.ts", "prose.ts"]) {
-    const { root, hamur } = await page(
-      "# Hi\n",
-      {},
-      {
-        "entry.ts":
-          'import { prose } from "./components.ts"\nexport class Base {}\nexport const read = () => ({ ...prose })\n',
-        "app/components/content/ProseA.tsx":
-          'import { Base } from "../../../entry.ts"\nexport default class ProseA extends Base {}\n',
-      },
-    )
-    await writeFile(join(root, "components.ts"), await markdownComponentsModule(hamur))
-    await writeFile(join(root, "prose.ts"), await markdownProseModule(hamur))
-    await import(join(root, first))
-    const { Base, read } = (await import(join(root, "entry.ts"))) as { Base: unknown; read(): Record<string, unknown> }
-    const { files } = (await import(join(root, "prose.ts"))) as { files: Record<string, unknown> }
-    expect(Object.getPrototypeOf(files.ProseA)).toBe(Base)
-    setProseFiles(files)
-    expect(read()).toEqual({ ProseA: files.ProseA })
-  }
 })
 
 async function imported(files: Record<string, string>, markdown: { html?: boolean } = {}) {
