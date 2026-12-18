@@ -5,11 +5,11 @@
       "reason": "protocol"
     },
     {
-      "message": "`${target.host}: ${reasonOf(error)}`",
+      "message": "`${host}: ${reasonOf(error)}`",
       "reason": "protocol"
     },
     {
-      "message": "`${target.host} answered ${response.status}`",
+      "message": "`${host} answered ${status}`",
       "reason": "protocol"
     }
   ]

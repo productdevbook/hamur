@@ -1,8 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sealFor, unsealFor, urlProblem } from "hamur/server/internal"
-import { statement } from "./publish.ts"
-import { RETRY_FOR, retryWait } from "./retries.ts"
+import { dropRetry, dueRetries, keepRetry, putOff, retryId, retryWait } from "./retries.ts"
 import { settingsOf } from "./tenants.ts"
 
 const EVENTS = ["published", "unpublished", "deleted"] as const
@@ -158,48 +157,7 @@ export interface Webhooks {
   again(options: { until: number }): Promise<void>
 }
 
-/** The most kept webhooks of one site a sweep takes: the first of every site, then the second of every site, and so on. */
-const KEPT_PER_SITE = 20
-const KEPT_PER_SWEEP = 500
-
 const named = (site: string, id: string) => `cms: webhook ${id} of site ${site}`
-
-async function sha256(text: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
-}
-
-/** Keeps a webhook the queue did not take, without its URL or secret; one kept already stays as it is. */
-async function keepWebhook(db: Database, id: string, body: EntryWebhook, now: Date): Promise<void> {
-  const text = JSON.stringify(body)
-  const key = await sha256(`${id}\n${text}`)
-  const insert = statement((bind, dialect) => {
-    const next = new Date(now.getTime() + retryWait(1).ms)
-    const values = [body.site, key, id, text, 1, next, now].map(bind).join(", ")
-    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT (tenant_id, id) DO NOTHING"
-    return `INSERT INTO cms_webhook_sends (tenant_id, id, webhook_id, body, attempts, next_at, created_at) VALUES (${values}) ${conflict}`
-  })
-  await db.run`${insert}`
-}
-
-/** Drops the kept webhooks whose first failure is 24 hours old, with one log line per webhook. */
-export async function dropOldWebhooks(
-  db: Database,
-  { until, log }: { until: number; log: { error(message: string): void } },
-): Promise<void> {
-  if (Date.now() >= until) return
-  const before = new Date(Date.now() - RETRY_FOR)
-  const old = await db.sql<{
-    tenant_id: string
-    webhook_id: string
-  }>`SELECT DISTINCT tenant_id, webhook_id FROM cms_webhook_sends WHERE created_at <= ${before}`
-  for (const { tenant_id: site, webhook_id: id } of old) {
-    if (Date.now() >= until) return
-    const { changes } =
-      await db.run`DELETE FROM cms_webhook_sends WHERE tenant_id = ${site} AND webhook_id = ${id} AND created_at <= ${before}`
-    log.error(`cms: gave up on webhook ${id} of site ${site} after 24 hours; events not sent: ${changes}`)
-  }
-}
 
 /**
  * Each webhook is a `notify` of its own, so one the queue does not take repeats no other. The queue is used whatever
@@ -246,7 +204,8 @@ export function createWebhooks({
               error,
               `${named(body.site, id)} could not be queued; cms:due tries again in ${retryWait(1).text}`,
             )
-            await keepWebhook(database(), id, body, new Date())
+            const text = JSON.stringify(body)
+            await keepRetry(database(), { tenant: body.site, id: await retryId(id, text) }, id, text)
           }
         }),
       )
@@ -254,26 +213,17 @@ export function createWebhooks({
     async again({ until }) {
       if (Date.now() >= until) return
       const db = database()
-      const rows = await db.sql<{
-        tenant_id: string
-        id: string
-        webhook_id: string
-        body: string
-        attempts: number | string
-      }>`SELECT tenant_id, id, webhook_id, body, attempts FROM (SELECT tenant_id, id, webhook_id, body, attempts, next_at, ROW_NUMBER() OVER (PARTITION BY tenant_id ORDER BY next_at, id) AS place FROM cms_webhook_sends WHERE next_at <= ${new Date()}) due WHERE place <= ${KEPT_PER_SITE} ORDER BY place, next_at, tenant_id LIMIT ${KEPT_PER_SWEEP}`
-      for (const row of rows) {
+      for (const row of await dueRetries(db, "webhooks")) {
         if (Date.now() >= until) return
         const body = JSON.parse(row.body) as EntryWebhook
-        const webhook = (await listening(body)).find(({ id }) => id === row.webhook_id)
+        const webhook = (await listening(body)).find(({ id }) => id === row.what)
         try {
           if (webhook) await queue(webhook, body)
         } catch {
-          const attempts = Number(row.attempts) + 1
-          const next = new Date(Date.now() + retryWait(attempts).ms)
-          await db.run`UPDATE cms_webhook_sends SET attempts = ${attempts}, next_at = ${next} WHERE tenant_id = ${row.tenant_id} AND id = ${row.id}`
+          await putOff(db, row)
           continue
         }
-        await db.run`DELETE FROM cms_webhook_sends WHERE tenant_id = ${row.tenant_id} AND id = ${row.id}`
+        await dropRetry(db, { tenant: row.tenant_id, id: row.id })
       }
     },
   }

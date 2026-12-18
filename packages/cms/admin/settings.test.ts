@@ -122,3 +122,13 @@ test("without webhooks in the answer an admin reads what they need, and a save s
   await settle()
   expect(writes[0]!.body).toEqual({ version: 4, feeds: [] })
 })
+
+test("the page takes no edit and no second save while one runs, so its answer replaces nothing typed meanwhile", async () => {
+  const writes = await mount([], true, undefined, [{ id: "w", url: "https://a.test/", events: ["deleted"] }])
+  const page = all<HTMLElement>(".cms-page")[0]!
+  press("Save")
+  expect(page.hasAttribute("inert")).toBe(true)
+  press("Save")
+  await settle()
+  expect([page.hasAttribute("inert"), writes.length]).toEqual([false, 1])
+})

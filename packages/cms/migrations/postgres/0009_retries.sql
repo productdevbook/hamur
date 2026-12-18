@@ -1,7 +1,7 @@
-create table cms_webhook_sends (
+create table cms_retries (
   tenant_id text not null,
   id text not null,
-  webhook_id text not null,
+  what text not null,
   body text not null,
   attempts integer not null,
   next_at timestamptz not null,
@@ -9,4 +9,4 @@ create table cms_webhook_sends (
   primary key (tenant_id, id)
 );
 
-create index cms_webhook_sends_due on cms_webhook_sends (next_at);
+create index cms_retries_due on cms_retries (next_at);

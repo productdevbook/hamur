@@ -106,13 +106,18 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   const webhooks = repeater(doc)
   let version = 0
   const save = async (hasWebhooks: boolean) => {
+    if (element.hasAttribute("inert")) return
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
     const valuesOf = (rows: readonly Row[]) => rows.map(({ control }) => control.value())
-    const answer = await api.send<AdminSettings>("PATCH", "settings", {
-      version,
-      feeds: valuesOf(sent.feeds),
-      ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
-    })
+    // what is typed while the save runs would be replaced by its answer
+    element.setAttribute("inert", "")
+    const answer = await api
+      .send<AdminSettings>("PATCH", "settings", {
+        version,
+        feeds: valuesOf(sent.feeds),
+        ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
+      })
+      .finally(() => element.removeAttribute("inert"))
     for (const { error } of [...feeds.rows(), ...webhooks.rows()]) error.textContent = ""
     notice.textContent = answer.ok ? "Saved" : ""
     if (answer.ok) {

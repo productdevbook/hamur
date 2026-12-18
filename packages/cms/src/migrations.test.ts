@@ -117,8 +117,8 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   cms_redirect_sets: { columns: ["tenant_id", "version", "write_id"], primaryKey: ["tenant_id"] },
   cms_menu_writes: { columns: ["tenant_id", "write_id"], primaryKey: ["tenant_id"] },
   cms_search_asks: { columns: ["tenant_id", "collection", "write_id"], primaryKey: ["tenant_id", "collection"] },
-  cms_webhook_sends: {
-    columns: ["tenant_id", "id", "webhook_id", "body", "attempts", "next_at", "created_at"],
+  cms_retries: {
+    columns: ["tenant_id", "id", "what", "body", "attempts", "next_at", "created_at"],
     primaryKey: ["tenant_id", "id"],
   },
   cms_audit: {
@@ -159,7 +159,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
   cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
-  cms_webhook_sends: [{ unique: false, columns: ["next_at"] }],
+  cms_retries: [{ unique: false, columns: ["next_at"] }],
   cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],
   cms_submissions: [{ unique: false, columns: ["tenant_id", "form", "created_at"] }],
   cms_comments: [{ unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] }],

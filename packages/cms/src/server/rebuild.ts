@@ -102,11 +102,15 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
   }
   /** An ask the storage did not take: the next post is made without a mark, once. */
   let unkept = false
+  /** The mark of the last ask, until a post takes it: a post for an older mark may clear it between its read and its delete. */
+  let asked: Mark | undefined
   return {
     async ask() {
       const now = Date.now()
       try {
-        await keep({ id: crypto.randomUUID(), since: now, attempts: 0, next: now })
+        const mark = { id: crypto.randomUUID(), since: now, attempts: 0, next: now }
+        await keep(mark)
+        asked = mark
       } catch (error) {
         unkept = true
         log().error(error, notAsked)
@@ -119,7 +123,8 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
           await request()
           return
         }
-        const mark = await read()
+        const mark = (await read()) ?? asked
+        if (mark?.id === asked?.id) asked = undefined
         if (mark && mark.next <= Date.now()) await attempt(mark)
       } catch (error) {
         log().error(error, notAsked)

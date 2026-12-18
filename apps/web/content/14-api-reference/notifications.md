@@ -33,7 +33,9 @@ Adds a notification of a module, so an app that lists the module needs no file f
 
 `path` is the absolute path of a file that default-exports [`defineNotification`](#definenotification):
 
-@include samples/valibot/order-paid.ts
+@include samples/notifications/order-paid.ts
+
+A package publishes the file with its types, so the default export names its own: `Notification<In>`, `In` the input `notify` takes. Without it TypeScript stops the build of the declarations with TS2883.
 
 The build reads the file as one of `server/notifications/`: its channels, its types and its errors. `notify` sends it by its name. A name is segments joined by `:`, and the first is the module's own name. `hamur dev` restarts when the file changes.
 
@@ -117,6 +119,16 @@ A notification is a file of `server/notifications/`, named by its path below tha
 
 The build reads the channels from the keys of the object, so write them out. A file that is wrong fails the build, such as `server/notifications/invoice-paid.ts has no channel: give it mail, database, broadcast or webhook` and `server/notifications/invoice-paid.ts: the mail channel needs mail() in use`.
 
+### `Notification`
+
+```ts
+interface Notification<In = unknown> {
+  readonly "~types"?: { input: In }
+}
+```
+
+What `defineNotification` returns; `In` is the input `notify` takes. An app needs no annotation; a module writes `as Notification<In>` after the call, as under [`addNotification`](#addnotification).
+
 ### `notify`
 
 ```ts
@@ -134,7 +146,7 @@ import { notify } from "@hamur/notifications/server"
 await notify({ type: "User", id: "7", email: "ada@x.dev" }, "invoice-paid", { invoiceId: "2026-14", amount: 90 })
 ```
 
-The call validates `input`. Each recipient and channel is one delivery, also for a recipient listed twice. By default each delivery is one run of the task `notifications:deliver`, so the retries of your [queue](/tasks) repeat the delivery that failed and no other. A mail that may have arrived is not sent again: the task logs the failure at `error` with `the queue does not send it again`. A mail links to the site, or the tenant of `site.tenants`, whose request called `notify`.
+The call validates `input`. Each recipient and channel is one delivery, also for a recipient listed twice. By default each delivery is one run of the task `notifications:deliver`, so a [queue](/tasks) that retries repeats the delivery that failed and no other. Without `tasks.queue` nothing retries: a delivery that fails is logged and lost. A mail that may have arrived is not sent again: the task logs the failure at `error` with `the queue does not send it again`. A mail links to the site, or the tenant of `site.tenants`, whose request called `notify`.
 
 With `queue: false`, or `notifications.queue: false` in the config, the deliveries run in the call. It rejects after all of them ran when one failed: `notify("invoice-paid"): 1 of 6 deliveries failed: webhook to Tenant::"9": 502 Bad Gateway`.
 

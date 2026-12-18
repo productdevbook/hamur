@@ -155,3 +155,23 @@ test("storage that does not keep the mark is logged, and the publish still posts
   await rebuild.post()
   expect([posts, lines]).toEqual([1, ["cms: the rebuild of the static site could not be asked for"]])
 })
+
+test("a publish whose mark an older post clears between its read and its delete is still posted", async () => {
+  const { rebuild, publish, hook, kept } = rebuildTo(answered(200))
+  const remove = kept.delete.bind(kept)
+  kept.delete = (key) => {
+    kept.delete = remove
+    racing = rebuild.ask().then(() => {
+      remove(key)
+    })
+    return true
+  }
+  let racing: Promise<void> | undefined
+  await publish()
+  await racing
+  expect([hook.posts, kept.size]).toEqual([1, 0])
+  await rebuild.post()
+  expect([hook.posts, kept.size]).toEqual([2, 0])
+  await rebuild.post()
+  expect(hook.posts).toBe(2)
+})
