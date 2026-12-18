@@ -235,6 +235,18 @@ export function createI18nRuntime(config: I18nConfig): I18nRuntime {
   return runtime
 }
 
+/** `path` of locale `code` for a reader of locale `current`: absolute on the domain of `code` when `i18n.domains` gives it another host. */
+export function onDomain(
+  { domains }: Pick<I18nConfig, "domains">,
+  path: string,
+  code: string,
+  current: string,
+  baseURL: string,
+): string {
+  if (!domains || code === current || !path.startsWith("/")) return path
+  return domains[code] + baseURL.replace(/\/$/, "") + path
+}
+
 type LocaleRoute = Parameters<I18nRuntime["switchLocalePath"]>[0]
 
 /** `app.modulePayload.i18n`: the table of formatted texts and, when the locale comes from the request, the locale the server rendered. */
@@ -319,10 +331,8 @@ export function forApp(
     if (route) return i18n.localeOf(route.path)
     return requested() ?? i18n.localeOf(startPath)
   }
-  const onDomain = (code: string, path: string): string => {
-    if (!domains || code === current().code || !path.startsWith("/")) return path
-    return domains[code] + (app.config.runtimeApp?.baseURL ?? config.baseURL ?? "/").replace(/\/$/, "") + path
-  }
+  const located = (code: string, path: string): string =>
+    onDomain(config, path, code, current().code, app.config.runtimeApp?.baseURL ?? config.baseURL ?? "/")
   const originOf = (code: string, name: string): string => {
     const origin = domains?.[code] ?? siteConfigOf(app).url
     if (origin === undefined) throw new DiagnosticError(HAMUR_E5846, { name })
@@ -349,8 +359,8 @@ export function forApp(
       server
         ? negotiateAll(app.event?.request.headers.get("accept-language"), config.locales)
         : i18n.preferredLocaleList(),
-    localePath: (to, code) => onDomain(code, i18n.localePath(to, code)),
-    switchLocalePath: (to, code) => onDomain(code, i18n.switchLocalePath(to, code)),
+    localePath: (to, code) => located(code, i18n.localePath(to, code)),
+    switchLocalePath: (to, code) => located(code, i18n.switchLocalePath(to, code)),
     get locale() {
       return current()
     },

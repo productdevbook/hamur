@@ -396,6 +396,27 @@ test(
   TIMEOUT,
 )
 
+test(
+  "the admin reads localePath from the app's own @hamur/i18n when it is in use, before or after cms()",
+  async () => {
+    const i18n = `i18n({ locales: [{ code: "en", language: "en" }, { code: "fr", language: "fr" }], defaultLocale: "en" })`
+    const sourceOf = async (calls: string[], cms: string) => {
+      const app = await appOf(calls, cms, { "content.config.ts": ADMIN_CONFIG })
+      const config = join(app.root, "hamur.config.ts")
+      const text = await Bun.file(config).text()
+      await Bun.write(config, `import i18n from ${JSON.stringify(join(PACKAGES, "i18n/src/index.ts"))}\n${text}`)
+      return (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
+    }
+    const calls = Object.values(CALLS)
+    for (const source of [await sourceOf([...calls, i18n], "cms()"), await sourceOf(calls, `cms(), ${i18n}`)]) {
+      expect(source).toContain('import { locales } from "#hamur/i18n/options";')
+      expect(source).toMatch(/^import \{ localePath as pathIn \} from ".*i18n\/src\/server\/index\.ts";$/m)
+    }
+    expect(await sourceOf(calls, "cms()")).toContain("export const localePath = undefined;")
+  },
+  TIMEOUT,
+)
+
 const TENANCY = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
 const ACCESS_TOKENS = 'auth({ accessTokens: { user: "server/token-user.ts" } })'
 const TOKENS_TABLE = `create table access_tokens (

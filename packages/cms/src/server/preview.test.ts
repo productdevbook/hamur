@@ -13,7 +13,7 @@ import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import type { ContentEntry } from "@hamur/content"
-import { useEvent } from "hamur/server"
+import { signURL, useEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createEntryStore } from "./entries.ts"
 import { previewLink } from "./preview.ts"
@@ -41,7 +41,6 @@ async function migrationsOf(dialect: Dialect) {
 function suite(name: string, dialect: Dialect, open: () => Connector | Promise<Connector>, skip?: string) {
   describe.skipIf(skip !== undefined)(skip ? `${name} (skipped: ${skip})` : name, () => {
     let db: Database
-    let reads = 0
     const before = process.env.HAMUR_KEY
     const drop = async () => {
       const tables = (await migrationsOf(dialect)).flatMap(({ sql }) =>
@@ -69,7 +68,6 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     beforeEach(async () => {
       await unmountStorage("cache")
       mountStorage("cache", memoryDriver())
-      reads = 0
       for (const table of ["cms_entries", "cms_revisions", "cms_audit"]) await db.exec(`delete from ${table}`)
     })
 
@@ -92,11 +90,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         asyncContext: () => new AsyncLocalStorage<RequestStore>(),
         server: { logLevel: "silent" },
       } as unknown as Parameters<typeof createAppHandler>[0])
-      const database = () => {
-        reads++
-        return db
-      }
-      handler.hooks.hook("request", createPreviewHook({ database, baseURL: "/site/", adminPath: "/admin" }))
+      handler.hooks.hook("request", createPreviewHook({ baseURL: "/site/", adminPath: "/admin" }))
       return (path: string) =>
         handler.fetch(new Request(`http://localhost${path}`, { headers: { accept: "text/html" } }))
     }
@@ -122,11 +116,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const base = { tenant: "base", collection: "posts" }
       const admin = await get(await previewLink("/site/admin/x", { ...base, id: "inside" }))
       expect(await admin.text()).not.toContain("Admin draft")
-      await get(await previewLink("/hello", { ...base, id: "hello" }))
-      expect(reads).toBe(0)
+      const outside = await get(await previewLink("/hello", { ...base, id: "hello" }))
+      expect(await outside.text()).not.toContain("Draft")
       const theirs = await get(await previewLink("/site/theirs", { tenant: "b", collection: "posts", id: "theirs" }))
       expect(await theirs.text()).not.toContain("Their draft")
-      expect(reads).toBe(1)
     })
 
     test("two entries at one path, of two collections, are each opened by their own link", async () => {
@@ -150,23 +143,64 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await (await get("/site/docs/intro")).text()).toContain("<i>Intro file,Setup file,Published row</i>")
     })
 
-    test("a link that is malformed or expired reaches no database, and a NUL in the path is no error", async () => {
+    test("a link opens its entry at any page that reads it, one whose id holds a slash and one without a path too", async () => {
+      await draft("posts", "2026/hello", null, "Pathless draft")
+      await draft("posts", "other", "/other", "Other draft")
+      const get = serve()
+      const entry = { tenant: "base", collection: "posts", id: "2026/hello" }
+      const link = await previewLink("/site/team?page=2&q=a%20b", entry)
+      const query = new URL(link, "http://localhost").searchParams
+      expect([query.get("page"), query.get("q"), query.get("cms-preview")]).toEqual(["2", "a b", "posts/2026/hello"])
+      expect(await (await get(link)).text()).toContain("<p>Pathless draft</p>")
+      expect(await (await get("/site/team?page=2&q=a%20b")).text()).toContain("<p></p>")
+    })
+
+    test("a trashed or hidden entry stays out with its own link", async () => {
       await draft("posts", "hello", "/hello", "Draft")
       const get = serve()
+      const link = await previewLink("/site/hello", { tenant: "base", collection: "posts", id: "hello" })
+      await db.exec("update cms_entries set trashed_at = updated_at")
+      expect(await (await get(link)).text()).toContain("<p></p>")
+      await db.exec("update cms_entries set trashed_at = null, hidden = 1")
+      expect(await (await get(link)).text()).toContain("<p></p>")
+      await db.exec("update cms_entries set hidden = 0")
+      expect(await (await get(link)).text()).toContain("<p>Draft</p>")
+    })
+
+    test("a link that is malformed, expired or not the signed one reads as a visitor's request, with no error", async () => {
+      await draft("posts", "hello", "/hello", "Draft")
+      await draft("posts", "other", "/other", "Other draft")
+      const get = serve()
       const later = Math.floor(Date.now() / 1000) + 60
-      for (const query of [
-        "signature=x&expires=1",
-        `signature=${SIGNATURE}&expires=1`,
-        `signature=x&expires=${later}`,
-        `signature=${SIGNATURE}&signature=${SIGNATURE}&expires=${later}`,
-        `signature=${SIGNATURE}&expires=soon`,
-      ])
-        for (const path of ["/site/hello", "/site/%00"])
-          expect([path, query, (await get(`${path}?${query}`)).status]).toEqual([path, query, 200])
-      expect((await get(`/site/%00?signature=${SIGNATURE}&expires=${later}`)).status).toBe(200)
-      expect(reads).toBe(0)
-      expect((await get(`/site/hello?signature=${SIGNATURE}&expires=${later}`)).status).toBe(200)
-      expect(reads).toBe(1)
+      const signed = `signature=${SIGNATURE}&expires=${later}`
+      const link = await previewLink("/site/hello", { tenant: "base", collection: "posts", id: "hello" })
+      const value = "cms-preview=posts%2Fhello"
+      const bare = (name: string, purpose: string) =>
+        signURL(`/site/hello${name}`, { ttl: 60, purpose: `cms-preview:base:${purpose}` })
+      for (const path of [
+        `/site/hello?${value}`,
+        `/site/hello?${value}&signature=x&expires=1`,
+        `/site/hello?${value}&signature=${SIGNATURE}&expires=1`,
+        `/site/hello?${value}&signature=x&expires=${later}`,
+        `/site/hello?${value}&signature=${SIGNATURE}&expires=soon`,
+        `/site/hello?${value}&${signed}`,
+        `/site/hello?${value}&${signed}&signature=${SIGNATURE}`,
+        `/site/%00?${value}&${signed}`,
+        link.replace(value, "cms-preview=posts%2Fother"),
+        link.replace("/site/hello", "/site/other"),
+        link.replace(`${value}&`, ""),
+        `${link}&${value}`,
+        await bare("", "posts/hello"),
+        await bare(`?${value}&${value}`, "posts/hello"),
+        await bare("?cms-preview=hello", "hello"),
+        await bare("?cms-preview=%2Fhello", "/hello"),
+        await bare("?cms-preview=posts%2F", "posts/"),
+      ]) {
+        const response = await get(path)
+        expect([path, response.status]).toEqual([path, 200])
+        expect([path, await response.text()]).toEqual([path, expect.stringContaining("<p></p>")])
+        expect(response.headers.get("cache-control")).not.toBe("private, no-store")
+      }
     })
   })
 }

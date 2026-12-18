@@ -11,8 +11,9 @@ import {
   type Writer,
 } from "../publish.ts"
 import { previewLink } from "../preview.ts"
+import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
-import { dashboard, listEntries, listQuery, readEntry } from "./entries.ts"
+import { dashboard, listEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
@@ -135,16 +136,51 @@ async function statusOf(db: Database, tenant: string, collection: string, id: st
 const noEntry = (collection: string, id: string) =>
   answerMessage(404, `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`)
 
-/** "Share preview": the link of 24 hours that shows the entry's latest row at its path to whoever holds it. */
-async function sharePreview(deps: AdminDeps, db: Database, tenant: string, collection: string, id: string) {
+/** The origin of a page on the request's own host, which its address leaves out. */
+const HERE = "http://this.invalid"
+const originOf = ({ origin }: URL) => (origin === HERE ? "" : origin)
+
+const ON_SITE = /^\/(?![/\\])[^\x00-\x1f\x7f]*$/
+
+/** The URL of the page of an entry with a `path`, `app.baseURL` included: in the entry's locale when `@hamur/i18n` has it, whose domain it then may be on. */
+async function pageOf(event: HamurEvent, deps: AdminDeps, entry: AdminEntry["entry"]): Promise<URL | undefined> {
+  if (entry.path === null) return undefined
+  const path = entry.path.split("/").map(encodeURIComponent).join("/")
+  const located = (await deps.localePath?.(event, path, entry.locale)) ?? path
+  const url = new URL(located.startsWith("/") ? urlOf(deps.admin.baseURL, located) : located, HERE)
+  return ON_SITE.test(url.pathname) ? url : undefined
+}
+
+/** The page a `path` sent names: a path and query as the address bar shows it. */
+function sentPage(path: unknown): URL {
+  const url = typeof path === "string" && ON_SITE.test(path) ? new URL(path, HERE) : undefined
+  if (!url || !ON_SITE.test(url.pathname))
+    throw bad(`path must be a path on this site, one "/" first and never "//" or a scheme (got ${shown(path)})`)
+  return url
+}
+
+/** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
+async function sharePreview(
+  event: HamurEvent,
+  deps: AdminDeps,
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+) {
+  const { path } = await bodyOf(event)
   const found = await readEntry(db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
-  const { path } = found.entry
-  if (path === null || path.startsWith("//"))
-    return answerMessage(409, `${collection}/${id} has no page of its own to preview`)
-  const encoded = path.split("/").map(encodeURIComponent).join("/")
-  return answer({ url: await previewLink(urlOf(deps.admin.baseURL, encoded), { tenant, collection, id }) })
+  const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(path)
+  if (!page) throw bad(`${collection}/${id} has no page of its own; send the path of a page that shows it`)
+  const { baseURL, path: adminPath } = deps.admin
+  const appPath = below(page.pathname, baseURL)
+  if (appPath === undefined)
+    throw bad(`${shown(page.pathname)} is not below ${shown(baseURL.replace(/\/+$/, ""))}, where this app answers`)
+  if (inAdmin(appPath, adminPath)) throw bad(`${shown(page.pathname)} is in the admin, which opens no preview link`)
+  const link = await previewLink(`${page.pathname}${page.search}`, { tenant, collection, id })
+  return answer({ url: `${originOf(page)}${link}` })
 }
 
 /** The segments of the path below `<admin.path>/api/`, decoded. */
@@ -190,7 +226,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (action === undefined) {
     if (method === "GET") {
       const entry = await readEntry(db, tenant, collection, id)
-      return entry ? answer(entry) : noEntry(collection, id)
+      if (!entry) return noEntry(collection, id)
+      const page = await pageOf(event, deps, entry.entry)
+      return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
     }
     if (method === "PATCH") {
       const edit = entryEdit(await bodyOf(event))
@@ -209,7 +247,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     }
     return answerMessage(404, "Not Found")
   }
-  if (method === "POST" && action === "preview") return sharePreview(deps, db, tenant, collection, id)
+  if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id)
   if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
   if (!publisher) return answerMessage(403, ADMIN_ONLY)
   if (action === "publish") {

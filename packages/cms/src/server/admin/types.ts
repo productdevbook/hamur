@@ -31,6 +31,8 @@ export interface AdminDeps {
   tenant(event: HamurEvent): string
   /** `auth.redirect.login`, the app path of the app's sign-in page. */
   login: string
+  /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */
+  localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?: Writer["announce"]
 }

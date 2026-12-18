@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, unownedRequestHost } from "hamur/server/internal"
-import { readPreviewLink } from "./preview.ts"
+import { previewOf, readPreviewLink } from "./preview.ts"
 import { isSuspended } from "./tenants.ts"
 
 export const SUSPENDED = "This site is suspended."
@@ -16,8 +16,6 @@ export interface GateOptions {
   adminPath: string
   /** `hamur dev`, whose host is the dev server's own. */
   dev?: boolean
-  /** The connection of the CMS tables, where a preview link finds its entry. */
-  database?: () => Database
 }
 
 export interface RequestStepOptions {
@@ -34,35 +32,36 @@ const plain = (status: number, text: string, headers: Record<string, string> = {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...headers },
   })
 
-function below(pathname: string, baseURL: string): string | undefined {
+/** `pathname` below `app.baseURL`, `undefined` outside it. */
+export function below(pathname: string, baseURL: string): string | undefined {
   const base = baseURL.replace(/\/+$/, "")
   if (base === "") return pathname
   if (pathname === base) return "/"
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
 }
 
-const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
+export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
  * The tenant source's gate, which answers before every stage of the request: a host nobody owns 404, a `suspended` tenant's
- * site 503, its admin aside. A preview link of the site's own path is read here, before every cache.
+ * site 503, its admin aside. A preview link is read here, before every cache.
  */
-export function createGate({ baseURL, adminPath, dev = false, database }: GateOptions) {
+export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
   return async (event: HamurEvent): Promise<Response | undefined> => {
     if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     const path = below(event.url.pathname, baseURL)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
-    if (database) await readPreviewLink(event, path, database)
+    await readPreviewLink(event)
     return undefined
   }
 }
 
 /** The `request` hook of an app without `cms.tenancy`, which has no tenant source and so no gate: it reads the preview link as early. */
-export function createPreviewHook({ database, baseURL, adminPath }: RequestStepOptions) {
+export function createPreviewHook({ baseURL, adminPath }: Omit<RequestStepOptions, "database">) {
   return async (event: HamurEvent): Promise<void> => {
     const path = below(event.url.pathname, baseURL)
-    if (path !== undefined && !inAdmin(path, adminPath)) await readPreviewLink(event, path, database)
+    if (path !== undefined && !inAdmin(path, adminPath)) await readPreviewLink(event)
   }
 }
 
@@ -89,11 +88,11 @@ function warnSkipped(event: HamurEvent, tenant: string, from: string, problem: s
     .warn(`cms: the cms_redirects row of ${tenant} from ${JSON.stringify(from)} is skipped: ${problem}`)
 }
 
-/** The CMS's request step: a `cms_redirects` row of a `GET` or `HEAD` path answers its status to `to_path`, never stored by a cache. */
+/** The CMS's request step: a `cms_redirects` row of a `GET` or `HEAD` path answers its status to `to_path`, never stored by a cache; a preview link gets its page. */
 export function createRequestStep({ database, baseURL, adminPath }: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
   return async (event: HamurEvent): Promise<Response | undefined> => {
-    if (isPrerender(event.request)) return undefined
+    if (isPrerender(event.request) || previewOf(event)) return undefined
     const { method } = event.request
     if (method !== "GET" && method !== "HEAD") return undefined
     const path = below(event.url.pathname, baseURL)

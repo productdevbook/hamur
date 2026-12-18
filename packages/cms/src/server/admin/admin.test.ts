@@ -11,6 +11,7 @@ import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
+import { createServerI18n, localePathOf } from "../../../../i18n/src/server/context.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { previewOf, readPreviewLink } from "../preview.ts"
 import { statement } from "../publish.ts"
@@ -458,7 +459,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           const visit = createEvent(new Request(link))
           const open = async (tenant: string) => {
             eventInternals(visit).tenant = { tenant } as SiteConfig
-            await readPreviewLink(visit, visit.url.pathname, () => db)
+            await readPreviewLink(visit)
             return previewOf(visit)
           }
           expect(await open("b")).toBeUndefined()
@@ -472,7 +473,122 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           request("/site/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: {} }),
           { ...deps, admin: { ...admin, baseURL: "/site/" } },
         )
-        expect(((await response.json()) as { url: string }).url).toStartWith("/site/hello?expires=")
+        expect(((await response.json()) as { url: string }).url).toStartWith(
+          "/site/hello?cms-preview=posts%2Fhello&expires=",
+        )
+      })
+
+      test("a path sent is the page the link opens, with its query; a link pasted there is signed anew", async () => {
+        await api("c/authors", { method: "POST", json: { id: "ada/l", data: { name: "Ada" } } })
+        const linkTo = async (path: string) => {
+          const response = await share("c/authors/ada%2Fl", { json: { path } })
+          expect([path, response.status]).toEqual([path, 200])
+          return new URL(((await response.json()) as { url: string }).url, SITE)
+        }
+        const first = await linkTo("/blog/caf%C3%A9?page=2")
+        expect(first.pathname).toBe("/blog/caf%C3%A9")
+        expect([...first.searchParams.keys()]).toEqual(["page", "cms-preview", "expires", "signature"])
+        expect(first.searchParams.get("cms-preview")).toBe("authors/ada/l")
+        const again = await linkTo(`${first.pathname}${first.search.replace("ada%2Fl", "bob")}`)
+        expect([...again.searchParams.keys()].sort()).toEqual(["cms-preview", "expires", "page", "signature"])
+        for (const link of [first, again]) {
+          const visit = createEvent(new Request(link))
+          eventInternals(visit).tenant = { tenant: "a" } as SiteConfig
+          await readPreviewLink(visit)
+          expect(previewOf(visit)).toEqual({ tenant: "a", collection: "authors", id: "ada/l" })
+        }
+      })
+
+      test("the page of an entry: its path below app.baseURL, its locale's when i18n lists it, on that locale's domain; null without a path", async () => {
+        await insert("a b", { locale: "fr" })
+        await insert("plain", { locale: "xx" })
+        await insert("fr/full", { locale: "fr" })
+        await insert("home", { locale: "en" })
+        await api("c/authors", { method: "POST", json: { id: "x", data: { name: "X" } } })
+        const at = async (path: string, more: Partial<AdminDeps>, method = "GET") => {
+          const init = method === "GET" ? {} : { json: {} }
+          const response = await answerAdminApi(request(`/site/admin/api/${path}`, { method, user: "ada", ...init }), {
+            ...deps,
+            admin: { ...admin, baseURL: "/site/" },
+            ...more,
+          })
+          return (await response.json()) as { page: string | null; url: string }
+        }
+        const through =
+          (more: Partial<Parameters<typeof createServerI18n>[0]>): AdminDeps["localePath"] =>
+          (event, path, code) => {
+            const server = createServerI18n({
+              locales: ["en", "fr"].map((code) => ({ code, language: code, dir: "ltr" as const, name: code })),
+              defaultLocale: "en",
+              strategy: "prefix_except_default",
+              cookie: false,
+              copies: ["fr"],
+              routes: { page: { en: "/**:path", fr: "/fr/**:path" } },
+              baseURL: "/site/",
+              ...more,
+            })
+            return code === "en" || code === "fr"
+              ? Promise.resolve(localePathOf(server, event, path, code as "en"))
+              : undefined
+          }
+        const prefixed = through({})
+        const onDomain = through({
+          copies: [],
+          routes: { page: { en: "/**:path", fr: "/**:path" } },
+          domains: { en: SITE, fr: "https://example.fr" },
+        })
+        expect((await at("c/posts/a%20b", {})).page).toBe("/site/a%20b")
+        expect((await at("c/posts/a%20b", { localePath: prefixed })).page).toBe("/site/fr/a%20b")
+        expect((await at("c/posts/fr%2Ffull", { localePath: prefixed })).page).toBe("/site/fr/full")
+        expect((await at("c/posts/home", { localePath: prefixed })).page).toBe("/site/home")
+        expect((await at("c/posts/plain", { localePath: prefixed })).page).toBe("/site/plain")
+        expect((await at("c/posts/a%20b", { localePath: onDomain })).page).toBe("https://example.fr/site/a%20b")
+        expect((await at("c/authors/x", { localePath: prefixed })).page).toBeNull()
+        const shared = async (localePath: AdminDeps["localePath"]) =>
+          (await at("c/posts/a%20b/preview", { localePath }, "POST")).url
+        expect(await shared(prefixed)).toStartWith("/site/fr/a%20b?cms-preview=posts%2Fa+b&expires=")
+        const other = new URL(await shared(onDomain))
+        expect(other.href).toStartWith("https://example.fr/site/a%20b?cms-preview=")
+        const visit = createEvent(new Request(other))
+        eventInternals(visit).tenant = { tenant: "a" } as SiteConfig
+        await readPreviewLink(visit)
+        expect(previewOf(visit)?.id).toBe("a b")
+      })
+
+      test("a path that is no page of this site is 400, word for word", async () => {
+        await insert("hello")
+        await insert("admin/x")
+        for (const path of [
+          "https://x.example/",
+          "//x.example/",
+          "/\\x.example/",
+          "/.//x.example/",
+          "x",
+          "",
+          "/a\nb",
+          1,
+          null,
+        ])
+          expect(await refusal(await share("c/posts/hello", { json: { path } }))).toEqual([
+            400,
+            {
+              message: `path must be a path on this site, one "/" first and never "//" or a scheme (got ${JSON.stringify(path)})`,
+            },
+          ])
+        for (const path of ["/admin/x", "/blog/../admin/x"])
+          expect(await refusal(await share("c/posts/hello", { json: { path } }))).toEqual([
+            400,
+            { message: '"/admin/x" is in the admin, which opens no preview link' },
+          ])
+        expect(await refusal(await share("c/posts/admin%2Fx"))).toEqual([
+          400,
+          { message: '"/admin/x" is in the admin, which opens no preview link' },
+        ])
+        const outside = await answerAdminApi(
+          request("/docs/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: { path: "/x" } }),
+          { ...deps, admin: { ...admin, baseURL: "/docs/" } },
+        )
+        expect(await refusal(outside)).toEqual([400, { message: '"/x" is not below "/docs", where this app answers' }])
       })
 
       test("another origin is 403, a body that is not JSON 415, no session 401, another site's member 403", async () => {
@@ -492,7 +608,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
       })
 
-      test("another site's entry is 404; one in the trash or without a page is 409", async () => {
+      test("another site's entry is 404, one in the trash 409, and one without a page of its own 400 until a path is sent", async () => {
         await insert("theirs", {}, "b")
         await insert("gone", { trashed_at: at(1) })
         await api("c/authors", { method: "POST", json: { id: "x", data: { name: "X" } } })
@@ -505,9 +621,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           { message: "posts/gone is in the trash; restore it first" },
         ])
         expect(await refusal(await share("c/authors/x"))).toEqual([
-          409,
-          { message: "authors/x has no page of its own to preview" },
+          400,
+          { message: "authors/x has no page of its own; send the path of a page that shows it" },
         ])
+        expect((await share("c/authors/x", { json: { path: "/team" } })).status).toBe(200)
       })
     })
 

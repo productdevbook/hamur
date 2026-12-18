@@ -87,6 +87,12 @@ const entries = createEntryStore({ database: () => db })
 /** The title of the posts entry at the request's path, as a visitor or the request's preview link reads it. */
 async function titleHere(): Promise<string> {
   const path = useEvent().url.pathname
+  if (path === "/list") {
+    const [posts, authors] = (await Promise.all(
+      ["posts", "authors"].map((name) => entries.query(name, { order: [["id", "ASC"]] })),
+    )) as Array<Array<{ title: string }>>
+    return `<h1>${[...posts!, ...authors!].map(({ title }) => title).join(",")}</h1>`
+  }
   if (path !== "/hello") return ""
   const [found] = (await entries.query("posts", {
     where: [{ join: "AND", field: "path", operator: "=", value: path }],
@@ -183,7 +189,7 @@ function serve(
       ? source({
           maxAge: 0,
           missMaxAge: 0,
-          gate: createGate({ baseURL: "/", adminPath: "/admin", database: () => db }),
+          gate: createGate({ baseURL: "/", adminPath: "/admin" }),
         })
       : undefined)
   const warnings: string[] = []
@@ -191,6 +197,7 @@ function serve(
     routes: [
       { name: "index", path: "/", children: [], component: async () => ({ default: "index" }) },
       { name: "post", path: "/hello", children: [], component: async () => ({ default: "post" }) },
+      { name: "list", path: "/list", children: [], component: async () => ({ default: "list" }) },
     ],
     adapter: {
       render: async ({ payload }: { payload: Record<string, unknown> }) => ({
@@ -472,6 +479,35 @@ describe("preview links", () => {
     expect(after.headers.get("x-hamur-cache")).toBe("HIT")
   })
 
+  test("a link to a list page shows the draft in it, and one to the page of a data entry without a path its draft", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "Draft title")
+    await entry("a", "pub", "/pub", "published", "Published title")
+    await db.run`insert into cms_entries (tenant_id, id, collection, status, data, created_at, updated_at)
+      values ('a', 'ada', 'authors', 'draft', '{"title":"Ada draft"}', ${NOW}, ${NOW})`
+    const { get } = serve()
+    const at = async (collection: string, id: string) => {
+      const link = await previewLink("/list", { tenant: "a", collection, id })
+      return (await get(`http://a.com${link}`)).text()
+    }
+    expect(await at("posts", "hello")).toContain("<h1>Draft title,Published title</h1>")
+    expect(await at("authors", "ada")).toContain("<h1>Published title,Ada draft</h1>")
+    expect(await (await get("http://a.com/list")).text()).toContain("<h1>Published title</h1>")
+  })
+
+  test("a redirect at the path of a draft sends a visitor on and leaves its preview link alone", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await entry("a", "hello", "/hello", "draft", "Draft title")
+    await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, created_at)
+      values ('a', '/hello', '/list', 301, ${NOW})`
+    const { get } = serve()
+    const visitor = await get("http://a.com/hello", { redirect: "manual" })
+    expect([visitor.status, visitor.headers.get("location")]).toEqual([301, "/list"])
+    const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
+    const preview = await get(`http://a.com${link}`)
+    expect([preview.status, await preview.text()]).toEqual([200, expect.stringContaining("<h1>Draft title</h1>")])
+  })
+
   test("an invalid, expired or another entry's link reads as a visitor, with no error", async () => {
     await tenant("a", [{ host: "a.com", primary: true }])
     await entry("a", "hello", "/hello", "draft", "Draft title")
@@ -479,8 +515,9 @@ describe("preview links", () => {
     const { get } = serve()
     const link = await previewLink("/hello", { tenant: "a", collection: "posts", id: "hello" })
     const tampered = link.replace(/signature=./, (match) => `${match.slice(0, -1)}${match.endsWith("A") ? "B" : "A"}`)
-    const elsewhere = await previewLink("/hello", { tenant: "a", collection: "posts", id: "other" })
-    for (const path of [tampered, elsewhere, "/hello?expires=1&signature=x"]) {
+    const renamed = link.replace("posts%2Fhello", "posts%2Fother")
+    const moved = link.replace("/hello?", "/list?")
+    for (const path of [tampered, renamed, moved, "/hello?expires=1&signature=x"]) {
       const answer = await get(`http://a.com${path}`)
       expect(answer.status, path).toBe(200)
       expect(await answer.text(), path).not.toMatch(/Draft title|Other title/)
@@ -520,13 +557,13 @@ describe("preview links", () => {
     const link = await previewLink("/café/", { tenant: "a", collection: "posts", id: "café" })
     const opened = onTenantA(new Request(`http://a.com${link}`))
     expect(await ids(opened)).toEqual(["pub"])
-    await readPreviewLink(opened, opened.url.pathname, () => db)
+    await readPreviewLink(opened)
     expect(await ids(opened)).toEqual(["café", "pub"])
     const inner = onTenantA(new Request("http://a.com/api/posts"))
     linkRequest(inner.request, opened)
     expect(await ids(inner)).toEqual(["café", "pub"])
     const post = onTenantA(new Request(`http://a.com${link}`, { method: "POST" }))
-    await readPreviewLink(post, post.url.pathname, () => db)
+    await readPreviewLink(post)
     expect(await ids(post)).toEqual(["pub"])
     await db.run`update cms_entries set trashed_at = ${NOW} where id = 'café'`
     expect(await ids(opened)).toEqual(["pub"])

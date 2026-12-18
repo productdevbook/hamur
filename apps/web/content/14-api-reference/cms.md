@@ -186,17 +186,19 @@ The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after t
 
 ### Preview links
 
-A preview link shows one entry's latest row, in any status, to whoever holds it, without a sign-in. It is the entry's page signed with `signURL`, for the tenant (`base` without tenants) and the entry as `<collection>/<id>`:
+A preview link shows one entry's latest row, in any status, to whoever holds it, without a sign-in. It is the address of a page that shows the entry with `cms-preview=<collection>/<id>` in its query, signed with `signURL` for the tenant (`base` without tenants) and the same entry:
 
 @include samples/cms/preview-link.ts
 
-In the admin, "Share preview" on the page of an entry makes this link for the entry's `path`, below `app.baseURL`, and shows it. The link shows the entry as it is saved at the time of each visit, so a save made later is seen too.
+It opens its entry at any page of the site that reads it: the entry's own, a list of entries, or the page that shows an entry of a data collection.
 
-A `GET` or `HEAD` of a path that an entry of the site holds is checked against that entry before static files and every cache: in the tenant source's `gate` with `cms.tenancy`, in the `request` hook without it. With a valid link the request, and the calls it makes in process, read the entry as it is stored and every other entry as a visitor does; a hidden or trashed entry stays out. The entry is found by its `path`, so a link opens nothing at another URL, such as that of a page that reads an entry of a data collection, or one with a locale prefix the `path` does not hold. It goes through [`bypassCache`](/api-reference/server#bypasscache), so it reads and writes no cache and answers `Cache-Control: private, no-store`. It sets no cookie, the payload has no `draft`, and no edit markup is written. A call the browser makes later carries no signature and reads as a visitor.
+In the admin, the page of an entry has the field "Page that shows this entry" and the button "Share preview", which makes a link of 24 hours. The field starts with the entry's own page: its `path` below `app.baseURL`, through [`localePath`](/api-reference/i18n#localepathevent-to-code) when the app uses `@hamur/i18n` and the entry's `locale` is one of `i18n.locales`, on that locale's domain with `locales[].domain`. For an entry without a `path`, or to show it on another page, paste the address of the page there as the browser shows it. The link shows the entry as it is saved at the time of each visit, so a save made later is seen too.
 
-A link that is changed, expired, or signed for another entry, path or tenant reads as a visitor's request, with no error: a link of tenant A opened on tenant B's host shows B's published page.
+The link of a `GET` or `HEAD` is checked before static files and every cache, in the tenant source's `gate` with `cms.tenancy` and in the `request` hook without it, and the check reads no table. With a valid link the request, and the calls it makes in process, read the entry as it is stored and every other entry as a visitor does; a hidden or trashed entry stays out. A row of `cms_redirects` at the path does not redirect it. It goes through [`bypassCache`](/api-reference/server#bypasscache), so it reads and writes no cache and answers `Cache-Control: private, no-store`. It sets no cookie, the payload has no `draft`, and no edit markup is written. A call the browser makes later carries no signature and reads as a visitor. No link opens a page of the admin.
 
-On `vercel` and `netlify` the CDN answers a page under an `isr` rule before the server runs, so a preview link shows the published page there; give such a page `swr` or `cache` instead.
+A link that is changed, expired, or opened at another path or on another tenant's host than it is signed for reads as a visitor's request, with no error: a link of tenant A opened on tenant B's host shows B's published page.
+
+On `netlify` the CDN answers a page under an `isr` rule before the server runs, so a preview link shows the published page there. On `vercel` it does too, unless the rule's `cache.allowQuery` is `true` or lists both `signature` and `expires`. Give such a page `swr` or `cache` instead.
 
 ### The admin
 
@@ -236,21 +238,31 @@ A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, 
 
 The admin's API is below `<admin.path>/api/`, for a member of the request's site:
 
-| Method and path                      | Body                                                       | Answer                                                          |
-| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
-| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                    |
-| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                         |
-| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                           |
-| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed }` |
-| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                   |
-| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                           |
-| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                           |
-| `POST c/<collection>/<id>/preview`   | `{}`                                                       | `{ url }`, a [preview link](#preview-links) of 24 hours         |
-| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                     |
+| Method and path                      | Body                                                       | Answer                                                                |
+| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
+| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
+| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
+| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
+| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                         |
+| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                                 |
+| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                                 |
+| `POST c/<collection>/<id>/preview`   | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours               |
+| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                           |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, a tenant's `url` for a tenant; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
-A preview link of an entry without a `path` answers 409 `{"message":"authors/x has no page of its own to preview"}`, and of one in the trash 409 `{"message":"posts/a is in the trash; restore it first"}`.
+`page` is the address of the entry's own page, as the preview link's field shows it, and `null` for an entry without a `path`.
+
+The `path` of a preview link is the path and query of a page of the site as the address bar shows it, `app.baseURL` included; without it the link opens the entry's `page`. A `cms-preview`, `expires` or `signature` in it is replaced. These sign nothing:
+
+| Status | Body                                                                                                                              |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `{"message":"authors/ada has no page of its own; send the path of a page that shows it"}`, for an entry without one and no `path` |
+| 400    | `{"message":"path must be a path on this site, one \"/\" first and never \"//\" or a scheme (got \"https://x.example/\")"}`       |
+| 400    | `{"message":"\"/admin/x\" is in the admin, which opens no preview link"}`                                                         |
+| 400    | `{"message":"\"/x\" is not below \"/docs\", where this app answers"}`, with an `app.baseURL`                                      |
+| 409    | `{"message":"posts/a is in the trash; restore it first"}`                                                                         |
 
 The `data` of a create or a save is validated against the collection's schema in `content.config.ts` before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
 
