@@ -362,7 +362,10 @@ const components = [
   'ColorPickerChannels',
   'ColorPickerForm',
   'ColorSwatch',
+  'ColorSwatchLabels',
   'ColorSwatchPicker',
+  'ColorSwatchPickerForm',
+  'ColorSwatchPickerGrid',
   'Tree',
   'TreeCheckbox',
   'TreeLazy',
@@ -415,7 +418,11 @@ const components = [
   'CascaderSearch',
   'CascaderLazy',
   'ImageCompare',
+  'ImageCompareVertical',
+  'ImageCompareControlled',
   'PhoneInput',
+  'PhoneInputForm',
+  'PhoneInputCountries',
   'BottomNavigation',
   'ImageCropper',
   'ImageCropperAvatar',
@@ -13314,6 +13321,65 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('the checked swatch has no ring')
     return 'a radio group named Accent token of six 32px swatches named by their tokens, Info checked and the one Tab stop; a press checks Success, which has a ring'
   },
+  async ColorSwatchPickerForm(page) {
+    const group = page.locator('.host [role=radiogroup]')
+    await group.waitFor({ timeout: 3000 })
+    if (
+      (await textsOf(page, await group.getAttribute('aria-labelledby'))).join(' ') !==
+      'Accent token'
+    )
+      throw new Error('the group is not named by the Field label')
+    await colorTargetsOk(page)
+    const submit = page.locator('.host button[type=submit]')
+    await submit.click()
+    await page
+      .locator('.host .error', { hasText: 'Choose an accent token before you save.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('Save without a token shows no message')
+      })
+    if (await page.locator('.host .output').count()) throw new Error('submitted without a token')
+    await group.locator('[role=radio][aria-label="Success"]').click()
+    await checkedSwatchIs(group, 'Success', 'a press on Success')
+    await submit.click()
+    const output = page.locator('.host .output')
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'accent=#46a758') throw new Error(`submitted ${text}`)
+    await until(
+      page,
+      () => page.locator('.host .error', { hasText: /\S/ }).count(),
+      0,
+      () => 'the message stays after a save with a token',
+    )
+    return 'a group named Accent token; Save without a token shows the message and submits nothing; Success checked submits accent=#46a758 and the message goes'
+  },
+  async ColorSwatchPickerGrid(page) {
+    const group = page.locator('.host [role=radiogroup]')
+    await group.waitFor({ timeout: 3000 })
+    const radio = (name: string) => group.locator(`[role=radio][aria-label="${name}"]`)
+    await colorTargetsOk(page)
+    await checkedSwatchIs(group, 'Blue', 'on mount')
+    await attributeIs(radio('Yellow'), 'aria-disabled', 'true', 'on mount')
+    const rows = await group
+      .locator('[role=radio]')
+      .evaluateAll((els) =>
+        new Set((els as unknown as SegmentNode[]).map((el) => el.getBoundingClientRect().top)).size,
+      )
+    if (rows !== 2) throw new Error(`the swatches are on ${rows} rows, expected 2`)
+    await radio('Yellow').click({ force: true })
+    await checkedSwatchIs(group, 'Blue', 'a press on the disabled Yellow')
+    await radio('Orange').click()
+    await checkedSwatchIs(group, 'Orange', 'a press on Orange')
+    await page.keyboard.press('ArrowRight')
+    await checkedSwatchIs(group, 'Lime', 'ArrowRight on Orange skips Yellow')
+    await readoutShows(page, 'Selected: Lime (#bdee63)', 'ArrowRight on Orange')
+    await radio('Gray').click()
+    await checkedSwatchIs(group, 'Gray', 'a press on Gray')
+    await page.keyboard.press('ArrowRight')
+    await checkedSwatchIs(group, 'Gray', 'ArrowRight on the last swatch')
+    return 'twelve swatches on two rows, Blue checked; the disabled Yellow ignores a press and ArrowRight from Orange lands on Lime; ArrowRight on Gray stays on Gray'
+  },
   async Tree(page) {
     const tree = page.locator('.host [role=tree]')
     await tree.waitFor({ timeout: 3000 })
@@ -15156,6 +15222,58 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.mouse.up()
     return 'named "Photo before and after editing", 50 ("50 percent"); Home 0, Shift+ArrowRight 10; a press at three quarters sets 75 and focuses; a drag from the Handle to a quarter 25'
   },
+  async ImageCompareVertical(page) {
+    const input = page.locator('.host input[type=range]')
+    const root = page.locator('.host .image-compare')
+    const divider = page.locator('.host .image-compare-divider')
+    await attributeIs(root, 'data-orientation', 'vertical', 'on mount')
+    await attributeIs(input, 'aria-orientation', 'vertical', 'on mount')
+    await inputValueIs(input, '50', 'on mount')
+    await input.focus()
+    await page.keyboard.press('ArrowDown')
+    await inputValueIs(input, '51', 'ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await inputValueIs(input, '50', 'ArrowUp')
+    await page.keyboard.press('Home')
+    await inputValueIs(input, '0', 'Home')
+    await pressAt(root, 0.5, 0.75)
+    await inputValueIs(input, '75', 'a press at three quarters of the height')
+    const at = await root.evaluate((el) =>
+      (el as unknown as AngleNode).style.getPropertyValue('--image-compare-position'),
+    )
+    if (at !== '75%') throw new Error(`75 writes --image-compare-position ${at}`)
+    const line = (await divider.boundingBox())!
+    const frame = (await root.boundingBox())!
+    if (line.width < line.height * 10) throw new Error('the divider is not a horizontal line')
+    const middle = line.y + line.height / 2 - frame.y
+    if (Math.abs(middle - frame.height * 0.75) > 3)
+      throw new Error(`the divider is ${Math.round(middle)}px down a frame ${Math.round(frame.height)}px high`)
+    return 'a vertical comparison: data-orientation and aria-orientation vertical; ArrowDown 51, ArrowUp 50, Home 0; a press at three quarters of the height sets 75 and puts a horizontal Divider there'
+  },
+  async ImageCompareControlled(page) {
+    const input = page.locator('.host input[type=range]')
+    const root = page.locator('.host .image-compare')
+    const showing = (n: number, step: string) => readoutShows(page, `Showing ${n}% of Before`, step)
+    await inputValueIs(input, '50', 'on mount')
+    await showing(50, 'on mount')
+    await page.locator('.host button', { hasText: 'Before only' }).click()
+    await inputValueIs(input, '100', 'Before only')
+    await showing(100, 'Before only')
+    await page.locator('.host button', { hasText: 'After only' }).click()
+    await inputValueIs(input, '0', 'After only')
+    await showing(0, 'After only')
+    await page.locator('.host button', { hasText: 'Split' }).click()
+    await inputValueIs(input, '50', 'Split')
+    await showing(50, 'Split')
+    await pressAt(root, 0.25, 0.5)
+    await inputValueIs(input, '25', 'a press at a quarter')
+    await showing(25, 'a press at a quarter')
+    await input.focus()
+    await page.keyboard.press('End')
+    await inputValueIs(input, '100', 'End')
+    await showing(100, 'End')
+    return 'three buttons set the position to 100, 0 and 50 and the text follows; a press at a quarter sets 25 and End sets 100, and the text follows each'
+  },
   async PhoneInput(page) {
     const root = page.locator('.host .phone-input')
     const input = page.locator('.host .phone-input-input')
@@ -15207,6 +15325,62 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     if (!back) throw new Error('focus did not return to the Trigger')
     return 'a group with a tel Input and a combobox Trigger that opens a dialog; 5551234567 gives +15551234567 in the United States; +49 30 123456 moves the country to DE; the picker lists 12 countries, "turk" leaves Türkiye, which keeps the digits (+9030123456) and returns focus to the Trigger'
+  },
+  async PhoneInputForm(page) {
+    const input = page.locator('.host .phone-input-input')
+    const submit = page.locator('.host button[type=submit]')
+    const output = page.locator('.host .output')
+    const errorIs = (text: string, step: string) =>
+      page
+        .locator('.host .error', { hasText: text })
+        .waitFor({ timeout: 3000 })
+        .catch(() => {
+          throw new Error(`${step}: no message "${text}"`)
+        })
+    await attributeIs(input, 'type', 'tel', 'on mount')
+    await submit.click()
+    await errorIs('Enter a phone number before you send.', 'Send without a number')
+    if (await output.count()) throw new Error('submitted without a number')
+    await input.click()
+    await page.keyboard.type('555')
+    await submit.click()
+    await errorIs('That number is too short or too long for the country.', 'Send with 555')
+    if (await output.count()) throw new Error('submitted a short number')
+    await input.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('5551234567')
+    await submit.click()
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'phone=+15551234567') throw new Error(`submitted ${text}`)
+    await until(
+      page,
+      () => page.locator('.host .error', { hasText: /\S/ }).count(),
+      0,
+      () => 'a message stays after a send with a full number',
+    )
+    return 'Send without a number shows "Enter a phone number before you send."; 555 shows the length message; 5551234567 submits phone=+15551234567 and the messages go'
+  },
+  async PhoneInputCountries(page) {
+    const root = page.locator('.host .phone-input')
+    const input = page.locator('.host .phone-input-input')
+    const trigger = page.locator('.host .phone-input-trigger')
+    const dialog = page.locator('[role=dialog]')
+    await attributeIs(root, 'data-country', 'FR', 'on mount')
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    const names = await dialog
+      .locator('[role=option] .phone-input-name')
+      .evaluateAll((els) => (els as unknown as SegmentNode[]).map((el) => el.textContent))
+    if (names.join() !== 'Germany,France,Spain,Italy')
+      throw new Error(`the picker lists ${names.join() || 'nothing'}`)
+    await page.locator('[role=option]', { hasText: 'Spain' }).click()
+    await dialog.waitFor({ state: 'detached', timeout: 3000 })
+    await attributeIs(root, 'data-country', 'ES', 'choosing Spain')
+    await input.click()
+    await page.keyboard.insertText('+39 06 1234567')
+    await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
+    return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
   },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')
@@ -15986,6 +16160,27 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (color !== 'rgb(102 153 204)') throw new Error(`--color is ${color}`)
     if (await page.locator('.host [tabindex]').count()) throw new Error('a swatch is focusable')
     return 'three images named blue, red, 50% transparent (data-transparent) and No color (data-empty), --color rgb(102 153 204), none focusable'
+  },
+  async ColorSwatchLabels(page) {
+    const swatches = page.locator('.host [role=img]')
+    await swatches.first().waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () =>
+        swatches.evaluateAll((els) =>
+          (els as unknown as SegmentNode[]).map((el) => el.getAttribute('aria-label')).join('|'),
+        ),
+      'sky|red, 50% see-through|Not set',
+      (got) => `the swatches are named ${got}`,
+    )
+    if ((await swatches.nth(1).getAttribute('data-transparent')) === null)
+      throw new Error('the transparent swatch has no data-transparent')
+    if ((await swatches.nth(2).getAttribute('data-empty')) === null)
+      throw new Error('the empty swatch has no data-empty')
+    const captions = await page.locator('.host .muted').allTextContents()
+    if (captions.join('|') !== 'sky|red, 50% see-through|Not set')
+      throw new Error(`the captions are ${captions.join('|')}`)
+    return 'three images named by labels: sky, "red, 50% see-through" (data-transparent) and Not set (data-empty), each as its caption'
   },
   async Combobox(page) {
     const input = page.locator('.host .combobox-input')
