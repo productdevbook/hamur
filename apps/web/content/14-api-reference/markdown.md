@@ -52,6 +52,37 @@ const post = await parseMarkdown(await Bun.file("content/post.md").text(), { fil
 post.ast // ["root", {}, ["h1", { id: "hello" }, "Hello"], ["p", {}, "First paragraph."]]
 ```
 
+### `stringifyMarkdown`
+
+```ts
+function stringifyMarkdown(ast: MdRoot, options?: { frontmatter?: Record<string, unknown> }): string
+```
+
+Writes the Markdown of an AST, and with `frontmatter` a YAML block first. `parseMarkdown(stringifyMarkdown(ast)).ast` equals `ast` for every AST `parseMarkdown` produces (parsed with the same options), and writing that AST again gives the same string. It uses no Bun or Node API, so it runs on every preset and in the browser.
+
+- Headings are ATX (`#`), bullets are `-`, ordered lists count up from the list's `start`, rules are `---`, emphasis is `*` and strong is `**`. Two lists of one kind in a row change marker (`-` then `*`, `1.` then `1)`) so that they stay two lists.
+- Fenced code has three backticks, more when the code holds a run of three, and writes `language` and `meta` as its info string (`filename` and `highlights` stand in when there is no `meta`). A `pre` written from highlighted nodes is written as its text.
+- A list is loose, with blank lines between its items, when an item holds a `p`. A `li` with `checked` is a task item.
+- Links are written inline, `[text](url "title")`; a link whose text is its address is an autolink (`<https://hamur.dev>`). Reference links come back inline, and heading ids are not written: they come from the text again.
+- A character that would start Markdown or a component (`*`, `_`, `\`, `[`, `<`, `~`, a `#`, `>`, `-`, `1.`, `::` or `{{` at a line start or where it would read as one, a `|` in a table cell) is escaped with a backslash, or with a character reference where a backslash does not stop a link from being found. A hard break is a backslash at the end of the line. An `html` node is written as it is.
+- A tag that is not a Markdown element is a component. At the top level or inside another block component it is a block, `::name{props}` … `::` with one more colon for each level, a `template` child is a `#slot` line, and one with no children is written without a closing line. Anywhere else it is inline, `:name[text]{props}`. A prop is `key="text"` for a string, `key` for `true` and `:key='<JSON>'` for the rest.
+- A `root`, `u` or `math` node, a tag that is not kebab case, or a value that is not a node throws `stringifyMarkdown: unknown node type "x" at children[3]`, with the path of the node (`children[3].children[1]` inside it). A prop whose name has no attribute form (`a.b`) throws `stringifyMarkdown: prop "a.b" of "card" cannot be written as an attribute`.
+
+```ts
+import { stringifyMarkdown } from "hamur/markdown"
+
+stringifyMarkdown(["root", {}, ["h2", { id: "intro" }, "Intro"], ["p", {}, "1 * 2"]], {
+  frontmatter: { title: "Intro" },
+})
+// ---
+// title: Intro
+// ---
+//
+// ## Intro
+//
+// 1 \* 2
+```
+
 ### `toc`
 
 ```ts

@@ -289,6 +289,16 @@
       "reason": "rethrow"
     }
   ],
+  "packages/hamur/src/markdown/stringify.ts": [
+    {
+      "message": "`stringifyMarkdown: unknown node type ${JSON.stringify(type)} at ${at}`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`stringifyMarkdown: prop ${JSON.stringify(key)} of ${JSON.stringify(name)} cannot be written as an attribute`",
+      "reason": "protocol"
+    }
+  ],
   "packages/hamur/src/presets/access-rules.ts": [
     {
       "message": "problems.join(\"\\n\")",

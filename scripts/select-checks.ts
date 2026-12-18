@@ -81,6 +81,7 @@ const RULES: Rule[] = [
       "packages/content/src/build/search.test.ts",
       "packages/hamur/src/build/source-scan.corpus.test.ts",
       "packages/hamur/src/cli/migrate",
+      "packages/hamur/src/markdown/stringify.test.ts",
       "packages/hamur/src/presets/output-limit.test.ts",
       "packages/hamur/src/shared/runtimes.test.ts",
     ],

@@ -1,6 +1,7 @@
 export { parseMarkdown } from "./parse.ts"
 export { toc } from "./toc.ts"
 export { renderMarkdownAst } from "./render.ts"
+export { stringifyMarkdown } from "./stringify.ts"
 export type { MarkdownDocument } from "./parse.ts"
 export type { MdElement, MdHeading, MdNode, MdProps, MdRoot } from "./ast.ts"
 export type { MarkdownOptions, ParseMarkdownOptions } from "./options.ts"
