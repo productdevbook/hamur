@@ -233,7 +233,7 @@ describe("the module table of the agent page", () => {
     const skill = await Bun.file(join(docsSite, "../../packages/hamur/skills/hamur/SKILL.md")).text()
     for (const text of [agentsBlock("react", "bun"), skill]) {
       const quoted = /section "([^"]+)"/.exec(text)?.[1]
-      expect(headings).toContain(quoted)
+      expect(headings).toContain(quoted ?? "")
     }
     expect(headings).toContain(MODULE_HEADING)
   })
