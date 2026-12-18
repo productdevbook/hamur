@@ -1,0 +1,308 @@
+import type { ListedCollection } from "../src/server/admin/api.ts"
+import type { AdminRole } from "../src/server/admin/types.ts"
+import { segment, type AdminApi } from "./api.ts"
+import { button, checkedOf, el } from "./dom.ts"
+import type { JsonSchema } from "./schema.ts"
+
+export interface CollectionsContext {
+  doc: Document
+  api: AdminApi
+  role: AdminRole
+  /** Called with a collection once it is saved, for the navigation and the pages that list them. */
+  saved?(collection: ListedCollection): void
+}
+
+/** The kinds of field a collection takes, each with the schema a new field of it starts from. */
+const KINDS: ReadonlyArray<[kind: string, label: string, schema: JsonSchema]> = [
+  ["text", "Text", { type: "string", maxLength: 200 }],
+  ["textarea", "Long text", { type: "string", "x-hamur-cms": "textarea" }],
+  ["markdown", "Rich text", { type: "object", "x-hamur-cms": "markdown" }],
+  ["number", "Number", { type: "number" }],
+  ["integer", "Whole number", { type: "integer" }],
+  ["boolean", "Yes or no", { type: "boolean" }],
+  ["date", "Date", { type: "string", format: "date" }],
+  ["date-time", "Date and time", { type: "string", format: "date-time" }],
+  ["select", "Select", { enum: [] }],
+  ["multiselect", "Multi-select", { type: "array", items: { enum: [] } }],
+  ["media", "Media", { type: "string", "x-hamur-cms": "media" }],
+  ["reference", "Reference", { type: "string", "x-hamur-cms": { reference: "" } }],
+  ["repeater", "Repeater", { type: "array", items: { type: "object", properties: {} } }],
+  ["group", "Group", { type: "object", properties: {} }],
+  ["json", "JSON Schema", { type: "string" }],
+]
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const texts = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string")
+
+/** The kind `schema` is edited as; one its form has no control for is edited as JSON. */
+function kindOf(schema: JsonSchema): string {
+  const { type, format } = schema
+  const cms = schema["x-hamur-cms"]
+  if (schema.enum !== undefined) return texts(schema.enum) && type === undefined ? "select" : "json"
+  if (isRecord(cms)) return type === "string" && typeof cms.reference === "string" ? "reference" : "json"
+  if (cms === "markdown") return type === "object" ? "markdown" : "json"
+  if (cms !== undefined) return type === "string" && (cms === "textarea" || cms === "media") ? cms : "json"
+  if (type === "string") return format === "date" || format === "date-time" ? format : "text"
+  if (type === "number" || type === "integer" || type === "boolean") return type
+  if (type === "object") return isRecord(schema.properties) ? "group" : "json"
+  if (type !== "array" || !isRecord(schema.items)) return "json"
+  if (schema.items.enum !== undefined) return texts(schema.items.enum) ? "multiselect" : "json"
+  return schema.items.type === "object" && isRecord(schema.items.properties) ? "repeater" : "json"
+}
+
+interface FieldsEditor {
+  element: HTMLElement
+  /** `properties` and `required` of the object, or the problem of a field left without a name or with one used twice. */
+  value(): { properties: Record<string, unknown>; required: string[] } | { problem: string }
+}
+
+/** The fields of one object, one line each: name, kind, label, whether it is required, and what its kind needs. */
+function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
+  type Line = {
+    element: HTMLElement
+    name: HTMLInputElement
+    required(): boolean
+    value(): JsonSchema | { problem: string }
+  }
+  const lines: Line[] = []
+  const list = el(doc, "ol", { class: "cms-repeater" })
+  const draw = () => list.replaceChildren(...lines.map(({ element }) => element))
+
+  const add = (field: string, given: JsonSchema, needed: boolean): void => {
+    const input = (label: string, value: string) =>
+      el(doc, "input", { type: "text", "aria-label": label, placeholder: label, value }) as HTMLInputElement
+    const name = input("Field name", field)
+    const label = input("Label", typeof given.title === "string" ? given.title : "")
+    const kind = el(doc, "select", { "aria-label": "Kind" }) as HTMLSelectElement
+    for (const [value, text] of KINDS) kind.append(el(doc, "option", { value }, [text]))
+    let base = given
+    kind.value = kindOf(given)
+    let required = needed
+    const box = el(doc, "hamur-checkbox", { "aria-label": "Required", ...(needed ? { "data-checked": "" } : {}) }, [
+      el(doc, "hamur-checkbox-indicator"),
+    ])
+    ;(box as HTMLElement & { checked?: boolean }).checked = needed
+    box.addEventListener("checkedchange", (event) => void (required = checkedOf(event)))
+    const more = el(doc, "div", { class: "cms-group" })
+    let own: () => JsonSchema | { problem: string } = () => base
+
+    const detail = () => {
+      const area = (text: string, value: string) =>
+        el(doc, "textarea", { "aria-label": text, placeholder: text }, [value]) as HTMLTextAreaElement
+      const optionsOf = (holder: JsonSchema) => {
+        const options = area("Options, one per line", texts(holder.enum) ? holder.enum.join("\n") : "")
+        more.replaceChildren(options)
+        return () => ({
+          ...holder,
+          enum: options.value
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean),
+        })
+      }
+      const objectOf = (holder: JsonSchema) => {
+        const inside = fieldsEditor(doc, holder)
+        more.replaceChildren(inside.element)
+        return () => {
+          const value = inside.value()
+          return "problem" in value ? value : { ...holder, ...value }
+        }
+      }
+      const itemsOf = (edited: () => JsonSchema | { problem: string }) => () => {
+        const items = edited()
+        return typeof items.problem === "string" ? items : { ...base, items }
+      }
+      more.replaceChildren()
+      own = () => base
+      if (kind.value === "select") own = optionsOf(base)
+      else if (kind.value === "multiselect") own = itemsOf(optionsOf(base.items as JsonSchema))
+      else if (kind.value === "group") own = objectOf(base)
+      else if (kind.value === "repeater") own = itemsOf(objectOf(base.items as JsonSchema))
+      else if (kind.value === "reference") {
+        const target = input("Collection", String((base["x-hamur-cms"] as { reference: string }).reference))
+        more.replaceChildren(el(doc, "hamur-input", {}, [target]))
+        own = () => ({ ...base, "x-hamur-cms": { reference: target.value.trim() } })
+      } else if (kind.value === "json") {
+        const code = area("JSON Schema", JSON.stringify(base, null, 2))
+        more.replaceChildren(code)
+        own = () => {
+          try {
+            const value: unknown = JSON.parse(code.value)
+            if (isRecord(value)) return value
+          } catch {}
+          return { problem: `the field ${JSON.stringify(name.value)} is not a JSON object` }
+        }
+      }
+    }
+    kind.addEventListener("change", () => {
+      const fresh = KINDS.find(([value]) => value === kind.value)![2]
+      base = { ...(kind.value === "json" ? base : structuredClone(fresh)) }
+      detail()
+    })
+    detail()
+
+    const line: Line = {
+      name,
+      required: () => required,
+      value: () => {
+        const value = own()
+        if (typeof value.problem === "string") return value as { problem: string }
+        const { title: _, ...rest } = value as JsonSchema
+        return label.value === "" ? rest : { ...rest, title: label.value }
+      },
+      element: el(doc, "li", {}, [
+        el(doc, "div", { class: "cms-actions" }, [
+          el(doc, "hamur-input", {}, [name]),
+          kind,
+          el(doc, "hamur-input", {}, [label]),
+          box,
+          "Required",
+          button(doc, "Remove", () => {
+            lines.splice(lines.indexOf(line), 1)
+            draw()
+          }).element,
+        ]),
+        more,
+      ]),
+    }
+    lines.push(line)
+    draw()
+  }
+
+  const required = Array.isArray(schema.required) ? schema.required : []
+  for (const [name, field] of Object.entries(isRecord(schema.properties) ? schema.properties : {}))
+    if (isRecord(field)) add(name, field, required.includes(name))
+  return {
+    element: el(doc, "div", {}, [
+      list,
+      button(doc, "Add field", () => add("", structuredClone(KINDS[0]![2]), false)).element,
+    ]),
+    value() {
+      const properties: Record<string, unknown> = {}
+      for (const line of lines) {
+        const name = line.name.value.trim()
+        if (name === "") return { problem: "Every field needs a name" }
+        if (Object.hasOwn(properties, name)) return { problem: `Two fields are named ${JSON.stringify(name)}` }
+        const value = line.value()
+        if (typeof value.problem === "string") return { problem: value.problem }
+        Object.defineProperty(properties, name, { value, enumerable: true })
+      }
+      return {
+        properties,
+        required: lines.filter((line) => line.required()).map((line) => line.name.value.trim()),
+      }
+    },
+  }
+}
+
+/** The collections of the site: the app's, shown only, and those made here, each with its type, its fields and whether it has one entry. */
+export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement; loaded: Promise<void> } {
+  const { doc, api } = ctx
+  const list = el(doc, "div")
+  const notice = el(doc, "p", { class: "cms-notice", role: "status" })
+  const editable = ctx.role === "admin"
+
+  const show = (collection: ListedCollection) => {
+    const { name } = collection
+    let version = collection.version ?? 0
+    const type = el(doc, "select", { "aria-label": "Type" }) as HTMLSelectElement
+    type.append(el(doc, "option", { value: "page" }, ["Pages"]), el(doc, "option", { value: "data" }, ["Data"]))
+    type.value = collection.type
+    let { singleton } = collection
+    const single = el(
+      doc,
+      "hamur-checkbox",
+      { "aria-label": "One entry", ...(singleton ? { "data-checked": "" } : {}) },
+      [el(doc, "hamur-checkbox-indicator")],
+    )
+    ;(single as HTMLElement & { checked?: boolean }).checked = singleton
+    single.addEventListener("checkedchange", (event) => void (singleton = checkedOf(event)))
+    const fields = fieldsEditor(doc, collection.schema)
+    const message = el(doc, "p", { class: "cms-notice", role: "status" })
+    const save = async () => {
+      const value = fields.value()
+      if ("problem" in value) {
+        message.textContent = value.problem
+        return
+      }
+      const changed = {
+        type: type.value as ListedCollection["type"],
+        singleton,
+        schema: { ...collection.schema, ...value },
+      }
+      const answer = await api.send<{ version: number }>("PATCH", `collections/${segment(name)}`, {
+        version,
+        ...changed,
+      })
+      message.textContent = answer.ok ? "Saved" : answer.message
+      if (!answer.ok) return
+      version = answer.data.version
+      ctx.saved?.({ name, app: false, version, ...changed })
+    }
+    const form = el(doc, "div", {}, [
+      el(doc, "div", { class: "cms-actions" }, [type, single, "One entry (a singleton)"]),
+      fields.element,
+      ...(collection.app || !editable
+        ? []
+        : [el(doc, "div", { class: "cms-actions" }, [button(doc, "Save", () => void save()).element])]),
+    ])
+    if (collection.app || !editable) form.setAttribute("inert", "")
+    list.append(
+      el(doc, "section", { class: "cms-group", "data-collection": name }, [
+        el(doc, "h2", {}, [name]),
+        ...(collection.app
+          ? [el(doc, "p", { class: "cms-notice" }, ["A collection of the app, defined in content.config.ts"])]
+          : []),
+        form,
+        message,
+      ]),
+    )
+  }
+
+  const name = el(doc, "input", {
+    name: "name",
+    type: "text",
+    "aria-label": "Collection name",
+    placeholder: "Collection name",
+    required: "",
+  }) as HTMLInputElement
+  const create = el(doc, "form", { class: "cms-filters" }, [
+    el(doc, "hamur-input", {}, [name]),
+    el(doc, "button", { type: "submit" }, ["New collection"]),
+  ])
+  create.addEventListener("submit", async (event) => {
+    event.preventDefault()
+    const made = {
+      type: "page" as const,
+      singleton: false,
+      schema: { type: "object", properties: { title: { type: "string", maxLength: 200 } }, required: [] },
+    }
+    const answer = await api.send<{ name: string; version: number }>("POST", "collections", {
+      name: name.value,
+      ...made,
+    })
+    notice.textContent = answer.ok ? "" : answer.message
+    if (!answer.ok) return
+    name.value = ""
+    const collection = { ...made, ...answer.data, app: false }
+    show(collection)
+    ctx.saved?.(collection)
+  })
+
+  const loaded = api.get<{ items: ListedCollection[] }>("collections").then((answer) => {
+    if (answer.ok) answer.data.items.forEach(show)
+    else notice.textContent = answer.message
+  })
+  return {
+    element: el(doc, "section", { class: "cms-page" }, [
+      el(doc, "h1", {}, ["Collections"]),
+      ...(editable ? [create] : []),
+      notice,
+      list,
+    ]),
+    loaded,
+  }
+}

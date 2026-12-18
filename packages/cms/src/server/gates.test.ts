@@ -297,6 +297,37 @@ test("in draft mode the request's own check decides: an editor the policies allo
   }
 })
 
+test("a query of a collection made in the admin reads its definition from the cache, not a row of cms_collections per read", async () => {
+  mountStorage("cache", memoryDriver())
+  const now = new Date()
+  await db.run`insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at)
+    values ('base', 'header', 'data', 1, '{"type":"object"}', 1, ${now}, ${now})`
+  setDbStore(
+    createEntryStore({
+      database: () => db,
+      request: async (event) => ({ tenant: "base", drafts: false, now: new Date(), event }),
+      app: ["posts"],
+    }),
+  )
+  try {
+    const page = cachedHandler(async (event) => idsOf(await queryStore(store, "header", {}, event)).join(","), {
+      maxAge: 60,
+    })
+    const tagsOf = async (path: string) => {
+      const event = createEvent(new Request(`http://a.test${path}`))
+      expect((await runHandler(page, event)).status).toBe(200)
+      return [...(answerTags(event) ?? [])].sort()
+    }
+    const tags = await tagsOf("/a")
+    expect(tags).toContain("cms:base:settings")
+    await db.run`delete from cms_collections`
+    expect(await tagsOf("/b")).toEqual(tags.map((tag) => tag.replace("path:/a", "path:/b")))
+  } finally {
+    await db.run`delete from cms_collections`
+    setDbStore(byRequest)
+  }
+})
+
 test("a prerender that reads the collection fails, since its file would never show a publish", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   try {
@@ -316,6 +347,7 @@ test("a cached answer that read the collection carries cms:<tenant>:<collection>
     createEntryStore({
       database: () => db,
       request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
+      app: ["posts"],
     }),
   )
   try {

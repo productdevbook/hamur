@@ -10,6 +10,7 @@ import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
 import { setupTenancy } from "./build/tenancy.ts"
 import { setupOutputs } from "./build/outputs.ts"
+import { setupTypes } from "./build/types.ts"
 import { resolveOptions } from "./options.ts"
 import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
 
@@ -34,6 +35,7 @@ export default defineModule<CmsOptions>({
     setupPublish(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)
+    setupTypes(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))
     resolvedOptions.set(hamur, options)

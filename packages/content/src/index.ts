@@ -52,10 +52,12 @@ export type CollectionName = keyof HamurContentCollections extends never
   ? string
   : keyof HamurContentCollections & string
 
-/** The item type of collection `N`; `ContentEntry` while typegen has written none. */
+/** The item type of collection `N`; while typegen has written none, its run-time type, else `ContentEntry`. */
 export type CollectionItem<N extends string> = N extends keyof HamurContentCollections
   ? HamurContentCollections[N]
-  : ContentEntry
+  : N extends keyof HamurRunTimeCollections
+    ? HamurRunTimeCollections[N]
+    : ContentEntry
 
 /** The field names of collection `N`; `string` while typegen has written none or the schema has an open output. */
 export type CollectionField<N extends string> = keyof CollectionItem<N> & string

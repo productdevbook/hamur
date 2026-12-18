@@ -115,7 +115,10 @@ async function announced({ tenant }: CollectionWriter, name: string): Promise<vo
   } catch (error) {
     useLogger()
       .child({ name: "cms" })
-      .error(error, `cms: the collection ${name} of ${tenant} was saved but not announced; cached answers keep the old one`)
+      .error(
+        error,
+        `cms: the collection ${name} of ${tenant} was saved but not announced; cached answers keep the old one`,
+      )
   }
 }
 

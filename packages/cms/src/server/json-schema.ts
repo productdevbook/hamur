@@ -83,7 +83,8 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
     return `${at}.format must be "date" or "date-time" (got ${shown(value.format)})`
   for (const key of own) {
     const limit = value[key]
-    if (limit === undefined || ["format", "properties", "required", "additionalProperties", "items"].includes(key)) continue
+    if (limit === undefined || ["format", "properties", "required", "additionalProperties", "items"].includes(key))
+      continue
     if (key === "uniqueItems") {
       if (typeof limit !== "boolean") return `${at}.uniqueItems must be a boolean (got ${shown(limit)})`
     } else if (COUNTS.has(key)) {
@@ -92,7 +93,8 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
     } else if (typeof limit !== "number" || (key === "multipleOf" && limit <= 0))
       return `${at}.${key} must be a number${key === "multipleOf" ? " above 0" : ""} (got ${shown(limit)})`
   }
-  if (type === "array") return value.items === undefined ? undefined : problemAt(value.items, `${at}.items`, depth + 1, count)
+  if (type === "array")
+    return value.items === undefined ? undefined : problemAt(value.items, `${at}.items`, depth + 1, count)
   if (type !== "object") return undefined
   const { properties = {}, required = [], additionalProperties } = value
   if (!isRecord(properties)) return `${at}.properties must be an object (got ${shown(properties)})`
@@ -112,9 +114,11 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
  * keywords `jsonSchema` checks and no other, so no keyword is stored that a save would pass over.
  */
 export function schemaProblem(value: unknown): string | undefined {
-  if (!isRecord(value) || value.type !== "object") return `schema must be a JSON Schema of type "object" (got ${shown(value)})`
+  if (!isRecord(value) || value.type !== "object")
+    return `schema must be a JSON Schema of type "object" (got ${shown(value)})`
   const { $schema, ...schema } = value
-  if ($schema !== undefined && $schema !== DRAFT) return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
+  if ($schema !== undefined && $schema !== DRAFT)
+    return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
   return problemAt(schema, "schema", 0, { fields: 0 })
 }
 
@@ -134,7 +138,8 @@ function textOf(value: unknown): string {
 }
 
 const DATE = /^(\d{4})-(\d\d)-(\d\d)$/
-const DATE_TIME = /^(\d{4}-\d\d-\d\d)[Tt ]([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/
+const DATE_TIME =
+  /^(\d{4}-\d\d-\d\d)[Tt ]([01]\d|2[0-3]):[0-5]\d:([0-5]\d|60)(\.\d+)?([Zz]|[+-]([01]\d|2[0-3]):[0-5]\d)$/
 
 function isDate(text: string): boolean {
   const [, year, month, day] = DATE.exec(text) ?? []
@@ -201,8 +206,7 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
       for (const [at, item] of value.entries()) check(schema.items, item, [...path, at], issues)
   } else if (isRecord(value) && type === "object") {
     const properties = (schema.properties ?? {}) as Record<string, JsonSchema>
-    for (const name of (schema.required ?? []) as string[])
-      if (!Object.hasOwn(value, name)) fail("Required", name)
+    for (const name of (schema.required ?? []) as string[]) if (!Object.hasOwn(value, name)) fail("Required", name)
     for (const [name, item] of Object.entries(value)) {
       const own = Object.hasOwn(properties, name) ? properties[name]! : schema.additionalProperties
       if (own === false) fail("Unknown field", name)

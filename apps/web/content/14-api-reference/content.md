@@ -352,6 +352,12 @@ declare module "@hamur/content" {
 
 With it filled, `queryCollection`, `queryCollectionNavigation`, `queryCollectionItemSurroundings` and `queryCollectionSearchSections` take only these collection names, and `where`, `andWhere`, `orWhere`, `order` and `select` take only the item's field names. A dotted path (`"author.name"`) is checked by its first segment only: `author` must be a field, whatever follows is `string`. Without it (before the first `hamur typegen`, or an app without `content.config.ts` types) every name is a `string`, every field a `string`, and the item is `ContentEntry`.
 
+### `HamurRunTimeCollections`
+
+An empty interface a module fills with the item types of the collections made while the app runs, which `content.config.ts` does not name. `@hamur/cms` gives every other name a [`CmsEntry`](/api-reference/cms#cmsentry), and `hamur cms pull` the fields of each. `queryCollection(event, name)` of `@hamur/content/server` takes these names beside `CollectionName`; nothing else does.
+
+### Editor schemas
+
 Typegen also writes, for each collection whose schema has a JSON Schema (`~standard.jsonSchema`, the schema's input in draft 2020-12), `.hamur/content/schemas/<collection>.schema.json`, and `.hamur/content/schemas.json`, which maps each schema file (from the root) to the globs of its collection's sources (`content/<cwd>/<include>`), the shape of an editor's `yaml.schemas`. A collection with a loader has a schema file and no globs. A schema without JSON Schema gets no file and one warning, `[content] blog: schema has no JSON Schema; no editor schema written`.
 
 ### `HamurLiveCollections`
@@ -368,7 +374,7 @@ An empty interface that typegen fills in `.hamur/types/content.d.ts`, one entry 
 
 ### `CollectionName`, `CollectionItem`, `CollectionField`
 
-`CollectionName` is the union of the names in `HamurContentCollections`, `string` while it is empty. `CollectionItem<"blog">` is the item type of that collection, `ContentEntry` while it is empty. `CollectionField<"blog">` is `keyof CollectionItem<"blog">` as strings; a schema whose output has an open index signature (`Record<string, unknown>`) makes it `string`.
+`CollectionName` is the union of the names in `HamurContentCollections`, `string` while it is empty. `CollectionItem<"blog">` is the item type of that collection; while the interface is empty it is the type of `HamurRunTimeCollections`, else `ContentEntry`. `CollectionField<"blog">` is `keyof CollectionItem<"blog">` as strings; a schema whose output has an open index signature (`Record<string, unknown>`) makes it `string`.
 
 ### `CollectionItemOf`, `Serialized`
 
@@ -577,7 +583,7 @@ A `minHeading` or `maxHeading` that is not `"h1"` to `"h6"` throws `queryCollect
 
 ### `queryCollection`
 
-`queryCollection(event, name)` from a handler: the same `CollectionQueryBuilder`, over any collection, `expose: false` ones included. A name that is no collection fails with `queryCollection: unknown collection "nope"`.
+`queryCollection(event, name)` from a handler: the same `CollectionQueryBuilder`, over any collection, `expose: false` ones included, and over a collection made while the app runs on the site of `event` (`HamurRunTimeCollections`), which `@hamur/cms` keeps. A name that is no collection fails with `queryCollection: unknown collection "nope"`.
 
 ```ts
 import { queryCollection } from "@hamur/content/server"
@@ -678,7 +684,19 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `DbStore`
 
-`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>; merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]> }`. `query` answers the entries in the query's order, or their number with `count`. `merge` answers a mixed collection's file entries with the rows of the request's site merged over them, which `@hamur/content` then queries in memory. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>; merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>; collection?(name: string, event: HamurEvent): Promise<QueriedCollection | undefined> }`. `query` answers the entries in the query's order, or their number with `count`. `merge` answers a mixed collection's file entries with the rows of the request's site merged over them, which `@hamur/content` then queries in memory. `collection` answers the collection `name` made at run time on the site of `event`, `undefined` without one; it is asked by `queryCollection(event, name)` for a name `content.config.ts` does not have. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+
+### `answerExposed`
+
+`answerExposed(store, name, build, event?)` runs the query `build()` returns over the exposed collection `name` of `store` and answers the entries `event` may read: 404 for a collection that is not exposed, 400 with the message of a `QueryError`. REST and GraphQL answer through it, and `/api/_cms/` of `@hamur/cms`.
+
+### `restQuery`
+
+`restQuery(input: unknown): CollectionQuery`: the query of a query string in the form [REST](#get-apicontentcollection) takes; an unknown parameter or a bad value throws a `QueryError`.
+
+### `QueriedCollection`
+
+`{ type: "page" | "data"; order?: [string, "ASC" | "DESC"]; store?: "db" }`: what a query needs to know of its collection. `DbStore.collection` answers it.
 
 ### `toSql`
 

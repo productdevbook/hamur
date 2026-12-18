@@ -438,8 +438,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method === "POST") {
       const entry = await newEntry(await bodyOf(event), db, tenant, collection)
       return (
-        (await refuseData(edited, entry.id, entry.data)) ??
-        answer(await createEntry(writer, collection, entry), 201)
+        (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
       )
     }
     return answerMessage(404, "Not Found")
@@ -458,9 +457,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
         if (status !== undefined && status !== "draft")
           return answerMessage(403, `${collection}/${id} is ${status}; only an admin of this site can save it`)
       }
-      return (
-        (await refuseData(edited, id, edit.data)) ?? answer(await updateEntry(writer, collection, id, edit))
-      )
+      return (await refuseData(edited, id, edit.data)) ?? answer(await updateEntry(writer, collection, id, edit))
     }
     if (method === "DELETE") {
       if (!publisher) return answerMessage(403, ADMIN_ONLY)

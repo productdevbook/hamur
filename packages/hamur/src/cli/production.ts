@@ -29,7 +29,7 @@ const VALUE_OPTIONS = new Set([
 /** Options whose value is never a flag, so a following flag means the value is missing. */
 const FLAG_FREE = new Set(["--host", "--mode", "--config", "--set", "--log-level"])
 
-/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms migrate [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
+/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
 function leading(command: string, first: string | undefined): number {
   if (command === "task") return first === "run" ? 2 : 1
   if (command === "i18n" || command === "cms") return 1

@@ -1,0 +1,145 @@
+import { expect, test } from "bun:test"
+import { JSDOM } from "jsdom"
+import type { ListedCollection } from "../src/server/admin/api.ts"
+import { schemaProblem } from "../src/server/json-schema.ts"
+import type { AdminRole } from "../src/server/admin/types.ts"
+import { createApi } from "./api.ts"
+import { pageOf } from "./app.ts"
+import { collectionsPage } from "./collections.ts"
+
+const { window } = new JSDOM("<!doctype html><body></body>", { url: "https://a.test/admin/collections" })
+const doc = window.document as unknown as Document
+const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
+
+const KINDS = {
+  title: { type: "string", title: "Title", minLength: 1 },
+  intro: { type: "string", "x-hamur-cms": "textarea" },
+  text: { type: "object", "x-hamur-cms": "markdown" },
+  price: { type: "number", minimum: 0 },
+  seats: { type: "integer" },
+  free: { type: "boolean" },
+  day: { type: "string", format: "date" },
+  at: { type: "string", format: "date-time" },
+  kind: { enum: ["a", "b"] },
+  tags: { type: "array", items: { enum: ["x"] }, uniqueItems: true },
+  cover: { type: "string", "x-hamur-cms": "media" },
+  author: { type: "string", "x-hamur-cms": { reference: "authors" } },
+  rows: { type: "array", items: { type: "object", properties: { n: { type: "number" } }, required: ["n"] } },
+  place: { type: "object", properties: { city: { type: "string" } }, required: [] },
+  list: { type: "array", items: { type: "string" } },
+}
+const events: ListedCollection = {
+  name: "events",
+  type: "page",
+  singleton: false,
+  app: false,
+  version: 3,
+  schema: { type: "object", properties: KINDS, required: ["title"], additionalProperties: false },
+}
+const posts: ListedCollection = { ...events, name: "posts", app: true, version: null }
+
+async function mount(items: ListedCollection[], role: AdminRole = "admin", refuse?: string) {
+  const writes: Array<{ method: string; url: string; body: Record<string, unknown> }> = []
+  const saved: ListedCollection[] = []
+  const api = createApi("/admin", async (url, init = {}) => {
+    if (!init.method) return Response.json({ items })
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>
+    writes.push({ method: init.method, url, body })
+    if (refuse !== undefined) return Response.json({ message: refuse }, { status: 409 })
+    return Response.json({ name: body.name ?? "events", version: Number(body.version ?? 0) + 1 })
+  })
+  const page = collectionsPage({ doc, api, role, saved: (collection) => void saved.push(collection) })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  return { writes, saved }
+}
+
+const section = (name: string) => doc.body.querySelector<HTMLElement>(`[data-collection="${name}"]`)!
+const press = async (within: ParentNode, label: string) => {
+  ;[...within.querySelectorAll("button")].findLast((button) => button.textContent === label)!.click()
+  await settle()
+}
+const labelled = <T extends HTMLElement = HTMLInputElement>(within: ParentNode, label: string) => [
+  ...within.querySelectorAll<T>(`[aria-label="${label}"]`),
+]
+
+test("/collections is a page of the admin", () => {
+  expect(pageOf("/admin", "/admin/collections")).toEqual({ name: "collections" })
+  expect(pageOf("/admin", "/admin/collections/x")).toEqual({ name: "missing" })
+})
+
+test("a save of an unchanged form sends every kind of field as it is stored, with the version opened", async () => {
+  const { writes, saved } = await mount([events])
+  await press(section("events"), "Save")
+  const { type, singleton, schema } = events
+  expect(writes).toEqual([
+    { method: "PATCH", url: "/admin/api/collections/events", body: { version: 3, type, singleton, schema } },
+  ])
+  expect(section("events").textContent).toContain("Saved")
+  expect(saved).toEqual([{ ...events, version: 4 }])
+  await press(section("events"), "Save")
+  expect(writes[1]!.body.version).toBe(4)
+})
+
+test("a field is added, given a kind and required; the schema a new field of each kind starts from is one the CMS stores", async () => {
+  const { writes } = await mount([{ ...events, schema: { type: "object", properties: {} } }])
+  const within = section("events")
+  const kinds = ["text", "markdown", "select", "multiselect", "media", "reference", "repeater", "group", "date-time"]
+  for (const [at, kind] of kinds.entries()) {
+    await press(within, "Add field")
+    labelled(within, "Field name").at(-1)!.value = `f${at}`
+    const select = labelled<HTMLSelectElement>(within, "Kind").at(-1)!
+    select.value = kind
+    select.dispatchEvent(new window.Event("change") as unknown as Event)
+    const options = labelled<HTMLTextAreaElement>(within, "Options, one per line").at(-1)
+    if (kind === "select" || kind === "multiselect") options!.value = "one\n two \n"
+    if (kind === "reference") labelled(within, "Collection").at(-1)!.value = "authors"
+  }
+  const [box] = labelled<HTMLElement>(within, "Required")
+  box!.dispatchEvent(new window.CustomEvent("checkedchange", { detail: { value: true } }) as unknown as Event)
+  await press(within, "Save")
+  const schema = writes[0]!.body.schema as { properties: Record<string, unknown>; required: string[] }
+  expect(schema.required).toEqual(["f0"])
+  expect(schema.properties.f2).toEqual({ enum: ["one", "two"] })
+  expect(schema.properties.f3).toEqual({ type: "array", items: { enum: ["one", "two"] } })
+  expect(schema.properties.f5).toEqual({ type: "string", "x-hamur-cms": { reference: "authors" } })
+  expect(schemaProblem(schema)).toBeUndefined()
+})
+
+test("a field without a name, or a name used twice, is not sent; a refusal shows its message", async () => {
+  const first = await mount([events])
+  await press(section("events"), "Add field")
+  await press(section("events"), "Save")
+  expect(section("events").textContent).toContain("Every field needs a name")
+  labelled(section("events"), "Field name").at(-1)!.value = "title"
+  await press(section("events"), "Save")
+  expect(section("events").textContent).toContain('Two fields are named "title"')
+  expect(first.writes).toEqual([])
+  await mount([events], "admin", "This collection changed")
+  await press(section("events"), "Save")
+  expect(section("events").textContent).toContain("This collection changed")
+})
+
+test("a collection of the app is shown only, and another role than admin changes none", async () => {
+  await mount([posts])
+  expect(section("posts").textContent).toContain("defined in content.config.ts")
+  expect(section("posts").querySelector("[inert]")).not.toBeNull()
+  expect([...section("posts").querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Save")
+  await mount([events], "editor")
+  expect(section("events").querySelector("[inert]")).not.toBeNull()
+  expect(doc.body.querySelector("form")).toBeNull()
+})
+
+test("New collection makes one and opens its form", async () => {
+  const { writes, saved } = await mount([])
+  labelled(doc.body, "Collection name")[0]!.value = "events"
+  doc.body.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+  await settle()
+  expect(writes[0]).toMatchObject({
+    method: "POST",
+    url: "/admin/api/collections",
+    body: { name: "events", type: "page" },
+  })
+  expect(section("events")).not.toBeNull()
+  expect(saved[0]).toMatchObject({ name: "events", version: 1, app: false })
+})

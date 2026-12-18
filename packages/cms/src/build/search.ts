@@ -3,14 +3,19 @@ import { pathToFileURL } from "node:url"
 import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E7110 } from "../diagnostics/HAMUR_E7110.ts"
 
-/** The collections of the app's `content.config.ts` that are read from rows, `store: "db"`, in its order. */
-export async function dbCollectionsOf(rootDir: string): Promise<Array<[string, { type?: unknown }]>> {
+type Collection = { store?: unknown; type?: unknown }
+
+/** The collections of the app's `content.config.ts`, by name, in its order. */
+export async function contentCollections(rootDir: string): Promise<Record<string, Collection>> {
   const path = join(rootDir, "content.config.ts")
-  if (!(await Bun.file(path).exists())) return []
-  const config = (await import(pathToFileURL(path).href)) as {
-    default?: { collections?: Record<string, { store?: unknown; type?: unknown }> }
-  }
-  return Object.entries(config.default?.collections ?? {}).filter(([, collection]) => collection.store === "db")
+  if (!(await Bun.file(path).exists())) return {}
+  const config = (await import(pathToFileURL(path).href)) as { default?: { collections?: Record<string, Collection> } }
+  return config.default?.collections ?? {}
+}
+
+/** The collections of the app's `content.config.ts` that are read from rows, `store: "db"`, in its order. */
+export async function dbCollectionsOf(rootDir: string): Promise<Array<[string, Collection]>> {
+  return Object.entries(await contentCollections(rootDir)).filter(([, collection]) => collection.store === "db")
 }
 
 /** The names of the collections of the app's `content.config.ts` that are read from rows, `store: "db"`. */

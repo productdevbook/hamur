@@ -26,8 +26,8 @@ export interface ListQuery {
   cursor?: string
 }
 
-/** One row of a list, without the entry's data. In a collection of files and rows it has the state of `MixedState`. */
-export interface AdminRow extends Partial<StateOf> {
+/** One row of a list, without the entry's data. */
+export interface AdminRow {
   collection: string
   id: string
   locale: string
@@ -42,16 +42,12 @@ export interface AdminRow extends Partial<StateOf> {
   publishedAt: string | null
   trashed: boolean
   review: "requested" | "changes" | null
+  /** Set in a collection of files and rows. */
+  state?: MixedState
 }
 
-interface StateOf {
-  state: MixedState["state"]
-  /** Shown on an edited file entry whose file changed since. */
-  note: string
-}
-
-/** An entry as the editor opens it; one of a collection of files and rows is the whole merged entry, with its state. */
-export interface AdminEntry extends Partial<StateOf> {
+/** An entry as the editor opens it; one of a collection of files and rows is the whole merged entry. */
+export interface AdminEntry {
   entry: {
     id: string
     collection: string
@@ -65,6 +61,8 @@ export interface AdminEntry extends Partial<StateOf> {
   publishedAt: string | null
   unpublishAt: string | null
   trashed: boolean
+  /** Set in a collection of files and rows. */
+  state?: MixedState
   /** The address of the entry's own page, which a preview link opens by default; `null` without a `path`. */
   page: string | null
 }
@@ -249,13 +247,11 @@ export async function listMixedEntries(
       : rows.filter((one) => one.at < at || (one.at === at && one.row.id < after.id))
   const tail = after && at === null ? unchanged.filter(({ id }) => id > after.id) : unchanged
   const items = await Promise.all(
-    rest.slice(0, PAGE_SIZE).map(
-      async ({ row, file, mixed, entry }): Promise<AdminRow> => ({
-        ...rowOf(db.dialect, row),
-        ...listed(entry),
-        ...(await mixedState(file, mixed)),
-      }),
-    ),
+    rest.slice(0, PAGE_SIZE).map(async ({ row, file, mixed, entry }): Promise<AdminRow> => ({
+      ...rowOf(db.dialect, row),
+      ...listed(entry),
+      state: (await mixedState(file, mixed))!,
+    })),
   )
   for (const file of tail.slice(0, PAGE_SIZE - items.length))
     items.push({
@@ -268,13 +264,13 @@ export async function listMixedEntries(
       publishedAt: null,
       trashed: false,
       review: null,
-      state: "file",
+      state: { state: "file" },
     })
   const last = items.at(-1)
   const more = rest.length + tail.length > items.length && last
   return {
     items,
-    nextCursor: more ? encodeCursor(last.state === "file" ? null : rest[items.length - 1]!.at, last.id) : null,
+    nextCursor: more ? encodeCursor(last.state?.state === "file" ? null : rest[items.length - 1]!.at, last.id) : null,
   }
 }
 
@@ -396,7 +392,7 @@ export async function readEntry(
         publishedAt: null,
         unpublishAt: null,
         trashed: false,
-        state: "file",
+        state: { state: "file" },
       }
     )
   const mixed = files && mixedRowOf(db.dialect, row)
@@ -411,7 +407,7 @@ export async function readEntry(
           data: (readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {},
           body: readJson(db.dialect, row.body) ?? null,
         },
-    ...(mixed ? await mixedState(file, mixed) : {}),
+    ...(mixed ? { state: (await mixedState(file, mixed))! } : {}),
     status: row.status,
     version: Number(row.version),
     publishedAt: iso(row.published_at),

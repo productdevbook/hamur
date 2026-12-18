@@ -32,7 +32,10 @@ export interface EntriesApiOptions {
 function segmentsOf(event: HamurEvent, baseURL: string): string[] | undefined {
   const path = below(new URL(event.request.url).pathname, baseURL)
   try {
-    const segments = path?.slice(ENTRIES_API.length + 1).split("/").map(decodeURIComponent)
+    const segments = path
+      ?.slice(ENTRIES_API.length + 1)
+      .split("/")
+      .map(decodeURIComponent)
     return segments && segments.length <= 2 && segments.every((segment) => segment !== "") ? segments : undefined
   } catch {
     return undefined

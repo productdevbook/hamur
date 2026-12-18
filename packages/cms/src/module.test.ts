@@ -389,7 +389,7 @@ test(
     expect(await hamur.vfs.source("#hamur/cms/files", "server")).toContain("export { store };")
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const trailingSlash = "ignore";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
-    expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages } from "./admin.ts";')
+    expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries } from "./admin.ts";')
     expect(door).toContain('import { adminFrames } from "./admin.ts";')
     expect(door).toContain('plugins: [warnTagIndex, previewHook, installEntries("default"), adminFrames]')
     const handlers = await Bun.file(join(hamur.options.buildDir, "cms/server/admin.ts")).text()
@@ -486,7 +486,9 @@ test(
   async () => {
     const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
     const { cmsAdminHandlers, cmsDoor } = await import("./build/door.ts")
-    expect(cmsAdminHandlers("./a.ts", "/admin")).toContain('import { adminApi, adminPage } from "./a.ts";')
+    expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
+      'import { adminApi, adminPage } from "./a.ts";\nimport { entriesApi } from "./e.ts";',
+    )
     expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts" })).not.toContain("cmsAdmin")
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()

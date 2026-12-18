@@ -133,4 +133,12 @@ export const DIAGNOSTICS = {
       "`@hamur/cms` runs from its repository, where `admin-dist/` is not committed, and `scripts/build-admin.ts` has not run. A released `@hamur/cms` always holds it.",
     fix: "Run `bun scripts/build-admin.ts` in the repository, then build or start the app again.",
   },
+  HAMUR_E7121: {
+    title: "hamur cms pull runs in an app with tenants",
+    message:
+      "hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site",
+    cause:
+      "`hamur cms pull` writes one type per collection made in the admin, and `cms.tenancy` is set. Two sites may each have a collection of one name with other fields, so no one type holds for both.",
+    fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

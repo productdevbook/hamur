@@ -17,8 +17,11 @@ import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
 import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
-import { defineMiddleware, useEvent, useSession, type HamurEvent, type TenantSource } from "hamur/server"
+import { defineMiddleware, revalidateTag, useEvent, useSession, type HamurEvent, type TenantSource } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { settingsTag } from "./cache-tags.ts"
+import { createCollection, createCollectionReader } from "./collections.ts"
+import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
 import { previewLink, readPreviewLink } from "./preview.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
@@ -59,8 +62,9 @@ afterAll(async () => {
 beforeEach(async () => {
   mountStorage("session", memoryDriver())
   mountStorage("cache", memoryDriver())
-  for (const table of ["cms_tenants", "cms_domains", "cms_redirects", "cms_entries"])
+  for (const table of ["cms_tenants", "cms_domains", "cms_redirects", "cms_entries", "cms_collections"])
     await db.exec(`delete from ${table}`)
+  outputs = siteOutputs()
 })
 afterEach(async () => {
   setSystemTime()
@@ -168,15 +172,32 @@ describe("the tenant source over cms_domains and cms_tenants", () => {
 })
 
 const pages = createStore({ posts: { type: "page", expose: true, store: "db" } }, { cache: false })
-const outputs = createOutputs({
-  pages: ["posts"],
-  baseURL: "/",
-  adminPath: "/admin",
-  llms: { raw: true, title: "Site", description: undefined, sections: [{ title: "Posts", collection: "posts" }] },
-  llmsFull: {},
-  database: () => db,
-  query: (event, name) => createQuery((query) => queryStore(pages, name, query, event)),
-})
+const collections = createCollectionReader(() => db, ["posts"])
+const entriesApi = createEntriesApi({ store: pages, collections, baseURL: "/" })
+const siteOutputs = () =>
+  createOutputs({
+    pages: ["posts"],
+    collections,
+    baseURL: "/",
+    adminPath: "/admin",
+    llms: { raw: true, title: "Site", description: undefined, sections: [{ title: "Posts", collection: "posts" }] },
+    llmsFull: {},
+    database: () => db,
+    query: (event, name) => createQuery((query) => queryStore(pages, name, query, event)),
+  })
+let outputs = siteOutputs()
+
+/** A collection `tenant` made in its admin, and the one entry of it that is live. */
+async function made(tenant: string, name: string, type: "page" | "data", id: string, title: string) {
+  await createCollection({ db, tenant, user: "ada", app: ["posts"] }, name, {
+    type,
+    singleton: false,
+    schema: { type: "object", properties: { title: { type: "string" } } },
+  })
+  await db.run`insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, hidden, created_at, updated_at)
+    values (${tenant}, ${id}, ${name}, ${type === "page" ? `/${name}/${id}` : null}, 'published', ${JSON.stringify({ title })},
+      ${JSON.stringify(["root", {}, ["p", {}, title]])}, ${NOW}, 0, ${NOW}, ${NOW})`
+}
 
 async function post(tenant: string, id: string, words: string) {
   await db.run`insert into cms_entries (tenant_id, id, collection, path, status, data, body, published_at, hidden, created_at, updated_at)
@@ -255,6 +276,15 @@ function serve(
               route: "/_sitemap",
               handler: defineMiddleware(async ({ event }) =>
                 Response.json(await outputs.sitemap(event, { offset: 0, limit: 100 })),
+              ),
+            },
+            { route: "/api/_cms/**", handler: defineMiddleware(({ event }) => entriesApi(event)) },
+            {
+              route: "/api/events",
+              handler: defineMiddleware(async ({ event }) =>
+                Response.json(
+                  await queryStore(pages, "events", { select: ["title"] }, event).catch(({ message }) => ({ message })),
+                ),
               ),
             },
             defineMiddleware(({ event }) => outputs.answer(event)),
@@ -646,6 +676,102 @@ describe("the CMS's outputs per tenant", () => {
       expect((await get("http://example.com/feed.xml")).status).toBe(404)
       expect(await (await get("http://example.com/llms.txt")).text()).not.toContain("hello")
     }
+  })
+})
+
+describe("collections made in the admin, per tenant", () => {
+  test("GET /api/_cms/<collection> and /<id> and a server query read the request's site, and another site answers 404", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("b", [{ host: "b.com", primary: true }])
+    await made("a", "events", "page", "fair", "The fair")
+    await made("b", "secrets", "data", "one", "Of b")
+    await post("a", "hello", "A says hello")
+    const { get } = serve()
+    const read = async (path: string) => {
+      const answer = await get(path)
+      return [answer.status, await answer.json()]
+    }
+    const fair = {
+      id: "fair",
+      path: "/events/fair",
+      title: "The fair",
+      locale: "",
+      body: ["root", {}, ["p", {}, "The fair"]],
+    }
+    const no = (message: string) => [404, { message }]
+    for (let round = 0; round < 2; round++) {
+      expect(await read("http://a.com/api/_cms/events")).toEqual([200, [fair]])
+      expect(await read("http://a.com/api/_cms/events/fair")).toEqual([200, fair])
+      expect(await read("http://a.com/api/events")).toEqual([200, [{ id: "fair", title: "The fair" }]])
+      expect(await read("http://a.com/api/_cms/posts/hello")).toMatchObject([200, { title: "A says hello" }])
+      expect(await read("http://b.com/api/_cms/events")).toEqual(no('no collection "events" on this site'))
+      expect(await read("http://b.com/api/_cms/events/fair")).toEqual(no('no collection "events" on this site'))
+      expect(await read("http://a.com/api/_cms/secrets")).toEqual(no('no collection "secrets" on this site'))
+      expect(await read("http://b.com/api/events")).toEqual([200, { message: 'unknown collection "events"' }])
+      expect(await read("http://b.com/api/_cms/posts")).toEqual([200, []])
+      expect(await read("http://b.com/api/_cms/posts/hello")).toEqual(
+        no('no entry "hello" in collection "posts" on this site'),
+      )
+      expect(await read("http://example.com/api/_cms/events")).toEqual(no('no collection "events" on this site'))
+    }
+  })
+
+  test("the query string is the one of /api/_content: where, order, limit, skip, and its 400s", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await made("a", "events", "data", "a", "One")
+    for (const [id, status, hidden] of [
+      ["b", "published", 0],
+      ["draft", "draft", 0],
+      ["hidden", "published", 1],
+    ] as const)
+      await db.run`insert into cms_entries (tenant_id, id, collection, status, data, published_at, hidden, created_at, updated_at)
+        values ('a', ${id}, 'events', ${status}, '{"title":"Two"}', ${status === "draft" ? null : NOW}, ${hidden}, ${NOW}, ${NOW})`
+    const { get } = serve()
+    const ids = async (query: string) =>
+      ((await (await get(`http://a.com/api/_cms/events?${query}`)).json()) as Array<{ id: string }>).map(({ id }) => id)
+    expect(await ids("order=title:desc")).toEqual(["b", "a"])
+    expect(await ids("where[title]=One")).toEqual(["a"])
+    expect(await ids(`where[title][IN]=${encodeURIComponent('["One","Two"]')}&order=id&skip=1&limit=1`)).toEqual(["b"])
+    const refused = async (query: string) => {
+      const answer = await get(`http://a.com/api/_cms/events?${query}`, { headers: { accept: "application/json" } })
+      return [answer.status, ((await answer.json()) as { message: string }).message]
+    }
+    expect(await refused("limit=x")).toEqual([400, "limit must be a non-negative integer"])
+    expect(await refused("page=1")).toEqual([
+      400,
+      'unknown query parameter "page"; use where[field], where[field][operator], order, limit and skip',
+    ])
+    expect(await refused("where[status]=draft")).toEqual([
+      400,
+      'queryCollection("events"): "status" is not a field of the collection',
+    ])
+  })
+
+  test("the outputs hold a site's own page collections; one that is gone is the skipped line", async () => {
+    const settings = { feeds: [{ path: "/feed.xml", collections: ["events"] }] }
+    await tenant("a", [{ host: "a.com", primary: true }], { settings })
+    await tenant("b", [{ host: "b.com", primary: true }], { settings })
+    await made("a", "events", "page", "fair", "The fair")
+    await made("a", "notes", "data", "n", "A note")
+    const { get, warnings } = serve()
+    const missing = (tenant: string) =>
+      warnings.filter((line) =>
+        line.includes(
+          `cms: feed /feed.xml of site ${tenant} lists collection \\"events\\", which this site does not have`,
+        ),
+      )
+    expect(await (await get("http://a.com/feed.xml")).text()).toContain("<title>The fair</title>")
+    expect(await (await get("http://a.com/events/fair.md")).text()).toContain("The fair")
+    expect((await get("http://b.com/events/fair.md")).status).toBe(404)
+    expect((await (await get("http://a.com/_sitemap")).json()).entries).toEqual([{ loc: "/events/fair", lastmod: NOW }])
+    expect(missing("a")).toEqual([])
+    expect(await (await get("http://b.com/feed.xml")).text()).not.toContain("The fair")
+    expect(missing("b")).toHaveLength(1)
+    await db.run`delete from cms_collections where tenant_id = 'a'`
+    await revalidateTag(settingsTag("a"), { mode: "expire" })
+    expect(await (await get("http://a.com/feed.xml")).text()).not.toContain("The fair")
+    expect((await get("http://a.com/events/fair.md")).status).toBe(404)
+    expect(missing("a")).toHaveLength(1)
   })
 })
 

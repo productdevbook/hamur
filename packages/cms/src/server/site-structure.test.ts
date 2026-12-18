@@ -661,6 +661,7 @@ function suite(
         expect(await ask(all, "/a.md")).toEqual([200, "text/markdown; charset=utf-8"])
         expect(await ask(all, "/old")).toEqual([301, "/llms.txt"])
         await saveFeeds(db, tenant, "ada", [])
+        all.forgetFeeds(tenant)
         await unpublishEntry(writer(), "posts", "a", { version: 2 })
         expect(await ask(all, "/güncel.xml")).toEqual([301, "/x"])
         expect(await ask(all, "/a.md")).toEqual([301, "/x"])
@@ -668,11 +669,12 @@ function suite(
 
       test("a redirect from an output's path is refused, and one the output came after is listed as inactive", async () => {
         await tenantRow()
-        const { at } = outputs()
+        const { at, forgetFeeds } = outputs()
         const visit = createEvent(new Request("https://a.test/admin/api/redirects"))
         const held = { ...site(), outputAt: (path: string) => at(visit, path) }
         await saveRedirect(held, { from: "/güncel.xml", to: "/x" })
         await saveFeeds(db, tenant, "ada", feeds)
+        forgetFeeds(tenant)
         expect((await listRedirects(held)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
         expect(await failure(saveRedirect(held, { from: "/g%C3%BCncel.xml", to: "/y" }))).toEqual({
           status: 409,

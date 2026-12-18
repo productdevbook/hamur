@@ -3,6 +3,7 @@ import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
 import type { CursorPage } from "hamur/server"
 import { segment, type AdminApi, type Answer } from "./api.ts"
 import { button, el } from "./dom.ts"
+import { stateText } from "./list.ts"
 import { entryForm, type Control } from "./form.ts"
 import type { JsonSchema } from "./schema.ts"
 
@@ -43,8 +44,9 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
   let version = 0
   let form: Control | undefined
   let path: HTMLInputElement | undefined
+  let origin: string | undefined
   const show = (status: string, trashed: boolean) => {
-    state.textContent = `${trashed ? "In the trash · " : ""}${status} · version ${version}`
+    state.textContent = `${trashed ? "In the trash · " : ""}${status} · version ${version}${origin === undefined ? "" : ` · ${origin}`}`
   }
   const failed = (answer: Answer<unknown> & { ok: false }) => {
     notice.replaceChildren(answer.message)
@@ -58,6 +60,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const { entry, trashed } = answer.data
     let status: string = answer.data.status
     version = answer.data.version
+    origin = stateText(answer.data.state)
     show(status, trashed)
     form = entryForm({ doc, references: referencesOf(api) }, collection.schema as JsonSchema, entry.data)
     const fields: Node[] = []
@@ -73,11 +76,15 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const at = el(doc, "input", { id: "cms-entry-at", type: "datetime-local" }) as HTMLInputElement
     let own = answer.data.page ?? ""
     const page = el(doc, "input", { id: "cms-entry-page", type: "text", value: own }) as HTMLInputElement
-    const write = async (run: () => Promise<Answer<{ version: number; status?: string }>>, done: string) => {
+    const write = async (
+      run: () => Promise<Answer<{ version: number; status?: string; state?: AdminEntry["state"] }>>,
+      done: string,
+    ) => {
       const result = await run()
       if (!result.ok) return failed(result)
       version = result.data.version
-      status = result.data.status ?? status
+      status = result.data.status ?? (origin === "file" ? "draft" : status)
+      origin = stateText(result.data.state) ?? origin
       show(status, trashed)
       notice.replaceChildren(done)
     }

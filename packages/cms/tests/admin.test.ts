@@ -44,6 +44,12 @@ export const site = defineHandler({ route: "/test/site", method: "GET", handler:
 }) });
 `
 
+const EVENTS_ROUTE = `import { queryCollection } from "@hamur/content/server";
+import { defineHandler } from "hamur/server";
+export const events = defineHandler({ route: "/test/events", method: "GET", handler: (_, { event }) =>
+  queryCollection(event, "events").select("title").all() });
+`
+
 const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
 
 let app: FakeApp
@@ -96,7 +102,9 @@ beforeAll(async () => {
     "app/pages/index.ts": 'export default () => "home";',
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
-    "server/index.ts": 'export { login } from "./login.ts";\nexport { site } from "./site.ts";\n',
+    "server/index.ts":
+      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./events.ts";\n',
+    "server/events.ts": EVENTS_ROUTE,
     "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
   })
@@ -251,6 +259,44 @@ describe("the admin as served", () => {
       "no-store",
     ])
     expect(await write("DELETE", "c/posts/nav", { version: 3 })).toBe(200)
+  })
+
+  test("a collection made in the admin is read at /api/_cms and by queryCollection in a server route, on its own site only", async () => {
+    const write = async (method: string, path: string, json: unknown) =>
+      (await call("a.test", `/admin/api/${path}`, { method, user: "ada", json })).status
+    const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
+    expect(await write("POST", "collections", { name: "events", type: "page", schema })).toBe(201)
+    expect(await write("POST", "c/events", { id: "bad", data: {} })).toBe(422)
+    expect(await write("POST", "c/events", { id: "fair", path: "/fair", data: { title: "The fair" } })).toBe(201)
+    expect(await answer(await call("a.test", "/api/_cms/events"))).toEqual([200, []])
+    expect(await write("POST", "c/events/fair/publish", { version: 1 })).toBe(200)
+    expect(await answer(await call("a.test", "/api/_cms/events"))).toMatchObject([
+      200,
+      [{ id: "fair", path: "/fair", title: "The fair" }],
+    ])
+    expect(await answer(await call("a.test", "/api/_cms/events/fair"))).toMatchObject([200, { title: "The fair" }])
+    expect(await answer(await call("a.test", "/test/events"))).toMatchObject([200, [{ title: "The fair" }]])
+    const none = [404, { message: 'no collection "events" on this site' }]
+    expect(await answer(await call("b.test", "/api/_cms/events"))).toEqual(none)
+    expect(await answer(await call("b.test", "/api/_cms/events/fair"))).toEqual(none)
+    expect((await call("b.test", "/test/events")).ok).toBe(false)
+  })
+
+  test("a feed at a path the app answers itself is refused; one under its catch-all page is not", async () => {
+    const save = async (path: string) =>
+      (
+        await answer(
+          await call("a.test", "/admin/api/settings", {
+            method: "PATCH",
+            user: "ada",
+            json: { feeds: [{ path, collections: ["posts"] }] },
+          }),
+        )
+      )[1]
+    expect(await save("/test/site")).toEqual({
+      message: 'settings.feeds[0].path "/test/site" is answered by the app; choose another',
+    })
+    expect(await save("/feed.xml")).toEqual({ message: 'site "a" has no row in cms_tenants to keep settings in' })
   })
 
   test("a write from another origin, the site's own host on another scheme among them, is 403; one that is not JSON is 415", async () => {
