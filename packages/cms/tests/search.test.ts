@@ -30,6 +30,7 @@ import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createEntryStore, publishedEntries } from "../src/server/entries.ts"
 import { dashboard } from "../src/server/admin/entries.ts"
+import { createCollection, deleteCollection } from "../src/server/collections.ts"
 import {
   BURST_MS,
   createSearchIndexes,
@@ -49,6 +50,7 @@ import { sweptTenants } from "../src/server/tenants.ts"
 import {
   announceEntry,
   createEntry,
+  deleteEntry,
   publishEntry,
   runDue,
   trashEntry,
@@ -363,6 +365,26 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(new Set(queued.map((run) => JSON.stringify(run)))).toEqual(
         new Set([JSON.stringify({ tenant: "a", collection: "posts" })]),
       )
+    })
+
+    test("a collection made in the admin has no index: its publish, its delete and a leftover ask enqueue nothing", async () => {
+      const editor = { db, tenant: "made", user: "ada", app: ["posts", "docs"] }
+      const schema = { type: "object", properties: {} }
+      await createCollection(editor, "events", { type: "page", singleton: false, schema })
+      await published("made", "events", "fair", "Balloons", "/fair")
+      await announce()
+      await trashEntry(writer("made"), "events", "fair", { version: 2 })
+      await deleteEntry(writer("made"), "events", "fair", { version: 3 })
+      await deleteCollection(editor, "events", 1)
+      await db.run`insert into cms_search_asks (tenant_id, collection, write_id) values ('made', 'events', 'lost')`
+      await runDue(db, log, indexes)
+      expect(await db.sql`select collection from cms_search_asks where tenant_id = 'made'`).toEqual([])
+      expect(await db.sql`select entry_id from cms_deletes where tenant_id = 'made'`).toEqual([])
+      expect(queued.filter(({ collection }) => collection === "events")).toEqual([])
+      expect(await stateOf("made", "events")).toBeUndefined()
+      expect(indexes.reader("events")).toBeUndefined()
+      expect((await serve().get("http://a.com/_search?in=events&q=balloons")).status).toBe(500)
+      pending.length = queued.length = 0
     })
 
     test("an unpublished, a trashed and a newly protected page are not readable by the old hash once the new index is stored", async () => {

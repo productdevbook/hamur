@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import { authorize, can, createError, isHamurError, type EntityRef, type HamurEvent } from "hamur/server"
+import { authorize, can, canEach, createError, isHamurError, type EntityRef, type HamurEvent } from "hamur/server"
 import { canAs } from "hamur/server/internal"
 import type { AdminRole } from "./types.ts"
 
@@ -77,6 +77,20 @@ export const allows = (
   action: CmsAction,
   target: CmsTarget = {},
 ): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(target))
+
+/** `allows` on each entry of `collection` with one of `ids`, in order. */
+export const allowsEach = (
+  event: HamurEvent,
+  tenant: string,
+  action: CmsAction,
+  collection: string,
+  ids: readonly string[],
+): Promise<boolean[]> =>
+  canEach(
+    event,
+    action,
+    ids.map((id) => resourceOf(tenant, { collection, id })),
+  )
 
 /** Whether `user`, who makes no request now, may still invite someone to `tenant` as `role`. */
 export const mayInvite = (event: HamurEvent, tenant: string, user: string, role: AdminRole): Promise<boolean> =>

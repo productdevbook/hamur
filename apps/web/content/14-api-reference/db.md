@@ -355,6 +355,14 @@ function prerenderDatabases(
 
 For a module that reads a connection in the build as the prerender does (`@hamur/cms` reads the rows of its collections on the static preset): each connection's `dev` when it has one, else the connection, on Bun, opened at its first query. It resolves once the migrations the build applies before its prerender ran (every connection's with `migrate: "build"`, then each `dev` connection's), so a module reads them first; `undefined` when `db()` is not in use. Close it when the build is done.
 
+### `commandDatabases`
+
+```ts
+function commandDatabases(hamur: HamurContext): { use(name?: string): Database; close(): Promise<void> } | undefined
+```
+
+For a module's command that only reads (`hamur cms pull`): the connections as `hamur db` opens them for the same context, each opened at its first query, with no migration applied; `undefined` when `db()` is not in use. Close it when the command is done.
+
 ### `readAppSqlTables`
 
 ```ts

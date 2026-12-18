@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
+import type { Answered } from "../feeds.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { Announcement } from "../publish.ts"
@@ -10,6 +11,8 @@ export interface AdminCollection {
   name: string
   type: "page" | "data"
   schema: Record<string, unknown>
+  /** Set for a collection the site made in the admin. */
+  singleton?: boolean
 }
 
 /** What the build tells the admin: where it is mounted, its prebuilt files and the collections it edits. */
@@ -30,6 +33,8 @@ export interface AdminDeps {
   admin: AdminConfig
   /** The Standard Schema of each collection of `content.config.ts` that has one, which a save's `data` must pass. */
   schemas: Readonly<Record<string, StandardSchemaV1>>
+  /** Every collection of `content.config.ts`, whose names no site can take. */
+  appCollections: readonly string[]
   db(): Database
   /** The id of the signed-in user, `undefined` without a session. */
   user(event: HamurEvent): Promise<string | undefined>
@@ -52,6 +57,10 @@ export interface AdminDeps {
   mixed?: MixedFiles & { maxRows: number }
   /** The output of the request's site at a path, such as `a feed`, which no redirect hides. */
   outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
+  /** Whether the app answers a path itself, which no feed takes. */
+  answered?: Answered
+  /** Called once the feeds of a site are saved. */
+  feedsSaved?(tenant: string): void
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

@@ -28,7 +28,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value)
 
 /** JSON equality, keys in any order. */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((item, at) => same(item, b[at]))
   if (!isRecord(a) || !isRecord(b)) return false
@@ -73,6 +73,33 @@ export async function fileHash(file: ContentEntry): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(file)))
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
+
+/** What the build derives from a file or an entry keeps beside its data: no field of the admin's form. */
+const DERIVED = new Set([
+  "id",
+  "collection",
+  "path",
+  "locale",
+  "body",
+  "stem",
+  "extension",
+  "excerpt",
+  "headings",
+  "toc",
+])
+/** What it derives for a page alone; a data entry, which never has a `toc`, may have a field of its own by that name. */
+const PAGE_DERIVED = new Set(["navigationDirs", "readingTime"])
+
+const isDerived = (entry: ContentEntry, field: string): boolean =>
+  DERIVED.has(field) || (PAGE_DERIVED.has(field) && Object.hasOwn(entry, "toc"))
+
+/** The fields of `entry` its form does not hold, which a save of the form keeps. */
+export const derivedFields = (entry: ContentEntry): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(entry).filter(([field]) => isDerived(entry, field)))
+
+/** The fields of `entry` its form holds, without those the edit `row` cleared, which are stored as `null`. */
+export const formFields = (entry: ContentEntry, row?: MixedRow): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(entry).filter(([field]) => !isDerived(entry, field) && row?.data[field] !== null))
 
 const OWN = new Set(["id", "path", "locale", "body"])
 

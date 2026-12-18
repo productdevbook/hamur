@@ -56,6 +56,31 @@ function mount(answer: (call: Call) => [number, unknown]) {
   return { calls, opened, page }
 }
 
+test("an entry of files and rows says where it is from, and a file no save has changed has no date", async () => {
+  const { page } = mount(() => [
+    200,
+    {
+      items: [
+        row("intro", { version: 0, updatedAt: null, state: { state: "file" } }),
+        row("next", { state: { state: "file, edited", note: "the file changed since this edit" } }),
+        row("own"),
+      ],
+      cursor: null,
+    },
+  ])
+  await page.loaded
+  expect([...doc.body.querySelectorAll("tbody tr")].map((tr) => tr.querySelector(".cms-origin")?.textContent)).toEqual([
+    "file",
+    "file, edited (the file changed since this edit)",
+    undefined,
+  ])
+  expect([...doc.body.querySelectorAll("tbody tr")].map((tr) => tr.querySelector("time") !== null)).toEqual([
+    false,
+    true,
+    true,
+  ])
+})
+
 const ids = () => [...doc.body.querySelectorAll("tbody tr")].map((tr) => (tr as HTMLElement).dataset.id)
 const byText = (text: string) =>
   [...doc.body.querySelectorAll("button")].find((button) => button.textContent === text) as HTMLButtonElement

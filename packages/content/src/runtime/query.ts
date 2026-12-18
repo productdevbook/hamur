@@ -523,9 +523,11 @@ export async function queryStore(
   query: unknown,
   event?: HamurEvent,
 ): Promise<unknown> {
-  const collection = Object.hasOwn(store.collections, name)
-    ? store.collections[name]!
-    : fail(`unknown collection ${shown(name)}`)
+  if (!Object.hasOwn(store.collections, name)) {
+    const made = event && (await dbStore()?.collection?.(name, event))
+    return made ? queryRows(name, made, query, event) : fail(`unknown collection ${shown(name)}`)
+  }
+  const collection = store.collections[name]!
   if (collection.store === "db") return queryRows(name, collection, query, event)
   return runQuery(name, collection, await entriesOf(store, name, event), query)
 }

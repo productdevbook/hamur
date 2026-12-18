@@ -24,6 +24,8 @@ import type { Database } from "@hamur/db"
 import type { HamurEvent } from "hamur/server"
 import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { createCollectionReader } from "./collections.ts"
+import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore, type EntryRequest } from "./entries.ts"
 
 const db = createDatabase("default", "sqlite", () =>
@@ -277,6 +279,48 @@ test("in draft mode the request's own check decides: a member of the site reads 
   }
 })
 
+test("/api/_cms/ answers what a visitor reads and asks no policy, for an editor in draft mode and with a preview link", async () => {
+  setDbStore(createEntryStore({ database: () => db }))
+  mountStorage("cache", memoryDriver())
+  const collections = createCollectionReader(() => db, ["posts"])
+  const answer = createEntriesApi({ store, collections, baseURL: "/" })
+  const now = new Date()
+  let asks = 0
+  try {
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'editor', ${now})`
+    await db.run`insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values ('a', 'events', 'page', 0, '{"type":"object"}', 1, ${now}, ${now})`
+    await insert("a", "fair", { collection: "events" })
+    await insert("a", "plan", { collection: "events", status: "draft", published_at: null })
+    await useCmsPolicies({
+      database: () => db,
+      user: async () => {
+        asks++
+        return "editor"
+      },
+      tenant: () => "a",
+    })
+    const asked = (path: string) => {
+      const event = createEvent(new Request(`http://a.test/api/_cms/${path}`))
+      eventInternals(event).tenant = { tenant: "a" } as SiteConfig
+      eventInternals(event).draft = { buildId: "build", dev: false, path: "/", enabled: true }
+      return event
+    }
+    expect(idsOf(await queryStore(store, "events", {}, asked("events")))).toEqual(["fair", "plan"])
+    expect(asks).toBe(1)
+    expect(idsOf(await (await answer(asked("events"))).json())).toEqual(["fair"])
+    expect(idsOf(await (await answer(asked("posts"))).json())).toEqual(["pub"])
+    expect((await answer(asked("events/plan"))).status).toBe(404)
+    expect((await answer(asked("posts/draft"))).status).toBe(404)
+    expect(asks).toBe(1)
+  } finally {
+    await db.exec("delete from cms_memberships")
+    await db.exec("delete from cms_collections")
+    await db.exec("delete from cms_entries where collection = 'events'")
+    setAuthz(undefined)
+    setDbStore(byRequest)
+  }
+})
+
 test("a forbid of Cms::readDrafts on an entry or its collection leaves draft mode the rows a visitor reads", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   const forbid = (when: string) => ({
@@ -300,6 +344,37 @@ test("a forbid of Cms::readDrafts on an entry or its collection leaves draft mod
   }
 })
 
+test("a query of a collection made in the admin reads its definition from the cache, not a row of cms_collections per read", async () => {
+  mountStorage("cache", memoryDriver())
+  const now = new Date()
+  await db.run`insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at)
+    values ('base', 'header', 'data', 1, '{"type":"object"}', 1, ${now}, ${now})`
+  setDbStore(
+    createEntryStore({
+      database: () => db,
+      request: async (event) => ({ tenant: "base", drafts: false, now: new Date(), event }),
+      app: ["posts"],
+    }),
+  )
+  try {
+    const page = cachedHandler(async (event) => idsOf(await queryStore(store, "header", {}, event)).join(","), {
+      maxAge: 60,
+    })
+    const tagsOf = async (path: string) => {
+      const event = createEvent(new Request(`http://a.test${path}`))
+      expect((await runHandler(page, event)).status).toBe(200)
+      return [...(answerTags(event) ?? [])].sort()
+    }
+    const tags = await tagsOf("/a")
+    expect(tags).toContain("cms:base:settings")
+    await db.run`delete from cms_collections`
+    expect(await tagsOf("/b")).toEqual(tags.map((tag) => tag.replace("path:/a", "path:/b")))
+  } finally {
+    await db.run`delete from cms_collections`
+    setDbStore(byRequest)
+  }
+})
+
 test("a prerender that reads the collection fails, since its file would never show a publish", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   try {
@@ -319,6 +394,7 @@ test("a cached answer that read the collection carries cms:<tenant>:<collection>
     createEntryStore({
       database: () => db,
       request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
+      app: ["posts"],
     }),
   )
   try {

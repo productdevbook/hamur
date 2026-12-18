@@ -1,4 +1,6 @@
+import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
+import { listCollections } from "../collections.ts"
 import { NOT_A_MEMBER, adminAccess, siteActions, type CmsAction } from "./access.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
@@ -37,6 +39,16 @@ const found = (location: string) => new Response(null, { status: 302, headers: {
 /** `redirect` when it is a page of the admin, else the admin's first page: a sign-in never leaves it for another path. */
 function backTo(admin: AdminConfig, redirect: string | null): string {
   return redirect !== null && (redirect === admin.path || redirect.startsWith(`${admin.path}/`)) ? redirect : admin.path
+}
+
+/** The collections a site's admin edits: those of `content.config.ts` with `store: "db"`, then those the site made. */
+export async function editedCollections(
+  { admin, appCollections }: AdminDeps,
+  db: Database,
+  tenant: string,
+): Promise<AdminCollection[]> {
+  const made = await listCollections(db, tenant, appCollections)
+  return [...admin.collections, ...made.map(({ version: _, ...collection }) => collection)]
 }
 
 /** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. */
@@ -102,14 +114,16 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     if (!("invite" in checked)) return refused(checked.status, checked.message)
     return shell({ base, invite: { site: deps.site(event).name, role: checked.invite.role } })
   }
-  const access = await adminAccess(deps.db(), deps.tenant(event), user)
+  const db = deps.db()
+  const tenant = deps.tenant(event)
+  const access = await adminAccess(db, tenant, user)
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const missing = noInvites(deps)
   return shell({
     base,
     user: access.user,
-    can: await siteActions(event, deps.tenant(event)),
-    collections: admin.collections,
+    can: await siteActions(event, tenant),
+    collections: await editedCollections(deps, db, tenant),
     ...(missing === undefined ? {} : { noInvites: missing }),
   })
 }

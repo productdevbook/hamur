@@ -29,7 +29,7 @@ const VALUE_OPTIONS = new Set([
 /** Options whose value is never a flag, so a following flag means the value is missing. */
 const FLAG_FREE = new Set(["--host", "--mode", "--config", "--set", "--log-level"])
 
-/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms migrate [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
+/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
 function leading(command: string, first: string | undefined): number {
   if (command === "task") return first === "run" ? 2 : 1
   if (command === "i18n" || command === "cms") return 1
@@ -84,6 +84,9 @@ function rootArgs(argv: string[]): RootArgs {
 const sameDirectory = async (a: string, b: string) =>
   (await realpath(a).catch(() => a)) === (await realpath(b).catch(() => b))
 
+/** The commands that run with the production config when `--prod` is given. */
+const PROD_FLAG_COMMANDS = new Set(["db", "cms", "task"])
+
 /**
  * Bun reads `.env`, `.env.<NODE_ENV>` and `.env.local` once, at process start, from the working directory, and never overrides
  * a variable that is set. `build`, `generate` and `preview` therefore run again in a child that starts with `NODE_ENV=production`
@@ -97,8 +100,7 @@ export async function reexec(argv: string[], script: string): Promise<number | u
   if (!ROOT_COMMANDS.has(command) || argv.includes("--help") || argv.includes("-h")) return undefined
   const { argv: childArgv, root } = rootArgs(argv)
   const rootDir = resolve(root)
-  const production =
-    PRODUCTION_COMMANDS.has(command) || ((command === "db" || command === "task") && argv.includes("--prod"))
+  const production = PRODUCTION_COMMANDS.has(command) || (PROD_FLAG_COMMANDS.has(command) && argv.includes("--prod"))
   const needsProduction = production && process.env.NODE_ENV !== "production"
   if (
     !(await realpath(rootDir).then(

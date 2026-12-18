@@ -3,11 +3,12 @@ import { join, relative } from "node:path"
 import { DiagnosticError, type HamurContext } from "hamur/kit"
 import { POLICIES_DIR } from "./build/admin.ts"
 import { dbCli } from "./build/db.ts"
+import { pullTypes } from "./build/types.ts"
 import { resolvedOptions } from "./module.ts"
 import { HAMUR_E7114 } from "./diagnostics/HAMUR_E7114.ts"
 
 export interface CmsCommand {
-  command: "init" | "migrate"
+  command: "init" | "migrate" | "pull"
   out(line: string): void
 }
 
@@ -30,13 +31,14 @@ async function copyPolicies({ out }: CmsCommand, hamur: HamurContext): Promise<n
 }
 
 /**
- * The body of `hamur cms`, on a context `createContext` made with the dev config.
+ * The body of `hamur cms`, on a context `createContext` made with the dev config (or the production one for `--prod`).
  * Resolves to the exit code; a failure rejects with the message the CLI prints.
  */
 export async function runCmsCommand(args: CmsCommand, hamur: HamurContext): Promise<number> {
   const options = resolvedOptions.get(hamur)
   if (!options) throw new DiagnosticError(HAMUR_E7114, {})
   if (args.command === "init") return copyPolicies(args, hamur)
+  if (args.command === "pull") return pullTypes(options, hamur, args.out)
   const { runDbCommand } = (await import(dbCli(hamur))) as { runDbCommand: RunDbCommand }
   return runDbCommand({ command: args.command, connection: options.connection, out: args.out }, hamur)
 }

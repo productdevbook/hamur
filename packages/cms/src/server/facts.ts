@@ -2,8 +2,10 @@ import type { Database } from "@hamur/db"
 import type { EntityData, EntityRef, EntitySource, HamurEvent } from "hamur/server"
 import { createTableSource } from "hamur/server/internal"
 import type { AdminRole } from "./admin/types.ts"
+import { D1_MAX_VALUES } from "./d1.ts"
 import type { MixedFiles } from "./mixed-files.ts"
 import { entryRef } from "./menus.ts"
+import { statement } from "./publish.ts"
 
 export interface FactsOptions {
   database(): Database
@@ -30,30 +32,44 @@ const present = async <T>(found: Array<Promise<T | undefined>>) =>
 export function createFacts({ database, user, tenant, files }: FactsOptions): CmsFacts {
   const siteOf = (event: HamurEvent): EntityRef<"Cms::Tenant"> => ({ type: "Cms::Tenant", id: tenant(event) })
 
-  async function entry(site: EntityRef<"Cms::Tenant">, uid: string): Promise<EntityData<"Cms::Entry"> | undefined> {
-    const ref = entryRef(uid)
-    if (!ref) return undefined
-    const { collection, id } = ref
-    const row = await database().first<{
-      author: string | null
-      status: string
-    }>`SELECT author, status FROM cms_entries WHERE tenant_id = ${site.id} AND collection = ${collection} AND id = ${id}`
-    if (!row) {
-      if (!files?.collections.includes(collection)) return undefined
-      if (!(await files.files(collection)).some((file) => file.id === id)) return undefined
+  /** The entries of one collection: one statement for as many ids as D1 binds. */
+  async function entries(
+    site: EntityRef<"Cms::Tenant">,
+    collection: string,
+    ids: readonly string[],
+  ): Promise<EntityData<"Cms::Entry">[]> {
+    const rows = new Map<string, { author: string | null; status: string }>()
+    const size = D1_MAX_VALUES - 2
+    for (let from = 0; from < ids.length; from += size) {
+      const found = await database().sql<{ id: string; author: string | null; status: string }>`${statement(
+        (bind) =>
+          `SELECT id, author, status FROM cms_entries WHERE tenant_id = ${bind(site.id)} AND collection = ${bind(collection)} AND id IN (${ids
+            .slice(from, from + size)
+            .map((id) => bind(id))
+            .join(", ")})`,
+      )}`
+      for (const row of found) rows.set(row.id, row)
     }
-    const author = row?.author ?? undefined
-    return {
-      id: uid,
-      attrs: {
-        tenant: site,
-        collection,
-        id,
-        status: row?.status ?? "published",
-        ...(author === undefined ? {} : { author: { type: "Cms::User", id: author } }),
-      },
-      parents: [site],
-    }
+    const inFiles =
+      rows.size < ids.length && files?.collections.includes(collection)
+        ? new Set((await files.files(collection)).map(({ id }) => id))
+        : undefined
+    return ids.flatMap((id) => {
+      const row = rows.get(id)
+      if (!row && !inFiles?.has(id)) return []
+      const author = row?.author ?? undefined
+      return {
+        id: `${collection}/${id}`,
+        attrs: {
+          tenant: site,
+          collection,
+          id,
+          status: row?.status ?? "published",
+          ...(author === undefined ? {} : { author: { type: "Cms::User", id: author } }),
+        },
+        parents: [site],
+      }
+    })
   }
 
   return {
@@ -80,9 +96,17 @@ export function createFacts({ database, user, tenant, files }: FactsOptions): Cm
         parents: { tenant_id: "Cms::Tenant" },
       },
       database,
-      (ids, { event }) => {
+      async (uids, { event }) => {
         const site = siteOf(event)
-        return present(ids.map((uid) => entry(site, uid)))
+        const byCollection = new Map<string, string[]>()
+        for (const uid of uids) {
+          const ref = entryRef(uid)
+          if (!ref) continue
+          const ids = byCollection.get(ref.collection)
+          if (ids) ids.push(ref.id)
+          else byCollection.set(ref.collection, [ref.id])
+        }
+        return (await Promise.all([...byCollection].map(([collection, ids]) => entries(site, collection, ids)))).flat()
       },
     ),
     media(ids, { event }) {

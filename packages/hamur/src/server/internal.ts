@@ -1,4 +1,5 @@
 export { reasonPhrase } from "../app/error.ts"
+export { appAnswers } from "./app-answers.ts"
 export { sealFor, unsealFor } from "./crypto/seal.ts"
 export type { HamurPurpose } from "./crypto/seal.ts"
 export { timingSafeEqual } from "./crypto/timing-safe-equal.ts"

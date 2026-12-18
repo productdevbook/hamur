@@ -154,6 +154,14 @@ export const DIAGNOSTICS = {
       "The server writes the hash of each site's search index into the payload of a page it renders for a request. A prerendered page is one file for every site and time, so it has no hash.",
     fix: "Render the page on request, with `swr` or `cache` in its route rule instead of `prerender`. When the page is rendered on request, read the server's log: the data storage did not answer.",
   },
+  HAMUR_E7124: {
+    title: "hamur cms pull runs in an app with tenants",
+    message:
+      "hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site",
+    cause:
+      "`hamur cms pull` writes one type per collection made in the admin, and `cms.tenancy` is set. Two sites may each have a collection of one name with other fields, so no one type holds for both.",
+    fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
+  },
   HAMUR_E7125: {
     title: "The file of cms.users is missing",
     message: "Cannot find cms.users {file}",

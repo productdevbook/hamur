@@ -6,11 +6,12 @@ import { setServerLogger } from "../../server/event.ts"
 import { setCacheConfig, setPageRouteResolver, setRouteCacheInvalidator } from "../../server/cache.ts"
 import { setAppRouteRules } from "../../server/route-rules.ts"
 import { createFileAccess, setFileAccess } from "../../server/file-access.ts"
+import { setAppAnswers } from "../../server/app-answers.ts"
 import { setAppFetch, setFetchCache } from "../../server/fetch.ts"
 import { setFetchLog } from "../../server/fetch-log.ts"
 import { cacheFetch } from "../../server/fetch-cache.ts"
 import { setTasks } from "../../server/task.ts"
-import { pageRouteOf } from "./match.ts"
+import { answersPath, pageRouteOf } from "./match.ts"
 import { socketOptions, socketRoute } from "./sockets.ts"
 import { renderPage } from "./dispatch.ts"
 import { setLinkProtocols } from "../../shared/url.ts"
@@ -67,6 +68,7 @@ export function createAppHandler(options: AppHandlerOptions) {
   setCacheConfig(server.cache)
   setRouteCacheInvalidator((url, remote) => invalidateRoutes(invalidateContext, url, remote))
   setPageRouteResolver((pattern) => pageRouteOf(matchContext, pattern))
+  setAppAnswers((path) => answersPath(matchContext, path))
   setTasks(tasks, {
     baseURL,
     runtime: runtime.name,
