@@ -199,6 +199,7 @@ const PRIMITIVE_COMPONENTS = new Set<string>([
   'calendar-heatmap',
   'prompt-input',
   'image-compare',
+  'bottom-navigation',
 ])
 
 /** The public entries that are not components (no parts, no docs page of parts). */
