@@ -61,13 +61,14 @@ export interface SearchState {
   replaced?: ReplacedIndex[]
   /** When `cms:due` last enqueued a run. */
   asked?: string
-  /** The newest ask; the run that read it before its rows clears it. */
+  /** The newest ask, or the mark of a run that changed the index; the run that read or wrote it clears it once the tag is revalidated. */
   wanted?: WantedIndex
 }
 
 export interface SearchBlob {
   put(pathname: string, body: Uint8Array<ArrayBuffer>, options: { contentType: string }): Promise<unknown>
   get(pathname: string): Promise<Blob | undefined>
+  head(pathname: string): Promise<unknown>
   serve(event: HamurEvent, pathname: string, options: { cacheControl: string }): Promise<Response>
   delete(pathnames: string[]): Promise<void>
 }
@@ -270,7 +271,7 @@ export function createSearchIndexes({
     return [...before, { hash, at: new Date().toISOString(), access: built?.access ?? "", served: !dropped }]
   }
 
-  async function build(run: SearchRun, answers: string | undefined, leaseEnd: number, log: Log): Promise<void> {
+  async function build(run: SearchRun, answers: string, leaseEnd: number, log: Log): Promise<void> {
     const { tenant, collection } = run
     const named = nameOf(run)
     const open = (await entries(tenant, collection)).filter((entry) => {
@@ -293,10 +294,8 @@ export function createSearchIndexes({
       await blob().put(fileOf(run, hash), bytes, type)
     }
     if (!tooLarge && before.hash !== hash) await store()
-    const replacedHash = ({ replaced }: SearchState) => replaced?.some((old) => old.hash === hash) === true
     let warning: string | undefined
     let revalidate = false
-    let comesBack = replacedHash(before)
     const change = (state: SearchState): SearchState | undefined => {
       if (Date.now() >= leaseEnd) {
         warning = `${named} took longer than ${LEASE} seconds; the previous index stays`
@@ -307,16 +306,16 @@ export function createSearchIndexes({
         return undefined
       }
       const { asked, replaced, wanted } = state
-      const kept = {
-        ...(asked === undefined ? {} : { asked }),
-        ...(wanted && wanted.id !== answers ? { wanted } : {}),
-      }
+      const withdrawn = tooLarge && state.hash !== undefined && (dropped || state.built?.access !== accessFingerprint)
+      const changed = withdrawn || (!tooLarge && (state.hash !== hash || state.built?.access !== built.access))
+      // An ask this run answers may be one a run left after it changed the state and before it revalidated the tag.
+      revalidate = changed || wanted?.id === answers
+      const mark = wanted ?? (changed ? { id: answers, at: new Date().toISOString() } : undefined)
+      const kept = { ...(asked === undefined ? {} : { asked }), ...(mark ? { wanted: mark } : {}) }
       if (tooLarge) {
-        const withdrawn = state.hash !== undefined && (dropped || state.built?.access !== accessFingerprint)
         const gone = withdrawn || (state.hash === undefined && state.message?.endsWith(WITHDRAWN) === true)
         const message = `${named} is ${sizeText(bytes.length, Math.ceil)}, over cms.search.maxBytes (${sizeText(maxBytes, Math.round)})${gone ? WITHDRAWN : "; the previous index stays"}`
         warning = message
-        revalidate = withdrawn
         if (withdrawn) return { ...kept, refused: built, message, replaced: replacedOf(state, true) }
         const { hash: current, built: from } = state
         return {
@@ -328,9 +327,7 @@ export function createSearchIndexes({
           message,
         }
       }
-      revalidate = state.hash !== hash || state.built?.access !== built.access
       if (state.hash === hash) return { ...kept, ...(replaced ? { replaced } : {}), hash, built }
-      comesBack ||= replacedHash(state)
       const old = replacedOf(state, dropped).filter((one) => one.hash !== hash)
       return { ...kept, hash, built, ...(old.length ? { replaced: old } : {}) }
     }
@@ -339,8 +336,9 @@ export function createSearchIndexes({
     if (warning !== undefined) log.warn(warning)
     if (!revalidate) return
     // A sweep may have deleted the file of a hash that comes back after this run stored it.
-    if (!tooLarge && comesBack && !(await blob().get(fileOf(run, hash)))) await store()
+    if (!tooLarge && !(await blob().head(fileOf(run, hash)))) await store()
     await revalidateTag(collectionTag(tenant, collection), { mode: "expire" })
+    await changeState(run, CHANGE_LEASE * 1000, ({ wanted, ...state }) => (wanted?.id === answers ? state : undefined))
   }
 
   /** Deletes the files `state` lists as replaced for long enough, outside the state's lock, then takes those from the state. */
@@ -418,14 +416,14 @@ export function createSearchIndexes({
       }
       const run = { tenant, collection }
       let began = false
-      let answers: string | undefined
+      let answers: string = crypto.randomUUID()
       try {
         await withLock(
           stateKey(run),
           async () => {
             const leaseEnd = Date.now() + LEASE * 1000
             await wait(BURST_MS, signal)
-            answers = (await stateOf(run)).wanted?.id
+            answers = (await stateOf(run)).wanted?.id ?? answers
             began = true
             await build(run, answers, leaseEnd, log)
           },
@@ -449,6 +447,10 @@ export function createSearchIndexes({
           message: `${nameOf(run)} could not be marked as wanted, as another change of it holds its lock`,
         })
       await enqueue(run)
+    },
+    /** What `answer` serves at `path`, a path below `app.baseURL`, for the redirects, which hide no output of the site. */
+    at(path: string): string | undefined {
+      return collections.length && path.startsWith(FOLDER) ? "a search index" : undefined
     },
     /** `GET` and `HEAD` of `/_hamur/cms/search/<collection>.<hash>.json` below `app.baseURL`; 404 for a hash the site does not serve now. */
     async answer(event: HamurEvent): Promise<Response | undefined> {

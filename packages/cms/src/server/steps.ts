@@ -6,7 +6,7 @@ import { defineMiddleware, definePlugin } from "hamur/server"
 import { appFiles } from "./app-files.ts"
 import { answerHandoff } from "./handoff.ts"
 import { createPreviewHook, createRequestStep } from "./request.ts"
-import { outputs } from "./site-outputs.ts"
+import { outputAt, outputs } from "./site-outputs.ts"
 import { searchIndexes } from "./site-search.ts"
 
 const options = {
@@ -15,7 +15,7 @@ const options = {
   adminPath,
   trailingSlash,
   files: appFiles,
-  outputAt: outputs.at,
+  outputAt,
 }
 const step = createRequestStep(options)
 

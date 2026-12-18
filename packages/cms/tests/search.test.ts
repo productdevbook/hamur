@@ -36,6 +36,8 @@ import {
   type SearchRun,
   type SearchState,
 } from "../src/server/search-index.ts"
+import { saveRedirect } from "../src/server/redirects.ts"
+import { createRequestStep } from "../src/server/request.ts"
 import { sweptTenants } from "../src/server/tenants.ts"
 import {
   announceEntry,
@@ -137,6 +139,7 @@ const blobWith =
     const store = createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never))
     return {
       get: (path) => store.get(path),
+      head: (path) => store.head(path),
       put: (path, body, options) => store.put(path, body, options),
       serve: (event, path, options) => store.serve(event, path, options),
       delete: (paths) => store.delete(paths),
@@ -152,6 +155,7 @@ const files = async () => {
 
 function serve({
   baseURL = "/",
+  step = undefined as ReturnType<typeof createRequestStep> | undefined,
   routeRules = { "/locked": { basicAuth: { username: "admin", password: "secret" } } } as Record<string, unknown>,
 } = {}) {
   const handler = createAppHandler({
@@ -182,7 +186,7 @@ function serve({
         kind: "module",
         server: {
           middleware: [
-            defineMiddleware(({ event }) => indexes.answer(event)),
+            defineMiddleware(async ({ event }) => (await indexes.answer(event)) ?? step?.(event)),
             {
               route: "/_search",
               handler: defineMiddleware(async ({ event }) => {
@@ -245,7 +249,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await published("a", "posts", "open", "sunflower")
       await published("a", "posts", "locked", "sunflower")
       await published("a", "posts", "coded", "sunflower", "/%6cocked")
-      await published("a", "posts", "slashed", "sunflower", "/locked/")
+      await published("a", "posts", "slashed", "sunflower")
+      await db.sql`update cms_entries set path = '/locked/' where tenant_id = 'a' and id = 'slashed'`
       await createEntry(writer("a"), "posts", {
         id: "draft",
         path: "/draft",
@@ -349,6 +354,31 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await announce()
       await runQueued()
       expect(await statuses([third, await url()])).toEqual([404, 200])
+    })
+
+    test("a redirect hides no index: the admin refuses a new one and an older row does not answer", async () => {
+      await published("a", "posts", "open", "sunflower")
+      await build("a")
+      const step = createRequestStep({
+        database: () => db,
+        baseURL: "/",
+        adminPath: "/admin",
+        trailingSlash: "ignore",
+        outputAt: async (_event, path) => indexes.at(path),
+      } as Parameters<typeof createRequestStep>[0])
+      const { get, payload } = serve({ step })
+      const url = urlOf("a.com", "posts", (await payload("http://a.com/"))!.posts)
+      const from = new URL(url).pathname
+      const site = { db, tenant: "a", outputAt: async (path: string) => indexes.at(path) }
+      expect(await saveRedirect(site, { from, to: "/x" }).catch((error: Error) => error.message)).toBe(
+        `${from} is the path of a search index; a redirect cannot hide it`,
+      )
+      await saveRedirect({ db, tenant: "a" }, { from, to: "/x" })
+      await saveRedirect({ db, tenant: "a" }, { from: "/old", to: "/x" })
+      const answer = await get(url)
+      expect([answer.status, (await answer.json()) !== null]).toEqual([200, true])
+      expect((await get("http://a.com/old", { redirect: "manual" })).headers.get("location")).toBe("/x")
+      await db.sql`delete from cms_redirects`
     })
 
     test("the first sweep asks for the index of every site, not for a suspended one, and the runs heal them", async () => {
@@ -621,6 +651,47 @@ describe("runs and files", () => {
     own({ ...one, ...options() })
     expect(await indexes.run(A, { log }).catch((error: Error) => error.message)).toBe("down")
     await healed(old)
+  })
+
+  test.each<[string, () => void]>([
+    ["replaced an index", () => void delete rows.one],
+    ["withdrew one", () => void (rows = { two: Array.from({ length: 400 }, (_, index) => `word${index}`).join(" ") })],
+  ])(
+    "a run that %s and was killed before it revalidated the tag is run again, and the cached page drops the old hash",
+    async (_, edit) => {
+      const cache = memoryDriver()
+      let killed = false
+      mountStorage("cache", { ...cache, increment: (...args) => (killed ? never : cache.increment!(...args)) })
+      const limited = { ...one, maxBytes: 2048 }
+      own(limited)
+      rows = { one: "first", two: "second" }
+      await build("a")
+      const { payload } = serve({ routeRules: { "/": { swr: 86_400 } } })
+      const old = (await stateOf("a"))!.hash!
+      expect((await payload("http://a.com/"))!.posts).toBe(old)
+      edit()
+      killed = true
+      void indexes.run(A, { log })
+      await Bun.sleep(30)
+      killed = false
+      const { hash, wanted } = (await stateOf("a"))!
+      expect(hash).not.toBe(old)
+      expect((await payload("http://a.com/"))!.posts).toBe(old)
+      own(limited)
+      setSystemTime(new Date(Date.parse(wanted!.at) + WANTED_AFTER_MS))
+      await sweep()
+      expect(queued).toEqual([A])
+      await runQueued()
+      expect((await payload("http://a.com/"))!.posts).toBe(hash ?? null)
+      expect((await stateOf("a"))!.wanted).toBeUndefined()
+    },
+  )
+
+  test("the paths of the indexes are an output no redirect hides, unless no collection has one", () => {
+    own(one)
+    expect([indexes.at("/_hamur/cms/search/posts.x.json"), indexes.at("/about")]).toEqual(["a search index", undefined])
+    own({ collections: [] })
+    expect(indexes.at("/_hamur/cms/search/posts.x.json")).toBeUndefined()
   })
 
   test("a run past its lease stores nothing and is asked again", async () => {
