@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { files, TEST_COLLECTION } from "../conformance/modules/icon.ts"
-import type { ModuleLibrary } from "../conformance/module-runner.ts"
 import {
   browserDescribe,
   browserTest,
@@ -48,7 +47,7 @@ const prepared =
         'import icon from "@hamur/icon";\n' +
         withUse(config, `icon({ aliases: { logo: "test:dot" }${icon} })`).replace("app: {", `${HOOK}app: {`),
     )
-    for (const [path, content] of Object.entries(files(library as ModuleLibrary))) {
+    for (const [path, content] of Object.entries(files(library as Parameters<typeof files>[0]))) {
       await mkdir(dirname(join(root, path)), { recursive: true })
       await writeFile(join(root, path), content)
     }

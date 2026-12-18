@@ -2,6 +2,8 @@ import { pagePath, type ConformanceCheck, type ModuleLibrary } from "../module-r
 
 export const module = "@hamur/image"
 
+type Library = Exclude<ModuleLibrary, "qwik">
+
 /** A PNG header with the given size: all the build reads of a source. */
 function png(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(33)
@@ -45,7 +47,7 @@ const angularImg = (props: string, tag: "img hamurImg" | "hamur-picture", times:
 
 const CALL = `{ src: "/a.png", width: 300, sizes: "sm:100vw md:50vw", alt: "" }`
 
-const pages = (component: "Img" | "Picture", preload = 0): Record<ModuleLibrary, string> => {
+const pages = (component: "Img" | "Picture", preload = 0): Record<Library, string> => {
   const props = `${component === "Img" ? PROPS : PICTURE_PROPS}${preload ? " preload" : ""}`
   const call = (component === "Img" ? CALL : CALL.replace(" }", `, format: "webp" }`)).replace(
     " }",
@@ -63,7 +65,7 @@ const pages = (component: "Img" | "Picture", preload = 0): Record<ModuleLibrary,
   }
 }
 
-const CUSTOM_PAGES: Record<ModuleLibrary, string> = {
+const CUSTOM_PAGES: Record<Library, string> = {
   angular: `import { Component } from "@angular/core";\nimport { getSizes } from "@hamur/image/angular";\n\n@Component({\n  template: \`<main><h1>Image module</h1><div [attr.data-src]="src"></div></main>\`,\n})\nexport default class Page {\n  readonly src = getSizes("/a.png", { width: 300, sizes: "sm:100vw md:50vw" }).src;\n}\n`,
   react: `import { Img } from "@hamur/image/react";\nexport default function Page() {\n  return <main><h1>Image module</h1><Img ${PROPS}>{({ src }) => <div data-src={src} />}</Img></main>;\n}\n`,
   preact: `import { Img } from "@hamur/image/preact";\nexport default function Page() {\n  return <main><h1>Image module</h1><Img ${PROPS}>{({ src }) => <div data-src={src} />}</Img></main>;\n}\n`,
@@ -78,7 +80,7 @@ const PICTURE_PAGES = pages("Picture")
 const PRELOAD_PAGES = pages("Img", 1)
 const PRELOAD_TWICE_PAGES = pages("Img", 2)
 
-export const files = (library: ModuleLibrary): Record<string, string | Uint8Array> => ({
+export const files = (library: Library): Record<string, string | Uint8Array> => ({
   "public/a.png": png(1200, 800),
   [pagePath(library, "image-module")]: IMG_PAGES[library],
   [pagePath(library, "picture-module")]: PICTURE_PAGES[library],

@@ -78,7 +78,8 @@ function linkDependencies(dir: string, out: string): void {
 async function build(root: string, target: string): Promise<void> {
   const modules = join(target, "node_modules")
   mkdirSync(join(modules, "@hamur"), { recursive: true })
-  const { angularPartials, copySources, declarations, isScript, writeAngularFiles } = await import("./release.ts")
+  const { angularPartials, copySources, declarations, isScript, qwikLibrary, writeAngularFiles, writeQwikFiles } =
+    await import("./release.ts")
   const packages: { dir: string; out: string; pkg: Json }[] = []
   for (const dir of packageDirs(root)) {
     const name = basename(dir)
@@ -97,7 +98,11 @@ async function build(root: string, target: string): Promise<void> {
     if (compiled) copySources(dir, out, pkg.name === "hamur")
     for (const entry of SHIPPED)
       if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))
-    if (compiled) writeAngularFiles(compiled, dir, out)
+    if (compiled) {
+      writeAngularFiles(compiled, dir, out)
+      const qwik = await qwikLibrary(dir, pkg)
+      if (qwik) writeQwikFiles(qwik, dir, out)
+    }
     linkDependencies(dir, out)
     writeFileSync(
       join(out, "package.json"),
@@ -142,8 +147,9 @@ let built: Promise<string> | undefined
 
 /**
  * The `node_modules` folder of every package of `packages/` as it is published: each script export resolves its types to the
- * declarations the release emits and runs its source; an Angular package carries its partial compile. With
- * `HAMUR_PUBLISHED_TYPES=0` neither is made, for a run that only executes the packages and never type-checks an app. Built for
+ * declarations the release emits and runs its source; an Angular package carries its partial compile and, as its sources are
+ * copied, the Qwik library compile of its `component$` files, as a release writes them. With `HAMUR_PUBLISHED_TYPES=0` neither
+ * is made, for a run that only executes the packages and never type-checks an app. Built for
  * the current sources, keyed by their hash; a run started by this script reads the one it built from `HAMUR_PUBLISHED_MODULES`, so
  * a test that writes below `packages/` never makes another process build it again.
  */

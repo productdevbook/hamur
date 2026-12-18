@@ -26,5 +26,6 @@ export type {
   UseSearchCollectionOptions,
   UseSearchCollectionResult,
 } from "./svelte-search.ts"
+export { editAttrs } from "./svelte-edit.ts"
 export { useContentPage } from "./svelte-page.ts"
 export type { ContentPage, UseContentPageResult } from "./svelte-page.ts"

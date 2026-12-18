@@ -58,6 +58,16 @@ test("packages come sorted by name with the nearest named package.json, and a wo
   ])
 })
 
+test("a workspace package compiled under the published cache is left out", async () => {
+  const root = await layout()
+  const cached = "node_modules/.cache/hamur-published/0123456789abcdef/node_modules/@hamur/content"
+  await mkdir(join(root, cached, "src"), { recursive: true })
+  await writeFile(join(root, cached, "package.json"), JSON.stringify({ name: "@hamur/content", version: "1.0.0" }))
+  await writeFile(join(root, cached, "src/index.ts"), "")
+  const packages = await collectLicenses(root, [...INPUTS, `${cached}/src/index.ts`])
+  expect(packages.map((entry) => entry.name)).toEqual(["alpha", "bare", "zed"])
+})
+
 test("the JSON file is the package array and any other name is Markdown", async () => {
   const packages = await collectLicenses(await layout(), INPUTS)
   const json = licenseFile(packages, "licenses.json")

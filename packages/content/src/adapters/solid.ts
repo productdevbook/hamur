@@ -10,10 +10,12 @@ import {
   type Component,
 } from "solid-js"
 import { dynamic, type JSX } from "@solidjs/web"
-import { Link, MarkdownRenderer, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-solid"
+import { Link, MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-solid"
+import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
+import { EDIT_ATTRIBUTE, editAttributes, type EditTarget } from "./edit.ts"
 import { checkPageCollection, loadPage, pageHead, pageKey, pageSeo, settledPage, type ContentPage } from "./page.ts"
 import { isInternal, prepare } from "./prose.ts"
 import {
@@ -133,6 +135,7 @@ const DEFAULTS = {
 
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */
 export function ContentRenderer(props: ContentRendererProps): JSX.Element {
+  const app = useApp()
   return createMemo(() => {
     const prepared = prepare({
       value: props.value,
@@ -140,14 +143,21 @@ export function ContentRenderer(props: ContentRendererProps): JSX.Element {
       defaults: DEFAULTS,
       excerpt: props.excerpt,
       unwrap: props.unwrap,
+      edit: previewDraft(app),
     })
     if (!prepared) return undefined
     return createComponent(element(props.tag ?? "div"), {
+      ...(prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {}),
       get children() {
         return createComponent(MarkdownRenderer, { value: prepared.root, components: prepared.components })
       },
     })
   }) as unknown as JSX.Element
+}
+
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under draft mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
+  return previewDraft(useApp()) ? editAttributes(entry, field) : {}
 }
 
 export interface UseSearchCollectionResult {

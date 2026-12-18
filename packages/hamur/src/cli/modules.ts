@@ -63,7 +63,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
     "content",
     "/content",
     "Markdown and data collections",
-    ["html", "preact", "qwik", "react", "solid", "svelte", "vue"],
+    ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"],
     {
       files: CONTENT_FILES,
     },

@@ -7,10 +7,12 @@ export const env = { HAMUR_KEY: Buffer.from(new Uint8Array(32).fill(9)).toString
 
 export const config = { storage: { session: memory() } }
 
+type Library = Exclude<ModuleLibrary, "qwik">
+
 const tsx = (library: "react" | "preact"): string =>
   `import { useUserSession } from "@hamur/auth/${library}";\nexport default function Page() {\n  const { loggedIn, user } = useUserSession();\n  return <main><h1>Auth module</h1><p>{loggedIn ? \`Welcome \${user?.name}\` : "Logged out"}</p></main>;\n}\n`
 
-const PAGES: Record<ModuleLibrary, string> = {
+const PAGES: Record<Library, string> = {
   react: tsx("react"),
   preact: tsx("preact"),
   solid: `import { useUserSession } from "@hamur/auth/solid";\nexport default function Page() {\n  const { loggedIn, user } = useUserSession();\n  return <main><h1>Auth module</h1><p>{loggedIn() ? \`Welcome \${user()?.name}\` : "Logged out"}</p></main>;\n}\n`,
@@ -20,7 +22,7 @@ const PAGES: Record<ModuleLibrary, string> = {
   angular: `import { Component } from "@angular/core";\nimport { injectUserSession } from "@hamur/auth/angular";\n\n@Component({\n  template: \`<main><h1>Auth module</h1><p>{{ session.loggedIn() ? "Welcome" : "Logged out" }}</p></main>\`,\n})\nexport default class Page {\n  readonly session = injectUserSession();\n}\n`,
 }
 
-export const files = (library: ModuleLibrary): Record<string, string> => ({
+export const files = (library: Library): Record<string, string> => ({
   [pagePath(library, "auth-module")]: PAGES[library],
 })
 

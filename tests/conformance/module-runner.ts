@@ -9,8 +9,8 @@ import { linkFixtureDeps } from "../utils/vite-compat.ts"
 
 export type ConformanceLibrary = "react" | "vue" | "preact" | "svelte" | "solid" | "html"
 
-/** A library a module's checks can run on: the modules that have an angular entry (`@hamur/image`, `@hamur/icon`) add `conformance-angular`. */
-export type ModuleLibrary = ConformanceLibrary | "angular"
+/** A library a module's checks can run on: the modules that have an angular entry (`@hamur/image`, `@hamur/icon`, `@hamur/content`) add `conformance-angular`, and the ones with a qwik entry (`@hamur/content`) `conformance-qwik`. */
+export type ModuleLibrary = ConformanceLibrary | "angular" | "qwik"
 
 export interface ConformanceCheck {
   /** What the check proves; the failure message starts with it. */
@@ -18,6 +18,8 @@ export interface ConformanceCheck {
   /** The request path, answered by a page or route of the fixture or one the module's `files` adds. */
   path: string
   init?: RequestInit
+  /** A path fetched first, without following a redirect: the cookies it sets are sent with the check's request. */
+  cookiesFrom?: string
   /** Defaults to 200. */
   status?: number
   /** Strings and patterns the body must hold. */
@@ -55,6 +57,7 @@ export const PAGE_EXTENSIONS: Record<ModuleLibrary, string> = {
   svelte: "svelte",
   html: "ts",
   angular: "ts",
+  qwik: "tsx",
 }
 
 export const pagePath = (library: ModuleLibrary, name: string): string =>
@@ -212,13 +215,28 @@ export async function pageStylesheets(app: Pick<Fixture, "fetch">, html: string)
   return parts.join("\n")
 }
 
+async function withCookies(app: Pick<Fixture, "fetch">, path: string, init: RequestInit): Promise<RequestInit> {
+  const entered = await app.fetch(path, { redirect: "manual" })
+  const cookie = entered.headers
+    .getSetCookie()
+    .map((line) => line.split(";")[0])
+    .join("; ")
+  const headers = new Headers(init.headers)
+  headers.set("cookie", cookie)
+  return { ...init, headers }
+}
+
 export async function runCheck(
   def: ConformanceModuleFile,
   library: ModuleLibrary,
   check: ConformanceCheck,
   app: Pick<Fixture, "fetch">,
 ): Promise<void> {
-  const response = await app.fetch(check.path, check.init ?? { headers: { accept: "text/html" } })
+  const init = check.init ?? { headers: { accept: "text/html" } }
+  const response = await app.fetch(
+    check.path,
+    check.cookiesFrom ? await withCookies(app, check.cookiesFrom, init) : init,
+  )
   const body = await response.text()
   assertAnswer(def.module, library, check, {
     status: response.status,

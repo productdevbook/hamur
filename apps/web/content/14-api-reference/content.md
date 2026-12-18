@@ -708,7 +708,7 @@ The type `renderEntry` resolves to.
 
 ## `@hamur/content/react`, `@hamur/content/vue`, `@hamur/content/preact`, `@hamur/content/svelte`, `@hamur/content/solid`, `@hamur/content/html`
 
-Every entry, `@hamur/content/qwik` included, exports `useContentPage`, `useSearchCollection`, `ContentRenderer` and the default prose components `ProseA`, `ProseH1` to `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProsePre`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong` and `ProseEm`, each in its library's form (the html entry's are functions that return a string; the Qwik entry's are `component$`s, which render their children through `<Slot />`). The UI library and its `@hamur/adapter-<library>` are peer dependencies.
+Every entry, `@hamur/content/qwik` and `@hamur/content/angular` included, exports `useContentPage` (`injectContentPage` in Angular), `useSearchCollection` (`injectSearchCollection`), `ContentRenderer`, `editAttrs` and the default prose components `ProseA`, `ProseH1` to `ProseH6`, `ProseP`, `ProseUl`, `ProseOl`, `ProseLi`, `ProseBlockquote`, `ProsePre`, `ProseCode`, `ProseImg`, `ProseTable`, `ProseHr`, `ProseStrong` and `ProseEm`, each in its library's form (the html entry's are functions that return a string; the Qwik entry's are `component$`s, which render their children through `<Slot />`). The UI library and its `@hamur/adapter-<library>` are peer dependencies.
 
 ### `ContentRenderer`
 
@@ -728,7 +728,19 @@ import { ContentRenderer } from "@hamur/content/react"
 
 It renders through the adapter's `MarkdownRenderer`. In Qwik `ContentRenderer` is a `component$`, so a function in `components` must be a `component$` too, and a prose component renders its children with `<Slot />`. Heading anchors are in the AST (`markdown.headingLinks`); there is no option for them. A missing `value` throws `ContentRenderer: value is required` under `hamur dev` and renders nothing in a production build. `html` nodes are left out: `ContentRenderer` gives `MarkdownRenderer` no `raw` writer.
 
+Under draft mode (`previewDraft` of `hamur/adapter`: the request is a draft request, in the browser the first page was answered as one) it writes `data-hamur-edit="<collection>/<id>#<field path>"` on the wrapper element, with the field `body`, and on each element child of the body, with the field `body.children[<index>]`, the index counting every child of the root. Nothing is written without draft mode (`?preview=true` alone writes nothing, on the server or in the browser), for an `excerpt`, for a Markdown AST (it names no entry), or when `unwrap` is set (the blocks are no longer the entry's); the output without draft mode is what it was.
+
 A prose component renders one Markdown element in place of the plain element: `Prose<Tag>`, the tag in PascalCase. It is given the element's attributes as `MarkdownRenderer` writes them (URL values already checked) and its rendered children; a task-list item (`li` with `checked`) always renders as the plain element. The component under `components` wins, then the app's file `app/components/content/Prose<Tag>.<ext>` (also with `components: false`, and in every `MarkdownRenderer` and Markdown page); a tag with neither renders through the default prose component, which writes the plain element. A file `ProseFoo.<ext>` for a name that is not a Markdown element fails the build with `app/components/content/ProseFoo.tsx: "foo" is not a Markdown element; a Markdown component is named in kebab case in Markdown and in PascalCase here (Foo.tsx)`.
+
+### `editAttrs`
+
+`editAttrs(entry, field)` gives `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under draft mode and `{}` otherwise, for an element that renders a field of `entry` (`entry` needs `collection` and `id`; `field` is a frontmatter field or a path such as `body.children[2]`). It reads draft mode with `previewDraft(useApp())` (`injectApp()` in Angular), so each entry calls it where that works: in a component or its render in React, Preact, Vue, Solid, Svelte and Qwik, during a render in html, and in an injection context in Angular, where a template binds it with `[attr.data-hamur-edit]="edit['data-hamur-edit']"`.
+
+```tsx
+import { editAttrs } from "@hamur/content/react"
+
+;<h1 {...editAttrs(entry, "title")}>{entry.title}</h1>
+```
 
 ### `useContentPage`
 
@@ -822,6 +834,22 @@ Each renders the plain element of its name with the attributes and children it i
 ## `@hamur/content/qwik`
 
 The Qwik entry exports the same names as the other libraries, and its two peer dependencies are `@qwik.dev/core` and `@hamur/adapter-qwik`. `ContentRenderer` and the prose components are `component$`s, `useContentPage` returns a read-only signal and `useSearchCollection` gives `search` and `init` as QRLs; the sections above describe each in its Qwik form.
+
+## `@hamur/content/angular`
+
+The Angular entry exports `ContentRenderer`, the default prose components, `editAttrs`, `injectContentPage` and `injectSearchCollection`. Its peer dependencies are `@angular/core` and `@hamur/adapter-angular`. `ContentRenderer` is the component `<hamur-content>` with the inputs `value`, `components`, `tag`, `excerpt` and `unwrap`; it builds its wrapper element and its children with the renderer, so Angular skips hydration for it and the browser builds them again from the same AST. A prose component is a component whose selector is its element (`ProseH1` is `h1`, `ProseA` is `a`), so the element it writes is its host and the attributes of the Markdown element land on it; `ProseA` writes `Link`'s attributes and its active and exact-active classes for an internal `href` and a plain `href` for any other. A prose component of your own passed in `components` may extend one; a `Prose<Tag>` file in `app/components/content/` cannot import `@hamur/content/angular`, which imports that file.
+
+### `injectContentPage`
+
+`injectContentPage(collection)` is `useContentPage` in an injection context: it returns a `Signal` of the entry, `undefined` while it loads, and reading it throws the 404 when there is no entry.
+
+### `injectSearchCollection`
+
+`injectSearchCollection(name, { immediate? })` is `useSearchCollection` in an injection context: `status` is a read-only `Signal`, `search` and `init` are as in the other entries, and `immediate` loads the index once the page has rendered in the browser.
+
+### `InjectSearchCollectionResult`
+
+The type `injectSearchCollection` returns: `{ status: Signal<SearchStatus>, search, init }`.
 
 ## `@hamur/content/diagnostics`
 

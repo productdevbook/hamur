@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import type { ConformanceCheck, ConformanceLibrary } from "../module-runner.ts"
+import type { ConformanceCheck, ModuleLibrary } from "../module-runner.ts"
 
 export const module = "@hamur/content"
+
+/** The key the draft cookie is signed with; a test value, never a secret. */
+export const env = { HAMUR_KEY: Buffer.from(new Uint8Array(32).fill(9)).toString("base64url") }
 
 const CONFIG = `import { defineCollection, defineContentConfig } from "@hamur/content";
 
@@ -24,14 +27,28 @@ export const contentNotes = defineHandler({
 `
 
 /** The fixture's own `server/index.ts` with the route added, so its other routes stay. */
-const serverIndex = (library: ConformanceLibrary): string =>
-  `${readFileSync(join(import.meta.dir, `../../fixtures/conformance-${library}/server/index.ts`), "utf8")}\nexport { contentNotes } from "./content-notes.ts";\n`
+const serverIndex = (library: ModuleLibrary): string =>
+  `${readFileSync(join(import.meta.dir, `../../fixtures/conformance-${library}/server/index.ts`), "utf8")}\nexport { contentNotes } from "./content-notes.ts";\nexport { contentDraft } from "./content-draft.ts";\n`
 
-export const files = (library: ConformanceLibrary): Record<string, string> => ({
+const DRAFT = `import { defineHandler, sendRedirect, useDraftMode } from "hamur/server";
+
+export const contentDraft = defineHandler({
+  route: "/api/content-draft",
+  method: "GET",
+  raw: true,
+  handler(_, { event }) {
+    useDraftMode(event).enable();
+    return sendRedirect(event, "/");
+  },
+});
+`
+
+export const files = (library: ModuleLibrary): Record<string, string> => ({
   "content.config.ts": CONFIG,
   "content/notes/1.first.md": "---\ntitle: First note\n---\n\nOne.\n",
   "content/notes/2.second.md": "# Second note\n\nTwo.\n",
   "server/content-notes.ts": ROUTE,
+  "server/content-draft.ts": DRAFT,
   "server/index.ts": serverIndex(library),
 })
 
@@ -77,5 +94,25 @@ export const checks: ConformanceCheck[] = [
     name: "K85 · the app's ProsePre gets the pre's filename and highlights as props",
     path: "/content-renderer",
     contains: [/<pre\b[^>]*\bdata-filename="a\.ts"[^>]*>/, /<pre\b[^>]*\bdata-highlights="1,3"[^>]*>/],
+  },
+  {
+    name: "an entry renders as the page does without draft mode: no data-hamur-edit",
+    path: "/content-entry",
+    contains: ["Content entry", DOCUMENT],
+    excludes: ["data-hamur-edit"],
+  },
+  {
+    name: "under draft mode the entry's wrapper and each block carry data-hamur-edit, and the document is the same",
+    path: "/content-entry",
+    cookiesFrom: "/api/content-draft",
+    init: { headers: { accept: "text/html" } },
+    contains: [
+      "Content entry",
+      DOCUMENT,
+      /<div\b[^>]*\bdata-hamur-edit="notes\/intro#body"/,
+      /<h2\b[^>]*\bdata-hamur-edit="notes\/intro#body\.children\[0\]"/,
+      /<p\b[^>]*\bdata-hamur-edit="notes\/intro#body\.children\[1\]"/,
+      /<pre\b[^>]*\bdata-hamur-edit="notes\/intro#body\.children\[2\]"/,
+    ],
   },
 ]

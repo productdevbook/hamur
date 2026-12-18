@@ -443,7 +443,7 @@ type QwikFiles = Map<string, string>
  * A package that peers on `@qwik.dev/core` publishes its `component$` files in the form Qwik libraries publish, compiled by the
  * Qwik adapter in `lib` mode to `dist/<name>.qwik.mjs`, which an app's optimizer step splits again.
  */
-async function qwikLibrary(pkgDir: string, pkg: Json): Promise<QwikFiles | undefined> {
+export async function qwikLibrary(pkgDir: string, pkg: Json): Promise<QwikFiles | undefined> {
   if (!pkg.peerDependencies?.["@qwik.dev/core"]) return undefined
   const adapter = pkg.name === "@hamur/adapter-qwik" ? pkgDir : join(dirname(pkgDir), "adapter-qwik")
   const { compileLibrary } = (await import(join(adapter, "src/library.ts"))) as {
@@ -460,7 +460,7 @@ const relativeSpecifier = (from: string, to: string): string => {
 }
 
 /** Each compiled file goes to `dist/`, its relative imports pointed back at `src/`; the published source re-exports it. */
-function writeQwikFiles(compiled: QwikFiles, pkgDir: string, publishDir: string): void {
+export function writeQwikFiles(compiled: QwikFiles, pkgDir: string, publishDir: string): void {
   const src = realpathSync(join(pkgDir, "src"))
   for (const [file, code] of compiled) {
     const rel = relativePath(src, realpathSync(file))

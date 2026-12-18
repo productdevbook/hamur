@@ -1,8 +1,10 @@
 import { createElement, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from "react"
-import { Link, MarkdownRenderer, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-react"
+import { Link, MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-react"
+import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
 import type { PageEntry, PageFields } from "../types.ts"
+import { EDIT_ATTRIBUTE, editAttributes, type EditTarget } from "./edit.ts"
 import { checkPageCollection, loadPage, pageHead, pageKey, pageSeo, settledPage, type ContentPage } from "./page.ts"
 import { isInternal, prepare } from "./prose.ts"
 import {
@@ -95,14 +97,28 @@ const DEFAULTS = {
 
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */
 export function ContentRenderer({ value, components, tag = "div", excerpt, unwrap }: ContentRendererProps): ReactNode {
-  const prepared = prepare({ value, components, defaults: DEFAULTS, excerpt, unwrap, rename: { class: "className" } })
+  const draft = previewDraft(useApp())
+  const prepared = prepare({
+    value,
+    components,
+    defaults: DEFAULTS,
+    excerpt,
+    unwrap,
+    rename: { class: "className" },
+    edit: draft,
+  })
   return prepared
     ? createElement(
         tag,
-        null,
+        prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : null,
         createElement(MarkdownRenderer, { value: prepared.root, components: prepared.components }),
       )
     : null
+}
+
+/** `{ "data-hamur-edit": "<collection>/<id>#<field>" }` under draft mode and `{}` otherwise, to spread on the element that renders an entry's `field` (a frontmatter field, or a path such as `body.children[2]`). */
+export function editAttrs(entry: EditTarget, field: string): Record<string, string> {
+  return previewDraft(useApp()) ? editAttributes(entry, field) : {}
 }
 
 export interface UseSearchCollectionResult {

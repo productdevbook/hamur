@@ -1,11 +1,13 @@
 import { Component, input } from "@angular/core"
 
 @Component({
-  template: `<pre
-    [attr.data-language]="language()"
-    [attr.data-filename]="filename()"
-    [attr.data-highlights]="highlights()?.join(',')"
-  ><ng-content /></pre>`,
+  selector: "pre",
+  template: `<ng-content />`,
+  host: {
+    "[attr.data-language]": "language()",
+    "[attr.data-filename]": "filename()",
+    "[attr.data-highlights]": "highlights()?.join(',')",
+  },
 })
 export default class ProsePre {
   readonly language = input<string>()
