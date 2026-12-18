@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { accessFingerprint, diagnostic, servesTenants } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
+import { handlerRouteRecords } from "../../hamur/src/build/functions.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { loadMigrations } from "../../db/src/build/migrations.ts"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
@@ -425,6 +426,9 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
   expect(await appCmsTable([found[0]!, found[1]!], root)).toBeUndefined()
 })
 
+const CONTENT_HANDLERS =
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryOther"
+
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
 
@@ -459,7 +463,7 @@ test(
     expect(await hamur.vfs.source("#hamur/cms/files", "server")).toContain("export { store };")
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const trailingSlash = "ignore";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
-    expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries } from "./admin.ts";')
+    expect(door).toContain(`export { cmsAdmin, cmsAdminApi, cmsAdminPages, ${CONTENT_HANDLERS} } from "./admin.ts";`)
     expect(door).toContain('import { adminFrames } from "./admin.ts";')
     expect(door).toContain('plugins: [warnTagIndex, previewHook, installEntries("default"), adminFrames]')
     const handlers = await Bun.file(join(hamur.options.buildDir, "cms/server/admin.ts")).text()
@@ -557,12 +561,40 @@ test(
     const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
     const { cmsAdminHandlers, cmsDoor } = await import("./build/door.ts")
     expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
-      'import { adminApi, adminPage } from "./a.ts";\nimport { entriesApi } from "./e.ts";',
+      `import { adminApi, adminPage } from "./a.ts";\nexport { adminFrames } from "./a.ts";\nexport { ${CONTENT_HANDLERS} } from "./e.ts";`,
     )
     expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts" })).not.toContain("cmsAdmin")
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
+    expect(await fixed.vfs.source("#hamur/cms/admin", "server")).toContain('export const connection = "default";')
     expect(await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()).not.toContain("cmsAdmin")
+  },
+  TIMEOUT,
+)
+
+test(
+  "the routes of /api/_cms/ are the app's, and its OpenAPI document declares the access token they name",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
+    const hamur = await createContext({ rootDir: app.root, overrides: { server: { openapi: true } } })
+    const routes = handlerRouteRecords(hamur)
+      .filter(({ path }) => path.startsWith("/api/_cms/"))
+      .map(({ method, path }) => `${method} ${path}`)
+    expect(routes.sort()).toEqual([
+      "DELETE /api/_cms/:collection/:id",
+      "GET /api/_cms/**:path",
+      "GET /api/_cms/:collection",
+      "GET /api/_cms/:collection/:id",
+      "PATCH /api/_cms/:collection/:id",
+      "POST /api/_cms/:collection",
+      "POST /api/_cms/:collection/:id/publish",
+      "POST /api/_cms/:collection/:id/unpublish",
+    ])
+    expect(hamur.options.server.openapi).toMatchObject({
+      components: { securitySchemes: { accessToken: { type: "http", scheme: "bearer" } } },
+    })
+    const plain = await createContext({ rootDir: app.root })
+    expect(plain.options.server.openapi).toBeFalsy()
   },
   TIMEOUT,
 )

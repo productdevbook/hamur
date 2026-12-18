@@ -14,13 +14,23 @@ import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
+import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
-import { defineMiddleware, revalidateTag, useEvent, useSession, type HamurEvent, type TenantSource } from "hamur/server"
+import {
+  defineMiddleware,
+  revalidateTag,
+  useEvent,
+  useSession,
+  useSiteConfig,
+  type HamurEvent,
+  type TenantSource,
+} from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { settingsTag } from "./cache-tags.ts"
 import { createCollection, createCollectionReader, listCollections, updateCollection } from "./collections.ts"
+import { createContentApi } from "./content-api.ts"
 import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
 import { previewLink, readPreviewLink } from "./preview.ts"
@@ -32,12 +42,19 @@ import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 mockAuthTemplates()
 mock.module("#hamur/auth/options", () => ({ session: {} }))
 mock.module("#hamur/auth/single-use", () => ({ singleUse: { preset: "bun" } }))
-mock.module("#hamur/auth/access-tokens", () => ({ accessTokens: undefined }))
+mock.module("#hamur/auth/access-tokens", () => ({
+  accessTokens: {
+    loadDb: async () => ({ useDatabase: () => db }),
+    loadUser: async () => ({ default: async (id: string) => ({ id }) }),
+  },
+}))
 mock.module("#hamur/auth/atproto", () => ({ routes: [], hostFetch: undefined }))
 mock.module("#hamur/auth/email", () => ({ email: undefined, siteUrl: null, templates: [], loadMail: undefined }))
 mock.module("#hamur/auth/webauthn", () => ({ webauthn: { used: false, listedHosts: false } }))
 const { answerHandoff, handoffURL, HANDOFF } = await import("./handoff.ts")
-const { createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
+const { createAccessToken, createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
+const { asToken } = await import("./as-token.ts")
+const { requestUser } = await import("./admin/session-user.ts")
 
 const USED = "This sign-in link is used or expired. Open the site's admin again from your account."
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
@@ -174,6 +191,29 @@ describe("the tenant source over cms_domains and cms_tenants", () => {
 const pages = createStore({ posts: { type: "page", expose: true, store: "db" } }, { cache: false })
 const collections = createCollectionReader(() => db, ["posts"])
 const entriesApi = createEntriesApi({ store: pages, collections, baseURL: "/" })
+const contentApi = createContentApi({
+  deps: {
+    admin: {
+      path: "/admin",
+      baseURL: "/",
+      trailingSlash: "ignore",
+      assets: { styles: [] },
+      collections: [{ name: "posts", type: "page", schema: {} }],
+    },
+    schemas: {},
+    appCollections: ["posts"],
+    db: () => db,
+    user: requestUser,
+    tenant: (event) => useSiteConfig(event).tenant,
+    site: () => ({ name: "Site" }),
+    login: "/login",
+    announce: async () => {},
+  },
+  visitor: entriesApi,
+  asToken,
+  baseURL: "/",
+  orderOf: () => undefined,
+})
 const siteOutputs = () =>
   createOutputs({
     pages: ["posts"],
@@ -289,7 +329,7 @@ function serve(
                 Response.json(await outputs.sitemap(event, { offset: 0, limit: 100 })),
               ),
             },
-            { route: "/api/_cms/**", handler: defineMiddleware(({ event }) => entriesApi(event)) },
+            { route: "/api/_cms/**", handler: defineMiddleware(({ event }) => contentApi(event)) },
             {
               route: "/api/events",
               handler: defineMiddleware(async ({ event }) =>
@@ -316,6 +356,12 @@ function serve(
             {
               route: "/me",
               handler: defineMiddleware(async ({ event }) => Response.json(await getUserSession(event))),
+            },
+            {
+              route: "/token",
+              handler: defineMiddleware(async ({ event }) =>
+                Response.json(await createAccessToken(event, { name: "t" })),
+              ),
             },
             {
               route: "/legacy",
@@ -868,6 +914,58 @@ describe("sessions per tenant", () => {
     expect(await refused.json()).toMatchObject({ message: "This session is not valid for this site" })
     expect(refused.headers.getSetCookie()[0]).toContain("Max-Age=0")
     expect(await (await get("http://example.com/me", json)).json()).toMatchObject({ user: { id: "u0" } })
+  })
+})
+
+describe("the write API per tenant", () => {
+  test("a session and a token of A read and change A's entries alone, and are the 401 on B, where the user is a member too", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("b", [{ host: "b.com", primary: true }])
+    await db.exec("delete from cms_memberships")
+    await db.exec(
+      "create table if not exists access_tokens (id text primary key, user_id text, name text, token_hash text, scopes text, expires_at text, last_used_at text, created_at text, tenant_id text)",
+    )
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at)
+      values ('a', 'u1', 'admin', ${NOW}), ('b', 'u1', 'admin', ${NOW})`
+    await entry("a", "mine", "/mine", "draft", "Of a")
+    await entry("b", "theirs", "/theirs", "draft", "Of b")
+    await useCmsPolicies({ database: () => db, user: requestUser, tenant: (event) => useSiteConfig(event).tenant })
+    const { get } = serve()
+    const cookie = cookieOf(await get("http://a.com/login"))
+    const { token } = (await (await get("http://a.com/token", { headers: { cookie } })).json()) as { token: string }
+    const rows = () => db.sql`select tenant_id, id, version from cms_entries order by tenant_id, id`
+    const before = await rows()
+    for (const [door, headers] of [
+      ["session", { cookie }],
+      ["token", { authorization: `Bearer ${token}` }],
+    ] as const) {
+      const ask = async (url: string, method = "GET", json?: unknown) => {
+        const answer = await get(url, {
+          method,
+          headers: { ...headers, accept: "application/json", ...(json ? { "content-type": "application/json" } : {}) },
+          ...(json ? { body: JSON.stringify(json) } : {}),
+        })
+        return [answer.status, await answer.json()]
+      }
+      const refused = [401, { message: `This ${door} is not valid for this site` }]
+      const save = { version: 1, data: { title: "Taken" } }
+      expect(await ask("http://a.com/api/_cms/posts?drafts=1")).toMatchObject([
+        200,
+        [{ entry: { id: "mine" }, version: 1 }],
+      ])
+      expect((await ask("http://a.com/api/_cms/posts/theirs?drafts=1"))[0]).toBe(404)
+      expect((await ask("http://a.com/api/_cms/posts/theirs", "PATCH", save))[0]).toBe(404)
+      expect((await ask("http://a.com/api/_cms/posts/theirs/publish", "POST", save))[0]).toBe(404)
+      expect((await ask("http://a.com/api/_cms/posts/theirs", "DELETE", save))[0]).toBe(404)
+      expect(await ask("http://b.com/api/_cms/posts?drafts=1")).toEqual(refused)
+      expect(await ask("http://b.com/api/_cms/posts/theirs?drafts=1")).toEqual(refused)
+      expect(await ask("http://b.com/api/_cms/posts", "POST", { data: {} })).toEqual(refused)
+      expect(await ask("http://b.com/api/_cms/posts/theirs", "PATCH", save)).toEqual(refused)
+      expect(await ask("http://b.com/api/_cms/posts/theirs/publish", "POST", save)).toEqual(refused)
+      expect(await ask("http://b.com/api/_cms/posts/theirs/unpublish", "POST", save)).toEqual(refused)
+      expect(await ask("http://b.com/api/_cms/posts/theirs", "DELETE", save)).toEqual(refused)
+    }
+    expect(await rows()).toEqual(before)
   })
 })
 

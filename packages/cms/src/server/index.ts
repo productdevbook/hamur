@@ -5,10 +5,12 @@ import { queryCollection } from "@hamur/content/server"
 import { useDatabase } from "@hamur/db/server"
 import type { HamurEvent } from "hamur/server"
 import type { CmsMenuItem, CmsTenant } from "../types.ts"
+import type { CmsEntryWriter } from "./entry-writer.ts"
 import { createMenuReader, type EntryPaths } from "./menus.ts"
 import { createTenantReader } from "./tenants.ts"
 
 export type { CmsUser, CmsUsers } from "../types.ts"
+export type { CmsEntryInput, CmsEntryWriter } from "./entry-writer.ts"
 
 const database = () => useDatabase(connection)
 
@@ -38,4 +40,19 @@ export function useTenant(
   event: HamurEvent,
 ): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined> {
   return readTenant(event)
+}
+
+/**
+ * The changes of the entries of `collection` on the request's site, as `/api/_cms/<collection>` makes them: for the user of the session, or of
+ * the access token under `requireAccessToken`, with the same checks. A refusal is thrown as a `HamurError`; a 422 has its `issues` in `data`.
+ */
+export function cmsEntry(event: HamurEvent, collection: string): CmsEntryWriter {
+  const writer = async () => (await import("./site-content.ts")).entryWriter(event, collection)
+  return {
+    create: async (entry) => (await writer()).create(entry),
+    update: async (id, change) => (await writer()).update(id, change),
+    publish: async (id, options) => (await writer()).publish(id, options),
+    unpublish: async (id, options) => (await writer()).unpublish(id, options),
+    delete: async (id, options) => (await writer()).delete(id, options),
+  }
 }

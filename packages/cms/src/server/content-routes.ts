@@ -1,0 +1,246 @@
+import { defineHandler, type HamurEvent, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
+import { contentApi } from "./site-content.ts"
+
+type Json = Record<string, unknown>
+
+const STRING = { type: "string" }
+const VERSION = { type: "integer", minimum: 0 }
+const DATE = { type: "string", format: "date-time" }
+const object = (properties: Json, required: string[] = Object.keys(properties)): Json => ({
+  type: "object",
+  properties,
+  ...(required.length ? { required } : {}),
+})
+const listOf = (items: Json): Json => ({ type: "array", items })
+
+const STATUS = { enum: ["draft", "scheduled", "published", "archived"] }
+const ENTRY = {
+  ...object({ id: STRING, path: STRING, locale: STRING, body: { description: "The Markdown AST" } }, ["id"]),
+  additionalProperties: true,
+}
+const DRAFT = object({ entry: ENTRY, status: STATUS, version: VERSION })
+const WRITTEN = object({ version: VERSION })
+const MOVED = object({ version: VERSION, status: STATUS })
+const ERROR = object({ message: STRING })
+const INVALID = object({
+  message: STRING,
+  issues: listOf(object({ message: STRING, path: listOf({ type: ["string", "integer"] }) })),
+})
+
+const content = (schema: Json) => ({ content: { "application/json": { schema } } })
+const refusal = (description: string, schema: Json = ERROR) => ({ description, ...content(schema) })
+const body = (schema: Json) => ({ required: true, ...content(schema) })
+
+const COLLECTION = { collection: { ...STRING, description: "The name of the collection" } }
+const IDS = { ...COLLECTION, id: { ...STRING, description: "The id of the entry, a `/` in it as `%2F`" } }
+const DRAFTS = {
+  const: "1",
+  description:
+    "`1` reads the latest rows as a member, each with its `status` and `version`, in place of the published entries.",
+}
+
+/** The path and query parameters as OpenAPI lists them; `contentApi` checks what is sent. */
+const parameters = (properties: Json): StandardSchemaV1 & StandardJSONSchemaV1 => ({
+  "~standard": {
+    version: 1,
+    vendor: "hamur-cms",
+    validate: (value) => ({ value }),
+    jsonSchema: { input: () => object(properties, []), output: () => object(properties, []) },
+  },
+})
+
+const TOKEN = { accessToken: [] }
+const MEMBER_REFUSALS = {
+  401: refusal("No signed-in user, or an access token or a session that is not valid for this site"),
+  403: refusal("Not a member of the site, or the policies refuse the action"),
+}
+const MISSING = refusal("No such collection or entry")
+const CONFLICT = "The entry changed since it was read, or its state refuses the change"
+
+const READ = {
+  tags: ["cms"],
+  security: [{}, TOKEN],
+  responses: { 400: refusal("A bad query"), ...MEMBER_REFUSALS, 404: MISSING },
+}
+const READ_AS =
+  "Without `drafts` the answer is the same for every caller. With `drafts=1` the caller is the user of the access token or of the session, and the answer is never stored by a cache."
+const WRITE = {
+  tags: ["cms"],
+  security: [TOKEN],
+  responses: {
+    400: refusal("A bad body"),
+    ...MEMBER_REFUSALS,
+    404: MISSING,
+    409: refusal(CONFLICT),
+    413: refusal("The body is over the server's limit"),
+    415: refusal("The body is not application/json"),
+  },
+}
+const WRITE_AS = "The caller is the user of the access token, or of the session on a request from the site itself."
+
+const answer = (_: unknown, { event }: { event: HamurEvent }) => contentApi(event)
+
+export const cmsEntries = defineHandler({
+  route: "/api/_cms/:collection",
+  method: "GET",
+  raw: true,
+  input: parameters({
+    ...COLLECTION,
+    drafts: DRAFTS,
+    order: {
+      ...STRING,
+      description: "Comma-separated `field`, `field:asc` or `field:desc`; the collection's order without it.",
+    },
+    limit: { type: "integer", minimum: 0, description: "At most 100, which is the default." },
+    skip: { type: "integer", minimum: 0 },
+  }),
+  meta: {
+    ...READ,
+    summary: "List the entries of a collection",
+    description: `${READ_AS} Filter with \`where[field]=value\` or \`where[field][operator]=value\`, as at \`/api/_content/<collection>\`.`,
+    operationId: "listCmsEntries",
+    responses: {
+      200: {
+        description: "The entries, or with `drafts=1` their latest rows",
+        ...content({ oneOf: [listOf(ENTRY), listOf(DRAFT)] }),
+      },
+      ...READ.responses,
+    },
+  },
+  handler: answer,
+})
+
+export const cmsEntryRead = defineHandler({
+  route: "/api/_cms/:collection/:id",
+  method: "GET",
+  raw: true,
+  input: parameters({ ...IDS, drafts: DRAFTS }),
+  meta: {
+    ...READ,
+    summary: "Read an entry",
+    description: READ_AS,
+    operationId: "getCmsEntry",
+    responses: {
+      200: { description: "The entry, or with `drafts=1` its latest row", ...content({ oneOf: [ENTRY, DRAFT] }) },
+      ...READ.responses,
+      409: refusal("With `drafts=1`, the entry changed while it was read"),
+    },
+  },
+  handler: answer,
+})
+
+const FIELDS = {
+  path: { type: ["string", "null"] },
+  data: { type: "object" },
+  body: { description: "The Markdown AST" },
+}
+
+export const cmsEntryCreate = defineHandler({
+  route: "/api/_cms/:collection",
+  method: "POST",
+  status: 201,
+  raw: true,
+  input: parameters(COLLECTION),
+  meta: {
+    ...WRITE,
+    summary: "Create an entry",
+    description: `A draft. ${WRITE_AS}`,
+    operationId: "createCmsEntry",
+    requestBody: body(object({ id: STRING, locale: STRING, ...FIELDS }, ["data"])),
+    responses: {
+      201: { description: "Created", ...content(object({ id: STRING, version: VERSION })) },
+      ...WRITE.responses,
+      409: refusal("The id or the path is taken"),
+      422: refusal("`data` does not pass the collection's schema", INVALID),
+    },
+  },
+  handler: answer,
+})
+
+export const cmsEntryUpdate = defineHandler({
+  route: "/api/_cms/:collection/:id",
+  method: "PATCH",
+  raw: true,
+  input: parameters(IDS),
+  meta: {
+    ...WRITE,
+    summary: "Save an entry",
+    description: WRITE_AS,
+    operationId: "updateCmsEntry",
+    requestBody: body(object({ version: VERSION, ...FIELDS }, ["version"])),
+    responses: {
+      200: { description: "Saved", ...content(WRITTEN) },
+      ...WRITE.responses,
+      422: refusal("`data` does not pass the collection's schema", INVALID),
+    },
+  },
+  handler: answer,
+})
+
+export const cmsEntryDelete = defineHandler({
+  route: "/api/_cms/:collection/:id",
+  method: "DELETE",
+  raw: true,
+  input: parameters({
+    ...IDS,
+    purge: { const: "1", description: "`1` deletes an entry that is in the trash for good." },
+  }),
+  meta: {
+    ...WRITE,
+    summary: "Move an entry to the trash, or delete it for good",
+    description: WRITE_AS,
+    operationId: "deleteCmsEntry",
+    requestBody: body(WRITTEN),
+    responses: {
+      200: {
+        description: "In the trash, or with `purge=1` deleted",
+        ...content({ oneOf: [WRITTEN, object({ id: STRING })] }),
+      },
+      ...WRITE.responses,
+    },
+  },
+  handler: answer,
+})
+
+export const cmsEntryPublish = defineHandler({
+  route: "/api/_cms/:collection/:id/publish",
+  method: "POST",
+  raw: true,
+  input: parameters(IDS),
+  meta: {
+    ...WRITE,
+    summary: "Publish or schedule an entry",
+    description: `A future \`at\` schedules it. ${WRITE_AS}`,
+    operationId: "publishCmsEntry",
+    requestBody: body(
+      object({ version: VERSION, at: DATE, until: { ...DATE, type: ["string", "null"] } }, ["version"]),
+    ),
+    responses: { 200: { description: "Published or scheduled", ...content(MOVED) }, ...WRITE.responses },
+  },
+  handler: answer,
+})
+
+export const cmsEntryUnpublish = defineHandler({
+  route: "/api/_cms/:collection/:id/unpublish",
+  method: "POST",
+  raw: true,
+  input: parameters(IDS),
+  meta: {
+    ...WRITE,
+    summary: "Return an entry to draft",
+    description: WRITE_AS,
+    operationId: "unpublishCmsEntry",
+    requestBody: body(WRITTEN),
+    responses: { 200: { description: "A draft again", ...content(MOVED) }, ...WRITE.responses },
+  },
+  handler: answer,
+})
+
+/** Any other path below `/api/_cms/`: 404. */
+export const cmsEntryOther = defineHandler({
+  route: "/api/_cms/**:path",
+  method: "GET",
+  raw: true,
+  meta: { hidden: true },
+  handler: answer,
+})

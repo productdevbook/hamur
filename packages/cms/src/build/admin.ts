@@ -118,8 +118,7 @@ export function adminModule(
 /**
  * The admin at `cms.admin.path`: its chunks from `admin-dist/` and what its answers read; the door's plugin keeps its answers out
  * of every frame. A static build serves no admin: its admin is a deployment of its own on a server preset, and the policies of that
- * one app compile in both. Returns the path the
- * door's handlers answer, or `undefined`.
+ * one app compile in both, as does what `cmsEntry` reads. Returns the path the door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
   { admin, connection, mixed, users }: ResolvedCmsOptions,
@@ -131,10 +130,10 @@ export function setupAdmin(
   const usersFile = users === undefined ? undefined : resolve(rootDir, users)
   if (usersFile !== undefined && !existsSync(usersFile))
     throw new DiagnosticError(HAMUR_E7125, { file: JSON.stringify(users) })
-  if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
+  const isStatic = runtimeName(hamur.options.preset) === "static" && !hamur.options.dev
   const { baseURL, trailingSlash } = hamur.options.app
-  if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
-  else {
+  if (!isStatic && manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
+  else if (!isStatic) {
     const warn = () => useLogger("cms").warn(diagnostic(HAMUR_W7120, {}))
     hamur.hooks.hook("build:before", warn)
     hamur.hooks.hook("dev:ready", warn)
@@ -168,5 +167,5 @@ export function setupAdmin(
       })
     },
   })
-  return admin.path
+  return isStatic ? undefined : admin.path
 }

@@ -1,0 +1,113 @@
+import { createError, getQuery, noStore, type HamurEvent } from "hamur/server"
+import { restQuery } from "@hamur/content/db"
+import { adminAccess, NOT_A_MEMBER } from "./admin/access.ts"
+import { answer, answerRefusal, bad, bodyOf, entryChanges, openCollection, shown } from "./admin/api.ts"
+import type { AdminDeps } from "./admin/types.ts"
+import { answerMessage, refuseType, refuseWrite } from "./admin/write.ts"
+import { listDrafts, readDraft, type DraftSource } from "./draft-entries.ts"
+import { segmentsOf } from "./entries-api.ts"
+
+export interface ContentApiOptions {
+  /** The admin's, with the user of a session or of an access token. */
+  deps: AdminDeps
+  /** The answer of a `GET` that does not ask for drafts, whoever asks. */
+  visitor(event: HamurEvent): Promise<Response>
+  /** `run` as the user of the request's access token; throws its 401. */
+  asToken(event: HamurEvent, run: () => Promise<Response>): Promise<Response>
+  /** `app.baseURL`. */
+  baseURL: string
+  /** The `order` of a collection of `content.config.ts`. */
+  orderOf(collection: string): DraftSource["order"]
+  /** The most values one statement binds. */
+  maxValues?(): number | undefined
+}
+
+/** The id of the request's user, a member of its site; throws the 401 or the 403 of anyone else. */
+export async function memberOf(event: HamurEvent, deps: AdminDeps): Promise<string> {
+  const access = await adminAccess(deps.db(), deps.tenant(event), await deps.user(event))
+  if (access.state === "signed-out") throw createError({ status: 401, message: "Unauthorized" })
+  if (access.state === "outsider") throw createError({ status: 403, message: NOT_A_MEMBER })
+  return access.user
+}
+
+/** Whether the query parameter `name` is `1`; the 400 of any other value. */
+function asked(event: HamurEvent, name: "drafts" | "purge"): boolean {
+  const value = getQuery(event)[name]
+  if (value === undefined) return false
+  if (value !== "1") throw bad(`${name} must be 1 (got ${shown(value)})`)
+  return true
+}
+
+const usesToken = ({ request }: HamurEvent) =>
+  /^bearer(?: |$)/i.test(request.headers.get("authorization")?.trim() ?? "")
+
+/**
+ * `/api/_cms/**`. A `GET` answers everyone what a visitor reads. `?drafts=1` and the writes act as the access token's user, or without one as
+ * the session's, a member of the request's site whom the policies `allow`; a token is never answered as the session beside it.
+ */
+export function createContentApi({ deps, visitor, asToken, baseURL, orderOf, maxValues }: ContentApiOptions) {
+  async function drafts(event: HamurEvent, collection: string, id: string | undefined): Promise<Response> {
+    const { edited, writer } = await openCollection(event, deps, await memberOf(event, deps), collection)
+    const [order, most] = [orderOf(collection), maxValues?.()]
+    const source: DraftSource = {
+      db: writer.db,
+      tenant: writer.tenant,
+      collection,
+      type: edited.type,
+      ...(order ? { order } : {}),
+      ...(edited.mixed ? { files: await deps.mixed!.files(collection) } : {}),
+      ...(most === undefined ? {} : { maxValues: most }),
+    }
+    if (id === undefined)
+      return answer(
+        await listDrafts(event, source, () => {
+          const { drafts: _, ...query } = getQuery(event)
+          return restQuery(query)
+        }),
+      )
+    const found = await readDraft(event, source, id)
+    return found
+      ? answer(found)
+      : answerMessage(404, `no entry ${shown(id)} in collection ${shown(collection)} on this site`)
+  }
+
+  async function change(event: HamurEvent, [collection, id, action]: [string, string?, string?]): Promise<Response> {
+    const { method } = event.request
+    const user = await memberOf(event, deps)
+    const body = await bodyOf(event)
+    const open = await openCollection(event, deps, user, collection)
+    if (id === undefined) return answer(await entryChanges.create(open, body), 201)
+    if (action !== undefined) return answer(await entryChanges[action as "publish" | "unpublish"](open, id, body))
+    if (method === "PATCH") return answer({ version: (await entryChanges.update(open, id, body)).version })
+    return answer(await entryChanges[asked(event, "purge") ? "purge" : "trash"](open, id, body))
+  }
+
+  const isWrite = (method: string, [, id, action]: readonly string[]) =>
+    id === undefined
+      ? method === "POST"
+      : action === undefined
+        ? method === "PATCH" || method === "DELETE"
+        : method === "POST" && (action === "publish" || action === "unpublish")
+
+  return async (event: HamurEvent): Promise<Response> => {
+    const segments = segmentsOf(event, baseURL, 3) as [string, string?, string?] | undefined
+    const { method } = event.request
+    const reads = (method === "GET" || method === "HEAD") && segments !== undefined && segments.length < 3
+    if (!segments || !(reads || isWrite(method, segments as string[]))) return answerMessage(404, "Not Found")
+    if (reads && !event.url.searchParams.has("drafts")) return visitor(event)
+    const token = usesToken(event)
+    try {
+      if (reads) {
+        noStore(event)
+        asked(event, "drafts")
+      } else {
+        const refusal = token ? refuseType(event) : refuseWrite(event)
+        if (refusal) return refusal
+      }
+      const run = () => (reads ? drafts(event, segments[0], segments[1]) : change(event, segments))
+      return await (token ? asToken(event, run) : run())
+    } catch (error) {
+      return answerRefusal(error)
+    }
+  }
+}
