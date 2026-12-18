@@ -2,10 +2,10 @@
 <script lang="ts">
   import Part from '../../internals/Part.svelte'
   import { provideInstance, usePart, usePrimitive } from '../../internals/primitive.svelte'
-  import type { RootProps } from '../../internals/primitive.svelte'
+  import type { BottomNavigationItemProps } from '../types'
   import { bottomNavigationItemPrimitive as primitive } from '@hamur/ui-dom/bottom-navigation'
 
-  let { ref = $bindable(null), ...rest }: RootProps<typeof primitive, 'root'> = $props()
+  let { ref = $bindable(null), ...rest }: BottomNavigationItemProps = $props()
   const uid = $props.id()
   const instance = usePrimitive(primitive, () => ({  }), uid)
   provideInstance(instance)

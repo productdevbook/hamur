@@ -2,10 +2,10 @@
 <script lang="ts">
   import Part from '../../internals/Part.svelte'
   import { provideInstance, usePart, usePrimitive } from '../../internals/primitive.svelte'
-  import type { RootProps } from '../../internals/primitive.svelte'
+  import type { BottomNavigationRootProps } from '../types'
   import { bottomNavigationPrimitive as primitive } from '@hamur/ui-dom/bottom-navigation'
 
-  let { collapseOnScroll, scrollContainer, navigationKeys, ref = $bindable(null), ...rest }: RootProps<typeof primitive, 'root'> = $props()
+  let { collapseOnScroll, scrollContainer, navigationKeys, ref = $bindable(null), ...rest }: BottomNavigationRootProps = $props()
   const uid = $props.id()
   const instance = usePrimitive(primitive, () => ({ collapseOnScroll, scrollContainer, navigationKeys }), uid)
   provideInstance(instance)

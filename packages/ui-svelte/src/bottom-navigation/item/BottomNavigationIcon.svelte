@@ -2,10 +2,9 @@
 <script lang="ts">
   import Part from '../../internals/Part.svelte'
   import { usePart } from '../../internals/primitive.svelte'
-  import type { PartPropsOf } from '../../internals/primitive.svelte'
-  import type { bottomNavigationItemPrimitive as primitive } from '@hamur/ui-dom/bottom-navigation'
+  import type { BottomNavigationIconProps } from '../types'
 
-  let { ref = $bindable(null), ...rest }: PartPropsOf<typeof primitive, 'icon'> = $props()
+  let { ref = $bindable(null), ...rest }: BottomNavigationIconProps = $props()
   const part = usePart('bottom-navigation-item', 'icon', () => ({  }), () => rest, { ref: (node) => (ref = node) })
 </script>
 
