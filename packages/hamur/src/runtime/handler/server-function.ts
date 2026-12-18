@@ -23,6 +23,7 @@ import {
   cacheFork,
   createCache,
   setAnswerTags,
+  SKIPPED,
   type CacheFill,
   type CacheStatus,
   type CacheLife,
@@ -566,6 +567,7 @@ async function cachedFunction(
     if (
       plain &&
       !fill?.noStore &&
+      !skipsCaches(event) &&
       status >= 200 &&
       status < 300 &&
       !headers.has("set-cookie") &&
@@ -607,7 +609,7 @@ async function cachedFunction(
   const answer: { life?: CacheLife; tags?: string[]; rescued?: boolean } = {}
   let status: CacheStatus = "MISS"
   const statusName = statusHeaderName(options.statusHeader)
-  let filled = await cache.get(
+  const found = await cache.get(
     key,
     produce,
     (promise) => event.waitUntil(promise),
@@ -620,7 +622,11 @@ async function cachedFunction(
       Object.assign(answer, { life, tags, rescued })
       status = answeredStatus
     },
+    undefined,
+    event,
   )
+  if (found === SKIPPED) return undefined
+  let filled = found
   if (isLiveAnswer(filled) && liveOwners.get(filled) !== event) filled = await produce()
   if (isLiveAnswer(filled)) status = "MISS"
   noteCacheState(request, status === "MISS" ? "miss" : status === "STALE" ? "stale" : "hit")

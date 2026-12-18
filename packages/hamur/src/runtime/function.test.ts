@@ -11,7 +11,8 @@ import { bypassCache, noStore } from "../server/cache.ts"
 import { createEvent, type HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import type { StandardSchemaV1 } from "../server/standard-schema.ts"
-import { useStorage } from "../server/storage/index.ts"
+import { memoryDriver } from "../server/storage/drivers/memory.ts"
+import { mountStorage, useStorage } from "../server/storage/index.ts"
 import { getRequestHeader, getRequestURL, setResponseStatus } from "../server/utils.ts"
 import { setCookie } from "../server/cookie.ts"
 import { useSession } from "../server/session.ts"
@@ -1320,6 +1321,62 @@ test("a hook of a GET function's or route's cache that calls bypassCache and ans
     expect(await send()).toEqual([2, "MISS"])
     expect(await send({ "x-private": "1" })).toEqual([3, "BYPASS"])
     expect(await send()).toEqual([2, "HIT"])
+  }
+})
+
+test("bypassCache called by parallel code while a GET function's cache is read, cleared or filled takes the request out of it", async () => {
+  for (const during of ["getItem", "removeItem", "fill"] as const) {
+    const base = `parallel-${during.toLowerCase()}`
+    const driver = memoryDriver()
+    let secret: HamurEvent | undefined
+    const leave = () => {
+      if (secret) bypassCache(secret)
+      secret = undefined
+    }
+    const leaving = (method: "getItem" | "removeItem") => async (key: string) => {
+      const found = await driver[method](key)
+      if (during === method) leave()
+      return found as undefined
+    }
+    mountStorage(base, { ...driver, getItem: leaving("getItem"), removeItem: leaving("removeItem") })
+    let runs = 0
+    const [started, left] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    const { call } = app({
+      raced: defineHandler({
+        method: "GET",
+        cache: {
+          maxAge: 60,
+          base,
+          statusHeader: true,
+          shouldInvalidateCache: (_input: unknown, event: HamurEvent) => {
+            if (!event.request.headers.has("x-private")) return false
+            secret = event
+            return during === "removeItem"
+          },
+        },
+        handler: async () => {
+          const n = ++runs
+          started.resolve()
+          await (during === "fill" ? left.promise : undefined)
+          return n
+        },
+      }),
+    })
+    const send = async (headers: Record<string, string> = {}) => {
+      const response = await call("raced", { headers })
+      const { value } = await body(response)
+      return [value, response.headers.get("x-hamur-cache"), response.headers.get("cache-control")]
+    }
+    const status = during === "fill" ? "MISS" : "BYPASS"
+    const answer = send({ "x-private": "1" })
+    if (during === "fill") {
+      await started.promise
+      leave()
+      left.resolve()
+    }
+    expect([during, await answer]).toEqual([during, [1, status, "private, no-store"]])
+    expect([during, secret, (await driver.getKeys("")).length]).toEqual([during, undefined, 0])
+    expect((await send()).slice(0, 2)).toEqual([2, "MISS"])
   }
 })
 

@@ -8,6 +8,7 @@ import {
   declaredLength,
   entryLimit,
   isCachedResponse,
+  SKIPPED,
   type CachedResponse,
 } from "./cache.ts"
 import { checkCacheTag, pathTag } from "./cache-tag.ts"
@@ -118,7 +119,10 @@ export async function cacheFetch({
     undefined,
     implicit === undefined ? tags : [...tags, implicit],
     state && ((_life, _tags, status) => state(status === "HIT" ? "hit" : status === "STALE" ? "stale" : "miss")),
+    undefined,
+    current,
   )
+  if (stored === SKIPPED) return run()
   if (stored instanceof Response) return stored
   return {
     status: stored.status,
