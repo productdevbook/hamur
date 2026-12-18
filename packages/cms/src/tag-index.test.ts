@@ -49,12 +49,23 @@ export const publish = defineHandler({
 });
 `
 
-/** An app on the html adapter with `cms()` on `preset`, `storage` and `routeRules` as written, and the database `connections`. */
+/**
+ * An app on the html adapter with `cms()` on `preset`, `storage` and `routeRules` as written, the database `connections`
+ * and `db.migrate`.
+ */
 async function appOf(
   preset: string,
-  options: { storage?: string; routeRules?: string; connections?: string; site?: string } = {},
+  options: {
+    storage?: string
+    routeRules?: string
+    connections?: string
+    site?: string
+    cms?: string
+    migrate?: "start"
+  } = {},
 ) {
-  const { storage = "{}", routeRules = "{}", connections = CLIENT, site = "{}" } = options
+  const { storage = "{}", routeRules = "{}", connections = CLIENT, site = "{}", cms = "cms()" } = options
+  const dbOptions = `{ connections: ${connections}${options.migrate ? `, migrate: "${options.migrate}"` : ""} }`
   const imports = ["content", "db", "auth", "blob", "cms"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
@@ -65,7 +76,7 @@ import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/u
 export default defineConfig(() => ({
   framework: "html",
   preset: ${JSON.stringify(preset)},
-  use: [content(), db({ connections: ${connections} }), auth(), blob(${preset === "cloudflare" ? "" : '{ driver: "s3" }'}), cms()],
+  use: [content(), db(${dbOptions}), auth(), blob(${preset === "cloudflare" ? "" : '{ driver: "s3" }'}), ${cms}],
   site: ${site},
   storage: ${storage},
   routeRules: ${routeRules},
@@ -152,6 +163,19 @@ test(
   TIMEOUT,
 )
 
+test(
+  "an isr rule fails a netlify build whose only tenants come from the CMS's tenant source",
+  async () => {
+    const storage = '{ "cache:tags": dbStorage({}) }'
+    const routeRules = '{ "/blog/**": { isr: 60 } }'
+    const cms = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
+    expect(await beforeBuild(await appOf("netlify", { storage, routeRules, cms }))).toBe(
+      diagnostic(HAMUR_E7119, { pattern: '"/blog/**"' }),
+    )
+  },
+  TIMEOUT,
+)
+
 /** The `msg` of each JSON log line the server wrote. */
 const output = (server: ServedOutput) =>
   server
@@ -188,6 +212,7 @@ test(
   async () => {
     const app = await appOf("bun", {
       connections: BUN_SQLITE,
+      migrate: "start",
       storage: '{ "cache:tags": dbStorage({}), "cache:pages": memory() }',
       routeRules: '{ "/page": { cache: { maxAge: 3600, base: "cache:pages" } } }',
     })

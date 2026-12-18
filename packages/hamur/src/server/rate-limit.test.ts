@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test"
 import { createLogger, type LogRecord } from "../log/index.ts"
-import { createEvent, type CreateEventOptions, type HamurEvent } from "./event.ts"
-import { rateLimit, type RateLimitOptions } from "./rate-limit.ts"
+import { createEvent, eventInternals, type CreateEventOptions, type HamurEvent } from "./event.ts"
+import { limitByRule, rateLimit, type RateLimitOptions } from "./rate-limit.ts"
+import type { SiteConfig } from "../shared/site.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
 import { getRequestIP } from "./utils.ts"
@@ -207,5 +208,34 @@ describe("rateLimit", () => {
         'rateLimit: a request has no client address; counting it under "unknown" (set server.requestIP)',
       ),
     ])
+  })
+})
+
+describe("rateLimit with tenants", () => {
+  const on = (tenant: string | null | undefined) => {
+    const event = eventFrom({ address: "203.0.113.1" })
+    if (tenant !== undefined) eventInternals(event).tenant = tenant === null ? null : ({ tenant } as SiteConfig)
+    return event
+  }
+
+  test("one client counts apart on each tenant and on the base site, for the step and the route rule", async () => {
+    const { step } = limited({ limit: 1, window: 60 })
+    expect((await outcome(step, on("a"))).status).toBe(200)
+    expect((await outcome(step, on("a"))).status).toBe(429)
+    expect((await outcome(step, on("b"))).status).toBe(200)
+    expect((await outcome(step, on(null))).status).toBe(200)
+    expect((await outcome(step, on(null))).status).toBe(429)
+    const storage = freshMount()
+    const rule = (tenant: string) => limitByRule(on(tenant), { limit: 1, window: 60, storage } as never, "/login")
+    await rule("a")
+    await expect(rule("a")).rejects.toMatchObject({ status: 429 })
+    await rule("b")
+  })
+
+  test("an app without tenants keeps its keys without a tenant", async () => {
+    const { step } = limited({ limit: 1, window: 60 })
+    expect((await outcome(step, on(undefined))).status).toBe(200)
+    expect((await outcome(step, on(undefined))).status).toBe(429)
+    expect((await outcome(step, on(null))).status).toBe(200)
   })
 })

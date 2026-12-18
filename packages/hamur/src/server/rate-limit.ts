@@ -5,6 +5,7 @@ import { getRequestFingerprint } from "./fingerprint.ts"
 import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
+import { BASE_TENANT } from "../shared/site.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostic-link.ts"
 import {
   HAMUR_E2322,
@@ -63,9 +64,15 @@ async function namedKey(event: HamurEvent, key: "ip" | "fingerprint"): Promise<s
   return key === "ip" ? ipKey(event) : `fp:${await getRequestFingerprint(event)}`
 }
 
+/** `<tenant>:<key>` in an app with tenants, so one site's traffic never spends another's limit; else `key`. */
+function tenantKey(event: HamurEvent, key: string): string {
+  const { tenant } = eventInternals(event)
+  return tenant === undefined ? key : `${tenant?.tenant ?? BASE_TENANT}:${key}`
+}
+
 /**
- * Counts the request in the fixed window of `window` seconds that holds now, under the hash of `scope` and `key`, and
- * sets the `RateLimit-*` headers; above `limit` throws 429 with `Retry-After`.
+ * Counts the request in the fixed window of `window` seconds that holds now, under the hash of `scope` and the tenant's
+ * `key`, and sets the `RateLimit-*` headers; above `limit` throws 429 with `Retry-After`.
  */
 async function count(
   event: HamurEvent,
@@ -76,7 +83,7 @@ async function count(
   const { limit, window, storage = "ratelimit" } = options
   const now = Date.now() / 1000
   const start = Math.floor(now / window) * window
-  const hash = (await sha256Hex(`${scope}\n${key}`)).slice(0, 32)
+  const hash = (await sha256Hex(`${scope}\n${tenantKey(event, key)}`)).slice(0, 32)
   const used = await useStorage(storage).increment(`${hash}:${start}`, 1, { ttl: window })
   const reset = Math.max(1, Math.ceil(start + window - now))
   const headers = event.response.headers

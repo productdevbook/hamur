@@ -441,6 +441,26 @@ describe("access tokens in an app with site.tenants", () => {
     expect(await me("a.test", token)).toEqual(REFUSED)
   })
 
+  test("a session made on A is refused on B with 401 and a set-cookie that clears it, and read on A", async () => {
+    const cookie = (await act("a.test", { login: "u1" })).headers
+      .getSetCookie()
+      .map((line) => line.split(";")[0])
+      .join("; ")
+    const who = (host: string) =>
+      fetch(`${server.origin}/who`, { headers: { host, cookie, accept: "application/json" } })
+    const refused = await who("b.test")
+    expect(refused.status).toBe(401)
+    expect(await refused.json()).toEqual({ status: 401, message: "This session is not valid for this site" })
+    const cleared = refused.headers.getSetCookie()
+    expect(cleared).toHaveLength(1)
+    expect(cleared[0]).toStartWith(`${cookie.split("=")[0]}=;`)
+    expect(cleared[0]).toContain("Max-Age=0")
+    expect((await who(BASE)).status).toBe(401)
+    const own = await who("a.test")
+    expect(own.status).toBe(200)
+    expect(await own.json()).toMatchObject({ session: "u1" })
+  })
+
   test("an app token is refused by every route that requires a tenant's token", async () => {
     const { id, token } = await create("a.test")
     await act(BASE, { appToken: id })
