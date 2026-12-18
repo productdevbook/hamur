@@ -50,9 +50,11 @@ Group of spin buttons (APG date picker spin button example), one real input per 
 
 ## Examples
 
-| Example | How                                                                                                                                           |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | Date and time in `en-US` (12-hour, with AM/PM); the value beneath is the ISO string `onValueChange` reports, and it reads none while partial. |
+| Example       | How                                                                                                                                                               |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`        | Date and time in `en-US` (12-hour, with AM/PM); the value beneath is the ISO string `onValueChange` reports, and it reads none while partial.                     |
+| `form`        | Inside Field and Form with `required`: an empty or partial date and time blocks the submit with its message, and a full one submits as `starts=2026-11-12T14:30`. |
+| `24h-seconds` | `hourCycle={24}` and `granularity="second"` in `en-GB`: day, month, year, hour, minute and second, and the value reads `2026-11-12T14:30:15`.                     |
 
 ## Animation
 

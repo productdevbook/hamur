@@ -330,7 +330,10 @@ const components = [
   'TimePicker',
   'TimePickerColumns',
   'TimeRangePicker',
+  'TimeRangePickerLimits',
   'DateTimeField',
+  'DateTimeFieldForm',
+  'DateTimeField24hSeconds',
   'DatePicker',
   'DatePickerLimits',
   'DatePickerForm',
@@ -344,7 +347,9 @@ const components = [
   'YearCalendar',
   'YearRangeCalendar',
   'MonthField',
+  'MonthFieldForm',
   'YearField',
+  'YearFieldLimits',
   'MonthPicker',
   'MonthRangePicker',
   'YearPicker',
@@ -11161,6 +11166,41 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Shift: none', 'Clear')
     return 'trigger "Change times, 10:00 PM to 6:00 AM"; the start keeps the popup open, the end times run from after it through midnight, 11:00 PM to 7:00 AM commits overnight and closes; Clear empties it'
   },
+  async TimeRangePickerLimits(page) {
+    await fieldNamedBy(page, 'Opening hours')
+    await readoutShows(page, 'Hours: none', 'on mount')
+    const options = page.locator('[role=dialog] [role=listbox][aria-label="Times"] [role=option]')
+    const time = (text: string) => options.filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) })
+    const texts = async () => (await options.allTextContents()).map((t) => t.trim())
+    await openPicker(page, 'the trigger')
+    await until(
+      page,
+      async () => {
+        const all = await texts()
+        return [all.length, all[0], all[all.length - 1]]
+      },
+      [17, '9:00 AM', '5:00 PM'],
+      (got) => `the start times are ${got.join(', ')}, not 17 from 9:00 AM to 5:00 PM`,
+    )
+    await time('10:00 AM').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the start closed the popup')
+    await until(
+      page,
+      async () => {
+        const all = await texts()
+        return [all[0], all[all.length - 1]]
+      },
+      ['10:30 AM', '5:00 PM'],
+      (got) => `the end times run ${got.join(' to ')}, not 10:30 AM to 5:00 PM`,
+    )
+    await time('12:30 PM').click()
+    await pickerClosed(page, 'the end')
+    await readoutShows(page, 'Hours: 10:00 to 12:30', 'picking 10:00 AM then 12:30 PM')
+    await page.locator('.host .date-field-clear').click()
+    await readoutShows(page, 'Hours: none', 'Clear')
+    return 'the start list holds 17 times from 9:00 AM to 5:00 PM, the end list runs from 10:30 AM to 5:00 PM after a 10:00 AM start, 10:00 to 12:30 commits and closes; Clear empties it'
+  },
   async DateTimeField(page) {
     await fieldNamedBy(page, 'Meeting')
     const types = await editableTypes(page)
@@ -11180,6 +11220,46 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Backspace')
     await readoutShows(page, 'Value: none', 'Backspace on the day period')
     return 'six segments of 24x32px or more, no value while partial, 2026-11-12T14:30 commits, clearing a segment reports none'
+  },
+  async DateTimeFieldForm(page) {
+    await fieldNamedBy(page, 'Starts at')
+    const submit = page.locator('.host button[type=submit]')
+    await submit.click()
+    await page.locator('.host .error').filter({ hasText: /\S/ }).waitFor({ timeout: 3000 })
+    if (await page.locator('.host .output').count()) throw new Error('submitted without a date')
+    await fieldSegment(page, 'month').click()
+    await page.keyboard.type('11')
+    await submit.click()
+    await page
+      .locator('.host .error', { hasText: 'Please fill in every part of the value.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('a partial date and time shows no incomplete message')
+      })
+    if (await page.locator('.host .output').count()) throw new Error('submitted a partial value')
+    await fieldSegment(page, 'day').click()
+    await page.keyboard.type('1220260230p')
+    await submit.click()
+    const output = page.locator('.host .output')
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'starts=2026-11-12T14:30') throw new Error(`submitted ${text}`)
+    return 'required blocks an empty and a partial date and time with their messages, submits starts=2026-11-12T14:30'
+  },
+  async DateTimeField24hSeconds(page) {
+    await fieldNamedBy(page, 'Departure')
+    const types = await editableTypes(page)
+    if (types.join() !== 'day,month,year,hour,minute,second')
+      throw new Error(`segments are ${types.join()}`)
+    await segmentTargetsOk(page)
+    await readoutShows(page, 'Value: none', 'on mount')
+    await fieldSegment(page, 'day').click()
+    await page.keyboard.type('12112026143015')
+    await segmentValuesAre(page, ['12', '11', '2026', '14', '30', '15'], 'typing 12112026143015')
+    await readoutShows(page, 'Value: 2026-11-12T14:30:15', 'typing 12112026143015')
+    await page.keyboard.press('PageUp')
+    await readoutShows(page, 'Value: 2026-11-12T14:30:30', 'PageUp on the second')
+    return 'day, month, year, hour, minute and second in en-GB with 24 hours, 2026-11-12T14:30:15 commits, PageUp adds 15 seconds'
   },
   async DatePicker(page) {
     await fieldSegment(page, 'month').waitFor({ timeout: 3000 })
@@ -11567,6 +11647,31 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await hiddenValueIs(page, '', 'Clear')
     return 'named by Field.Label, month and year segments of 24x32px or more with cc-exp-month, typing 12 advances and 2027 sets 2027-12 in a type="month" input, ArrowUp wraps, a month before min is invalid, Clear'
   },
+  async MonthFieldForm(page) {
+    await fieldNamedBy(page, 'Card expiry')
+    const submit = page.locator('.host button[type=submit]')
+    await submit.click()
+    await page.locator('.host .error').filter({ hasText: /\S/ }).waitFor({ timeout: 3000 })
+    if (await page.locator('.host .output').count()) throw new Error('submitted without a month')
+    await fieldSegment(page, 'month').click()
+    await page.keyboard.type('11')
+    await submit.click()
+    await page
+      .locator('.host .error', { hasText: 'Please fill in every part of the value.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('a partial month shows no incomplete message')
+      })
+    if (await page.locator('.host .output').count()) throw new Error('submitted a partial month')
+    await fieldSegment(page, 'year').click()
+    await page.keyboard.type('2029')
+    await submit.click()
+    const output = page.locator('.host .output')
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'expiry=2029-11') throw new Error(`submitted ${text}`)
+    return 'required blocks an empty and a partial month with their messages, submits expiry=2029-11'
+  },
   async YearField(page) {
     await fieldNamedBy(page, 'Birth year')
     if (JSON.stringify(await editableTypes(page)) !== JSON.stringify(['year']))
@@ -11592,6 +11697,57 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host .date-field-clear').click()
     await hiddenValueIs(page, '', 'Clear')
     return 'named by Field.Label, one year segment of 24x32px or more with bday-year, a type="number" input, typing, a year after max is invalid, Clear'
+  },
+  async YearFieldLimits(page) {
+    await fieldNamedBy(page, 'Founding year')
+    const described = await textsOf(
+      page,
+      await fieldSegment(page, 'year').getAttribute('aria-describedby'),
+    )
+    if (!described.some((t) => t.includes('From 1990 to 2026')))
+      throw new Error(`the segment is described by ${described.join(' + ') || 'nothing'}`)
+    const errors = page.locator('.host .error').filter({ hasText: /\S/ })
+    const selectAll = () =>
+      fieldSegment(page, 'year').evaluate((el) =>
+        (el as unknown as { setSelectionRange(a: number, b: number): void }).setSelectionRange(
+          0,
+          4,
+        ),
+      )
+    await fieldSegment(page, 'year').click()
+    await page.keyboard.type('1985')
+    await hiddenValueIs(page, '1985', 'typing 1985')
+    await errors.waitFor({ timeout: 3000 }).catch(() => {
+      throw new Error('1985 shows no error')
+    })
+    const below = (await errors.first().textContent())?.trim()
+    if ((await fieldSegment(page, 'year').getAttribute('aria-invalid')) !== 'true')
+      throw new Error('the segment is not aria-invalid before min')
+    await selectAll()
+    await page.keyboard.type('2030')
+    await hiddenValueIs(page, '2030', 'typing 2030')
+    await until(
+      page,
+      async () => (await errors.first().textContent())?.trim() !== below,
+      true,
+      () => 'the message after max is the one from before min',
+    )
+    await selectAll()
+    await page.keyboard.type('2010')
+    await hiddenValueIs(page, '2010', 'typing 2010')
+    await until(
+      page,
+      () => errors.count(),
+      0,
+      () => '2010 still shows an error',
+    )
+    await until(
+      page,
+      () => fieldSegment(page, 'year').getAttribute('aria-invalid'),
+      null,
+      () => 'the segment stays aria-invalid inside the range',
+    )
+    return 'the rule describes the segment, a year before min and after max shows its Field.Error and aria-invalid, inside the range clears them'
   },
   async MonthPicker(page) {
     await fieldNamedBy(page, 'Statement month')
