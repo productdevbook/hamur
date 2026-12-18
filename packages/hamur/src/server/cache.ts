@@ -802,7 +802,7 @@ export function setCdnPurge(purge: CdnPurge | undefined, state: () => CdnPurgeSt
   purgeState = state
 }
 
-/** `"none"` on a preset whose platform keeps no answer, `"no-credentials"` where one keeps them and nothing can purge them. */
+/** `"none"` on a preset whose platform keeps no answer and, without credentials, on netlify in an app with tenants, `"no-credentials"` where one keeps them and nothing can purge them. */
 export function cdnPurgeState(): CdnPurgeState {
   return purgeState()
 }

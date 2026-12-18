@@ -4,6 +4,7 @@ import { cdnPurgeState, setCdnPurge } from "../server/cache.ts"
 import cloudflare, { cloudflarePurge } from "./cloudflare.ts"
 import netlify, { netlifyPurge, netlifyPurgeReady } from "./netlify.ts"
 import vercel, { vercelPurge } from "./vercel.ts"
+import { setTenantResolver, type TenantResolver } from "../server/tenant-source.ts"
 
 interface Call {
   url: string
@@ -199,6 +200,27 @@ test("cdnPurgeState is none without a CDN that keeps answers, and tells whether 
     cloudflare(handler as unknown as Parameters<typeof cloudflare>[0], { cdnPurge: { zoneId: "zone-1", token: TOKEN } })
     expect(cdnPurgeState()).toBe("none")
   } finally {
+    setCdnPurge(undefined)
+    if (saved !== undefined) process.env.NETLIFY_PURGE_API_TOKEN = saved
+  }
+})
+
+test("in an app with tenants cdnPurgeState is none on netlify without credentials, and still no-credentials on vercel", () => {
+  const handler = { fetch: async () => new Response() }
+  const saved = process.env.NETLIFY_PURGE_API_TOKEN
+  delete process.env.NETLIFY_PURGE_API_TOKEN
+  try {
+    netlify(handler)
+    setTenantResolver({ active: false } as TenantResolver)
+    expect(cdnPurgeState()).toBe("no-credentials")
+    setTenantResolver({ active: true } as TenantResolver)
+    expect(cdnPurgeState()).toBe("none")
+    netlify(handler, { cdnPurge: { siteId: "site-1", token: TOKEN } })
+    expect(cdnPurgeState()).toBe("ready")
+    vercel(handler)
+    expect(cdnPurgeState()).toBe("no-credentials")
+  } finally {
+    setTenantResolver(undefined)
     setCdnPurge(undefined)
     if (saved !== undefined) process.env.NETLIFY_PURGE_API_TOKEN = saved
   }

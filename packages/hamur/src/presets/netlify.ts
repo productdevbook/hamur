@@ -1,6 +1,7 @@
 import type { CdnPurgeConfig } from "../config/types.ts"
 import { setCdnPurge, type CdnPurge } from "../server/cache.ts"
 import { runScheduled } from "../server/task.ts"
+import { servesTenants } from "../server/tenant-source.ts"
 import type { AppHandler, EntryOptions } from "./bun.ts"
 import { postPurge, purgeSecret } from "./cdn-purge.ts"
 
@@ -46,7 +47,10 @@ export default function serve(
   handler: AppHandler,
   options: Pick<EntryOptions, "scheduledTasks"> & { cdnPurge?: CdnPurgeConfig["netlify"] } = {},
 ) {
-  setCdnPurge(netlifyPurge(options.cdnPurge), () => (netlifyPurgeReady(options.cdnPurge) ? "ready" : "no-credentials"))
+  setCdnPurge(netlifyPurge(options.cdnPurge), () => {
+    if (netlifyPurgeReady(options.cdnPurge)) return "ready"
+    return servesTenants() ? "none" : "no-credentials"
+  })
   const fetch = (request: Request, context?: NetlifyContext) =>
     handler.fetch(request, {
       waitUntil: context?.waitUntil ? (promise) => context.waitUntil!(promise) : undefined,
