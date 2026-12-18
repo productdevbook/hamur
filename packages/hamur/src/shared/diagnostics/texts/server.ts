@@ -1457,6 +1457,12 @@ export const HAMUR_E2485 = {
   message: "useDraftMode needs the event of a request the app handler serves",
 } as const
 
+export const HAMUR_E2486 = {
+  code: "HAMUR_E2486",
+  message:
+    "bypassCache() ran on {path} after its cache was looked up; call it in the tenant source's gate, a request hook or a request step",
+} as const
+
 export const HAMUR_W2005 = {
   code: "HAMUR_W2005",
   message: "{place}: origin {pattern} with credentials also matches http: origins; start it with ^https:",

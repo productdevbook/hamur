@@ -3,7 +3,7 @@ import type { RouteTable } from "../../app/routes.ts"
 import { MalformedPathError } from "../../router/index.ts"
 import { runtimeInfo, type HamurEvent } from "../../server/event.ts"
 import { answerCors, corsHeaders, corsPlan } from "../../server/cors.ts"
-import { isDraftRequest } from "../../server/draft.ts"
+import { skipsCaches } from "../../server/draft.ts"
 import { isPrerender } from "../../shared/prerender.ts"
 import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../../shared/static.ts"
 import { stripBase } from "../../shared/url.ts"
@@ -54,7 +54,7 @@ function pageMatches({ table }: StaticContext, url: URL): boolean {
 }
 
 /**
- * The static step. For a draft request an HTML file at a path a page matches is a prerendered page, which renders on demand
+ * The static step. For a request that skips caches (draft mode, `bypassCache`) an HTML file at a path a page matches is a prerendered page, which renders on demand
  * instead; a probe without the conditional headers tells it apart, since a 304 carries no content type. Other files are served as they are.
  */
 async function staticAnswer(
@@ -66,7 +66,7 @@ async function staticAnswer(
 ): Promise<Response | undefined> {
   if (isPrerender(request)) options = withoutHtmlSibling(url, options)
   const tenant = context.forTenant(event)
-  if (!isDraftRequest(event) && !context.baseMoved && !tenant) return servePublic(request, options)
+  if (!skipsCaches(event) && !context.baseMoved && !tenant) return servePublic(request, options)
   if (PAYLOAD_FILE.test(url.pathname)) return undefined
   const headers = new Headers(request.headers)
   for (const name of ["if-none-match", "if-modified-since", "if-range", "range"]) headers.delete(name)
@@ -100,7 +100,7 @@ async function bindingAnswer(
   if (below === undefined || /^\/404\/?$/.test(below) || !staticCandidates(below).length) return undefined
   const binding = runtimeInfo(event).env?.ASSETS as { fetch(request: Request): Promise<Response> } | undefined
   if (typeof binding?.fetch !== "function") return undefined
-  const draft = isDraftRequest(event) || context.forTenant(event)
+  const draft = skipsCaches(event) || context.forTenant(event)
   if (draft && PAYLOAD_FILE.test(url.pathname)) return undefined
   let asked = request
   if (draft) {

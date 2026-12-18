@@ -2,12 +2,13 @@
 import { connection } from "#hamur/cms/publish"
 import { admin, adminPath, baseURL } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
-import { defineMiddleware } from "hamur/server"
+import { defineMiddleware, definePlugin } from "hamur/server"
 import { answerHandoff } from "./handoff.ts"
-import { createRequestStep } from "./request.ts"
+import { createPreviewHook, createRequestStep } from "./request.ts"
 import { outputs } from "./site-outputs.ts"
 
-const step = createRequestStep({ database: () => useDatabase(connection), baseURL, adminPath })
+const options = { database: () => useDatabase(connection), baseURL, adminPath }
+const step = createRequestStep(options)
 
 /** The CMS's request step, first in the module's request list: its redirects, then its outputs at run time. */
 export const cmsStep = defineMiddleware(async ({ event }) => (await step(event)) ?? outputs.answer(event))
@@ -16,3 +17,8 @@ export const cmsStep = defineMiddleware(async ({ event }) => (await step(event))
 export const handoffStep = defineMiddleware(({ event }) =>
   event.request.method === "GET" ? answerHandoff(event, admin) : undefined,
 )
+
+/** Added without `cms.tenancy`. */
+export const previewHook = definePlugin(({ hooks }) => {
+  hooks.hook("request", createPreviewHook(options))
+})

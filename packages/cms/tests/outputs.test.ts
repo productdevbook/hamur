@@ -29,6 +29,8 @@ import { answerAdminApi } from "../src/server/admin/api.ts"
 import { checkFeeds } from "../src/server/feeds.ts"
 import { settingsTag } from "../src/server/cache-tags.ts"
 import { createOutputs, type LlmsTemplate } from "../src/server/outputs.ts"
+import { previewLink } from "../src/server/preview.ts"
+import { createPreviewHook } from "../src/server/request.ts"
 import {
   announceEntry,
   bindJson,
@@ -40,6 +42,7 @@ import {
   type Announcement,
   type Writer,
 } from "../src/server/publish.ts"
+import { ownDatabase } from "../../../tests/utils/own-database.ts"
 
 let db: Database
 
@@ -177,6 +180,7 @@ function serve(
                   admin: {
                     path: "/admin",
                     baseURL,
+                    trailingSlash: "ignore",
                     assets: { styles: [] },
                     collections: ["posts", "news", "docs"].map((name) => ({ name, type: "page" as const, schema: {} })),
                   },
@@ -208,6 +212,7 @@ function serve(
       },
     ],
   } as unknown as Parameters<typeof createAppHandler>[0])
+  handler.hooks.hook("request", createPreviewHook({ baseURL, adminPath: "/admin" }))
   const get = (url: string, init: RequestInit = {}) => handler.fetch(new Request(url, init))
   const body = async (url: string) => (await get(url)).text()
   return { get, body, lines }
@@ -453,6 +458,54 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
           expect((await get("http://a.com/secret.md?user=editor")).status).toBe(404)
         } finally {
           setAuthz(undefined)
+        }
+      })
+    })
+
+    describe("with a preview link", () => {
+      const before = process.env.HAMUR_KEY
+      beforeAll(() => void (process.env.HAMUR_KEY = btoa("k".repeat(32))))
+      afterAll(() => {
+        if (before === undefined) delete process.env.HAMUR_KEY
+        else process.env.HAMUR_KEY = before
+      })
+
+      test("no output holds the draft the link opens, nor the draft edit of a file entry", async () => {
+        await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts", "docs"] }] })
+        await published("a", "posts", "open", { title: "Open" })
+        const at = new Date(Date.now() - HOUR)
+        await createEntry(writer("a", at), "posts", {
+          id: "secret",
+          path: "/secret",
+          data: { title: "Secret" },
+          body: md("Secret words"),
+        })
+        const files = async (name: string) => (name === "docs" ? [guide] : undefined)
+        await updateEntry({ ...writer("a", at), mixed: { maxRows: 100, files } }, "docs", "start", {
+          version: 0,
+          data: { title: "Secret edit" },
+          body: md("Secret words"),
+        })
+        await db.exec("update cms_entries set status = 'draft', published_at = null where id = 'start'")
+        await announce()
+        const sections = [...LLMS.sections, { title: "Docs", collection: "docs" }]
+        const { body, get } = serve({ ...LLMS, sections })
+        const linked = async (path: string, collection: string, id: string) =>
+          `http://a.com${await previewLink(path, { tenant: "a", collection, id })}`
+        expect(await body(await linked("/_own", "posts", "secret"))).toContain("Secret")
+        for (const [collection, id] of [
+          ["posts", "secret"],
+          ["docs", "start"],
+        ] as const) {
+          for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml", "/open.md"]) {
+            const answer = await get(await linked(path, collection, id))
+            expect([path, answer.status]).toEqual([path, 200])
+            const text = await answer.text()
+            expect(text, path).toMatch(/open/i)
+            expect(text, path).not.toMatch(/Secret|\/secret/)
+          }
+          expect(await body(await linked("/start.md", collection, id))).toContain("Begin")
+          expect((await get(await linked("/secret.md", collection, id))).status).toBe(404)
         }
       })
     })
@@ -807,16 +860,18 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
 
 suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_outputs")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_outputs")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
 )

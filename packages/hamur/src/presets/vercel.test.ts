@@ -11,7 +11,7 @@ import { functionHeaderWarnings, vercelRoutes, vercelSource, VERCEL_RUNTIME } fr
 import serve, { isrRequest, isrRevalidator } from "./vercel.ts"
 import { setCdnPurge, setIsrRevalidator } from "../server/cache.ts"
 import { setDraftBypass } from "../server/draft-mode.ts"
-import { isrPatterns } from "./vercel-isr.ts"
+import { isrPatterns, vercelIsrRoutes } from "./vercel-isr.ts"
 import { setAppRouteRules } from "../server/route-rules.ts"
 import { createRouteRules } from "../shared/route-rules.ts"
 import { resolveCsp, SECURITY_HEADERS } from "../config/defaults.ts"
@@ -1351,6 +1351,31 @@ describe("isr query handling on vercel", () => {
     } as unknown as HamurContext
     const found = Object.fromEntries(isrPatterns(hamur).map(({ pattern, allowQuery }) => [pattern, allowQuery]))
     expect(found).toEqual({ "/blog/**": ["__isr_route"], "/blog/:slug": ["ref", "__isr_route"], "/shop/**": undefined })
+  })
+
+  test("a signed request goes to __hamur, past the ISR cache, where allowQuery lets the function see its signature", () => {
+    const hamur = {
+      routeRules: {
+        "/all": { isr: 60, cache: { allowQuery: true } },
+        "/listed": { isr: 60, cache: { allowQuery: ["signature", "expires"] } },
+        "/half": { isr: 60, cache: { allowQuery: ["signature"] } },
+        "/plain": { isr: 60 },
+      },
+    } as unknown as HamurContext
+    const routes = vercelIsrRoutes(hamur, (pattern) => `^${pattern}$`) as Array<{ src: string; dest: string }>
+    const has = [
+      { type: "query", key: "signature" },
+      { type: "query", key: "expires" },
+    ]
+    for (const path of ["/all", "/listed"])
+      expect(routes.filter(({ src }) => new RegExp(src).test(path))).toEqual([
+        { src: `^${path}$`, dest: "/__hamur", has },
+        { src: `^(?<__isr_route>${path})$`, dest: `${path}-isr?__isr_route=$__isr_route` },
+      ] as never)
+    for (const path of ["/half", "/plain"])
+      expect(routes.filter(({ src }) => new RegExp(src).test(path))).toEqual([
+        { src: `^(?<__isr_route>${path})$`, dest: `${path}-isr?__isr_route=$__isr_route` },
+      ])
   })
 
   test("a route whose handler has authorize has no prerender function, under a broader isr too", () => {

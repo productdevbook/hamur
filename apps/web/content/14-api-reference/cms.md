@@ -184,6 +184,22 @@ Before it marks a version, the announce emits an [app event](/events) for each w
 
 The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version and every delete left in `cms_deletes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
 
+### Preview links
+
+A preview link shows one entry's latest row, in any status, to whoever holds it, without a sign-in. It is the address of a page that shows the entry with `cms-preview=<collection>/<id>` in its query, signed with `signURL` for the tenant (`base` without tenants) and the same entry:
+
+@include samples/cms/preview-link.ts
+
+It opens its entry at any page of the site that reads it: the entry's own, a list of entries, or the page that shows an entry of a data collection.
+
+In the admin, the page of an entry has the field "Page that shows this entry" and the button "Share preview", which makes a link of 24 hours. The field starts with the entry's own page: its `path` below `app.baseURL`, through [`localePath`](/api-reference/i18n#localepathevent-to-code) when the app uses `@hamur/i18n` and the entry's `locale` is one of `i18n.locales`, on that locale's domain with `locales[].domain`. For an entry without a `path`, or to show it on another page, paste the address of the page there as the browser shows it. The link has the closing slash `app.trailingSlash` asks for, so no redirect breaks its signature. It shows the entry as it is saved at the time of each visit, so a save made later is seen too.
+
+The link of a `GET` or `HEAD` is checked before static files and every cache, in the tenant source's `gate` with `cms.tenancy` and in the `request` hook without it, and the check reads no table. With a valid link the request, and the calls it makes in process, read the entry as it is stored and every other entry as a visitor does; a hidden or trashed entry stays out. A row of `cms_redirects` at the path does not redirect it. It goes through [`bypassCache`](/api-reference/server#bypasscache), so it reads and writes no cache and answers `Cache-Control: private, no-store`. It sets no cookie, the payload has no `draft`, and no edit markup is written. A call the browser makes later carries no signature and reads as a visitor. No link opens a page of the admin.
+
+A link that is changed, expired, or opened at another path or on another tenant's host than it is signed for reads as a visitor's request, with no error: a link of tenant A opened on tenant B's host shows B's published page.
+
+On `netlify` the CDN answers a page under an `isr` rule before the server runs, so a preview link shows the published page there. On `vercel` it does too, unless the rule's `cache.allowQuery` is `true` or lists both `signature` and `expires`. Give such a page `swr` or `cache` instead.
+
 ### Outputs at run time
 
 On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, after its redirects, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
@@ -193,7 +209,7 @@ On a server preset the build writes no file of a collection with `store: "db"`, 
 - **The sitemap**, with `seo()` in `use`: a paged sitemap source (`addSitemapSource` of `@hamur/seo`) of every published page of those collections, `loc` its path and `lastmod` its `published_at`. A static build has no such source: its sitemap lists the pages it prerenders.
 - **Feeds**, listed in the site's `cms_tenants.settings.feeds`: `{ path, collections, format?, title?, description?, limit? }`. Each answers `feed()` of `hamur/server` with the latest `limit` (default 50, at most 500) published entries of its collections together, newest first: `title` the entry's `title` (else its path), `link` its path, `published` its `published_at`, `description` its `description`, for an edited file entry of a mixed collection those of its file where the edit changed neither. Its `title` defaults to the site's name, its `description` to the site's description. A collection the site no longer has is skipped and logged once: `cms: feed /feed.xml of site a lists collection "x", which this site does not have`. The [settings page](#the-admin) of the admin edits the list, and a save shows on the next request. A `path` is saved as a browser asks for it, so `/güncel.xml` becomes `/g%C3%BCncel.xml` and `/a/../feed.xml` becomes `/feed.xml`, and the checks compare that form. It answers 422 with the first problem of the list, such as `settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)`, or `settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another` for a path under `admin.path`, `/api/` or `/_hamur/`, or `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` or `/robots.txt`.
 
-Each is a cached function (600 seconds, no `swr`) keyed by the site's tenant id first, then its origin. It is read without the visitor's cookies, so a draft never reaches it, in draft mode too, and a page an access rule of `routeRules` protects (`basicAuth`, `ipRestriction`) is in none; a feed reads on past such pages, 10,000 rows at most, until it holds its `limit`. It is tagged `cms:<tenant>:<collection>` for each collection it read, and a feed `cms:<tenant>:settings` too, so a write's `cms:announce` shows on the next request.
+Each is a cached function (600 seconds, no `swr`) keyed by the site's tenant id first, then its origin. It is read without the visitor's cookies, so a draft never reaches it, in draft mode or through a [preview link](#preview-links) too, and a page an access rule of `routeRules` protects (`basicAuth`, `ipRestriction`) is in none; a feed reads on past such pages, 10,000 rows at most, until it holds its `limit`. It is tagged `cms:<tenant>:<collection>` for each collection it read, and a feed `cms:<tenant>:settings` too, so a write's `cms:announce` shows on the next request.
 
 ### The admin
 
@@ -234,20 +250,33 @@ A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, 
 
 The admin's API is below `<admin.path>/api/`, for a member of the request's site:
 
-| Method and path                      | Body                                                       | Answer                                                          |
-| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------- |
-| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                    |
-| `GET settings`                       | —                                                          | `{ feeds }`                                                     |
-| `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                     |
-| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                         |
-| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                           |
-| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed }` |
-| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                   |
-| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                           |
-| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                           |
-| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                     |
+| Method and path                      | Body                                                       | Answer                                                                |
+| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
+| `GET settings`                       | —                                                          | `{ feeds }`                                                           |
+| `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                           |
+| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
+| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
+| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
+| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`                                                         |
+| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                                 |
+| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                                 |
+| `POST c/<collection>/<id>/preview`   | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours               |
+| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                           |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, a tenant's `url` for a tenant; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
+`page` is the address of the entry's own page, as the preview link's field shows it, and `null` for an entry without a `path`.
+
+The `path` of a preview link is the path and query of a page of the site as the address bar shows it, `app.baseURL` included; without it the link opens the entry's `page`. A `cms-preview`, `expires` or `signature` in it is replaced. These sign nothing:
+
+| Status | Body                                                                                                                              |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `{"message":"authors/ada has no page of its own; send the path of a page that shows it"}`, for an entry without one and no `path` |
+| 400    | `{"message":"path must be a path on this site, one \"/\" first and never \"//\" or a scheme (got \"https://x.example/\")"}`       |
+| 400    | `{"message":"\"/admin/x\" is in the admin, which opens no preview link"}`                                                         |
+| 400    | `{"message":"\"/x\" is not below \"/docs\", where this app answers"}`, with an `app.baseURL`                                      |
+| 409    | `{"message":"posts/a is in the trash; restore it first"}`                                                                         |
 
 The `data` of a create or a save is validated against the collection's schema in `content.config.ts` before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
 
@@ -255,7 +284,7 @@ The `data` of a create or a save is validated against the collection's schema in
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
 
-Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries and save drafts only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`.
+Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`.
 
 ### Tenants
 

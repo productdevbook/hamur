@@ -1,5 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { defineMiddleware, getCookie, useSiteConfig, type HamurEvent } from "hamur/server"
+import { signatureOf } from "hamur/server/internal"
 import type { LocaleInfo, ResolvedI18nOptions } from "../types.ts"
 import { createMatcher, type Matcher } from "./match.ts"
 import { negotiate } from "./negotiate.ts"
@@ -174,13 +175,17 @@ async function loadAllConfig(): Promise<AllRedirectConfig> {
   }
 }
 
-/** The door's answer for a `GET` or `HEAD`: `allRedirect` over a config that holds the route matcher, else `rootRedirect`. */
+/**
+ * The door's answer for a `GET` or `HEAD`: `allRedirect` over a config that holds the route matcher, else `rootRedirect`. A URL
+ * `signURL` made is not redirected, since its signature covers the path; under `prefix`, where no page answers there, it is.
+ */
 export function redirectAnswer(
   event: HamurEvent,
   config: RootRedirectConfig | AllRedirectConfig,
   origin?: string,
 ): Response | undefined {
   if (event.request.method !== "GET" && event.request.method !== "HEAD") return undefined
+  if (config.strategy !== "prefix" && signatureOf(event.url)) return undefined
   return "matcher" in config ? allRedirect(event, config, origin) : rootRedirect(event, config, origin)
 }
 

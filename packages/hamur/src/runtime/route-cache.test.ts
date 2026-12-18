@@ -1,4 +1,4 @@
-import { afterAll, expect, setSystemTime, test } from "bun:test"
+import { afterAll, describe, expect, setSystemTime, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -7,7 +7,11 @@ import type { LazyRoute } from "../app/routes.ts"
 import type { Manifest } from "../build/context.ts"
 import type { Loader } from "../app/loader.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
+import { defineMiddleware } from "../app/server-function.ts"
+import { parse, stringify } from "../shared/serialize.ts"
+import { defineHandler } from "./function.ts"
 import {
+  bypassCache,
   cacheLife,
   cacheTag,
   defineCachedFunction,
@@ -1399,4 +1403,142 @@ test("an entry staleIfError serves for a failed fill is sent with s-maxage=0, ke
   } finally {
     setSystemTime()
   }
+})
+
+describe("bypassCache", () => {
+  const post: LazyRoute = {
+    name: "post",
+    path: "/post",
+    children: [],
+    component: async () => ({ default: "post" }),
+    loader: async () => ({ load: typedLoad((ctx) => ({ n: ++renders.page, draft: ctx.draft })) }),
+  }
+  const renders = { page: 0, api: 0, fn: 0 }
+  const previewing = (event: { request: Request }) => event.request.headers.get("x-preview") === "1"
+
+  function previewApp(options: Partial<Parameters<typeof createAppHandler>[0]> = {}) {
+    mountStorage("cache", memoryDriver())
+    Object.assign(renders, { page: 0, api: 0, fn: 0 })
+    const read = defineHandler({ method: "GET", cache: { maxAge: 60 }, handler: () => ++renders.fn })
+    const handler = createAppHandler({
+      routes: [post],
+      adapter: {
+        render: async ({ payload }) => ({
+          body: `<p>${JSON.stringify(Object.values(payload.data as Record<string, unknown>)[0])}|${String("draft" in payload)}</p>`,
+        }),
+      },
+      rootId: "r",
+      server: { logLevel: "silent", cache: { statusHeader: true } },
+      serverRoutes: rawRoutes([
+        {
+          name: "count",
+          path: "/api/count",
+          handler: async () => ({ default: () => ({ n: ++renders.api }) }) as never,
+        },
+      ]),
+      serverFunctions: new Map([
+        ["read", { name: "todo.read", label: "todo.ts#read", method: read.method, load: async () => read }],
+      ]),
+      ...options,
+    } as Parameters<typeof createAppHandler>[0])
+    const get = (path: string, preview = false) =>
+      handler.fetch(
+        new Request(`http://localhost${path}`, {
+          headers: {
+            ...(path.startsWith("/api/") || path.startsWith("/_hamur/") ? {} : { accept: "text/html" }),
+            ...(preview ? { "x-preview": "1" } : {}),
+          },
+        }),
+      )
+    return { handler, get }
+  }
+
+  test("called in a request hook on an swr page with a stored entry it renders fresh, stores nothing and answers private, no-store", async () => {
+    const { handler, get } = previewApp({
+      routeRules: { "/post": { swr: 3600 } },
+      cdnTagHeader: "netlify-cache-tag",
+      runtime: { name: "netlify" },
+      lifetime: "request",
+      startup: "request",
+    })
+    handler.hooks.hook("request", (event) => {
+      if (previewing(event)) bypassCache(event)
+    })
+    const late: unknown[] = []
+    handler.hooks.hook("beforeResponse", (event) => {
+      try {
+        bypassCache(event)
+      } catch (error) {
+        late.push((error as Error).message)
+      }
+    })
+    const first = await get("/post")
+    expect(await first.text()).toContain(`<p>{"n":1,"draft":false}|false</p>`)
+    expect(first.headers.get("cache-control")).toStartWith("public, s-maxage=3600")
+    expect(first.headers.has("netlify-cache-tag")).toBe(true)
+
+    const preview = await get("/post", true)
+    expect(await preview.text()).toContain(`<p>{"n":2,"draft":false}|false</p>`)
+    expect(preview.headers.get("cache-control")).toBe("private, no-store")
+    expect(preview.headers.get("x-hamur-cache")).toBe("BYPASS")
+    expect(preview.headers.has("netlify-cache-tag")).toBe(false)
+    expect(preview.headers.has("netlify-cdn-cache-control")).toBe(false)
+    expect(preview.headers.has("etag")).toBe(false)
+    expect(preview.headers.getSetCookie()).toEqual([])
+
+    const after = await get("/post")
+    expect(await after.text()).toContain(`<p>{"n":1,"draft":false}|false</p>`)
+    expect(after.headers.get("x-hamur-cache")).toBe("HIT")
+    expect(late).toContain(
+      diagnostic(
+        "HAMUR_E2486",
+        "bypassCache() ran on /post after its cache was looked up; call it in the tenant source's gate, a request hook or a request step",
+      ),
+    )
+  })
+
+  test("called in a request step it skips a GET route's rule cache and a handler's cache, and stores neither", async () => {
+    const step = defineMiddleware(({ event }) => {
+      if (previewing(event)) bypassCache(event)
+      return undefined
+    })
+    const { get } = previewApp({
+      routeRules: { "/api/count": { swr: 3600 } },
+      serverRoot: [{ door: "preview.ts", kind: "module", server: { middleware: [step] } }],
+    } as never)
+    const fn = `/_hamur/fn/read?input=${encodeURIComponent(stringify(1))}`
+    await get("/api/count")
+    await get(fn)
+    const api = await get("/api/count", true)
+    expect([await api.json(), api.headers.get("cache-control"), api.headers.get("x-hamur-cache")]).toEqual([
+      { n: 2 },
+      "private, no-store",
+      "BYPASS",
+    ])
+    const called = await get(fn, true)
+    expect([(parse(await called.text()) as { value: number }).value, called.headers.get("cache-control")]).toEqual([
+      2,
+      "private, no-store",
+    ])
+    expect(await (await get("/api/count")).json()).toEqual({ n: 1 })
+    expect((parse(await (await get(fn)).text()) as { value: number }).value).toBe(1)
+  })
+
+  test("called in a request hook a prerendered page renders on demand; other files are served", async () => {
+    const FILES: Record<string, string> = { "post/index.html": "<p>prerendered</p>", "logo.svg": "<svg/>" }
+    const { handler, get } = previewApp({
+      files: {
+        read: async (path) =>
+          path in FILES ? { open: () => FILES[path]!, size: FILES[path]!.length, mtimeMs: 0 } : undefined,
+      },
+    })
+    handler.hooks.hook("request", (event) => {
+      if (previewing(event)) bypassCache(event)
+    })
+    expect(await (await get("/post")).text()).toBe("<p>prerendered</p>")
+    const preview = await get("/post", true)
+    expect(await preview.text()).toContain(`<p>{"n":1,"draft":false}|false</p>`)
+    expect(preview.headers.get("cache-control")).toBe("private, no-store")
+    expect(await (await get("/logo.svg", true)).text()).toBe("<svg/>")
+  })
 })

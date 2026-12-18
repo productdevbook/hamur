@@ -13,6 +13,8 @@ export interface EntriesPlugin {
 /** What the door's request list holds: the CMS's step and, with `cms.tenancy`, the handoff at `<handoff>`, a path below `app.baseURL`. */
 export interface DoorSteps {
   handoff?: string
+  /** Without `cms.tenancy`, the plugin that reads a preview link in the `request` hook, since there is no gate. */
+  previewHook?: boolean
 }
 
 /** A raw handler of the admin on `route`, which `call` answers. */
@@ -38,8 +40,8 @@ export function cmsAdminHandlers(answers: string, path: string): string {
 
 /**
  * `.hamur/cms/server/door.ts`: the tag index warning, with `entries` the plugin that sets the store of the collections with
- * `store: "db"`, the request list: the CMS's request step and the handoff, and with `admin` the admin's handlers and policy
- * plugin of `.hamur/cms/server/admin.ts`.
+ * `store: "db"`, the preview link's `request` hook without tenancy, the request list: the CMS's request step and the handoff, and
+ * with `admin` the admin's handlers and policy plugin of `.hamur/cms/server/admin.ts`.
  */
 export function cmsDoor(
   paths: { tagIndex: string; install: string; steps: string },
@@ -50,9 +52,9 @@ export function cmsDoor(
   const imports = [
     `import { defineServer } from "hamur/server";`,
     `import { warnTagIndex } from ${JSON.stringify(paths.tagIndex)};`,
-    `import { ${steps.handoff === undefined ? "cmsStep" : "cmsStep, handoffStep"} } from ${JSON.stringify(paths.steps)};`,
+    `import { ${["cmsStep", ...(steps.handoff === undefined ? [] : ["handoffStep"]), ...(steps.previewHook ? ["previewHook"] : [])].join(", ")} } from ${JSON.stringify(paths.steps)};`,
   ]
-  const plugins = ["warnTagIndex"]
+  const plugins = ["warnTagIndex", ...(steps.previewHook ? ["previewHook"] : [])]
   if (entries) {
     const args = [
       JSON.stringify(entries.connection),

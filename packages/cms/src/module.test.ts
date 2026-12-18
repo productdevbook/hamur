@@ -384,7 +384,7 @@ test(
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages } from "./admin.ts";')
     expect(door).toContain('import { adminFrames } from "./admin.ts";')
-    expect(door).toContain('plugins: [warnTagIndex, installEntries("default"), adminFrames]')
+    expect(door).toContain('plugins: [warnTagIndex, previewHook, installEntries("default"), adminFrames]')
     const handlers = await Bun.file(join(hamur.options.buildDir, "cms/server/admin.ts")).text()
     for (const route of [
       'route: "/editor", method: "GET"',
@@ -393,6 +393,32 @@ test(
     ])
       expect(handlers).toContain(route)
     expect(typeof setupAdmin).toBe("function")
+  },
+  TIMEOUT,
+)
+
+test(
+  "the admin reads localePath from the app's own @hamur/i18n when it is in use, before or after cms()",
+  async () => {
+    const i18n = `i18n({ locales: [{ code: "en", language: "en" }, { code: "fr", language: "fr" }], defaultLocale: "en" })`
+    const sourceOf = async (calls: string[], cms: string) => {
+      const app = await appOf(calls, cms, { "content.config.ts": ADMIN_CONFIG })
+      const config = join(app.root, "hamur.config.ts")
+      const text = await Bun.file(config).text()
+      const imports = `import i18n from ${JSON.stringify(join(PACKAGES, "i18n/src/index.ts"))}
+import { defineModule } from ${JSON.stringify(join(PACKAGES, "hamur/src/kit/index.ts"))}
+`
+      await Bun.write(config, `${imports}${text}`)
+      return (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
+    }
+    const calls = Object.values(CALLS)
+    for (const source of [await sourceOf([...calls, i18n], "cms()"), await sourceOf(calls, `cms(), ${i18n}`)]) {
+      expect(source).toContain('import { locales } from "#hamur/i18n/options";')
+      expect(source).toMatch(/^import \{ localePath as pathIn \} from ".*i18n\/src\/server\/index\.ts";$/m)
+    }
+    expect(await sourceOf(calls, "cms()")).toContain("export const localePath = undefined;")
+    const own = `defineModule({ meta: { name: "i18n" }, setup() {} })()`
+    expect(await sourceOf([...calls, own], "cms()")).toContain("export const localePath = undefined;")
   },
   TIMEOUT,
 )
@@ -419,9 +445,12 @@ test(
     expect(servesTenants(hamur)).toBe(true)
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
+    expect(door).not.toContain("previewHook")
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
-    expect(await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()).toContain("middleware: [cmsStep]")
+    const plainDoor = await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()
+    expect(plainDoor).toContain("middleware: [cmsStep]")
+    expect(plainDoor).toContain("plugins: [warnTagIndex, previewHook")
   },
   TIMEOUT,
 )

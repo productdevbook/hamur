@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { createEvent } from "../../../../hamur/src/server/event.ts"
+import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
+import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
+import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
 import type { Connector } from "../../../../db/src/runtime/connector.ts"
@@ -9,7 +11,9 @@ import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
+import { createServerI18n, localePathOf } from "../../../../i18n/src/server/context.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
+import { previewOf, readPreviewLink } from "../preview.ts"
 import { bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
 import { ADMIN_ONLY, answerAdminApi, SETTINGS_ADMIN_ONLY } from "./api.ts"
@@ -18,6 +22,7 @@ import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
 import { refuseWrite } from "./write.ts"
+import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
 
 let db: Database
 const SITE = "https://a.test"
@@ -27,6 +32,7 @@ const CHANGED = (from: number, now: number) =>
 const admin: AdminConfig = {
   path: "/admin",
   baseURL: "/",
+  trailingSlash: "ignore",
   assets: { script: "/_hamur/cms/admin/main.abc123.js", styles: ["/_hamur/cms/admin/main.def456.css"] },
   collections: [
     { name: "posts", type: "page", schema: { type: "object", properties: { title: { type: "string" } } } },
@@ -45,6 +51,10 @@ const titled: StandardSchemaV1 = {
         : { issues: [{ message: "Expected a string", path: [{ key: "title" }] }] },
   },
 }
+
+const silent = { dev: false, warn: () => {} }
+beforeAll(() => configureAppKey(btoa("k".repeat(32)), silent))
+afterAll(() => configureAppKey(undefined, silent))
 
 let sessionReads = 0
 const deps: AdminDeps = {
@@ -499,6 +509,249 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
     })
 
+    describe("Share preview", () => {
+      const share = (path: string, init: Parameters<typeof request>[1] = {}) =>
+        api(`${path}/preview`, { method: "POST", json: {}, ...init })
+      const refusal = async (response: Response) => [response.status, await response.json()]
+
+      test("any member gets a link of 24 hours to the entry's path, which opens that entry of that site", async () => {
+        await insert("a b")
+        for (const user of ["ada", "bob", "cy", "dee"]) {
+          const response = await share("c/posts/a%20b", { user })
+          expect([user, response.status, response.headers.get("cache-control")]).toEqual([
+            user,
+            200,
+            "private, no-store",
+          ])
+          const { url } = (await response.json()) as { url: string }
+          const link = new URL(url, SITE)
+          expect(link.pathname).toBe("/a%20b")
+          const left = Number(link.searchParams.get("expires")) - Date.now() / 1000
+          expect(left > 86_390 && left <= 86_400).toBe(true)
+          const visit = createEvent(new Request(link))
+          const open = async (tenant: string) => {
+            eventInternals(visit).tenant = { tenant } as SiteConfig
+            await readPreviewLink(visit)
+            return previewOf(visit)
+          }
+          expect(await open("b")).toBeUndefined()
+          expect(await open("a")).toEqual({ tenant: "a", collection: "posts", id: "a b" })
+        }
+      })
+
+      test("below app.baseURL the link is to the page's URL there", async () => {
+        await insert("hello")
+        const response = await answerAdminApi(
+          request("/site/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: {} }),
+          { ...deps, admin: { ...admin, baseURL: "/site/" } },
+        )
+        expect(((await response.json()) as { url: string }).url).toStartWith(
+          "/site/hello?cms-preview=posts%2Fhello&expires=",
+        )
+      })
+
+      test("a path sent is the page the link opens, with its query; a link pasted there is signed anew", async () => {
+        await api("c/authors", { method: "POST", json: { id: "ada/l", data: { name: "Ada" } } })
+        const linkTo = async (path: string) => {
+          const response = await share("c/authors/ada%2Fl", { json: { path } })
+          expect([path, response.status]).toEqual([path, 200])
+          return new URL(((await response.json()) as { url: string }).url, SITE)
+        }
+        const first = await linkTo("/blog/caf%C3%A9?page=2")
+        expect(first.pathname).toBe("/blog/caf%C3%A9")
+        expect([...first.searchParams.keys()]).toEqual(["page", "cms-preview", "expires", "signature"])
+        expect(first.searchParams.get("cms-preview")).toBe("authors/ada/l")
+        const again = await linkTo(`${first.pathname}${first.search.replace("ada%2Fl", "bob")}`)
+        expect([...again.searchParams.keys()].sort()).toEqual(["cms-preview", "expires", "page", "signature"])
+        for (const link of [first, again]) {
+          const visit = createEvent(new Request(link))
+          eventInternals(visit).tenant = { tenant: "a" } as SiteConfig
+          await readPreviewLink(visit)
+          expect(previewOf(visit)).toEqual({ tenant: "a", collection: "authors", id: "ada/l" })
+        }
+      })
+
+      test("the page of an entry: its path below app.baseURL, its locale's when i18n lists it, on that locale's domain; null without a path", async () => {
+        await insert("a b", { locale: "fr" })
+        await insert("plain", { locale: "xx" })
+        await insert("fr/full", { locale: "fr" })
+        await insert("home", { locale: "en" })
+        await api("c/authors", { method: "POST", json: { id: "x", data: { name: "X" } } })
+        const at = async (path: string, more: Partial<AdminDeps>, method = "GET") => {
+          const init = method === "GET" ? {} : { json: {} }
+          const response = await answerAdminApi(request(`/site/admin/api/${path}`, { method, user: "ada", ...init }), {
+            ...deps,
+            admin: { ...admin, baseURL: "/site/" },
+            ...more,
+          })
+          return (await response.json()) as { page: string | null; url: string }
+        }
+        const through =
+          (more: Partial<Parameters<typeof createServerI18n>[0]>): AdminDeps["localePath"] =>
+          (event, path, code) => {
+            const server = createServerI18n({
+              locales: ["en", "fr"].map((code) => ({ code, language: code, dir: "ltr" as const, name: code })),
+              defaultLocale: "en",
+              strategy: "prefix_except_default",
+              cookie: false,
+              copies: ["fr"],
+              routes: { page: { en: "/**:path", fr: "/fr/**:path" } },
+              baseURL: "/site/",
+              ...more,
+            })
+            return code === "en" || code === "fr"
+              ? Promise.resolve(localePathOf(server, event, path, code as "en"))
+              : undefined
+          }
+        const prefixed = through({})
+        const onDomain = through({
+          copies: [],
+          routes: { page: { en: "/**:path", fr: "/**:path" } },
+          domains: { en: SITE, fr: "https://example.fr" },
+        })
+        expect((await at("c/posts/a%20b", {})).page).toBe("/site/a%20b")
+        expect((await at("c/posts/a%20b", { localePath: prefixed })).page).toBe("/site/fr/a%20b")
+        expect((await at("c/posts/fr%2Ffull", { localePath: prefixed })).page).toBe("/site/fr/full")
+        expect((await at("c/posts/home", { localePath: prefixed })).page).toBe("/site/home")
+        expect((await at("c/posts/plain", { localePath: prefixed })).page).toBe("/site/plain")
+        expect((await at("c/posts/a%20b", { localePath: onDomain })).page).toBe("https://example.fr/site/a%20b")
+        expect((await at("c/authors/x", { localePath: prefixed })).page).toBeNull()
+        const shared = async (localePath: AdminDeps["localePath"]) =>
+          (await at("c/posts/a%20b/preview", { localePath }, "POST")).url
+        expect(await shared(prefixed)).toStartWith("/site/fr/a%20b?cms-preview=posts%2Fa+b&expires=")
+        const other = new URL(await shared(onDomain))
+        expect(other.href).toStartWith("https://example.fr/site/a%20b?cms-preview=")
+        const visit = createEvent(new Request(other))
+        eventInternals(visit).tenant = { tenant: "a" } as SiteConfig
+        await readPreviewLink(visit)
+        expect(previewOf(visit)?.id).toBe("a b")
+      })
+
+      test("a link, its own page or a path sent, has the slash app.trailingSlash asks for, so no redirect loses its signature", async () => {
+        await insert("hello")
+        await db.exec("update cms_entries set path = '/blog/hello'")
+        const forms = async (trailingSlash: AdminConfig["trailingSlash"], baseURL: string) => {
+          const as = { ...deps, admin: { ...admin, baseURL, trailingSlash } }
+          const base = baseURL.slice(0, -1)
+          const url = `${base}/admin/api/c/posts/hello`
+          const linkOf = async (json: unknown) => {
+            const response = await answerAdminApi(request(`${url}/preview`, { method: "POST", user: "ada", json }), as)
+            return ((await response.json()) as { url: string }).url.split("?")[0]
+          }
+          const { page } = (await (await answerAdminApi(request(url, { user: "ada" }), as)).json()) as { page: string }
+          const sent = ["/list?page=2", "/list/", "/", "/feed.xml"].map((path) => linkOf({ path: `${base}${path}` }))
+          return [page, await linkOf({}), ...(await Promise.all(sent))]
+        }
+        for (const base of ["", "/site"]) {
+          const at = (...paths: string[]) => paths.map((path) => `${base}${path}`)
+          const slashed = at("/blog/hello/", "/blog/hello/", "/list/", "/list/", "/", "/feed.xml")
+          expect(await forms("always", `${base}/`)).toEqual(slashed)
+          const bare = at("/blog/hello", "/blog/hello", "/list", "/list", "/", "/feed.xml")
+          expect(await forms("redirect", `${base}/`)).toEqual(bare)
+          const kept = at("/blog/hello", "/blog/hello", "/list", "/list/", "/", "/feed.xml")
+          expect(await forms("ignore", `${base}/`)).toEqual(kept)
+          expect(await forms("strict", `${base}/`)).toEqual(kept)
+        }
+      })
+
+      test("a path that is no page of this site is 400, word for word", async () => {
+        await insert("hello")
+        await insert("admin/x")
+        for (const path of [
+          "https://x.example/",
+          "//x.example/",
+          "/\\x.example/",
+          "/.//x.example/",
+          "x",
+          "",
+          "/a\nb",
+          1,
+          null,
+        ])
+          expect(await refusal(await share("c/posts/hello", { json: { path } }))).toEqual([
+            400,
+            {
+              message: `path must be a path on this site, one "/" first and never "//" or a scheme (got ${JSON.stringify(path)})`,
+            },
+          ])
+        for (const path of ["/admin/x", "/blog/../admin/x"])
+          expect(await refusal(await share("c/posts/hello", { json: { path } }))).toEqual([
+            400,
+            { message: '"/admin/x" is in the admin, which opens no preview link' },
+          ])
+        expect(await refusal(await share("c/posts/admin%2Fx"))).toEqual([
+          400,
+          { message: '"/admin/x" is in the admin, which opens no preview link' },
+        ])
+        const outside = await answerAdminApi(
+          request("/docs/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: { path: "/x" } }),
+          { ...deps, admin: { ...admin, baseURL: "/docs/" } },
+        )
+        expect(await refusal(outside)).toEqual([400, { message: '"/x" is not below "/docs", where this app answers' }])
+      })
+
+      test("another origin is 403, a body that is not JSON 415, no session 401, another site's member 403", async () => {
+        await insert("hello")
+        expect(await refusal(await share("c/posts/hello", { headers: { "sec-fetch-site": "cross-site" } }))).toEqual([
+          403,
+          { message: "Cross-origin request blocked" },
+        ])
+        const form = await api("c/posts/hello/preview", { method: "POST", headers: { origin: SITE }, body: "a=1" })
+        expect(form.status).toBe(415)
+        expect(sessionReads).toBe(0)
+        const signedOut = request("/admin/api/c/posts/hello/preview", { method: "POST", json: {} })
+        expect((await answerAdminApi(signedOut, deps)).status).toBe(401)
+        expect(await refusal(await share("c/posts/hello", { user: "grace" }))).toEqual([
+          403,
+          { message: "You are not a member of this site." },
+        ])
+      })
+
+      test("another site's entry is 404, one in the trash 409, and one without a page of its own 400 until a path is sent", async () => {
+        await insert("theirs", {}, "b")
+        await insert("gone", { trashed_at: at(1) })
+        await api("c/authors", { method: "POST", json: { id: "x", data: { name: "X" } } })
+        expect(await refusal(await share("c/posts/theirs"))).toEqual([
+          404,
+          { message: 'no entry "theirs" in collection "posts" on this site' },
+        ])
+        expect(await refusal(await share("c/posts/gone"))).toEqual([
+          409,
+          { message: "posts/gone is in the trash; restore it first" },
+        ])
+        expect(await refusal(await share("c/authors/x"))).toEqual([
+          400,
+          { message: "authors/x has no page of its own; send the path of a page that shows it" },
+        ])
+        expect((await share("c/authors/x", { json: { path: "/team" } })).status).toBe(200)
+      })
+
+      test("an entry whose path starts with two slashes has no page of its own: no link and no page on the host the path names", async () => {
+        await insert("outside")
+        await insert("dots")
+        await db.exec("update cms_entries set path = '//x.example/hello' where id = 'outside'")
+        await db.exec("update cms_entries set path = '/.//x.example/hello' where id = 'dots'")
+        const localePath: AdminDeps["localePath"] = async (_event, path) => path
+        for (const [id, baseURL] of [
+          ["outside", "/"],
+          ["outside", "/site/"],
+          ["dots", "/"],
+        ] as const)
+          for (const more of [{}, { localePath }]) {
+            const as = { ...deps, admin: { ...admin, baseURL }, ...more }
+            const url = `${baseURL}admin/api/c/posts/${id}`
+            const read = await answerAdminApi(request(url, { user: "ada" }), as)
+            expect([id, baseURL, ((await read.json()) as { page: unknown }).page]).toEqual([id, baseURL, null])
+            const link = await answerAdminApi(request(`${url}/preview`, { method: "POST", user: "ada", json: {} }), as)
+            expect([baseURL, ...(await refusal(link))]).toEqual([
+              baseURL,
+              400,
+              { message: `posts/${id} has no page of its own; send the path of a page that shows it` },
+            ])
+          }
+      })
+    })
+
     describe("who may publish", () => {
       test.each(["bob", "cy", "dee"])(
         "%s, a member who is not an admin, creates and saves drafts; publishing, unpublishing, scheduling, trashing and saving a published entry are an admin's",
@@ -595,16 +848,18 @@ describe("the admin's policy", () => {
 
 suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_admin")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_admin")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
 )

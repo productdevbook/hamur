@@ -137,13 +137,23 @@ export function isrPatterns(hamur: HamurContext): IsrPattern[] {
   return found.reverse()
 }
 
-/** The `config.json` routes after `{ handle: "filesystem" }` that send `isr` paths to their prerender function. */
+const SIGNED = ["signature", "expires"]
+
+/**
+ * The `config.json` routes after `{ handle: "filesystem" }` that send `isr` paths to their prerender function. Vercel stores what
+ * that function answers whatever its `cache-control`, so where the function sees the query of `signURL`, a request with it goes to
+ * `__hamur`, whose `private, no-store` holds.
+ */
 export function vercelIsrRoutes(hamur: HamurContext, source: (pattern: string) => string): unknown[] {
-  return isrPatterns(hamur).map(({ pattern, dest }) => {
+  return isrPatterns(hamur).flatMap(({ pattern, dest, allowQuery }) => {
     const body = source(pattern).replace(/^\^/, "").replace(/\$$/, "")
-    return dest === undefined
-      ? { src: `^${body}$`, dest: "/__hamur" }
-      : { src: `^(?<${ISR_ROUTE_PARAM}>${body})$`, dest: `/${dest}-isr?${ISR_ROUTE_PARAM}=$${ISR_ROUTE_PARAM}` }
+    const direct = { src: `^${body}$`, dest: "/__hamur" }
+    if (dest === undefined) return [direct]
+    const signed = SIGNED.every((name) => allowQuery?.includes(name) ?? true)
+    return [
+      ...(signed ? [{ ...direct, has: SIGNED.map((key) => ({ type: "query", key })) }] : []),
+      { src: `^(?<${ISR_ROUTE_PARAM}>${body})$`, dest: `/${dest}-isr?${ISR_ROUTE_PARAM}=$${ISR_ROUTE_PARAM}` },
+    ]
   })
 }
 

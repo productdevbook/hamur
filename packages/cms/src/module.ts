@@ -28,7 +28,7 @@ export default defineModule<CmsOptions>({
     setupDoor(
       hamur,
       entries,
-      options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` },
+      options.tenancy === false ? { previewHook: true } : { handoff: `${options.admin.path}/handoff` },
       setupAdmin(options, hamur),
     )
     setupPublish(options, hamur)

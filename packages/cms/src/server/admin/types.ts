@@ -15,6 +15,8 @@ export interface AdminConfig {
   path: string
   /** `app.baseURL`, which every URL the admin writes starts with. */
   baseURL: string
+  /** `app.trailingSlash`, the form of a page's address the app answers without a redirect. */
+  trailingSlash: "ignore" | "redirect" | "always" | "strict"
   /** The URLs of the prebuilt entry and its styles; no `script` when `admin-dist/` was not built. */
   assets: { script?: string; styles: string[] }
   collections: AdminCollection[]
@@ -31,6 +33,8 @@ export interface AdminDeps {
   tenant(event: HamurEvent): string
   /** `auth.redirect.login`, the app path of the app's sign-in page. */
   login: string
+  /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */
+  localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?: Writer["announce"]
 }

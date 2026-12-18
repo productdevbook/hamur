@@ -23,6 +23,8 @@ declare module "#hamur/cms/admin" {
   export const connection: string
   /** `auth.redirect.login`: the app path of the app's sign-in page. */
   export const login: string
+  /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
+  export const localePath: import("./server/admin/types.ts").AdminDeps["localePath"]
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }

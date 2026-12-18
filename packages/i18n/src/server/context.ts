@@ -5,16 +5,18 @@ import { assertStaticRead, requestHeaders } from "hamur/server/internal"
 import { installServerCatalog, serverCatalog } from "../runtime/catalog-loader.ts"
 import { fallbackChain } from "../runtime/chain.ts"
 import {
+  configOf,
   contextLocale,
   copyMissing,
   createI18nRuntime,
   LOCALE_VARIANT,
   missingCopyOf,
+  onDomain,
   type I18nConfig,
 } from "../runtime/locale.ts"
 import { messageStore } from "../runtime/messages.ts"
 import { negotiate } from "../runtime/negotiate.ts"
-import type { I18nRuntime, LocaleInfo, HamurLocale, Translator } from "../types.ts"
+import type { I18nRouteLocation, I18nRuntime, LocaleInfo, HamurLocale, Translator } from "../types.ts"
 
 declare module "hamur/server" {
   interface HamurEventContext {
@@ -134,10 +136,22 @@ export interface ServerTranslation {
   d: Translator["d"]
 }
 
+const localeOf = ({ runtime, resolve }: ServerI18n, event: HamurEvent): LocaleInfo =>
+  runtime.locales.find((locale) => locale.code === event.context.locale) ?? resolve(event)
+
+export function localePathOf(
+  server: ServerI18n,
+  event: HamurEvent,
+  to: string | I18nRouteLocation,
+  code: HamurLocale,
+): string {
+  const { runtime, baseURL } = server
+  return onDomain(configOf(runtime), runtime.localePath(to, code), code, localeOf(server, event).code, baseURL)
+}
+
 export async function translationOf(server: ServerI18n, event: HamurEvent): Promise<ServerTranslation> {
   const { runtime } = server
-  const known = runtime.locales.find((locale) => locale.code === event.context.locale)
-  const { code } = known ?? server.resolve(event)
+  const { code } = localeOf(server, event)
   const catalog = serverCatalog()
   await Promise.all([runtime.load(code), catalog?.(code, { event, baseURL: server.baseURL })])
   const { locale, t, n, d, dynamic } = runtime.translator(code)

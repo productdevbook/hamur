@@ -145,6 +145,8 @@ export interface EventInternals {
   cacheFork?: boolean
   /** The fill a cache fork runs, which `cacheTag` and nested cached reads add tags to. */
   cacheFill?: CacheFill
+  /** The fills of cached functions given this event by code that runs for no request of it, while they run. */
+  givenFills?: Set<CacheFill>
   /** The request's `timeout`, while a route rule or the handler set one. */
   deadline?: Deadline
   /** On the upgrade event of a JSON-RPC socket, the peer's lifetime: `ctx.signal` of the methods it calls. */
@@ -161,6 +163,10 @@ export interface EventInternals {
   actionCall?: () => { name: string; calledFrom: "fetch" | "form" | "route" } | undefined
   /** Set by the app handler for each request it serves; `enabled` when the request carried a valid draft cookie. */
   draft?: DraftState
+  /** Set by `bypassCache`: the request and its in-process calls read, write and join no cache. */
+  cacheBypassed?: boolean
+  /** Set by the app handler once the answer of the request is made, before its last headers and `beforeResponse`. */
+  answered?: boolean
   /** The request's memoized reads, made at the first one; a cache fork starts without one. */
   memo?: RequestMemo
   /** The tenant the app handler resolved for the request, shared with its cache forks; `null` for the base site. */
