@@ -32,7 +32,7 @@ export function redirectsPage({ doc, api }: DashboardContext): { element: HTMLEl
     row.heldBy !== null
       ? `inactive while ${row.heldBy} is live at this path`
       : row.to === null
-        ? `inactive: ${row.entry} is not live`
+        ? `inactive: ${row.entry ?? "its entry"} is not live`
         : ""
 
   const lineOf = (row: AdminRedirect): HTMLElement => {

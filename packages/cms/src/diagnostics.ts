@@ -163,6 +163,12 @@ export const DIAGNOSTICS = {
     fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
   },
   HAMUR_E7125: {
+    title: "The file of cms.users is missing",
+    message: "Cannot find cms.users {file}",
+    cause: "`cms.users` names a file that does not exist under the app's root.",
+    fix: 'Set `cms.users` to the path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`.',
+  },
+  HAMUR_E7126: {
     title: "A static build whose admin has no server",
     message:
       '@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin',

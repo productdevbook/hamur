@@ -17,7 +17,18 @@ const NAME = /^(\d{4,})_([a-z0-9_]+)\.sql$/
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   cms_tenants: {
-    columns: ["id", "slug", "name", "plan", "status", "settings", "created_at", "deleted_at"],
+    columns: [
+      "id",
+      "slug",
+      "name",
+      "plan",
+      "status",
+      "settings",
+      "created_at",
+      "deleted_at",
+      "settings_version",
+      "settings_write_id",
+    ],
     primaryKey: ["id"],
   },
   cms_domains: {

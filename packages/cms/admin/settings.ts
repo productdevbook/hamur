@@ -1,5 +1,5 @@
 import { collectionLabel } from "../src/label.ts"
-import type { AdminRole, AdminCollection } from "../src/server/admin/types.ts"
+import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminSettings } from "../src/server/admin/settings.ts"
 import type { ShownWebhook } from "../src/server/webhooks.ts"
 import type { AdminApi } from "./api.ts"
@@ -10,7 +10,8 @@ import type { JsonSchema } from "./schema.ts"
 export interface SettingsContext {
   doc: Document
   api: AdminApi
-  role: AdminRole
+  /** Whether the user may save: `Cms::settings`. */
+  editable: boolean
   collections: AdminCollection[]
 }
 
@@ -103,16 +104,19 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   }
   const feeds = repeater(doc)
   const webhooks = repeater(doc)
+  let version = 0
   const save = async (hasWebhooks: boolean) => {
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
     const valuesOf = (rows: readonly Row[]) => rows.map(({ control }) => control.value())
     const answer = await api.send<AdminSettings>("PATCH", "settings", {
+      version,
       feeds: valuesOf(sent.feeds),
       ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
     })
     for (const { error } of [...feeds.rows(), ...webhooks.rows()]) error.textContent = ""
     notice.textContent = answer.ok ? "Saved" : ""
     if (answer.ok) {
+      version = answer.data.version
       if (answer.data.webhooks) webhooks.set(answer.data.webhooks.map(webhookRow))
       return
     }
@@ -125,12 +129,13 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
       return
     }
+    version = answer.data.version
     feeds.set(answer.data.feeds.map(feedRow))
     const feedSection = el(doc, "section", {}, [el(doc, "h2", {}, ["Feeds"]), feeds.list])
     element.append(feedSection)
-    if (ctx.role !== "admin") {
+    if (!ctx.editable) {
       feedSection.setAttribute("inert", "")
-      element.append(el(doc, "p", { class: "cms-notice" }, ["Only an admin of this site can change its settings"]))
+      element.append(el(doc, "p", { class: "cms-notice" }, ["You cannot change the settings of this site"]))
       return
     }
     const saved = answer.data.webhooks

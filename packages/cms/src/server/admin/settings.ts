@@ -2,41 +2,32 @@ import type { Database } from "@hamur/db"
 import { createError, revalidateTag, useLogger } from "hamur/server"
 import { settingsTag } from "../cache-tags.ts"
 import type { Feed } from "../feeds.ts"
-import { bindJson, statement, type Bind, type Dialect } from "../publish.ts"
+import { bindAs, bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
 import { shownWebhooks, webhooksOf, type ShownWebhook, type Webhook } from "../webhooks.ts"
 
 /** The settings of a site the admin edits. */
 export interface AdminSettings {
+  /** What a save is guarded by; 0 for a site that never saved its settings. */
+  version: number
   /** `settings.feeds` as it is stored, `[]` when the site has none. */
   feeds: unknown[]
   /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
   webhooks?: ShownWebhook[]
 }
 
-const storedSettings = async (db: Database, tenant: string) =>
-  settingsOf((await db.first<{ settings: unknown }>`SELECT settings FROM cms_tenants WHERE id = ${tenant}`)?.settings)
-
-/** The `settings` column as text, which two reads give alike when nothing wrote it between them. */
-const settingsText = (dialect: Dialect) =>
-  dialect === "postgres"
-    ? "CAST(settings AS text)"
-    : dialect === "mysql"
-      ? "CAST(settings AS CHAR CHARACTER SET utf8mb4) COLLATE utf8mb4_bin"
-      : "settings"
-
-/** What a save is checked against: the webhooks with their sealed secrets, which no answer holds, and the text of `settings` they were read from. */
-export interface SettingsRead {
-  webhooks: Webhook[]
-  text: string | undefined
+/** The stored settings of `tenant` and their version, read together. */
+export interface StoredSettings {
+  version: number
+  settings: Record<string, unknown>
 }
 
-export async function settingsForSave(db: Database, tenant: string): Promise<SettingsRead> {
-  const read = statement(
-    (bind, dialect) => `SELECT ${settingsText(dialect)} AS text FROM cms_tenants WHERE id = ${bind(tenant)}`,
-  )
-  const text = (await db.first<{ text: string }>`${read}`)?.text
-  return { webhooks: webhooksOf(settingsOf(text)), text }
+export async function storedSettings(db: Database, tenant: string): Promise<StoredSettings> {
+  const row = await db.first<{
+    settings: unknown
+    settings_version: number | string
+  }>`SELECT settings, settings_version FROM cms_tenants WHERE id = ${tenant}`
+  return { version: Number(row?.settings_version ?? 0), settings: settingsOf(row?.settings) }
 }
 
 export async function readSettings(
@@ -44,14 +35,20 @@ export async function readSettings(
   tenant: string,
   { webhooks = false }: { webhooks?: boolean } = {},
 ): Promise<AdminSettings> {
-  const settings = await storedSettings(db, tenant)
+  const { version, settings } = await storedSettings(db, tenant)
   return {
+    version,
     feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
     ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
   }
 }
 
-export const SETTINGS_CHANGED = "The settings of this site changed while they were saved. Save them again."
+/** The 409 of a save from another version than the one stored. */
+export const settingsChanged = (from: number, now: number) =>
+  createError({
+    status: 409,
+    message: `These settings changed since you opened them (version ${from}, now ${now}). Reload to see the changes.`,
+  })
 
 /** The keys of `settings` one save writes. */
 export interface SettingsChange {
@@ -60,20 +57,20 @@ export interface SettingsChange {
 }
 
 /**
- * Saves the keys of `change` in the `settings` of `tenant` and their audit row as one `db.batch`, leaving every other key as it is, then
- * revalidates the site's settings, so the next request of a feed or of `useTenant` reads them. A site without a `cms_tenants` row is a 404;
- * settings written since they were `read` are a 409, or a webhook whose secret `change` keeps would bring back one replaced meanwhile.
+ * Saves the keys of `change` in the `settings` of `tenant`, their next version and their audit row as one `db.batch`, leaving every other
+ * key as it is, then revalidates the site's settings, so the next request of a feed or of `useTenant` reads them. Settings that are no
+ * longer at `version` are a 409, so a secret `change` keeps is never one that was replaced meanwhile; a site without a `cms_tenants` row
+ * is a 404.
  */
 export async function saveSettings(
   db: Database,
   tenant: string,
   user: string,
   change: SettingsChange,
-  read: Pick<SettingsRead, "text">,
+  version: number,
 ): Promise<void> {
   const now = new Date()
-  const unchanged = (bind: Bind, dialect: Dialect) =>
-    `id = ${bind(tenant)} AND ${settingsText(dialect)} = ${bind(read.text ?? "")}`
+  const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
     let settings = "settings"
     for (const key of ["feeds", "webhooks"] as const) {
@@ -86,18 +83,18 @@ export async function saveSettings(
             ? `JSON_SET(${settings}, '$.${key}', ${value})`
             : `json_set(${settings}, '$.${key}', json(${value}))`
     }
-    return `UPDATE cms_tenants SET settings = ${settings} WHERE ${unchanged(bind, dialect)}`
+    return `UPDATE cms_tenants SET settings = ${settings}, settings_version = settings_version + 1, settings_write_id = ${bind(writeId)} WHERE id = ${bind(tenant)} AND settings_version = ${bind(version)}`
   })
-  const audit = statement((bind, dialect) => {
-    const text = (value: string) => (dialect === "postgres" ? `CAST(${bind(value)} AS text)` : bind(value))
-    const at = dialect === "postgres" ? `CAST(${bind(now)} AS timestamptz)` : bind(now)
-    return `INSERT INTO cms_audit (tenant_id, at, id, user_id, action) SELECT id, ${at}, ${text(crypto.randomUUID())}, ${text(user)}, 'settings' FROM cms_tenants WHERE ${unchanged(bind, dialect)}${dialect === "sqlite" ? "" : " FOR UPDATE"}`
-  })
-  // the audit row first: its SELECT locks the row it reads, and after the update the text is another
-  const [written] = await db.batch([db.run`${audit}`, db.run`${update}`])
+  const audit = statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_audit (tenant_id, at, id, user_id, action) SELECT id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, 'settings' FROM cms_tenants WHERE id = ${bind(tenant)} AND settings_write_id = ${bind(writeId)}`,
+  )
+  const [, written] = await db.batch([db.run`${update}`, db.run`${audit}`])
   if (written.changes === 0) {
-    const row = await db.first`SELECT id FROM cms_tenants WHERE id = ${tenant}`
-    if (row) throw createError({ status: 409, message: SETTINGS_CHANGED })
+    const row = await db.first<{
+      settings_version: number | string
+    }>`SELECT settings_version FROM cms_tenants WHERE id = ${tenant}`
+    if (row) throw settingsChanged(version, Number(row.settings_version))
     throw createError({
       status: 404,
       message: `site ${JSON.stringify(tenant)} has no row in cms_tenants to keep settings in`,

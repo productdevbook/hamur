@@ -2,7 +2,7 @@ import { createContext } from "../../build/context.ts"
 import { CliError, defineCommand } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
-const SUBCOMMANDS = ["migrate", "pull"]
+const SUBCOMMANDS = ["init", "migrate", "pull"]
 const NEEDS = () => diagnostic("HAMUR_E0102", { command: "cms", package: "@hamur/cms" })
 
 type RunCmsCommand = (args: { command: string; out(line: string): void }, hamur: unknown) => Promise<number>
@@ -11,7 +11,7 @@ type RunCmsCommand = (args: { command: string; out(line: string): void }, hamur:
 export const cms = defineCommand({
   name: "cms",
   summary: "Run the commands of @hamur/cms",
-  usage: "hamur cms <migrate|pull> [root] [--prod] [--mode <name>] [--debug]",
+  usage: "hamur cms <init|migrate|pull> [root] [--prod] [--mode <name>] [--debug]",
   positional: "root",
   positionals: 2,
   subcommands: SUBCOMMANDS,
@@ -23,7 +23,11 @@ export const cms = defineCommand({
     if (!SUBCOMMANDS.includes(command))
       throw new CliError(
         "HAMUR_E0073",
-        diagnostic("HAMUR_E0073", { group: "cms", sub: command ? ` ${command}` : "", commands: "migrate or pull" }),
+        diagnostic("HAMUR_E0073", {
+          group: "cms",
+          sub: command ? ` ${command}` : "",
+          commands: "init, migrate or pull",
+        }),
       )
     const prod = values.prod === true
     const hamur = await createContext({

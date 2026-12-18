@@ -2,7 +2,9 @@ import type { Database } from "@hamur/db"
 import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { slashForm } from "hamur/server/internal"
 import {
+  changed,
   createEntry,
+  entryVersion,
   publishEntry,
   trashEntry,
   unpublishEntry,
@@ -27,13 +29,30 @@ import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
-import { NOT_A_MEMBER, adminAccess } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, type CmsAction } from "./access.ts"
+import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
-import { checkWebhooks } from "../webhooks.ts"
+import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
-import { readSettings, saveSettings, settingsForSave, type SettingsChange, type SettingsRead } from "./settings.ts"
+import {
+  readSettings,
+  saveSettings,
+  settingsChanged,
+  storedSettings,
+  type SettingsChange,
+  type StoredSettings,
+} from "./settings.ts"
+import {
+  acceptInvite,
+  cancelInvite,
+  GONE_INVITE,
+  inviteOf,
+  listInvites,
+  sendInvite,
+  standingInvite,
+} from "./invites.ts"
 import { appPathOf, urlOf } from "./shell.ts"
-import type { AdminCollection, AdminDeps, AdminRole } from "./types.ts"
+import type { AdminCollection, AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
 
 type Body = Record<string, unknown>
@@ -50,23 +69,11 @@ const answer = (value: unknown, status = 200) =>
 
 const bad = (message: string) => createError({ status: 400, message })
 
-/** The refusal of a publish, an unpublish, a schedule or a trash by a member who is not an admin of the site. */
-export const ADMIN_ONLY = "Only an admin of this site can publish, unpublish, schedule or trash an entry"
-
-/** The refusal of the menus and redirects to an author or a contributor. */
-export const EDITORS_ONLY = "Only an admin or editor of this site can edit menus and redirects"
-
-/** The refusal of a settings save by a member who is not an admin of the site. */
-export const SETTINGS_ADMIN_ONLY = "Only an admin of this site can change its settings"
-
 /** The refusal of "Share preview" on the admin deployment of a static site. */
 export const NO_PREVIEW = "This deployment serves the admin; a preview link needs a server that renders the site"
 
 /** The refusal of webhooks in an app without `@hamur/notifications`, which the settings page shows in their place. */
 export const WEBHOOKS_NEED = "Webhooks need @hamur/notifications in the app"
-
-/** The refusal of a write of a collection by a member who is not an admin of the site. */
-export const COLLECTIONS_ADMIN_ONLY = "Only an admin of this site can change its collections"
 
 /** The fields `@hamur/content` gives every page entry, set or not. */
 const PAGE_FIELDS = ["title", "description", "seo", "navigation", "draft"]
@@ -82,10 +89,10 @@ async function bodyOf(event: HamurEvent): Promise<Body> {
 }
 
 /** The `version` a change carries: the version of the entry the editor opened. */
-function versionOf(body: Body): number {
+function versionOf(body: Body, opened = "entry"): number {
   const { version } = body
   if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0)
-    throw bad(`version must be the version of the entry you opened, an integer (got ${shown(version)})`)
+    throw bad(`version must be the version of the ${opened} you opened, an integer (got ${shown(version)})`)
   return version
 }
 
@@ -214,14 +221,6 @@ async function refuseData(
   )
 }
 
-/** The status of an entry of the request's tenant, `undefined` when it has none. */
-async function statusOf(db: Database, tenant: string, collection: string, id: string) {
-  const row = await db.first<{
-    status: string
-  }>`SELECT status FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-  return row?.status
-}
-
 const noEntry = (collection: string, id: string) =>
   answerMessage(404, `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`)
 
@@ -262,6 +261,26 @@ function sentPage({ admin }: AdminDeps, path: unknown): URL {
 const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
   mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
 
+/**
+ * The entry `id` once `Cms::readDrafts` allows it, `undefined` when there is none. The check loads the row itself, so one that
+ * another write moved meanwhile is the 409: what is answered is what the policies saw.
+ */
+async function readableEntry(
+  event: HamurEvent,
+  deps: AdminDeps,
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+): Promise<Omit<AdminEntry, "page"> | undefined> {
+  const entry = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  if (!entry) return undefined
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
+  const now = await entryVersion(db, tenant, collection, id)
+  if (now !== entry.version) throw changed(entry.version, now)
+  return entry
+}
+
 /** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
 async function sharePreview(
   event: HamurEvent,
@@ -270,10 +289,10 @@ async function sharePreview(
   tenant: string,
   collection: string,
   id: string,
+  { path }: Body,
 ) {
   if (deps.admin.separate) return answerMessage(409, NO_PREVIEW)
-  const { path } = await bodyOf(event)
-  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  const found = await readableEntry(event, deps, db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(deps, path)
@@ -321,47 +340,50 @@ async function menus(
   site: MenuWriter,
   collections: readonly string[],
   name: string | undefined,
+  body: Body,
 ): Promise<Response> {
   const { method } = event.request
   if (name === undefined) {
     if (method === "GET") return answer({ items: await listMenus(site.db, site.tenant) })
     if (method !== "POST") return answerMessage(404, "Not Found")
-    const body = await bodyOf(event)
     if (typeof body.name !== "string" || body.name.trim() === "" || body.name.length > 191)
       throw bad(`name must be a string of 1 to 191 characters (got ${shown(body.name)})`)
     return answer(await createMenu(site, body.name, itemsOf(body, collections)), 201)
   }
-  if (method === "PATCH") {
-    const body = await bodyOf(event)
+  if (method === "PATCH")
     return answer(await updateMenu(site, name, { version: versionOf(body), items: itemsOf(body, collections) }))
-  }
   if (method === "DELETE") {
-    await deleteMenu(site, name, { version: versionOf(await bodyOf(event)) })
+    await deleteMenu(site, name, { version: versionOf(body) })
     return answer({ name })
   }
   return answerMessage(404, "Not Found")
 }
 
-/** `collections` and `collections/<name>`: the app's, which nothing writes, and those the site made. */
+/**
+ * `collections` and `collections/<name>`: the app's, which nothing writes, and those the site made. A write is asked before anything is
+ * said of the collection, such as how many entries it holds.
+ */
 async function collections(
   event: HamurEvent,
   deps: AdminDeps,
   db: Database,
   tenant: string,
-  { user, role, made }: { user: string; role: AdminRole; made: readonly SiteCollection[] },
+  { user, made }: { user: string; made: readonly SiteCollection[] },
   name: string | undefined,
+  body: Body,
 ): Promise<Response> {
   const { method } = event.request
-  if (method === "GET" && name === undefined)
+  if (method === "GET" && name === undefined) {
+    await allow(event, tenant, "Cms::read")
     return answer({
       items: [
         ...deps.admin.collections.map((collection) => ({ ...collection, singleton: false, app: true, version: null })),
         ...made.map((collection) => ({ ...collection, app: false })),
       ] satisfies ListedCollection[],
     })
+  }
   if (!(name === undefined ? ["POST"] : ["PATCH", "DELETE"]).includes(method)) return answerMessage(404, "Not Found")
-  if (role !== "admin") return answerMessage(403, COLLECTIONS_ADMIN_ONLY)
-  const body = await bodyOf(event)
+  await allow(event, tenant, "Cms::collections")
   const writer = { db, tenant, user, app: deps.appCollections }
   if (name === undefined) return answer(await createCollection(writer, body.name, collectionInput(body, "name")), 201)
   if (deps.appCollections.includes(name))
@@ -377,17 +399,19 @@ async function collections(
 }
 
 /** `redirects`. */
-async function redirects(event: HamurEvent, site: RedirectSite): Promise<Response> {
+async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Promise<Response> {
   const { method } = event.request
   if (method === "GET") {
     const cursor = new URL(event.request.url).searchParams.get("cursor")
-    return answer(await listRedirects(site, cursor ?? ""))
+    return answer(
+      await listRedirects(site, (entries) => allowsEach(event, site.tenant, "Cms::readDrafts", entries), cursor ?? ""),
+    )
   }
   if (method === "POST") {
-    const { from, to, status } = await bodyOf(event)
+    const { from, to, status } = body
     return answer(await saveRedirect(site, { from, to, status }), 201)
   }
-  if (method === "DELETE") return answer(await deleteRedirect(site, (await bodyOf(event)).from))
+  if (method === "DELETE") return answer(await deleteRedirect(site, body.from))
   return answerMessage(404, "Not Found")
 }
 
@@ -395,19 +419,62 @@ async function redirects(event: HamurEvent, site: RedirectSite): Promise<Respons
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
-  stored: SettingsRead,
+  stored: StoredSettings,
   pages: readonly string[],
 ): Promise<SettingsChange> {
-  const other = Object.keys(body).find((key) => key !== "feeds" && key !== "webhooks")
-  if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
   const { feeds, webhooks } = body
-  if (webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
   return {
     ...(feeds === undefined && webhooks !== undefined
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
-    ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, stored.webhooks) }),
+    ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
   }
+}
+
+/** `invites` and `invites/<id>`. */
+async function invites(
+  event: HamurEvent,
+  deps: AdminDeps,
+  tenant: string,
+  user: string,
+  id: string | undefined,
+  body: Body,
+): Promise<Response> {
+  const { method } = event.request
+  if (id !== undefined) {
+    if (method !== "DELETE") return answerMessage(404, "Not Found")
+    const db = deps.db()
+    const invite = await standingInvite(db, tenant, id)
+    await allow(event, tenant, "Cms::users", invite ? { role: invite.role } : {})
+    if (!invite || !(await cancelInvite(db, tenant, user, invite))) return answerMessage(404, GONE_INVITE)
+    return answer({ id })
+  }
+  if (method === "GET") {
+    await allow(event, tenant, "Cms::users")
+    return answer({ items: await listInvites(event, deps) })
+  }
+  if (method !== "POST") return answerMessage(404, "Not Found")
+  const invite = inviteOf(body)
+  await allow(event, tenant, "Cms::users", { role: invite.role })
+  return answer(await sendInvite(event, deps, user, invite), 201)
+}
+
+/**
+ * `allow` of a change of an entry, and the version the write is guarded by. A version the entry did not have before the check is
+ * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back.
+ */
+async function allowChange(
+  event: HamurEvent,
+  { db, tenant }: Writer,
+  action: CmsAction,
+  entry: { collection: string; id: string },
+  body: Body,
+): Promise<number> {
+  const before = await entryVersion(db, tenant, entry.collection, entry.id)
+  await allow(event, tenant, action, entry)
+  const version = versionOf(body)
+  if (version > before) throw changed(version, before)
+  return version
 }
 
 async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
@@ -415,49 +482,67 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const tenant = deps.tenant(event)
   const access = await adminAccess(db, tenant, await deps.user(event))
   if (access.state === "signed-out") return answerMessage(401, "Unauthorized")
-  if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const { method } = event.request
-  const announce = deps.announce ? { announce: deps.announce } : {}
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
+  if (method === "POST" && first === "invites" && collection === "accept" && id === undefined) {
+    const { token } = await bodyOf(event)
+    return answer(await acceptInvite(event, deps, typeof token === "string" ? token : "", access.user))
+  }
+  if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
+  const body: Body = method === "GET" || method === "HEAD" ? {} : await bodyOf(event)
+  const announce = deps.announce ? { announce: deps.announce } : {}
   const made = await listCollections(db, tenant, deps.appCollections)
   const names = [...deps.admin.collections, ...made].map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
-    return answer(await dashboard(db, tenant, names, await deps.searchIndex?.(tenant)))
-  if ((first === "menus" && id === undefined) || (first === "redirects" && collection === undefined)) {
-    if (access.role !== "admin" && access.role !== "editor") return answerMessage(403, EDITORS_ONLY)
-    if (first === "menus") return menus(event, { db, tenant, ...announce }, names, collection)
+    return answer(
+      await dashboard(db, tenant, names, await draftsReader(event, tenant), await deps.searchIndex?.(tenant)),
+    )
+  if (first === "menus" && id === undefined) {
+    await allow(event, tenant, "Cms::menus")
+    return menus(event, { db, tenant, ...announce }, names, collection, body)
+  }
+  if (first === "redirects" && collection === undefined) {
+    await allow(event, tenant, "Cms::redirects")
     const { mixed: files, outputAt } = deps
-    return redirects(event, {
+    const site: RedirectSite = {
       db,
       tenant,
       ...(files ? { files } : {}),
       ...(outputAt ? { outputAt: (path) => outputAt(event, path) } : {}),
-    })
+    }
+    return redirects(event, site, body)
   }
+  if (first === "invites" && id === undefined) return invites(event, deps, tenant, access.user, collection, body)
   if (first === "collections" && id === undefined)
-    return collections(event, deps, db, tenant, { user: access.user, role: access.role, made }, collection)
+    return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
   if (first === "settings" && collection === undefined) {
-    const editable = access.role === "admin"
-    const read = { webhooks: editable && deps.webhooks === true }
+    if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
+    await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
+    const read = { webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")) }
     if (method === "GET") return answer(await readSettings(db, tenant, read))
-    if (method !== "PATCH") return answerMessage(404, "Not Found")
-    if (!editable) return answerMessage(403, SETTINGS_ADMIN_ONLY)
+    const other = Object.keys(body).find((key) => !["version", "feeds", "webhooks"].includes(key))
+    if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
+    const version = versionOf(body, "settings")
+    if (body.webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
+    const stored = await storedSettings(db, tenant)
+    if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
-    const body = await bodyOf(event)
-    const stored = await settingsForSave(db, tenant)
     const change = await settingsChange(body, deps, stored, pages)
-    await saveSettings(db, tenant, access.user, change, stored)
+    await saveSettings(db, tenant, access.user, change, version)
     if (change.feeds) deps.feedsSaved?.(tenant)
     return answer(await readSettings(db, tenant, read))
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
+  await allow(event, tenant, "Cms::read")
   const edited = editedOf(deps, made, collection)
   if (!edited) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
   const { mixed } = deps
+  const now = new Date()
   const writer: Writer = {
     db,
     tenant,
     user: access.user,
+    now,
     app: deps.appCollections,
     ...announce,
     ...(mixed
@@ -469,19 +554,27 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
         }
       : {}),
   }
-  const publisher = access.role === "admin"
   if (id === undefined) {
     if (method === "GET") {
       const query = listQuery(new URL(event.request.url).searchParams)
+      const read = await readableDrafts(event, tenant, [collection])
       const files = await filesOf(deps, collection)
       return answer(
         files
-          ? await listMixedEntries(db, tenant, collection, query, files)
-          : await listEntries(db, tenant, collection, query),
+          ? await listMixedEntries(db, tenant, collection, query, files, read, (ids) =>
+              allowsEach(
+                event,
+                tenant,
+                "Cms::readDrafts",
+                ids.map((id) => ({ collection, id })),
+              ),
+            )
+          : await listEntries(db, tenant, collection, query, read),
       )
     }
     if (method === "POST") {
-      const entry = await newEntry(await bodyOf(event), writer, collection)
+      await allow(event, tenant, "Cms::create", { collection })
+      const entry = await newEntry(body, writer, collection)
       return (
         (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
       )
@@ -490,50 +583,48 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   }
   if (action === undefined) {
     if (method === "GET") {
-      const entry = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+      const entry = await readableEntry(event, deps, db, tenant, collection, id)
       if (!entry) return noEntry(collection, id)
       const page = await pageOf(event, deps, entry.entry)
       return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
     }
     if (method === "PATCH") {
-      const edit = entryEdit(await bodyOf(event))
-      if (!publisher) {
-        const status = await statusOf(db, tenant, collection, id)
-        if (status !== undefined && status !== "draft")
-          return answerMessage(403, `${collection}/${id} is ${status}; only an admin of this site can save it`)
-      }
+      await allowChange(event, writer, "Cms::update", { collection, id }, body)
+      const edit = entryEdit(body)
       const data = await savedData(edited, edit.data, async () =>
         readEntry(db, tenant, collection, id, await filesOf(deps, collection)),
       )
       return (await refuseData(edited, id, data)) ?? answer(await updateEntry(writer, collection, id, edit))
     }
     if (method === "DELETE") {
-      if (!publisher) return answerMessage(403, ADMIN_ONLY)
-      return answer(await trashEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
+      const version = await allowChange(event, writer, "Cms::trash", { collection, id }, body)
+      return answer(await trashEntry(writer, collection, id, { version }))
     }
     return answerMessage(404, "Not Found")
   }
-  if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id)
+  if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
   if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
-  if (!publisher) return answerMessage(403, ADMIN_ONLY)
   if (action === "publish") {
-    const body = await bodyOf(event)
     const at = dateOf(body, "at")
+    const asked = at && at > now ? "Cms::schedule" : "Cms::publish"
+    const version = await allowChange(event, writer, asked, { collection, id }, body)
     const until = dateOf(body, "until")
     return answer(
       await publishEntry(writer, collection, id, {
-        version: versionOf(body),
+        version,
         ...(at ? { at } : {}),
         ...(until === undefined ? {} : { until }),
       }),
     )
   }
-  return answer(await unpublishEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
+  const version = await allowChange(event, writer, "Cms::unpublish", { collection, id }, body)
+  return answer(await unpublishEntry(writer, collection, id, { version }))
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects and the settings of the admin, for a
- * member of the request's tenant. Every write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects, the invites and the settings of the
+ * admin, for a member of the request's tenant whom the policies `allow` the route's action. Every write passes `refuseWrite` first
+ * and is one write batch, whose 409 answers as it is thrown.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const refusal = refuseWrite(event)

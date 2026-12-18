@@ -1,0 +1,63 @@
+// The actions of the CMS: an admin route asks one of them before it reads or writes. To change the rights, run
+// `hamur cms init`, which copies cms.cedar to server/policies/, and edit the copy. This file stays the module's: your own policies and
+// the schema of your own actions may name its types, such as Cms::Entry.
+
+namespace Cms {
+  /// A site.
+  entity Tenant;
+
+  /// A member of the request's site, with the role of its membership.
+  entity User {
+    tenant: Tenant,
+    /// "admin", "editor", "author" or "contributor".
+    role: String,
+  };
+
+  /// An entry of a collection. An entry of a file that no one edited has no author and is "published".
+  entity Entry in [Tenant] {
+    tenant: Tenant,
+    collection: String,
+    /// The id in its collection; the id of the entity is "<collection>/<id>".
+    id: String,
+    author?: User,
+    /// "draft", "scheduled", "published" or "archived".
+    status: String,
+  };
+
+  /// A file of the media library.
+  entity Media in [Tenant] {
+    tenant: Tenant,
+  };
+
+  action read, menus, redirects, collections, settings appliesTo {
+    principal: [User],
+    resource: [Tenant],
+  };
+
+  // `context.role` is the role given or taken: that of an invite, or of a membership. It is left out where the question is whether
+  // the users page opens at all, so a policy tests `context has role` first.
+  action users appliesTo {
+    principal: [User],
+    resource: [Tenant],
+    context: { role?: String },
+  };
+
+  // The entry does not exist yet: `context.collection` names the collection it is added to.
+  action create appliesTo {
+    principal: [User],
+    resource: [Tenant],
+    context: { collection: String },
+  };
+
+  // readDrafts decides every place a row that is not live can show, lists and draft mode too, so its policies need an SQL form.
+  action readDrafts, update, publish, unpublish, schedule, trash, restore, delete appliesTo {
+    principal: [User],
+    resource: [Entry],
+  };
+
+  // An upload asks it on the site, any other change of a file on the file.
+  action media appliesTo {
+    principal: [User],
+    resource: [Tenant, Media],
+  };
+}

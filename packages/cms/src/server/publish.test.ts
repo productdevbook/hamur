@@ -382,7 +382,7 @@ function suite(
       })
       expect(await failure(createEntry(writer(), "posts", { ...post("b"), path: "/a" }))).toEqual({
         status: 409,
-        message: "/a is the path of posts/a",
+        message: "/a is the path of another entry",
       })
       expect(await revisions("a")).toHaveLength(1)
       expect(await row("b")).toBeUndefined()
@@ -413,7 +413,7 @@ function suite(
       await createEntry(writer(), "posts", post("b"))
       expect(await failure(updateEntry(writer(), "posts", "b", { version: 1, path: "/a" }))).toEqual({
         status: 409,
-        message: "/a is the path of posts/a",
+        message: "/a is the path of another entry",
       })
       expect(await revisions("b")).toHaveLength(1)
       expect(await updateEntry(writer(), "posts", "b", { version: 1, path: "/c" })).toEqual({ version: 2 })

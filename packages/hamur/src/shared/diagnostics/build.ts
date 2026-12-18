@@ -1631,20 +1631,20 @@ export const DIAGNOSTICS = {
   HAMUR_E1256: {
     title: "The authorization schema is invalid",
     cause:
-      "The `.cedarschema` files of `server/policies/`, read together, declare a name twice, name a type or action that is not declared, make the action groups a cycle, or give an action a context that is not a record.",
-    fix: "Fix the declaration the message points at; a declaration made twice names the other file and line.",
+      "The `.cedarschema` files of `server/policies/` and of the modules that add policies, read together, declare a name twice, name a type or action that is not declared, make the action groups a cycle, or give an action a context that is not a record. Or a name is declared by the wrong owner: a module declares in one namespace of its own, nobody else declares there, and an action takes principals of one owner.",
+    fix: "Fix the declaration the message points at; a declaration made twice names the other file and line. Declare your own types outside a module's namespace: they may still name the module's types.",
   },
   HAMUR_E1257: {
     title: "A Cedar policy does not validate against the authorization schema",
     cause:
-      "A policy reads an attribute, compares values or uses an entity type or action in a way the schema does not allow. Hamur validates every policy in Cedar's strict mode at build time.",
-    fix: "Fix the policy, or declare the attribute, type or action in the schema.",
+      "A policy reads an attribute, compares values or uses an entity type or action in a way the schema does not allow. Hamur validates every policy in Cedar's strict mode at build time. A policy whose scope names no type and no action applies to the actions of every module too, so it must hold for their types.",
+    fix: "Fix the policy, or declare the attribute, type or action in the schema. Where the message names a module, write the types the policy is for in its scope, such as `principal is User`.",
   },
   HAMUR_E1258: {
     title: "Cedar policies without an authorization schema",
     message: "server/policies has policies and no schema; write server/policies/schema.cedarschema",
     cause:
-      "`server/policies/` of the app or a layer has `.cedar` policies, and no `.cedarschema` file declares the entity types and actions they use.",
+      "`server/policies/` of the app or a layer has `.cedar` policies, and no `.cedarschema` file declares the entity types and actions they use. Or the folder a module gives `addPolicies` has none.",
     fix: "Write `server/policies/schema.cedarschema` with the entity types and actions of the policies.",
   },
   HAMUR_E1259: {
@@ -1679,7 +1679,7 @@ export const DIAGNOSTICS = {
     message:
       "server/policies has policies and no entities.ts; write server/policies/entities.ts with defineEntities({{ principal, sources }})",
     cause:
-      "`server/policies/` of the app or a layer has `.cedar` policies, and no `entities.ts` says who a request acts as and where the entities come from.",
+      "`server/policies/` of the app or a layer has `.cedar` policies on types of its own, and no `entities.ts` says who a request acts as and where the entities come from. Or the folder a module gives `addPolicies` has none.",
     fix: "Write `server/policies/entities.ts` with `defineEntities({ principal, sources })`.",
   },
   HAMUR_E1264: {
@@ -1687,8 +1687,8 @@ export const DIAGNOSTICS = {
     message:
       "authorizedWhere({action}, {type}): Cedar policy {id} ({source}) uses {use}, which has no SQL form; list with canEach instead",
     cause:
-      "A server file calls `authorizedWhere` with a literal action and resource type, and a policy that can apply to them reads the resource in a way SQL cannot answer exactly.",
-    fix: "Load the rows and filter them with `canEach`, or rewrite the policy without the expression the message names.",
+      "A server file calls `authorizedWhere` with a literal action and resource type, or a module lists such a pair, and a policy that can apply to them reads the resource in a way SQL cannot answer exactly.",
+    fix: "Rewrite the policy without the expression the message names, or, in a call of your own, load the rows and filter them with `canEach`.",
   },
   HAMUR_E1265: {
     title: "An MDX page with an adapter that cannot render it",
@@ -3193,5 +3193,11 @@ export const DIAGNOSTICS = {
     cause:
       "A name a module declares with `addAppEvents` is a key of another `defineAppEvents`: the app's or a layer's `server/events.ts`, or another module's file. A module's event is its contract, so no other file declares it.",
     fix: "Listen to the module's event under its name and remove it from the other file, or give your own event another name.",
+  },
+  HAMUR_E1491: {
+    title: "A policy file holds what belongs to another owner",
+    cause:
+      "A module that adds policies owns the entity types and actions of its namespace, and the app owns every other. The app's `entities.ts` gives a source for a type of a module, or a module's gives one for a type outside its namespace or has `links`, or a policy file of a module is not named after its namespace.",
+    fix: "In the app, remove the source: a policy reads what the module's schema declares. In a module, keep `sources` to the types of its namespace, leave `links` out, and name its policy files after the namespace in lower case.",
   },
 } as const satisfies Record<string, DiagnosticRow>
