@@ -14,6 +14,7 @@ import {
 import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
 import { collectionTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
+import { collectionLabel } from "../label.ts"
 import type { CollectionReader } from "./collections.ts"
 import { feedPath, readFeeds, type Answered, type Feed } from "./feeds.ts"
 import { liveTerms } from "./live.ts"
@@ -32,6 +33,7 @@ export interface PageQuery {
 /** `#hamur/content/llms`. */
 export interface LlmsTemplate {
   raw: boolean | "body"
+  /** Unset when the CMS does not answer `/llms.txt`. */
   title: string | undefined
   description: string | undefined
   sections: ReadonlyArray<{
@@ -183,7 +185,7 @@ async function latestRows(db: Database, tenant: string, collections: readonly st
 
 /**
  * The CMS's outputs at run time, answered by its request step for `GET` and `HEAD` below `app.baseURL`: the sitemap source,
- * `/llms.txt` and `/llms-full.txt` when `content.llms` reads a db collection, `<path>.md` of a db page when `content.raw` is on,
+ * `/llms.txt` and `/llms-full.txt` when `content.llms` is set, `<path>.md` of a db page when `content.raw` is on,
  * and the feeds of the site's `settings.feeds`. Each is a cached function keyed by the tenant, then the site's origin, filled on a
  * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read. The
  * feeds a site has are kept in memory too, so a request no output answers reads nothing.
@@ -199,10 +201,13 @@ export function createOutputs({
   llms,
   llmsFull,
 }: OutputOptions) {
+  /** The page collections the site made in the admin. */
+  const madePages = async (tenant: string) => ((await made?.(tenant)) ?? []).filter(({ type }) => type === "page")
+
   /** The page collections of the site: the app's, then those it made in the admin. */
   const pagesOf = async (tenant: string): Promise<string[]> => [
     ...pages,
-    ...((await made?.(tenant)) ?? []).filter(({ type }) => type === "page").map(({ name }) => name),
+    ...(await madePages(tenant)).map(({ name }) => name),
   ]
 
   const pageList = defineCachedFunction(
@@ -270,35 +275,38 @@ export function createOutputs({
         title: own("name") ?? llms.title ?? site.name ?? new URL(origin).hostname,
         description: own("description") ?? llms.description,
       }
-      const sections = await Promise.all(
-        llms.sections.map(
-          async ({ title, collection, where, entries }): Promise<{ title: string; entries: Listed[] }> => {
-            if (entries) return { title, entries: entries.map((entry) => ({ ...entry, built: true })) }
-            let asked = query(event, collection)
-            for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
-              asked = asked.where(field, operator, value)
-            const found = (await asked.all()) as Array<Record<string, unknown>>
-            return {
-              title,
-              entries: found.flatMap((entry) => {
-                const path = pathOf(entry)
-                if (path === undefined || !isOpen(path)) return []
-                return [
-                  {
-                    collection,
-                    id: String(entry.id),
-                    path,
-                    title: text(entry.title),
-                    description: text(entry.description),
-                    body: entry.body,
-                    built: false,
-                  },
-                ]
-              }),
-            }
-          },
-        ),
+      const read = async ({ title, collection, where, entries }: LlmsTemplate["sections"][number]) => {
+        if (entries) return { title, entries: entries.map((entry): Listed => ({ ...entry, built: true })) }
+        let asked = query(event, collection)
+        for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
+          asked = asked.where(field, operator, value)
+        const found = (await asked.all()) as Array<Record<string, unknown>>
+        return {
+          title,
+          entries: found.flatMap((entry): Listed[] => {
+            const path = pathOf(entry)
+            if (path === undefined || !isOpen(path)) return []
+            return [
+              {
+                collection,
+                id: String(entry.id),
+                path,
+                title: text(entry.title),
+                description: text(entry.description),
+                body: entry.body,
+                built: false,
+              },
+            ]
+          }),
+        }
+      }
+      const bySite = await Promise.all(
+        (await madePages(tenant)).map((one) => read({ title: collectionLabel(one), collection: one.name })),
       )
+      const sections = [
+        ...(await Promise.all(llms.sections.map(read))),
+        ...bySite.filter(({ entries }) => entries.length),
+      ]
       const listed = sections.map(({ title, entries }) => ({
         title,
         entries: entries.map(({ path, title, description }): LlmsEntry => ({ path, title, description })),
@@ -321,7 +329,12 @@ export function createOutputs({
     {
       ...CACHE,
       getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
-      tags: (tenant) => dbSections.map((collection) => collectionTag(tenant, collection)),
+      tags: async (tenant) => [
+        ...(made ? [settingsTag(tenant)] : []),
+        ...[...dbSections, ...(await madePages(tenant)).map(({ name }) => name)].map((collection) =>
+          collectionTag(tenant, collection),
+        ),
+      ],
     },
   )
 
@@ -434,7 +447,7 @@ export function createOutputs({
   /** The output of `file`, a path below `app.baseURL` as a request's `URL` holds it. */
   async function outputOf(event: HamurEvent, file: string): Promise<Output | undefined> {
     const { tenant, origin, fork } = siteOf(event)
-    if (llms.sections.length && (file === "/llms.txt" || file === "/llms-full.txt"))
+    if (llms.title !== undefined && (file === "/llms.txt" || file === "/llms-full.txt"))
       return {
         name: `the site's ${file.slice(1)}`,
         respond: async () => {

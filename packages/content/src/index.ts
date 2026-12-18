@@ -42,8 +42,8 @@ export type {
 export interface HamurContentCollections {}
 
 /**
- * The collections made at run time, which `queryCollection(event, name)` alone reads: `@hamur/cms` adds every name as `CmsEntry`,
- * and `hamur cms pull` each collection of the base site as its schema types it. Empty without `@hamur/cms`.
+ * The collections made at run time, which `queryCollection(event, name)` alone reads: `hamur cms pull` of `@hamur/cms` adds each one
+ * of the base site as its schema types it, and with `cms.tenancy` every name is a `CmsEntry`. Empty without `@hamur/cms`.
  */
 export interface HamurRunTimeCollections {}
 

@@ -30,6 +30,7 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { saveFeeds } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
+import { createCollection, deleteCollection } from "./collections.ts"
 import { createEntryStore } from "./entries.ts"
 import {
   announceMenus,
@@ -619,7 +620,7 @@ function suite(
           adminPath: "/admin",
           llms: {
             raw: true,
-            title: undefined,
+            title: llms.length ? "Site" : undefined,
             description: undefined,
             sections: llms.map((collection) => ({ title: collection, collection })),
           },
@@ -794,6 +795,67 @@ function suite(
         })
         expect(await listMenus(db, tenant)).toEqual([{ name: "main", version: 2, items: [] }])
         expect(await listMenus(db, "other")).toEqual([])
+      })
+    })
+
+    describe("collections of the site", () => {
+      const app = ["posts", "header"]
+      const editor = () => ({ db, tenant, user: "ada", app })
+      const page = { type: "page" as const, singleton: false, schema: { type: "object", properties: {} } }
+
+      test("a create of an entry racing the delete of its collection is counted by it or refused, and leaves no row without one", async () => {
+        for (let round = 0; round < 20; round++) {
+          await db.exec("delete from cms_entries")
+          await db.exec("delete from cms_revisions")
+          await db.exec("delete from cms_collections")
+          await createCollection(editor(), "events", page)
+          const create = () => failure(createEntry({ ...writer(), app }, "events", { id: "fair", data: {} }))
+          const remove = () => failure(deleteCollection(editor(), "events", 1))
+          const [made, gone] =
+            round % 2 ? await Promise.all([create(), remove()]) : (await Promise.all([remove(), create()])).toReversed()
+          const left = await db.sql`select id from cms_entries where collection = 'events'`
+          const kept = await db.sql`select entry_id from cms_revisions where collection = 'events'`
+          if (gone === undefined) {
+            expect(made).toEqual({ status: 404, message: 'no collection "events" on this site' })
+            expect([left, kept]).toEqual([[], []])
+          } else {
+            expect(made).toBeUndefined()
+            expect(gone).toEqual({
+              status: 409,
+              message: 'the collection "events" holds 1 entry; delete every entry for good first',
+            })
+            expect(left).toHaveLength(1)
+          }
+        }
+      })
+
+      test("an entry of a site's collection is made with a path and a taken one refused; one of a collection that is gone is 404", async () => {
+        await createCollection(editor(), "events", page)
+        const create = (id: string, collection = "events", path: string | null = "/fair") =>
+          failure(
+            createEntry({ ...writer(), app }, collection, { id, path, data: { title: "Ünal" }, body: ["root", {}] }),
+          )
+        expect(await create("fair")).toBeUndefined()
+        expect(await create("fair")).toEqual({ status: 409, message: "events/fair exists already" })
+        expect(await create("other")).toEqual({ status: 409, message: "/fair is the path of events/fair" })
+        expect(await create("x", "gone", null)).toEqual({ status: 404, message: 'no collection "gone" on this site' })
+        expect(await create("app", "posts")).toBeUndefined()
+      })
+
+      test("a delete drops what a menu of it was cached in, and stands when the caches cannot be told", async () => {
+        await createCollection(editor(), "events", page)
+        await createMenu(site(), "main", [{ label: "Home", url: "/" }])
+        const menu = cached((event) => useMenu(event, "main"))
+        await menu()
+        await db.run`delete from cms_menus`
+        expect(await menu()).toHaveLength(1)
+        await deleteCollection(editor(), "events", 1)
+        expect(await menu()).toEqual([])
+        await createCollection(editor(), "events", page)
+        const down = () => Promise.reject(new Error("the cache is down"))
+        mountStorage("cache", { ...memoryDriver(), getItem: down, setItem: down, getKeys: down, removeItem: down })
+        expect(await deleteCollection(editor(), "events", 1)).toEqual({ name: "events" })
+        expect(await db.sql`select name from cms_collections`).toEqual([])
       })
     })
 

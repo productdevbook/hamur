@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
 import { fromBase64Url, toBase64Url } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
-import { mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
+import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
 /** The rows one page of a list holds. */
@@ -332,27 +332,17 @@ export async function dashboard(db: Database, tenant: string, collections: reado
   return { recent: rowsOf(recent), scheduled: rowsOf(scheduled), review: rowsOf(review), searchIndex: [] }
 }
 
-/** What the build derives from a file or an entry keeps beside its data: no field of the form. */
-const DERIVED = new Set([
-  "id",
-  "collection",
-  "path",
-  "locale",
-  "body",
-  "stem",
-  "extension",
-  "navigationDirs",
-  "excerpt",
-  "headings",
-  "toc",
-  "readingTime",
-])
-
 /** `entry`, a whole entry of a collection of files and rows, as the editor opens it. */
-function mergedEntry(entry: ContentEntry, collection: string): AdminEntry["entry"] {
+function mergedEntry(entry: ContentEntry, collection: string, row?: MixedRow): AdminEntry["entry"] {
   const { id, locale, path } = listed(entry)
-  const data = Object.fromEntries(Object.entries(entry).filter(([field]) => !DERIVED.has(field)))
-  return { id, collection, locale, path, data, body: (entry as { body?: unknown }).body ?? null }
+  return {
+    id,
+    collection,
+    locale,
+    path,
+    data: formFields(entry, row),
+    body: (entry as { body?: unknown }).body ?? null,
+  }
 }
 
 /**
@@ -398,7 +388,7 @@ export async function readEntry(
   const mixed = files && mixedRowOf(db.dialect, row)
   return {
     entry: mixed
-      ? mergedEntry(mergeRows(file ? [file] : [], [mixed])[0]!, collection)
+      ? mergedEntry(mergeRows(file ? [file] : [], [mixed])[0]!, collection, file && mixed)
       : {
           id: row.id,
           collection: row.collection,

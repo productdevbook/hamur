@@ -9,6 +9,12 @@ export const DRAFT = "https://json-schema.org/draft/2020-12/schema"
 const DEPTH_MAX = 8
 const FIELDS_MAX = 500
 const NAME_MAX = 100
+/** What every save reads: the schema as JSON, in bytes, and the values of one `enum` with the characters of each as JSON. */
+const BYTES_MAX = 65_536
+const ENUM_MAX = 500
+const ENUM_VALUE_MAX = 200
+/** The values of an `enum` an issue names. */
+const ENUM_SHOWN = 10
 
 const TYPES: readonly unknown[] = ["string", "number", "integer", "boolean", "object", "array"]
 const FORMATS: readonly unknown[] = ["date", "date-time"]
@@ -73,6 +79,12 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
   if (unknown !== undefined) return `${at} has ${shown(unknown)}, a keyword the CMS does not check`
   if (value.enum !== undefined && (!Array.isArray(value.enum) || !value.enum.length))
     return `${at}.enum must list at least one value (got ${shown(value.enum)})`
+  if (Array.isArray(value.enum)) {
+    if (value.enum.length > ENUM_MAX)
+      return `${at}.enum lists ${value.enum.length} values; it takes at most ${ENUM_MAX}`
+    const long = value.enum.findIndex((one) => shown(one).length > ENUM_VALUE_MAX)
+    if (long !== -1) return `${at}.enum[${long}] is longer than ${ENUM_VALUE_MAX} characters`
+  }
   for (const key of ["title", "description"])
     if (value[key] !== undefined && typeof value[key] !== "string")
       return `${at}.${key} must be a string (got ${shown(value[key])})`
@@ -105,6 +117,8 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
   if (!Array.isArray(required)) return `${at}.required must be an array (got ${shown(required)})`
   const missing = required.find((name) => typeof name !== "string" || !Object.hasOwn(properties, name))
   if (missing !== undefined) return `${at}.required names ${shown(missing)}, which is not in properties`
+  const twice = required.find((name, index) => required.indexOf(name) !== index)
+  if (twice !== undefined) return `${at}.required names ${shown(twice)} twice`
   if (additionalProperties === undefined || typeof additionalProperties === "boolean") return undefined
   return problemAt(additionalProperties, `${at}.additionalProperties`, depth + 1, count)
 }
@@ -116,6 +130,8 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
 export function schemaProblem(value: unknown): string | undefined {
   if (!isRecord(value) || value.type !== "object")
     return `schema must be a JSON Schema of type "object" (got ${shown(value)})`
+  const bytes = new TextEncoder().encode(JSON.stringify(value)).length
+  if (bytes > BYTES_MAX) return `schema is ${bytes} bytes of JSON; it takes at most ${BYTES_MAX}`
   const { $schema, ...schema } = value
   if ($schema !== undefined && $schema !== DRAFT)
     return `schema.$schema must be ${shown(DRAFT)} (got ${shown($schema)})`
@@ -136,6 +152,19 @@ function textOf(value: unknown): string {
     .map((name) => `${JSON.stringify(name)}:${textOf(value[name])}`)
     .join(",")}}`
 }
+
+const enumTexts = new WeakMap<readonly unknown[], ReadonlySet<string>>()
+
+/** Whether `values`, an `enum`, holds `value`; the texts of its values are made once. */
+function listed(values: readonly unknown[], value: unknown): boolean {
+  let texts = enumTexts.get(values)
+  if (!texts) enumTexts.set(values, (texts = new Set(values.map(textOf))))
+  return texts.has(textOf(value))
+}
+
+/** The first values of an `enum`, with how many more it has. */
+const choices = (values: readonly unknown[]): string =>
+  `${values.slice(0, ENUM_SHOWN).map(shown).join(", ")}${values.length > ENUM_SHOWN ? ` and ${values.length - ENUM_SHOWN} more` : ""}`
 
 const DATE = /^(\d{4})-(\d\d)-(\d\d)$/
 const DATE_TIME =
@@ -180,8 +209,7 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
   }
   const { type } = schema
   if (type !== undefined && !isOf(type, value)) return fail(`Expected ${NAMES[type as string]}`)
-  if (Array.isArray(schema.enum) && !schema.enum.some((one) => textOf(one) === textOf(value)))
-    return fail(`Expected one of ${schema.enum.map(shown).join(", ")}`)
+  if (Array.isArray(schema.enum) && !listed(schema.enum, value)) return fail(`Expected one of ${choices(schema.enum)}`)
   const limit = (key: string): number | undefined => schema[key] as number | undefined
   if (typeof value === "string" && type === "string") {
     const length = lengthOf(value)

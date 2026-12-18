@@ -244,6 +244,72 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
       })
 
+      test("its name never changes; its label is the title of its schema", async () => {
+        await create(events)
+        const patch = async (body: Record<string, unknown>) =>
+          json(await api("collections/events", { method: "PATCH", json: body }))
+        expect(await patch({ version: 1, name: "shows", type: "data" })).toEqual([
+          400,
+          { message: 'the name of the collection "events" never changes; it cannot become "shows"' },
+        ])
+        expect(await patch({ version: 1, name: "events", schema: { ...schema, title: "Shows" } })).toEqual([
+          200,
+          { name: "events", version: 2 },
+        ])
+        const { items } = (await (await api("collections")).json()) as { items: Array<Record<string, unknown>> }
+        expect(items[2]).toMatchObject({ name: "events", type: "page", schema: { title: "Shows" } })
+      })
+
+      test("a delete is refused while it holds an entry, the trash included, and then removes it alone", async () => {
+        await create(events)
+        const remove = async (name: string, body: Record<string, unknown>, user = "ada", tenant = "a") =>
+          json(
+            await api(`collections/${name}`, { method: "DELETE", json: body, user, headers: { "x-tenant": tenant } }),
+          )
+        const holds = (entries: string) => [
+          409,
+          { message: `the collection "events" holds ${entries}; delete every entry for good first` },
+        ]
+        await insert("one", { collection: "events", trashed_at: at(1) })
+        expect(await remove("events", { version: 1 })).toEqual(holds("1 entry (1 in the trash)"))
+        await insert("two", { collection: "events", status: "archived" })
+        await insert("three", { collection: "events" })
+        expect(await remove("events", { version: 1 })).toEqual(holds("3 entries (1 in the trash)"))
+        await db.run`delete from cms_entries where id <> 'three'`
+        expect(await remove("events", { version: 1 })).toEqual(holds("1 entry"))
+        expect(await db.sql`select action from cms_audit where action = 'delete'`).toHaveLength(0)
+        await db.run`delete from cms_entries`
+        expect(await remove("events", { version: 1 }, "bob")).toEqual([403, { message: COLLECTIONS_ADMIN_ONLY }])
+        expect(await remove("posts", { version: 1 })).toEqual([
+          403,
+          { message: "posts is a collection of the app; content.config.ts defines it" },
+        ])
+        expect(await remove("events", {})).toMatchObject([400, {}])
+        expect(await remove("events", { version: 4 })).toEqual([
+          409,
+          { message: "This collection changed since you opened it (version 4, now 1). Reload to see the changes." },
+        ])
+        await api("collections", { method: "POST", json: events, user: "grace", headers: { "x-tenant": "b" } })
+        await insert("theirs", { collection: "events" }, "b")
+        expect(await remove("events", { version: 1 })).toEqual([200, { name: "events" }])
+        expect(await remove("events", { version: 1 })).toEqual([
+          404,
+          { message: 'no collection "events" on this site' },
+        ])
+        expect((await api("c/events")).status).toBe(404)
+        expect(await db.sql`select tenant_id from cms_collections`).toEqual([{ tenant_id: "b" }])
+        const audit = await db.sql<{
+          user_id: string
+          version: number | string
+        }>`select user_id, version from cms_audit where action = 'delete' and collection = 'events'`
+        expect(audit.map(({ user_id, version }) => [user_id, Number(version)])).toEqual([["ada", 1]])
+        const menu = await api("menus", {
+          method: "POST",
+          json: { name: "main", items: [{ label: "One", entry: "events/one" }] },
+        })
+        expect(await json(menu)).toEqual([400, { message: 'entry "events/one": no collection "events" on this site' }])
+      })
+
       test("another site neither sees, changes nor writes to it", async () => {
         await create(events)
         const theirs = (path: string, init: Parameters<typeof request>[1] = {}) =>
@@ -268,6 +334,16 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           409,
           { message: "events holds the entry events/fair; a singleton holds events/main alone" },
         ])
+      })
+
+      test("a site's leftover singleton of a name the app took limits no entry of the app's collection", async () => {
+        await db.run`${statement(
+          (bind, dialect) =>
+            `insert into cms_collections (tenant_id, name, type, singleton, ${dialect === "mysql" ? "`schema`" : '"schema"'}, version, created_at, updated_at) values ('a', 'posts', 'page', 1, ${bindJson(bind, dialect, schema)}, 1, ${bind(at(0))}, ${bind(at(0))})`,
+        )}`
+        const made = await api("c/posts", { method: "POST", json: { data: { title: "One" } } })
+        expect([made.status, ((await made.json()) as { id: string }).id === "main"]).toEqual([201, false])
+        expect((await api("c/posts", { method: "POST", json: { id: "two", data: { title: "Two" } } })).status).toBe(201)
       })
 
       test("a feed may list a page collection made in the admin, not a data one or one the site does not have", async () => {
@@ -325,6 +401,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           ["mine", "admin"],
           ["next", "file"],
         ])
+      })
+
+      test("an emptied field of a file entry stays empty when it opens again, and the form saves as it opened", async () => {
+        const save = (version: number, data: Record<string, unknown>) =>
+          send("c/posts/intro", { method: "PATCH", json: { version, data } })
+        const data = async () =>
+          ((await (await send("c/posts/intro")).json()) as { entry: { data: Record<string, unknown> } }).entry.data
+        expect((await save(0, { title: "Intro" })).status).toBe(200)
+        expect(await data()).toEqual({ title: "Intro" })
+        expect((await save(1, await data())).status).toBe(200)
+        expect(await data()).toEqual({ title: "Intro" })
+        expect((await save(2, { title: "Intro", description: "Back" })).status).toBe(200)
+        expect(await data()).toEqual({ title: "Intro", description: "Back" })
       })
 
       test("the filters read the merged entry, and a hidden file entry is neither listed nor opened", async () => {

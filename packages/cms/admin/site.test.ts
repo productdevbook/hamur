@@ -6,11 +6,16 @@ import { mountAdmin, pageOf } from "./app.ts"
 type Call = { method: string; url: string; body?: unknown }
 
 /** The admin mounted at `path`, its API answering from `answer`. */
-async function mount(path: string, answer: (call: Call) => [number, unknown], role: AdminState["role"] = "admin") {
+async function mount(
+  path: string,
+  answer: (call: Call) => [number, unknown],
+  role: AdminState["role"] = "admin",
+  collections: AdminState["collections"] = [],
+) {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', { url: `https://a.test${path}` })
   const doc = window.document as unknown as Document
   const calls: Call[] = []
-  mountAdmin(doc, { base: "/admin", user: "ada", role, collections: [] }, async (url, init = {}) => {
+  mountAdmin(doc, { base: "/admin", user: "ada", role, collections }, async (url, init = {}) => {
     const call: Call = {
       method: init.method ?? "GET",
       url,
@@ -44,6 +49,26 @@ test("menus and redirects are pages of the admin, linked for an admin and an edi
   }
   expect(await links("editor")).toEqual(["Dashboard", "Collections", "Menus", "Redirects", "Settings"])
   expect(await links("author")).toEqual(["Dashboard", "Collections", "Settings"])
+})
+
+test("a collection is linked by its label, and leaves the navigation when it is deleted", async () => {
+  const shows = {
+    name: "shows",
+    type: "page" as const,
+    singleton: false,
+    schema: { type: "object", title: "Shows on" },
+  }
+  const { doc, click } = await mount(
+    "/admin/collections",
+    (call) => [200, call.method === "GET" ? { items: [{ ...shows, app: false, version: 1 }] } : { name: "shows" }],
+    "admin",
+    [shows],
+  )
+  const links = () => [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
+  expect(links()).toContain("Shows on")
+  doc.defaultView!.confirm = () => true
+  await click("Delete")
+  expect(links()).not.toContain("Shows on")
 })
 
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {

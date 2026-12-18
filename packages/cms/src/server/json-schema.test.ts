@@ -13,6 +13,26 @@ const issuesOf = async (field: JsonSchema, value: unknown) => {
 }
 
 describe("schemaProblem", () => {
+  const values = (count: number) => Array.from({ length: count }, (_, index) => `v${index}`)
+
+  test.each([
+    [object({ kind: { enum: values(501) } }), "schema.properties.kind.enum lists 501 values; it takes at most 500"],
+    [
+      object({ tags: { type: "array", items: { enum: ["a", "x".repeat(199)] } } }),
+      "schema.properties.tags.items.enum[1] is longer than 200 characters",
+    ],
+    [object({ a: { type: "string" } }, { required: ["a", "a"] }), 'schema.required names "a" twice'],
+    [
+      object({ a: { type: "string", description: "é".repeat(40_000) } }),
+      "schema is 80071 bytes of JSON; it takes at most 65536",
+    ],
+  ])("bounds what every save reads", (schema, problem) => {
+    expect(schemaProblem(schema)).toBe(problem)
+  })
+
+  test("takes an enum at its limit", () => {
+    expect(schemaProblem(object({ kind: { enum: values(500) } }))).toBeUndefined()
+  })
   test("passes the schema of every kind of field the admin edits", () => {
     const schema = object(
       {
@@ -96,6 +116,16 @@ describe("jsonSchema", () => {
     [object({}), { toString: 1, b: 1 }, []],
   ])("checks %j against %j", async (schema, value, issues) => {
     expect(await issuesOf(schema, value)).toEqual(issues)
+  })
+
+  test("an enum checks a list in time linear in both, and an issue names its first values", async () => {
+    const values = Array.from({ length: 4000 }, (_, index) => index)
+    const started = performance.now()
+    expect(await issuesOf({ type: "array", items: { enum: values } }, Array(100_000).fill(3999))).toEqual([])
+    expect(performance.now() - started).toBeLessThan(2000)
+    expect(await issuesOf({ enum: values }, "x")).toEqual([
+      "field: Expected one of 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 and 3990 more",
+    ])
   })
 
   test("lists 100 issues at most", async () => {

@@ -24,6 +24,13 @@ import { defineMiddleware, revalidateTag, useSiteConfig } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
+import {
+  createCollection,
+  createCollectionReader,
+  deleteCollection,
+  listCollections,
+  updateCollection,
+} from "../src/server/collections.ts"
 import { createEntryStore } from "../src/server/entries.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
 import { checkFeeds } from "../src/server/feeds.ts"
@@ -71,6 +78,8 @@ const store = createStore(
   },
   { cache: false },
 )
+
+const APP = ["posts", "news", "notes", "docs"]
 
 const LLMS: LlmsTemplate = {
   raw: true,
@@ -142,6 +151,7 @@ function serve(
 ) {
   const lines: string[] = []
   const outputs = createOutputs({
+    collections: createCollectionReader(() => db, APP),
     pages: ["posts", "news", "docs"],
     baseURL,
     adminPath: "/admin",
@@ -194,7 +204,7 @@ function serve(
                     collections: ["posts", "news", "docs"].map((name) => ({ name, type: "page" as const, schema: {} })),
                   },
                   schemas: {},
-                  appCollections: ["posts", "news", "notes", "docs"],
+                  appCollections: APP,
                   answered,
                   feedsSaved: outputs.forgetFeeds,
                   db: () => db,
@@ -262,7 +272,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
     beforeEach(async () => {
       mountStorage("cache", memoryDriver())
-      for (const table of ["cms_entries", "cms_revisions", "cms_audit", "cms_tenants"])
+      for (const table of ["cms_entries", "cms_revisions", "cms_audit", "cms_tenants", "cms_collections"])
         await db.exec(`delete from ${table}`)
       pending.length = 0
     })
@@ -383,8 +393,51 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
 
       test("without a db section the build wrote the files and the step passes on", async () => {
-        const { get } = serve({ ...LLMS, sections: [] })
+        const { get } = serve({ ...LLMS, title: undefined, sections: [] })
         expect((await get("http://a.com/llms.txt")).status).toBe(404)
+      })
+
+      test("the site's own page collections follow, one section each by label, and a relabel or a delete rebuilds the file", async () => {
+        const editor = { db, tenant: "a", user: "ada", app: APP }
+        const schema = { type: "object", properties: { title: { type: "string" } } }
+        const page = { type: "page", singleton: false, schema } as const
+        await createCollection(editor, "shows", page)
+        await createCollection(editor, "events", { ...page, schema: { ...schema, title: "What's on" } })
+        await createCollection(editor, "facts", { ...page, type: "data" })
+        await createCollection({ ...editor, tenant: "b" }, "shows", page)
+        await published("a", "events", "fair", { title: "Fair", description: "In May" })
+        await published("a", "events", "locked", { title: "Locked" })
+        await published("a", "facts", "fact", { title: "A fact" })
+        await published("b", "shows", "theirs", { title: "Theirs" })
+        await createEntry(writer("a"), "shows", {
+          id: "soon",
+          path: "/soon",
+          data: { title: "Soon" },
+          body: md("soon"),
+        })
+        await createEntry(writer("a"), "events", { id: "gone", path: "/gone", data: { title: "Gone" }, body: md("x") })
+        await publishEntry(writer("a"), "events", "gone", { version: 1 })
+        await trashEntry(writer("a"), "events", "gone", { version: 2 })
+        await announce()
+        const { body, get } = serve({ ...LLMS, sections: LLMS.sections.slice(0, 1) })
+        const guides = "## Guide\n\n- [Start](https://a.com/start): From files\n"
+        const index = await body("http://a.com/llms.txt")
+        expect(index.slice(index.indexOf("##"))).toBe(
+          `${guides}\n## What's on\n\n- [Fair](https://a.com/fair): In May\n`,
+        )
+        expect(await body("http://a.com/llms-full.txt")).toBe("# Start\n\nFrom the file.\n\n---\n\nfair\n")
+        expect(await body("http://b.com/llms.txt")).toEndWith("\n## shows\n\n- [Theirs](https://b.com/theirs)\n")
+        await publishEntry(writer("a"), "shows", "soon", { version: 1 })
+        await announce()
+        expect(await body("http://a.com/llms.txt")).toEndWith("\n## shows\n\n- [Soon](https://a.com/soon)\n")
+        const [events] = await listCollections(db, "a")
+        await updateCollection(editor, events!, 1, { ...page, schema: { ...schema, title: " " } })
+        expect(await body("http://a.com/llms.txt")).toContain("## events\n\n- [Fair]")
+        await db.run`delete from cms_entries where collection = 'events'`
+        await deleteCollection(editor, "events", 2)
+        expect(await body("http://a.com/llms.txt")).not.toContain("Fair")
+        expect(await body("http://a.com/llms-full.txt")).not.toContain("fair")
+        expect((await get("http://a.com/fair.md")).status).toBe(404)
       })
     })
 

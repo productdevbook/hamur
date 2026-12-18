@@ -53,7 +53,8 @@ export function createEntriesApi({ store, collections, baseURL }: EntriesApiOpti
       return own.store === "db" && own.expose ? own : undefined
     }
     const made = (await collections(useSiteConfig(event).tenant)).find((collection) => collection.name === name)
-    return made && { type: made.type, expose: true, store: "db" }
+    // An entry of a data collection may keep a path, whose access rule holds as it does for a page.
+    return made && { type: "page", expose: true, store: "db" }
   }
   return async (event: HamurEvent): Promise<Response> => {
     const [name, id] = segmentsOf(event, baseURL) ?? []

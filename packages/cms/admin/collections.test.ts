@@ -38,9 +38,11 @@ const events: ListedCollection = {
 }
 const posts: ListedCollection = { ...events, name: "posts", app: true, version: null }
 
-async function mount(items: ListedCollection[], role: AdminRole = "admin", refuse?: string) {
+async function mount(items: ListedCollection[], role: AdminRole = "admin", refuse?: string, sure = true) {
   const writes: Array<{ method: string; url: string; body: Record<string, unknown> }> = []
   const saved: ListedCollection[] = []
+  const removed: string[] = []
+  const asked: string[] = []
   const api = createApi("/admin", async (url, init = {}) => {
     if (!init.method) return Response.json({ items })
     const body = JSON.parse(String(init.body)) as Record<string, unknown>
@@ -48,10 +50,20 @@ async function mount(items: ListedCollection[], role: AdminRole = "admin", refus
     if (refuse !== undefined) return Response.json({ message: refuse }, { status: 409 })
     return Response.json({ name: body.name ?? "events", version: Number(body.version ?? 0) + 1 })
   })
-  const page = collectionsPage({ doc, api, role, saved: (collection) => void saved.push(collection) })
+  const page = collectionsPage({
+    doc,
+    api,
+    role,
+    saved: (collection) => void saved.push(collection),
+    removed: (name) => void removed.push(name),
+    confirm: (question) => {
+      asked.push(question)
+      return sure
+    },
+  })
   doc.body.replaceChildren(page.element)
   await page.loaded
-  return { writes, saved }
+  return { writes, saved, removed, asked }
 }
 
 const section = (name: string) => doc.body.querySelector<HTMLElement>(`[data-collection="${name}"]`)!
@@ -128,6 +140,39 @@ test("a collection of the app is shown only, and another role than admin changes
   await mount([events], "editor")
   expect(section("events").querySelector("[inert]")).not.toBeNull()
   expect(doc.body.querySelector("form")).toBeNull()
+})
+
+test("the heading is the label with the name beside it; a new label is the schema's title, an empty one none", async () => {
+  const { writes, saved } = await mount([events])
+  const heading = () => section("events").querySelector("h2")!.textContent
+  expect(heading()).toBe("events events")
+  labelled(section("events"), "Collection label")[0]!.value = " What's on "
+  await press(section("events"), "Save")
+  expect(heading()).toBe("What's on events")
+  expect(writes[0]!.body.schema).toEqual({ ...events.schema, title: "What's on" })
+  expect(saved[0]!.schema.title).toBe("What's on")
+  labelled(section("events"), "Collection label")[0]!.value = ""
+  await press(section("events"), "Save")
+  expect(heading()).toBe("events events")
+  expect(writes[1]!.body.schema).toEqual(events.schema)
+})
+
+test("Delete asks first, sends the version and takes the section away; a refusal keeps it", async () => {
+  const unsure = await mount([events], "admin", undefined, false)
+  await press(section("events"), "Delete")
+  expect(unsure.asked).toEqual(["Delete the collection events? Its entries must be gone already."])
+  expect(unsure.writes).toEqual([])
+  const refused = await mount([events], "admin", "the collection holds 1 entry")
+  await press(section("events"), "Delete")
+  expect(section("events").textContent).toContain("the collection holds 1 entry")
+  expect(refused.removed).toEqual([])
+  const { writes, removed } = await mount([events])
+  await press(section("events"), "Delete")
+  expect(writes).toEqual([{ method: "DELETE", url: "/admin/api/collections/events", body: { version: 3 } }])
+  expect(section("events")).toBeNull()
+  expect(removed).toEqual(["events"])
+  await mount([posts])
+  expect([...section("posts").querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Delete")
 })
 
 test("New collection makes one and opens its form", async () => {

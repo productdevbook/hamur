@@ -9,9 +9,9 @@ import { contentCollections } from "./search.ts"
 
 const FILE = "cms.d.ts"
 
-type PrerenderDatabases = (
+type CommandDatabases = (
   hamur: HamurContext,
-) => Promise<{ use(name: string): import("@hamur/db").Database; close(): Promise<void> } | undefined>
+) => { use(name: string): import("@hamur/db").Database; close(): Promise<void> } | undefined
 
 const typesFile = (hamur: HamurContext) => join(hamur.options.buildDir, "types", FILE)
 
@@ -33,13 +33,25 @@ export function collectionTypes(collections: readonly SiteCollection[]): string 
   ].join("\n")
 }
 
-/** The type file `hamur cms pull` writes, kept as it wrote it; with tenants no collection of one site is typed. */
+/** With tenants, where each site makes collections of its own, every name `content.config.ts` does not hold is read as `CmsEntry`. */
+const OPEN_TYPES = `import type { CmsEntry } from "@hamur/cms"
+import type {} from "@hamur/content"
+
+declare module "@hamur/content" {
+  interface HamurRunTimeCollections {
+    [name: string]: CmsEntry
+  }
+}
+`
+
+/** With tenants `OPEN_TYPES`, else the file `hamur cms pull` wrote, kept as it is: a name it does not hold is a type error. */
 export function setupTypes({ tenancy }: ResolvedCmsOptions, hamur: HamurContext): void {
   addTypeTemplate({
     filename: FILE,
     getContents: async () => {
+      if (tenancy !== false) return OPEN_TYPES
       const file = Bun.file(typesFile(hamur))
-      return tenancy === false && (await file.exists()) ? file.text() : collectionTypes([])
+      return (await file.exists()) ? file.text() : collectionTypes([])
     },
   })
 }
@@ -51,8 +63,8 @@ export async function pullTypes(
   out: (line: string) => void,
 ): Promise<number> {
   if (tenancy !== false) throw new DiagnosticError(HAMUR_E7121, {})
-  const { prerenderDatabases } = (await import(dbCli(hamur))) as { prerenderDatabases: PrerenderDatabases }
-  const databases = (await prerenderDatabases(hamur))!
+  const { commandDatabases } = (await import(dbCli(hamur))) as { commandDatabases: CommandDatabases }
+  const databases = commandDatabases(hamur)!
   try {
     const app = Object.keys(await contentCollections(hamur.options.rootDir))
     const collections = await listCollections(databases.use(connection), "base", app)

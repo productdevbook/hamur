@@ -1,3 +1,4 @@
+import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import type { AdminRole } from "../src/server/admin/types.ts"
 import { segment, type AdminApi } from "./api.ts"
@@ -10,6 +11,10 @@ export interface CollectionsContext {
   role: AdminRole
   /** Called with a collection once it is saved, for the navigation and the pages that list them. */
   saved?(collection: ListedCollection): void
+  /** Called with the name of a collection once it is deleted. */
+  removed?(name: string): void
+  /** Asks before a delete; `confirm` of the window by default. */
+  confirm?(question: string): boolean
 }
 
 /** The kinds of field a collection takes, each with the schema a new field of it starts from. */
@@ -200,13 +205,22 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
 
 /** The collections of the site: the app's, shown only, and those made here, each with its type, its fields and whether it has one entry. */
 export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement; loaded: Promise<void> } {
-  const { doc, api } = ctx
+  const { doc, api, confirm = (question: string) => doc.defaultView!.confirm(question) } = ctx
   const list = el(doc, "div")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const editable = ctx.role === "admin"
 
   const show = (collection: ListedCollection) => {
     const { name } = collection
+    let { schema } = collection
+    let label = collectionLabel(collection)
+    const title = el(doc, "span", {}, [label])
+    const labelInput = el(doc, "input", {
+      type: "text",
+      "aria-label": "Collection label",
+      placeholder: name,
+      value: typeof schema.title === "string" ? schema.title : "",
+    }) as HTMLInputElement
     let version = collection.version ?? 0
     const type = el(doc, "select", { "aria-label": "Type" }) as HTMLSelectElement
     type.append(el(doc, "option", { value: "page" }, ["Pages"]), el(doc, "option", { value: "data" }, ["Data"]))
@@ -220,7 +234,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     )
     ;(single as HTMLElement & { checked?: boolean }).checked = singleton
     single.addEventListener("checkedchange", (event) => void (singleton = checkedOf(event)))
-    const fields = fieldsEditor(doc, collection.schema)
+    const fields = fieldsEditor(doc, schema)
     const message = el(doc, "p", { class: "cms-notice", role: "status" })
     const save = async () => {
       const value = fields.value()
@@ -228,10 +242,12 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
         message.textContent = value.problem
         return
       }
+      const { title: _, ...rest } = schema
+      const given = labelInput.value.trim()
       const changed = {
         type: type.value as ListedCollection["type"],
         singleton,
-        schema: { ...collection.schema, ...value },
+        schema: { ...rest, ...value, ...(given === "" ? {} : { title: given }) },
       }
       const answer = await api.send<{ version: number }>("PATCH", `collections/${segment(name)}`, {
         version,
@@ -240,26 +256,48 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
       message.textContent = answer.ok ? "Saved" : answer.message
       if (!answer.ok) return
       version = answer.data.version
+      schema = changed.schema
+      label = collectionLabel({ name, schema })
+      title.textContent = label
       ctx.saved?.({ name, app: false, version, ...changed })
     }
+    const remove = async () => {
+      if (!confirm(`Delete the collection ${label}? Its entries must be gone already.`)) return
+      const answer = await api.send<{ name: string }>("DELETE", `collections/${segment(name)}`, { version })
+      if (!answer.ok) {
+        message.textContent = answer.message
+        return
+      }
+      section.remove()
+      ctx.removed?.(name)
+    }
     const form = el(doc, "div", {}, [
-      el(doc, "div", { class: "cms-actions" }, [type, single, "One entry (a singleton)"]),
+      el(doc, "div", { class: "cms-actions" }, [
+        el(doc, "hamur-input", {}, [labelInput]),
+        type,
+        single,
+        "One entry (a singleton)",
+      ]),
       fields.element,
       ...(collection.app || !editable
         ? []
-        : [el(doc, "div", { class: "cms-actions" }, [button(doc, "Save", () => void save()).element])]),
+        : [
+            el(doc, "div", { class: "cms-actions" }, [
+              button(doc, "Save", () => void save()).element,
+              button(doc, "Delete", () => void remove()).element,
+            ]),
+          ]),
     ])
     if (collection.app || !editable) form.setAttribute("inert", "")
-    list.append(
-      el(doc, "section", { class: "cms-group", "data-collection": name }, [
-        el(doc, "h2", {}, [name]),
-        ...(collection.app
-          ? [el(doc, "p", { class: "cms-notice" }, ["A collection of the app, defined in content.config.ts"])]
-          : []),
-        form,
-        message,
-      ]),
-    )
+    const section = el(doc, "section", { class: "cms-group", "data-collection": name }, [
+      el(doc, "h2", {}, [title, " ", el(doc, "code", {}, [name])]),
+      ...(collection.app
+        ? [el(doc, "p", { class: "cms-notice" }, ["A collection of the app, defined in content.config.ts"])]
+        : []),
+      form,
+      message,
+    ])
+    list.append(section)
   }
 
   const name = el(doc, "input", {

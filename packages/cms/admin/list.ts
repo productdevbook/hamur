@@ -1,4 +1,5 @@
 import type { CursorPage } from "hamur/server"
+import { collectionLabel } from "../src/label.ts"
 import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminRow } from "../src/server/admin/entries.ts"
 import { segment, type AdminApi } from "./api.ts"
@@ -203,7 +204,7 @@ export function listPage(ctx: ListContext): ListPage {
     button(doc, "Move to trash", () => void bulk("trash")).element,
   ])
   const element = el(doc, "section", { class: "cms-page" }, [
-    el(doc, "header", {}, [el(doc, "h1", {}, [collection.name]), create.element]),
+    el(doc, "header", {}, [el(doc, "h1", {}, [collectionLabel(collection)]), create.element]),
     filters,
     actions,
     table,

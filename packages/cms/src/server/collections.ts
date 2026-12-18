@@ -1,8 +1,8 @@
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
-import { collectionTag, settingsTag } from "./cache-tags.ts"
+import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
 import { DRAFT, schemaProblem, type JsonSchema } from "./json-schema.ts"
-import { bindAs, bindJson, readJson, statement } from "./publish.ts"
+import { bindAs, bindJson, readJson, statement, type Bind } from "./publish.ts"
 import { SINGLETON_ID } from "./singletons.ts"
 
 /** A collection a site made in the admin, a row of `cms_collections`. */
@@ -109,15 +109,16 @@ const audited = ({ db, tenant, user }: CollectionWriter, name: string, action: s
       `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, name, version FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(name)} AND version = ${bind(version)} AND updated_at = ${bind(now)}`,
   )}`
 
-async function announced({ tenant }: CollectionWriter, name: string): Promise<void> {
+async function announced({ tenant }: CollectionWriter, name: string, deleted = false): Promise<void> {
   try {
-    await revalidateTag([settingsTag(tenant), collectionTag(tenant, name)], { mode: "expire" })
+    const tags = [settingsTag(tenant), collectionTag(tenant, name), ...(deleted ? [menusTag(tenant)] : [])]
+    await revalidateTag(tags, { mode: "expire" })
   } catch (error) {
     useLogger()
       .child({ name: "cms" })
       .error(
         error,
-        `cms: the collection ${name} of ${tenant} was saved but not announced; cached answers keep the old one`,
+        `cms: the collection ${name} of ${tenant} was ${deleted ? "deleted" : "saved"} but not announced; cached answers keep the old one`,
       )
   }
 }
@@ -160,6 +161,34 @@ export async function createCollection(
   return { name, version: 1 }
 }
 
+async function storedVersion({ db, tenant }: CollectionWriter, name: string): Promise<number | undefined> {
+  const row = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${name}`
+  return row && Number(row.version)
+}
+
+const noCollection = (name: string) =>
+  createError({ status: 404, message: `no collection ${shown(name)} on this site` })
+
+const changed = (from: number, now: number) =>
+  createError({
+    status: 409,
+    message: `This collection changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`,
+  })
+
+async function holdsEntries({ db, tenant }: CollectionWriter, name: string) {
+  const held = (await db.first<{
+    entries: number | string
+    trashed: number | string
+  }>`SELECT count(*) AS entries, count(trashed_at) AS trashed FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${name}`)!
+  const [entries, trashed] = [Number(held.entries), Number(held.trashed)]
+  return createError({
+    status: 409,
+    message: `the collection ${shown(name)} holds ${entries} ${entries === 1 ? "entry" : "entries"}${trashed ? ` (${trashed} in the trash)` : ""}; delete every entry for good first`,
+  })
+}
+
 /** A save of a collection at the version the editor opened. Its entries stay as they are: the next save of each is checked by the new schema. */
 export async function updateCollection(
   writer: CollectionWriter,
@@ -176,16 +205,43 @@ export async function updateCollection(
   )
   const [written] = await db.batch([db.run`${update}`, audited(writer, name, "update", version + 1, now)])
   if (written.changes === 0) {
-    const row = await db.first<{
-      version: number | string
-    }>`SELECT version FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${name}`
-    throw row
-      ? createError({
-          status: 409,
-          message: `This collection changed since you opened it (version ${version}, now ${Number(row.version)}). Reload to see the changes.`,
-        })
-      : createError({ status: 404, message: `no collection ${shown(name)} on this site` })
+    const now = await storedVersion(writer, name)
+    throw now === undefined ? noCollection(name) : changed(version, now)
   }
   await announced(writer, name)
   return { name, version: version + 1 }
+}
+
+/**
+ * Deletes a collection of the site that has no entry, the trash included, at the version the editor opened; 409 with their count for one
+ * that has. The batch locks the collection's row before it looks for entries, which the insert of an entry locks too, so a create at the
+ * same moment is counted here or finds no collection.
+ */
+export async function deleteCollection(
+  writer: CollectionWriter,
+  name: string,
+  version: number,
+): Promise<{ name: string }> {
+  const { db, tenant, user, now = new Date() } = writer
+  const at = (bind: Bind) => `tenant_id = ${bind(tenant)} AND name = ${bind(name)} AND version = ${bind(version)}`
+  const empty = (bind: Bind) =>
+    `NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)})`
+  const [, , deleted] = await db.batch([
+    db.run`${statement((bind) => `UPDATE cms_collections SET version = version WHERE ${at(bind)}`)}`,
+    db.run`${statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_audit (tenant_id, at, id, user_id, action, collection, version) SELECT tenant_id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, 'delete', name, version FROM cms_collections WHERE ${at(bind)} AND ${empty(bind)}`,
+    )}`,
+    db.run`${statement((bind) => `DELETE FROM cms_collections WHERE ${at(bind)} AND ${empty(bind)}`)}`,
+  ])
+  if (deleted.changes === 0) {
+    const stored = await storedVersion(writer, name)
+    throw stored === undefined
+      ? noCollection(name)
+      : stored !== version
+        ? changed(version, stored)
+        : await holdsEntries(writer, name)
+  }
+  await announced(writer, name, true)
+  return { name }
 }

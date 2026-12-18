@@ -20,7 +20,7 @@ import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import { defineMiddleware, revalidateTag, useEvent, useSession, type HamurEvent, type TenantSource } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { settingsTag } from "./cache-tags.ts"
-import { createCollection, createCollectionReader } from "./collections.ts"
+import { createCollection, createCollectionReader, listCollections, updateCollection } from "./collections.ts"
 import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
 import { previewLink, readPreviewLink } from "./preview.ts"
@@ -221,7 +221,13 @@ const FILES: Record<string, string> = {
  * a minute, a route rule's redirect, a middleware of the app, and test steps for the session.
  */
 function serve(
-  options: { tenancy?: boolean; origin?: string; tenantSource?: TenantSource; tenants?: SiteTenant[] } = {},
+  options: {
+    tenancy?: boolean
+    origin?: string
+    tenantSource?: TenantSource
+    tenants?: SiteTenant[]
+    routeRules?: Record<string, unknown>
+  } = {},
 ) {
   let renders = 0
   const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
@@ -256,7 +262,12 @@ function serve(
     ),
     siteEnv: {},
     ...(tenantSource ? { tenantSource } : {}),
-    routeRules: { "/": { cache: { maxAge: 60 } }, "/hello": { swr: 60 }, "/ruled": { redirect: "/" } },
+    routeRules: {
+      "/": { cache: { maxAge: 60 } },
+      "/hello": { swr: 60 },
+      "/ruled": { redirect: "/" },
+      ...options.routeRules,
+    },
     server: { logLevel: "warn", cache: { statusHeader: true } },
     writeLine: (_level: string, line: string) => void warnings.push(line),
     files: {
@@ -745,6 +756,25 @@ describe("collections made in the admin, per tenant", () => {
       400,
       'queryCollection("events"): "status" is not a field of the collection',
     ])
+  })
+
+  test("a page an access rule protects stays out of /api/_cms when its collection becomes data", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await made("a", "members", "page", "one", "For members")
+    await made("a", "facts", "data", "open", "For all")
+    const { get } = serve({
+      routeRules: { "/members/**": { basicAuth: { username: "admin", password: "secret" } } },
+    })
+    const read = async (path: string) => (await get(`http://a.com/api/_cms/${path}`)).json()
+    expect(await read("members")).toEqual([])
+    const [, members] = await listCollections(db, "a")
+    await updateCollection({ db, tenant: "a", user: "ada", app: ["posts"] }, members!, 1, {
+      ...members!,
+      type: "data",
+    })
+    expect(await read("members")).toEqual([])
+    expect(await read("members/one")).toEqual({ message: 'no entry "one" in collection "members" on this site' })
+    expect(await read("facts")).toMatchObject([{ title: "For all" }])
   })
 
   test("the outputs hold a site's own page collections; one that is gone is the skipped line", async () => {

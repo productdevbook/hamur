@@ -25,7 +25,7 @@ async function mount(feeds: unknown[], role: AdminRole = "admin", refuse?: strin
   })
   const collections = [
     { name: "posts", type: "page" as const, schema: {} },
-    { name: "news", type: "page" as const, schema: {} },
+    { name: "news", type: "page" as const, schema: { title: "The news" } },
     { name: "authors", type: "data" as const, schema: {} },
   ]
   const page = settingsPage({ doc, api, role, collections })
@@ -42,7 +42,7 @@ test("/settings is the settings page", () => {
 test("each feed is a row with the page collections; a save sends every feed as JSON and an empty field is left out", async () => {
   const writes = await mount([{ path: "/feed.xml", collections: ["posts"], limit: 5 }])
   const select = all<HTMLSelectElement>("li select[multiple]")[0]!
-  expect([...select.options].map(({ textContent }) => textContent)).toEqual(["posts", "news"])
+  expect([...select.options].map(({ textContent }) => textContent)).toEqual(["posts", "The news"])
   press("Add feed")
   const row = all<HTMLElement>("li").at(-1)!
   row.querySelector("input")!.value = "/news.xml"

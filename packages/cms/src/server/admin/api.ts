@@ -14,6 +14,7 @@ import {
 import {
   collectionInput,
   createCollection,
+  deleteCollection,
   listCollections,
   updateCollection,
   type SiteCollection,
@@ -110,12 +111,11 @@ function dataOf(body: Body, required: boolean): Record<string, unknown> | undefi
 
 async function newEntry(
   body: Body,
-  db: Database,
-  tenant: string,
+  { db, tenant, app }: Writer,
   collection: string,
 ): Promise<NewEntry & { id: string }> {
   const id =
-    optionalText(body, "id") ?? ((await isSingleton(db, tenant, collection)) ? SINGLETON_ID : crypto.randomUUID())
+    optionalText(body, "id") ?? ((await isSingleton(db, tenant, collection, app)) ? SINGLETON_ID : crypto.randomUUID())
   const locale = optionalText(body, "locale")
   const path = pathOf(body)
   return {
@@ -339,7 +339,7 @@ async function collections(
         ...made.map((collection) => ({ ...collection, app: false })),
       ] satisfies ListedCollection[],
     })
-  if (method !== (name === undefined ? "POST" : "PATCH")) return answerMessage(404, "Not Found")
+  if (!(name === undefined ? ["POST"] : ["PATCH", "DELETE"]).includes(method)) return answerMessage(404, "Not Found")
   if (role !== "admin") return answerMessage(403, COLLECTIONS_ADMIN_ONLY)
   const body = await bodyOf(event)
   const writer = { db, tenant, user, app: deps.appCollections }
@@ -349,7 +349,11 @@ async function collections(
   const current = made.find((collection) => collection.name === name)
   if (!current) return answerMessage(404, `no collection ${shown(name)} on this site`)
   const version = versionOf(body)
-  return answer(await updateCollection(writer, current, version, collectionInput(body, "version", current)))
+  if (method === "DELETE") return answer(await deleteCollection(writer, name, version))
+  const { name: sent = name, ...change } = body
+  if (sent !== name)
+    throw bad(`the name of the collection ${shown(name)} never changes; it cannot become ${shown(sent)}`)
+  return answer(await updateCollection(writer, current, version, collectionInput(change, "version", current)))
 }
 
 /** `redirects`. */
@@ -414,6 +418,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     db,
     tenant,
     user: access.user,
+    app: deps.appCollections,
     ...announce,
     ...(mixed
       ? {
@@ -436,7 +441,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       )
     }
     if (method === "POST") {
-      const entry = await newEntry(await bodyOf(event), db, tenant, collection)
+      const entry = await newEntry(await bodyOf(event), writer, collection)
       return (
         (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
       )

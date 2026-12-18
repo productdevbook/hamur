@@ -1,3 +1,4 @@
+import { collectionLabel } from "../src/label.ts"
 import type { AdminRole, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminSettings } from "../src/server/admin/settings.ts"
 import type { AdminApi } from "./api.ts"
@@ -43,10 +44,13 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const list = el(doc, "ol", { class: "cms-repeater" })
   let rows: Row[] = []
-  const rowOf = (feed: unknown): Row => ({
-    control: fieldControl({ doc, references: async () => [] }, feedSchema(pages, feed), feed, "Feed"),
-    error: el(doc, "p", { class: "cms-error", role: "alert" }),
-  })
+  const labels = new Map(ctx.collections.map((collection) => [collection.name, collectionLabel(collection)]))
+  const rowOf = (feed: unknown): Row => {
+    const control = fieldControl({ doc, references: async () => [] }, feedSchema(pages, feed), feed, "Feed")
+    for (const option of control.element.querySelectorAll("select[multiple] option"))
+      option.textContent = labels.get(option.textContent!) ?? option.textContent
+    return { control, error: el(doc, "p", { class: "cms-error", role: "alert" }) }
+  }
   const render = () =>
     list.replaceChildren(
       ...rows.map((row) =>

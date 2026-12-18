@@ -11,9 +11,16 @@ const page = (name: string, path: string): LazyRoute => ({
   component: async () => ({ default: name }),
 })
 
-test("appAnswers names the paths a page of its own or a server route answers; a catch-all page answers none", () => {
+test("appAnswers names the paths a page of its own or a server route answers; a page that takes a parameter answers none", () => {
   createAppHandler({
-    routes: [page("index", "/"), page("about", "/about"), page("post", "/blog/:slug"), page("all", "/**:rest")],
+    routes: [
+      page("index", "/"),
+      page("about", "/about"),
+      page("post", "/blog/:slug"),
+      page("any", "/:slug"),
+      page("docs", "/docs/:page?"),
+      page("all", "/**:rest"),
+    ],
     adapter: { render: async () => ({ body: "" }) },
     rootId: "r",
     runtime: { name: "bun" },
@@ -24,7 +31,9 @@ test("appAnswers names the paths a page of its own or a server route answers; a 
   } as unknown as Parameters<typeof createAppHandler>[0])
   for (const [path, answered] of [
     ["/about", true],
-    ["/blog/a", true],
+    ["/blog/a", false],
+    ["/docs", true],
+    ["/docs/a", false],
     ["/hook", true],
     ["/inbox", false],
     ["/feed.xml", false],

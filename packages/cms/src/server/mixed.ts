@@ -74,6 +74,30 @@ export async function fileHash(file: ContentEntry): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")
 }
 
+/** What the build derives from a file or an entry keeps beside its data: no field of the admin's form. */
+const DERIVED = new Set([
+  "id",
+  "collection",
+  "path",
+  "locale",
+  "body",
+  "stem",
+  "extension",
+  "navigationDirs",
+  "excerpt",
+  "headings",
+  "toc",
+  "readingTime",
+])
+
+/** The fields of `entry` its form does not hold, which a save of the form keeps. */
+export const derivedFields = (entry: ContentEntry): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(entry).filter(([field]) => DERIVED.has(field)))
+
+/** The fields of `entry` its form holds, without those the edit `row` cleared, which are stored as `null`. */
+export const formFields = (entry: ContentEntry, row?: MixedRow): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(entry).filter(([field]) => !DERIVED.has(field) && row?.data[field] !== null))
+
 const OWN = new Set(["id", "path", "locale", "body"])
 
 /** The row an edit of a file entry writes: the fields `edited` changes, `null` for one it drops, `body` when it changed, and the file's hash. */

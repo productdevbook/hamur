@@ -189,10 +189,20 @@ export function concretePageExists(context: MatchContext, url: URL): boolean {
   }
 }
 
-/** Whether a page that is no catch-all, or a server route, answers a `GET` of `path`, a path below `baseURL`. */
+/** Whether a page of its own, whose match takes no parameter, or a server route answers a `GET` of `path`, a path below `baseURL`. */
 export function answersPath(context: MatchContext, path: string): boolean {
-  const url = new URL(`http://app${context.baseURL.replace(/\/+$/, "")}${path}`)
-  return concretePageExists(context, url) || context.serverRouter.match(url.pathname, "GET") !== undefined
+  const { table, serverRouter, baseURL } = context
+  const { pathname } = new URL(`http://app${baseURL.replace(/\/+$/, "")}${path}`)
+  try {
+    const page = table.match(pathname)
+    const pattern = page?.chain.at(-1)!.path
+    if (pattern !== undefined && !pattern.includes("**") && Object.values(page!.params).every((value) => !value))
+      return true
+    return serverRouter.match(pathname, "GET") !== undefined
+  } catch (error) {
+    if (error instanceof MalformedPathError) return true
+    throw error
+  }
 }
 
 /** The path without its one trailing slash (query kept) when a page matches that form. */

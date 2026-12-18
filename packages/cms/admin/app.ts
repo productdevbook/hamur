@@ -1,3 +1,4 @@
+import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import type { AdminState } from "../src/server/admin/shell.ts"
 import { createApi, type Fetcher } from "./api.ts"
@@ -51,7 +52,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
   const links = () =>
     el(doc, "ul", {}, [
       link("Dashboard", ""),
-      ...state.collections.map(({ name }) => link(name, `/c/${encodeURIComponent(name)}`)),
+      ...state.collections.map((one) => link(collectionLabel(one), `/c/${encodeURIComponent(one.name)}`)),
       link("Collections", "/collections"),
       ...(state.role === "admin" || state.role === "editor"
         ? [link("Menus", "/menus"), link("Redirects", "/redirects")]
@@ -62,6 +63,11 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
   const saved = ({ app: _, version: __, ...collection }: ListedCollection) => {
     const at = state.collections.findIndex(({ name }) => name === collection.name)
     state.collections.splice(at === -1 ? state.collections.length : at, at === -1 ? 0 : 1, collection)
+    nav.replaceChildren(links())
+  }
+  const removed = (gone: string) => {
+    const at = state.collections.findIndex(({ name }) => name === gone)
+    if (at !== -1) state.collections.splice(at, 1)
     nav.replaceChildren(links())
   }
   const open = (path: string) => {
@@ -79,7 +85,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       page.name === "dashboard"
         ? dashboardPage(context).element
         : page.name === "collections"
-          ? collectionsPage({ doc, api, role: state.role, saved }).element
+          ? collectionsPage({ doc, api, role: state.role, saved, removed }).element
           : page.name === "menus"
             ? menusPage(context).element
             : page.name === "redirects"
