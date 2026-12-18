@@ -17,9 +17,11 @@ import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import { createStore } from "../../../content/src/runtime/store.ts"
 import { queryStore } from "../../../content/src/runtime/query.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
+import type { ContentEntry } from "@hamur/content"
 import type { HamurEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createEntryStore } from "./entries.ts"
+import { FILE_CHANGED, FILE_HASH, fileHash, mixedState } from "./mixed.ts"
 import {
   announceEntry,
   archiveEntry,
@@ -40,7 +42,25 @@ const HOUR = 3_600_000
 const CHANGED = (from: number, now: number) =>
   `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`
 
-const store = createStore({ posts: { type: "page", expose: true, store: "db" } })
+const doc = (id: string, title: string, text: string) =>
+  ({
+    collection: "docs",
+    id,
+    stem: id,
+    extension: "md",
+    path: `/${id}`,
+    title,
+    body: { type: "root", children: [{ type: "paragraph", children: [{ type: "text", value: text }] }] },
+  }) as unknown as ContentEntry
+let docFiles: ContentEntry[] = []
+
+const store = createStore(
+  {
+    posts: { type: "page", expose: true, store: "db" },
+    docs: { type: "page", expose: true, mixed: true, load: async () => ({ default: docFiles }) },
+  },
+  { cache: false },
+)
 
 const failure = (promise: Promise<unknown>) =>
   promise.then(
@@ -61,7 +81,7 @@ async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
 function suite(
   name: string,
   dialect: Dialect,
-  open: () => Promise<Connector>,
+  open: () => Connector | Promise<Connector>,
   options: { skip?: string; batches?: number[]; exec?: boolean } = {},
 ) {
   describe.skipIf(options.skip !== undefined)(options.skip ? `${name} (skipped: ${options.skip})` : name, () => {
@@ -101,6 +121,7 @@ function suite(
     beforeEach(() => {
       tenant = `t${++seq}`
       announced.length = 0
+      docFiles = [doc("intro", "Intro", "Welcome"), doc("setup", "Setup", "Install")]
     })
 
     const row = (id: string) =>
@@ -135,6 +156,136 @@ function suite(
       const found = (await queryStore(store, "posts", { order: [["id", "ASC"]] })) as Array<{ id: string }>
       return found.map(({ id }) => id)
     }
+    const mixedWriter = (maxRows = 5000): Writer => ({
+      ...writer(),
+      mixed: { maxRows, files: async (collection) => (collection === "docs" ? docFiles : undefined) },
+    })
+    /** The entries of docs a fresh render of the tenant reads, files and rows merged. */
+    const docs = async (drafts = false) => {
+      setDbStore(createEntryStore({ database: () => db, request: async () => ({ tenant, drafts, now: new Date() }) }))
+      return (await queryStore(store, "docs", { order: [["id", "ASC"]] })) as Array<Record<string, unknown>>
+    }
+    const docRow = async (id: string) => {
+      const found = await db.first<{
+        data: unknown
+        body: unknown
+        hidden: number | string
+        status: string
+        version: number | string
+      }>`select data, body, hidden, status, version from cms_entries where tenant_id = ${tenant} and collection = 'docs' and id = ${id}`
+      if (!found) return undefined
+      const json = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
+      return {
+        data: json(found.data) as Record<string, unknown>,
+        body: json(found.body),
+        hidden: Number(found.hidden),
+        status: found.status,
+        version: Number(found.version),
+      }
+    }
+
+    test("a save of a file entry in a mixed collection stores only what it changes and the file's hash, its first save at version 0", async () => {
+      const [intro] = docFiles as [ContentEntry]
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Start here" } })).toEqual({
+        version: 1,
+        state: { state: "file, edited" },
+      })
+      expect(await docRow("intro")).toMatchObject({
+        data: { title: "Start here", [FILE_HASH]: await fileHash(intro) },
+        body: null,
+        hidden: 0,
+        status: "draft",
+      })
+      expect(
+        await failure(updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Lost" } })),
+      ).toEqual({ status: 409, message: CHANGED(0, 1) })
+      const body = { type: "root", children: [] }
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect(await docRow("intro")).toMatchObject({ data: { title: "Start here" }, body })
+      expect(await docs(true)).toEqual([
+        expect.objectContaining({ id: "intro", title: "Start here", body }),
+        expect.objectContaining({ id: "setup", title: "Setup" }),
+      ])
+      expect((await docs()).map(({ title }) => title)).toEqual(["Intro", "Setup"])
+      await publishEntry(writer(), "docs", "intro", { version: 2 })
+      expect((await docs()).map(({ title }) => title)).toEqual(["Start here", "Setup"])
+      expect(await failure(createEntry(mixedWriter(), "docs", { id: "setup", data: {} }))).toEqual({
+        status: 409,
+        message: "docs/setup exists already",
+      })
+    })
+
+    test("a save over a file that changed under the edit writes the file's hash again, so the note goes", async () => {
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Start here" } })
+      docFiles = [doc("intro", "Introduction", "Welcome"), doc("setup", "Setup", "Install")]
+      const [intro] = docFiles as [ContentEntry]
+      const stored = (await docRow("intro"))!
+      expect(await mixedState(intro, { id: "intro", data: stored.data, hidden: false })).toEqual({
+        state: "file, edited",
+        note: FILE_CHANGED,
+      })
+      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { order: 1 } })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect((await docRow("intro"))!.data).toEqual({
+        title: "Start here",
+        order: 1,
+        [FILE_HASH]: await fileHash(intro),
+      })
+    })
+
+    test("a delete of a file entry in a mixed collection writes its hidden row, gone at once; the file stays", async () => {
+      const [intro] = docFiles as [ContentEntry]
+      expect(await trashEntry(mixedWriter(), "docs", "intro", { version: 0 })).toEqual({ version: 1 })
+      expect(await docRow("intro")).toMatchObject({
+        data: { [FILE_HASH]: await fileHash(intro) },
+        body: null,
+        hidden: 1,
+        status: "published",
+      })
+      expect((await docs()).map(({ id }) => id)).toEqual(["setup"])
+      expect(docFiles.map(({ id }) => id)).toEqual(["intro", "setup"])
+      expect((await audit("intro")).map(([action]) => action)).toEqual(["hide"])
+      expect(
+        await failure(updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Back" } })),
+      ).toEqual({ status: 404, message: "docs/intro does not exist" })
+      await updateEntry(mixedWriter(), "docs", "setup", { version: 0, data: { title: "Install it" } })
+      expect(await trashEntry(mixedWriter(), "docs", "setup", { version: 1 })).toEqual({ version: 2 })
+      expect(await docRow("setup")).toMatchObject({ data: { [FILE_HASH]: expect.any(String) }, hidden: 1 })
+      expect(await docs()).toEqual([])
+    })
+
+    test("a write that adds a row to a mixed collection past cms.mixed.maxRows is 403; one over a row it holds is not", async () => {
+      const full = "docs holds at most 2 edited entries; drop some edits or move the collection to the database"
+      await createEntry(mixedWriter(2), "docs", { id: "own", path: "/own", data: { title: "Own" } })
+      await updateEntry(mixedWriter(2), "docs", "intro", { version: 0, data: { title: "Start here" } })
+      expect(await failure(updateEntry(mixedWriter(2), "docs", "setup", { version: 0, data: {} }))).toEqual({
+        status: 403,
+        message: full,
+      })
+      expect(await failure(trashEntry(mixedWriter(2), "docs", "setup", { version: 0 }))).toEqual({
+        status: 403,
+        message: full,
+      })
+      expect(await failure(createEntry(mixedWriter(2), "docs", { id: "more", data: {} }))).toEqual({
+        status: 403,
+        message: full,
+      })
+      expect(await updateEntry(mixedWriter(2), "docs", "intro", { version: 1, data: { title: "Again" } })).toEqual({
+        version: 2,
+        state: { state: "file, edited" },
+      })
+      expect(await updateEntry(mixedWriter(2), "docs", "own", { version: 1, data: { title: "Mine" } })).toEqual({
+        version: 2,
+        state: { state: "admin" },
+      })
+      expect(await docRow("setup")).toBeUndefined()
+      expect(await docRow("more")).toBeUndefined()
+    })
 
     test("a create is a draft at version 1 with its revision and audit row; a taken id or path is 409", async () => {
       expect(await createEntry(writer(), "posts", post("a"))).toEqual({ id: "a", version: 1 })

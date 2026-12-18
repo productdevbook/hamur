@@ -9,8 +9,19 @@ import {
   type TaskName,
 } from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
+import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { assertEntryFits } from "./entry-size.ts"
+import {
+  checkMixedRows,
+  editedRow,
+  hiddenRow,
+  mergeRows,
+  mixedState,
+  type MixedRow,
+  type MixedState,
+  type MixedWrite,
+} from "./mixed.ts"
 
 export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
 
@@ -31,6 +42,16 @@ export interface Writer {
   now?: Date
   /** Default `enqueue("cms:announce", announcement)`. */
   announce?(announcement: Announcement): Promise<void>
+  /** The collections with `source` and `store: "db"`, whose rows are written over their file entries. */
+  mixed?: MixedCollections
+}
+
+/** What a write needs of the mixed collections of the app. */
+export interface MixedCollections {
+  /** `cms.mixed.maxRows`: the rows one tenant may hold in one of them. */
+  maxRows: number
+  /** The file entries of `collection` when it is mixed, `undefined` for any other collection. */
+  files(collection: string): Promise<readonly ContentEntry[] | undefined>
 }
 
 type Dialect = Database["dialect"]
@@ -133,6 +154,12 @@ async function readRow(db: Database, tenant: string, collection: string, id: str
   return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
 }
 
+const changed = (from: number, now: number) =>
+  createError({
+    status: 409,
+    message: `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`,
+  })
+
 /** The refusal of a write that changed no row: the row is gone, another write moved its version, or its state refuses the change. */
 async function refusal(
   db: Database,
@@ -146,11 +173,7 @@ async function refusal(
   const name = label(collection, id)
   if (!row) return createError({ status: 404, message: `${name} does not exist` })
   const now = versionOf(row.version)
-  if (now !== version)
-    return createError({
-      status: 409,
-      message: `This entry changed since you opened it (version ${version}, now ${now}). Reload to see the changes.`,
-    })
+  if (now !== version) return changed(version, now)
   return createError({ status: 409, message: refused(row, name) })
 }
 
@@ -247,9 +270,90 @@ export interface NewEntry {
   body?: unknown
 }
 
+/** A row `insertRow` adds: a new entry's, or the first of a file entry in a mixed collection. */
+interface NewRow {
+  id: string
+  locale: string
+  path: string | null
+  data: Record<string, unknown>
+  body?: unknown
+  /** A hidden row is `published` from now, so the file entry it removes is gone at once, as a trashed entry is. */
+  hidden?: boolean
+}
+
 /**
- * A new `draft`: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. Its version is 1, or for
- * the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`.
+ * The batch of an insert: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. Its version is 1,
+ * or for the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`. Resolves
+ * the version, or `undefined` when the insert changed nothing.
+ */
+async function insertRow(writer: Writer, collection: string, row: NewRow, action: string): Promise<number | undefined> {
+  const { db, tenant } = writer
+  const user = writer.user ?? null
+  const now = writer.now ?? new Date()
+  const writeId = crypto.randomUUID()
+  const insert = statement((bind, dialect) => {
+    const values = [
+      bind(tenant),
+      bind(row.id),
+      bind(collection),
+      bind(row.locale),
+      bind(row.path),
+      row.hidden ? "'published'" : "'draft'",
+      bindJson(bind, dialect, row.data),
+      bindJson(bind, dialect, row.body),
+      bind(user),
+      `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(row.id)}), 0) + 1`,
+      bind(writeId),
+      row.hidden ? bind(now) : "NULL",
+      row.hidden ? "1" : "0",
+      bind(now),
+      bind(now),
+    ]
+    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
+    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
+  })
+  const auditId = crypto.randomUUID()
+  const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
+  const [, written] = await db.batch([db.run`${insert}`, db.run`${revision!}`, db.run`${audit!}`])
+  if (written.changes === 0) return undefined
+  const created = await db.first<{
+    version: number | string
+  }>`SELECT version FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${auditId}`
+  return versionOf(created!.version)
+}
+
+/** `collection` when it is mixed: the file entry of `id`, when it has one, and the bound of its rows. */
+async function mixedOf(
+  writer: Writer,
+  collection: string,
+  id: string,
+): Promise<{ file?: ContentEntry; maxRows: number } | undefined> {
+  const files = writer.mixed ? await writer.mixed.files(collection) : undefined
+  if (!files) return undefined
+  const file = files.find((entry) => entry.id === id)
+  return { ...(file ? { file } : {}), maxRows: writer.mixed!.maxRows }
+}
+
+/** The 409 of a first row of a file entry that was not inserted: another write added it first, or its path is taken. */
+async function firstRowLost(
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  locale: string,
+  path: string | null,
+) {
+  const row = await readRow(db, tenant, collection, id)
+  if (row) return changed(0, versionOf(row.version))
+  return (
+    (path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)) ??
+    createError({ status: 409, message: `${label(collection, id)} exists already` })
+  )
+}
+
+/**
+ * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
+ * row past `cms.mixed.maxRows` is refused with 403.
  */
 export async function createEntry(
   writer: Writer,
@@ -260,33 +364,17 @@ export async function createEntry(
   const id = entry.id ?? crypto.randomUUID()
   const locale = entry.locale ?? ""
   const path = entry.path ?? null
-  const user = writer.user ?? null
-  const now = writer.now ?? new Date()
+  const mixed = await mixedOf(writer, collection, id)
+  if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
   assertEntryFits({ id, collection, locale, path, data: entry.data, body: entry.body ?? null })
-  const writeId = crypto.randomUUID()
-  const insert = statement((bind, dialect) => {
-    const values = [
-      bind(tenant),
-      bind(id),
-      bind(collection),
-      bind(locale),
-      bind(path),
-      "'draft'",
-      bindJson(bind, dialect, entry.data),
-      bindJson(bind, dialect, entry.body),
-      bind(user),
-      `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)}), 0) + 1`,
-      bind(writeId),
-      bind(now),
-      bind(now),
-    ]
-    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
-    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
-  })
-  const auditId = crypto.randomUUID()
-  const [revision, audit] = records(tenant, collection, id, writeId, "create", user, now, auditId)
-  const [, written] = await db.batch([db.run`${insert}`, db.run`${revision!}`, db.run`${audit!}`])
-  if (written.changes === 0) {
+  if (mixed) await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
+  const version = await insertRow(
+    writer,
+    collection,
+    { id, locale, path, data: entry.data, body: entry.body },
+    "create",
+  )
+  if (version === undefined) {
     const taken =
       await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
     if (taken || path === null) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
@@ -295,10 +383,6 @@ export async function createEntry(
       createError({ status: 409, message: `${label(collection, id)} exists already` })
     )
   }
-  const created = await db.first<{
-    version: number | string
-  }>`SELECT version FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${auditId}`
-  const version = versionOf(created!.version)
   await announced(writer, { tenant, collection, id, version })
   return { id, version }
 }
@@ -310,14 +394,93 @@ export interface EntryEdit {
   path?: string | null
 }
 
-/** A save: the given `data`, `body` and `path` of an entry out of the trash, in any status. */
+type StoredRow = {
+  version: number | string
+  data: unknown
+  body: unknown
+  path: string | null
+  locale: string
+  hidden: number | string | boolean
+}
+
+const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
+
+function mixedRowOf(id: string, stored: StoredRow): MixedRow {
+  return {
+    id,
+    ...(typeof stored.path === "string" ? { path: stored.path } : {}),
+    ...(stored.locale ? { locale: stored.locale } : {}),
+    data: parsed(stored.data) as Record<string, unknown>,
+    ...(stored.body === null || stored.body === undefined ? {} : { body: parsed(stored.body) }),
+    hidden: Number(stored.hidden) === 1,
+  }
+}
+
+/**
+ * A save of a file entry of a mixed collection: its row holds what the edit changes from the file, and the file's hash, so the
+ * state it answers carries no note. `edit.data` sets fields over the entry as it reads now. Until its first save inserts the row
+ * the entry is at version 0; a deleted one is a 404.
+ */
+async function editFileEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  edit: EntryEdit,
+  file: ContentEntry,
+  maxRows: number,
+): Promise<{ version: number; state: MixedState }> {
+  const { db, tenant } = writer
+  const stored =
+    await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const current = stored ? mixedRowOf(id, stored) : undefined
+  if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
+  const edited = {
+    ...(current ? mergeRows([file], [current])[0] : file),
+    ...edit.data,
+    ...(edit.body === undefined ? {} : { body: edit.body }),
+    ...(typeof edit.path === "string" ? { path: edit.path } : {}),
+  } as ContentEntry
+  const row: MixedWrite = await editedRow(file, edited)
+  const locale = stored?.locale ?? row.locale ?? ""
+  const path = row.path ?? null
+  assertEntryFits({ id, collection, locale, path, data: row.data, body: row.body ?? null })
+  const state = async () => (await mixedState(file, { id, ...row }))!
+  if (!stored) {
+    if (edit.version !== 0) throw changed(edit.version, 0)
+    await checkMixedRows(db, tenant, collection, id, maxRows)
+    const version = await insertRow(writer, collection, { id, locale, path, data: row.data, body: row.body }, "update")
+    if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
+    await announced(writer, { tenant, collection, id, version })
+    return { version, state: await state() }
+  }
+  const change: Change = {
+    action: "update",
+    set: (bind, dialect) =>
+      `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => trashed(name),
+  }
+  try {
+    return { version: await write(writer, collection, id, edit.version, change), state: await state() }
+  } catch (error) {
+    if (path === null || (error as { status?: number }).status !== undefined) throw error
+    throw (await pathTaken(db, tenant, collection, locale, path, id)) ?? error
+  }
+}
+
+/**
+ * A save: the given `data`, `body` and `path` of an entry out of the trash, in any status. In a mixed collection a file entry's is
+ * `editFileEntry`, and the answer carries the entry's state in the admin.
+ */
 export async function updateEntry(
   writer: Writer,
   collection: string,
   id: string,
   edit: EntryEdit,
-): Promise<{ version: number }> {
+): Promise<{ version: number; state?: MixedState }> {
   const { db, tenant } = writer
+  const mixed = await mixedOf(writer, collection, id)
+  if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
   const stored = await db.first<{
     data: unknown
     body: unknown
@@ -325,7 +488,6 @@ export async function updateEntry(
     locale: string
   }>`SELECT data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   if (stored) {
-    const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
     assertEntryFits({
       id,
       collection,
@@ -347,7 +509,9 @@ export async function updateEntry(
     refused: (_row, name) => trashed(name),
   }
   try {
-    return { version: await write(writer, collection, id, edit.version, change) }
+    const version = await write(writer, collection, id, edit.version, change)
+    if (!mixed) return { version }
+    return { version, state: (await mixedState(undefined, { id, data: {}, hidden: false }))! }
   } catch (error) {
     if (!stored || typeof edit.path !== "string" || (error as { status?: number }).status !== undefined) throw error
     throw (await pathTaken(db, tenant, collection, stored.locale, edit.path, id)) ?? error
@@ -413,13 +577,56 @@ export async function archiveEntry(
   return { version: await write(writer, collection, id, version, change), status: "archived" }
 }
 
-/** An entry to the trash, in any status: `trashed_at` hides it everywhere. */
+/**
+ * The delete of a file entry of a mixed collection: its hidden row, `published` from now so the entry is gone at once, as a trashed
+ * one is; the file is never touched. Until its first write inserts the row the entry is at version 0.
+ */
+async function hideFileEntry(
+  writer: Writer,
+  collection: string,
+  id: string,
+  version: number,
+  file: ContentEntry,
+  maxRows: number,
+): Promise<{ version: number }> {
+  const { db, tenant } = writer
+  const now = writer.now ?? new Date()
+  const row = await hiddenRow(file)
+  const locale = row.locale ?? ""
+  const path = row.path ?? null
+  const stored = await readRow(db, tenant, collection, id)
+  if (!stored) {
+    if (version !== 0) throw changed(version, 0)
+    await checkMixedRows(db, tenant, collection, id, maxRows)
+    const next = await insertRow(
+      { ...writer, now },
+      collection,
+      { id, locale, path, data: row.data, hidden: true },
+      "hide",
+    )
+    if (next === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
+    await announced(writer, { tenant, collection, id, version: next })
+    return { version: next }
+  }
+  const change: Change = {
+    action: "hide",
+    set: (bind, dialect) =>
+      `data = ${bindJson(bind, dialect, row.data)}, body = NULL, path = ${bind(path)}, hidden = 1, status = 'published', published_at = ${bind(now)}, unpublish_at = NULL`,
+    where: "trashed_at IS NULL",
+    refused: (_row, name) => trashed(name),
+  }
+  return { version: await write({ ...writer, now }, collection, id, version, change) }
+}
+
+/** An entry to the trash, in any status: `trashed_at` hides it everywhere. A file entry of a mixed collection is `hideFileEntry`. */
 export async function trashEntry(
   writer: Writer,
   collection: string,
   id: string,
   { version }: { version: number },
 ): Promise<{ version: number }> {
+  const mixed = await mixedOf(writer, collection, id)
+  if (mixed?.file) return hideFileEntry(writer, collection, id, version, mixed.file, mixed.maxRows)
   const now = writer.now ?? new Date()
   const change: Change = {
     action: "trash",

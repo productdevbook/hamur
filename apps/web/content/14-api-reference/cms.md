@@ -151,6 +151,12 @@ A collection with `source` and `store: "db"` keeps its files as the base, shared
 
 Each query reads the site's rows of the collection, merges them over the file entries and runs the in-memory engine, so `where`, `order`, `skip` and `limit` see the merged entries. The published rows are read through a cached function keyed `["<tenant>","<collection>"]` and tagged `cms:<tenant>:<collection>`, so a revalidation of that tag reaches them, and they expire when the next published row of the collection reaches its `published_at` or `unpublish_at`, so a scheduled edit shows on time; a request that reads drafts reads them each time. In a cached answer the query awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a prerender that reads one fails as above.
 
+A save of a file entry writes its row through the write batch below: the fields the edit changes from the file, `null` for one it drops, `body` when it changed, and the SHA-256 of the file entry under `data.$fileHash`, written again at every save. The fields a save gives are set over the entry as it reads; until its first save inserts the row the entry is at version 0, so of two first saves one answers 409 `This entry changed since you opened it (version 0, now 1). Reload to see the changes.` A trash of a file entry writes its hidden row instead, `published` from that moment so the entry is gone at once; a save of a hidden entry answers 404 `docs/a does not exist`, and a create with the id of a file entry 409 `docs/a exists already`. A save answers the entry's state in the admin: `file, edited` for a file entry, `admin` for one of its own. A write that adds a row once the site holds `cms.mixed.maxRows` (default 5000) in the collection answers 403:
+
+```
+docs holds at most 5000 edited entries; drop some edits or move the collection to the database
+```
+
 ### Publishing
 
 An entry is in one status, and moves only as the table says:
