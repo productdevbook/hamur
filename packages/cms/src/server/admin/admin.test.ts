@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { createEvent } from "../../../../hamur/src/server/event.ts"
+import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
+import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
+import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
 import type { Connector } from "../../../../db/src/runtime/connector.ts"
@@ -10,6 +12,7 @@ import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
+import { previewOf, readPreviewLink } from "../preview.ts"
 import { statement } from "../publish.ts"
 import { ADMIN_ONLY, answerAdminApi } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
@@ -44,6 +47,10 @@ const titled: StandardSchemaV1 = {
         : { issues: [{ message: "Expected a string", path: [{ key: "title" }] }] },
   },
 }
+
+const silent = { dev: false, warn: () => {} }
+beforeAll(() => configureAppKey(btoa("k".repeat(32)), silent))
+afterAll(() => configureAppKey(undefined, silent))
 
 let sessionReads = 0
 const deps: AdminDeps = {
@@ -426,6 +433,81 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await (await api("c/posts/theirs")).json()).toEqual({
           message: 'no entry "theirs" in collection "posts" on this site',
         })
+      })
+    })
+
+    describe("Share preview", () => {
+      const share = (path: string, init: Parameters<typeof request>[1] = {}) =>
+        api(`${path}/preview`, { method: "POST", json: {}, ...init })
+      const refusal = async (response: Response) => [response.status, await response.json()]
+
+      test("any member gets a link of 24 hours to the entry's path, which opens that entry of that site", async () => {
+        await insert("a b")
+        for (const user of ["ada", "bob", "cy", "dee"]) {
+          const response = await share("c/posts/a%20b", { user })
+          expect([user, response.status, response.headers.get("cache-control")]).toEqual([
+            user,
+            200,
+            "private, no-store",
+          ])
+          const { url } = (await response.json()) as { url: string }
+          const link = new URL(url, SITE)
+          expect(link.pathname).toBe("/a%20b")
+          const left = Number(link.searchParams.get("expires")) - Date.now() / 1000
+          expect(left > 86_390 && left <= 86_400).toBe(true)
+          const visit = createEvent(new Request(link))
+          const open = async (tenant: string) => {
+            eventInternals(visit).tenant = { tenant } as SiteConfig
+            await readPreviewLink(visit, visit.url.pathname, () => db)
+            return previewOf(visit)
+          }
+          expect(await open("b")).toBeUndefined()
+          expect(await open("a")).toEqual({ tenant: "a", collection: "posts", id: "a b" })
+        }
+      })
+
+      test("below app.baseURL the link is to the page's URL there", async () => {
+        await insert("hello")
+        const response = await answerAdminApi(
+          request("/site/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: {} }),
+          { ...deps, admin: { ...admin, baseURL: "/site/" } },
+        )
+        expect(((await response.json()) as { url: string }).url).toStartWith("/site/hello?expires=")
+      })
+
+      test("another origin is 403, a body that is not JSON 415, no session 401, another site's member 403", async () => {
+        await insert("hello")
+        expect(await refusal(await share("c/posts/hello", { headers: { "sec-fetch-site": "cross-site" } }))).toEqual([
+          403,
+          { message: "Cross-origin request blocked" },
+        ])
+        const form = await api("c/posts/hello/preview", { method: "POST", headers: { origin: SITE }, body: "a=1" })
+        expect(form.status).toBe(415)
+        expect(sessionReads).toBe(0)
+        const signedOut = request("/admin/api/c/posts/hello/preview", { method: "POST", json: {} })
+        expect((await answerAdminApi(signedOut, deps)).status).toBe(401)
+        expect(await refusal(await share("c/posts/hello", { user: "grace" }))).toEqual([
+          403,
+          { message: "You are not a member of this site." },
+        ])
+      })
+
+      test("another site's entry is 404; one in the trash or without a page is 409", async () => {
+        await insert("theirs", {}, "b")
+        await insert("gone", { trashed_at: at(1) })
+        await api("c/authors", { method: "POST", json: { id: "x", data: { name: "X" } } })
+        expect(await refusal(await share("c/posts/theirs"))).toEqual([
+          404,
+          { message: 'no entry "theirs" in collection "posts" on this site' },
+        ])
+        expect(await refusal(await share("c/posts/gone"))).toEqual([
+          409,
+          { message: "posts/gone is in the trash; restore it first" },
+        ])
+        expect(await refusal(await share("c/authors/x"))).toEqual([
+          409,
+          { message: "authors/x has no page of its own to preview" },
+        ])
       })
     })
 

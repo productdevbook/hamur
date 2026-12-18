@@ -23,7 +23,10 @@ export function referencesOf(api: AdminApi) {
   }
 }
 
-/** One entry: its form from the collection's schema, its path, and save, publish, unpublish and trash, each with the version it was opened at. */
+/**
+ * One entry: its form from the collection's schema, its path, and save, publish, unpublish and trash, each with the version it was
+ * opened at; a page's entry has "Share preview", whose link shows the entry as it is saved.
+ */
 export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api, collection, id } = ctx
   const target = `c/${segment(collection.name)}/${segment(id)}`
@@ -94,6 +97,12 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       if (!result.ok) return failed(result)
       ctx.open(`/c/${segment(collection.name)}`)
     }
+    const share = async () => {
+      const result = await api.send<{ url: string }>("POST", `${target}/preview`, {})
+      if (!result.ok) return failed(result)
+      const { href } = new URL(result.data.url, doc.baseURI)
+      notice.replaceChildren("Preview link, open to anyone who has it for 24 hours: ", el(doc, "a", { href }, [href]))
+    }
     element.append(
       state,
       ...fields,
@@ -106,6 +115,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         button(doc, "Save", () => void save()).element,
         button(doc, "Publish", () => void publish()).element,
         button(doc, "Unpublish", () => void unpublish()).element,
+        ...(path ? [button(doc, "Share preview", () => void share()).element] : []),
         button(doc, "Move to trash", () => void trash()).element,
       ]),
       notice,

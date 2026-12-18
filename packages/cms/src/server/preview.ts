@@ -1,6 +1,6 @@
 import type { Database } from "@hamur/db"
 import { bypassCache, signURL, useSiteConfig, verifySignedURL, type HamurEvent } from "hamur/server"
-import { callerOf, isPrerender } from "hamur/server/internal"
+import { callerOf, isPrerender, signatureOf } from "hamur/server/internal"
 
 /** The entry a preview link opens, for the request that carried it. */
 export interface PreviewEntry {
@@ -32,15 +32,17 @@ export function previewOf(event: HamurEvent): PreviewEntry | undefined {
 
 /**
  * A `GET` or `HEAD` of `path` (below `app.baseURL`) whose link is signed for an entry of the tenant at that path reads that entry's
- * latest row and no cache; any other link reads as a visitor's request, with no error.
+ * latest row and no cache; any other link reads as a visitor's request, with no error. Only a link that is well formed and not
+ * expired reaches the database.
  */
 export async function readPreviewLink(event: HamurEvent, path: string, database: () => Database): Promise<void> {
   const { method } = event.request
   if (method !== "GET" && method !== "HEAD") return
-  const query = event.url.searchParams
-  if (!query.has("signature") || !query.has("expires") || isPrerender(event.request)) return
-  const { tenant } = useSiteConfig(event)
+  if (!signatureOf(event.url) || isPrerender(event.request)) return
   const stored = storedPath(path)
+  // PostgreSQL refuses a NUL in text, and no entry's path holds one
+  if (stored.includes("\0")) return
+  const { tenant } = useSiteConfig(event)
   const rows = await database().sql<{ collection: string; id: string }>`select collection, id from cms_entries
     where tenant_id = ${tenant} and path in (${path}, ${stored}) and trashed_at is null order by collection, locale, id`
   for (const { collection, id } of rows) {

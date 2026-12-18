@@ -34,14 +34,14 @@ const plain = (status: number, text: string, headers: Record<string, string> = {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...headers },
   })
 
-export function below(pathname: string, baseURL: string): string | undefined {
+function below(pathname: string, baseURL: string): string | undefined {
   const base = baseURL.replace(/\/+$/, "")
   if (base === "") return pathname
   if (pathname === base) return "/"
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
 }
 
-export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
+const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
  * The tenant source's gate, which answers before every stage of the request: a host nobody owns 404, a `suspended` tenant's
@@ -55,6 +55,14 @@ export function createGate({ baseURL, adminPath, dev = false, database }: GateOp
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
     if (database) await readPreviewLink(event, path, database)
     return undefined
+  }
+}
+
+/** The `request` hook of an app without `cms.tenancy`, which has no tenant source and so no gate: it reads the preview link as early. */
+export function createPreviewHook({ database, baseURL, adminPath }: RequestStepOptions) {
+  return async (event: HamurEvent): Promise<void> => {
+    const path = below(event.url.pathname, baseURL)
+    if (path !== undefined && !inAdmin(path, adminPath)) await readPreviewLink(event, path, database)
   }
 }
 

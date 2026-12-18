@@ -10,9 +10,10 @@ import {
   type NewEntry,
   type Writer,
 } from "../publish.ts"
+import { previewLink } from "../preview.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { dashboard, listEntries, listQuery, readEntry } from "./entries.ts"
-import { appPathOf } from "./shell.ts"
+import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
 
@@ -131,6 +132,21 @@ async function statusOf(db: Database, tenant: string, collection: string, id: st
   return row?.status
 }
 
+const noEntry = (collection: string, id: string) =>
+  answerMessage(404, `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`)
+
+/** "Share preview": the link of 24 hours that shows the entry's latest row at its path to whoever holds it. */
+async function sharePreview(deps: AdminDeps, db: Database, tenant: string, collection: string, id: string) {
+  const found = await readEntry(db, tenant, collection, id)
+  if (!found) return noEntry(collection, id)
+  if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
+  const { path } = found.entry
+  if (path === null || path.startsWith("//"))
+    return answerMessage(409, `${collection}/${id} has no page of its own to preview`)
+  const encoded = path.split("/").map(encodeURIComponent).join("/")
+  return answer({ url: await previewLink(urlOf(deps.admin.baseURL, encoded), { tenant, collection, id }) })
+}
+
 /** The segments of the path below `<admin.path>/api/`, decoded. */
 function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   const path = appPathOf(deps.admin.baseURL, new URL(event.request.url).pathname)
@@ -174,9 +190,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (action === undefined) {
     if (method === "GET") {
       const entry = await readEntry(db, tenant, collection, id)
-      return entry
-        ? answer(entry)
-        : answerMessage(404, `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`)
+      return entry ? answer(entry) : noEntry(collection, id)
     }
     if (method === "PATCH") {
       const edit = entryEdit(await bodyOf(event))
@@ -195,6 +209,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     }
     return answerMessage(404, "Not Found")
   }
+  if (method === "POST" && action === "preview") return sharePreview(deps, db, tenant, collection, id)
   if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
   if (!publisher) return answerMessage(403, ADMIN_ONLY)
   if (action === "publish") {

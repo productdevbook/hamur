@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test"
 import { configureAppKey } from "./crypto/app-key.ts"
 import { createEvent } from "./event.ts"
 import { signURL, verifySignedURL } from "./signed-url.ts"
@@ -89,6 +89,24 @@ describe("verifySignedURL", () => {
     await expect(accepts(signed)).resolves.toBeUndefined()
     setSystemTime(new Date(NOW.getTime() + 60_000))
     await expect(accepts(signed)).rejects.toMatchObject(FORBIDDEN)
+  })
+
+  test("the keys of the last 1,000 purposes are kept: one used again stays, the least recent is derived again and still verifies", async () => {
+    const derive = spyOn(crypto.subtle, "deriveKey")
+    try {
+      const first = await signURL("/a", { purpose: "kept-first" })
+      const second = await signURL("/a", { purpose: "kept-second" })
+      for (let i = 0; i < 998; i++) await signURL("/a", { purpose: `kept-${i}` })
+      await accepts(first, "kept-first")
+      await signURL("/a", { purpose: "kept-last" })
+      derive.mockClear()
+      await accepts(first, "kept-first")
+      expect(derive).toHaveBeenCalledTimes(0)
+      await accepts(second, "kept-second")
+      expect(derive).toHaveBeenCalledTimes(1)
+    } finally {
+      derive.mockRestore()
+    }
   })
 
   test("a link signed under the old key verifies after rotation, and not once the old key is dropped", async () => {
