@@ -1,5 +1,6 @@
 import {
   createError,
+  emitAppEvent,
   enqueue,
   revalidateTag,
   useLogger,
@@ -12,6 +13,7 @@ import { createSqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags } from "./cache-tags.ts"
+import { entryGates } from "./entries.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -701,24 +703,52 @@ export async function deleteEntry(
   await announced(writer, { tenant, collection, id, version })
 }
 
+const UNPUBLISHING = new Set(["unpublish", "archive", "trash", "hide"])
+
 /**
- * The body of `cms:announce`: revalidates the entry's tags, then sets `announced_version` where it is lower, so a repeat costs a
- * counter and nothing else. A deleted entry has no row to mark: its row in `cms_deletes` goes, as does one an announce of a later
- * version covers. `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is announced.
+ * The app event of an announce: `cms.unpublished` for an entry whose `unpublish_at` passed or that an unpublish, an archive, the
+ * trash or a hide took from visitors, `cms.published` for one they read at `now`, none for a draft saved or a publish scheduled.
+ */
+async function entryEvent(
+  db: Database,
+  { tenant, collection, id, version }: Announcement,
+  expired: boolean,
+  now: Date,
+): Promise<"cms.published" | "cms.unpublished" | undefined> {
+  if (expired) return "cms.unpublished"
+  const live =
+    await db.first`SELECT id FROM cms_entries WHERE ${entryGates(collection, { tenant, drafts: false, now })} AND id = ${id}`
+  if (live) return "cms.published"
+  const write = await db.first<{
+    action: string
+  }>`SELECT action FROM cms_audit WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${version}`
+  return write && UNPUBLISHING.has(write.action) ? "cms.unpublished" : undefined
+}
+
+/**
+ * The body of `cms:announce`: revalidates the entry's tags, emits `cms.published` or `cms.unpublished`, then sets
+ * `announced_version` where it is lower, so a repeat costs a counter and nothing else, and a listener that throws leaves it for the
+ * retry. A deleted entry has no row to mark: its row in `cms_deletes` goes, as does one an announce of a later version covers.
+ * `expired`, for an entry whose `unpublish_at` has passed at `now`, announces it even when its version is announced.
  */
 export async function announceEntry(
   db: Database,
-  { tenant, collection, id, version }: Announcement,
-  { expired = false }: { expired?: boolean } = {},
+  announcement: Announcement,
+  { expired = false, now = new Date() }: { expired?: boolean; now?: Date } = {},
 ): Promise<void> {
+  const { tenant, collection, id, version } = announcement
   const row = await db.first<{
     announced_version: number | string
-  }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+    path: string | null
+  }>`SELECT announced_version, path FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const covered = !expired && row !== undefined && versionOf(row.announced_version) >= version
   if (!covered) {
     await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
-    if (row)
+    if (row) {
+      const event = await entryEvent(db, announcement, expired, now)
+      if (event) await emitAppEvent(event, { tenant, collection, id, version, path: row.path ?? null })
       await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
+    }
   }
   if (!row || covered)
     await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version <= ${version}`
@@ -770,7 +800,8 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const announce =
-    sweep.announce ?? ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired }))
+    sweep.announce ??
+    ((announcement: Announcement, expired: boolean) => announceEntry(db, announcement, { expired, now }))
   const log = sweep.log ?? useLogger().child({ name: "cms" })
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,

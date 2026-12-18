@@ -26,6 +26,7 @@ export { readEnvValues } from "../build/env.ts"
 export type { Hooks } from "../hooks/index.ts"
 export {
   addAdapter,
+  addAppEvents,
   addAppPlugin,
   addBunPlugin,
   addImportHook,

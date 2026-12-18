@@ -1,6 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
+import { AsyncLocalStorage } from "node:async_hooks"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import * as kit from "../kit/index.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import type { RequestStore } from "../server/context.ts"
+import { emitAppEvent } from "../server/app-events.ts"
 import { readEventNames, readListener } from "../scan/events.ts"
 import { createContext } from "./context.ts"
 import { tasksModule } from "./tasks.ts"
@@ -20,6 +26,33 @@ async function context(files: Record<string, string>) {
   apps.push(app)
   return { app, run: () => createContext({ rootDir: app.root }) }
 }
+
+const SCHEMA = (accepts = "true") =>
+  `const schema = { "~standard": { version: 1, vendor: "test", validate: (value) => (${accepts} ? { value } : { issues: [{ message: "refused" }] }) } };\n`
+const moduleEvents = (names: string[], accepts?: string) =>
+  `import { defineAppEvents } from "hamur/server";\n${SCHEMA(accepts)}export default defineAppEvents({ ${names.map((name) => `"${name}": schema`).join(", ")} });\n`
+const eventsModule = (name: string, file: string) =>
+  kit.defineModule({ meta: { name }, setup: () => kit.addAppEvents(file) })()
+
+async function withModules(
+  files: Record<string, string>,
+  modules: Array<[name: string, file: string]>,
+  config?: string,
+) {
+  const app = await createApp({ "app/pages/index.ts": PAGE, ...files }, config)
+  apps.push(app)
+  return {
+    app,
+    run: () =>
+      createContext({
+        rootDir: app.root,
+        overrides: { use: modules.map(([name, file]) => eventsModule(name, join(app.root, file))) },
+      }),
+  }
+}
+
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5))
+const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 test("events.ts and listeners are read at createContext; a queued listener is the task listener:<name>, and #hamur/tasks registers the events", async () => {
   const { app, run } = await context({
@@ -155,5 +188,137 @@ test("every app events file error has its message", async () => {
   for (const [files, message] of cases) {
     const { run } = await context(files)
     await expect(run()).rejects.toThrow(message)
+  }
+})
+
+test("a module's addAppEvents file joins the app's after it: #hamur/tasks registers it, typegen writes it and an app listener names its event", async () => {
+  const { app, run } = await withModules(
+    {
+      "server/events.ts": EVENTS,
+      "modules/shop/events.ts": moduleEvents(["shop.shipped"]),
+      "server/listeners/notify.ts": listener(`on: "shop.shipped",`),
+    },
+    [["@acme/shop", "modules/shop/events.ts"]],
+  )
+  const hamur = await run()
+  expect(hamur.appEvents.files).toEqual([
+    { file: join(app.root, "server/events.ts"), names: ["user.registered", "order.paid"] },
+    { file: join(app.root, "modules/shop/events.ts"), names: ["shop.shipped"], module: "@acme/shop" },
+  ])
+  expect(hamur.appEvents.listeners).toEqual([
+    { name: "notify", file: join(app.root, "server/listeners/notify.ts"), on: "shop.shipped", queue: false },
+  ])
+  expect(tasksModule(hamur, "server")).toContain(
+    `events: [() => import(${JSON.stringify(join(app.root, "server/events.ts"))}), () => import(${JSON.stringify(join(app.root, "modules/shop/events.ts"))})]`,
+  )
+  expect(await Bun.file(join(app.root, ".hamur/types/app-events.d.ts")).text()).toBe(
+    [
+      `import type { AppEventPayloads } from "hamur/server";`,
+      `declare module "hamur/server" {`,
+      `  interface HamurAppEvents extends AppEventPayloads<typeof import("../../server/events").default>, AppEventPayloads<typeof import("../../modules/shop/events").default> {}`,
+      "}",
+      "",
+    ].join("\n"),
+  )
+})
+
+test("a module's event emitted reaches a synchronous and a queued listener of the app", async () => {
+  const seen = (kind: string) =>
+    `import { defineListener } from "hamur/server";\nimport { seen } from "../../seen.ts";\nexport default defineListener({ on: "shop.shipped", ${kind === "queued" ? "queue: true, " : ""}run: (payload) => void seen.push(["${kind}", payload]) });\n`
+  const { app, run } = await withModules(
+    {
+      "seen.ts": "export const seen = [];\n",
+      "modules/shop/events.ts": moduleEvents(["shop.shipped"]),
+      "server/listeners/now.ts": seen("sync"),
+      "server/listeners/later.ts": seen("queued"),
+    },
+    [["@acme/shop", "modules/shop/events.ts"]],
+  )
+  const hamur = await run()
+  expect(hamur.tasks.map(({ name, listener }) => [name, listener])).toEqual([["listener:later", "shop.shipped"]])
+  const file = join(app.root, "tasks-module.ts")
+  await app.write("tasks-module.ts", tasksModule(hamur, "server"))
+  const { default: tasks } = await import(file)
+  createAppHandler({
+    routes: [] as LazyRoute[],
+    adapter: { render: async () => ({ body: "" }) },
+    rootId: "r",
+    asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+    writeLine: () => {},
+    tasks,
+  })
+  const { seen: runs } = (await import(join(app.root, "seen.ts"))) as { seen: unknown[] }
+  await emitAppEvent("shop.shipped" as never, { orderId: "o1" } as never)
+  expect(runs).toEqual([["sync", { orderId: "o1" }]])
+  await tick()
+  expect(runs).toEqual([
+    ["sync", { orderId: "o1" }],
+    ["queued", { orderId: "o1" }],
+  ])
+})
+
+test("a layer's repeated name still loses to the app's, beside a module's events", async () => {
+  const layer = `import base from "./layers/base/hamur.config.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [base()] }));`
+  const { app, run } = await withModules(
+    {
+      "server/events.ts": moduleEvents(["user.registered"], "value.userId === 'app'"),
+      "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
+      "layers/base/server/events.ts": moduleEvents(["user.registered"], "value.userId === 'layer'"),
+      "modules/shop/events.ts": moduleEvents(["shop.shipped"]),
+    },
+    [["@acme/shop", "modules/shop/events.ts"]],
+    layer,
+  )
+  const hamur = await run()
+  expect(hamur.appEvents.files.map(({ file }) => file)).toEqual([
+    join(app.root, "server/events.ts"),
+    join(app.root, "layers/base/server/events.ts"),
+    join(app.root, "modules/shop/events.ts"),
+  ])
+  await app.write("tasks-module.ts", tasksModule(hamur, "server"))
+  await import(join(app.root, "tasks-module.ts"))
+  await emitAppEvent("user.registered" as never, { userId: "app" } as never)
+  await expect(emitAppEvent("user.registered" as never, { userId: "layer" } as never)).rejects.toThrow(
+    'emitAppEvent("user.registered"): the payload is refused by its schema: refused',
+  )
+})
+
+test("every error of a module's app events has its message", async () => {
+  const cases: Array<[Record<string, string>, Array<[string, string]>, string | ((root: string) => string)]> = [
+    [
+      {},
+      [["@acme/shop", "modules/shop/events.ts"]],
+      (root) => `${join(root, "modules/shop/events.ts")}: HAMUR_E1489 addAppEvents() names a file that does not exist`,
+    ],
+    [
+      { "modules/shop/events.ts": "export default {};\n" },
+      [["@acme/shop", "modules/shop/events.ts"]],
+      "modules/shop/events.ts must default-export defineAppEvents({ ... })",
+    ],
+    [
+      { "modules/shop/events.ts": moduleEvents(["Shop.Shipped"]) },
+      [["@acme/shop", "modules/shop/events.ts"]],
+      'modules/shop/events.ts: HAMUR_E1250 "Shop.Shipped" is not an app event name (lower case, dot-separated)',
+    ],
+    [
+      { "server/events.ts": moduleEvents(["shop.shipped"]), "modules/shop/events.ts": moduleEvents(["shop.shipped"]) },
+      [["@acme/shop", "modules/shop/events.ts"]],
+      'server/events.ts: HAMUR_E1490 app event "shop.shipped" is declared by the module "@acme/shop" (modules/shop/events.ts) already; the events of a module are declared once',
+    ],
+    [
+      {
+        "modules/shop/events.ts": moduleEvents(["shop.shipped"]),
+        "modules/mail/events.ts": moduleEvents(["mail.sent", "shop.shipped"]),
+      },
+      [
+        ["@acme/shop", "modules/shop/events.ts"],
+        ["@acme/mail", "modules/mail/events.ts"],
+      ],
+      'modules/mail/events.ts: HAMUR_E1490 app event "shop.shipped" is declared by the module "@acme/shop" (modules/shop/events.ts) already; the events of a module are declared once',
+    ],
+  ]
+  for (const [files, modules, message] of cases) {
+    const { app, run } = await withModules(files, modules)
+    await expect(run()).rejects.toThrow(typeof message === "string" ? message : message(app.root))
   }
 })

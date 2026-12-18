@@ -37,6 +37,8 @@ export interface KitState {
   serverDoors: Array<{ name: string; file: string; root: string }>
   /** Tasks added with `addTask`; `module` is the adding module's `meta.name`. */
   tasks: Array<{ name: string; file: string; module?: string }>
+  /** `addAppEvents` files in call order; `module` is the adding module's `meta.name`. */
+  appEvents: Array<{ file: string; module: string }>
   /** `addServerGraphQL` calls in call order; both paths absolute, `module` the adding module's `meta.name`. */
   graphql: Array<{ schema: string; resolvers: string; module?: string }>
   /** `addServerAssets` calls: `dir` is absolute. */
@@ -174,6 +176,7 @@ export function kitState(hamur: HamurContext): KitState {
         graphql: [],
         serverAssets: [],
         tasks: [],
+        appEvents: [],
         routeRules: [],
         devHandlers: [],
         devChannel: { handlers: new Map() },

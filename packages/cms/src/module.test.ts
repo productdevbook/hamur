@@ -92,6 +92,26 @@ test(
 )
 
 test(
+  "the module declares cms.published, cms.unpublished and cms.usage, which an app listener names",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "server/listeners/notify.ts":
+        'import { defineListener } from "hamur/server"\nexport default defineListener({ on: "cms.published", run() {} })\n',
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    expect(hamur.appEvents.files).toEqual([
+      {
+        file: join(import.meta.dir, "events.ts"),
+        names: ["cms.published", "cms.unpublished", "cms.usage"],
+        module: "cms",
+      },
+    ])
+    expect(hamur.appEvents.listeners.map(({ name, on }) => [name, on])).toEqual([["notify", "cms.published"]])
+  },
+  TIMEOUT,
+)
+
+test(
   "on cloudflare-pages, which has no cron triggers, nothing is scheduled; on bun cms:due runs every minute",
   async () => {
     const app = await appOf(Object.values(CALLS))
