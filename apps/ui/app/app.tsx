@@ -12,7 +12,7 @@ const ORIGIN = 'https://hamur.dev'
 
 const SHARE_TITLE = 'One component set. Five frameworks and the Web.'
 const SHARE_TEXT =
-  'Headless components for React, Vue, Svelte, Angular, Solid and Web Components. Early preview, still research.'
+  'Headless components for React, Vue, Svelte, Angular, Solid and Web Components.'
 
 /**
  * The address a page is known by: no trailing slash but on `/`, as the worker serves it and the
