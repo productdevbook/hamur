@@ -26,6 +26,8 @@ export interface ListPage {
   bulk(action: BulkAction): Promise<void>
 }
 
+type Written = { version: number; status?: AdminRow["status"] }
+
 interface Line {
   row: AdminRow
   selected: boolean
@@ -152,10 +154,8 @@ export function listPage(ctx: ListContext): ListPage {
       const target = `${path}/${segment(line.row.id)}`
       const answer =
         action === "trash"
-          ? await api.send<{ version: number }>("DELETE", target, { version: line.row.version })
-          : await api.send<{ version: number; status: AdminRow["status"] }>("POST", `${target}/${action}`, {
-              version: line.row.version,
-            })
+          ? await api.send<Written>("DELETE", target, { version: line.row.version })
+          : await api.send<Written>("POST", `${target}/${action}`, { version: line.row.version })
       if (!answer.ok) {
         line.message.textContent = answer.message
         line.element.dataset.failed = ""
@@ -165,7 +165,7 @@ export function listPage(ctx: ListContext): ListPage {
       line.row = {
         ...line.row,
         version: answer.data.version,
-        ...("status" in answer.data ? { status: answer.data.status } : {}),
+        status: answer.data.status ?? line.row.status,
         trashed: action === "trash",
       }
       line.element.querySelector(".cms-status")!.textContent = line.row.status
