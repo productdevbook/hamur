@@ -11,6 +11,11 @@ declare module "#hamur/cms/publish" {
   export const connection: string
 }
 
+declare module "#hamur/cms/outputs" {
+  /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
+  export const pages: string[]
+}
+
 declare module "#hamur/cms/admin" {
   /** What the build tells the admin's answers. */
   export const admin: import("./server/admin/types.ts").AdminConfig

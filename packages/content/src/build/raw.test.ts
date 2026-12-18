@@ -1,10 +1,15 @@
-import { expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { defineModule } from "hamur/kit"
+import { createContext } from "../../../hamur/src/build/context.ts"
+import { publicSources } from "../../../hamur/src/kit/assets.ts"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import type { ContentConfig, ContentEntry, LlmsOptions, PageEntry } from "../types.ts"
 import { rowEntryIds } from "./db.ts"
-import { llmsFullText, llmsSections, llmsText, rawPath, rawSource, resolveLlms, resolveRaw } from "./raw.ts"
+import type { ContentIndex } from "./index.ts"
+import { llmsFullText, llmsSections, llmsText, rawPath, rawSource, resolveLlms, resolveRaw, setupRaw } from "./raw.ts"
 
 const config: ContentConfig = {
   collections: {
@@ -134,4 +139,94 @@ test("a static build of a mixed collection writes an unedited file entry's file 
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+describe("the files and the server templates of a build", () => {
+  const apps: FakeApp[] = []
+  afterEach(async () => {
+    for (const app of apps.splice(0)) await app.cleanup()
+  })
+
+  const collections: ContentConfig = {
+    collections: {
+      docs: { type: "page", source: "docs/*.md" },
+      posts: { type: "page", store: "db" },
+      mixed: { type: "page", source: "mixed/*.md", store: "db" },
+    },
+  }
+  const sections = [
+    { title: "Guides", collection: "docs" },
+    { title: "Posts", collection: "posts", where: { field: "title", operator: "<>" as const, value: "Hidden" } },
+  ]
+  const entries = {
+    docs: [
+      entry("intro", { title: "Introduction", description: "First steps." }),
+      entry("locked", { title: "Locked" }),
+    ],
+    posts: [],
+    mixed: [entry("faq", { collection: "mixed", title: "FAQ" })],
+  }
+  const read: ContentIndex = {
+    read: async () => entries,
+    file: () => undefined,
+    body: (_, id) => `# ${id}\n`,
+    fromRow: () => false,
+    rebuild: async () => [],
+    reset: () => {},
+  }
+
+  async function built(llms: LlmsOptions["sections"], preset: string, files: Record<string, string> = {}) {
+    const app = await createApp({ "app/pages/index.ts": 'export default () => "home";', ...files })
+    apps.push(app)
+    const content = defineModule({
+      meta: { name: "raw-test" },
+      setup: (_options, hamur) =>
+        setupRaw({ raw: "body", llms: { title: "Site", sections: llms } }, collections, read, hamur),
+    })
+    const hamur = await createContext({
+      rootDir: app.root,
+      overrides: {
+        preset,
+        site: { url: "https://example.com" },
+        routeRules: { "/docs/locked": { basicAuth: { username: "admin", password: "secret" } } },
+        use: [content()],
+      },
+    })
+    const source = (name: string) => hamur.vfs.source(`#hamur/content/${name}`, "server")
+    const templates = { llms: await source("llms"), full: await source("llms-full") }
+    await hamur.hooks.callHook("build:before")
+    return { ...templates, files: [...(await publicSources(hamur)).keys()].sort() }
+  }
+
+  test("a server preset writes no file of a db collection, and the templates in place of both llms files", async () => {
+    const { llms, full, files } = await built(sections, "bun")
+    expect(files).toEqual(["/docs/intro.md"])
+    expect(llms).toContain('export const raw = "body";')
+    expect(llms).toContain(
+      'export const sections = [{"title":"Guides","collection":"docs","entries":[{"collection":"docs","id":"intro","path":"/docs/intro","title":"Introduction","description":"First steps."}]},{"title":"Posts","collection":"posts","where":{"field":"title","operator":"<>","value":"Hidden"}}];',
+    )
+    expect(full).toBe('export default {"docs\\u0000intro":"# intro"};\n')
+  })
+
+  test("without a section over a db collection both llms files are written and the templates are empty", async () => {
+    const { llms, full, files } = await built(sections.slice(0, 1), "bun")
+    expect(files).toEqual(["/docs/intro.md", "/llms-full.txt", "/llms.txt"])
+    expect(llms).toContain("export const sections = [];")
+    expect(full).toBe("export default {};\n")
+  })
+
+  test("the static preset writes every file", async () => {
+    const { llms, files } = await built(sections, "static")
+    expect(files).toEqual(["/docs/faq.md", "/docs/intro.md", "/llms-full.txt", "/llms.txt"])
+    expect(llms).toContain("export const sections = [];")
+  })
+
+  test.each(["llms.txt", "llms-full.txt"])(
+    "public/%s beside a section over a db collection fails the build",
+    async (name) => {
+      await expect(built(sections, "bun", { [`public/${name}`]: "mine" })).rejects.toThrow(
+        `public file /${name} comes from public/${name} and from emitPublicAsset`,
+      )
+    },
+  )
 })

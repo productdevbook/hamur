@@ -858,10 +858,12 @@
         "@hamur/content": "workspace:*",
         "@hamur/db": "workspace:*",
         "@hamur/image": "workspace:*",
+        "@hamur/seo": "workspace:*",
         "hamur": "workspace:*",
       },
       "optionalPeers": [
         "@hamur/image",
+        "@hamur/seo",
       ],
     },
     "packages/content": {

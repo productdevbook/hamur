@@ -31,7 +31,8 @@ const plain = (status: number, text: string, headers: Record<string, string> = {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...headers },
   })
 
-function below(pathname: string, baseURL: string): string | undefined {
+/** `pathname` below `app.baseURL`, `undefined` outside it. */
+export function below(pathname: string, baseURL: string): string | undefined {
   const base = baseURL.replace(/\/+$/, "")
   if (base === "") return pathname
   if (pathname === base) return "/"
