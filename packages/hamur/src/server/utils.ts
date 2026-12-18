@@ -153,8 +153,8 @@ export function ownRequestURL(event: HamurEvent): URL {
 }
 
 /**
- * The request URL. A tenant's request (`site.tenants`, matched on its own host) has the tenant `url`'s origin; otherwise, with a public
- * origin, its scheme, host and port are that origin's and nothing the request sent changes them. Without either, see `ownRequestURL`.
+ * The request URL. With a public origin its scheme, host and port are that origin's, or the tenant `url`'s for a request of a
+ * `site.tenants` host (matched on its own host), and nothing the request sent changes them. Without a public origin, see `ownRequestURL`.
  */
 export function getRequestURL(event: HamurEvent): URL {
   const own = ownRequestURL(event)
@@ -162,9 +162,9 @@ export function getRequestURL(event: HamurEvent): URL {
   return pinned ? withOrigin(own, pinned) : own
 }
 
-/** The origin `getRequestURL` takes whatever the request sent: the tenant's for a tenant's request, else the public origin; none without either. */
+/** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */
 export function pinnedOrigin(event: HamurEvent, own = ownRequestURL(event)): string | undefined {
   const { origin, runtimeConfig } = eventInternals(event)
-  if (!runtimeConfig || isPrerender(event.request)) return origin
+  if (!origin || !runtimeConfig || isPrerender(event.request)) return origin
   return tenantOfConfig(runtimeConfig, () => own.hostname.replace(/\.$/, ""))?.url ?? origin
 }

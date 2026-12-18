@@ -12,6 +12,7 @@ import { createEvent } from "../server/event.ts"
 import { useSiteConfig } from "../server/config.ts"
 import { originCheck } from "../server/origin.ts"
 import { getRequestURL, sendRedirect } from "../server/utils.ts"
+import { siteKey } from "../runtime/handler/cache.ts"
 import { markPrerender } from "../shared/prerender.ts"
 import {
   bindSite,
@@ -511,6 +512,99 @@ describe("tenants under a public origin", () => {
     } finally {
       console.error = original
     }
+  })
+})
+
+describe("tenants without a public origin", () => {
+  const config = { public: {} }
+  const base = siteBase({ url: "https://example.com", name: "Example", tenants: TENANTS }, "production")
+  const site = resolveSite(base, {}, "bun")
+  bindSite(config, site, tenantSites(site, base.tenants))
+  const at = (url: string, method = "GET", headers: Record<string, string> = {}) =>
+    createEvent(new Request(url, { method, headers }), { runtimeConfig: config })
+
+  test("a tenant's request keeps its own origin, scheme and port included", () => {
+    expect(useSiteConfig(at("http://www.a.com:3000/")).url).toBe("https://a.com")
+    expect(getRequestURL(at("http://www.a.com:3000/p?q=1")).href).toBe("http://www.a.com:3000/p?q=1")
+    expect(getRequestURL(at("http://evil.test/p")).origin).toBe("http://evil.test")
+  })
+
+  test("the origin check compares the request's own host, not the tenant's url", () => {
+    const post = (url: string, origin: string) =>
+      at(url, "POST", { "content-type": "application/x-www-form-urlencoded", origin })
+    expect(() => originCheck(post("http://a.com:3000/submit", "http://a.com:3000"), {}, { allow: [] })).not.toThrow()
+    expect(() => originCheck(post("http://a.com:3000/submit", "https://a.com:3000"), {}, { allow: [] })).not.toThrow()
+    expect(() => originCheck(post("http://a.com:3000/submit", "https://b.com"), {}, { allow: [] })).toThrow(
+      "Cross-origin request blocked",
+    )
+  })
+})
+
+describe("tenants and the handler under a public origin", () => {
+  const handlerOf = (
+    tenants: Array<{ hosts: string[]; url: string }>,
+    options: { routeRules?: Record<string, unknown>; origin?: string } = {},
+  ) => {
+    const renders: RenderContext[] = []
+    let count = 0
+    const handler = createAppHandler({
+      routes: [route("index", "/")],
+      adapter: { render: async (ctx) => (renders.push(ctx), { body: `<p>render ${++count}</p>` }) },
+      rootId: "r",
+      runtime: { name: "bun" },
+      site: siteBase({ url: "https://example.com", name: "Example", tenants }, "production"),
+      siteEnv: {},
+      origin: "https://example.com",
+      ...options,
+    } as Parameters<typeof createAppHandler>[0])
+    const get = (url: string) => handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
+    return { get, renders }
+  }
+
+  test("the default cache key is the request's own host, so a tenant whose url is the public origin shares nothing", async () => {
+    expect(siteKey(createEvent(new Request("http://a.com/p?q=1")))).toBe("a.com/p?q=1")
+    const { get } = handlerOf([{ hosts: ["a.com"], url: "https://example.com" }], {
+      routeRules: { "/": { cache: { maxAge: 60 } } },
+    })
+    const text = async (url: string) => (await get(url)).text()
+    expect(await text("http://a.com/")).toContain("render 1")
+    expect(await text("http://evil.test/")).toContain("render 2")
+    expect(await text("http://a.com/")).toContain("render 1")
+    expect(await text("http://evil.test/")).toContain("render 2")
+  })
+
+  test("two tenants with one url keep their own cache entries", async () => {
+    const { get } = handlerOf(
+      [
+        { hosts: ["a.com"], url: "https://shared.test" },
+        { hosts: ["b.com"], url: "https://shared.test" },
+      ],
+      { routeRules: { "/": { cache: { maxAge: 60 } } } },
+    )
+    expect(await (await get("http://a.com/")).text()).toContain("render 1")
+    expect(await (await get("http://b.com/")).text()).toContain("render 2")
+  })
+
+  test("a route rule conditioned on the request's own host still fires for a tenant", async () => {
+    const { get } = handlerOf([{ hosts: ["a.com", "www.a.com"], url: "https://a.com" }], {
+      routeRules: {
+        "/": [{ when: { has: [{ type: "host", value: "www\\.a\\.com" }] }, redirect: "https://a.com/" }],
+      },
+    })
+    const www = await get("http://www.a.com/")
+    expect(www.status).toBe(307)
+    expect(www.headers.get("location")).toBe("https://a.com/")
+    expect((await get("http://a.com/")).status).toBe(200)
+  })
+
+  test("the payload carries the origin the server used for a tenant's request, the public one for any other", async () => {
+    const { get, renders } = handlerOf([{ hosts: ["a.com", "www.a.com"], url: "https://a.com" }])
+    const originOf = async (url: string) => {
+      await (await get(url)).text()
+      return (JSON.parse(JSON.stringify(renders.at(-1)!.payload)) as { origin?: string }).origin
+    }
+    expect(await originOf("http://www.a.com:3000/")).toBe("https://a.com")
+    expect(await originOf("http://evil.test/")).toBe("https://example.com")
   })
 })
 

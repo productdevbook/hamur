@@ -55,7 +55,7 @@ import {
   type KeyAllow,
 } from "./cache-key.ts"
 import { watchForkReads } from "./static-guard.ts"
-import { getRequestURL } from "./utils.ts"
+import { ownRequestURL } from "./utils.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
@@ -2073,7 +2073,7 @@ export function cachedHandler<T>(
   }
 
   async function keyOf(fork: HamurEvent): Promise<string> {
-    return options.getKey ? options.getKey(fork) : `${getRequestURL(fork).host}${fork.url.pathname}${fork.url.search}`
+    return options.getKey ? options.getKey(fork) : `${ownRequestURL(fork).host}${fork.url.pathname}${fork.url.search}`
   }
 
   async function handler(event: HamurEvent): Promise<Response> {

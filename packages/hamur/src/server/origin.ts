@@ -20,7 +20,7 @@ export function sameHost(origin: string, host: string): boolean {
   }
 }
 
-/** With a public origin, or for a tenant's request, `origin` must be that origin, scheme and port included; without one its host must be the request's. */
+/** With a public origin (a tenant's `url` for a tenant's request) `origin` must be that origin, scheme and port included; without one its host must be the request's. */
 export function sameRequestOrigin(event: HamurEvent, origin: string): boolean {
   const pinned = pinnedOrigin(event)
   if (!pinned) return sameHost(origin, getRequestURL(event).host)
