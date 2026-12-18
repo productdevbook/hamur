@@ -15,6 +15,7 @@ import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/d
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
+import { collectionTag, entryTag } from "./cache-tags.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
@@ -191,7 +192,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       profile: "max",
       swr: false,
       getKey: (tenant, collection) => JSON.stringify([tenant, collection]),
-      tags: (tenant, collection) => [`cms:${tenant}:${collection}`],
+      tags: (tenant, collection) => [collectionTag(tenant, collection)],
       getMaxAge: ({ value }) => (value.due === undefined ? 0 : Math.max((value.due - Date.now()) / 1000, 0.001)),
     },
   )
@@ -200,7 +201,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       const asked = await request(given)
       const { tenant, event } = asked
       refusePrerender(name, asked)
-      if (event && isCacheFork(event)) await cacheTag(event, `cms:${tenant}:${name}`)
+      if (event && isCacheFork(event)) await cacheTag(event, collectionTag(tenant, name))
       const rows =
         event && !asked.drafts ? (await published(tenant, name)).rows : await mixedRows(database(), name, asked)
       return mergeRows(files, rows)
@@ -221,13 +222,12 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
       }
       const fragment = toSql(query, table)
       const tagged = event !== undefined && isCacheFork(event)
-      const tag = `cms:${tenant}:${name}`
-      if (tagged) await cacheTag(event, tag)
+      if (tagged) await cacheTag(event, collectionTag(tenant, name))
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
       const entries = rows.map(entryOf)
       if (tagged && isLookup(query) && entries.length)
-        await cacheTag(event, ...entries.map((entry) => `${tag}:${entry.id}`))
+        await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
       return entries
     },
   }

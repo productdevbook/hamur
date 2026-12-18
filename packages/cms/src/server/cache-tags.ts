@@ -1,0 +1,18 @@
+const TAG_MAX = 256
+
+const part = (value: string) => encodeURIComponent(value)
+
+/** The cache tag of a site's rows of one collection, each part percent-encoded, so every id makes a valid tag. */
+export const collectionTag = (tenant: string, collection: string): string => `cms:${part(tenant)}:${part(collection)}`
+
+/** The cache tag of one entry; `undefined` past the 256 characters of a tag, where the collection's tag, always set beside it, reaches the entry. */
+export function entryTag(tenant: string, collection: string, id: string): string | undefined {
+  const tag = `${collectionTag(tenant, collection)}:${part(id)}`
+  return tag.length <= TAG_MAX ? tag : undefined
+}
+
+/** The cache tags of an entry's event: its collection's list and the entry itself. */
+export function entryTags(tenant: string, collection: string, id: string): string[] {
+  const tag = entryTag(tenant, collection, id)
+  return tag === undefined ? [collectionTag(tenant, collection)] : [collectionTag(tenant, collection), tag]
+}

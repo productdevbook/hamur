@@ -48,3 +48,11 @@ create table cms_revisions (
   created_at text not null,
   primary key (tenant_id, collection, entry_id, version)
 );
+
+create table cms_deletes (
+  tenant_id text not null,
+  collection text not null,
+  entry_id text not null,
+  version integer not null,
+  primary key (tenant_id, collection, entry_id, version)
+);

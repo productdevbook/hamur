@@ -11,6 +11,7 @@ import {
 import { createSqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
+import { entryTags } from "./cache-tags.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -71,8 +72,12 @@ const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment
     return { text: write(bind, dialect), values }
   })
 
+/** A JSON column's value as the write binds it. */
+const jsonText = (value: unknown): string | null =>
+  value === undefined || value === null ? null : JSON.stringify(value)
+
 const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
-  const text = value === undefined || value === null ? null : JSON.stringify(value)
+  const text = jsonText(value)
   if (text === null || dialect === "sqlite") return bind(text)
   return dialect === "postgres" ? `CAST(CAST(${bind(text)} AS text) AS jsonb)` : `CAST(${bind(text)} AS JSON)`
 }
@@ -366,7 +371,7 @@ export async function createEntry(
   const path = entry.path ?? null
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
-  assertEntryFits({ id, collection, locale, path, data: entry.data, body: entry.body ?? null })
+  assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
   if (mixed) await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
   const version = await insertRow(
     writer,
@@ -404,6 +409,9 @@ type StoredRow = {
 }
 
 const parsed = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value)
+
+/** A JSON column as read back: its text on SQLite, the value itself elsewhere, a string among them. */
+const readJson = (dialect: Dialect, value: unknown) => (dialect === "sqlite" ? parsed(value) : value)
 
 function mixedRowOf(id: string, stored: StoredRow): MixedRow {
   return {
@@ -443,7 +451,7 @@ async function editFileEntry(
   const row: MixedWrite = await editedRow(file, edited)
   const locale = stored?.locale ?? row.locale ?? ""
   const path = row.path ?? null
-  assertEntryFits({ id, collection, locale, path, data: row.data, body: row.body ?? null })
+  assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
   const state = async () => (await mixedState(file, { id, ...row }))!
   if (!stored) {
     if (edit.version !== 0) throw changed(edit.version, 0)
@@ -493,8 +501,8 @@ export async function updateEntry(
       collection,
       locale: stored.locale,
       path: edit.path === undefined ? stored.path : edit.path,
-      data: edit.data ?? parsed(stored.data),
-      body: edit.body === undefined ? parsed(stored.body) : edit.body,
+      data: jsonText(edit.data ?? readJson(db.dialect, stored.data)),
+      body: jsonText(edit.body === undefined ? readJson(db.dialect, stored.body) : edit.body),
     })
   }
   const change: Change = {
@@ -653,7 +661,10 @@ export async function restoreEntry(
   return { version: await write(writer, collection, id, version, change) }
 }
 
-/** Deletes an entry from the trash: its audit row, then the row; its revisions stay. */
+/**
+ * Deletes an entry from the trash: its audit row and its row in `cms_deletes`, which keeps the delete for the sweep until it is
+ * announced, then the row; its revisions stay.
+ */
 export async function deleteEntry(
   writer: Writer,
   collection: string,
@@ -665,13 +676,20 @@ export async function deleteEntry(
   const now = writer.now ?? new Date()
   const guard = (bind: Bind) =>
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)} AND trashed_at IS NOT NULL`
+  // Postgres reads an INSERT ... SELECT from the snapshot its statement started with: unlocked, a restore that commits before the DELETE leaves a delete audited and the entry live.
+  const lock = statement((bind) => `SELECT id FROM cms_entries WHERE ${guard(bind)} FOR UPDATE`)
   const audit = statement(
     (bind, dialect) =>
       `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, 'delete', collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
   )
+  const pending = statement(
+    (bind) =>
+      `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version) SELECT tenant_id, collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
+  )
   const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
-  const [written] = await db.batch([db.run`${audit}`, db.run`${remove}`])
-  if (written.changes === 0)
+  const steps = [db.run`${audit}`, db.run`${pending}`, db.run`${remove}`]
+  const written = await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
+  if (written.at(-1)!.changes === 0)
     throw await refusal(
       db,
       tenant,
@@ -683,16 +701,10 @@ export async function deleteEntry(
   await announced(writer, { tenant, collection, id, version })
 }
 
-/** The cache tags of an entry's event: its collection's list and the entry itself. */
-export const entryTags = (tenant: string, collection: string, id: string): string[] => [
-  `cms:${tenant}:${collection}`,
-  `cms:${tenant}:${collection}:${id}`,
-]
-
 /**
  * The body of `cms:announce`: revalidates the entry's tags, then sets `announced_version` where it is lower, so a repeat costs a
- * counter and nothing else. A deleted entry has no row to mark. `expired`, for an entry whose `unpublish_at` has passed, announces
- * it even when its version is announced.
+ * counter and nothing else. A deleted entry has no row to mark: its row in `cms_deletes` goes, as does one an announce of a later
+ * version covers. `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is announced.
  */
 export async function announceEntry(
   db: Database,
@@ -702,16 +714,29 @@ export async function announceEntry(
   const row = await db.first<{
     announced_version: number | string
   }>`SELECT announced_version FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-  if (!expired && row && versionOf(row.announced_version) >= version) return
-  await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
-  if (row)
-    await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
+  const covered = !expired && row !== undefined && versionOf(row.announced_version) >= version
+  if (!covered) {
+    await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
+    if (row)
+      await db.run`UPDATE cms_entries SET announced_version = ${version} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${version}`
+  }
+  if (!row || covered)
+    await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version <= ${version}`
+}
+
+/**
+ * Where the announces of expired entries resume: after every entry whose `unpublish_at` is before `at`, and of those at `at`, after
+ * `entry` in the order of tenant, collection and id, or after all of them without `entry`.
+ */
+export interface SweepCursor {
+  at: Date
+  entry?: { tenant: string; collection: string; id: string }
 }
 
 export interface Sweep {
   now?: Date
-  /** The `now` of the last sweep that ran to its end: an entry whose `unpublish_at` passed after it is announced. Default: every entry past its `unpublish_at`. */
-  since?: Date
+  /** Where the last sweep left the announces of expired entries. Default: every entry past its `unpublish_at`. */
+  since?: SweepCursor
   /** Whether the lock's lease still holds; the sweep stops before the first step after it does not. */
   holds?(): boolean
   /** Default `announceEntry` on `db`. */
@@ -721,13 +746,27 @@ export interface Sweep {
 
 type Due = { tenant_id: string; id: string; collection: string; version: number | string }
 
+/** The entries past their `unpublish_at` at `now` and after `since`, in the order of the cursor. */
+const pastUnpublish = (now: Date, since: SweepCursor | undefined) =>
+  statement((bind) => {
+    const until = bind(now)
+    const after =
+      since === undefined
+        ? ""
+        : since.entry === undefined
+          ? ` AND unpublish_at > ${bind(since.at)}`
+          : ` AND (unpublish_at > ${bind(since.at)} OR (unpublish_at = ${bind(since.at)} AND (tenant_id, collection, id) > (${bind(since.entry.tenant)}, ${bind(since.entry.collection)}, ${bind(since.entry.id)})))`
+    return `SELECT tenant_id, id, collection, version, unpublish_at FROM cms_entries WHERE status IN ('published', 'scheduled') AND trashed_at IS NULL AND unpublish_at <= ${until}${after} ORDER BY unpublish_at, tenant_id, collection, id`
+  })
+
 /**
  * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published` through the write
- * batch, so an edit at the same time wins or loses as a whole; an announce of each entry whose `unpublish_at` passed since `since`,
- * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`.
- * Resolves the `since` of the next sweep: `now` once every expired entry is announced, else the point the announces stopped at.
+ * batch, so an edit at the same time wins or loses as a whole; an announce of each entry whose `unpublish_at` passed after `since`,
+ * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`, and for
+ * every delete in `cms_deletes`. Each query and each step waits for `holds`. Resolves the `since` of the next sweep: `{ at: now }`
+ * once every expired entry is announced, else the last one announced before the first that failed or the cutoff.
  */
-export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<Date | undefined> {
+export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCursor | undefined> {
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const announce =
@@ -745,6 +784,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<Date | 
     where: "status = 'scheduled' AND trashed_at IS NULL",
     refused: () => "",
   }
+  if (!holds()) return sweep.since
   const due =
     await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL`
   for (const row of due) {
@@ -756,31 +796,41 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<Date | 
         log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be published by the sweep`)
     }
   }
-  const since = sweep.since
-  const pastUnpublish = statement(
-    (bind) =>
-      `SELECT tenant_id, id, collection, version, unpublish_at FROM cms_entries WHERE status IN ('published', 'scheduled') AND trashed_at IS NULL AND unpublish_at <= ${bind(now)}${since ? ` AND unpublish_at > ${bind(since)}` : ""} ORDER BY unpublish_at`,
-  )
-  const expired = await db.sql<Due & { unpublish_at: string | Date }>`${pastUnpublish}`
+  if (!holds()) return sweep.since
+  const expired = await db.sql<Due & { unpublish_at: string | Date }>`${pastUnpublish(now, sweep.since)}`
+  let cursor = sweep.since
+  let failed = false
   for (const row of expired) {
-    if (!holds()) return new Date(new Date(row.unpublish_at).getTime() - 1)
+    if (!holds()) return cursor
     try {
       await announce(announcementOf(row), true)
+      if (!failed)
+        cursor = {
+          at: new Date(row.unpublish_at),
+          entry: { tenant: row.tenant_id, collection: row.collection, id: row.id },
+        }
     } catch (error) {
+      failed = true
       log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
     }
   }
-  const behind =
-    await db.sql<Due>`SELECT tenant_id, collection, id, version FROM cms_entries WHERE announced_version < version`
-  for (const row of behind) {
-    if (!holds()) break
-    try {
-      await announce(announcementOf(row), false)
-    } catch (error) {
-      log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
+  const next = failed ? cursor : { at: now }
+  const unannounced = [
+    () => db.sql<Due>`SELECT tenant_id, collection, id, version FROM cms_entries WHERE announced_version < version`,
+    () => db.sql<Due>`SELECT tenant_id, collection, entry_id AS id, version FROM cms_deletes`,
+  ]
+  for (const query of unannounced) {
+    if (!holds()) return next
+    for (const row of await query()) {
+      if (!holds()) return next
+      try {
+        await announce(announcementOf(row), false)
+      } catch (error) {
+        log.error(error, `cms: entry ${row.id} of ${row.tenant_id} could not be announced`)
+      }
     }
   }
-  return now
+  return next
 }
 
 /** The lease of `cms:due` in seconds, one schedule apart: the sweep stops taking steps `SWEEP_MARGIN` ms before it ends. */
@@ -788,9 +838,22 @@ const LEASE = 60
 const SWEEP_MARGIN = 10_000
 const SINCE_KEY = "cms:due:since"
 
+type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
+
+function cursorOf(stored: StoredCursor | null): SweepCursor | undefined {
+  if (typeof stored?.at !== "string") return undefined
+  const at = new Date(stored.at)
+  if (Number.isNaN(at.getTime())) return undefined
+  const entry = stored.entry
+  return typeof entry?.tenant === "string" && typeof entry.collection === "string" && typeof entry.id === "string"
+    ? { at, entry: { tenant: entry.tenant, collection: entry.collection, id: entry.id } }
+    : { at }
+}
+
 /**
  * `cms:due`: the sweep under `withLock("cms:due")`, so one instance sweeps at a time, and within the lock's lease, so the next
- * minute's run finds it released; what is left is swept then. A run that finds the lock held does nothing and resolves `false`.
+ * minute's run finds it released; what is left is swept then. Its cursor is written only inside the lease, where no other run has
+ * taken the lock. A run that finds the lock held does nothing and resolves `false`.
  */
 export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean> {
   const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
@@ -798,13 +861,14 @@ export async function runDue(db: Database, log?: Sweep["log"]): Promise<boolean>
     "cms:due",
     async () => {
       const storage = useStorage("data")
-      const stored = await storage.getItem<string>(SINCE_KEY)
-      const since = await sweepDue(db, {
+      const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
+      const next = await sweepDue(db, {
         holds: () => Date.now() < stop,
-        ...(typeof stored === "string" ? { since: new Date(stored) } : {}),
+        ...(since ? { since } : {}),
         ...(log ? { log } : {}),
       })
-      if (since) await storage.setItem(SINCE_KEY, since.toISOString())
+      if (next && Date.now() < stop)
+        await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
     },
     { ttl: LEASE },
   )

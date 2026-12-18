@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { cachedHandler } from "../../../hamur/src/server/cache.ts"
@@ -492,7 +492,7 @@ function suite(
         await announceEntry(db, announcement, { expired })
       }
       const since = await sweepDue(db, { now: sweepAt, announce })
-      expect(since).toEqual(sweepAt)
+      expect(since).toEqual({ at: sweepAt })
       expect(calls).toContainEqual(["ends", true])
       expect(await row("due")).toMatchObject({ status: "published" })
       expect(await row("later")).toMatchObject({ status: "scheduled" })
@@ -627,7 +627,7 @@ function suite(
       }
       const sweepAt = new Date(now.getTime() + 2 * HOUR)
       let steps = 0
-      expect(await sweepDue(db, { now: sweepAt, holds: () => steps++ < 1 })).toBeUndefined()
+      expect(await sweepDue(db, { now: sweepAt, holds: () => steps++ < 2 })).toBeUndefined()
       const statuses = async () => [(await row("a"))!.status, (await row("b"))!.status].sort()
       expect(await statuses()).toEqual(["published", "scheduled"])
       await sweepDue(db, { now: sweepAt })
@@ -644,23 +644,25 @@ function suite(
         await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
       }
       const sweepAt = new Date(now.getTime() + 12 * HOUR)
-      await sweepDue(db, { now: sweepAt, since: sweepAt, announce: async () => {} })
+      await sweepDue(db, { now: sweepAt, since: { at: sweepAt }, announce: async () => {} })
       const expired: string[] = []
       const announce = async (announcement: Announcement, isExpired: boolean) => {
         if (isExpired && announcement.tenant === tenant) expired.push(announcement.id)
       }
-      let steps = 0
       const first = await sweepDue(db, {
         now: sweepAt,
-        since: new Date(now.getTime() + 9 * HOUR),
+        since: { at: new Date(now.getTime() + 9 * HOUR) },
         announce,
-        holds: () => steps++ < 1,
+        holds: () => expired.length < 1,
       })
       expect(expired).toEqual(["x"])
-      expect(first).toEqual(new Date(now.getTime() + 11 * HOUR - 1))
+      expect(first).toEqual({
+        at: new Date(now.getTime() + 10 * HOUR),
+        entry: { tenant, collection: "posts", id: "x" },
+      })
       const second = await sweepDue(db, { now: sweepAt, since: first, announce })
       expect(expired).toEqual(["x", "y"])
-      expect(second).toEqual(sweepAt)
+      expect(second).toEqual({ at: sweepAt })
       await sweepDue(db, { now: new Date(sweepAt.getTime() + 60_000), since: second, announce })
       expect(expired).toEqual(["x", "y"])
     })
@@ -668,20 +670,219 @@ function suite(
     test("cms:due holds the lock: of two runs at once one sweeps, and a run that ends keeps where its next one starts", async () => {
       await useStorage("data").removeItem("cms:due:since")
       expect((await Promise.all([runDue(db), runDue(db)])).sort()).toEqual([false, true])
-      const since = await useStorage("data").getItem<string>("cms:due:since")
-      expect(typeof since).toBe("string")
+      const since = await useStorage("data").getItem<{ at: string }>("cms:due:since")
+      expect(typeof since?.at).toBe("string")
       expect(await runDue(db)).toBe(true)
     })
 
+    test("the size counts data and body as the JSON they are written as, an unchanged body of a partial save too", async () => {
+      const quotes = '"'.repeat(1_000_000)
+      expect((await failure(createEntry(writer(), "posts", { ...post("q"), body: quotes })))?.status).toBe(413)
+      await createEntry(writer(), "posts", post("a"))
+      expect((await failure(updateEntry(writer(), "posts", "a", { version: 1, body: quotes })))?.status).toBe(413)
+      expect(await updateEntry(writer(), "posts", "a", { version: 1, body: '"'.repeat(900_000) })).toEqual({
+        version: 2,
+      })
+      expect(
+        (await failure(updateEntry(writer(), "posts", "a", { version: 2, data: { title: "x".repeat(150_000) } })))
+          ?.status,
+      ).toBe(413)
+    })
+
+    if (dialect !== "sqlite")
+      test("a delete that a restore beats writes no delete audit and answers 409", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await trashEntry(writer(), "posts", "a", { version: 1 })
+        const other = createDatabase("restore", dialect, open)
+        let release!: () => void
+        let updated!: () => void
+        const held = new Promise<void>((resolve) => (updated = resolve))
+        const restore = other.transaction(async (tx) => {
+          await tx.run`update cms_entries set trashed_at = null, version = version + 1 where tenant_id = ${tenant} and collection = 'posts' and id = 'a'`
+          updated()
+          await new Promise<void>((resolve) => (release = resolve))
+        })
+        await held
+        const deleted = failure(deleteEntry(writer(), "posts", "a", { version: 2 }))
+        await Bun.sleep(300)
+        release()
+        await restore
+        await other.close()
+        expect(await deleted).toEqual({ status: 409, message: CHANGED(2, 3) })
+        expect((await audit("a")).map(([action]) => action)).toEqual(["create", "trash"])
+        expect(await row("a")).toMatchObject({ trashed_at: null })
+      })
+
+    test("a delete whose announce failed is announced by the next sweep after its row is gone", async () => {
+      const list = cachedHandler(
+        async (event: HamurEvent) => {
+          setDbStore(
+            createEntryStore({
+              database: () => db,
+              request: async () => ({ tenant, drafts: false, now: new Date(), event }),
+            }),
+          )
+          return ((await queryStore(store, "posts", {}, event)) as Array<{ title: string }>)
+            .map(({ title }) => title)
+            .join(",")
+        },
+        { maxAge: 600, base: "publish-answers" },
+      )
+      const answer = async () =>
+        (await runHandler(list, createEvent(new Request(`http://${tenant}.test/posts`)))).text()
+      await createEntry(writer(), "posts", post("a", "one"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      expect(await answer()).toBe("one")
+      const down = async () => {
+        throw new Error("the queue is down")
+      }
+      await trashEntry(writer(new Date(), down), "posts", "a", { version: 2 })
+      await deleteEntry(writer(new Date(), down), "posts", "a", { version: 3 })
+      expect(await answer()).toBe("one")
+      const swept: Announcement[] = []
+      const announce = async (announcement: Announcement, expired: boolean) => {
+        if (announcement.tenant === tenant) swept.push(announcement)
+        await announceEntry(db, announcement, { expired })
+      }
+      await sweepDue(db, { announce })
+      expect(swept).toEqual([{ tenant, collection: "posts", id: "a", version: 3 }])
+      expect(await answer()).toBe("")
+      swept.length = 0
+      await sweepDue(db, { announce })
+      expect(swept).toEqual([])
+    })
+
+    test("an id that is no cache tag as written, with a space or past the length of a tag, is read and announced under one tag", async () => {
+      const page = cachedHandler(
+        async (event: HamurEvent) => {
+          setDbStore(
+            createEntryStore({
+              database: () => db,
+              request: async () => ({ tenant, drafts: false, now: new Date(), event }),
+            }),
+          )
+          const path = new URL(event.request.url).pathname
+          const found = (await queryStore(
+            store,
+            "posts",
+            { where: [{ join: "AND", field: "path", operator: "=", value: path }] },
+            event,
+          )) as Array<{ title: string }>
+          return found.map(({ title }) => title).join(",")
+        },
+        { maxAge: 600, base: "publish-answers" },
+      )
+      const answer = async (path: string) =>
+        (await runHandler(page, createEvent(new Request(`http://${tenant}.test${path}`)))).text()
+      const announce: Writer["announce"] = (announcement) => announceEntry(db, announcement)
+      for (const [id, path] of [
+        ["post one", "/one"],
+        ["é".repeat(60), "/long"],
+      ] as const) {
+        await createEntry(writer(new Date(), announce), "posts", { id, path, data: { title: "first" } })
+        await publishEntry(writer(new Date(), announce), "posts", id, { version: 1 })
+        expect(await answer(path)).toBe("first")
+        await updateEntry(writer(new Date(), announce), "posts", id, { version: 2, data: { title: "second" } })
+        expect(await answer(path)).toBe("second")
+      }
+    })
+
+    test("a sweep past its cutoff starts no query and keeps the cursor it was given", async () => {
+      let queries = 0
+      const counted = new Proxy(db, {
+        get: (target, key) => {
+          const value = Reflect.get(target, key)
+          return typeof value === "function"
+            ? (...args: unknown[]) => {
+                queries++
+                return value.apply(target, args)
+              }
+            : value
+        },
+      })
+      const since = { at: new Date() }
+      expect(await sweepDue(counted, { since, holds: () => false })).toBe(since)
+      expect(queries).toBe(0)
+    })
+
+    test("cms:due writes no cursor once its lease has ended", async () => {
+      const data = useStorage("data")
+      await data.removeItem("lock:cms:due")
+      const kept = { at: new Date(0).toISOString() }
+      await data.setItem("cms:due:since", kept)
+      const late = new Proxy(db, {
+        get: (target, key) => {
+          const value = Reflect.get(target, key)
+          return key === "sql"
+            ? (...args: unknown[]) => {
+                setSystemTime(new Date(Date.now() + 120_000))
+                return value.apply(target, args)
+              }
+            : value
+        },
+      })
+      try {
+        expect(await runDue(late)).toBe(true)
+      } finally {
+        setSystemTime()
+      }
+      expect(await data.getItem("cms:due:since")).toEqual(kept)
+      await data.removeItem("lock:cms:due")
+    })
+
+    test("a sweep stopped within entries of one unpublish time resumes after the last one it announced", async () => {
+      const now = new Date()
+      const until = new Date(now.getTime() + 100 * HOUR)
+      for (const id of ["x", "y"]) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, until })
+      }
+      const sweepAt = new Date(until.getTime() + HOUR)
+      const expired: string[] = []
+      const announce = async (announcement: Announcement, isExpired: boolean) => {
+        if (isExpired && announcement.tenant === tenant) expired.push(announcement.id)
+      }
+      const since = { at: new Date(until.getTime() - HOUR) }
+      const first = await sweepDue(db, { now: sweepAt, since, announce, holds: () => expired.length < 1 })
+      expect(expired).toEqual(["x"])
+      expect(first).toEqual({ at: until, entry: { tenant, collection: "posts", id: "x" } })
+      await sweepDue(db, { now: sweepAt, since: first, announce, holds: () => expired.length < 2 })
+      expect(expired).toEqual(["x", "y"])
+    })
+
+    test("an expired entry whose announce failed is announced again by the next sweep", async () => {
+      const now = new Date()
+      const until = new Date(now.getTime() + 200 * HOUR)
+      await createEntry(writer(now), "posts", post("x"))
+      await publishEntry(writer(now), "posts", "x", { version: 1, until })
+      const sweepAt = new Date(until.getTime() + HOUR)
+      const since = { at: new Date(until.getTime() - HOUR) }
+      let down = true
+      const expired: string[] = []
+      const announce = async (announcement: Announcement, isExpired: boolean) => {
+        if (!isExpired || announcement.tenant !== tenant) return
+        if (down) {
+          down = false
+          throw new Error("the tag storage is down")
+        }
+        expired.push(announcement.id)
+      }
+      const log = { error: () => {} }
+      const first = await sweepDue(db, { now: sweepAt, since, announce, log })
+      expect(first).toEqual(since)
+      await sweepDue(db, { now: sweepAt, since: first, announce, log })
+      expect(expired).toEqual(["x"])
+    })
+
     if (options.batches)
-      test("every write is one batch of three statements, a delete one of two", async () => {
+      test("every write is one batch of three statements, a delete too", async () => {
         options.batches!.length = 0
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([3, 3, 3, 3, 2])
+        expect(options.batches).toEqual([3, 3, 3, 3, 3])
       })
   })
 }
