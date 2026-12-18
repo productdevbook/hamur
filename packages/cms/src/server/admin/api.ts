@@ -383,7 +383,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const made = await listCollections(db, tenant, deps.appCollections)
   const names = [...deps.admin.collections, ...made].map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
-    return answer(await dashboard(db, tenant, names))
+    return answer(await dashboard(db, tenant, names, await deps.searchIndex?.(tenant)))
   if ((first === "menus" && id === undefined) || (first === "redirects" && collection === undefined)) {
     if (access.role !== "admin" && access.role !== "editor") return answerMessage(403, EDITORS_ONLY)
     if (first === "menus") return menus(event, { db, tenant, ...announce }, names, collection)

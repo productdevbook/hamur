@@ -6,9 +6,11 @@ import type { ContentEntry } from "@hamur/content"
 import { useDatabase } from "@hamur/db/server"
 import { queryCollection } from "@hamur/content/server"
 import { appAnswers } from "hamur/server/internal"
+import type { HamurEvent } from "hamur/server"
 import { isPublicFile } from "./feeds.ts"
 import { createOutputs } from "./outputs.ts"
 import { siteCollections } from "./site-api.ts"
+import { searchIndexes } from "./site-search.ts"
 
 /** Whether the app itself answers `path`, in the form of `feedPath`. */
 export const appAnswersAt = (path: string): boolean => isPublicFile(publicFiles, path) || appAnswers(path)
@@ -25,3 +27,7 @@ export const outputs = createOutputs({
   database: () => useDatabase(connection),
   query: (event, name) => queryCollection<ContentEntry>(event, name as never),
 })
+
+/** What the CMS answers itself at `path` of the request's site, a search index or an output, which no redirect hides. */
+export const outputAt = async (event: HamurEvent, path: string): Promise<string | undefined> =>
+  searchIndexes.at(path) ?? outputs.at(event, path)

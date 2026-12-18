@@ -1,5 +1,4 @@
 export const HAMUR_E7121 = {
   code: "HAMUR_E7121",
-  message:
-    "hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site",
+  message: "cms.search.collections[{index}] {name} is not a page collection; only pages have sections",
 } as const

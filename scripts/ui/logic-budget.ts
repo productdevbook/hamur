@@ -208,6 +208,7 @@ const NEW_COMPONENTS = [
   'prompt-input',
   'image-compare',
   'phone-input',
+  'bottom-navigation',
   'signature-pad',
   'sortable-list',
   'splitter',

@@ -25,6 +25,7 @@ export { isEnvRef } from "../shared/env-ref.ts"
 export { readEnvValues } from "../build/env.ts"
 export type { Hooks } from "../hooks/index.ts"
 export {
+  accessFingerprint,
   addAdapter,
   addAppEvents,
   addAppPlugin,

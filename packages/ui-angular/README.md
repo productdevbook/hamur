@@ -877,7 +877,13 @@ There is no function child: the Root and the Body hold `rows()`, the visible row
 template loops over (`@for`) and gives each `Row` as `[row]`.
 
 ```html
-<table hamurTreegridRoot #grid="hamurTreegridRoot" aria-label="Files" [items]="files" [getItemChildren]="childrenOf">
+<table
+  hamurTreegridRoot
+  #grid="hamurTreegridRoot"
+  aria-label="Files"
+  [items]="files"
+  [getItemChildren]="childrenOf"
+>
   <thead hamurTreegridHeader>
     <tr hamurTreegridRow>
       <th hamurTreegridColumnHeader column="name">Name</th>
@@ -1018,6 +1024,17 @@ over dom's `imageComparePrimitive` (`bun scripts/ui/gen-parts.ts image-compare -
 angular`; the hooks are `src/image-compare/imageCompareParts.ts`). The Root passes the text
 direction; the Handle appends its `<input type="range">` after its content and moves its
 `aria-label`, `aria-labelledby`, `aria-describedby`, `aria-valuetext` and `tabIndex` onto it.
+
+### Bottom Navigation
+
+Not in upstream. `BottomNavigation` is the array of Root, List, Item, Link, Icon, Label and Badge,
+generated over dom's `bottomNavigationPrimitive` and `bottomNavigationItemPrimitive` (`bun
+scripts/ui/gen-parts.ts bottom-navigation --framework angular`, and `bottom-navigation-item` for
+the Item's parts); there are no hooks of its own. Put the attributes on the elements of the
+anatomy: `<nav hamurBottomNavigationRoot aria-label>`, `<ul hamurBottomNavigationList>`, `<li
+hamurBottomNavigationItem>` and `<a hamurBottomNavigationLink href [active]>`. `collapseOnScroll`,
+`scrollContainer` and `navigationKeys` are inputs of the Root, `active` an input of the Link; the
+parts have no outputs.
 
 ### GridList
 

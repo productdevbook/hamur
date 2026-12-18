@@ -6,7 +6,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { textOutput } from "../../../../tests/utils/cli-output.ts"
 import { createContext, rescanSources, type HamurContext } from "../build/context.ts"
 import { publicFileGuard } from "../dev/public-guard.ts"
-import type { RouteRule } from "../shared/route-rules.ts"
+import { accessRuleOf, type RouteRule, type RouteRuleTable } from "../shared/route-rules.ts"
 import { info as infoCommand } from "../cli/commands/info.ts"
 import { adapterContext, runBuild } from "../build/shared.ts"
 import { setBuildLogSink } from "../log/index.ts"
@@ -464,6 +464,34 @@ test("runtimeName and runsOn read a preset's runtime, so every static preset cou
   expect(kit.runsOn(["bun", "static"], "vercel-static")).toBe(true)
   expect(kit.runsOn(["bun", "static"], "bun-compile")).toBe(true)
   expect(kit.runsOn(["bun", "static"], "vercel")).toBe(false)
+})
+
+test("accessFingerprint changes with the paths the access rules protect, never with a credential or an address", () => {
+  const of = (routeRules: Record<string, unknown>) => kit.accessFingerprint({ routeRules } as unknown as HamurContext)
+  const protects = (routeRules: Record<string, unknown>, path: string) =>
+    accessRuleOf(routeRules as RouteRuleTable)(path) !== undefined
+  const basicAuth = (password: string) => ({ basicAuth: { username: "ada", password } })
+  const one = { "/docs/**": basicAuth("one"), "/": { swr: 60 } }
+  expect(of(one)).toMatch(/^[0-9a-f]{64}$/)
+  expect(of({ "/docs/**": basicAuth("two") })).toBe(of(one))
+  expect(of({ "/docs/**": { ipRestriction: { allow: ["10.0.0.0/8"] } } })).toBe(
+    of({ "/docs/**": { ipRestriction: { allow: ["10.1.0.0/16"] } } }),
+  )
+  expect(of({})).toBe(of({ "/": { swr: 60 } }))
+  const tables = [
+    {},
+    one,
+    { "/news/**": basicAuth("one") },
+    { "/docs/**": { ipRestriction: { allow: ["10.0.0.0/8"] } } },
+    { ...one, "/docs/open": { basicAuth: false } },
+    {
+      "/docs/**": [{ when: { has: [{ type: "header", key: "x" }] }, ...basicAuth("one") }],
+      "/news/a": basicAuth("one"),
+    },
+  ]
+  expect(new Set(tables.map(of)).size).toBe(tables.length)
+  expect(protects(one, "/docs/open")).toBe(true)
+  expect(protects({ ...one, "/docs/open": { basicAuth: false } }, "/docs/open")).toBe(false)
 })
 
 test("runsScheduledTasks is true where the preset check lets scheduledTasks through", () => {

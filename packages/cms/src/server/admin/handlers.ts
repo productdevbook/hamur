@@ -5,7 +5,8 @@ import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
 import { appCollections } from "../site-api.ts"
-import { appAnswersAt, outputs } from "../site-outputs.ts"
+import { searchIndexes } from "../site-search.ts"
+import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
 import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -26,8 +27,9 @@ const deps: AdminDeps = {
   user: userOf,
   tenant: (event) => useSiteConfig(event).tenant,
   login,
+  searchIndex: searchIndexes.problems,
   mixed: { ...appFiles, maxRows },
-  outputAt: outputs.at,
+  outputAt,
   answered: appAnswersAt,
   feedsSaved: outputs.forgetFeeds,
   ...(localePath ? { localePath } : {}),

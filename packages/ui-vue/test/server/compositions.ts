@@ -107,6 +107,7 @@ import { TagsInput } from '../../src/tags-input'
 import { TextareaAutosize } from '../../src/textarea-autosize'
 import { PromptInput } from '../../src/prompt-input'
 import { ImageCompare } from '../../src/image-compare'
+import { BottomNavigation } from '../../src/bottom-navigation'
 import { PhoneInput } from '../../src/phone-input'
 import { metadata as phoneMetadata } from '../../../ui-core/test/phone-input-fixture'
 import { TimeField } from '../../src/time-field'
@@ -755,6 +756,15 @@ const STANDUP = {
   end: '2026-11-10T09:30',
 }
 
+const bottomNavigationItem = (href: string, label: string, active: boolean, badge?: string) =>
+  h(BottomNavigation.Item, null, () => [
+    h(BottomNavigation.Link, { href, active }, () => [
+      h(BottomNavigation.Icon, null, () => '*'),
+      h(BottomNavigation.Label, null, () => label),
+      ...(badge ? [h(BottomNavigation.Badge, null, () => badge)] : []),
+    ]),
+  ])
+
 export const compositions: Composition[] = [
   {
     name: 'Accordion',
@@ -1032,6 +1042,18 @@ export const compositions: Composition[] = [
           h(PhoneInput.Input, { 'aria-label': 'Phone' }),
         ],
       ),
+    ],
+  },
+  {
+    name: 'BottomNavigation',
+    render: () => [
+      h(BottomNavigation.Root, { 'aria-label': 'Main' }, () => [
+        h(BottomNavigation.List, null, () => [
+          bottomNavigationItem('#home', 'Home', true),
+          bottomNavigationItem('#inbox', 'Inbox', false, '3'),
+          bottomNavigationItem('#profile', 'Profile', false),
+        ]),
+      ]),
     ],
   },
   { name: 'Lightbox', render: lightbox(false) },

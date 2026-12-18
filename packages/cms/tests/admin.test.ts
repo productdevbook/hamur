@@ -6,6 +6,7 @@ import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
+import { parse } from "../../hamur/src/shared/serialize.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const TIMEOUT = 180_000
@@ -99,7 +100,8 @@ beforeAll(async () => {
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   app = await createApp({
-    "app/pages/index.ts": 'export default () => "home";',
+    "app/pages/index.ts": `import { useSearchCollection } from "@hamur/content/html";
+export default () => "home " + useSearchCollection("posts").status;`,
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
     "server/index.ts":
@@ -119,7 +121,7 @@ export default defineConfig(() => ({
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
-  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms()],
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ search: { collections: ["posts"] } })],
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -393,3 +395,42 @@ describe("the admin as served", () => {
     ])
   })
 })
+
+test(
+  "a publish builds the site's search index: its page names the hash, the file holds the entry and the browser's script fetches it",
+  async () => {
+    const send = (path: string, json: unknown) =>
+      call("a.test", `/admin/api/c/posts${path}`, { method: "POST", user: "ada", json })
+    const body = ["root", {}, ["p", {}, "sunflower"]]
+    expect((await send("", { id: "found", path: "/found", data: { title: "Found" }, body })).status).toBe(201)
+    expect((await send("/found/publish", { version: 1 })).status).toBe(200)
+    const hash = async (host: string) => {
+      const html = await (await call(host, "/", { headers: { accept: "text/html" } })).text()
+      const { modules } = parse(/id="__hamur_payload"[^>]*>(.*?)<\/script>/s.exec(html)![1]!) as {
+        modules: { cms: { search: { posts: string | null } } }
+      }
+      return modules.cms.search.posts
+    }
+    const until = Date.now() + 60_000
+    const index = async () => {
+      const path = `/_hamur/cms/search/posts.${await hash("a.test")}.json`
+      const file = await call("a.test", path)
+      const terms = file.status === 200 ? ((await file.json()) as { terms: string[] }).terms : []
+      return { path, file, terms }
+    }
+    let found = await index()
+    while (!found.terms.includes("sunflower") && Date.now() < until) {
+      await Bun.sleep(250)
+      found = await index()
+    }
+    const { path, file, terms } = found
+    expect([file.status, file.headers.get("cache-control")]).toEqual([200, "public, max-age=31536000, immutable"])
+    expect(terms).toEqual(expect.arrayContaining(["found", "sunflower"]))
+    expect((await call("b.test", path)).status).toBe(404)
+    const scripts = join(app.root, ".output/public/_hamur")
+    const names = (await readdir(scripts, { recursive: true })).filter((name) => name.endsWith(".js"))
+    const texts = await Promise.all(names.map((name) => readFile(join(scripts, name), "utf8")))
+    expect(texts.some((text) => text.includes("/_hamur/cms/search/"))).toBe(true)
+  },
+  TIMEOUT,
+)

@@ -46,7 +46,11 @@ function segmentsOf(event: HamurEvent, baseURL: string): string[] | undefined {
  * `GET /api/_cms/<collection>` and `/<id>`: the entries a visitor may read of a collection the site made in the admin, or of an exposed
  * one of `content.config.ts` with `store: "db"`, asked with the query string of `GET /api/_content/<collection>`.
  */
-export function createEntriesApi({ store, collections, baseURL }: EntriesApiOptions) {
+export function createEntriesApi({
+  store,
+  collections,
+  baseURL,
+}: EntriesApiOptions): (event: HamurEvent) => Promise<Response> {
   async function storedAs(event: HamurEvent, name: string): Promise<StoredCollection | undefined> {
     if (Object.hasOwn(store.collections, name)) {
       const own = store.collections[name]!

@@ -1108,15 +1108,19 @@ async function runAxe(
     })
     const spaces = /\s+/g
     const text = (el: Element) => (el.textContent ?? '').replace(spaces, ' ').trim().toLowerCase()
-    // WCAG 2.5.3 is about the label of a control: what its nested widgets, groups and aria-hidden
-    // decoration show is not part of it, which axe's rule counts.
+    // WCAG 2.5.3 is about the label of a control: what its nested widgets, groups, descriptions and
+    // aria-hidden decoration show is not part of it, which axe's rule counts.
     const labelHolds = (el: Element) => {
       const own = el.cloneNode(true) as Element
       for (const nested of own.querySelectorAll(
         '[aria-hidden=true], [role=group], [role=treeitem], [role=button], button, a[href], input',
       ))
         nested.remove()
-      const shown = text(own)
+      const visible = text(own)
+      for (const id of (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean))
+        own.querySelector(`#${CSS.escape(id)}`)?.remove()
+      // A description that is all the control shows is its visible label.
+      const shown = text(own) || visible
       const ids = el.getAttribute('aria-labelledby')
       const name = ids
         ? ids

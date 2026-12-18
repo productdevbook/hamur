@@ -1,6 +1,6 @@
 import { join } from "node:path"
 import { addTypeTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
-import { HAMUR_E7121 } from "../diagnostics/HAMUR_E7121.ts"
+import { HAMUR_E7124 } from "../diagnostics/HAMUR_E7124.ts"
 import { listCollections, type SiteCollection } from "../server/collections.ts"
 import { typeOfSchema } from "../server/json-schema.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
@@ -62,7 +62,7 @@ export async function pullTypes(
   hamur: HamurContext,
   out: (line: string) => void,
 ): Promise<number> {
-  if (tenancy !== false) throw new DiagnosticError(HAMUR_E7121, {})
+  if (tenancy !== false) throw new DiagnosticError(HAMUR_E7124, {})
   const { commandDatabases } = (await import(dbCli(hamur))) as { commandDatabases: CommandDatabases }
   const databases = commandDatabases(hamur)!
   try {

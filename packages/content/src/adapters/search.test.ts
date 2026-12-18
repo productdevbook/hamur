@@ -23,6 +23,19 @@ test("html: the index loads on the first search and status is a getter with a li
   expect(searchLoads.count).toBe(1)
 })
 
+test("an unlisted collection whose rows are read at run time names cms.search.collections", async () => {
+  const { default: searches } = await import("../runtime/search-loaders.ts")
+  const { useSearchCollection } = await import("./html.ts")
+  searches.posts = false
+  try {
+    expect(() => useSearchCollection("posts")).toThrow(
+      'useSearchCollection("posts"): add "posts" to cms.search.collections',
+    )
+  } finally {
+    delete searches.posts
+  }
+})
+
 test("a collection that content.search does not list throws in every adapter", async () => {
   for (const adapter of ["./html.ts", "./react.ts", "./preact.ts", "./vue.ts", "./solid.ts", "./svelte-search.ts"]) {
     const { useSearchCollection } = (await import(adapter)) as { useSearchCollection(name: string): unknown }

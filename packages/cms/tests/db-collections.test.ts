@@ -8,7 +8,7 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { dbStore } from "../../content/src/runtime/server-store.ts"
-import { searchIndexOf } from "../../content/src/build/search.ts"
+import { searchIndexOf } from "../../content/src/runtime/search-index.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const FIXTURE = join(import.meta.dir, "fixtures/db-collections")
@@ -109,7 +109,7 @@ const REFUSALS: Array<[string, Setup, string, string]> = [
     "search",
     { content: '{ search: { collections: ["docs"] } }' },
     "HAMUR_E5394",
-    'content.search.collections[0] "docs" has store: "db"; its rows are not in the build output',
+    'content.search.collections[0] "docs" has store: "db"; @hamur/cms builds its search index at run time',
   ],
   [
     "prerender",

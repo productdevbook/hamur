@@ -1,6 +1,7 @@
 import type { HamurEvent } from "hamur/server"
 import type { ContentEntry } from "../types.ts"
 import type { CollectionQuery, QueriedCollection } from "./query.ts"
+import type { SearchIndex } from "./search.ts"
 import type { ContentStore } from "./store.ts"
 
 let current: ContentStore | undefined
@@ -31,6 +32,8 @@ export interface DbStore {
    * `content.config.ts` does not have, by `queryCollection(event, name)` alone.
    */
   collection?(name: string, event: HamurEvent): Promise<QueriedCollection | undefined>
+  /** What reads the search index of `collection` for the request's tenant; `undefined` for a collection without one. */
+  searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined
 }
 
 let db: DbStore | undefined
