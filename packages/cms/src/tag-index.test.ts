@@ -60,7 +60,7 @@ async function appOf(
     .join("\n")
   const config = `${imports}
 import { dbStorage } from ${JSON.stringify(join(PACKAGES, "db/src/storage/define.ts"))}
-import { memory, redis } from ${JSON.stringify(join(PACKAGES, "hamur/src/storage/index.ts"))}
+import { memory, planetscale, redis } from ${JSON.stringify(join(PACKAGES, "hamur/src/storage/index.ts"))}
 import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
 export default defineConfig(() => ({
   framework: "html",
@@ -116,11 +116,12 @@ test.each(["vercel", "netlify", "cloudflare"])(
 )
 
 test.each(["vercel", "netlify", "cloudflare"])(
-  "a tag index on redis, or on dbStorage, passes the check on %s; cache stands in for an unset cache:tags",
+  "a tag index on redis, planetscale or dbStorage passes the check on %s; cache stands in for an unset cache:tags",
   async (preset) => {
     const mounts = [
       '{ "cache:tags": redis() }',
       '{ "cache:tags": dbStorage({}) }',
+      '{ "cache:tags": planetscale({ url: "https://user:password@db.example.com" }) }',
       "{ cache: redis() }",
       "{ cache: dbStorage({}) }",
     ]

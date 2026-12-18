@@ -89,17 +89,17 @@ export const DIAGNOSTICS = {
   HAMUR_E7116: {
     title: "@hamur/cms needs a tag index shared by every instance",
     message:
-      '@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis or dbStorage (got {driver})',
+      '@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis, planetscale or dbStorage (got {driver})',
     cause:
       "`@hamur/cms` is in use on a preset whose instances share no memory (vercel, netlify or cloudflare), and the `cache:tags` storage mount (else `cache`) is not on a driver whose `increment` is atomic across instances. A publish on one instance would not drop the cached pages of the others.",
-    fix: 'Mount `storage["cache:tags"]` on `redis` or on `dbStorage(...)` from `@hamur/db/storage`. The entries in `cache:pages` and `cache` may stay per instance.',
+    fix: 'Mount `storage["cache:tags"]` on `redis`, `planetscale` or `dbStorage(...)` from `@hamur/db/storage`. The entries in `cache:pages` and `cache` may stay per instance.',
   },
   HAMUR_W7117: {
     title: "The tag index of @hamur/cms is in one process",
     message: '@hamur/cms: storage "cache:tags" is {driver}; a publish drops the cached pages of this process only',
     cause:
-      "`@hamur/cms` runs on the bun or node preset, and the `cache:tags` storage mount (else `cache`) is in the memory of this process (`memory` or `fs`). A publish in this process drops its own cached pages, and no other process sees it.",
-    fix: 'Run one process, or mount `storage["cache:tags"]` on `redis` or `dbStorage(...)` from `@hamur/db/storage`.',
+      "`@hamur/cms` runs on the bun or node preset, and the `cache:tags` storage mount (else `cache`) is `memory`, and `server.pubsub` is off. A publish in this process drops its own cached pages, and no other process sees it.",
+    fix: 'Run one process, set `server.pubsub`, or mount `storage["cache:tags"]` on `redis`, `planetscale` or `dbStorage(...)` from `@hamur/db/storage`.',
   },
   HAMUR_E7118: {
     title: "An isr rule on vercel with @hamur/cms",

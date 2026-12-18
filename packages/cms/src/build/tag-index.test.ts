@@ -3,16 +3,20 @@ import { diagnostic } from "hamur/kit"
 import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
 import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
-import { inProcessDriver, isrProblem, tagIndexProblem, type TagIndexMount } from "./tag-index.ts"
+import type { HamurContext } from "hamur/kit"
+import { inProcessDriver, isrProblem, tagIndexMount, tagIndexProblem, type TagIndexMount } from "./tag-index.ts"
 
 const mount = (driver: string, encrypt = false): TagIndexMount => ({ driver, encrypt })
 
-test.each(["vercel", "netlify", "cloudflare"])("on %s only redis and db are a shared tag index", (runtime) => {
-  for (const driver of ["redis", "db"]) expect(tagIndexProblem(mount(driver), runtime)).toBeUndefined()
-  for (const driver of ["memory", "fs", "sqlite", "s3", "cloudflare-kv", "overlay", "./drivers/mine.ts"]) {
-    expect(tagIndexProblem(mount(driver), runtime)?.message).toBe(diagnostic(HAMUR_E7116, { driver }))
-  }
-})
+test.each(["vercel", "netlify", "cloudflare"])(
+  "on %s only redis, planetscale and db are a shared tag index",
+  (runtime) => {
+    for (const driver of ["redis", "db", "planetscale"]) expect(tagIndexProblem(mount(driver), runtime)).toBeUndefined()
+    for (const driver of ["memory", "fs", "sqlite", "s3", "cloudflare-kv", "overlay", "./drivers/mine.ts"]) {
+      expect(tagIndexProblem(mount(driver), runtime)?.message).toBe(diagnostic(HAMUR_E7116, { driver }))
+    }
+  },
+)
 
 test("the refusal names the driver and an encrypt that makes redis or db not atomic", () => {
   expect(tagIndexProblem(mount("memory"), "vercel")?.message).toBe(
@@ -20,7 +24,7 @@ test("the refusal names the driver and an encrypt that makes redis or db not ato
       {
         code: "HAMUR_E7116",
         message:
-          '@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis or dbStorage (got memory)',
+          '@hamur/cms needs storage "cache:tags" shared by every instance, with an atomic increment; mount it on redis, planetscale or dbStorage (got memory)',
       },
       {},
     ),
@@ -28,20 +32,42 @@ test("the refusal names the driver and an encrypt that makes redis or db not ato
   expect(tagIndexProblem(mount("redis", true), "cloudflare")?.message).toBe(
     diagnostic(HAMUR_E7116, { driver: "redis with encrypt" }),
   )
+  expect(tagIndexProblem(mount("planetscale", true), "vercel")?.message).toBe(
+    diagnostic(HAMUR_E7116, { driver: "planetscale with encrypt" }),
+  )
+})
+
+const hamurOf = (storage: Record<string, object>) =>
+  ({ options: { rootDir: "/app", storage } }) as unknown as HamurContext
+
+test("a custom driver is named by its path from the app root or its package, not by an absolute file path", () => {
+  const custom = (driver: string) => ({ driver, options: {}, presets: ["vercel"] })
+  const driverOf = (driver: string) => tagIndexMount(hamurOf({ "cache:tags": custom(driver) }), "/db/driver.ts").driver
+  expect(driverOf("/app/server/drivers/mine.ts")).toBe("./server/drivers/mine.ts")
+  expect(driverOf("/shared/driver.ts")).toBe("../shared/driver.ts")
+  expect(driverOf("upstash-driver")).toBe("upstash-driver")
+  expect(driverOf("/db/driver.ts")).toBe("db")
+  expect(
+    tagIndexProblem(tagIndexMount(hamurOf({ cache: custom("/app/server/drivers/mine.ts") }), "/db/driver.ts"), "vercel")
+      ?.message,
+  ).toBe(diagnostic(HAMUR_E7116, { driver: "./server/drivers/mine.ts" }))
 })
 
 test.each(["bun", "node", "static", "aws-lambda", "node-middleware"])("%s is not refused", (runtime) => {
   expect(tagIndexProblem(mount("memory"), runtime)).toBeUndefined()
 })
 
-test("a tag index in one process warns on bun and node only", () => {
+test("a memory tag index warns on bun and node only", () => {
   for (const runtime of ["bun", "node"]) {
-    expect(inProcessDriver(mount("memory"), runtime)).toBe("memory")
-    expect(inProcessDriver(mount("fs"), runtime)).toBe("fs")
-    for (const driver of ["redis", "db", "sqlite", "s3"])
-      expect(inProcessDriver(mount(driver), runtime)).toBeUndefined()
+    expect(inProcessDriver(mount("memory"), runtime, false)).toBe("memory")
+    for (const driver of ["fs", "redis", "db", "planetscale", "sqlite", "s3"])
+      expect(inProcessDriver(mount(driver), runtime, false)).toBeUndefined()
   }
-  expect(inProcessDriver(mount("memory"), "vercel")).toBeUndefined()
+  expect(inProcessDriver(mount("memory"), "vercel", false)).toBeUndefined()
+})
+
+test("server.pubsub carries a revalidation to the other processes, so a memory tag index does not warn", () => {
+  for (const runtime of ["bun", "node"]) expect(inProcessDriver(mount("memory"), runtime, true)).toBeUndefined()
 })
 
 test("isr on vercel is refused whatever the tenants, by the first rule that sets it", () => {

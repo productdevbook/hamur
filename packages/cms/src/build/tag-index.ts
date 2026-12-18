@@ -1,4 +1,12 @@
-import { addServer, addTemplate, createResolver, DiagnosticError, runtimeName, type HamurContext } from "hamur/kit"
+import {
+  addServer,
+  addTemplate,
+  createResolver,
+  DiagnosticError,
+  driverLabel,
+  runtimeName,
+  type HamurContext,
+} from "hamur/kit"
 import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
 import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
@@ -9,8 +17,7 @@ import { dbStorageDriver } from "./db.ts"
 const SERVERLESS = ["vercel", "netlify", "cloudflare"]
 const ONE_PROCESS = ["bun", "node"]
 /** Drivers whose `increment` is atomic across instances. */
-const SHARED = ["redis", "db"]
-const IN_PROCESS = ["memory", "fs"]
+const SHARED = ["redis", "db", "planetscale"]
 
 /** The mount that holds the tag index, as the build sees it: its driver's name, and whether `encrypt` is set. */
 export interface TagIndexMount {
@@ -23,7 +30,7 @@ export function tagIndexMount(hamur: HamurContext, dbDriver: string): TagIndexMo
   const mount = hamur.options.storage["cache:tags"] ?? hamur.options.storage.cache
   if (!mount) return { driver: "memory", encrypt: false }
   const { encrypt } = (mount.options ?? {}) as { encrypt?: unknown }
-  const driver = typeof mount.builtIn === "string" ? mount.builtIn : mount.driver === dbDriver ? "db" : mount.driver
+  const driver = mount.driver === dbDriver ? "db" : driverLabel(mount, hamur.options.rootDir)
   return { driver, encrypt: encrypt !== undefined }
 }
 
@@ -33,9 +40,9 @@ export function tagIndexProblem(mount: TagIndexMount, runtime: string): Diagnost
   return new DiagnosticError(HAMUR_E7116, { driver: mount.encrypt ? `${mount.driver} with encrypt` : mount.driver })
 }
 
-/** The driver of a tag index that lives in one process of the bun or node preset, for the warning at start. */
-export function inProcessDriver(mount: TagIndexMount, runtime: string): string | undefined {
-  return ONE_PROCESS.includes(runtime) && IN_PROCESS.includes(mount.driver) ? mount.driver : undefined
+/** The driver of a tag index that lives in the memory of one process of the bun or node preset, for the warning at start; `pubsub` carries a revalidation to the other processes. */
+export function inProcessDriver(mount: TagIndexMount, runtime: string, pubsub: boolean): string | undefined {
+  return ONE_PROCESS.includes(runtime) && mount.driver === "memory" && !pubsub ? mount.driver : undefined
 }
 
 type Rules = NonNullable<HamurContext["routeRules"]>
@@ -76,6 +83,6 @@ export function setupTagIndex(options: ResolvedCmsOptions, hamur: HamurContext):
         Boolean(hamur.options.site.tenants?.length) || options.tenancy !== false,
       )
     if (problem) throw problem
-    inProcess = inProcessDriver(mount, runtime)
+    inProcess = inProcessDriver(mount, runtime, hamur.options.server.pubsub !== false)
   })
 }
