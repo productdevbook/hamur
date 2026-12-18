@@ -619,4 +619,12 @@ export const DIAGNOSTICS = {
       'A collection sets `store: "db"` and `loader`. A loader reads the entries at build; the rows of `store: "db"` are read at run time, so one collection cannot take both.',
     fix: 'Keep `store: "db"` for entries kept in `@hamur/cms`, or `loader` for entries read at build; only `source` joins `store`.',
   },
+  HAMUR_E5399: {
+    title: "ContentRenderer renders before the content plugin ran",
+    message:
+      "ContentRenderer: the app's Prose files are not loaded; add content() to use, or see why the page's plugins did not run",
+    cause:
+      "A `ContentRenderer` rendered before the plugin of `content()` handed over the app's `app/components/content/Prose<Tag>` files: `content()` is not in `use`, or on an island page the plugins failed or took longer than the islands wait for them.",
+    fix: "Add `content()` to `use`; on an island page, fix the error the page's plugins logged.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

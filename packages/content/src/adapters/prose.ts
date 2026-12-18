@@ -3,9 +3,10 @@ import type { MdRoot } from "hamur/markdown"
 import type { PageFields } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5375 } from "../diagnostics/HAMUR_E5375.ts"
+import { HAMUR_E5399 } from "../diagnostics/HAMUR_E5399.ts"
 import { editMark, isEditTarget, markBlocks } from "./edit.ts"
 
-let files: Readonly<Record<string, unknown>> = {}
+let files: Readonly<Record<string, unknown>> | undefined
 
 /** Hands over the app's `Prose<Tag>` files; the content module's plugin calls it, so no adapter entry imports a file that may import the entry. */
 export function setProseFiles(prose: Readonly<Record<string, unknown>>): void {
@@ -55,6 +56,7 @@ export function prepare<Component>({
   }
   const source = Array.isArray(value) ? (excerpt ? undefined : value) : excerpt ? value.excerpt : value.body
   if (!source) return undefined
+  if (!files) throw new DiagnosticError(HAMUR_E5399, {})
   const named = {
     ...Object.fromEntries(Object.entries(defaults).map(([tag, component]) => [pascal(tag), component])),
     ...(files as Record<string, Component>),

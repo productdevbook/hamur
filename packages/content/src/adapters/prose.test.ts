@@ -5,6 +5,7 @@ import { dirname, join, relative, resolve } from "node:path"
 import { DiagnosticError } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import { HAMUR_E5375 } from "../diagnostics/HAMUR_E5375.ts"
+import { HAMUR_E5399 } from "../diagnostics/HAMUR_E5399.ts"
 import { prepare, setProseFiles } from "./prose.ts"
 
 test("HAMUR_E5375 is the error of a ContentRenderer without a value in dev", () => {
@@ -19,6 +20,18 @@ const render = (defaults: Record<string, unknown>) =>
   prepare({ value: AST, components: undefined, defaults, excerpt: false, unwrap: undefined })!.components
 
 afterEach(() => setProseFiles({}))
+
+test("prepare throws HAMUR_E5399 until the content module's plugin hands over the prose files, rather than render the defaults", async () => {
+  // @ts-expect-error a query string gives the module a fresh state, which TypeScript cannot resolve
+  const fresh = (await import("./prose.ts?unset")) as typeof import("./prose.ts")
+  const options = { value: AST, components: undefined, defaults: {}, excerpt: false, unwrap: undefined }
+  expect(() => fresh.prepare(options)).toThrow(expect.objectContaining({ code: "HAMUR_E5399" }))
+  expect(new DiagnosticError(HAMUR_E5399, {}).text).toBe(
+    "ContentRenderer: the app's Prose files are not loaded; add content() to use, or see why the page's plugins did not run",
+  )
+  fresh.setProseFiles({})
+  expect(fresh.prepare(options)?.root).toEqual(AST)
+})
 
 const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 const transpilers = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) }
