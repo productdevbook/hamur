@@ -461,6 +461,34 @@ test(
   TIMEOUT,
 )
 
+test(
+  "openDatabase gets the connectors the preset runs, and under hamur dev every one, node-sqlite as bun-sqlite",
+  async () => {
+    const openableOf = async (preset: string, dev: boolean) => {
+      const hamur = await createContext({ rootDir: (await appOf({}, "{}", preset)).root, dev })
+      const text = await hamur.vfs.source("#hamur/db/connections", "server")
+      const line = /^export const openable = (.*);$/m.exec(text)![1]!
+      return {
+        preset: /preset: "([a-z]+)"/.exec(line)![1],
+        connectors: [...line.matchAll(/"([a-z-]+)": \(\) => import\("([^"]+)"\)/g)].map(
+          ([, connector, path]) => `${connector} ${path!.split("/").at(-1)!.replace(/\.ts$/, "")}`,
+        ),
+      }
+    }
+    expect(await openableOf("bun", false)).toEqual({
+      preset: "bun",
+      connectors: ["bun-sqlite bun-sqlite", "bun-sql bun-sql"],
+    })
+    expect(await openableOf("node", false)).toEqual({ preset: "node", connectors: ["node-sqlite node-sqlite"] })
+    expect(await openableOf("cloudflare", false)).toEqual({ preset: "cloudflare", connectors: [] })
+    expect(await openableOf("node", true)).toEqual({
+      preset: "node",
+      connectors: ["bun-sqlite bun-sqlite", "node-sqlite bun-sqlite", "bun-sql bun-sql"],
+    })
+  },
+  TIMEOUT,
+)
+
 const NODE_CLIENT = `import { mkdirSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { defineDatabaseClient } from "@hamur/db/server";

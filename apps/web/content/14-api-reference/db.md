@@ -120,7 +120,25 @@ The module adds the task `db:migrate`, payload `{ connection?: string }`: `await
 function useDatabase(name?: DatabaseName | (string & {})): Database
 ```
 
-The connection `name` (default `"default"`), one per process, opened at its first query. A name the config does not have throws `No database "analytics": set db.connections.analytics in hamur.config.ts`; a query after `close()` rejects with `Database "default" is closed`.
+The connection `name` (default `"default"`), one per process, opened at its first query, or the database `openDatabase` opened as `name` while its connection is open. A name neither has throws `No database "analytics": set db.connections.analytics in hamur.config.ts`; a query after `close()` rejects with `Database "default" is closed`.
+
+### `openDatabase`, `RuntimeConnection`
+
+```ts
+function openDatabase(name: string, connection: RuntimeConnection, options?: { idleTimeout?: number }): Database
+type RuntimeConnection =
+  | { connector: "bun-sqlite"; path: string }
+  | { connector: "node-sqlite"; path: string }
+  | { connector: "bun-sql"; url: string | EnvRef<string>; searchPath?: string }
+```
+
+A database whose connection is known only at run time, such as one per tenant made at signup:
+
+```ts
+const db = openDatabase(`tenant_${tenant.id}`, { connector: "bun-sqlite", path: `.data/tenants/${tenant.id}.sqlite` })
+```
+
+The connection opens at the first query and closes `idleTimeout` seconds (default `300`) after the last query, transaction or migration run on it settles; the next query opens it again. While it is open, the same `name` returns the same `Database`, whatever `connection` is given, and `useDatabase(name)` finds it; after the idle close `openDatabase(name, …)` makes a new one. The server's drain closes every one. `bun-sql` reads an `env("NAME")` url when the connection opens (`openDatabase("t1").url reads env "TENANT_URL", which is not set` when it is empty), takes its `dialect` from a literal url's scheme, else `"postgres"`, and sets Postgres's `search_path` to `searchPath`, for a schema per tenant on one server. `bun-sql` and `bun-sqlite` run on bun, `node-sqlite` on node, all three under `hamur dev` and in the prerender, where `node-sqlite` runs as `bun-sqlite`; on another preset the call throws `Database "t1" uses the "bun-sqlite" connector, which the "cloudflare" preset cannot run (it runs on: bun, static)`. A name of `db.connections` throws `Database "default" is set in db.connections; openDatabase opens a name the config does not use`, and a wrong value names it: `openDatabase("t1").idleTimeout must be a number of seconds, 0 or more (got -1)`.
 
 ### `defineDatabaseClient`
 

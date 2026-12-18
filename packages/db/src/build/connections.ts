@@ -14,6 +14,7 @@ import { CONNECTORS } from "../options.ts"
 import { dbStorage } from "../storage/define.ts"
 import type { DbStorageOptions } from "../storage/driver.ts"
 import type { Databases } from "../runtime/registry.ts"
+import { RUNTIME_CONNECTORS } from "../runtime/opened.ts"
 import { asBun, clientFile, clientLoaders, devConnections, LOADERS } from "./databases.ts"
 import type { DbSetup, ResolvedConnection } from "../types.ts"
 import { HAMUR_E5512 } from "../diagnostics/HAMUR_E5512.ts"
@@ -162,6 +163,19 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   const r = createResolver(import.meta.url)
   const used = [...new Set(Object.values(served).map((connection) => connection.connector))]
+  const openPresets = Object.fromEntries(
+    RUNTIME_CONNECTORS.map((connector) => [connector, CONNECTORS[connector].presets]),
+  )
+  // Under hamur dev every one runs on Bun, node-sqlite as bun-sqlite on the same file.
+  const openable = RUNTIME_CONNECTORS.filter((connector) => dev || runsOn(CONNECTORS[connector].presets, preset))
+  const openFile = (connector: string) => (dev && connector === "node-sqlite" ? "bun-sqlite" : connector)
+  const openableModule = (importPath: (file: string) => string): string =>
+    `export const openable = { preset: ${JSON.stringify(preset)}, presets: ${JSON.stringify(openPresets)}, connectors: { ${openable
+      .map(
+        (connector) =>
+          `${JSON.stringify(connector)}: () => import(${JSON.stringify(importPath(r.resolve(`../connectors/${openFile(connector)}.ts`)))})`,
+      )
+      .join(", ")} } };\n`
   addTemplate({
     filename: "db/connections",
     getContents: (_hamur, module) =>
@@ -172,7 +186,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
         )
         .join("\n")}\n};\nexport const clients = {\n${Object.entries(clients)
         .map(([name, file]) => `  ${JSON.stringify(name)}: () => import(${JSON.stringify(module.importPath(file))}),`)
-        .join("\n")}\n};\n`,
+        .join("\n")}\n};\n${openableModule((file) => module.importPath(file))}`,
   })
   addServer(r.resolve(dev ? "../server/door-dev.ts" : "../server/door.ts"))
   // setup, not build:before, which hamur dev never calls
@@ -189,7 +203,7 @@ export const setupConnections: DbSetup = (options, hamur) => {
 
   // The prerender runs the built server in this process; its dev connections are handed over here so the bundle holds neither them nor their connectors.
   if (!dev) {
-    const opened: Databases[] = []
+    const opened: Pick<Databases, "close">[] = []
     hamur.hooks.hook("prerender:routes", () => {
       const overrides = devConnections(connections)
       const scope = globalThis as Record<string, unknown>

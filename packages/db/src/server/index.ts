@@ -1,12 +1,23 @@
 import type { DatabaseName, Database } from "../index.ts"
-import { databases } from "./databases.ts"
+import type { RuntimeConnection } from "../types.ts"
+import { databases, opened } from "./databases.ts"
 
 export type { DatabaseName, Insert, Row, TableName } from "../index.ts"
+export type { RuntimeConnection } from "../types.ts"
 export { defineDatabaseClient } from "./client.ts"
 
-/** The connection `name` (default `"default"`) of `db.connections`, one per process, opened at its first query. */
+/** The connection `name` (default `"default"`) of `db.connections`, one per process, opened at its first query, or the database `openDatabase` opened as `name`. */
 export function useDatabase(name?: DatabaseName | (string & {})): Database {
-  return databases.use(name)
+  return opened.find(name ?? "default") ?? databases.use(name)
+}
+
+/** The database `name` on `connection`, opened at its first query and closed after `idleTimeout` seconds (default 300) without one; the same `name` returns the same `Database` while it is open. */
+export function openDatabase(
+  name: string,
+  connection: RuntimeConnection,
+  options?: { idleTimeout?: number },
+): Database {
+  return opened.open(name, connection, options)
 }
 export { cursorQuery, offsetQuery } from "./page.ts"
 export { tableEntities } from "./table-entities.ts"

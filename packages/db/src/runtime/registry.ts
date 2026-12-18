@@ -19,11 +19,12 @@ export interface Databases {
 /** The value of an `app/env.ts` entry: the server's, read at start, or one the build process reads itself. */
 export type EnvReader = (name: string) => unknown
 
-async function secret(name: string, value: Secret | undefined, env: EnvReader): Promise<string | undefined> {
+/** A url as the connection opens with it: a literal, or the env value it names; `at` names the connection in the error. */
+export async function secret(at: string, value: Secret | undefined, env: EnvReader): Promise<string | undefined> {
   if (value === undefined || typeof value === "string") return value
   const read = await env(value["~env"])
   if (typeof read !== "string" || read === "")
-    throw new DiagnosticError(HAMUR_E5528, { name, variable: JSON.stringify(value["~env"]) })
+    throw new DiagnosticError(HAMUR_E5528, { at, variable: JSON.stringify(value["~env"]) })
   return read
 }
 
@@ -42,7 +43,7 @@ export function createDatabases(
       const connection = Object.hasOwn(connections, name) ? connections[name] : undefined
       if (!connection) throw new DiagnosticError(HAMUR_E5529, { name })
       const database = createDatabase(name, connection.dialect, async () => {
-        const url = await secret(name, connection.url, env)
+        const url = await secret(`db.connections.${name}`, connection.url, env)
         const client = connection.connector === "client" && Object.hasOwn(clients, name) ? clients[name] : undefined
         const { default: open } = await loaders[connection.connector]!()
         return open({

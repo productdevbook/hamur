@@ -1708,6 +1708,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5583](/errors/HAMUR_E5583) | A module's table is not created by the migrations |  |
 | [HAMUR_E5584](/errors/HAMUR_E5584) | A module's table lacks a column |  |
 | [HAMUR_E5585](/errors/HAMUR_E5585) | The db setup found several problems |  |
+| [HAMUR_E5586](/errors/HAMUR_E5586) | openDatabase names a connection of db.connections |  |
 
 ## @hamur/devtools (5601 – 5700)
 
