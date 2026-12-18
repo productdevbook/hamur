@@ -353,8 +353,8 @@ export function buildContexts(values: HandlerValues, handlerSteps: readonly Hand
     setupContext.resolvedSite && siteOfConfig(setupContext.resolvedConfig!, () => tenantRequestHost(event))
   /** A tenant's request never takes a prerendered file, payload or `isr` seed, which the build rendered with the base site. */
   const forTenant = (event: HamurEvent): boolean => siteOf(event) !== setupContext.resolvedSite
-  /** The payload carries the public origin, so `useRequestURL()` in the browser agrees with the server. */
-  const originField = () => (setupContext.publicOrigin ? { origin: setupContext.publicOrigin } : {})
+  /** The payload carries the public origin, a tenant's own for its request, so `useRequestURL()` in the browser agrees with the server. */
+  const originField = (event: HamurEvent) => (setupContext.publicOrigin ? { origin: getRequestURL(event).origin } : {})
 
   const assetAnswers = new WeakSet<HamurEvent>()
   /** The events whose error handlers are running, so an error inside them never enters them again. */

@@ -5,7 +5,7 @@ import { isPrerender } from "../shared/prerender.ts"
 import { resolveSite, siteBase, siteOfConfig, type SiteConfig } from "../shared/site.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 import { setRuntimePreset } from "./runtime-env.ts"
-import { getRequestURL } from "./utils.ts"
+import { ownRequestURL } from "./utils.ts"
 
 export type ServerRuntimeConfig = HamurRuntimeConfig & Record<string, unknown>
 
@@ -41,10 +41,10 @@ export function useRuntimeConfig(event?: HamurEvent): ServerRuntimeConfig {
 
 const NO_SITE = resolveSite(siteBase(undefined, "production"), {}, "")
 
-/** The host `site.tenants` is matched against: the one `getRequestURL` trusts, without a trailing dot; none for a prerender request, whose host is a placeholder. */
+/** The host `site.tenants` is matched against: the request's own, before a public origin replaces it, without a trailing dot; none for a prerender request, whose host is a placeholder. */
 export function tenantRequestHost(event: HamurEvent): string | undefined {
   if (isPrerender(event.request)) return undefined
-  return getRequestURL(event).hostname.replace(/\.$/, "")
+  return ownRequestURL(event).hostname.replace(/\.$/, "")
 }
 
 /** The resolved `site`, frozen, or the tenant the request's host names; without an event it is the process's base site, with the same rule as `useRuntimeConfig()` before the first request. */

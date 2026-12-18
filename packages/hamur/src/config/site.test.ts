@@ -10,6 +10,8 @@ import type { LazyRoute } from "../app/routes.ts"
 import { createAppHandler } from "../runtime/handler.ts"
 import { createEvent } from "../server/event.ts"
 import { useSiteConfig } from "../server/config.ts"
+import { originCheck } from "../server/origin.ts"
+import { getRequestURL, sendRedirect } from "../server/utils.ts"
 import { markPrerender } from "../shared/prerender.ts"
 import {
   bindSite,
@@ -431,6 +433,84 @@ describe("useSiteConfig(event) with tenants", () => {
   test("a prerender request reads the base site", () => {
     const event = createEvent(markPrerender(new Request("http://a.com/")), { runtimeConfig: config })
     expect(useSiteConfig(event)).toBe(site)
+  })
+})
+
+describe("tenants under a public origin", () => {
+  const config = { public: {} }
+  const base = siteBase({ url: "https://example.com", name: "Example", tenants: TENANTS }, "production")
+  const site = resolveSite(base, {}, "bun")
+  bindSite(config, site, tenantSites(site, base.tenants))
+  const origin = "https://example.com"
+  const at = (
+    url: string,
+    options: {
+      headers?: Record<string, string>
+      method?: string
+      trustProxy?: boolean
+      allowedHosts?: string[] | true
+    } = {},
+  ) =>
+    createEvent(new Request(url, { method: options.method, headers: options.headers }), {
+      runtimeConfig: config,
+      origin,
+      trustProxy: options.trustProxy,
+      allowedHosts: options.allowedHosts,
+    })
+
+  test("the tenant of the request's own host is read before the public origin replaces it", () => {
+    expect(useSiteConfig(at("http://a.com/x"))).toMatchObject({ url: "https://a.com", name: "A" })
+    expect(useSiteConfig(at("http://WWW.A.com:8080/"))).toBe(useSiteConfig(at("http://a.com/")))
+    expect(useSiteConfig(at("http://b.com./"))).toMatchObject({ url: "https://b.com", indexable: false })
+    expect(useSiteConfig(at("http://evil.test/"))).toBe(site)
+  })
+
+  test("getRequestURL of a tenant's request has the tenant url's origin; any other host keeps the public origin", () => {
+    expect(getRequestURL(at("http://a.com/p?q=1")).href).toBe("https://a.com/p?q=1")
+    expect(getRequestURL(at("http://www.a.com:8080/p")).href).toBe("https://a.com/p")
+    expect(getRequestURL(at("http://b.com/p")).origin).toBe("https://b.com")
+    expect(getRequestURL(at("http://evil.test/p")).origin).toBe(origin)
+    expect(getRequestURL(at("http://127.0.0.1:3000//evil.test/x")).href).toBe("https://example.com//evil.test/x")
+  })
+
+  test("X-Forwarded-Host picks the tenant only under trustProxy and for a host server.allowedHosts admits", () => {
+    const headers = { "x-forwarded-host": "b.com" }
+    expect(getRequestURL(at("http://localhost/", { headers })).origin).toBe(origin)
+    expect(getRequestURL(at("http://localhost/", { headers, trustProxy: true })).origin).toBe("https://b.com")
+    expect(getRequestURL(at("http://localhost/", { headers, trustProxy: true, allowedHosts: ["b.com"] })).origin).toBe(
+      "https://b.com",
+    )
+    expect(getRequestURL(at("http://localhost/", { headers, trustProxy: true, allowedHosts: ["a.com"] })).origin).toBe(
+      origin,
+    )
+  })
+
+  test("a prerender request keeps the public origin", () => {
+    const event = createEvent(markPrerender(new Request("http://a.com/")), { runtimeConfig: config, origin })
+    expect(getRequestURL(event).origin).toBe(origin)
+  })
+
+  test("the origin check takes the tenant's origin and refuses the base site's", () => {
+    const post = (origin: string) =>
+      at("http://a.com/submit", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", origin },
+      })
+    expect(() => originCheck(post("https://a.com"), {}, { allow: [] })).not.toThrow()
+    expect(() => originCheck(post("https://example.com"), {}, { allow: [] })).toThrow("Cross-origin request blocked")
+  })
+
+  test("sendRedirect treats the tenant's origin as local and the public origin as external", () => {
+    const original = console.error
+    console.error = () => {}
+    try {
+      expect(sendRedirect(at("http://a.com/x"), "https://a.com/y").headers.get("location")).toBe("https://a.com/y")
+      expect(() => sendRedirect(at("http://a.com/x"), "https://example.com/y")).toThrow(
+        "Redirect to another origin needs sendRedirect(event, to, { external: true })",
+      )
+    } finally {
+      console.error = original
+    }
   })
 })
 

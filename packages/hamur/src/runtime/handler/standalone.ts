@@ -82,7 +82,7 @@ export interface StandaloneContext {
   routesField: (url: URL) => { routes?: unknown[] }
   /** `payload.path`; `stored`: one answer serves several queries. */
   pathField: (event: HamurEvent, stored?: boolean) => { path?: string }
-  originField: () => { origin?: string }
+  originField: (event: HamurEvent) => { origin?: string }
   siteOf: (event: HamurEvent) => SiteConfig | undefined
   createRequestHead: (
     site: SiteConfig | undefined,
@@ -236,7 +236,7 @@ export async function standaloneResponse(
     ...routesField(url),
     ...pathField(event),
     ...baseField,
-    ...originField(),
+    ...originField(event),
   }
   const asked = pageAsks.get(event)
   if (asked) asked.payload = payload
@@ -369,7 +369,7 @@ export async function standaloneResponse(
                 islandPlugins && manifest.islands ? islandPayloadKeys(manifest.islands, islandPlugins) : [],
               ),
               ...baseField,
-              ...originField(),
+              ...originField(event),
             },
             nonce,
             app,

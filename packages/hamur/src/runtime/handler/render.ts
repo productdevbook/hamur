@@ -275,7 +275,7 @@ export interface PageRenderContext {
   routesField: (url: URL) => { routes?: unknown[] }
   /** `payload.path`; `stored`: one answer serves several queries. */
   pathField: (event: HamurEvent, stored?: boolean) => { path?: string }
-  originField: () => { origin?: string }
+  originField: (event: HamurEvent) => { origin?: string }
   checkPayloadSecrets: ReturnType<typeof createPayloadSecretCheck> | undefined
   minifyBody: (html: string) => string
   matchRoute: (url: URL) => TableMatch
@@ -834,7 +834,7 @@ export async function pageResponse(
       ...routesField(url),
       ...(serverRendered || scopedApp(appId) ? path : {}),
       ...baseField,
-      ...originField(),
+      ...originField(event),
       ...(formPost ? { handlerState: formPost.state } : {}),
       ...(rewritten ? { rewrite: rewritten.to } : {}),
     }
@@ -1234,7 +1234,7 @@ export async function pageResponse(
                         : [],
                   ),
                   ...baseField,
-                  ...originField(),
+                  ...originField(event),
                 },
                 nonce,
                 app,

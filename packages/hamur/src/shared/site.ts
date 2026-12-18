@@ -169,13 +169,19 @@ export function bindSite(config: object, site: SiteConfig, tenants: ReadonlyMap<
   byConfig.set(config, { site, tenants })
 }
 
+/** The tenant whose hosts hold `host()`; `host` is read only when the config has tenants. */
+export function tenantOfConfig(config: object, host: () => string | undefined): SiteConfig | undefined {
+  const bound = byConfig.get(config)
+  if (!bound?.tenants.size) return undefined
+  const name = host()
+  return name === undefined ? undefined : bound.tenants.get(name)
+}
+
 /** The tenant whose hosts hold `host()`, else the base site; `host` is read only when the config has tenants. */
 export function siteOfConfig(config: object, host?: () => string | undefined): SiteConfig | undefined {
   const bound = byConfig.get(config)
   if (!bound) return undefined
-  if (!bound.tenants.size || !host) return bound.site
-  const name = host()
-  return (name !== undefined && bound.tenants.get(name)) || bound.site
+  return (host && tenantOfConfig(config, host)) || bound.site
 }
 
 /** A `SiteConfig` from the payload's `config.site`, which is JSON: missing keys take their defaults. */
