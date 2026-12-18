@@ -110,6 +110,9 @@ describe("hamur init", () => {
       expect(post.status).toBe(200)
       expect(await post.text()).toContain("Post hello")
 
+      const marked = await get(`/blog/${encodeURIComponent("<img src=x onerror=alert(1)>")}`)
+      expect(await marked.text()).not.toContain("<img src=x")
+
       const about = await get("/about")
       expect(about.status).toBe(200)
 
