@@ -26,9 +26,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
 
+/** `path` as a request's `URL` holds it: percent-encoded, dot segments resolved. */
+export const feedPath = (path: string): string => new URL(`http://site${path}`).pathname
+
 /** Whether Hamur or the CMS, with its admin at `adminPath`, answers `path` itself. */
 const isServed = (path: string, adminPath: string): boolean =>
-  SERVED.has(path) || under(path, adminPath) || under(path, "/api") || under(path, "/_hamur")
+  SERVED.has(path) || under(path, feedPath(adminPath)) || under(path, "/api") || under(path, "/_hamur")
 
 function problemOf(value: unknown, collections: readonly string[], adminPath: string): string | undefined {
   if (!Array.isArray(value)) return `settings.feeds must be an array (got ${shown(value)})`
@@ -41,9 +44,10 @@ function problemOf(value: unknown, collections: readonly string[], adminPath: st
     const { path } = feed
     if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path))
       return `${at}.path must start with "/" and hold no "?" or "#" (got ${shown(path)})`
-    if (isServed(path, adminPath)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
-    if (paths.has(path)) return `${at}.path ${shown(path)} is used twice`
-    paths.add(path)
+    const asked = feedPath(path)
+    if (isServed(asked, adminPath)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
+    if (paths.has(asked)) return `${at}.path ${shown(path)} is used twice`
+    paths.add(asked)
     const listed = feed.collections
     if (!Array.isArray(listed) || !listed.length) return `${at}.collections must name at least one collection`
     for (const [place, collection] of listed.entries())
@@ -61,22 +65,26 @@ function problemOf(value: unknown, collections: readonly string[], adminPath: st
   return undefined
 }
 
+const asAsked = (feed: Feed): Feed => ({ ...feed, path: feedPath(feed.path) })
+
 /**
  * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores and `adminPath` is
  * `cms.admin.path`. The first problem is a 422 whose message names it.
+ * The feeds come back with their paths in `feedPath` form.
  */
 export function checkFeeds(value: unknown, collections: readonly string[], adminPath: string): Feed[] {
   const problem = problemOf(value, collections, adminPath)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
-  return value as Feed[]
+  return (value as Feed[]).map(asAsked)
 }
 
 /** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has. */
 export function readFeeds(value: unknown, adminPath: string): Feed[] {
   if (!Array.isArray(value)) return []
-  return value.filter((feed): feed is Feed => {
+  const passing = value.filter((feed): feed is Feed => {
     const listed: unknown[] = isRecord(feed) && Array.isArray(feed.collections) ? feed.collections : []
     const names = listed.filter((name): name is string => typeof name === "string")
     return problemOf([feed], names, adminPath) === undefined
   })
+  return passing.map(asAsked)
 }

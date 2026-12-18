@@ -560,6 +560,17 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
           ],
           'settings.feeds[1].path "/feed.xml" is used twice',
         ],
+        ...["/x/../llms.txt", "/./api/feed.xml", "/x/%2e%2e/admin"].map((path): [unknown, string] => [
+          [{ path, collections: ["posts"] }],
+          `settings.feeds[0].path "${path}" is served by Hamur or the CMS; choose another`,
+        ]),
+        [
+          [
+            { path: "/güncel.xml", collections: ["posts"] },
+            { path: "/a/../g%C3%BCncel.xml", collections: ["posts"] },
+          ],
+          'settings.feeds[1].path "/a/../g%C3%BCncel.xml" is used twice',
+        ],
         [[{ path: "/f.xml", collections: [] }], "settings.feeds[0].collections must name at least one collection"],
         [
           [{ path: "/f.xml", collections: ["authors"] }],
@@ -740,6 +751,28 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
         expect((await save([{ path: "/new.xml", collections: ["posts"] }])).status).toBe(200)
         expect((await get("http://a.com/feed.xml")).status).toBe(404)
         expect((await get("http://a.com/new.xml")).status).toBe(200)
+      })
+
+      test.each([
+        ["/güncel.xml", "/g%C3%BCncel.xml"],
+        ["/my feed.xml", "/my%20feed.xml"],
+        ["/a/../dots.xml", "/dots.xml"],
+      ])("a feed at %s, saved or already stored, is answered there and kept as %s", async (path, kept) => {
+        await entries()
+        const { get, body } = serve()
+        const saved = await get("http://a.com/admin/api/settings", {
+          method: "PATCH",
+          headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+          body: JSON.stringify({ feeds: [{ path, collections: ["posts"] }] }),
+        })
+        expect(saved.status).toBe(200)
+        expect(await saved.json()).toEqual({ feeds: [{ path: kept, collections: ["posts"] }] })
+        expect(await body(`http://a.com${path}`)).toContain("<title>Old</title>")
+        expect((await get(`http://a.com${kept}`)).status).toBe(200)
+        const feeds = [{ path, collections: ["posts"] }]
+        await db.run`${statement((bind, dialect) => `update cms_tenants set settings = ${bindJson(bind, dialect, { feeds })} where id = 'a'`)}`
+        await revalidateTag(settingsTag("a"))
+        expect(await body(`http://a.com${path}`)).toContain("<title>Old</title>")
       })
 
       test("a save between the read of the feeds and the fill of one never keeps the old feed", async () => {

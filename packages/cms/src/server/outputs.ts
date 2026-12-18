@@ -14,7 +14,7 @@ import {
 import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
 import { collectionTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
-import { readFeeds, type Feed } from "./feeds.ts"
+import { feedPath, readFeeds, type Feed } from "./feeds.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
 import { settingsOf } from "./tenants.ts"
@@ -400,7 +400,8 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
       }
     }
     const { tenant, origin, fork } = siteOf(event)
-    const settings = (await feedList(tenant, origin, fork)).find(({ path }) => path === file)
+    const asked = feedPath(file)
+    const settings = (await feedList(tenant, origin, fork)).find(({ path }) => path === asked)
     if (!settings) return undefined
     const { input } = await feedOf(tenant, origin, settings, fork)
     const response = await feed(() => input)(undefined, { event } as Parameters<ReturnType<typeof feed>>[1])
