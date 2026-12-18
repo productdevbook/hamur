@@ -90,7 +90,7 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`: four files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media` and `0004_site`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). A file of the app's own folder takes another number, as `@hamur/db` refuses two migrations of one number (`Migrations 0001_init.sql and 0001_tenants.sql share the number 0001`).
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: four files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media` and `0004_site`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0004` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
 Every table has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. `cms_domains` is keyed by `host`, which belongs to one tenant, and `cms_tenants` by `id`, the tenant id.
 

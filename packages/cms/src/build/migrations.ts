@@ -12,6 +12,6 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../../migrations", import.m
 export function setupMigrations({ connection }: ResolvedCmsOptions, hamur: HamurContext): void {
   hamur.hooks.hook("modules:done", async () => void (await connectionDialect(hamur, connection)))
   hamur.hooks.hook("db:migrations:dirs", async (dirs) => {
-    dirs.push({ connection, dir: join(MIGRATIONS_DIR, await connectionDialect(hamur, connection)) })
+    dirs.push({ connection, dir: join(MIGRATIONS_DIR, await connectionDialect(hamur, connection)), namespace: "cms" })
   })
 }

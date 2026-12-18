@@ -4,6 +4,11 @@ import { join } from "node:path"
 import { diagnostic } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
+import { loadMigrations } from "../../db/src/build/migrations.ts"
+import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
+import { resolvedOptions } from "../../db/src/module.ts"
+import { createDatabase } from "../../db/src/runtime/database.ts"
+import { migrate } from "../../db/src/runtime/migrate.ts"
 import module from "./index.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 
@@ -68,7 +73,41 @@ test(
   "its migrations join the folders of db for the connection, by the connection's dialect",
   async () => {
     const app = await appOf(Object.values(CALLS))
-    expect(await dirsOf(app)).toEqual([{ connection: "default", dir: join(MIGRATIONS_DIR, "sqlite") }])
+    expect(await dirsOf(app)).toEqual([
+      { connection: "default", dir: join(MIGRATIONS_DIR, "sqlite"), namespace: "cms" },
+    ])
+  },
+  TIMEOUT,
+)
+
+test(
+  "an app's own 0001_init and the cms files migrate on sqlite, each under its own numbers",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "server/db/migrations/0001_init.sql": "create table todos (id integer primary key);\n",
+      "server/db/migrations/0002_link.sql":
+        "alter table todos add column tenant_id text references cms_tenants (id);\n",
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    const migrations = (await loadMigrations(hamur, resolvedOptions.get(hamur)!)).default!
+    const db = createDatabase("default", "sqlite", () =>
+      openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
+    )
+    try {
+      expect((await migrate(db, migrations)).map((m) => `${m.namespace ?? "app"}:${m.file}`)).toEqual([
+        "cms:0001_tenants.sql",
+        "cms:0002_content.sql",
+        "cms:0003_media.sql",
+        "cms:0004_site.sql",
+        "app:0001_init.sql",
+        "app:0002_link.sql",
+      ])
+      expect(await migrate(db, migrations)).toEqual([])
+      const rows = await db.sql<{ id: string }>`select id from _hamur_migrations order by id`
+      expect(rows.map((row) => row.id)).toEqual(["0001", "0002", "cms:0001", "cms:0002", "cms:0003", "cms:0004"])
+    } finally {
+      await db.close()
+    }
   },
   TIMEOUT,
 )
@@ -86,7 +125,7 @@ test.each(["postgres", "mysql"] as const)(
       'cms({ connection: "cms" })',
       { "server/db/client.ts": "export default {}" },
     )
-    expect(await dirsOf(app)).toEqual([{ connection: "cms", dir: join(MIGRATIONS_DIR, dialect) }])
+    expect(await dirsOf(app)).toEqual([{ connection: "cms", dir: join(MIGRATIONS_DIR, dialect), namespace: "cms" }])
   },
   TIMEOUT,
 )
