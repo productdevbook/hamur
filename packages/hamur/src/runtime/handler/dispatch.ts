@@ -27,7 +27,7 @@ import { corsHeaders, answerCors, corsPlan } from "../../server/cors.ts"
 import type { createCronEndpoint } from "../../server/cron-endpoint.ts"
 import { requestNonce } from "../../server/csp.ts"
 import { armDeadline, withinDeadline } from "../../server/deadline.ts"
-import { isDraftRequest, readDraftMode } from "../../server/draft.ts"
+import { isDraftRequest, readDraftMode, skipsCaches } from "../../server/draft.ts"
 import type { ErrorPhase } from "../../server/error-context.ts"
 import {
   createEvent,
@@ -441,6 +441,7 @@ async function serve(
         (name): [string, false] => [name, false],
       ),
     ])
+  eventInternals(event).answered = true
   if (isDraftRequest(event) || calledNoStore(event) || keptFromCdn(cdnContext, event))
     response = withHeaders(response, [
       ["cache-control", "private, no-store"],
@@ -675,7 +676,7 @@ async function handle(
     const pageAnswer = async (): Promise<Response> => {
       // A nonce page is rendered for its own request and never kept, so it neither reads nor refreshes an entry.
       const cached = requestNonce(event) || pageAsks.has(event) ? undefined : pageCache(cacheContext, rule, request)
-      if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !isDraftRequest(event) && !pageAsks.has(event))
+      if (!requestNonce(event) && !keptInFunction(cacheContext, rule) && !skipsCaches(event) && !pageAsks.has(event))
         cdnAnswers.add(event)
       if (!cached) noteBypass(cacheContext, event, rule, request)
       if (cached && setupContext.metrics) notePageRoute(context, event, url)
@@ -890,7 +891,7 @@ async function handle(
           if (
             (request.method === "GET" || request.method === "HEAD") &&
             !keptInFunction(cacheContext, rule) &&
-            !isDraftRequest(event)
+            !skipsCaches(event)
           )
             cdnAnswers.add(event)
           const answer = () =>

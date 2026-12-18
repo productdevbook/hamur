@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, unownedRequestHost } from "hamur/server/internal"
+import { readPreviewLink } from "./preview.ts"
 import { isSuspended } from "./tenants.ts"
 
 export const SUSPENDED = "This site is suspended."
@@ -15,6 +16,8 @@ export interface GateOptions {
   adminPath: string
   /** `hamur dev`, whose host is the dev server's own. */
   dev?: boolean
+  /** The connection of the CMS tables, where a preview link finds its entry. */
+  database?: () => Database
 }
 
 export interface RequestStepOptions {
@@ -31,25 +34,26 @@ const plain = (status: number, text: string, headers: Record<string, string> = {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...headers },
   })
 
-function below(pathname: string, baseURL: string): string | undefined {
+export function below(pathname: string, baseURL: string): string | undefined {
   const base = baseURL.replace(/\/+$/, "")
   if (base === "") return pathname
   if (pathname === base) return "/"
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
 }
 
-const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
+export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
  * The tenant source's gate, which answers before every stage of the request: a host nobody owns 404, a `suspended` tenant's
- * site 503, its admin aside.
+ * site 503, its admin aside. A preview link of the site's own path is read here, before every cache.
  */
-export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
-  return (event: HamurEvent): Response | undefined => {
+export function createGate({ baseURL, adminPath, dev = false, database }: GateOptions) {
+  return async (event: HamurEvent): Promise<Response | undefined> => {
     if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     const path = below(event.url.pathname, baseURL)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
+    if (database) await readPreviewLink(event, path, database)
     return undefined
   }
 }

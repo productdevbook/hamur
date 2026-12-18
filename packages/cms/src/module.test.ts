@@ -351,9 +351,12 @@ test(
     expect(servesTenants(hamur)).toBe(true)
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
+    expect(door).not.toContain("previewHook")
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
-    expect(await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()).toContain("middleware: [cmsStep]")
+    const plainDoor = await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()
+    expect(plainDoor).toContain("middleware: [cmsStep]")
+    expect(plainDoor).toContain("plugins: [warnTagIndex, previewHook")
   },
   TIMEOUT,
 )

@@ -13,7 +13,7 @@ import {
 import { checkCacheTag, pathTag } from "./cache-tag.ts"
 import { shown } from "./cache-key.ts"
 import { requestStore } from "./context.ts"
-import { isDraftRequest } from "./draft.ts"
+import { skipsCaches } from "./draft.ts"
 import { createEvent, reportError } from "./event.ts"
 import { sharedCredential, takeLive, type BufferedAnswer, type FetchCacheCall } from "./fetch.ts"
 import type { ServerCacheOptions } from "../shared/fetch.ts"
@@ -99,7 +99,7 @@ export async function cacheFetch({
   for (const name of CREDENTIALS) if (headers.has(name) && !varies.includes(name)) throw sharedCredential(name)
   const entries = entriesOf(options)
   const current = event ?? requestStore()?.event
-  if (isDraftRequest(current)) return run()
+  if (skipsCaches(current)) return run()
   const implicit = path === undefined ? undefined : pathTag(path)
   const key = [`${method} ${url}`, ...varies.map((name) => `${name}: ${headers.get(name) ?? ""}`)].join("\n")
   const stored = await entries.get(

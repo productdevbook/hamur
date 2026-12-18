@@ -29,7 +29,7 @@ import {
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
 import { noteCacheState } from "../../server/fetch-log.ts"
-import { isDraftRequest } from "../../server/draft.ts"
+import { skipsCaches } from "../../server/draft.ts"
 import { isHtmlString } from "../../server/html.ts"
 import { eventHandler, markSerializedJson, toResponse, type EventHandler } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
@@ -279,7 +279,7 @@ async function functionRoute(
       const routeCache = options.method === "GET" && "cache" in options && options.cache ? options.cache : undefined
       const bypass =
         routeCache !== undefined &&
-        (isDraftRequest(event) || (await cacheHooks(routeCache, "defineHandler cache").bypass([input, event])))
+        (skipsCaches(event) || (await cacheHooks(routeCache, "defineHandler cache").bypass([input, event])))
       if (bypass && routeCache) markCacheBypass(event, routeCache.statusHeader)
       if (routeCache && !bypass) {
         return await cachedFunction(
@@ -417,7 +417,7 @@ export async function serverFunction(context: ServerFunctionContext, event: Hamu
       const bypass =
         !options.batch &&
         cacheOptions !== undefined &&
-        (isDraftRequest(event) || (await cacheHooks(cacheOptions, "defineHandler cache").bypass([input, event])))
+        (skipsCaches(event) || (await cacheHooks(cacheOptions, "defineHandler cache").bypass([input, event])))
       if (bypass && cacheOptions && (request.method === "GET" || request.method === "HEAD"))
         markCacheBypass(event, cacheOptions.statusHeader)
       if (!options.batch && cacheOptions && !bypass)

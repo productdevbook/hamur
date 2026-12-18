@@ -8,6 +8,7 @@ export { writeEarlyHints } from "./early-hints.ts"
 export type { EarlyHintsOptions } from "./early-hints.ts"
 export type { CacheHeadersOptions } from "./validators.ts"
 export {
+  bypassCache,
   cacheLife,
   cacheTag,
   defineCachedFunction,

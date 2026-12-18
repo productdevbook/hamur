@@ -4,6 +4,7 @@ import {
   HAMUR_E2387,
   HAMUR_E2388,
   HAMUR_E2456,
+  HAMUR_E2486,
   HAMUR_E2389,
   HAMUR_E2390,
   HAMUR_E2391,
@@ -25,7 +26,7 @@ import { stripBase } from "../shared/url.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { requestStore, withEvent } from "./context.ts"
-import { isDraftRequest } from "./draft.ts"
+import { skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
@@ -641,6 +642,39 @@ export function noStore(event?: HamurEvent): void {
   markNoStore(target)
 }
 
+/** Whether a fill that stores, not a tags-only one, runs on `event`, on a request it was called for, or around the code running now. */
+function inStoringFill(event: HamurEvent): boolean {
+  const running = (fill: CacheFill | undefined) => fill !== undefined && !fill.tagsOnly
+  return (
+    callerChain(event).some((at) => eventInternals(at).cacheFork === true || running(eventInternals(at).cacheFill)) ||
+    running(outerFill())
+  )
+}
+
+/**
+ * From now on the request of `event` (default the request running now) and its in-process calls read, write and join no cache,
+ * and its answer is `private, no-store`. It sets no cookie and turns no draft mode on.
+ */
+export function bypassCache(event?: HamurEvent): void {
+  const target = event ?? requestStore()?.event
+  if (!target) throw new DiagnosticError(HAMUR_E2456, { call: "bypassCache()" })
+  const state = eventInternals(target)
+  if (state.cacheBypassed) return
+  const prerendered = callerChain(target).find((at) => isPrerender(at.request))
+  if (prerendered)
+    throw createError({
+      status: 500,
+      message: `${appPath(prerendered)} called bypassCache() and cannot be prerendered`,
+    })
+  if (state.answered || inStoringFill(target)) {
+    for (const fill of [outerFill(), ...callerChain(target).map((at) => eventInternals(at).cacheFill)])
+      if (fill && !fill.tagsOnly) fill.noStore = true
+    throw new DiagnosticError(HAMUR_E2486, { path: appPath(target) })
+  }
+  state.cacheBypassed = true
+  markNoStore(target)
+}
+
 /**
  * Adds tags to the fill running on `event` and resolves once the versions of those new to it are read, so a revalidation after
  * that reaches the entry; on an event that is no cache fork it does nothing and resolves at once. A bad tag throws at the call.
@@ -663,7 +697,7 @@ export function cacheTag(event: HamurEvent, ...tags: string[]): Promise<void> {
 }
 
 function warnOutside(event: HamurEvent, message: string): void {
-  if (!isDev || warnedOutside.has(message) || isDraftRequest(event)) return
+  if (!isDev || warnedOutside.has(message) || skipsCaches(event)) return
   warnedOutside.add(message)
   event.log.child({ name: "hamur" }).warn(diagnostic("HAMUR_W2028", message))
 }
@@ -1652,7 +1686,7 @@ export function defineCachedFunction<Args extends unknown[], R>(
   const getKey = options.getKey ?? ((...args: Args) => stringify(args, "args"))
   const cached = async (...args: Args) => {
     const event = args.find(isEvent)
-    if (isDraftRequest(event) || (await hooks.bypass(args))) return fn(...args)
+    if (skipsCaches(event) || (await hooks.bypass(args))) return fn(...args)
     const current = requestStore()?.event
     const holder = event ?? current
     const waitUntil = holder ? (promise: Promise<unknown>) => holder.waitUntil(promise) : () => {}
@@ -2123,7 +2157,7 @@ export function cachedHandler<T>(
   async function handler(event: HamurEvent): Promise<Response> {
     servedTenants = eventInternals(event).tenantResolver ?? null
     if (event.method !== "GET" && event.method !== "HEAD") return toResponse(await inner.handler(event), event)
-    if (requestHeaders(event.request).has("range") || isDraftRequest(event) || (await hooks.bypass([event])))
+    if (requestHeaders(event.request).has("range") || skipsCaches(event) || (await hooks.bypass([event])))
       return withCacheStatus(
         toResponse(await inner.handler(event), event),
         statusHeaderName(options.statusHeader),

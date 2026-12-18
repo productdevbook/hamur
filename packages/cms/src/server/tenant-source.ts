@@ -8,5 +8,5 @@ import { createCmsTenantSource } from "./tenants.ts"
 
 export default defineTenantSource({
   ...createCmsTenantSource({ database: () => useDatabase(connection) }),
-  gate: createGate({ baseURL, adminPath, dev: Boolean(import.meta.dev) }),
+  gate: createGate({ baseURL, adminPath, dev: Boolean(import.meta.dev), database: () => useDatabase(connection) }),
 })

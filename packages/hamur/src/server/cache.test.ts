@@ -4,6 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { createError, isHamurError } from "../app/error.ts"
 import {
   answerTags,
+  bypassCache,
   cacheFork,
   cachedHandler,
   cacheLife,
@@ -27,6 +28,7 @@ import {
 } from "./cache.ts"
 import { sharedRequestContext, useEvent, withEvent, type RequestStore } from "./context.ts"
 import { getCookie } from "./cookie.ts"
+import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, type HamurEvent } from "./event.ts"
 import { eventHandler, runHandler, type EventHandler } from "./handler.ts"
 import { getRequestIP, getRequestURL } from "./utils.ts"
@@ -3877,6 +3879,100 @@ describe("noStore", () => {
       false,
       false,
     ])
+  })
+})
+
+describe("bypassCache", () => {
+  beforeEach(() => void mountStorage("cache", memoryDriver()))
+
+  const context = () => sharedRequestContext(() => new AsyncLocalStorage<RequestStore>())!
+
+  test("a cached function and a cached handler called after it read no stored entry and write none; a later request reads the entry", async () => {
+    context()
+    const base = freshBase()
+    const runs = { fn: 0, page: 0 }
+    const fn = defineCachedFunction(async (_event: HamurEvent) => ++runs.fn, { maxAge: 60, base, getKey: () => "k" })
+    const page = cachedHandler(() => `page ${++runs.page}`, { maxAge: 60, base, statusHeader: true })
+    const call = (e: HamurEvent) => context().run({ event: e }, () => fn(e))
+    expect(await call(event())).toBe(1)
+    expect(await (await runHandler(page, event("/p"))).text()).toBe("page 1")
+
+    const bypassed = event()
+    bypassCache(bypassed)
+    expect(await call(bypassed)).toBe(2)
+    const skipped = event("/p")
+    bypassCache(skipped)
+    const fresh = await runHandler(page, skipped)
+    expect([await fresh.text(), fresh.headers.get("x-hamur-cache")]).toEqual(["page 2", "BYPASS"])
+    expect([skipped.response.headers.get("cache-control"), calledNoStore(skipped), isDraftRequest(skipped)]).toEqual([
+      "private, no-store",
+      true,
+      false,
+    ])
+    expect(skipped.response.headers.has("set-cookie")).toBe(false)
+
+    expect(await call(event())).toBe(1)
+    const later = await runHandler(page, event("/p"))
+    expect([await later.text(), later.headers.get("x-hamur-cache")]).toEqual(["page 1", "HIT"])
+  })
+
+  test("an in-process call from the request skips a cached handler; a second call does nothing", async () => {
+    context()
+    let runs = 0
+    const api = cachedHandler(() => `api ${++runs}`, { maxAge: 60, base: freshBase() })
+    expect(await (await runHandler(api, event("/api"))).text()).toBe("api 1")
+    const page = event("/page")
+    bypassCache(page)
+    bypassCache(page)
+    const inner = createEvent(new Request("http://localhost/api"))
+    linkRequest(inner.request, page)
+    expect(await (await runHandler(api, inner)).text()).toBe("api 2")
+    expect(await (await runHandler(api, event("/api"))).text()).toBe("api 1")
+  })
+
+  test("without an event outside a request, on a cache fork, in a fill and in a prerender it throws, word for word", async () => {
+    context()
+    expect(() => bypassCache()).toThrow(diagnostic("HAMUR_E2456", "bypassCache() needs an event outside a request"))
+    const late = (path: string) =>
+      diagnostic(
+        "HAMUR_E2486",
+        `bypassCache() ran on ${path} after its cache was looked up; call it in the tenant source's gate, a request hook or a request step`,
+      )
+    expect(() => bypassCache(cacheFork(event("/fork"), []))).toThrow(late("/fork"))
+
+    let runs = 0
+    let caught: unknown
+    const fn = defineCachedFunction(
+      async (e: HamurEvent) => {
+        try {
+          bypassCache(e)
+        } catch (error) {
+          caught = error
+        }
+        return ++runs
+      },
+      { maxAge: 60, base: freshBase(), getKey: () => "k" },
+    )
+    const call = (e: HamurEvent) => context().run({ event: e }, () => fn(e))
+    const filling = event("/fill")
+    expect(await call(filling)).toBe(1)
+    expect(caught).toBeInstanceOf(DiagnosticError)
+    expect(String((caught as Error).message)).toBe(late("/fill"))
+    expect(skipsCaches(filling)).toBe(false)
+    expect(await call(event("/fill"))).toBe(2)
+
+    const prerendered = createEvent(markPrerender(new Request("http://localhost/x")))
+    let error: unknown
+    try {
+      bypassCache(prerendered)
+    } catch (thrown) {
+      error = thrown
+    }
+    expect(isHamurError(error) && [error.status, error.message]).toEqual([
+      500,
+      "/x called bypassCache() and cannot be prerendered",
+    ])
+    expect(skipsCaches(prerendered)).toBe(false)
   })
 })
 

@@ -23,7 +23,11 @@ export default defineModule<CmsOptions>({
     const entries = setupEntries(options, hamur)
     setupTagIndex(hamur)
     setupTenancy(options, hamur)
-    setupDoor(hamur, entries, options.tenancy === false ? {} : { handoff: `${options.admin.path}/handoff` })
+    setupDoor(
+      hamur,
+      entries,
+      options.tenancy === false ? { previewHook: true } : { handoff: `${options.admin.path}/handoff` },
+    )
     setupPublish(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))

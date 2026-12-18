@@ -2931,9 +2931,9 @@ export const DIAGNOSTICS = {
     fix: "Pass what the task needs as its payload, or move the shared code into a function both import.",
   },
   HAMUR_E2456: {
-    title: "noStore is called with no event",
+    title: "noStore or bypassCache is called with no event",
     message: "{call} needs an event outside a request",
-    cause: "`noStore()` was called without an event where no request runs.",
+    cause: "`noStore()` or `bypassCache()` was called without an event where no request runs.",
     fix: "Call it inside a request, or pass the event.",
   },
   HAMUR_E2457: {
@@ -3126,5 +3126,13 @@ export const DIAGNOSTICS = {
     cause:
       "`enable()` of `useDraftMode` got an event that no app request handler is serving, such as one made by hand.",
     fix: "Call `useDraftMode` with the event a route, middleware or handler receives.",
+  },
+  HAMUR_E2486: {
+    title: "bypassCache runs after the cache was looked up",
+    message:
+      "bypassCache() ran on {path} after its cache was looked up; call it in the tenant source's gate, a request hook or a request step",
+    cause:
+      "`bypassCache()` ran on a cache fork, inside a fill (a cached function, a cached page's render, a cached handler) or once the answer was made (`beforeResponse`, `afterResponse`), when the cache had already answered or was being filled. The fill it ran in is not stored.",
+    fix: "Call it before the caches: in the tenant source's `gate`, a `request` hook or a request step (`middleware`).",
   },
 } as const satisfies Record<string, DiagnosticRow>
