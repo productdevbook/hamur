@@ -87,7 +87,9 @@ export async function keptItems(
     for (const { label, entry, children } of stored) {
       if (entry !== undefined) {
         const name = await nameOf(tenant, menu, { label, entry })
-        left.set(name, [...(left.get(name) ?? []), { label, entry }])
+        const same = left.get(name)
+        if (same) same.push({ label, entry })
+        else left.set(name, [{ label, entry }])
       }
       if (children) await collect(children)
     }
