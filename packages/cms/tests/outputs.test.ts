@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createAppHandler } from "../../hamur/src/runtime/handler.ts"
@@ -24,9 +24,16 @@ import { defineMiddleware, revalidateTag, useSiteConfig } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
+import {
+  createCollection,
+  createCollectionReader,
+  deleteCollection,
+  listCollections,
+  updateCollection,
+} from "../src/server/collections.ts"
 import { createEntryStore } from "../src/server/entries.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
-import { checkFeeds } from "../src/server/feeds.ts"
+import { checkFeeds, isPublicFile } from "../src/server/feeds.ts"
 import { settingsTag } from "../src/server/cache-tags.ts"
 import { createOutputs, type LlmsTemplate } from "../src/server/outputs.ts"
 import { previewLink } from "../src/server/preview.ts"
@@ -71,6 +78,8 @@ const store = createStore(
   },
   { cache: false },
 )
+
+const APP = ["posts", "news", "notes", "docs"]
 
 const LLMS: LlmsTemplate = {
   raw: true,
@@ -125,21 +134,31 @@ interface Served {
   draft?: boolean
   /** The `db` the outputs read. */
   database?: () => Database
+  /** Whether the app answers a path itself. */
+  answered?: (path: string) => boolean
 }
 
 function serve(
   llms: LlmsTemplate = LLMS,
   routeRules: Record<string, unknown> = LOCKED,
-  { siteUrl = "https://example.com", baseURL = "/", draft = false, database = () => db }: Served = {},
+  {
+    siteUrl = "https://example.com",
+    baseURL = "/",
+    draft = false,
+    database = () => db,
+    answered = () => false,
+  }: Served = {},
 ) {
   const lines: string[] = []
   const outputs = createOutputs({
+    collections: createCollectionReader(() => db, APP),
     pages: ["posts", "news", "docs"],
     baseURL,
     adminPath: "/admin",
     llms,
     llmsFull: { "guide\0start": "# Start\n\nFrom the file.\n" },
     database,
+    answered,
     query: (event, name) => createQuery((query) => queryStore(store, name, query, event)),
   })
   const handler = createAppHandler({
@@ -185,6 +204,9 @@ function serve(
                     collections: ["posts", "news", "docs"].map((name) => ({ name, type: "page" as const, schema: {} })),
                   },
                   schemas: {},
+                  appCollections: APP,
+                  answered,
+                  feedsSaved: outputs.forgetFeeds,
                   db: () => db,
                   user: async () => "ada",
                   tenant: (asked) => useSiteConfig(asked).tenant,
@@ -215,7 +237,7 @@ function serve(
   handler.hooks.hook("request", createPreviewHook({ baseURL, adminPath: "/admin" }))
   const get = (url: string, init: RequestInit = {}) => handler.fetch(new Request(url, init))
   const body = async (url: string) => (await get(url)).text()
-  return { get, body, lines }
+  return { get, body, lines, forgetFeeds: outputs.forgetFeeds }
 }
 
 async function migrationsOf(dialect: Dialect) {
@@ -250,7 +272,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
     beforeEach(async () => {
       mountStorage("cache", memoryDriver())
-      for (const table of ["cms_entries", "cms_revisions", "cms_audit", "cms_tenants"])
+      for (const table of ["cms_entries", "cms_revisions", "cms_audit", "cms_tenants", "cms_collections"])
         await db.exec(`delete from ${table}`)
       pending.length = 0
     })
@@ -371,8 +393,51 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
 
       test("without a db section the build wrote the files and the step passes on", async () => {
-        const { get } = serve({ ...LLMS, sections: [] })
+        const { get } = serve({ ...LLMS, title: undefined, sections: [] })
         expect((await get("http://a.com/llms.txt")).status).toBe(404)
+      })
+
+      test("the site's own page collections follow, one section each by label, and a relabel or a delete rebuilds the file", async () => {
+        const editor = { db, tenant: "a", user: "ada", app: APP }
+        const schema = { type: "object", properties: { title: { type: "string" } } }
+        const page = { type: "page", singleton: false, schema } as const
+        await createCollection(editor, "shows", page)
+        await createCollection(editor, "events", { ...page, schema: { ...schema, title: "What's on" } })
+        await createCollection(editor, "facts", { ...page, type: "data" })
+        await createCollection({ ...editor, tenant: "b" }, "shows", page)
+        await published("a", "events", "fair", { title: "Fair", description: "In May" })
+        await published("a", "events", "locked", { title: "Locked" })
+        await published("a", "facts", "fact", { title: "A fact" })
+        await published("b", "shows", "theirs", { title: "Theirs" })
+        await createEntry(writer("a"), "shows", {
+          id: "soon",
+          path: "/soon",
+          data: { title: "Soon" },
+          body: md("soon"),
+        })
+        await createEntry(writer("a"), "events", { id: "gone", path: "/gone", data: { title: "Gone" }, body: md("x") })
+        await publishEntry(writer("a"), "events", "gone", { version: 1 })
+        await trashEntry(writer("a"), "events", "gone", { version: 2 })
+        await announce()
+        const { body, get } = serve({ ...LLMS, sections: LLMS.sections.slice(0, 1) })
+        const guides = "## Guide\n\n- [Start](https://a.com/start): From files\n"
+        const index = await body("http://a.com/llms.txt")
+        expect(index.slice(index.indexOf("##"))).toBe(
+          `${guides}\n## What's on\n\n- [Fair](https://a.com/fair): In May\n`,
+        )
+        expect(await body("http://a.com/llms-full.txt")).toBe("# Start\n\nFrom the file.\n\n---\n\nfair\n")
+        expect(await body("http://b.com/llms.txt")).toEndWith("\n## shows\n\n- [Theirs](https://b.com/theirs)\n")
+        await publishEntry(writer("a"), "shows", "soon", { version: 1 })
+        await announce()
+        expect(await body("http://a.com/llms.txt")).toEndWith("\n## shows\n\n- [Soon](https://a.com/soon)\n")
+        const [events] = await listCollections(db, "a")
+        await updateCollection(editor, events!, 1, { ...page, schema: { ...schema, title: " " } })
+        expect(await body("http://a.com/llms.txt")).toContain("## events\n\n- [Fair]")
+        await db.run`delete from cms_entries where collection = 'events'`
+        await deleteCollection(editor, "events", 2)
+        expect(await body("http://a.com/llms.txt")).not.toContain("Fair")
+        expect(await body("http://a.com/llms-full.txt")).not.toContain("fair")
+        expect((await get("http://a.com/fair.md")).status).toBe(404)
       })
     })
 
@@ -816,7 +881,7 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
         ["/a/../dots.xml", "/dots.xml"],
       ])("a feed at %s, saved or already stored, is answered there and kept as %s", async (path, kept) => {
         await entries()
-        const { get, body } = serve()
+        const { get, body, forgetFeeds } = serve()
         const saved = await get("http://a.com/admin/api/settings", {
           method: "PATCH",
           headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
@@ -829,6 +894,7 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
         const feeds = [{ path, collections: ["posts"] }]
         await db.run`${statement((bind, dialect) => `update cms_tenants set settings = ${bindJson(bind, dialect, { feeds })} where id = 'a'`)}`
         await revalidateTag(settingsTag("a"))
+        forgetFeeds("a")
         expect(await body(`http://a.com${path}`)).toContain("<title>Old</title>")
       })
 
@@ -843,16 +909,120 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
               const feeds = [{ path: "/feed.xml", collections: ["posts", "news"], limit: 1 }]
               await db.run`${statement((bind, dialect) => `update cms_tenants set settings = ${bindJson(bind, dialect, { feeds })} where id = 'a'`)}`
               await revalidateTag(settingsTag("a"))
+              forgetFeeds("a")
             }
             return row
           }) as unknown as Database["first"]
           return own
         }
-        const { body } = serve(LLMS, LOCKED, { database })
+        const { body, forgetFeeds } = serve(LLMS, LOCKED, { database })
         await body("http://a.com/feed.xml")
         const rss = await body("http://a.com/feed.xml")
         expect(rss).toContain("<title>New</title>")
         expect(rss).not.toContain("<title>/mid</title>")
+      })
+
+      test("a feed at a path the app answers is a 422 and one stored before the app did is dropped; a catch-all page is no answer", async () => {
+        await entries()
+        const { get } = serve(LLMS, LOCKED, { answered: (path) => path === "/about" || path === "/feed.xml" })
+        const saved = await get("http://a.com/admin/api/settings", {
+          method: "PATCH",
+          headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+          body: JSON.stringify({ feeds: [{ path: "/about", collections: ["posts"] }] }),
+        })
+        expect([saved.status, ((await saved.json()) as { message: string }).message]).toEqual([
+          422,
+          'settings.feeds[0].path "/about" is answered by the app; choose another',
+        ])
+        expect((await get("http://a.com/feed.xml")).headers.get("content-type")).toStartWith("text/html")
+        expect((await get("http://a.com/atom.xml")).status).toBe(200)
+      })
+
+      test("a stored feed that is not served is logged once, with the reason", async () => {
+        await site("a", {
+          feeds: [
+            { path: "/atom.xml", collections: ["posts"] },
+            { path: "/feed.xml", collections: ["posts"] },
+          ],
+        })
+        const { get, lines, forgetFeeds } = serve(LLMS, LOCKED, { answered: (path) => path === "/feed.xml" })
+        for (let round = 0; round < 3; round++) {
+          await get("http://a.com/feed.xml")
+          await get("http://a.com/about")
+          forgetFeeds("a")
+        }
+        const logged = lines.filter((line) => line.includes("is not served"))
+        expect(logged).toHaveLength(1)
+        expect((JSON.parse(logged[0]!) as { msg: string }).msg).toBe(
+          'cms: a stored feed of site a is not served: settings.feeds[1].path "/feed.xml" is answered by the app; choose another',
+        )
+      })
+
+      test("a request of no output reads neither the cache nor the database once its instance holds the site's feeds", async () => {
+        await entries()
+        let reads = 0
+        const driver = memoryDriver()
+        mountStorage(
+          "cache",
+          new Proxy(driver, {
+            get(target, key) {
+              const value = Reflect.get(target, key) as unknown
+              return typeof value === "function"
+                ? (...args: unknown[]) => {
+                    reads++
+                    return (value as (...args: unknown[]) => unknown).apply(target, args)
+                  }
+                : value
+            },
+          }),
+        )
+        const { get } = serve(LLMS, LOCKED, { database: () => (reads++, db) })
+        await get("http://a.com/about")
+        expect(reads).toBeGreaterThan(0)
+        reads = 0
+        for (const path of ["/about", "/pricing", "/a/b"]) await get(`http://a.com${path}`)
+        expect(reads).toBe(0)
+      })
+
+      test("a save shows at once on its own instance and within 30 s on another", async () => {
+        await entries()
+        const [one, two] = [serve(), serve()]
+        for (const { get } of [one, two]) expect((await get("http://a.com/feed.xml")).status).toBe(200)
+        const start = Date.now()
+        try {
+          await one.get("http://a.com/admin/api/settings", {
+            method: "PATCH",
+            headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
+            body: JSON.stringify({ feeds: [{ path: "/new.xml", collections: ["posts"] }] }),
+          })
+          expect((await one.get("http://a.com/new.xml")).status).toBe(200)
+          expect((await two.get("http://a.com/new.xml")).status).toBe(404)
+          setSystemTime(start + 31_000)
+          expect((await two.get("http://a.com/new.xml")).status).toBe(200)
+          expect((await two.get("http://a.com/feed.xml")).status).toBe(404)
+        } finally {
+          setSystemTime()
+        }
+      })
+
+      test("a file of public/ answers its own path, and an HTML one each path the server serves it at", () => {
+        const files = ["/feed.xml", "/index.html", "/updates.html", "/news/index.html", "/a b/c", "/v1.0.html"]
+        for (const [path, answered] of [
+          ["/feed.xml", true],
+          ["/feed.atom", false],
+          ["/", true],
+          ["/updates.html", true],
+          ["/updates", true],
+          ["/updates/", true],
+          ["/news", true],
+          ["/news/", true],
+          ["/news/all", false],
+          ["/a%20b/c", true],
+          ["/a%20b", false],
+          ["/v1.0", false],
+          ["/%", false],
+        ] as const)
+          expect([path, isPublicFile(files, path)]).toEqual([path, answered])
       })
 
       test("checkFeeds passes a valid list", () => {

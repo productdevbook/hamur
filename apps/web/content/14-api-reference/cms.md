@@ -93,15 +93,14 @@ A template whose text the build cannot read, such as a table name given by `${va
 ```ts
 interface CmsEntry {
   id: string
-  collection: string
-  locale: string // "" without i18n
-  path: string | null
-  data: Record<string, unknown>
-  body: unknown // the Markdown AST of the document
+  path?: string
+  locale?: string // "" without i18n
+  body?: unknown // the Markdown AST of the document
+  [field: string]: unknown // the collection's own fields
 }
 ```
 
-An entry as a query returns it. The columns of publishing (status, dates, version) are not fields of it.
+An entry of a collection made in the admin, as `queryCollection(event, name)` returns it; `hamur cms pull` gives each collection its own type in its place. The columns of publishing (status, dates, version) are not fields of it.
 
 ### `CmsMenuItem`
 
@@ -160,13 +159,40 @@ A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` 
 
 In a cached answer the query first awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a lookup of one entry (`first()`, `path()`, a `where` on `id` or `path` with `=`) adds `cms:<tenant>:<collection>:<id>` for the entry it finds. Each part of a tag is percent-encoded as `encodeURIComponent` writes it, so the entry `post one` is `cms:<tenant>:posts:post%20one`, and an entry tag past the 256 characters of a tag is left out: the collection's tag, set beside it, reaches the entry. A prerender that reads one fails, through a cached function or an in-process `$fetch` too: `/docs/a was prerendered and read collection "docs", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`. On the static preset the build reads the base site's published rows through the connection as the prerender opens it, at its first read and after the migrations the build applies before its prerender, and `@hamur/content` writes them as it writes files; `hamur dev` and `hamur db` open nothing for it, and under `hamur dev` the rows are read at run time.
 
+### Collections made in the admin
+
+A site makes collections of its own at `/collections` of the [admin](#the-admin). Each is a row of `cms_collections`: a name (a small letter first, at most 64 letters and digits), `page` or `data`, whether it is a [singleton](#singletons), and its fields as a JSON Schema (draft 2020-12) of type `object`. A name of `content.config.ts` is refused, and where the config takes a name a site already has, the config's collection is the one that is read.
+
+Every save of an entry is checked against the stored schema, which takes these keywords and no other: `type` (`string`, `number`, `integer`, `boolean`, `object`, `array`), `enum`, `title`, `description`, `default`, `examples`, `x-hamur-cms`, `minLength`, `maxLength`, `format` (`date`, `date-time`), `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`, `properties`, `required`, `additionalProperties`, `items`, `minItems`, `maxItems` and `uniqueItems`. A schema with another one is refused with 422, `schema.properties.title has "pattern", a keyword the CMS does not check`, and so is one that nests more than 8 deep, has more than 500 fields, names a field an entry has itself (`path`, `status`), lists more than 500 values in an `enum` or one longer than 200 characters as JSON, or is over 65,536 bytes of JSON; the message names the limit: `schema is 80071 bytes of JSON; it takes at most 65536`. The data of an entry is bounded before it is checked: a field that nests more than 100 deep is a 422 issue, `Must not nest more than 100 deep`, so is data of more than 50,000 values in all, and data over the 1.9 MB an entry holds a 413. A number too large for JSON (`1e400`) is refused in a schema: `schema holds a number that is out of range`. A change of the schema leaves the entries as they are; the next save of each is checked by the new one, also a save that changes its path or body alone.
+
+The `title` of the schema is the collection's label, what the admin and `/llms.txt` call it; a collection without one is called by its name. The name never changes: entries, menus, feeds and the app's own queries hold it. A collection is deleted only when it holds no entry, the trash included, and one made again under its name goes on from its last version, so an editor still open on the old one is refused. It becomes a singleton only while it holds no entry beside `main`. After a delete a feed skips the collection, a menu leaves out the items that name it, and `/api/_cms/<collection>` is 404. It has no search index, whatever a site makes: `cms.search.collections` lists collections of `content.config.ts` only.
+
+Server code reads one with `queryCollection(event, name)` of `@hamur/content/server`, on the site of `event`; on a site without it the query fails with `queryCollection: unknown collection "events"`:
+
+@include samples/cms/events.ts
+
+The name has to be given with its `event`: `queryCollection(name)`, `POST /_hamur/content/query`, `/api/_content/` and GraphQL hold the collections of `content.config.ts` only. The definitions of a site are read once and kept in the cache, tagged `cms:<tenant>:settings`, which every save of one revalidates.
+
+`hamur cms pull` writes `.hamur/types/cms.d.ts` (below `buildDir`), the type of each collection of the base site from its stored schema, so `queryCollection(event, "events")` knows its fields. Until the first pull every name `content.config.ts` does not hold is a [`CmsEntry`](#cmsentry), so an app type-checks where it never ran: `.hamur/` is not in git, and a fresh clone has no pulled file. With the pulled file, a name that neither it nor `content.config.ts` holds is a type error, also when the site has no collection, so run it again after a new collection. It only reads, and applies no migration: without a flag from the `dev` of `cms.connection` when it has one, and with `hamur cms pull --prod` from the connection a build uses, with the production config and `.env.production`, as `hamur db --prod` does. A `d1` connection is read only through its `dev`: with `--prod` the command fails with the binding's name. With `cms.tenancy` each site has collections of its own, so every other name is a `CmsEntry`, and typegen replaces a pulled file: pull again when tenancy goes off. With tenants the command fails with `hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site`.
+
+#### `GET /api/_cms/<collection>`
+
+A server preset serves the published entries of a collection made in the admin, and of an exposed one of `content.config.ts` with `store: "db"`, below `app.baseURL`:
+
+| Path                          | Answer                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/_cms/<collection>`      | a JSON array, with the query string of [`GET /api/_content/<collection>`](/api-reference/content#get-apicontentcollection) (`where`, `order`, `limit` up to 100, `skip`) and its 400s |
+| `/api/_cms/<collection>/<id>` | the entry                                                                                                                                                                             |
+
+A collection the site does not have, one of another site and one with `expose: false` answer 404 `{"message":"no collection \"x\" on this site"}`; an entry no visitor reads, one whose `path` an access rule protects included, 404 `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
 ### Collections of files and rows
 
 A collection with `source` and `store: "db"` keeps its files as the base, shared by every site, and each site changes it in its own rows of `cms_entries`. A row with the `id` of a file entry holds under `data` only the fields it changes, and `body` when the body changed: a query sees the file entry with those fields replaced, `body` whole. A hidden row removes the file entry from every query, and the file is never touched; once the row is gone the file entry is back. A row whose `id` no file has is an entry of its own, after the files.
 
 Each query reads the site's rows of the collection, merges them over the file entries and runs the in-memory engine, so `where`, `order`, `skip` and `limit` see the merged entries. The published rows are read through a cached function keyed `["<tenant>","<collection>"]` and tagged `cms:<tenant>:<collection>`, so a revalidation of that tag reaches them, and they expire when the next published row of the collection reaches its `published_at` or `unpublish_at`, so a scheduled edit shows on time; a request that reads drafts reads them each time. In a cached answer the query awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a prerender that reads one fails as above.
 
-A save of a file entry writes its row through the write batch below: the fields the edit changes from the file, `null` for one it drops, `body` when it changed, and the SHA-256 of the file entry under `data.$fileHash`, written again at every save. The fields a save gives are set over the entry as it reads; until its first save inserts the row the entry is at version 0, so of two first saves one answers 409 `This entry changed since you opened it (version 0, now 1). Reload to see the changes.` A trash of a file entry writes its hidden row instead, `published` from that moment so the entry is gone at once; a save of a hidden entry answers 404 `docs/a does not exist`, and a create with the id of a file entry 409 `docs/a exists already`. A save answers the entry's state in the admin: `file, edited` for a file entry, `admin` for one of its own. A write that adds a row once the site holds `cms.mixed.maxRows` (default 5000) in the collection answers 403:
+A save of a file entry writes its row through the write batch below: the fields the edit changes from the file, `null` for one it drops, `body` when it changed, and the SHA-256 of the file entry under `data.$fileHash`, written again at every save. The `data` of a save is the whole form: a field it leaves out is dropped, while `body`, `path` and what the build derived from the file stay as they read. Until its first save inserts the row the entry is at version 0, so of two first saves one answers 409 `This entry changed since you opened it (version 0, now 1). Reload to see the changes.` A trash of a file entry writes its hidden row instead, `published` from that moment so the entry is gone at once; a save of a hidden entry answers 404 `docs/a does not exist`, and a create with the id of a file entry 409 `docs/a exists already`. A save answers the entry's state in the admin: `file, edited` for a file entry, `admin` for one of its own. A write that adds a row once the site holds `cms.mixed.maxRows` (default 5000) in the collection answers 403:
 
 ```
 docs holds at most 5000 edited entries; drop some edits or move the collection to the database
@@ -215,7 +241,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 ### Singletons
 
-A collection whose `cms_collections` row has `singleton` set holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds the entry events/fair; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are emitted. A [search index](#search-at-run-time) that cannot be asked for holds back no event: the announce logs it and keeps it as a row in `cms_search_asks`, and each sweep asks again until one succeeds, which removes the row. Each step is safe to repeat.
 
@@ -241,12 +267,12 @@ On `netlify` the CDN answers a page under an `isr` rule before the server runs, 
 
 ### Outputs at run time
 
-On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, after its redirects, none of which hides one, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
+On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, over the page collections of `content.config.ts` and those the site made in the admin, after its redirects, none of which hides one, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
 
 - **`<path>.md`**, with `content.raw` on: `/index.md` is `/`, and a published entry with that path in a page collection with `store: "db"` answers `text/markdown; charset=utf-8` with `stringifyMarkdown(entry.body)`, for a file entry of a mixed collection too. A path no such entry has passes on to the app.
-- **`/llms.txt` and `/llms-full.txt`**, when a section of `content.llms` reads a collection with `store: "db"`; the build then writes neither file. The sections keep their order: one over a collection without `store` lists the pages the build read, one over a db collection runs its query, `where` included, for the site. The links use the site's own origin. The heading and quote are `content.llms.title` and `description` on the base site, and a tenant's `site.name` and `site.description` where it has them. `content-type: text/plain; charset=utf-8`.
+- **`/llms.txt` and `/llms-full.txt`**, when `content.llms` is set; the build then writes neither file. The sections keep their order, and after them comes one per page collection the site made in the admin, by name, titled with its label; one that lists no entry is left out. A section over a collection without `store` lists the pages the build read, one over a db collection runs its query, `where` included, for the site. The links use the site's own origin. The heading and quote are `content.llms.title` and `description` on the base site, and a tenant's `site.name` and `site.description` where it has them. `content-type: text/plain; charset=utf-8`.
 - **The sitemap**, with `seo()` in `use`: a paged sitemap source (`addSitemapSource` of `@hamur/seo`) of every published page of those collections, `loc` its path and `lastmod` its `published_at`. A static build has no such source: its sitemap lists the pages it prerenders.
-- **Feeds**, listed in the site's `cms_tenants.settings.feeds`: `{ path, collections, format?, title?, description?, limit? }`. Each answers `feed()` of `hamur/server` with the latest `limit` (default 50, at most 500) published entries of its collections together, newest first: `title` the entry's `title` (else its path), `link` its path, `published` its `published_at`, `description` its `description`, for an edited file entry of a mixed collection those of its file where the edit changed neither. Its `title` defaults to the site's name, its `description` to the site's description. A collection the site no longer has is skipped and logged once: `cms: feed /feed.xml of site a lists collection "x", which this site does not have`. The [settings page](#the-admin) of the admin edits the list, and a save shows on the next request. A `path` is saved as a browser asks for it, so `/güncel.xml` becomes `/g%C3%BCncel.xml` and `/a/../feed.xml` becomes `/feed.xml`, and the checks compare that form. It answers 422 with the first problem of the list, such as `settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)`, or `settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another` for a path under `admin.path`, `/api/` or `/_hamur/`, or `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` or `/robots.txt`.
+- **Feeds**, listed in the site's `cms_tenants.settings.feeds`: `{ path, collections, format?, title?, description?, limit? }`. Each answers `feed()` of `hamur/server` with the latest `limit` (default 50, at most 500) published entries of its collections together, newest first: `title` the entry's `title` (else its path), `link` its path, `published` its `published_at`, `description` its `description`, for an edited file entry of a mixed collection those of its file where the edit changed neither. Its `title` defaults to the site's name, its `description` to the site's description. A collection the site no longer has is skipped and logged once: `cms: feed /feed.xml of site a lists collection "x", which this site does not have`. The [settings page](#the-admin) of the admin edits the list, and a save shows on the next request of the instance that took it and within 30 seconds on every other, since each instance keeps a site's feeds that long and a request of no output reads nothing for them. A `path` is saved as a browser asks for it, so `/güncel.xml` becomes `/g%C3%BCncel.xml` and `/a/../feed.xml` becomes `/feed.xml`, and the checks compare that form. It answers 422 with the first problem of the list, such as `settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)`, or `settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another` for a path under `admin.path`, `/api/` or `/_hamur/`, or `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` or `/robots.txt`. A path the app answers itself, with a page of its own, a server route (one at a catch-all `/**` too) or a public file (`updates.html` and `updates/index.html` at `/updates` too), answers 422 `settings.feeds[0].path "/about" is answered by the app; choose another`; a page whose match takes a parameter (`/:slug`, or a catch-all `/**`) does not count, and the feed answers first. A feed saved before the app answered its path is left out, and the app answers; as for any stored feed a save would refuse now, the reason is logged once: `cms: a stored feed of site a is not served: settings.feeds[0].path "/feed.xml" is answered by the app; choose another`.
 
 Each is a cached function (600 seconds, no `swr`) keyed by the site's tenant id first, then its origin. It is read without the visitor's cookies, so a draft never reaches it, in draft mode or through a [preview link](#preview-links) too, and a page an access rule of `routeRules` protects (`basicAuth`, `ipRestriction`) is in none; a feed reads on past such pages, 10,000 rows at most, until it holds its `limit`. It is tagged `cms:<tenant>:<collection>` for each collection it read, and a feed `cms:<tenant>:settings` too, so a write's `cms:announce` shows on the next request.
 
@@ -285,6 +311,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored | `/`                     |
 | the entries of a collection                                                                                    | `/c/<collection>`       |
 | an entry                                                                                                       | `/c/<collection>/<id>`  |
+| the collections of the app and those made here                                                                 | `/collections`          |
 | the menus, each a tree of items                                                                                | `/menus`                |
 | the redirects                                                                                                  | `/redirects`            |
 | the settings: the site's feeds                                                                                 | `/settings`             |
@@ -309,6 +336,8 @@ The form of an entry is built from the JSON Schema of its collection, as `conten
 
 A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
 
+`/collections` shows the collections of `content.config.ts` as they are and lets an `admin` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+
 #### Writes
 
 The admin's API is below `<admin.path>/api/`, for a member of the request's site:
@@ -318,6 +347,10 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
 | `GET settings`                       | —                                                          | `{ feeds }`                                                           |
 | `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                           |
+| `GET collections`                    | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`   |
+| `POST collections`                   | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                               |
+| `PATCH collections/<name>`           | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                   |
+| `DELETE collections/<name>`          | `{ version }`                                              | `{ name }`                                                            |
 | `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
 | `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
 | `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
@@ -350,11 +383,13 @@ The `path` of a preview link is the path and query of a page of the site as the 
 
 An item of `GET redirects` is `{ from, to, status, source, entry, heldBy, createdAt }`: `to` is the target as stored, or for a `slug` row the path its entry is live at, `null` while it is not; `entry` is the entry a `slug` row follows (`posts/a`), else `null`; `heldBy` is the live entry at `from`, or the output there (`a feed`), that makes the row inactive, else `null`. The admin says so beside the row: `inactive while posts/b is live at this path`, or `inactive: posts/a is not live`.
 
-In a collection of files and rows, a `PATCH` or a `DELETE` with `version` 0 is the first save or the trash of a file entry. The lists and `GET c/<collection>/<id>` show rows only, so a file entry without one is not in them.
+In a collection of files and rows, a `PATCH` or a `DELETE` with `version` 0 is the first save or the trash of a file entry. The lists and `GET c/<collection>/<id>` show the merged entries, each with its `state`: `{ "state": "file" }` for a file entry no save has changed (`published`, at version 0, with `updatedAt` `null`), `{ "state": "file, edited" }` with a `note` when the file changed since the edit, `{ "state": "admin" }` for an entry of its own. In a list the file entries without a row come after the others, by `id`; `status`, `locale` and `text` filter the merged entry, and one with an `author` lists no such file. A file entry a hidden row removes is not listed, and 404. The editor sends the whole form: the schema checks all of it, and the row keeps the fields that differ from the file. A closed schema (`additionalProperties: false`) need not name the page fields (`title`, `description`, `seo`, `navigation`, `draft`) the entry has: one sent back as it is passes, a changed one is refused.
+
+`app` is `true` for a collection of `content.config.ts`, whose `version` is `null`; a `PATCH` or `DELETE` of one answers 403 `{"message":"posts is a collection of the app; content.config.ts defines it"}`. Any member reads the list, an `admin` alone writes: another member gets 403 `{"message":"Only an admin of this site can change its collections"}`. A name of the app answers 409 `{"message":"posts is a collection of the app; choose another name"}`, one the site has 409 `{"message":"the collection \"events\" exists already"}`, and a change at an old version 409 `This collection changed since you opened it (version 1, now 2). Reload to see the changes.` A `PATCH` with another `name` answers 400 `{"message":"the name of the collection \"events\" never changes; it cannot become \"shows\""}`, and a `DELETE` of a collection that holds entries 409 `{"message":"the collection \"events\" holds 3 entries (1 in the trash); delete every entry for good first"}`. When the last such entry is deleted for good at that very moment, the 409 is `the last entry that kept the collection "events" from changing is gone now; try again`. An entry created while its collection is deleted answers 404 `{"message":"no collection \"events\" on this site"}`.
 
 The items of a menu are `CmsMenuItem`s; a wrong one answers 400 with its place (`items[0].children[1].url must be a path that starts with "/", or an http, https, mailto or tel URL (got "javascript:alert(1)")`). A menu saved at an old version answers 409 `This menu changed since you opened it (version 1, now 2). Reload to see the changes.`, and a name that is taken 409 `the menu "main" exists already`.
 
-The `data` of a create or a save is validated against the collection's schema in `content.config.ts` before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
+The `data` of a create or a save is validated against the collection's schema, in `content.config.ts` or stored with a collection made in the admin, before the write; data it refuses answers 422 with the first issue in `message` and every issue in `issues`, and nothing is written. The row keeps `data` as it was sent:
 
 ```json
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
@@ -410,10 +445,13 @@ Browser code of the live preview. Nothing is exported yet.
 ### `runCmsCommand`
 
 ```ts
-function runCmsCommand(args: { command: "migrate"; out(line: string): void }, hamur: HamurContext): Promise<number>
+function runCmsCommand(
+  args: { command: "migrate" | "pull"; out(line: string): void },
+  hamur: HamurContext,
+): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

@@ -72,15 +72,19 @@ export interface ResolvedCmsOptions {
   retentionDays: number
 }
 
-/** An entry as a query returns it; the columns of publishing (status, dates, version) are not fields of it. */
+/**
+ * An entry of a collection made in the admin as a query returns it: the fields of its `data`, checked against the collection's schema when it
+ * was saved, beside its own. The columns of publishing (status, dates, version) are not fields of it.
+ */
 export interface CmsEntry {
   id: string
-  collection: string
-  locale: string
-  path: string | null
-  data: Record<string, unknown>
+  /** Unset for an entry without a page. */
+  path?: string
+  /** `""` without i18n. */
+  locale?: string
   /** The Markdown AST of the entry's document. */
-  body: unknown
+  body?: unknown
+  [field: string]: unknown
 }
 
 /** An item of a menu, as it is stored and as `useMenu` returns it. */

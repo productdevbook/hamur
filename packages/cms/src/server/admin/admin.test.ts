@@ -15,10 +15,11 @@ import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { createServerI18n, localePathOf } from "../../../../i18n/src/server/context.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { previewOf, readPreviewLink } from "../preview.ts"
+import { jsonSchema } from "../json-schema.ts"
 import { bindJson, statement } from "../publish.ts"
 import { createRequestStep } from "../request.ts"
 import { settingsOf } from "../tenants.ts"
-import { ADMIN_ONLY, answerAdminApi, EDITORS_ONLY, SETTINGS_ADMIN_ONLY } from "./api.ts"
+import { ADMIN_ONLY, answerAdminApi, COLLECTIONS_ADMIN_ONLY, EDITORS_ONLY, SETTINGS_ADMIN_ONLY } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
@@ -62,6 +63,7 @@ let sessionReads = 0
 const deps: AdminDeps = {
   admin,
   schemas: { posts: titled },
+  appCollections: ["posts", "authors", "pages"],
   db: () => db,
   user: async (event) => {
     sessionReads++
@@ -159,6 +161,328 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await db.run`delete from cms_revisions`
       await db.run`delete from cms_audit`
       await db.run`delete from cms_tenants`
+      await db.run`delete from cms_collections`
+    })
+
+    describe("the collections made in the admin", () => {
+      const schema = {
+        type: "object",
+        properties: { title: { type: "string", maxLength: 5 }, at: { type: "string", format: "date" } },
+        required: ["title"],
+      }
+      const json = async (response: Response) => [response.status, await response.json()]
+      const create = (body: Record<string, unknown>, user = "ada") =>
+        api("collections", { method: "POST", json: body, user })
+      const events = { name: "events", type: "page", schema }
+
+      test("an admin makes one, its entries are checked by its stored schema, and it is listed beside the app's", async () => {
+        expect(await json(await create(events))).toEqual([201, { name: "events", version: 1 }])
+        const { items } = (await (await api("collections")).json()) as { items: Array<Record<string, unknown>> }
+        expect(items.map(({ name, app, version, singleton }) => [name, app, version, singleton])).toEqual([
+          ["posts", true, null, false],
+          ["authors", true, null, false],
+          ["events", false, 1, false],
+        ])
+        expect(items[2]!.schema).toEqual({ $schema: "https://json-schema.org/draft/2020-12/schema", ...schema })
+        expect(await json(await api("c/events", { method: "POST", json: { data: { title: "Too long" } } }))).toEqual([
+          422,
+          expect.objectContaining({ issues: [{ message: "Must be at most 5 characters", path: ["title"] }] }),
+        ])
+        const made = await api("c/events", { method: "POST", json: { id: "fair", data: { title: "Fair" } } })
+        expect(made.status).toBe(201)
+        expect((await api("c/events/fair/publish", { method: "POST", json: { version: 1 } })).status).toBe(200)
+        expect(await json(await api("c/events"))).toMatchObject([200, { items: [{ id: "fair", status: "published" }] }])
+        const page = await (await answerAdminPage(request("/admin/c/events", { user: "ada" }), deps)).text()
+        expect(page).toContain('"name":"events"')
+        const audit = await db.sql<{
+          user_id: string
+        }>`select user_id from cms_audit where collection = 'events' and entry_id is null`
+        expect(audit).toEqual([{ user_id: "ada" }])
+      })
+
+      test("a name of the app or one taken is 409, a bad name or type 400, a schema of an unchecked keyword 422", async () => {
+        expect(await json(await create({ ...events, name: "posts" }))).toEqual([
+          409,
+          { message: "posts is a collection of the app; choose another name" },
+        ])
+        expect(await json(await create({ ...events, name: "pages" }))).toEqual([
+          409,
+          { message: "pages is a collection of the app; choose another name" },
+        ])
+        expect((await create(events)).status).toBe(201)
+        expect(await json(await create(events))).toEqual([409, { message: 'the collection "events" exists already' }])
+        expect((await create({ ...events, name: "a/b" })).status).toBe(400)
+        expect((await create({ ...events, name: "other", type: "x" })).status).toBe(400)
+        expect((await create({ ...events, name: "other", more: 1 })).status).toBe(400)
+        const pattern = { type: "object", properties: { title: { type: "string", pattern: "(a+)+" } } }
+        expect(await json(await create({ ...events, name: "other", schema: pattern }))).toEqual([
+          422,
+          { message: 'schema.properties.title has "pattern", a keyword the CMS does not check' },
+        ])
+        expect(await db.sql`select name from cms_collections`).toHaveLength(1)
+      })
+
+      test("a change carries the version opened, the app's are not changed, and only an admin writes", async () => {
+        await create(events)
+        const patch = async (name: string, body: Record<string, unknown>, user = "ada") =>
+          json(await api(`collections/${name}`, { method: "PATCH", json: body, user }))
+        expect(await patch("events", { version: 1, type: "data" })).toEqual([200, { name: "events", version: 2 }])
+        expect(await patch("events", { version: 1, type: "page" })).toEqual([
+          409,
+          {
+            message: "This collection changed since you opened it (version 1, now 2). Reload to see the changes.",
+          },
+        ])
+        expect(await patch("posts", { version: 1 })).toEqual([
+          403,
+          { message: "posts is a collection of the app; content.config.ts defines it" },
+        ])
+        expect(await patch("nope", { version: 1 })).toEqual([404, { message: 'no collection "nope" on this site' }])
+        expect(await patch("events", { version: 2 }, "bob")).toEqual([403, { message: COLLECTIONS_ADMIN_ONLY }])
+        expect(await json(await create({ ...events, name: "other" }, "bob"))).toEqual([
+          403,
+          { message: COLLECTIONS_ADMIN_ONLY },
+        ])
+      })
+
+      test("its name never changes; its label is the title of its schema", async () => {
+        await create(events)
+        const patch = async (body: Record<string, unknown>) =>
+          json(await api("collections/events", { method: "PATCH", json: body }))
+        expect(await patch({ version: 1, name: "shows", type: "data" })).toEqual([
+          400,
+          { message: 'the name of the collection "events" never changes; it cannot become "shows"' },
+        ])
+        expect(await patch({ version: 1, name: "events", schema: { ...schema, title: "Shows" } })).toEqual([
+          200,
+          { name: "events", version: 2 },
+        ])
+        const { items } = (await (await api("collections")).json()) as { items: Array<Record<string, unknown>> }
+        expect(items[2]).toMatchObject({ name: "events", type: "page", schema: { title: "Shows" } })
+      })
+
+      test("a delete is refused while it holds an entry, the trash included, and then removes it alone", async () => {
+        await create(events)
+        const remove = async (name: string, body: Record<string, unknown>, user = "ada", tenant = "a") =>
+          json(
+            await api(`collections/${name}`, { method: "DELETE", json: body, user, headers: { "x-tenant": tenant } }),
+          )
+        const holds = (entries: string) => [
+          409,
+          { message: `the collection "events" holds ${entries}; delete every entry for good first` },
+        ]
+        await insert("one", { collection: "events", trashed_at: at(1) })
+        expect(await remove("events", { version: 1 })).toEqual(holds("1 entry (1 in the trash)"))
+        await insert("two", { collection: "events", status: "archived" })
+        await insert("three", { collection: "events" })
+        expect(await remove("events", { version: 1 })).toEqual(holds("3 entries (1 in the trash)"))
+        await db.run`delete from cms_entries where id <> 'three'`
+        expect(await remove("events", { version: 1 })).toEqual(holds("1 entry"))
+        expect(await db.sql`select action from cms_audit where action = 'delete'`).toHaveLength(0)
+        await db.run`delete from cms_entries`
+        expect(await remove("events", { version: 1 }, "bob")).toEqual([403, { message: COLLECTIONS_ADMIN_ONLY }])
+        expect(await remove("posts", { version: 1 })).toEqual([
+          403,
+          { message: "posts is a collection of the app; content.config.ts defines it" },
+        ])
+        expect(await remove("events", {})).toMatchObject([400, {}])
+        expect(await remove("events", { version: 4 })).toEqual([
+          409,
+          { message: "This collection changed since you opened it (version 4, now 1). Reload to see the changes." },
+        ])
+        await api("collections", { method: "POST", json: events, user: "grace", headers: { "x-tenant": "b" } })
+        await insert("theirs", { collection: "events" }, "b")
+        expect(await remove("events", { version: 1 })).toEqual([200, { name: "events" }])
+        expect(await remove("events", { version: 1 })).toEqual([
+          404,
+          { message: 'no collection "events" on this site' },
+        ])
+        expect((await api("c/events")).status).toBe(404)
+        expect(await db.sql`select tenant_id from cms_collections`).toEqual([{ tenant_id: "b" }])
+        const audit = await db.sql<{
+          user_id: string
+          version: number | string
+        }>`select user_id, version from cms_audit where action = 'delete' and collection = 'events'`
+        expect(audit.map(({ user_id, version }) => [user_id, Number(version)])).toEqual([["ada", 1]])
+        const menu = await api("menus", {
+          method: "POST",
+          json: { name: "main", items: [{ label: "One", entry: "events/one" }] },
+        })
+        expect(await json(menu)).toEqual([400, { message: 'entry "events/one": no collection "events" on this site' }])
+      })
+
+      test("another site neither sees, changes nor writes to it", async () => {
+        await create(events)
+        const theirs = (path: string, init: Parameters<typeof request>[1] = {}) =>
+          api(path, { ...init, user: "grace", headers: { "x-tenant": "b" } })
+        const { items } = (await (await theirs("collections")).json()) as { items: Array<{ name: string }> }
+        expect(items.map(({ name }) => name)).toEqual(["posts", "authors"])
+        const none = [404, { message: 'no collection "events" on this site' }]
+        expect(await json(await theirs("c/events"))).toEqual(none)
+        expect(await json(await theirs("c/events", { method: "POST", json: { data: { title: "X" } } }))).toEqual(none)
+        expect(await json(await theirs("collections/events", { method: "PATCH", json: { version: 1 } }))).toEqual(none)
+        expect((await theirs("collections", { method: "POST", json: events })).status).toBe(201)
+      })
+
+      test("a singleton holds main alone: made so it refuses another id, and a collection of other entries is not made one", async () => {
+        expect((await create({ ...events, name: "header", type: "data", singleton: true })).status).toBe(201)
+        expect((await api("c/header", { method: "POST", json: { id: "x", data: { title: "X" } } })).status).toBe(409)
+        expect((await api("c/header", { method: "POST", json: { id: "main", data: { title: "X" } } })).status).toBe(201)
+        await create(events)
+        await api("c/events", { method: "POST", json: { id: "fair", data: { title: "Fair" } } })
+        const change = await api("collections/events", { method: "PATCH", json: { version: 1, singleton: true } })
+        expect(await json(change)).toEqual([
+          409,
+          { message: "events holds the entry events/fair; a singleton holds events/main alone" },
+        ])
+      })
+
+      test("a site's leftover singleton of a name the app took limits no entry of the app's collection", async () => {
+        await db.run`${statement(
+          (bind, dialect) =>
+            `insert into cms_collections (tenant_id, name, type, singleton, ${dialect === "mysql" ? "`schema`" : '"schema"'}, version, created_at, updated_at) values ('a', 'posts', 'page', 1, ${bindJson(bind, dialect, schema)}, 1, ${bind(at(0))}, ${bind(at(0))})`,
+        )}`
+        const made = await api("c/posts", { method: "POST", json: { data: { title: "One" } } })
+        expect([made.status, ((await made.json()) as { id: string }).id === "main"]).toEqual([201, false])
+        expect((await api("c/posts", { method: "POST", json: { id: "two", data: { title: "Two" } } })).status).toBe(201)
+      })
+
+      test("a save without data checks the data the entry keeps against the schema of now", async () => {
+        await create({ ...events, schema: { ...schema, required: [] } })
+        expect((await api("c/events", { method: "POST", json: { id: "fair", data: {} } })).status).toBe(201)
+        expect((await api("collections/events", { method: "PATCH", json: { version: 1, schema } })).status).toBe(200)
+        const save = async (body: unknown) => json(await api("c/events/fair", { method: "PATCH", json: body }))
+        expect(await save({ version: 1, path: "/fair" })).toEqual([
+          422,
+          { message: "events/fair: title: Required", issues: [{ message: "Required", path: ["title"] }] },
+        ])
+        expect((await save({ version: 1, path: "/fair", data: { title: "Fair" } }))[0]).toBe(200)
+        expect((await save({ version: 2, path: "/the-fair" }))[0]).toBe(200)
+        expect((await save({ version: 9, path: "/the-fair" }))[0]).toBe(409)
+      })
+
+      test("a feed may list a page collection made in the admin, not a data one or one the site does not have", async () => {
+        await db.run`insert into cms_tenants (id, slug, name, status, settings, created_at) values ('a', 'a', 'A', 'active', '{}', ${new Date()})`
+        await create(events)
+        await create({ ...events, name: "facts", type: "data" })
+        const save = async (collection: string) =>
+          (await api("settings", { method: "PATCH", json: { feeds: [{ path: "/f.xml", collections: [collection] }] } }))
+            .status
+        expect([await save("events"), await save("facts"), await save("gone")]).toEqual([200, 422, 422])
+      })
+    })
+
+    describe("a collection of files and rows", () => {
+      const json = async (response: Response) => [response.status, await response.json()]
+      const files = [
+        { collection: "posts", id: "intro", path: "/intro", title: "Intro", description: "Old", body: ["root", {}] },
+        { collection: "posts", id: "next", path: "/next", title: "Next", body: ["root", {}] },
+      ] as unknown as ContentEntry[]
+      const mixed: AdminDeps = { ...deps, mixed: { collections: ["posts"], files: async () => files, maxRows: 50 } }
+      const send = (path: string, init: Parameters<typeof request>[1] = {}) =>
+        answerAdminApi(request(`/admin/api/${path}`, { user: "ada", ...init }), mixed)
+      const ids = async (path: string) => {
+        const { items } = (await (await send(path)).json()) as {
+          items: Array<{ id: string; state: { state: string }; version: number }>
+        }
+        return items.map(({ id, state, version }) => [id, state.state, version])
+      }
+
+      test("a file entry is listed and opens before any save; a save of its whole form with one field changed stores that field alone", async () => {
+        await insert("mine", { updated_at: at(1) })
+        expect(await ids("c/posts")).toEqual([
+          ["mine", "admin", 1],
+          ["intro", "file", 0],
+          ["next", "file", 0],
+        ])
+        expect(await json(await send("c/posts/intro"))).toMatchObject([
+          200,
+          { version: 0, state: { state: "file" }, entry: { data: { title: "Intro", description: "Old" } } },
+        ])
+        const saved = await send("c/posts/intro", {
+          method: "PATCH",
+          json: { version: 0, data: { title: "Intro", description: "New" } },
+        })
+        expect(saved.status).toBe(200)
+        const row = (await db.first<{ data: unknown }>`select data from cms_entries where id = 'intro'`)!
+        const { $fileHash: _, ...data } = typeof row.data === "string" ? JSON.parse(row.data) : row.data
+        expect(data).toEqual({ description: "New" })
+        expect(await json(await send("c/posts/intro"))).toMatchObject([
+          200,
+          { version: 1, state: { state: "file, edited" }, entry: { data: { title: "Intro", description: "New" } } },
+        ])
+        expect((await ids("c/posts")).map(([id, state]) => [id, state])).toEqual([
+          ["intro", "file, edited"],
+          ["mine", "admin"],
+          ["next", "file"],
+        ])
+      })
+
+      test("a closed schema passes the page fields the file gives as they are, and refuses one sent otherwise", async () => {
+        const schema = { type: "object", properties: { title: { type: "string" } }, additionalProperties: false }
+        const closed: AdminDeps = {
+          ...mixed,
+          schemas: { posts: jsonSchema(schema) },
+          admin: {
+            ...mixed.admin,
+            collections: [{ ...mixed.admin.collections[0]!, schema }],
+          },
+        }
+        const save = async (method: string, path: string, body: unknown) =>
+          (await answerAdminApi(request(`/admin/api/${path}`, { user: "ada", method, json: body }), closed)).status
+        expect(await save("PATCH", "c/posts/intro", { version: 0, data: { title: "Hi", description: "Old" } })).toBe(
+          200,
+        )
+        expect(await save("PATCH", "c/posts/intro", { version: 1, data: { title: "Hi", description: "New" } })).toBe(
+          422,
+        )
+        expect(await save("PATCH", "c/posts/intro", { version: 1, data: { title: "Hi", seo: { title: "x" } } })).toBe(
+          422,
+        )
+        expect(await save("POST", "c/posts", { id: "own", data: { title: "Hi", seo: {} } })).toBe(422)
+      })
+
+      test("a data entry keeps its own readingTime and navigationDirs in the form, a page's are the build's", async () => {
+        const both = [
+          { collection: "posts", id: "fact", title: "Fact", readingTime: 7, navigationDirs: ["a"] },
+          { collection: "posts", id: "page", path: "/p", title: "Page", readingTime: 1, navigationDirs: [], toc: [] },
+        ] as unknown as ContentEntry[]
+        const own: AdminDeps = { ...mixed, mixed: { collections: ["posts"], files: async () => both, maxRows: 5 } }
+        const call = async (id: string, init = {}) =>
+          json(await answerAdminApi(request(`/admin/api/c/posts/${id}`, { user: "ada", ...init }), own))
+        const data = async (id: string) => ((await call(id))[1] as { entry: { data: unknown } }).entry.data
+        expect(await data("fact")).toEqual({ title: "Fact", readingTime: 7, navigationDirs: ["a"] })
+        expect(await data("page")).toEqual({ title: "Page" })
+        const saved = { title: "Fact", readingTime: 9 }
+        expect((await call("fact", { method: "PATCH", json: { version: 0, data: saved } }))[0]).toBe(200)
+        expect(await data("fact")).toEqual(saved)
+      })
+
+      test("an emptied field of a file entry stays empty when it opens again, and the form saves as it opened", async () => {
+        const save = (version: number, data: Record<string, unknown>) =>
+          send("c/posts/intro", { method: "PATCH", json: { version, data } })
+        const data = async () =>
+          ((await (await send("c/posts/intro")).json()) as { entry: { data: Record<string, unknown> } }).entry.data
+        expect((await save(0, { title: "Intro" })).status).toBe(200)
+        expect(await data()).toEqual({ title: "Intro" })
+        expect((await save(1, await data())).status).toBe(200)
+        expect(await data()).toEqual({ title: "Intro" })
+        expect((await save(2, { title: "Intro", description: "Back" })).status).toBe(200)
+        expect(await data()).toEqual({ title: "Intro", description: "Back" })
+      })
+
+      test("the filters read the merged entry, and a hidden file entry is neither listed nor opened", async () => {
+        expect(await ids("c/posts?text=INTRO")).toEqual([["intro", "file", 0]])
+        expect(await ids("c/posts?status=draft")).toEqual([])
+        expect(await ids("c/posts?author=ada")).toEqual([])
+        await insert("intro")
+        await db.run`update cms_entries set hidden = 1 where id = 'intro'`
+        expect(await ids("c/posts")).toEqual([["next", "file", 0]])
+        expect(await json(await send("c/posts/intro"))).toEqual([
+          404,
+          { message: 'no entry "intro" in collection "posts" on this site' },
+        ])
+      })
     })
 
     describe("the settings", () => {

@@ -6,11 +6,16 @@ import { mountAdmin, pageOf } from "./app.ts"
 type Call = { method: string; url: string; body?: unknown }
 
 /** The admin mounted at `path`, its API answering from `answer`. */
-async function mount(path: string, answer: (call: Call) => [number, unknown], role: AdminState["role"] = "admin") {
+async function mount(
+  path: string,
+  answer: (call: Call) => [number, unknown],
+  role: AdminState["role"] = "admin",
+  collections: AdminState["collections"] = [],
+) {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', { url: `https://a.test${path}` })
   const doc = window.document as unknown as Document
   const calls: Call[] = []
-  mountAdmin(doc, { base: "/admin", user: "ada", role, collections: [] }, async (url, init = {}) => {
+  mountAdmin(doc, { base: "/admin", user: "ada", role, collections }, async (url, init = {}) => {
     const call: Call = {
       method: init.method ?? "GET",
       url,
@@ -42,8 +47,74 @@ test("menus and redirects are pages of the admin, linked for an admin and an edi
     const { doc } = await mount("/admin/none", () => [200, {}], role)
     return [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
   }
-  expect(await links("editor")).toEqual(["Dashboard", "Menus", "Redirects", "Settings"])
-  expect(await links("author")).toEqual(["Dashboard", "Settings"])
+  expect(await links("editor")).toEqual(["Dashboard", "Collections", "Menus", "Redirects", "Settings"])
+  expect(await links("author")).toEqual(["Dashboard", "Collections", "Settings"])
+})
+
+test("a collection is linked by its label, and leaves the navigation when it is deleted", async () => {
+  const shows = {
+    name: "shows",
+    type: "page" as const,
+    singleton: false,
+    schema: { type: "object", title: "Shows on" },
+  }
+  const { doc, click } = await mount(
+    "/admin/collections",
+    (call) => [200, call.method === "GET" ? { items: [{ ...shows, app: false, version: 1 }] } : { name: "shows" }],
+    "admin",
+    [shows],
+  )
+  const links = () => [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
+  expect(links()).toContain("Shows on")
+  doc.defaultView!.confirm = () => true
+  await click("Delete")
+  expect(links()).not.toContain("Shows on")
+})
+
+test("the navigation follows the list of the collections page, which another admin may have changed", async () => {
+  const made = (name: string) => ({ name, type: "page" as const, singleton: false, schema: { type: "object" } })
+  const { doc } = await mount(
+    "/admin/collections",
+    (call) => [
+      200,
+      call.url.endsWith("/collections")
+        ? { items: [{ ...made("fresh"), app: false, version: 2 }] }
+        : { items: [], nextCursor: null },
+    ],
+    "admin",
+    [made("gone")],
+  )
+  const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")].map((link) => link.textContent)
+  expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Menus", "Redirects", "Settings"])
+  doc.querySelectorAll<HTMLAnchorElement>("nav a")[1]!.click()
+  await settle()
+  expect(doc.querySelector("main")!.textContent).not.toContain("No page of the admin is here.")
+})
+
+test("the list of a collections page left meanwhile does not change the navigation", async () => {
+  const made = (name: string) => ({ name, type: "page" as const, singleton: false, schema: { type: "object" } })
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://a.test/admin/collections",
+  })
+  const doc = window.document as unknown as Document
+  const answers: Array<(name: string) => void> = []
+  mountAdmin(
+    doc,
+    { base: "/admin", user: "ada", role: "admin", collections: [made("gone")] },
+    () =>
+      new Promise((resolve) =>
+        answers.push((name) => resolve(Response.json({ items: [{ ...made(name), app: false, version: 1 }] }))),
+      ),
+  )
+  const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")]
+  links()
+    .find((link) => link.textContent === "Collections")!
+    .click()
+  answers[1]!("fresh")
+  await settle()
+  answers[0]!("gone")
+  await settle()
+  expect(links()[1]!.textContent).toBe("fresh")
 })
 
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {

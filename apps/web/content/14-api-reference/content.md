@@ -211,7 +211,7 @@ A `Hero.ts`, `Hero.tsx`, `Hero.js`, `Hero.jsx` or `Hero.mjs` exports `propsSchem
 | `order`  | `[field, "ASC" \| "DESC"]` | the source order                     | the collection's default order; stored with the collection, the entries stay in source order                                                                                                |
 | `store`  | `"db"`                     | —                                    | the entries are rows that `@hamur/cms` keeps, read at run time; without `source` it needs neither `source` nor `loader`, with `source` the collection is mixed, and it never takes `loader` |
 
-A `store` other than `"db"` fails with `collection "posts": store must be "db" (got "sql")`, `store: "db"` with a `loader` with `content.config.ts: collection "posts" sets store: "db" and loader; set one`, and `store: "db"` without `cms()` in `use` with `collection "posts" has store: "db", which @hamur/cms provides; add cms() to use`. On a server preset the build writes nothing of such a collection, so it refuses what would: `content.clientQuery: "local"` with it exposed, `content.search.collections` naming it (`content.search.collections[0] "docs" has store: "db"; @hamur/cms builds its search index at run time`: list it in [`cms.search.collections`](/api-reference/cms#search-at-run-time)), and `content.prerender` with it a page collection (`content.prerender cannot prerender collection "docs", which has store: "db"; a prerendered file never shows a publish`). `content.raw` and a `content.llms` section reading it are not refused: the build writes no `<path>.md` of such a collection and, with such a section, neither llms file, and [`@hamur/cms` answers those paths](/api-reference/cms#outputs-at-run-time) per site at run time. A `public/llms.txt` or `public/llms-full.txt` beside such a section fails the build: `public file /llms.txt comes from public/llms.txt and from emitPublicAsset`. A route prerendered through `routeRules` that reads it fails the prerender. On the static preset none of these is refused: the build reads the base site's published rows, after the migrations it applies before its prerender, and writes them as it writes files. Neither `hamur dev` nor `hamur db` reads a row while it starts: under `hamur dev` the rows are read at run time on every preset, and the browser asks `POST /_hamur/content/query` for them.
+A `store` other than `"db"` fails with `collection "posts": store must be "db" (got "sql")`, `store: "db"` with a `loader` with `content.config.ts: collection "posts" sets store: "db" and loader; set one`, and `store: "db"` without `cms()` in `use` with `collection "posts" has store: "db", which @hamur/cms provides; add cms() to use`. On a server preset the build writes nothing of such a collection, so it refuses what would: `content.clientQuery: "local"` with it exposed, `content.search.collections` naming it (`content.search.collections[0] "docs" has store: "db"; @hamur/cms builds its search index at run time`: list it in [`cms.search.collections`](/api-reference/cms#search-at-run-time)), and `content.prerender` with it a page collection (`content.prerender cannot prerender collection "docs", which has store: "db"; a prerendered file never shows a publish`). `content.raw` and a `content.llms` section reading it are not refused: the build writes no `<path>.md` of such a collection and, with `@hamur/cms` in `use`, neither llms file, whatever the sections read, and [`@hamur/cms` answers those paths](/api-reference/cms#outputs-at-run-time) per site at run time. A `public/llms.txt` or `public/llms-full.txt` beside `content.llms` then fails the build: `public file /llms.txt comes from public/llms.txt and from emitPublicAsset`. A route prerendered through `routeRules` that reads it fails the prerender. On the static preset none of these is refused: the build reads the base site's published rows, after the migrations it applies before its prerender, and writes them as it writes files. Neither `hamur dev` nor `hamur db` reads a row while it starts: under `hamur dev` the rows are read at run time on every preset, and the browser asks `POST /_hamur/content/query` for them.
 
 With `source` too the collection is mixed: its files are built as for a collection of files, and each query reads the rows of the request's site and merges them over the file entries before the in-memory engine runs it, so `where`, `order`, `skip` and `limit` see the merged entries. A row with the `id` of a file entry overrides it field by field (`body` whole), a hidden row removes it, and a row of another `id` is an entry of its own, after the files. `source` with `loader` is still refused. What is refused above for a collection with `store: "db"` is refused for a mixed one too, and on the static preset the build merges the base site's published rows once.
 
@@ -352,6 +352,12 @@ declare module "@hamur/content" {
 
 With it filled, `queryCollection`, `queryCollectionNavigation`, `queryCollectionItemSurroundings` and `queryCollectionSearchSections` take only these collection names, and `where`, `andWhere`, `orWhere`, `order` and `select` take only the item's field names. A dotted path (`"author.name"`) is checked by its first segment only: `author` must be a field, whatever follows is `string`. Without it (before the first `hamur typegen`, or an app without `content.config.ts` types) every name is a `string`, every field a `string`, and the item is `ContentEntry`.
 
+### `HamurRunTimeCollections`
+
+An empty interface a module fills with the item types of the collections made while the app runs, which `content.config.ts` does not name. `hamur cms pull` of `@hamur/cms` adds each one the base site made, with its fields; until a pull, and with `cms.tenancy`, every other name is a [`CmsEntry`](/api-reference/cms#cmsentry). `queryCollection(event, name)` of `@hamur/content/server` takes these names beside those of `HamurContentCollections`, and any `string` only while both are empty; nothing else takes them.
+
+### Editor schemas
+
 Typegen also writes, for each collection whose schema has a JSON Schema (`~standard.jsonSchema`, the schema's input in draft 2020-12), `.hamur/content/schemas/<collection>.schema.json`, and `.hamur/content/schemas.json`, which maps each schema file (from the root) to the globs of its collection's sources (`content/<cwd>/<include>`), the shape of an editor's `yaml.schemas`. A collection with a loader has a schema file and no globs. A schema without JSON Schema gets no file and one warning, `[content] blog: schema has no JSON Schema; no editor schema written`.
 
 ### `HamurLiveCollections`
@@ -368,7 +374,7 @@ An empty interface that typegen fills in `.hamur/types/content.d.ts`, one entry 
 
 ### `CollectionName`, `CollectionItem`, `CollectionField`
 
-`CollectionName` is the union of the names in `HamurContentCollections`, `string` while it is empty. `CollectionItem<"blog">` is the item type of that collection, `ContentEntry` while it is empty. `CollectionField<"blog">` is `keyof CollectionItem<"blog">` as strings; a schema whose output has an open index signature (`Record<string, unknown>`) makes it `string`.
+`CollectionName` is the union of the names in `HamurContentCollections`, `string` while it is empty. `CollectionItem<"blog">` is the item type of that collection; while the interface is empty it is the type of `HamurRunTimeCollections`, else `ContentEntry`. `CollectionField<"blog">` is `keyof CollectionItem<"blog">` as strings; a schema whose output has an open index signature (`Record<string, unknown>`) makes it `string`.
 
 ### `CollectionItemOf`, `Serialized`
 
@@ -577,7 +583,7 @@ A `minHeading` or `maxHeading` that is not `"h1"` to `"h6"` throws `queryCollect
 
 ### `queryCollection`
 
-`queryCollection(event, name)` from a handler: the same `CollectionQueryBuilder`, over any collection, `expose: false` ones included. A name that is no collection fails with `queryCollection: unknown collection "nope"`.
+`queryCollection(event, name)` from a handler: the same `CollectionQueryBuilder`, over any collection, `expose: false` ones included, and over a collection made while the app runs on the site of `event` (`HamurRunTimeCollections`), which `@hamur/cms` keeps. A name that is no collection fails with `queryCollection: unknown collection "nope"`.
 
 ```ts
 import { queryCollection } from "@hamur/content/server"
@@ -678,7 +684,19 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `DbStore`
 
-`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>; merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>; searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined }`. `query` answers the entries in the query's order, or their number with `count`. `merge` answers a mixed collection's file entries with the rows of the request's site merged over them, which `@hamur/content` then queries in memory. `searchIndex` answers what reads the search index of a collection for a request's site, `undefined` for a collection without one; `searchCollection` ranks with it. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+`{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>; merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>; collection?(name: string, event: HamurEvent): Promise<QueriedCollection | undefined>; searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined }`. `query` answers the entries in the query's order, or their number with `count`. `merge` answers a mixed collection's file entries with the rows of the request's site merged over them, which `@hamur/content` then queries in memory. `collection` answers the collection `name` made at run time on the site of `event`, `undefined` without one; it is asked by `queryCollection(event, name)` for a name `content.config.ts` does not have. `searchIndex` answers what reads the search index of a collection for a request's site, `undefined` for a collection without one; `searchCollection` ranks with it. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+
+### `answerExposed`
+
+`answerExposed(store, name, build, event?)` runs the query `build()` returns over the exposed collection `name` of `store` and answers the entries `event` may read: 404 for a collection that is not exposed, 400 with the message of a `QueryError`. REST and GraphQL answer through it, and `/api/_cms/` of `@hamur/cms`.
+
+### `restQuery`
+
+`restQuery(input: unknown): CollectionQuery`: the query of a query string in the form [REST](#get-apicontentcollection) takes; an unknown parameter or a bad value throws a `QueryError`.
+
+### `QueriedCollection`
+
+`{ type: "page" | "data"; order?: [string, "ASC" | "DESC"]; store?: "db" }`: what a query needs to know of its collection. `DbStore.collection` answers it.
 
 ### `toSql`
 

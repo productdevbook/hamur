@@ -251,7 +251,9 @@ function suite(
         state: "file, edited",
         note: FILE_CHANGED,
       })
-      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { order: 1 } })).toEqual({
+      expect(
+        await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here", order: 1 } }),
+      ).toEqual({
         version: 2,
         state: { state: "file, edited" },
       })
@@ -260,6 +262,17 @@ function suite(
         order: 1,
         [FILE_HASH]: await fileHash(intro),
       })
+    })
+
+    test("a save of a file entry drops the fields its data leaves out and keeps the body and what the build derived", async () => {
+      docFiles = [{ ...doc("intro", "Intro", "Welcome"), description: "Old", stem: "intro" } as ContentEntry]
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Intro" } })
+      expect((await docRow("intro"))!.data).toEqual({ description: null, [FILE_HASH]: await fileHash(docFiles[0]!) })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body: "Other" })
+      await publishEntry(writer(), "docs", "intro", { version: 2 })
+      expect(await docs()).toEqual([
+        expect.objectContaining({ id: "intro", title: "Intro", description: null, stem: "intro", body: "Other" }),
+      ])
     })
 
     test("a file entry of a mixed collection whose body is a string saves again and reads back as that string", async () => {

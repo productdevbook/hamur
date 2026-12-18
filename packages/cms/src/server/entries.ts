@@ -19,7 +19,7 @@ import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
-import { isSingleton } from "./singletons.ts"
+import { createCollectionReader } from "./collections.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
 const COLUMNS = { id: "id", path: "path", locale: "locale", body: "body" } as const
@@ -59,6 +59,8 @@ export interface EntryStoreOptions {
   request?(event: HamurEvent | undefined): Promise<EntryRequest>
   /** The most values one statement binds: `100` on a `d1` connection, none on the others. */
   maxValues?: number
+  /** Every collection of `content.config.ts`: a collection a site made in the admin never takes the name of one. */
+  app?: readonly string[]
 }
 
 /** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -205,9 +207,12 @@ const isLookup = (query: CollectionQuery): boolean =>
  * `cms:<tenant>:<collection>` before it runs, a singleton's `cms:<tenant>:settings` too, and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
  * published rows are read through a cached function keyed `["<tenant>","<collection>"]`, tagged `cms:<tenant>:<collection>` and
  * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
- * are read each time.
+ * are read each time. `collection` is the one the site of the request made in the admin.
  */
-export function createEntryStore({ database, request = fromRequest, maxValues }: EntryStoreOptions): DbStore {
+export function createEntryStore({ database, request = fromRequest, maxValues, app = [] }: EntryStoreOptions): DbStore {
+  const collections = createCollectionReader(database, app)
+  const made = async (tenant: string, name: string) =>
+    app.includes(name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
   const published = defineCachedFunction(
     async function cmsMixedRows(tenant: string, collection: string): Promise<PublishedRows> {
       const db = database()
@@ -227,6 +232,10 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
     },
   )
   return {
+    async collection(name, event) {
+      const found = await made(useSiteConfig(event).tenant, name)
+      return found && { type: found.type }
+    },
     async merge(name, files, given) {
       const asked = await request(given)
       const { tenant, event } = asked
@@ -258,7 +267,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
         await cacheTag(
           event,
           collectionTag(tenant, name),
-          ...((await isSingleton(db, tenant, name)) ? [settingsTag(tenant)] : []),
+          ...((await made(tenant, name))?.singleton ? [settingsTag(tenant)] : []),
         )
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)

@@ -175,7 +175,14 @@ describe("the files and the server templates of a build", () => {
     reset: () => {},
   }
 
-  async function built(llms: LlmsOptions["sections"], preset: string, files: Record<string, string> = {}) {
+  const cms = defineModule({ meta: { name: "@hamur/cms" }, setup: () => {} })
+
+  async function built(
+    llms: LlmsOptions["sections"],
+    preset: string,
+    files: Record<string, string> = {},
+    modules: Array<ReturnType<typeof cms>> = [],
+  ) {
     const app = await createApp({ "app/pages/index.ts": 'export default () => "home";', ...files })
     apps.push(app)
     const content = defineModule({
@@ -189,7 +196,7 @@ describe("the files and the server templates of a build", () => {
         preset,
         site: { url: "https://example.com" },
         routeRules: { "/docs/locked": { basicAuth: { username: "admin", password: "secret" } } },
-        use: [content()],
+        use: [content(), ...modules],
       },
     })
     const source = (name: string) => hamur.vfs.source(`#hamur/content/${name}`, "server")
@@ -213,6 +220,17 @@ describe("the files and the server templates of a build", () => {
     expect(files).toEqual(["/docs/intro.md", "/llms-full.txt", "/llms.txt"])
     expect(llms).toContain("export const sections = [];")
     expect(full).toBe("export default {};\n")
+  })
+
+  test("with @hamur/cms a server preset leaves both llms files to it, whatever the sections read; the static preset writes them", async () => {
+    const served = await built(sections.slice(0, 1), "bun", {}, [cms()])
+    expect(served.files).toEqual(["/docs/intro.md"])
+    expect(served.llms).toContain('export const title = "Site";')
+    expect(served.llms).toContain('"entries":[{"collection":"docs","id":"intro"')
+    expect((await built([], "bun", {}, [cms()])).llms).toContain('export const title = "Site";')
+    const written = await built(sections.slice(0, 1), "static", {}, [cms()])
+    expect(written.files).toContain("/llms.txt")
+    expect(written.llms).toContain("export const title = undefined;")
   })
 
   test("the static preset writes every file", async () => {

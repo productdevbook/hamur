@@ -11,21 +11,38 @@ import {
   type NewEntry,
   type Writer,
 } from "../publish.ts"
+import {
+  collectionInput,
+  createCollection,
+  deleteCollection,
+  listCollections,
+  updateCollection,
+  type SiteCollection,
+} from "../collections.ts"
+import { jsonSchema } from "../json-schema.ts"
 import { createMenu, deleteMenu, entryRef, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
 import type { CmsMenuItem } from "../../types.ts"
+import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { checkFeeds } from "../feeds.ts"
-import { dashboard, listEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
+import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import { readSettings, saveFeeds } from "./settings.ts"
 import { appPathOf, urlOf } from "./shell.ts"
-import type { AdminDeps } from "./types.ts"
+import type { AdminCollection, AdminDeps, AdminRole } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
 
 type Body = Record<string, unknown>
+
+/** An item of `GET collections`; `version` is `null` for one of `content.config.ts`, which the admin only shows. */
+export interface ListedCollection extends AdminCollection {
+  singleton: boolean
+  app: boolean
+  version: number | null
+}
 
 const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "cache-control": "private, no-store" } })
@@ -40,6 +57,12 @@ export const EDITORS_ONLY = "Only an admin or editor of this site can edit menus
 
 /** The refusal of a settings save by a member who is not an admin of the site. */
 export const SETTINGS_ADMIN_ONLY = "Only an admin of this site can change its settings"
+
+/** The refusal of a write of a collection by a member who is not an admin of the site. */
+export const COLLECTIONS_ADMIN_ONLY = "Only an admin of this site can change its collections"
+
+/** The fields `@hamur/content` gives every page entry, set or not. */
+const PAGE_FIELDS = ["title", "description", "seo", "navigation", "draft"]
 
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
 
@@ -89,12 +112,11 @@ function dataOf(body: Body, required: boolean): Record<string, unknown> | undefi
 
 async function newEntry(
   body: Body,
-  db: Database,
-  tenant: string,
+  { db, tenant, app }: Writer,
   collection: string,
 ): Promise<NewEntry & { id: string }> {
   const id =
-    optionalText(body, "id") ?? ((await isSingleton(db, tenant, collection)) ? SINGLETON_ID : crypto.randomUUID())
+    optionalText(body, "id") ?? ((await isSingleton(db, tenant, collection, app)) ? SINGLETON_ID : crypto.randomUUID())
   const locale = optionalText(body, "locale")
   const path = pathOf(body)
   return {
@@ -122,14 +144,55 @@ const keyOf = (segment: PropertyKey | StandardSchemaV1.PathSegment) => {
   return typeof key === "symbol" ? String(key) : key
 }
 
+/** A collection the request writes to, what its `data` must pass, whether files are under its rows and whether the site made it. */
+interface Edited {
+  name: string
+  schema: StandardSchemaV1 | undefined
+  form: AdminCollection["schema"]
+  mixed: boolean
+  made: boolean
+}
+
+/** The collection `name` of the request's site, one of `content.config.ts` first. */
+function editedOf(deps: AdminDeps, made: readonly SiteCollection[], name: string): Edited | undefined {
+  const own = deps.admin.collections.find((collection) => collection.name === name)
+  if (own)
+    return {
+      name,
+      schema: deps.schemas[name],
+      form: own.schema,
+      mixed: deps.mixed?.collections.includes(name) ?? false,
+      made: false,
+    }
+  const found = made.find((collection) => collection.name === name)
+  return found && { name, schema: jsonSchema(found.schema), form: found.schema, mixed: false, made: true }
+}
+
+/**
+ * The `data` of a save its schema checks: what is sent, or what the entry keeps when none is, against the schema a site has changed since.
+ * The editor of a merged entry sends the page fields of the file back as they are, which a closed schema need not name.
+ */
+async function savedData(
+  { form, mixed, made }: Edited,
+  data: Record<string, unknown> | undefined,
+  read: () => Promise<Pick<AdminEntry, "entry"> | undefined>,
+): Promise<Record<string, unknown> | undefined> {
+  if (data === undefined) return made ? (await read())?.entry.data : undefined
+  if (!mixed || form.additionalProperties !== false) return data
+  const named = isObject(form.properties) ? form.properties : {}
+  const kept = (await read())?.entry.data ?? {}
+  const isKept = (field: string) =>
+    PAGE_FIELDS.includes(field) && !Object.hasOwn(named, field) && same(data[field], kept[field])
+  return Object.fromEntries(Object.entries(data).filter(([field]) => !isKept(field)))
+}
+
 /** The 422 of `data` the collection's schema refuses, with every issue; `undefined` when it passes or the collection has none. */
 async function refuseData(
-  deps: AdminDeps,
-  collection: string,
+  edited: Edited,
   id: string,
   data: Record<string, unknown> | undefined,
 ): Promise<Response | undefined> {
-  const schema = deps.schemas[collection]
+  const { schema, name: collection } = edited
   if (data === undefined || !schema) return undefined
   const result = await schema["~standard"].validate(data)
   if (!result.issues) return undefined
@@ -188,6 +251,10 @@ function sentPage({ admin }: AdminDeps, path: unknown): URL {
   return answeredAt(admin, url)
 }
 
+/** The file entries of a collection of files and rows, `undefined` for any other. */
+const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
+  mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
+
 /** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
 async function sharePreview(
   event: HamurEvent,
@@ -198,7 +265,7 @@ async function sharePreview(
   id: string,
 ) {
   const { path } = await bodyOf(event)
-  const found = await readEntry(db, tenant, collection, id)
+  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
   if (!found) return noEntry(collection, id)
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(deps, path)
@@ -267,6 +334,40 @@ async function menus(
   return answerMessage(404, "Not Found")
 }
 
+/** `collections` and `collections/<name>`: the app's, which nothing writes, and those the site made. */
+async function collections(
+  event: HamurEvent,
+  deps: AdminDeps,
+  db: Database,
+  tenant: string,
+  { user, role, made }: { user: string; role: AdminRole; made: readonly SiteCollection[] },
+  name: string | undefined,
+): Promise<Response> {
+  const { method } = event.request
+  if (method === "GET" && name === undefined)
+    return answer({
+      items: [
+        ...deps.admin.collections.map((collection) => ({ ...collection, singleton: false, app: true, version: null })),
+        ...made.map((collection) => ({ ...collection, app: false })),
+      ] satisfies ListedCollection[],
+    })
+  if (!(name === undefined ? ["POST"] : ["PATCH", "DELETE"]).includes(method)) return answerMessage(404, "Not Found")
+  if (role !== "admin") return answerMessage(403, COLLECTIONS_ADMIN_ONLY)
+  const body = await bodyOf(event)
+  const writer = { db, tenant, user, app: deps.appCollections }
+  if (name === undefined) return answer(await createCollection(writer, body.name, collectionInput(body, "name")), 201)
+  if (deps.appCollections.includes(name))
+    return answerMessage(403, `${name} is a collection of the app; content.config.ts defines it`)
+  const current = made.find((collection) => collection.name === name)
+  if (!current) return answerMessage(404, `no collection ${shown(name)} on this site`)
+  const version = versionOf(body)
+  if (method === "DELETE") return answer(await deleteCollection(writer, name, version))
+  const { name: sent = name, ...change } = body
+  if (sent !== name)
+    throw bad(`the name of the collection ${shown(name)} never changes; it cannot become ${shown(sent)}`)
+  return answer(await updateCollection(writer, current, version, collectionInput(change, "version", current)))
+}
+
 /** `redirects`. */
 async function redirects(event: HamurEvent, site: RedirectSite): Promise<Response> {
   const { method } = event.request
@@ -290,8 +391,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const { method } = event.request
   const announce = deps.announce ? { announce: deps.announce } : {}
-  const names = deps.admin.collections.map(({ name }) => name)
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
+  const made = await listCollections(db, tenant, deps.appCollections)
+  const names = [...deps.admin.collections, ...made].map(({ name }) => name)
   if (first === "dashboard" && collection === undefined && method === "GET")
     return answer(await dashboard(db, tenant, names, await deps.searchIndex?.(tenant)))
   if ((first === "menus" && id === undefined) || (first === "redirects" && collection === undefined)) {
@@ -305,6 +407,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       ...(outputAt ? { outputAt: (path) => outputAt(event, path) } : {}),
     })
   }
+  if (first === "collections" && id === undefined)
+    return collections(event, deps, db, tenant, { user: access.user, role: access.role, made }, collection)
   if (first === "settings" && collection === undefined) {
     if (method === "GET") return answer(await readSettings(db, tenant))
     if (method !== "PATCH") return answerMessage(404, "Not Found")
@@ -312,16 +416,21 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     const body = await bodyOf(event)
     const other = Object.keys(body).find((key) => key !== "feeds")
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
-    const pages = deps.admin.collections.filter(({ type }) => type === "page").map(({ name }) => name)
-    return answer(await saveFeeds(db, tenant, access.user, checkFeeds(body.feeds, pages, deps.admin.path)))
+    const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
+    const feeds = checkFeeds(body.feeds, pages, deps.admin.path, deps.answered)
+    const saved = await saveFeeds(db, tenant, access.user, feeds)
+    deps.feedsSaved?.(tenant)
+    return answer(saved)
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
-  if (!names.includes(collection)) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
+  const edited = editedOf(deps, made, collection)
+  if (!edited) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
   const { mixed } = deps
   const writer: Writer = {
     db,
     tenant,
     user: access.user,
+    app: deps.appCollections,
     ...announce,
     ...(mixed
       ? {
@@ -334,20 +443,26 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   }
   const publisher = access.role === "admin"
   if (id === undefined) {
-    if (method === "GET")
-      return answer(await listEntries(db, tenant, collection, listQuery(new URL(event.request.url).searchParams)))
+    if (method === "GET") {
+      const query = listQuery(new URL(event.request.url).searchParams)
+      const files = await filesOf(deps, collection)
+      return answer(
+        files
+          ? await listMixedEntries(db, tenant, collection, query, files)
+          : await listEntries(db, tenant, collection, query),
+      )
+    }
     if (method === "POST") {
-      const entry = await newEntry(await bodyOf(event), db, tenant, collection)
+      const entry = await newEntry(await bodyOf(event), writer, collection)
       return (
-        (await refuseData(deps, collection, entry.id, entry.data)) ??
-        answer(await createEntry(writer, collection, entry), 201)
+        (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
       )
     }
     return answerMessage(404, "Not Found")
   }
   if (action === undefined) {
     if (method === "GET") {
-      const entry = await readEntry(db, tenant, collection, id)
+      const entry = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
       if (!entry) return noEntry(collection, id)
       const page = await pageOf(event, deps, entry.entry)
       return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
@@ -359,9 +474,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
         if (status !== undefined && status !== "draft")
           return answerMessage(403, `${collection}/${id} is ${status}; only an admin of this site can save it`)
       }
-      return (
-        (await refuseData(deps, collection, id, edit.data)) ?? answer(await updateEntry(writer, collection, id, edit))
+      const data = await savedData(edited, edit.data, async () =>
+        readEntry(db, tenant, collection, id, await filesOf(deps, collection)),
       )
+      return (await refuseData(edited, id, data)) ?? answer(await updateEntry(writer, collection, id, edit))
     }
     if (method === "DELETE") {
       if (!publisher) return answerMessage(403, ADMIN_ONLY)
@@ -388,7 +504,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the menus, the redirects and the settings of the admin, for a
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects and the settings of the admin, for a
  * member of the request's tenant. Every write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {
