@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, test } from "bun:test"
+import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { DiagnosticError, diagnostic } from "hamur/server/internal"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -61,8 +61,9 @@ function migrationSuite(
       for (const table of ["_hamur_migrations", "m_a", "m_b", "m_c"]) await db.exec(`drop table if exists ${table}`)
       await db.close()
     })
-    afterAll(async () => {
-      for (const db of opened) await db.close()
+    // Bun.SQL opens its whole pool on the first query; a test's databases held to the end would outnumber the server's connections.
+    afterEach(async () => {
+      for (const db of opened.splice(0)) await db.close()
     })
 
     test("each file runs once, in order, recorded with its checksum; a second run applies nothing", async () => {
