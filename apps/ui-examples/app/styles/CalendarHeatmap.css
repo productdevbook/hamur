@@ -157,6 +157,7 @@
 }
 .heatmap-viewport {
   overflow-x: auto;
+  background: var(--demo-surface);
   scroll-padding-inline-start: 40px;
 }
 .heatmap-grid {
@@ -181,10 +182,6 @@
   inset-inline-start: 0;
   z-index: 1;
   background: var(--demo-surface);
-}
-.heatmap:not(.heatmap-vertical)
-  .heatmap-weekday:not([data-weekday='1'], [data-weekday='3'], [data-weekday='5']) {
-  color: transparent;
 }
 .heatmap-vertical .heatmap-weekday {
   text-align: center;
