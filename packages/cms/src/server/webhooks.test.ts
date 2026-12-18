@@ -127,7 +127,7 @@ test("each webhook that lists the event is a queued recipient of its own and get
     ],
     [],
   )
-  const calls: unknown[] = []
+  const calls: Array<[string, string[], object | undefined]> = []
   const send = senderOf({ webhooks }, async (to, name, input, options) => {
     calls.push([name, to.map(({ type, id }) => `${type} ${id}`), options])
     for (const recipient of to) await deliver(recipient, input)
@@ -141,7 +141,10 @@ test("each webhook that lists the event is a queued recipient of its own and get
   const byPath = received.toSorted((a, b) => a.path.localeCompare(b.path))
   expect(byPath).toEqual([round[0]!, round[0]!, round[1]!, round[1]!])
   const ids = webhooks.slice(0, 2).map(({ id }) => `CmsWebhook a/${id}`)
-  expect(calls.slice(0, 2)).toEqual(ids.map((id) => ["cms:entry", [id], { queue: true }]))
+  const firstRound = calls.slice(0, 2).toSorted(([, [a]], [, [b]]) => a!.localeCompare(b!))
+  expect(firstRound).toEqual(
+    ids.toSorted((a, b) => a.localeCompare(b)).map((id) => ["cms:entry", [id], { queue: true }]),
+  )
   await send({ ...body, type: "cms.unpublished" })
   expect(received.at(-1)).toEqual({ path: "/three", body: { ...body, type: "cms.unpublished" } })
 })

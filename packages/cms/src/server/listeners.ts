@@ -25,8 +25,8 @@ export const listenersId = async ({ tenant, collection, id }: EntryKey): Promise
 export const keptBody = (event: EntryWebhook): string =>
   JSON.stringify({ collection: event.collection, id: event.id, event })
 
-export const keptRow = (db: Database, { tenant, id }: RetryKey): Promise<Retry | undefined> =>
-  db.first<Retry>`SELECT tenant_id, id, what, body, attempts, created_at FROM cms_retries WHERE tenant_id = ${tenant} AND id = ${id}`
+export const keptRow = async (db: Database, { tenant, id }: RetryKey): Promise<Retry | undefined> =>
+  await db.first<Retry>`SELECT tenant_id, id, what, body, attempts, created_at FROM cms_retries WHERE tenant_id = ${tenant} AND id = ${id}`
 
 /** Deletes the row while it still keeps the event of `body`. */
 export async function dropKept(db: Database, { tenant_id, id, body }: Retry): Promise<boolean> {

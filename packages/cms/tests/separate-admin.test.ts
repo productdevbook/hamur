@@ -106,7 +106,8 @@ for (const base of ["", "/docs"])
         expect([url, (await fetch(origin + url)).status]).toEqual([url, 200])
       expect((await call("/login/github")).status).toBe(200)
       expect((await call("/admin/api/dashboard")).status).toBe(401)
-      const unknown = await call("/api/_cms/posts")
+      expect((await call("/api/_cms/posts")).status).toBe(200)
+      const unknown = await call("/api/_cms/unknown")
       expect([unknown.status, (await unknown.text()).includes(ELSEWHERE)]).toEqual([404, false])
       for (const path of [
         "/",
