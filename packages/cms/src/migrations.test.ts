@@ -22,7 +22,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   },
   cms_domains: {
     columns: ["host", "tenant_id", "verify_token", "verified_at", "is_primary"],
-    primaryKey: ["host"],
+    primaryKey: ["tenant_id", "host"],
   },
   cms_memberships: {
     columns: ["tenant_id", "user_id", "role", "created_at"],
@@ -135,7 +135,10 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
 /** The indexes of a table, other than the primary key; `unique` ones keep a path, a slug or a name once per tenant. */
 const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
   cms_tenants: [{ unique: true, columns: ["slug"] }],
-  cms_domains: [{ unique: true, columns: ["tenant_id", "is_primary"] }],
+  cms_domains: [
+    { unique: true, columns: ["tenant_id", "is_primary"] },
+    { unique: true, columns: ["host"] },
+  ],
   cms_memberships: [{ unique: false, columns: ["user_id"] }],
   cms_entries: [
     { unique: true, columns: ["tenant_id", "collection", "locale", "path"] },
@@ -233,7 +236,8 @@ async function readBack(db: Database): Promise<void> {
     expect(await primaryKeyOf(db, table), `${table} primary key`).toEqual(shape.primaryKey)
     const found = await indexesOf(db, table)
     const wanted = INDEXES[table] ?? []
-    expect(found.length, `${table} indexes`).toBe(wanted.length)
+    const lookup = table === "cms_domains" && db.dialect === "mysql" ? 1 : 0
+    expect(found.length, `${table} indexes`).toBe(wanted.length + lookup)
     for (const index of wanted)
       expect(
         found.some((candidate) => sameColumns(candidate, index, db.dialect)),
@@ -323,6 +327,28 @@ function suite(
         { from_path: "/moved", to_path: "/y", source: "manual", collection: null, entry_id: null },
       ])
       await db.exec("delete from cms_redirects")
+    })
+
+    test("a domain stored before two sites could claim one is there after, and only one of them has it verified", async () => {
+      const files = await migrationsOf(dialect)
+      const before = files.findIndex(({ name }) => name === "domain_claims")
+      await reset()
+      await apply(db, files.slice(0, before))
+      await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
+        values ('a.com', 'a', 't', ${iso}, 1)`
+      await apply(db, wrangler ? files.slice(before) : files)
+      const claim = async (host: string, tenant: string, verified: string | null, primary = 0) =>
+        await db.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary)
+          values (${host}, ${tenant}, 't', ${verified}, ${primary})`
+      await claim("a.com", "b", null)
+      await claim("a.com", "c", null)
+      await expect(claim("a.com", "d", iso)).rejects.toThrow()
+      await expect(claim("a.com", "b", null)).rejects.toThrow()
+      await expect(claim("other.com", "a", iso, 1)).rejects.toThrow()
+      expect(await db.sql`select tenant_id from cms_domains where host = 'a.com' and verified_at is not null`).toEqual([
+        { tenant_id: "a" },
+      ])
+      await db.exec("delete from cms_domains")
     })
 
     test("every table's columns, primary key and indexes read back as designed", async () => {
@@ -440,9 +466,7 @@ describe("the files", () => {
       expect(created.sort(), dialect).toEqual(Object.keys(TABLES).sort())
     }
     for (const [table, shape] of Object.entries(TABLES))
-      expect(shape.primaryKey[0], table).toBe(
-        table === "cms_tenants" ? "id" : table === "cms_domains" ? "host" : "tenant_id",
-      )
+      expect(shape.primaryKey[0], table).toBe(table === "cms_tenants" ? "id" : "tenant_id")
   })
 
   test("a dialect's files use its own types", async () => {

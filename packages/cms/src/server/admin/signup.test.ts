@@ -1,0 +1,700 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
+import { cachedHandler } from "../../../../hamur/src/server/cache.ts"
+import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
+import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
+import { runHandler } from "../../../../hamur/src/server/handler.ts"
+import { memoryDriver } from "../../../../hamur/src/server/storage/drivers/memory.ts"
+import { mountStorage, unmountStorage } from "../../../../hamur/src/server/storage/index.ts"
+import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
+import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
+import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
+import openD1 from "../../../../db/src/connectors/d1.ts"
+import { fakeD1 } from "../../../../db/src/connectors/d1-fake.ts"
+import type { Connector } from "../../../../db/src/runtime/connector.ts"
+import { createDatabase } from "../../../../db/src/runtime/database.ts"
+import { migrate } from "../../../../db/src/runtime/migrate.ts"
+import type { Database, Dialect } from "../../../../db/src/types.ts"
+import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
+import { MIGRATIONS_DIR } from "../../build/migrations.ts"
+import { createCmsTenantSource, createTenantReader, finishSignups, settingsOf } from "../tenants.ts"
+import { setAuthz } from "../../../../hamur/src/server/authz/define.ts"
+import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
+import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
+import { answerAdminApi } from "./api.ts"
+import { NO_RESOLVER, type AdminDomain } from "./domains.ts"
+import { answerAdminPage } from "./shell.ts"
+import { NO_DATABASES } from "./signup.ts"
+import type { AdminDeps } from "./types.ts"
+
+const RESOLVER = "https://dns.test/query?ct=json"
+const titled: StandardSchemaV1 = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate: (value) =>
+      typeof (value as { title?: unknown }).title === "string" ? { value } : { issues: [{ message: "Required" }] },
+  },
+}
+
+let db: Database
+/** The TXT records of the fake resolver by name, each as `application/dns-json` gives its data; a `Response` answers as it is. */
+let records: Record<string, string[] | Response> = {}
+let asked: string[] = []
+/** Answers of the resolver beside the records asked for, such as those of a name that is an alias. */
+let more: Array<{ name: string; type: number; data: string }> = []
+
+const deps: AdminDeps = {
+  admin: {
+    path: "/admin",
+    baseURL: "/",
+    trailingSlash: "ignore",
+    assets: { styles: [] },
+    collections: [
+      { name: "authors", type: "data", schema: {} },
+      { name: "docs", type: "page", schema: {} },
+      { name: "posts", type: "page", schema: {} },
+    ],
+  },
+  schemas: { posts: titled },
+  mixed: { collections: ["docs"], files: async () => [], maxRows: 10 },
+  appCollections: ["authors", "docs", "posts"],
+  db: () => db,
+  user: async (event) => event.request.headers.get("x-user") ?? undefined,
+  tenant: (event) => event.request.headers.get("x-tenant") ?? "base",
+  site: () => ({ name: "Example" }),
+  login: "/login",
+  announce: async () => {},
+  tenancy: { baseDomain: "sites.example.com", signup: true, plan: "free", isolation: "rows", dnsResolver: RESOLVER },
+  handoff: async (_event, tenant) => `https://${tenant}.sites.example.com/admin/handoff?token=t`,
+  fetch: async (url) => {
+    asked.push(url)
+    const name = new URL(url).searchParams.get("name")!
+    const found = records[name]
+    if (found instanceof Response) return found.clone()
+    const answers = (found ?? []).map((data) => ({ name: `${name}.`, type: 16, data }))
+    return Response.json({ Status: found ? 0 : 3, Answer: [...answers, ...more] })
+  },
+}
+
+const silent = { dev: false, warn: () => {} }
+beforeAll(async () => {
+  configureAppKey(btoa("k".repeat(32)), silent)
+  await useCmsPolicies({
+    database: () => db,
+    user: deps.user,
+    tenant: deps.tenant,
+    files: { collections: [], files: async () => [] },
+  })
+})
+afterAll(async () => {
+  configureAppKey(undefined, silent)
+  setAuthz(undefined)
+  await unmountStorage("ratelimit")
+  await unmountStorage("cache")
+  await unmountStorage("signup-answers")
+})
+
+function eventOf(path: string, user: string | undefined, tenant: string, method: string, json?: unknown): HamurEvent {
+  const headers = new Headers({ "x-tenant": tenant, "sec-fetch-site": "same-origin" })
+  if (user) headers.set("x-user", user)
+  if (json !== undefined) headers.set("content-type", "application/json")
+  return createEvent(
+    new Request(`https://example.com${path}`, {
+      method,
+      headers,
+      ...(json === undefined ? {} : { body: JSON.stringify(json) }),
+    }),
+  )
+}
+
+async function call(
+  path: string,
+  {
+    user = "ada",
+    tenant = "base",
+    method = "POST",
+    json = {},
+    using = deps,
+  }: {
+    user?: string
+    tenant?: string
+    method?: string
+    json?: unknown
+    using?: AdminDeps
+  } = {},
+): Promise<[number, any]> {
+  const body = method === "GET" ? undefined : json
+  const response = await answerAdminApi(eventOf(`/admin/api/${path}`, user, tenant, method, body), using)
+  return [response.status, await response.json()]
+}
+
+const signup = (slug: unknown, user = "ada", using = deps, name: unknown = "Ada's site") =>
+  call("signup", { user, json: { name, slug }, using })
+
+async function migrationsOf(dialect: Dialect) {
+  const dir = join(MIGRATIONS_DIR, dialect)
+  return Promise.all(
+    (await readdir(dir)).sort().map(async (file) => {
+      const [, id, name] = /^(\d+)_(\w+)\.sql$/.exec(file)!
+      return { id: id!, name: name!, file, sql: await Bun.file(join(dir, file)).text(), checksum: file }
+    }),
+  )
+}
+
+const TABLES = ["tenants", "domains", "memberships", "menus", "entries", "revisions", "audit"].map(
+  (name) => `cms_${name}`,
+)
+const taken = (slug: string) => [409, { message: `The address ${slug}.sites.example.com is taken` }]
+const statusOf = async (id: string) =>
+  (await db.first<{ status: string }>`select status from cms_tenants where id = ${id}`)?.status
+
+function suite(
+  name: string,
+  dialect: Dialect,
+  open: () => Connector | Promise<Connector>,
+  { skip, exec }: { skip?: string; exec?: boolean } = {},
+) {
+  describe.skipIf(skip !== undefined)(skip ? `${name} (skipped: ${skip})` : name, () => {
+    const drop = async () => {
+      const tables = (await migrationsOf(dialect)).flatMap(({ sql }) =>
+        [...sql.matchAll(/^create table (\w+)/gm)].map((m) => m[1]!),
+      )
+      for (const table of [...tables, "_hamur_migrations"]) await db.exec(`drop table if exists ${table}`)
+    }
+    beforeAll(async () => {
+      db = createDatabase("default", dialect, open)
+      if (dialect !== "sqlite") await drop()
+      const files = await migrationsOf(dialect)
+      if (exec) for (const file of files) await db.exec(file.sql)
+      else await migrate(db, files)
+    })
+    afterAll(async () => {
+      if (dialect !== "sqlite") await drop()
+      await db.close()
+    })
+    beforeEach(async () => {
+      mountStorage("ratelimit", memoryDriver())
+      mountStorage("cache", memoryDriver())
+      mountStorage("signup-answers", memoryDriver())
+      records = {}
+      asked = []
+      more = []
+      for (const table of TABLES) await db.exec(`delete from ${table}`)
+    })
+
+    describe("signup", () => {
+      test("makes the site, its verified primary domain, its admin, a first page and the main menu, active, and answers the handoff", async () => {
+        const announced: unknown[] = []
+        const using = { ...deps, announce: async (one: unknown) => void announced.push(one) }
+        expect(await signup("ada", "u1", using, "  Ada's site ")).toEqual([
+          201,
+          { tenant: "ada", url: "https://ada.sites.example.com/admin/handoff?token=t" },
+        ])
+        const [site] = await db.sql<Record<string, unknown>>`select * from cms_tenants`
+        expect(site).toMatchObject({ id: "ada", slug: "ada", name: "Ada's site", plan: "free", status: "active" })
+        expect(settingsOf(site!.settings)).toEqual({})
+        const [domain, ...others] = await db.sql<Record<string, unknown>>`select * from cms_domains`
+        expect([domain!.host, domain!.tenant_id, Number(domain!.is_primary), others]).toEqual([
+          "ada.sites.example.com",
+          "ada",
+          1,
+          [],
+        ])
+        expect(domain!.verified_at).not.toBeNull()
+        expect(await db.sql`select tenant_id, user_id, role from cms_memberships`).toEqual([
+          { tenant_id: "ada", user_id: "u1", role: "admin" },
+        ])
+        expect(await db.sql`select tenant_id, collection, id, path, status, version from cms_entries`).toMatchObject([
+          { tenant_id: "ada", collection: "posts", id: "index", path: "/", status: "published" },
+        ])
+        expect(await db.sql`select entry_id from cms_revisions where tenant_id = 'ada'`).toEqual([
+          { entry_id: "index" },
+        ])
+        expect(announced).toEqual([{ tenant: "ada", collection: "posts", id: "index", version: 1 }])
+        expect(await call("menus", { user: "u1", tenant: "ada", method: "GET" })).toMatchObject([
+          200,
+          { items: [{ name: "main", version: 1, items: [{ label: "Home", entry: "posts/index" }] }] },
+        ])
+        const entry = await call("c/posts/index", { user: "u1", tenant: "ada", method: "GET" })
+        expect(entry).toMatchObject([200, { entry: { data: { title: "Ada's site" } } }])
+        expect(await createCmsTenantSource({ database: () => db }).lookup("ada.sites.example.com")).toMatchObject({
+          id: "ada",
+          url: "https://ada.sites.example.com",
+        })
+      })
+
+      test("without a page collection that takes a title alone the menu links / and no page is made", async () => {
+        const strict: StandardSchemaV1 = {
+          "~standard": { version: 1, vendor: "test", validate: () => ({ issues: [{ message: "author: Required" }] }) },
+        }
+        expect((await signup("ada", "u1", { ...deps, schemas: { posts: strict } }))[0]).toBe(201)
+        expect(await db.sql`select id from cms_entries`).toEqual([])
+        expect((await call("menus", { user: "u1", tenant: "ada", method: "GET" }))[1].items[0].items).toEqual([
+          { label: "Home", url: "/" },
+        ])
+      })
+
+      test("a taken address is the 409 and a reserved one the 422, and neither writes a row", async () => {
+        expect((await signup("a", "u1"))[0]).toBe(201)
+        expect(await signup("a", "u2")).toEqual(taken("a"))
+        expect(await signup("a", "u1")).toEqual(taken("a"))
+        for (const slug of ["www", "admin", "api", "mail", "base"])
+          expect(await signup(slug, `r-${slug}`)).toEqual([
+            422,
+            { message: `${slug} is reserved; choose another address` },
+          ])
+        expect(await db.sql`select id from cms_tenants`).toEqual([{ id: "a" }])
+        expect(await db.sql`select user_id from cms_memberships`).toEqual([{ user_id: "u1" }])
+      })
+
+      test("a slug that is no host label, looks like another or is not ASCII is a 422, and a name without a letter a 400", async () => {
+        const slugs = [
+          "",
+          "A",
+          "-a",
+          "a-",
+          "a.b",
+          "a/b",
+          "a_b",
+          "xn--80ak6aa92e",
+          "ab--c",
+          "\u0430da",
+          "ada\n",
+          "a".repeat(64),
+          7,
+        ]
+        for (const [index, slug] of slugs.entries()) {
+          const [status, { message }] = await signup(slug, `s${index}`)
+          expect([slug, status]).toEqual([slug, 422])
+          expect(message).toStartWith("slug must be 1 to 63 of a-z")
+        }
+        for (const name of ["", "  ", "a\nb", "a".repeat(101), 1, undefined])
+          expect((await call("signup", { json: { slug: "ok", name } }))[0]).toBe(400)
+        expect(await db.sql`select id from cms_tenants`).toEqual([])
+      })
+
+      test("of signups of one address at once one makes the site, and its rows are its own", async () => {
+        const answers = await Promise.all(["u1", "u2", "u3", "u4"].map((user) => signup("ada", user)))
+        expect(answers.map(([status]) => status).sort()).toEqual([201, 409, 409, 409])
+        for (const answer of answers) if (answer[0] === 409) expect(answer).toEqual(taken("ada"))
+        const winner = ["u1", "u2", "u3", "u4"][answers.findIndex(([status]) => status === 201)]!
+        expect(await db.sql`select user_id from cms_memberships`).toEqual([{ user_id: winner }])
+        expect(await db.sql`select host from cms_domains`).toHaveLength(1)
+        expect(await statusOf("ada")).toBe("active")
+      })
+
+      test("a batch that fails leaves nothing of the site", async () => {
+        await db.run`insert into cms_menus (tenant_id, id, name, items, version, updated_at) values ('ada', 'main', 'main', '[]', 1, ${new Date()})`
+        await expect(signup("ada", "u1")).rejects.toThrow()
+        expect(
+          await db.sql`select id from cms_tenants union all select host from cms_domains union all select user_id from cms_memberships union all select id from cms_entries`,
+        ).toEqual([])
+      })
+
+      test("a signup cut short after its batch is finished by its owner, by nobody else, and by the sweep", async () => {
+        await signup("ada", "u1")
+        await db.run`update cms_tenants set status = 'provisioning'`
+        expect(await signup("ada", "u2")).toEqual(taken("ada"))
+        expect(await statusOf("ada")).toBe("provisioning")
+        expect((await signup("ada", "u1"))[0]).toBe(201)
+        expect(await statusOf("ada")).toBe("active")
+        await db.run`update cms_tenants set status = 'provisioning'`
+        const errors: unknown[] = []
+        await finishSignups(db, { error: (error) => void errors.push(error) })
+        expect([await statusOf("ada"), errors]).toEqual(["active", []])
+        await db.run`update cms_tenants set status = 'suspended'`
+        await finishSignups(db, { error: (error) => void errors.push(error) })
+        expect(await statusOf("ada")).toBe("suspended")
+        expect(await signup("ada", "u1")).toEqual(taken("ada"))
+      })
+
+      test("a batch that is written but whose answer is lost makes the site", async () => {
+        const lossy = new Proxy(db, {
+          get: (target, key) =>
+            key === "batch"
+              ? async (statements: Parameters<Database["batch"]>[0]) => {
+                  await target.batch(statements)
+                  throw new Error("connection lost")
+                }
+              : Reflect.get(target, key),
+        })
+        expect((await signup("ada", "u1", { ...deps, db: () => lossy }))[0]).toBe(201)
+        expect(await statusOf("ada")).toBe("active")
+      })
+
+      test("needs a session, the base host, cms.tenancy.signup and sites kept by rows", async () => {
+        const body = { json: { name: "A", slug: "ada" } }
+        expect(await call("signup", { ...body, user: "" })).toEqual([401, { message: "Unauthorized" }])
+        expect((await call("signup", { ...body, tenant: "other" }))[0]).toBe(403)
+        expect((await signup("ada", "u1", { ...deps, tenancy: { ...deps.tenancy!, signup: false } }))[0]).toBe(403)
+        expect(await signup("ada", "u1", { ...deps, tenancy: { ...deps.tenancy!, isolation: "database" } })).toEqual([
+          501,
+          { message: NO_DATABASES },
+        ])
+        const foreign = eventOf("/admin/api/signup", "u1", "base", "POST", body.json)
+        foreign.request.headers.set("sec-fetch-site", "cross-site")
+        expect((await answerAdminApi(foreign, deps)).status).toBe(403)
+        expect(await db.sql`select id from cms_tenants`).toEqual([])
+      })
+
+      test("one user asks for ten addresses an hour, whatever the answers", async () => {
+        await signup("gone", "u0")
+        for (let at = 0; at < 10; at++) expect((await signup("gone", "u1"))[0]).toBe(409)
+        expect((await signup("free", "u1"))[0]).toBe(429)
+        expect((await signup("free", "u2"))[0]).toBe(201)
+      })
+
+      test("useTenant in a cached page shows the status once the site is active", async () => {
+        await signup("ada", "u1")
+        await db.run`update cms_tenants set status = 'provisioning'`
+        const useTenant = createTenantReader({ database: () => db })
+        const page = cachedHandler(async (event) => (await useTenant(event))!.status, {
+          maxAge: 600,
+          base: "signup-answers",
+        })
+        const read = async () => {
+          const event = createEvent(new Request("https://ada.sites.example.com/page"))
+          eventInternals(event).tenant = { tenant: "ada" } as SiteConfig
+          return (await runHandler(page, event)).text()
+        }
+        expect(await read()).toBe("provisioning")
+        expect(await read()).toBe("provisioning")
+        await signup("ada", "u1")
+        expect(await read()).toBe("active")
+      })
+
+      test("the page is open to any signed-in user of the base host and leads through the sign-in", async () => {
+        const page = (user: string | undefined, tenant: string, using = deps) =>
+          answerAdminPage(eventOf("/admin/signup", user, tenant, "GET"), using)
+        const out = await page(undefined, "base")
+        expect([out.status, out.headers.get("location")]).toEqual([302, "/admin/sign-in?redirect=%2Fadmin%2Fsignup"])
+        const shown = await page("new", "base")
+        expect(shown.status).toBe(200)
+        const html = await shown.text()
+        expect(html).toContain("<title>Create a site</title>")
+        expect(html).toContain('{"base":"/admin","signup":{"baseDomain":"sites.example.com"}}')
+        expect((await page("new", "other")).status).toBe(403)
+        const { tenancy: _, ...single } = deps
+        expect((await page("new", "base", single)).status).toBe(403)
+      })
+    })
+
+    describe("domains", () => {
+      const domains = (path: string, init: Parameters<typeof call>[1] = {}) =>
+        call(`domains${path}`, { user: "ada", tenant: "a", ...init })
+      const add = (host: unknown, init: Parameters<typeof call>[1] = {}) => domains("", { json: { host }, ...init })
+      const check = (host: string, init: Parameters<typeof call>[1] = {}) => domains(`/${host}/check`, init)
+      const grace = { user: "grace", tenant: "b" }
+      const { lookup } = createCmsTenantSource({ database: () => db })
+      const publish = ({ record }: AdminDomain, data = `"${record!.value}"`) => {
+        const before = records[record!.name]
+        records[record!.name] = [...(Array.isArray(before) ? before : []), data]
+      }
+      const verified = async (host: string, init: Parameters<typeof call>[1] = {}) => {
+        publish((await add(host, init))[1])
+        expect((await check(host, init))[0]).toBe(200)
+      }
+
+      beforeEach(async () => {
+        await signup("a", "ada")
+        await signup("b", "grace")
+      })
+
+      test("a domain serves the site only once its TXT record holds the token of its row", async () => {
+        const [status, added] = await add("www.shop.com")
+        expect(status).toBe(201)
+        expect(added).toEqual({
+          host: "www.shop.com",
+          verified: false,
+          primary: false,
+          record: {
+            name: "_hamur.www.shop.com",
+            type: "TXT",
+            value: expect.stringMatching(/^hamur-verify=[\w-]{43}$/),
+          },
+        })
+        expect(await lookup("www.shop.com")).toBeUndefined()
+        const none = [
+          409,
+          {
+            message: `No TXT record "${added.record.value}" at _hamur.www.shop.com yet; a change of DNS can take a while to show`,
+          },
+        ]
+        expect(await check("www.shop.com")).toEqual(none)
+        for (const wrong of [
+          '"hamur-verify="',
+          '"hamur-verify=other"',
+          `"x ${added.record.value}"`,
+          `"${added.record.value}x"`,
+        ])
+          publish(added, wrong)
+        more = [{ name: "other.test.", type: 16, data: `"${added.record.value}"` }]
+        expect(await check("www.shop.com")).toEqual(none)
+        more = [{ name: "_hamur.www.shop.com.", type: 5, data: added.record.value }]
+        expect(await check("www.shop.com")).toEqual(none)
+        more = []
+        expect(await lookup("www.shop.com")).toBeUndefined()
+        publish(added)
+        expect(await check("www.shop.com")).toEqual([200, { host: "www.shop.com", verified: true, primary: false }])
+        expect(asked.at(-1)).toBe("https://dns.test/query?ct=json&name=_hamur.www.shop.com&type=TXT")
+        expect(await lookup("www.shop.com")).toMatchObject({ id: "a", url: "https://a.sites.example.com" })
+        const questions = asked.length
+        expect((await check("www.shop.com"))[0]).toBe(200)
+        expect(asked).toHaveLength(questions)
+        expect((await domains("", { method: "GET" }))[1]).toEqual({
+          items: [
+            { host: "a.sites.example.com", verified: true, primary: true },
+            { host: "www.shop.com", verified: true, primary: false },
+          ],
+        })
+      })
+
+      test("a record in several strings, or without quotes, is read whole", async () => {
+        const [, one] = await add("one.com")
+        publish(one, `"${one.record.value.slice(0, 9)}" "${one.record.value.slice(9)}"`)
+        expect((await check("one.com"))[0]).toBe(200)
+        const [, two] = await add("two.com")
+        publish(two, two.record.value)
+        expect((await check("two.com"))[0]).toBe(200)
+      })
+
+      test("a resolver that fails is a 502 and verifies nothing", async () => {
+        await add("www.shop.com")
+        for (const answer of [
+          new Response("down", { status: 500 }),
+          new Response("<html>"),
+          Response.json({ Status: 2 }),
+          Response.redirect("https://evil.test", 302),
+        ]) {
+          records["_hamur.www.shop.com"] = answer
+          expect(await check("www.shop.com")).toEqual([
+            502,
+            { message: "The DNS resolver gave no answer for _hamur.www.shop.com; try again" },
+          ])
+        }
+        expect(await lookup("www.shop.com")).toBeUndefined()
+      })
+
+      test("two sites may claim a domain; each needs its own token, and the first verified has it until it removes it", async () => {
+        const [, mine] = await add("shop.com")
+        const [status, theirs] = await add("shop.com", grace)
+        expect(status).toBe(201)
+        expect(theirs.record.value).not.toBe(mine.record.value)
+        publish(mine)
+        expect((await check("shop.com", grace))[0]).toBe(409)
+        expect((await check("shop.com"))[0]).toBe(200)
+        publish(theirs)
+        expect(await check("shop.com", grace)).toEqual([
+          409,
+          { message: "shop.com is the domain of another site; it has to be removed there first" },
+        ])
+        expect(await lookup("shop.com")).toMatchObject({ id: "a" })
+        expect(await domains("/shop.com", { method: "DELETE" })).toEqual([200, { host: "shop.com" }])
+        expect(await lookup("shop.com")).toBeUndefined()
+        expect((await check("shop.com", grace))[0]).toBe(200)
+        expect(await lookup("shop.com")).toMatchObject({ id: "b" })
+      })
+
+      test("two sites whose records both stand verify at once: one has the domain", async () => {
+        publish((await add("shop.com"))[1])
+        publish((await add("shop.com", grace))[1])
+        const answers = await Promise.all([check("shop.com"), check("shop.com", grace)])
+        expect(answers.map(([status]) => status).sort()).toEqual([200, 409])
+        expect(
+          await db.sql`select tenant_id from cms_domains where host = 'shop.com' and verified_at is not null`,
+        ).toHaveLength(1)
+      })
+
+      test("a domain added again after its removal has a new token, which the old record does not verify", async () => {
+        const [, first] = await add("shop.com")
+        publish(first)
+        await check("shop.com")
+        await domains("/shop.com", { method: "DELETE" })
+        const [, again] = await add("shop.com")
+        expect(again.record.value).not.toBe(first.record.value)
+        expect((await check("shop.com"))[0]).toBe(409)
+        expect(await lookup("shop.com")).toBeUndefined()
+      })
+
+      test("a domain removed and added again while the resolver answers stays unverified", async () => {
+        const [, first] = await add("shop.com")
+        publish(first)
+        const using: AdminDeps = {
+          ...deps,
+          fetch: async (url, init) => {
+            const answer = await deps.fetch!(url, init)
+            await domains("/shop.com", { method: "DELETE" })
+            await add("shop.com")
+            return answer
+          },
+        }
+        expect((await check("shop.com", { using }))[1]).toMatchObject({ host: "shop.com", verified: false })
+        expect(await lookup("shop.com")).toBeUndefined()
+      })
+
+      test("a domain is kept in lower case as punycode, and one that is no domain is a 422", async () => {
+        expect((await add("WWW.Shop.COM."))[1].host).toBe("www.shop.com")
+        expect(await add("www.shop.com")).toEqual([409, { message: "www.shop.com is a domain of this site already" }])
+        expect((await add("M\u00dcnchen.example.org"))[1].host).toBe("xn--mnchen-3ya.example.org")
+        for (const host of [
+          "",
+          "com",
+          "*.shop.com",
+          "https://shop.com",
+          "shop.com:443",
+          "shop.com/a",
+          "u@shop.com",
+          " shop.com",
+          "127.0.0.1",
+          "0x7f.1",
+          "[::1]",
+          "localhost",
+          "a.localhost",
+          "printer.local",
+          "shop..com",
+          "%61.com",
+          "a".repeat(64) + ".com",
+          null,
+          ["shop.com"],
+        ]) {
+          mountStorage("ratelimit", memoryDriver())
+          expect([host, (await add(host))[0]]).toEqual([host, 422])
+        }
+        expect(await add("shop")).toEqual([
+          422,
+          { message: 'host must be a domain such as "www.example.com" (got "shop")' },
+        ])
+      })
+
+      test("the base domain and every name below it are refused", async () => {
+        for (const host of [
+          "sites.example.com",
+          "b.sites.example.com",
+          "new.sites.example.com",
+          "x.b.sites.example.com",
+          "SITES.example.com.",
+        ])
+          expect([host, (await add(host))[0]]).toEqual([host, 422])
+        expect((await add("notsites.example.com"))[0]).toBe(201)
+      })
+
+      test("one verified domain is primary, and neither it nor the site's first address is removed", async () => {
+        await verified("shop.com")
+        await add("www.shop.com")
+        const primary = (host: string, init = {}) =>
+          domains(`/${host}`, { method: "PATCH", json: { primary: true }, ...init })
+        expect(await primary("www.shop.com")).toEqual([
+          409,
+          { message: "www.shop.com is not verified yet; check its TXT record first" },
+        ])
+        expect(await primary("shop.com")).toEqual([200, { host: "shop.com", verified: true, primary: true }])
+        expect(await db.sql`select host from cms_domains where tenant_id = 'a' and is_primary = 1`).toEqual([
+          { host: "shop.com" },
+        ])
+        expect(await db.sql`select host from cms_domains where tenant_id = 'b' and is_primary = 1`).toEqual([
+          { host: "b.sites.example.com" },
+        ])
+        expect(await lookup("a.sites.example.com")).toMatchObject({ url: "https://shop.com" })
+        expect((await primary("shop.com", { json: {} }))[0]).toBe(400)
+        await verified("other.com")
+        await verified("third.com")
+        for (let round = 0; round < 5; round++) {
+          const both = await Promise.all([primary("other.com"), primary("third.com")])
+          expect(both.map(([status]) => status)).toEqual([200, 200])
+        }
+        expect(await db.sql`select host from cms_domains where tenant_id = 'a' and is_primary = 1`).toHaveLength(1)
+        expect((await primary("shop.com"))[0]).toBe(200)
+        const remove = (host: string) => domains(`/${host}`, { method: "DELETE" })
+        expect(await remove("shop.com")).toEqual([
+          409,
+          { message: "shop.com is the primary domain; make another one primary first" },
+        ])
+        expect(await remove("a.sites.example.com")).toEqual([
+          409,
+          { message: "a.sites.example.com is the first address of this site and stays" },
+        ])
+        expect((await remove("www.shop.com"))[0]).toBe(200)
+        expect((await primary("a.sites.example.com"))[0]).toBe(200)
+        expect((await remove("shop.com"))[0]).toBe(200)
+        const notes = await db.sql<{
+          detail: unknown
+        }>`select detail from cms_audit where tenant_id = 'a' and action = 'domain'`
+        expect(
+          notes
+            .map(({ detail }) => settingsOf(detail))
+            .filter(({ host }) => host === "shop.com")
+            .map(({ change }) => change)
+            .sort(),
+        ).toEqual(["add", "primary", "primary", "remove", "verify"])
+      })
+
+      test("another site's domain is not found, and only a member who may change the settings sees or writes one", async () => {
+        await add("shop.com")
+        const none = [404, { message: 'no domain "shop.com" on this site' }]
+        expect(await check("shop.com", grace)).toEqual(none)
+        expect(await domains("/shop.com", { ...grace, method: "DELETE" })).toEqual(none)
+        expect(await domains("/shop.com", { ...grace, method: "PATCH", json: { primary: true } })).toEqual(none)
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'dee', 'contributor', ${new Date()})`
+        for (const user of ["dee", "grace"])
+          for (const [path, method] of [
+            ["", "GET"],
+            ["", "POST"],
+            ["/shop.com", "DELETE"],
+            ["/shop.com", "PATCH"],
+            ["/shop.com/check", "POST"],
+          ] as const)
+            expect([
+              user,
+              path,
+              method,
+              (await domains(path, { user, method, json: { host: "x.com", primary: true } }))[0],
+            ]).toEqual([user, path, method, 403])
+      })
+
+      test("a site asks the resolver at most ten times a minute", async () => {
+        await add("shop.com")
+        for (let at = 0; at < 9; at++) expect((await check("shop.com"))[0]).toBe(409)
+        expect((await check("shop.com"))[0]).toBe(429)
+        expect(asked).toHaveLength(9)
+        expect((await add("other.com", grace))[0]).toBe(201)
+      })
+
+      test("without cms.tenancy.dnsResolver no domain is added or checked, and the list says so", async () => {
+        const { dnsResolver: _, ...tenancy } = deps.tenancy!
+        const using = { ...deps, tenancy }
+        await add("shop.com")
+        expect((await domains("", { method: "GET", using }))[1]).toMatchObject({ noResolver: NO_RESOLVER })
+        expect(await add("www.shop.com", { using })).toEqual([501, { message: NO_RESOLVER }])
+        expect(await check("shop.com", { using })).toEqual([501, { message: NO_RESOLVER }])
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('base', 'ada', 'admin', ${new Date()})`
+        expect((await domains("", { method: "GET", tenant: "base" }))[0]).toBe(404)
+      })
+    })
+  })
+}
+
+suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
+suite(
+  "d1 (fake env.DB over bun:sqlite)",
+  "sqlite",
+  () => openD1({ name: "default", dialect: "sqlite", binding: "DB" }, async () => ({ DB: fakeD1() })),
+  { exec: true },
+)
+const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_signup")
+suite(
+  "bun-sql (postgres)",
+  "postgres",
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
+  postgres ? {} : { skip: "HAMUR_TEST_POSTGRES_URL is not set" },
+)
+const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_signup")
+suite(
+  "bun-sql (mysql)",
+  "mysql",
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
+  mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
+)

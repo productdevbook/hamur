@@ -20,7 +20,7 @@ export { namedDriver, storageMountDriver, storageMounts } from "./storage/index.
 export { refusedKeyText } from "./storage/keys.ts"
 export { replaceFile } from "./storage/replace-file.ts"
 export { listedRequestHost } from "./utils.ts"
-export { listedTenantId, servesTenants, unownedRequestHost } from "./tenant-source.ts"
+export { configuredHost, listedTenantId, servesTenants, sourceAnswers, unownedRequestHost } from "./tenant-source.ts"
 export { BASE_TENANT } from "../shared/site.ts"
 export { signatureOf } from "./signed-url.ts"
 export { slashForm } from "../shared/url.ts"

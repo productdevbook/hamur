@@ -2,7 +2,9 @@ import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
 import { listCollections } from "../collections.ts"
 import { NOT_A_MEMBER, adminAccess, allows, siteActions, type CmsAction } from "./access.ts"
+import { hasDomains } from "./domains.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
+import { NO_DATABASES, offersSignup } from "./signup.ts"
 import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
@@ -16,6 +18,14 @@ export interface AdminState {
   collections: AdminCollection[]
   /** Why no one can be invited, shown in place of the form. */
   noInvites?: string
+  /** Set on a site with domains of its own, which the settings page then lists. */
+  domains?: true
+}
+
+/** What the prebuilt script reads on the signup page of the base host. */
+export interface SignupState {
+  base: string
+  signup: { baseDomain: string }
 }
 
 /** What the prebuilt script reads on the page of an invite: its button posts the token of the page's URL. */
@@ -53,8 +63,13 @@ export async function editedCollections(
 }
 
 /** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. */
-export function adminShell(admin: AdminConfig, state: AdminState | InviteState, nonce?: string): string {
-  const title = "invite" in state ? `Join ${state.invite.site} as ${state.invite.role}` : "Admin"
+export function adminShell(admin: AdminConfig, state: AdminState | InviteState | SignupState, nonce?: string): string {
+  const title =
+    "invite" in state
+      ? `Join ${state.invite.site} as ${state.invite.role}`
+      : "signup" in state
+        ? "Create a site"
+        : "Admin"
   const json = JSON.stringify(state).replace(/</g, "\\u003c")
   return html`<!doctype html>
 <html lang="en">
@@ -80,7 +95,8 @@ const refused = (status: number, message: string) =>
 /**
  * An admin page: without a session, a 302 to `<admin.path>/sign-in`, which sends to the app's sign-in page and back; a user who is
  * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` answers the user its link was mailed to the page
- * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too.
+ * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too. `<admin.path>/signup`
+ * of the base host is open to every signed-in user with `cms.tenancy.signup`.
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
@@ -105,7 +121,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
       `${urlOf(admin.baseURL, `${admin.path}/sign-in`)}?redirect=${encodeURIComponent(`${path}${url.search}`)}`,
     )
   const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
-  const shell = (state: AdminState | InviteState) =>
+  const shell = (state: AdminState | InviteState | SignupState) =>
     new Response(adminShell(admin, state, nonce), {
       headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
     })
@@ -114,6 +130,10 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     const checked = await inviteFor(event, deps, token, user)
     if (!("invite" in checked)) return refused(checked.status, checked.message)
     return shell({ base, invite: { site: deps.site(event).name, role: checked.invite.role } })
+  }
+  if (path === `${admin.path}/signup` && offersSignup(event, deps)) {
+    if (deps.tenancy!.isolation === "database") return refused(501, NO_DATABASES)
+    return shell({ base, signup: { baseDomain: deps.tenancy!.baseDomain } })
   }
   const db = deps.db()
   const tenant = deps.tenant(event)
@@ -126,5 +146,6 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     can: await siteActions(event, tenant),
     collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
+    ...(hasDomains(event, deps) ? { domains: true as const } : {}),
   })
 }

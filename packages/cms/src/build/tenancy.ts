@@ -1,8 +1,23 @@
 import { addTemplate, addTenantSource, createResolver, type HamurContext } from "hamur/kit"
-import type { ResolvedCmsOptions } from "../types.ts"
+import type { AdminTenancy, ResolvedCmsOptions } from "../types.ts"
+
+/** `cms.tenancy` as the admin reads it; a new site has the first plan of `cms.plans`. */
+function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | undefined {
+  if (tenancy === false) return undefined
+  const { baseDomain, signup, dnsResolver } = tenancy
+  const plan = Object.keys(plans)[0] ?? "free"
+  return {
+    baseDomain,
+    signup,
+    plan,
+    isolation: plans[plan]?.isolation ?? tenancy.isolation,
+    ...(dnsResolver === undefined ? {} : { dnsResolver }),
+  }
+}
 
 /** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads, the content store among it. */
-export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: HamurContext): void {
+export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): void {
+  const { tenancy, admin } = options
   const { baseURL, trailingSlash } = hamur.options.app
   addTemplate({
     filename: "cms/tenancy",
@@ -12,6 +27,7 @@ export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: Hamu
         `export const trailingSlash = ${JSON.stringify(trailingSlash)};`,
         `export const adminPath = ${JSON.stringify(admin.path)};`,
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
+        `export const tenancy = ${JSON.stringify(adminTenancy(options))};`,
         "",
       ].join("\n"),
   })

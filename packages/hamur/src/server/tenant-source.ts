@@ -36,6 +36,8 @@ export interface TenantResolver {
   readonly failed: SiteConfig
   /** Whether `host` is the base site's own: the host of `site.url` or of the public origin. */
   baseHost(host: string): boolean
+  /** Who serves `host` by the config: the base site, or a tenant of the config list; `undefined` for a host the source is asked of. */
+  configured(host: string): "base" | "listed" | undefined
   /** Whether the config list holds tenant `id`, which the source's answers never take. */
   listed(id: string): boolean
   /** The tenant of `id`: the config list's entry, the base site for `"base"`, else the source's `byId` answer or, without `byId`, its answer for the primary host of an id this instance has served. Rejects with the source's error, which it logs. */
@@ -238,6 +240,7 @@ export function createTenantResolver(options: {
     answered,
     known,
     baseHost: isBase,
+    configured: (host) => (tenants.has(host) ? "listed" : isBase(host) ? "base" : undefined),
     listed: (id) => ids.has(id),
     failed: Object.freeze({
       ...site,
@@ -287,6 +290,16 @@ export function runningAppTenants(): TenantResolver | null | undefined {
 /** Whether `site.tenants` of the running app lists tenant `id`, so a tenant source's answer with that id is dropped. */
 export function listedTenantId(id: string): boolean {
   return runningAppTenants()?.listed(id) === true
+}
+
+/** Who serves `host` by the running app's config, so a tenant source's answer with that host is dropped: the base site, or a tenant of `site.tenants`. */
+export function configuredHost(host: string): "base" | "listed" | undefined {
+  return runningAppTenants()?.configured(host)
+}
+
+/** Whether the running app's tenant source answers `host` with a tenant, kept and bounded as for a request of that host. Rejects with the source's error, which is logged. */
+export async function sourceAnswers(host: string): Promise<boolean> {
+  return (await runningAppTenants()?.answered(host)) !== undefined
 }
 
 /**

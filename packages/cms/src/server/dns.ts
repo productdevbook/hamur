@@ -1,0 +1,49 @@
+import { createError } from "hamur/server"
+
+/** Milliseconds the resolver has to answer. */
+const TIMEOUT = 5_000
+/** The type of a TXT record (RFC 1035 §3.2.2). */
+const TXT = 16
+/** The response code of a name that does not exist (RFC 1035 §4.1.1). */
+const NXDOMAIN = 3
+
+/** `fetch`, as the resolver is asked. */
+export type DnsFetch = (url: string, init: RequestInit) => Promise<Response>
+
+const nameOf = (name: unknown) => String(name).toLowerCase().replace(/\.$/, "")
+
+/** The text of a TXT record as `application/dns-json` gives it: quoted strings, which one record may hold many of, or the text bare. */
+function textOf(data: unknown): string {
+  const text = String(data)
+  const strings = [...text.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]!)
+  return strings.length ? strings.join("") : text
+}
+
+/**
+ * Whether `name` itself, not a name it is an alias of, has a TXT record that is `text`, asked of `resolver`, a DNS-over-HTTPS URL that answers `application/dns-json`.
+ * Rejects when the resolver does not answer, or answers another failure than a name that does not exist.
+ */
+export async function hasTxtRecord(resolver: string, name: string, text: string, fetcher: DnsFetch): Promise<boolean> {
+  const url = new URL(resolver)
+  url.searchParams.set("name", name)
+  url.searchParams.set("type", "TXT")
+  const response = await fetcher(url.href, {
+    headers: { accept: "application/dns-json" },
+    redirect: "manual",
+    signal: AbortSignal.timeout(TIMEOUT),
+  })
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw createError({ status: 502, message: `the resolver answered ${response.status}` })
+  }
+  const { Status: status, Answer: answers } = (await response.json()) as { Status?: unknown; Answer?: unknown }
+  if (status === NXDOMAIN) return false
+  if (status !== 0) throw createError({ status: 502, message: `the resolver answered DNS status ${String(status)}` })
+  return (
+    Array.isArray(answers) &&
+    answers.some(
+      (record: { name?: unknown; type?: unknown; data?: unknown } | null) =>
+        record?.type === TXT && nameOf(record.name) === name && textOf(record.data) === text,
+    )
+  )
+}

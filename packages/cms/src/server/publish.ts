@@ -139,7 +139,7 @@ function rowJson(dialect: Dialect): string {
 }
 
 /** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it. */
-function records(
+export function records(
   tenant: string,
   collection: string,
   id: string,
@@ -280,7 +280,7 @@ async function commit(
 }
 
 /** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */
-async function announced(writer: Writer, announcement: Announcement): Promise<void> {
+export async function announced(writer: Pick<Writer, "announce">, announcement: Announcement): Promise<void> {
   const announce = writer.announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never))
   try {
     await announce(announcement)

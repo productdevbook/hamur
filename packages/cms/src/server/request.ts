@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, unownedRequestHost } from "hamur/server/internal"
+import { answerDomainCheck, DOMAIN_CHECK } from "./domain-check.ts"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
 import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
@@ -56,13 +57,15 @@ const asLocation = (target: string) => target.toWellFormed().replace(/[^\x21-\x7
 export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
 /**
- * The tenant source's gate, which answers before every stage of the request: a host nobody owns 404, a `suspended` tenant's
+ * The tenant source's gate, which answers before every stage of the request: the domain check of a TLS terminator on any host, since
+ * it asks at the server's own address, a host nobody owns 404, a `suspended` tenant's
  * site 503, its admin aside. A preview link is read here, before every cache.
  */
 export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
   return async (event: HamurEvent): Promise<Response | undefined> => {
-    if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     const path = below(event.url.pathname, baseURL)
+    if (path === DOMAIN_CHECK) return answerDomainCheck(event)
+    if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
     await readPreviewLink(event)

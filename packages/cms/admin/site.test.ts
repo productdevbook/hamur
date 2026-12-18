@@ -4,6 +4,7 @@ import type { AdminState } from "../src/server/admin/shell.ts"
 import { mountAdmin, pageOf } from "./app.ts"
 import { createApi } from "./api.ts"
 import { mountInvite } from "./invite.ts"
+import { mountSignup } from "./signup.ts"
 import { usersPage } from "./users.ts"
 
 type Call = { method: string; url: string; body?: unknown }
@@ -299,6 +300,90 @@ test("the page of an invite joins by its button alone, then opens the admin; a r
     ["/admin/api/invites/accept", { token: "t-1" }],
   ])
   expect(gone).toEqual(["/admin"])
+})
+
+test("the signup page sends the name and the address, says why one is refused and opens the link it is answered", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://a.test/admin/signup",
+  })
+  const doc = window.document as unknown as Document
+  const calls: Array<[string, unknown]> = []
+  const gone: string[] = []
+  const url = "https://ada.sites.example.com/admin/handoff?token=t"
+  const answers = [
+    Response.json({ message: "Taken" }, { status: 409 }),
+    Response.json({ tenant: "ada", url }, { status: 201 }),
+  ]
+  mountSignup(
+    doc,
+    { base: "/admin", signup: { baseDomain: "sites.example.com" } },
+    async (to, init) => {
+      calls.push([to, JSON.parse(String(init!.body))])
+      return answers.shift()!
+    },
+    (to) => gone.push(to),
+  )
+  expect(doc.querySelector("form")!.textContent).toContain(".sites.example.com")
+  doc.querySelector<HTMLInputElement>("[name=name]")!.value = "Ada"
+  doc.querySelector<HTMLInputElement>("[name=slug]")!.value = "Ada"
+  const send = async () => {
+    doc.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+    await settle()
+  }
+  await send()
+  expect([doc.querySelector("[role=status]")!.textContent, gone]).toEqual(["Taken", []])
+  expect(doc.querySelector("button")!.disabled).toBe(false)
+  await send()
+  expect(calls).toEqual(Array(2).fill(["/admin/api/signup", { name: "Ada", slug: "ada" }]))
+  expect(gone).toEqual([url])
+})
+
+test("the settings page lists the domains of a site that has them, with the record of one not verified", async () => {
+  const record = { name: "_hamur.shop.com", type: "TXT", value: "hamur-verify=t" }
+  let items: unknown[] = [
+    { host: "a.sites.example.com", verified: true, primary: true },
+    { host: "shop.com", verified: false, primary: false, record },
+  ]
+  let noResolver: string | undefined
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return [200, { items, noResolver }]
+    if (url.endsWith("/check")) {
+      if (items.length === 2) items = [items[0], { host: "shop.com", verified: true, primary: false }]
+      return [200, {}]
+    }
+    return method === "POST" ? [422, { message: "No domain" }] : [200, {}]
+  }
+  const { doc, calls, click } = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  const rows = () => [...doc.querySelectorAll(".cms-domains > li")]
+  expect(rows().map((row) => row.querySelectorAll("button").length)).toEqual([0, 2])
+  expect(rows()[1]!.querySelector("code")!.textContent).toBe('_hamur.shop.com TXT "hamur-verify=t"')
+  await click("Check")
+  expect(rows()[1]!.textContent).toContain("Verified")
+  await click("Make primary")
+  doc.defaultView!.confirm = () => true
+  await click("Remove", rows()[1]!)
+  doc.querySelector<HTMLInputElement>("[name=host]")!.value = " x "
+  await click("Add domain")
+  expect(doc.querySelector("main [role=status]:last-of-type")).not.toBeNull()
+  expect(doc.querySelector("main")!.textContent).toContain("No domain")
+  expect(calls.filter(({ method }) => method !== "GET")).toEqual([
+    { method: "POST", url: "/admin/api/domains/shop.com/check", body: {} },
+    { method: "PATCH", url: "/admin/api/domains/shop.com", body: { primary: true } },
+    { method: "DELETE", url: "/admin/api/domains/shop.com", body: {} },
+    { method: "POST", url: "/admin/api/domains", body: { host: "x" } },
+  ])
+  noResolver = "No resolver"
+  const without = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  expect(without.doc.querySelector("main")!.textContent).toContain("No resolver")
+  expect(without.doc.querySelector<HTMLFormElement>("main form")!.hidden).toBe(true)
+  for (const [can, state] of [
+    [["Cms::settings"], {}],
+    [[], { domains: true }],
+  ] as const) {
+    const none = await mount("/admin/settings", answer, [...can], state)
+    expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
+  }
 })
 
 test("a redirect that does not answer says why", async () => {
