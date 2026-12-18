@@ -1,6 +1,6 @@
 import type { HamurEvent } from "hamur/server"
 import type { CollectionDefinition, ContentEntry } from "../types.ts"
-import { dbStore } from "./server-store.ts"
+import { dbStore, type DbStore } from "./server-store.ts"
 import type { ContentStore } from "./store.ts"
 
 export type QueryOperator =
@@ -486,8 +486,7 @@ export async function queryRows(
   event?: HamurEvent,
   access?: QueryAccess,
 ): Promise<ContentEntry[] | Record<string, unknown>[] | number> {
-  const rows =
-    dbStore() ?? fail(`collection ${shown(name)} has store: "db", which @hamur/cms provides; add cms() to use`)
+  const rows = rowStore(name)
   const query = checkQuery(value, undefined, name)
   const page = access !== undefined && collection.type === "page"
   const path = page ? askedPath(query) : undefined
@@ -508,6 +507,15 @@ export async function queryRows(
   return select ? window.map((entry) => pick(entry, select)) : window
 }
 
+const rowStore = (name: string): DbStore =>
+  dbStore() ?? fail(`collection ${shown(name)} has store: "db", which @hamur/cms provides; add cms() to use`)
+
+/** The entries a query of a collection of files runs over; a mixed collection's have the rows of `event`'s tenant merged over them. */
+export async function entriesOf(store: ContentStore, name: string, event?: HamurEvent): Promise<ContentEntry[]> {
+  const files = await store.entries(name)
+  return store.collections[name]!.mixed ? rowStore(name).merge(name, files, event) : files
+}
+
 /** The server's run of a query: any collection, exposed or not; `event` is the request a handler names. */
 export async function queryStore(
   store: ContentStore,
@@ -519,7 +527,7 @@ export async function queryStore(
     ? store.collections[name]!
     : fail(`unknown collection ${shown(name)}`)
   if (collection.store === "db") return queryRows(name, collection, query, event)
-  return runQuery(name, collection, await store.entries(name), query)
+  return runQuery(name, collection, await entriesOf(store, name, event), query)
 }
 
 /** What `POST /_hamur/content/query` answers for its body `{ collection, query }`; a query for one page by its path is refused as the page is. */
@@ -539,7 +547,7 @@ export async function answerQuery(
     : fail(`unknown collection ${shown(name)}`)
   if (!meta.expose) fail(`collection ${shown(name)} is not exposed`)
   if (meta.store === "db") return queryRows(name, meta, query ?? {}, event, access)
-  const entries = await store.entries(name)
+  const entries = await entriesOf(store, name, event)
   if (!access || meta.type !== "page") return runQuery(name, meta, entries, query ?? {})
   const path = askedPath(query)
   if (path !== undefined) await access.enforce(path)

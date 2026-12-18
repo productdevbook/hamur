@@ -1,6 +1,7 @@
 import { createError, type HamurEvent, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
 import {
   QueryError,
+  entriesOf,
   queryRows,
   runQuery,
   type CollectionQuery,
@@ -99,7 +100,7 @@ export async function answerExposed(
   if (!meta?.expose) throw createError({ status: 404, message: `unknown collection ${shown(name)}` })
   try {
     if (meta.store === "db") return await queryRows(name, meta, build(), event, event && accessFor(event))
-    const entries = await store.entries(name)
+    const entries = await entriesOf(store, name, event)
     const visible = event && meta.type === "page" ? await accessFor(event).visible(entries) : undefined
     return runQuery(name, meta, entries, build(), visible)
   } catch (error) {
