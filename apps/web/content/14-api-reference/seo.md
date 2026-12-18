@@ -195,6 +195,14 @@ seo: {
 
 A source that answers a status other than `2xx`, throws, or answers a value that is not an array of objects with a string `loc` makes `/sitemap.xml` answer `500` with the body `@hamur/seo: sitemap source /_sitemap/posts failed` and the log line `sitemap source /_sitemap/posts failed: 503` (or `… answered a value that is not an array of entries`): a crawler retries a `500` and keeps a sitemap that silently lost half its pages. A field that is wrong is left out and logged once per source and field, for example `sitemap entry /blog/a: priority 2 is outside 0 to 1; left out` and `sitemap entry /blog/a: a video needs content_loc or player_loc; left out`.
 
+### `addSitemapSource`
+
+```ts
+function addSitemapSource(path: string): void
+```
+
+Called in a module's setup. `path` is the absolute path of a `.ts`, `.js` or `.mjs` file that default-exports `defineSitemapSource(…)`; anything else throws `addSitemapSource takes an absolute .ts, .js or .mjs path (got "sitemap.ts")`. Adding the same path twice adds it once. The sitemap calls the file's function in process, with no request to a route and the request's own `event`, after the sources of `seo.sitemap.sources` and in the order the modules added their files. The cached list is keyed by the build, `useSiteConfig(event).tenant` and the origin, so a tenant never reads another's list, and a source that awaits `cacheTag(event, …)` has the list dropped when `revalidateTag` reaches the tag. A source that throws, answers a value that is not an array of entries (or `{ total, entries }`), or whose default export is not a function makes `/sitemap.xml` answer `500` with the body `@hamur/seo: sitemap source module 1 failed` (the number is the file's place among the module sources, never its path) and the file's path from the app's root and the reason in the log `sitemap source modules/blog/sitemap.ts failed: database is down`. Its entries follow the rules of the entries of a route source. The list is shared by every visitor, so `event` is never the visitor's: it is an anonymous copy of the request (no cookie, `authorization` header or `context` of the visitor, the tenant kept), for the call that builds the list and for the rows of a paged source read on each request for a part. Tags belong to the call that builds the list; on a runtime without the request context that call tags nothing, and the list lives its 600 seconds.
+
 ### Paged sources
 
 A source answers a page instead of an array when it holds more rows than one request should read. The sitemap asks every source with `?offset=0&limit=0`: an array is an unpaged source, read whole; an object `{ total, entries }` is a paged one, with `total` a non-negative integer and `entries` the rows from `offset` to `offset + limit` (none for `limit=0`). `GET /sitemap.xml` takes its part count from `total` of each paged source added to the pages and unpaged entries, and `GET /sitemap-<n>.xml` asks each paged source only for the rows that fall in part `n`, with `?offset=<o>&limit=<k>`. The list is the pages and unpaged sources (deduplicated by `loc`), then each paged source in config order; rows of a paged source are not deduplicated against others. An answer that is neither an array nor `{ total, entries }` is the same `500` as a source that answers a wrong value. The totals are cached for 600 seconds; the rows of a part are read on each request. `/llms.txt` reads every row of a paged source, in pages of `chunkSize`.
@@ -252,7 +260,15 @@ Each group writes one `User-agent:` line per agent, then `Allow:`, `Disallow:` a
 
 ## `@hamur/seo/server`
 
-Nothing is exported yet; the module's handlers are reached through its own door.
+### `defineSitemapSource`
+
+```ts
+function defineSitemapSource(
+  source: (event: HamurEvent, page: { offset: number; limit: number }) => Promise<SitemapEntry[] | SitemapPage>,
+): typeof source
+```
+
+Returns `source` unchanged, typed, for the file `addSitemapSource` names to default-export. The sitemap first calls it with `{ offset: 0, limit: 0 }`: an array is the whole list of an unpaged source, a `SitemapPage` makes it a paged one, asked for `{ offset, limit }` of the rows of each part (see Paged sources). `event` is an anonymous copy of the request, the cache fork in the call that builds the list, so `useSiteConfig(event).tenant` and `cacheTag(event, …)` work as in a cached handler and nothing of the visitor (cookie, `authorization` header, `context`) reaches the source.
 
 ## `@hamur/seo/schema`
 

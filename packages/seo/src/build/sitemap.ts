@@ -1,12 +1,15 @@
+import { relative } from "node:path"
 import {
   DiagnosticError,
   addTemplate,
   diagnostic,
   runtimeName,
+  slashPath,
   useLogger,
   type RouteRecord,
   type HamurContext,
 } from "hamur/kit"
+import { sitemapSourcesOf } from "./sources.ts"
 import { pageAlternates, readLocales } from "../sitemap/alternates.ts"
 import { clean, sitemapPaths } from "../sitemap/paths.ts"
 import { resolveSitemap, type ResolvedSitemap } from "../sitemap/options.ts"
@@ -31,10 +34,10 @@ const hash = (text: string): string => {
   return value.toString(36)
 }
 
-const moduleSource = (values: Record<string, unknown>): string =>
+const moduleSource = (values: Record<string, unknown>, modules = ""): string =>
   Object.entries(values)
     .map(([name, value]) => `export const ${name} = ${JSON.stringify(value)};\n`)
-    .join("")
+    .join("") + `export const modules = [${modules}];\n`
 
 /** `listed` keeps the URL list in the build for `seo.llms` while `seo.sitemap` serves no file. */
 export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurContext, listed = false): void {
@@ -65,7 +68,18 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
 
   addTemplate({
     filename: "seo/sitemap",
-    getContents: (ctx) => {
+    getContents: (ctx, module) => {
+      const files = sitemapSourcesOf(hamur).map((file) => ({
+        name: slashPath(relative(hamur.options.rootDir, file)),
+        file,
+      }))
+      const loaders = files
+        .map(
+          ({ name, file }) =>
+            `\n  { name: ${JSON.stringify(name)}, load: () => import(${JSON.stringify(module.importPath(file))}) },`,
+        )
+        .join("")
+      const names = files.map(({ name }) => name)
       const pages = flatten(ctx.routes)
       const paths = sitemapPaths({
         pages: pages.map((route) => route.path),
@@ -76,28 +90,34 @@ export function setupSitemap(served: ResolvedSitemap | undefined, hamur: HamurCo
       const locales = readLocales(optionsOf(ctx.options, "i18n"))
       const alternates = locales ? pageAlternates(pages, locales, new Set(paths), clean) : {}
       if (hamur.options.app.trailingSlash === "always") {
-        return moduleSource({
-          paths: paths.map(slashed),
-          alternates: Object.fromEntries(
-            Object.entries(alternates).map(([path, list]) => [
-              slashed(path),
-              list.map(([hreflang, other]): [string, string] => [hreflang, slashed(other)]),
-            ]),
-          ),
+        return moduleSource(
+          {
+            paths: paths.map(slashed),
+            alternates: Object.fromEntries(
+              Object.entries(alternates).map(([path, list]) => [
+                slashed(path),
+                list.map(([hreflang, other]): [string, string] => [hreflang, slashed(other)]),
+              ]),
+            ),
+            sources: sitemap.sources,
+            chunkSize: sitemap.chunkSize,
+            baseURL,
+            signature: hash(JSON.stringify([paths, alternates, sitemap.sources, names, "always"])),
+          },
+          loaders,
+        )
+      }
+      return moduleSource(
+        {
+          paths,
+          alternates,
           sources: sitemap.sources,
           chunkSize: sitemap.chunkSize,
           baseURL,
-          signature: hash(JSON.stringify([paths, alternates, sitemap.sources, "always"])),
-        })
-      }
-      return moduleSource({
-        paths,
-        alternates,
-        sources: sitemap.sources,
-        chunkSize: sitemap.chunkSize,
-        baseURL,
-        signature: hash(JSON.stringify([paths, alternates, sitemap.sources])),
-      })
+          signature: hash(JSON.stringify([paths, alternates, sitemap.sources, names])),
+        },
+        loaders,
+      )
     },
   })
 

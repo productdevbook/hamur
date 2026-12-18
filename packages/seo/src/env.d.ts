@@ -12,6 +12,8 @@ declare module "#hamur/seo/sitemap" {
   export const alternates: Record<string, Array<[string, string]>>
   /** `seo.sitemap.sources`: the routes of the GET handlers whose answers are listed after the paths. */
   export const sources: string[]
+  /** The files modules added with `addSitemapSource`, after `sources`: each `name` is its path from the app's root, `load` imports it. */
+  export const modules: Array<{ name: string; load: () => Promise<{ default: unknown }> }>
   /** `seo.sitemap.chunkSize`. */
   export const chunkSize: number
   /** `app.baseURL`. */
