@@ -63,6 +63,8 @@ import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
 setAppEvents({ events: [async () => ({ default: cmsEvents })], listeners: [] })
 
+const readsAll = async (entries: readonly unknown[]) => entries.map(() => true)
+
 const store = createStore(
   {
     posts: { type: "page", expose: true, store: "db" },
@@ -159,7 +161,8 @@ function suite(
       tenant,
       announce: (announcement: MenuAnnouncement) => announceMenus(db, announcement),
     })
-    const rows = async () => (await listRedirects(site())).items.map(({ from, to, source }) => [from, to, source])
+    const rows = async () =>
+      (await listRedirects(site(), readsAll)).items.map(({ from, to, source }) => [from, to, source])
     const answer = async (path: string, files?: MixedFiles, trailingSlash?: string) => {
       const step = createRequestStep({
         database: () => db,
@@ -195,7 +198,11 @@ function suite(
         await live("a")
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
         expect(await rows()).toEqual([["/a", "/b", "slug"]])
-        expect((await listRedirects(site())).items[0]).toMatchObject({ entry: "posts/a", heldBy: null, status: 301 })
+        expect((await listRedirects(site(), readsAll)).items[0]).toMatchObject({
+          entry: "posts/a",
+          heldBy: null,
+          status: 301,
+        })
         expect(await answer("/a?x=1")).toEqual([301, "/b?x=1", "no-store"])
         expect(await answer("/b")).toBeUndefined()
       })
@@ -212,7 +219,7 @@ function suite(
         await updateEntry(writer(), "posts", "a", { version: 5, path: "/a" })
         expect(await answer("/a")).toBeUndefined()
         for (const path of ["/b", "/c", "/d"]) expect(await answer(path), path).toEqual([301, "/a", "no-store"])
-        expect((await listRedirects(site())).items.map(({ from, heldBy }) => [from, heldBy])).toEqual([
+        expect((await listRedirects(site(), readsAll)).items.map(({ from, heldBy }) => [from, heldBy])).toEqual([
           ["/a", "posts/a"],
           ["/b", null],
           ["/c", null],
@@ -264,7 +271,7 @@ function suite(
         await updateEntry(writer(), "posts", "c", { version: 2, path: "/c" })
         await updateEntry(writer(), "posts", "a", { version: 3, path: "/b-2" })
         await updateEntry(writer(), "posts", "a", { version: 4, path: "/e" })
-        expect((await listRedirects(site())).items.map(({ from, entry }) => [from, entry])).toEqual([
+        expect((await listRedirects(site(), readsAll)).items.map(({ from, entry }) => [from, entry])).toEqual([
           ["/a", null],
           ["/b", "posts/a"],
           ["/b-2", "posts/a"],
@@ -301,7 +308,9 @@ function suite(
         expect(await answer("/p")).toEqual(hand)
         await publishEntry(writer(), "posts", "p", { version: 1 })
         expect(await answer("/p")).toBeUndefined()
-        expect((await listRedirects(site())).items).toMatchObject([{ from: "/p", to: "/x", heldBy: "posts/p" }])
+        expect((await listRedirects(site(), readsAll)).items).toMatchObject([
+          { from: "/p", to: "/x", heldBy: "posts/p" },
+        ])
         await unpublishEntry(writer(), "posts", "p", { version: 2 })
         expect(await answer("/p")).toEqual(hand)
         await publishEntry(writer(), "posts", "p", { version: 3 })
@@ -362,7 +371,7 @@ function suite(
           to: "/c?x=1#y",
           status: 301,
         })
-        expect((await listRedirects(site())).items).toMatchObject([
+        expect((await listRedirects(site(), readsAll)).items).toMatchObject([
           { from: "/a", to: "/c?x=1#y", source: "manual", entry: null },
         ])
       })
@@ -474,13 +483,13 @@ function suite(
         for (let i = 0; i <= REDIRECT_PAGE; i++)
           await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
             values (${tenant}, ${`/r${String(i).padStart(3, "0")}`}, '/x', 301, 'manual', ${new Date()})`
-        const first = await listRedirects(site())
+        const first = await listRedirects(site(), readsAll)
         expect([first.items.length, first.nextCursor]).toEqual([REDIRECT_PAGE, "/r049"])
-        const rest = await listRedirects(site(), first.nextCursor!)
+        const rest = await listRedirects(site(), readsAll, first.nextCursor!)
         expect([rest.items.map(({ from }) => from), rest.nextCursor]).toEqual([["/r050"], null])
         expect(await failure(deleteRedirect({ db, tenant: "other" }, "/r050"))).toMatchObject({ status: 404 })
         await deleteRedirect(site(), "/r050")
-        expect((await listRedirects(site(), "/r049")).items).toEqual([])
+        expect((await listRedirects(site(), readsAll, "/r049")).items).toEqual([])
       })
     })
 
@@ -488,7 +497,7 @@ function suite(
       test("a renamed entry's old path redirects with a slash at its end too, to the form the app answers", async () => {
         await live("a", "/old/")
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/new/" })
-        expect((await listRedirects(site())).items).toMatchObject([{ from: "/old", to: "/new" }])
+        expect((await listRedirects(site(), readsAll)).items).toMatchObject([{ from: "/old", to: "/new" }])
         for (const path of ["/old", "/old/", "/old//"]) {
           expect(await answer(path), path).toEqual([301, "/new", "no-store"])
           expect(await answer(path, undefined, "always"), path).toEqual([301, "/new/", "no-store"])
@@ -567,7 +576,7 @@ function suite(
         await saveRedirect(site(), { from: "/intro", to: "/x" })
         expect(await answer("/intro")).toEqual([301, "/x", "no-store"])
         expect(await ask("/intro")).toBeUndefined()
-        expect((await listRedirects(mixedSite())).items).toMatchObject([{ heldBy: "docs/intro" }])
+        expect((await listRedirects(mixedSite(), readsAll)).items).toMatchObject([{ heldBy: "docs/intro" }])
         expect(await failure(saveRedirect(mixedSite(), { from: "/intro", to: "/x" }))).toEqual({
           status: 409,
           message: "/intro is the path of a live entry; a redirect cannot hide it",
@@ -576,7 +585,7 @@ function suite(
 
       test("an edit that moves a file entry redirects from the file's path once it is published, and follows it back", async () => {
         const { version } = await updateEntry(mixedWriter(), "docs", "intro", { version: 0, path: "/start" })
-        expect((await listRedirects(mixedSite())).items).toMatchObject([
+        expect((await listRedirects(mixedSite(), readsAll)).items).toMatchObject([
           { from: "/intro", to: "/intro", entry: "docs/intro", heldBy: "docs/intro" },
         ])
         expect(await ask("/intro")).toBeUndefined()
@@ -589,7 +598,7 @@ function suite(
         expect(await ask("/intro")).toBeUndefined()
         expect(await ask("/start")).toEqual([301, "/intro", "no-store"])
         await updateEntry(mixedWriter(), "docs", "intro", { version: version + 3, path: "/again" })
-        expect((await listRedirects(mixedSite())).items.map(({ from, to }) => [from, to])).toEqual([
+        expect((await listRedirects(mixedSite(), readsAll)).items.map(({ from, to }) => [from, to])).toEqual([
           ["/intro", "/intro"],
           ["/start", "/intro"],
         ])
@@ -676,7 +685,7 @@ function suite(
         await saveRedirect(held, { from: "/güncel.xml", to: "/x" })
         await saveFeeds(db, tenant, "ada", feeds)
         forgetFeeds(tenant)
-        expect((await listRedirects(held)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
+        expect((await listRedirects(held, readsAll)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
         expect(await failure(saveRedirect(held, { from: "/g%C3%BCncel.xml", to: "/y" }))).toEqual({
           status: 409,
           message: "/güncel.xml is the path of a feed; a redirect cannot hide it",

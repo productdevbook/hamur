@@ -1409,6 +1409,50 @@ when { principal.role == "editor" && resource.id == "secret" };`
         }
       })
 
+      test("the list of redirects names no entry, the one a row follows or the one at its path, which the user may not open", async () => {
+        const live = { status: "published", published_at: at(0) }
+        for (const id of ["secret", "open"]) await insert(id, live)
+        const file = { collection: "docs", id: "intro", path: "/intro" } as unknown as ContentEntry
+        appFiles = { collections: ["docs"], files: async () => [file] }
+        const mixed: AdminDeps = { ...deps, mixed: { ...appFiles, maxRows: 5 } }
+        const row = (from: string, id?: string) =>
+          db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, collection, entry_id, created_at) values ('a', ${from}, ${id === undefined ? "/x" : null}, 301, ${id === undefined ? "manual" : "slug"}, ${id === undefined ? null : "posts"}, ${id ?? null}, ${at(0)})`
+        await row("/intro")
+        await row("/old-open", "open")
+        await row("/old-secret", "secret")
+        await row("/open", "secret")
+        await row("/secret", "open")
+        const rule = `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry)
+when { principal.role == "editor" && ["secret", "intro"].contains(resource.id) };`
+        const seen = async (user: string) => {
+          const response = await answerAdminApi(request("/admin/api/redirects", { user }), mixed)
+          const { items } = (await response.json()) as {
+            items: Array<{ from: string; entry: string | null; heldBy: string | null }>
+          }
+          return items.map(({ from, entry, heldBy }) => [from, entry, heldBy])
+        }
+        try {
+          await policies({ "closed.cedar": rule })
+          expect(await seen("bob")).toEqual([
+            ["/intro", null, "another entry"],
+            ["/old-open", "posts/open", null],
+            ["/old-secret", null, null],
+            ["/open", null, "posts/open"],
+            ["/secret", "posts/open", "another entry"],
+          ])
+          expect(await seen("ada")).toEqual([
+            ["/intro", null, "docs/intro"],
+            ["/old-open", "posts/open", null],
+            ["/old-secret", "posts/secret", null],
+            ["/open", "posts/secret", "posts/open"],
+            ["/secret", "posts/open", "posts/secret"],
+          ])
+        } finally {
+          await db.run`delete from cms_redirects`
+          await policies()
+        }
+      })
+
       test("leaves out a row, with the file under it, and a file no row changed, over full pages", async () => {
         const count = PAGE_SIZE * 2 + 3
         const names = Array.from({ length: count }, (_, index) => `f${String(index).padStart(3, "0")}`)
@@ -1604,6 +1648,29 @@ when { resource in principal.tenant && resource.collection == "posts" };
         expect([closed.status, closed.names]).toEqual([200, []])
         expect(closed.page).not.toContain("amount")
         expect((await shell("cy")).names).toEqual(["posts", "authors", "deals"])
+      } finally {
+        await policies()
+      }
+    })
+
+    test("a member who may not Cms::read cannot tell a collection the site has from one it does not", async () => {
+      await insert("a")
+      const ask = async (user: string, method: string, path: string, body?: unknown) => {
+        const response = await api(path, { user, method, ...(body === undefined ? {} : { json: body }) })
+        return [response.status, await response.json()]
+      }
+      try {
+        await policies({
+          "closed.cedar": `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"read", resource) when { principal.role == "contributor" };`,
+        })
+        for (const name of ["nope", "posts"]) {
+          expect(await ask("dee", "GET", `c/${name}`)).toEqual([403, FORBIDDEN])
+          expect(await ask("dee", "POST", `c/${name}`, { data: {} })).toEqual([403, FORBIDDEN])
+          expect(await ask("dee", "GET", `c/${name}/a`)).toEqual([403, FORBIDDEN])
+          expect(await ask("dee", "PATCH", `c/${name}/a`, { version: 1 })).toEqual([403, FORBIDDEN])
+        }
+        expect(await ask("cy", "GET", "c/nope")).toEqual([404, { message: 'no collection "nope" on this site' }])
+        expect((await ask("cy", "GET", "c/posts"))[0]).toBe(200)
       } finally {
         await policies()
       }

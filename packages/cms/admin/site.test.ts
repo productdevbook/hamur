@@ -282,10 +282,14 @@ test("a redirect that does not answer says why", async () => {
   const items = [
     { ...row, heldBy: "posts/b" },
     { ...row, to: null, source: "slug", entry: "posts/a" },
+    { ...row, heldBy: "another entry" },
+    { ...row, to: null, source: "slug" },
   ]
   const { doc } = await mount("/admin/redirects", () => [200, { items, nextCursor: null }])
   expect([...doc.querySelectorAll("tbody tr")].map((line) => line.children[4]!.textContent)).toEqual([
     "inactive while posts/b is live at this path",
     "inactive: posts/a is not live",
+    "inactive while another entry is live at this path",
+    "inactive: its entry is not live",
   ])
 })

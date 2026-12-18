@@ -369,7 +369,9 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   const { method } = event.request
   if (method === "GET") {
     const cursor = new URL(event.request.url).searchParams.get("cursor")
-    return answer(await listRedirects(site, cursor ?? ""))
+    return answer(
+      await listRedirects(site, (entries) => allowsEach(event, site.tenant, "Cms::readDrafts", entries), cursor ?? ""),
+    )
   }
   if (method === "POST") {
     const { from, to, status } = body
@@ -476,6 +478,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     return answer(saved)
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
+  await allow(event, tenant, "Cms::read")
   const edited = editedOf(deps, made, collection)
   if (!edited) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
   const { mixed } = deps
@@ -504,7 +507,12 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       return answer(
         files
           ? await listMixedEntries(db, tenant, collection, query, files, read, (ids) =>
-              allowsEach(event, tenant, "Cms::readDrafts", collection, ids),
+              allowsEach(
+                event,
+                tenant,
+                "Cms::readDrafts",
+                ids.map((id) => ({ collection, id })),
+              ),
             )
           : await listEntries(db, tenant, collection, query, read),
       )

@@ -78,18 +78,17 @@ export const allows = (
   target: CmsTarget = {},
 ): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(target))
 
-/** `allows` on each entry of `collection` with one of `ids`, in order. */
+/** `allows` on each of `entries`, in order. */
 export const allowsEach = (
   event: HamurEvent,
   tenant: string,
   action: CmsAction,
-  collection: string,
-  ids: readonly string[],
+  entries: ReadonlyArray<{ collection: string; id: string }>,
 ): Promise<boolean[]> =>
   canEach(
     event,
     action,
-    ids.map((id) => resourceOf(tenant, { collection, id })),
+    entries.map((entry) => resourceOf(tenant, entry)),
   )
 
 /** Whether `user`, who makes no request now, may still invite someone to `tenant` as `role`. */
