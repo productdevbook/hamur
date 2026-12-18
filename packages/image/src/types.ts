@@ -1,3 +1,4 @@
+import type { HamurEvent } from "hamur/server"
 import type { SizesInput } from "./runtime/sizes.ts"
 
 export type ImageFormat = "avif" | "webp" | "jpeg" | "png"
@@ -222,4 +223,6 @@ export interface ImageEndpointOptions {
 /** Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */
 export interface ImageBlobStore {
   get(pathname: string): Promise<Blob | undefined>
+  /** Called with the request's event before `get`; `false` answers 404 as a missing blob does. */
+  allow?(key: string, event: HamurEvent): boolean | Promise<boolean>
 }
