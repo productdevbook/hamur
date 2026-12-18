@@ -56,7 +56,7 @@ import {
 } from "./cache-key.ts"
 import { watchForkReads } from "./static-guard.ts"
 import { cacheSite } from "./utils.ts"
-import { resolveTenantOf } from "./tenant-source.ts"
+import { resolveKeyTenant, runningAppTenants, type TenantResolver } from "./tenant-source.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
@@ -1776,6 +1776,7 @@ export function cacheFork(
     baseURL: state.baseURL,
     tenant: state.tenant,
     admittedHost: state.admittedHost,
+    tenantResolver: state.tenantResolver,
     cacheFork: true,
     cacheFill: fill,
   })
@@ -2116,7 +2117,11 @@ export function cachedHandler<T>(
     return options.getKey ? options.getKey(fork) : `${cacheSite(fork)}${fork.url.pathname}${fork.url.search}`
   }
 
+  /** The tenants of the app whose request this handler served last, `null` for a request no app handler served. */
+  let servedTenants: TenantResolver | null | undefined
+
   async function handler(event: HamurEvent): Promise<Response> {
+    servedTenants = eventInternals(event).tenantResolver ?? null
     if (event.method !== "GET" && event.method !== "HEAD") return toResponse(await inner.handler(event), event)
     if (requestHeaders(event.request).has("range") || isDraftRequest(event) || (await hooks.bypass([event])))
       return withCacheStatus(
@@ -2225,11 +2230,11 @@ export function cachedHandler<T>(
     return answer(new Response(event.method === "HEAD" ? null : (value.body as BodyInit), init), status)
   }
 
-  /** The base keys of `input`'s `GET` and `HEAD` entries. */
-  async function baseKeys(input: Request | string): Promise<string[]> {
+  /** The base keys of `input`'s `GET` and `HEAD` entries, with the tenants of `app`, else of the app whose request this handler served, else `runningAppTenants`. */
+  async function baseKeys(input: Request | string, app?: TenantResolver): Promise<string[]> {
     const request = typeof input === "string" ? new Request(input) : input
     const event = createEvent(request)
-    await resolveTenantOf(event)
+    await resolveKeyTenant(app ?? (servedTenants === undefined ? runningAppTenants() : servedTenants), event)
     const key = await keyOf(cacheFork(event, varies, undefined, undefined, undefined, allow))
     return [key, methodKey(key, "HEAD")]
   }
@@ -2239,10 +2244,10 @@ export function cachedHandler<T>(
   }
 
   /** `invalidate` for the route rules: true when a tier is a `memory` mount; `remote` clears those tiers only. */
-  async function invalidateRoute(input: string, remote: boolean): Promise<boolean> {
+  async function invalidateRoute(input: string, remote: boolean, app?: TenantResolver): Promise<boolean> {
     const memory = remote || cacheBroadcast ? await cache.memoryTiers() : []
     if (remote && !memory.length) return false
-    await Promise.all((await baseKeys(input)).map((key) => cache.clear([key], remote ? memory : undefined)))
+    await Promise.all((await baseKeys(input, app)).map((key) => cache.clear([key], remote ? memory : undefined)))
     return memory.length > 0
   }
 
@@ -2275,11 +2280,19 @@ export function cachedHandler<T>(
   return Object.assign(cachedHandler, { invalidate, expire, resolveKeys })
 }
 
-const routeInvalidators = new WeakMap<object, (input: string, remote: boolean) => Promise<boolean>>()
+const routeInvalidators = new WeakMap<
+  object,
+  (input: string, remote: boolean, app?: TenantResolver) => Promise<boolean>
+>()
 
-/** Removes a cached handler's entries of the URL `input` for `invalidateRouteCache`; true when one of its tiers is a `memory` mount, and with `remote` only those tiers are cleared. */
-export function invalidateCachedHandler(handler: object, input: string, remote: boolean): Promise<boolean> {
-  return routeInvalidators.get(handler)?.(input, remote) ?? Promise.resolve(false)
+/** Removes a cached handler's entries of the URL `input` for `invalidateRouteCache`, with the tenants of `app`; true when one of its tiers is a `memory` mount, and with `remote` only those tiers are cleared. */
+export function invalidateCachedHandler(
+  handler: object,
+  input: string,
+  remote: boolean,
+  app?: TenantResolver,
+): Promise<boolean> {
+  return routeInvalidators.get(handler)?.(input, remote, app) ?? Promise.resolve(false)
 }
 
 /** The route-rule invalidation: true when it reached a `memory` mount; `remote` clears the `memory` mounts only. */

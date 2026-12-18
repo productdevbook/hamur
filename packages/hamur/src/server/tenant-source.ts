@@ -2,6 +2,7 @@ import { createError } from "../app/error.ts"
 import { BASE_TENANT, normalTenant, tenantSite, type SiteConfig, type SiteTenant } from "../shared/site.ts"
 import { tenantEntryProblems } from "../shared/tenant-check.ts"
 import { tenantRequestHost } from "./config.ts"
+import { requestStore } from "./context.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 import { unlistedForwardedHost } from "./utils.ts"
 
@@ -25,6 +26,8 @@ export interface TenantResolver {
   resolve(host: string): Promise<SiteConfig | undefined>
   /** The source's tenant of `host` alone: `undefined` for a host of the config list or of the base site. */
   answered(host: string): Promise<SiteConfig | undefined>
+  /** The tenant of `host` without asking the source: the config list's, `null` for the base site, else the source's last answer this instance keeps, past its `maxAge` too; `undefined` when it keeps none. */
+  known(host: string): SiteConfig | null | undefined
   /** The site of a request whose lookup failed: no `url`, `name` or `description`, not indexable, no head defaults, tenant `""`. */
   readonly failed: SiteConfig
   /** The tenant of `id`: the config list's entry, else the source's answer for the primary host of that id; the base site for `"base"`. */
@@ -142,10 +145,20 @@ export function createTenantResolver(options: {
     return tenants.get(host) ?? answered(host)
   }
 
+  function known(host: string): SiteConfig | null | undefined {
+    const listed = tenants.get(host)
+    if (listed) return listed
+    if (!source || isBase(host)) return null
+    const hit = kept.get(host)
+    if (hit) return hit.site
+    return missed.has(host) ? null : undefined
+  }
+
   return {
     active: tenants.size > 0 || source !== undefined,
     resolve,
     answered,
+    known,
     failed: Object.freeze({
       ...site,
       url: undefined,
@@ -179,17 +192,17 @@ export function siteOfTenant(id: string): Promise<SiteConfig | undefined> {
   return current ? current.byId(id) : Promise.resolve(undefined)
 }
 
-/** `resolveRequestTenant` with the running app's tenants, for an event made outside the app handler: the request a cache's `invalidate`, `expire` or `resolveKeys` names. */
-export function resolveTenantOf(event: HamurEvent): Promise<void> {
-  return resolveRequestTenant(current, event)
+/** The tenants of the app whose request runs now (`null` for a request no app handler serves), else of the app set up last in the process. */
+export function runningAppTenants(): TenantResolver | null | undefined {
+  const running = requestStore()?.event
+  return running ? (eventInternals(running).tenantResolver ?? null) : current
 }
 
 /**
- * Resolves the request's tenant once, before the middleware and the route rules. Under `server.trustProxy` an `X-Forwarded-Host`
- * that a `server.allowedHosts` list does not name is taken only when the source answers it with a tenant; else the request's own
- * host is matched. A failing source answers 503, with the request's site `failed`, never the base site.
+ * The tenant of the request a cache's `invalidate`, `expire` or `resolveKeys` names, resolved as the app handler does. While the
+ * tenant source fails, a host takes the tenant this instance last had for it (`known`); a host it never had rejects with the source's error.
  */
-export async function resolveRequestTenant(resolver: TenantResolver | undefined, event: HamurEvent): Promise<void> {
+export async function resolveKeyTenant(resolver: TenantResolver | null | undefined, event: HamurEvent): Promise<void> {
   if (!resolver?.active) return
   const state = eventInternals(event)
   const host = tenantRequestHost(event)
@@ -198,14 +211,50 @@ export async function resolveRequestTenant(resolver: TenantResolver | undefined,
     return
   }
   try {
+    await findTenant(resolver, event, host)
+  } catch (cause) {
     const forwarded = unlistedForwardedHost(event)
-    const answer = forwarded && (await resolver.answered(forwarded.name))
-    if (answer) {
+    const admitted = forwarded && resolver.known(forwarded.name)
+    if (admitted) {
       state.admittedHost = forwarded.host
-      state.tenant = answer
+      state.tenant = admitted
       return
     }
-    state.tenant = (await resolver.resolve(host)) ?? null
+    const known = resolver.known(host)
+    if (known === undefined) throw cause
+    state.tenant = known
+  }
+}
+
+async function findTenant(resolver: TenantResolver, event: HamurEvent, host: string): Promise<void> {
+  const state = eventInternals(event)
+  const forwarded = unlistedForwardedHost(event)
+  const answer = forwarded && (await resolver.answered(forwarded.name))
+  if (answer) {
+    state.admittedHost = forwarded.host
+    state.tenant = answer
+    return
+  }
+  state.tenant = (await resolver.resolve(host)) ?? null
+}
+
+/**
+ * Resolves the request's tenant once, before the middleware and the route rules. Under `server.trustProxy` an `X-Forwarded-Host`
+ * that a `server.allowedHosts` list does not name is taken only when the source answers it with a tenant; else the request's own
+ * host is matched. A failing source answers 503, with the request's site `failed`, never the base site.
+ */
+export async function resolveRequestTenant(resolver: TenantResolver | undefined, event: HamurEvent): Promise<void> {
+  if (!resolver) return
+  const state = eventInternals(event)
+  state.tenantResolver = resolver
+  if (!resolver.active) return
+  const host = tenantRequestHost(event)
+  if (host === undefined) {
+    state.tenant = null
+    return
+  }
+  try {
+    await findTenant(resolver, event, host)
   } catch {
     state.tenant = resolver.failed
     throw createError({ status: 503 })

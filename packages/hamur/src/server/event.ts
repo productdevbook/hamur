@@ -9,6 +9,7 @@ import type { ServerTiming } from "./telemetry/server-timing.ts"
 import type { TraceState } from "./telemetry/trace.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import type { SiteConfig } from "../shared/site.ts"
+import type { TenantResolver } from "./tenant-source.ts"
 
 /** What middleware puts on `event.context`; an app or module augments it with `declare module "hamur/server"`. */
 export interface HamurEventContext {
@@ -166,6 +167,8 @@ export interface EventInternals {
   tenant?: SiteConfig | null
   /** An `x-forwarded-host` `server.allowedHosts` does not list, which the tenant source answered with a tenant. */
   admittedHost?: string
+  /** The tenants of the app whose handler serves the request, shared with its cache forks. */
+  tenantResolver?: TenantResolver
 }
 
 /** `route`: the matched server route pattern or page path, noted only while metrics are on. */

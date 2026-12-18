@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import type { Loader } from "../app/loader.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { defineHandler } from "../runtime/function.ts"
@@ -9,7 +9,7 @@ import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { cachedHandler, cacheFork, invalidateRouteCache } from "./cache.ts"
 import { useSiteConfig } from "./config.ts"
 import { createEvent, type CreateEventOptions } from "./event.ts"
-import { eventHandler } from "./handler.ts"
+import { eventHandler, runHandler } from "./handler.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage } from "./storage/index.ts"
 import {
@@ -19,6 +19,10 @@ import {
   setTenantResolver,
   type TenantResolver,
 } from "./tenant-source.ts"
+
+beforeEach(() => {
+  mountStorage("cache", memoryDriver())
+})
 
 afterEach(() => {
   setSystemTime()
@@ -88,9 +92,10 @@ describe("the key of a request's cache entry", () => {
 
 const typedLoad = <T>(load: Loader<T>) => load
 
-function serve(options: { origin?: string } = {}) {
-  mountStorage("cache", memoryDriver())
+function serve(options: { origin?: string; tenants?: boolean } = {}) {
+  const tenants = options.tenants ?? true
   const answers = sourceTenants()
+  let down = false
   let renders = 0
   let stamps = 0
   let counts = 0
@@ -116,9 +121,18 @@ function serve(options: { origin?: string } = {}) {
     },
     rootId: "r",
     runtime: { name: "bun" },
-    site: siteBase(SITE, "production"),
+    site: siteBase(tenants ? SITE : { url: SITE.url, name: SITE.name }, "production"),
     siteEnv: {},
-    tenantSource: defineTenantSource({ lookup: async (host) => answers[host] }),
+    ...(tenants
+      ? {
+          tenantSource: defineTenantSource({
+            lookup: async (host) => {
+              if (down) throw new Error("source down")
+              return answers[host]
+            },
+          }),
+        }
+      : {}),
     server: { logLevel: "silent" },
     routeRules: { "/": { cache: { maxAge: 60 } } },
     serverRoutes: rawRoutes([
@@ -137,7 +151,10 @@ function serve(options: { origin?: string } = {}) {
     const response = await handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
     return { text: await response.text(), cacheControl: response.headers.get("cache-control") }
   }
-  return { get, answers, stamp }
+  const fail = (on: boolean) => {
+    down = on
+  }
+  return { get, answers, stamp, fail }
 }
 
 for (const origin of [undefined, "https://example.com"])
@@ -203,3 +220,68 @@ for (const origin of [undefined, "https://example.com"])
       expect((await get("http://d.com/api/count")).text).toBe("2")
     })
   })
+
+describe("a cache's invalidate, expire and resolveKeys use the tenants of the app the handler belongs to", () => {
+  for (const first of ["with tenants", "without tenants"])
+    test(`two apps in one process, the one ${first} set up first, each clear their own entries`, async () => {
+      const plainFirst = first === "without tenants" ? serve({ tenants: false }) : undefined
+      const tenants = serve()
+      const plain = plainFirst ?? serve({ tenants: false })
+      const url = "http://c.com/api/stamp"
+      expect((await tenants.get(url)).text).toBe("stamp 1")
+      expect((await plain.get(url)).text).toBe("stamp 1")
+      expect(await tenants.stamp.resolveKeys(url)).not.toEqual(await plain.stamp.resolveKeys(url))
+      await tenants.stamp.invalidate(url)
+      expect((await tenants.get(url)).text).toBe("stamp 2")
+      expect((await plain.get(url)).text).toBe("stamp 1")
+      await plain.stamp.invalidate(url)
+      expect((await plain.get(url)).text).toBe("stamp 2")
+      expect((await tenants.get(url)).text).toBe("stamp 2")
+      await tenants.stamp.expire(url)
+      expect((await tenants.get(url)).text).toBe("stamp 3")
+      expect((await plain.get(url)).text).toBe("stamp 2")
+      await plain.stamp.expire(url)
+      expect((await plain.get(url)).text).toBe("stamp 3")
+      expect((await tenants.get(url)).text).toBe("stamp 3")
+    })
+
+  test("a handler that served requests outside an app keeps its keys after an app with tenants is set up", async () => {
+    await serve().get("http://c.com/")
+    let calls = 0
+    const handler = cachedHandler(
+      eventHandler(() => `v${++calls}`),
+      { maxAge: 60 },
+    )
+    const run = async () => (await runHandler(handler, createEvent(new Request("http://c.com/x")))).text()
+    expect(await run()).toBe("v1")
+    expect(await run()).toBe("v1")
+    await handler.invalidate("http://c.com/x")
+    expect(await run()).toBe("v2")
+    await handler.expire("http://c.com/x")
+    expect(await run()).toBe("v3")
+  })
+})
+
+describe("a cache's invalidate while the tenant source fails", () => {
+  test("clears the entry of the tenant this instance last had for the host, and of a listed or a base host", async () => {
+    const { get, stamp, fail } = serve()
+    const start = Date.now()
+    setSystemTime(new Date(start))
+    const hosts = ["a.com", "c.com", "x.com", "example.com"]
+    for (const [i, host] of hosts.entries()) expect((await get(`http://${host}/api/stamp`)).text).toBe(`stamp ${i + 1}`)
+    setSystemTime(new Date(start + 31_000))
+    fail(true)
+    for (const host of hosts) await stamp.invalidate(`http://${host}/api/stamp`)
+    fail(false)
+    for (const [i, host] of hosts.entries()) expect((await get(`http://${host}/api/stamp`)).text).toBe(`stamp ${i + 5}`)
+  })
+
+  test("rejects with the source's error for a host this instance never had", async () => {
+    const { get, stamp, fail } = serve()
+    expect((await get("http://a.com/api/stamp")).text).toBe("stamp 1")
+    fail(true)
+    await expect(stamp.invalidate("http://e.com/api/stamp")).rejects.toThrow("source down")
+    await expect(stamp.expire("http://e.com/api/stamp")).rejects.toThrow("source down")
+    await expect(stamp.resolveKeys("http://e.com/api/stamp")).rejects.toThrow("source down")
+  })
+})
