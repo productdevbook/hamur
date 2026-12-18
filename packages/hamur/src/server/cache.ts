@@ -243,7 +243,7 @@ export interface CacheFill {
   checked?: true
   /** The version reads `cacheTag` started, which the fill awaits before it stores. */
   reads?: Promise<void>[]
-  /** Set when the fill's run returned: a tag `cacheTag` adds after that is left unread, so the fill is not stored. */
+  /** Set when the fill's run returned; `cacheTag` then starts no read of its own, and the fill's final version read covers the tag. */
   ended?: true
 }
 
