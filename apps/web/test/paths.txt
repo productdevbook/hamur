@@ -797,6 +797,7 @@
 /errors/HAMUR_E1488
 /errors/HAMUR_E1489
 /errors/HAMUR_E1490
+/errors/HAMUR_E1491
 /errors/HAMUR_E2001
 /errors/HAMUR_E2002
 /errors/HAMUR_E2003
@@ -1887,6 +1888,7 @@
 /errors/HAMUR_E7122
 /errors/HAMUR_E7123
 /errors/HAMUR_E7124
+/errors/HAMUR_E7125
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

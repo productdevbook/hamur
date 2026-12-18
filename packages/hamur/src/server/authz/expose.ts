@@ -18,7 +18,7 @@ import { SAFE_METHODS } from "../origin.ts"
 import { flushSessions, withSessionHeaders } from "../session.ts"
 import { callerOf, linkRequest } from "../telemetry/request-id.ts"
 import { canEach } from "./authorize.ts"
-import { getPrincipal, hasAuthz } from "./define.ts"
+import { hasAuthz, principals } from "./define.ts"
 
 const MAX_DECISIONS = 1000
 /** How many milliseconds a finished answer waits for the principal it names. */
@@ -63,9 +63,9 @@ export async function exposeDecisions<A extends ActionName>(
       (record.decisions[formatUid(resource)] ??= {})[action] = answers[at]![index] ? 1 : 0
 }
 
+/** Everyone the request acts as, one principal per owner of policies. */
 async function principalOf(event: HamurEvent): Promise<string | null> {
-  const principal = await getPrincipal(event)
-  return principal && formatUid(principal)
+  return (await principals(event)).map(formatUid).join(" ") || null
 }
 
 /** Who the request acts as now that its handler ran, which may have logged someone in or out; `undefined` when the resolver throws. */

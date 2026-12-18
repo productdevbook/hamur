@@ -1,5 +1,5 @@
 import { collectionLabel } from "../src/label.ts"
-import type { AdminRole, AdminCollection } from "../src/server/admin/types.ts"
+import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminSettings } from "../src/server/admin/settings.ts"
 import type { AdminApi } from "./api.ts"
 import { button, el } from "./dom.ts"
@@ -9,7 +9,8 @@ import type { JsonSchema } from "./schema.ts"
 export interface SettingsContext {
   doc: Document
   api: AdminApi
-  role: AdminRole
+  /** Whether the user may save: `Cms::settings`. */
+  editable: boolean
   collections: AdminCollection[]
 }
 
@@ -84,9 +85,9 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     render()
     const feeds = el(doc, "section", {}, [el(doc, "h2", {}, ["Feeds"]), list])
     element.append(feeds)
-    if (ctx.role !== "admin") {
+    if (!ctx.editable) {
       feeds.setAttribute("inert", "")
-      element.append(el(doc, "p", { class: "cms-notice" }, ["Only an admin of this site can change its settings"]))
+      element.append(el(doc, "p", { class: "cms-notice" }, ["You cannot change the settings of this site"]))
       return
     }
     element.append(

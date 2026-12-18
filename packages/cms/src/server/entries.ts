@@ -1,7 +1,6 @@
 /// <reference path="../env.d.ts" />
 import {
   cacheTag,
-  can,
   createError,
   defineCachedFunction,
   useDraftMode,
@@ -10,12 +9,13 @@ import {
   type HamurEvent,
   type SqlFragment,
 } from "hamur/server"
-import { createSqlFragment, declaresAction, isCacheFork, isPrerender } from "hamur/server/internal"
+import { createSqlFragment, declaresAction, isCacheFork, isPrerender, sqlFragment } from "hamur/server/internal"
 import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
+import { readableDrafts } from "./drafts.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
@@ -42,8 +42,8 @@ const INTERNAL = new Set([
 /** What a query of a db collection reads from its request. */
 export interface EntryRequest {
   tenant: string
-  /** The draft rows too: draft mode and a principal allowed `cms:readDrafts` on the tenant. */
-  drafts: boolean
+  /** The draft rows too: all of them, or those the condition holds for, the other rows as a visitor reads them. */
+  drafts: boolean | SqlFragment
   /** The entry a preview link opens: its latest row whatever its status, the other entries as a visitor reads them. */
   preview?: { collection: string; id: string }
   now: Date
@@ -55,30 +55,35 @@ export interface EntryRequest {
 
 export interface EntryStoreOptions {
   database(): Database
-  /** The tenant, the drafts and the clock of a query; default the request's, `useEvent()` when the query names none. */
-  request?(event: HamurEvent | undefined): Promise<EntryRequest>
+  /** The tenant, the drafts and the clock of a query of `collection`; default the request's, `useEvent()` when the query names none. */
+  request?(event: HamurEvent | undefined, collection: string): Promise<EntryRequest>
   /** The most values one statement binds: `100` on a `d1` connection, none on the others. */
   maxValues?: number
   /** Every collection of `content.config.ts`: a collection a site made in the admin never takes the name of one. */
   app?: readonly string[]
 }
 
-/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
-const readsDrafts = async (event: HamurEvent, tenant: string): Promise<boolean> =>
-  !isCacheFork(event) &&
-  useDraftMode(event).enabled &&
-  (await declaresAction("cms:readDrafts")) &&
-  (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))
+/** An app without policies, or whose set does not declare `Cms::readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
+async function readsDrafts(event: HamurEvent, tenant: string, collection: string): Promise<false | SqlFragment> {
+  if (isCacheFork(event) || !useDraftMode(event).enabled || !(await declaresAction("Cms::readDrafts"))) return false
+  return readableDrafts(event, tenant, [collection])
+}
 
-async function fromRequest(given: HamurEvent | undefined): Promise<EntryRequest> {
+const visitorReads = new WeakSet<HamurEvent>()
+
+/** From now on a query of `event` reads what every visitor does, in draft mode and with a preview link too, and asks no policy. */
+export const readAsVisitor = (event: HamurEvent): void => void visitorReads.add(event)
+
+async function fromRequest(given: HamurEvent | undefined, collection: string): Promise<EntryRequest> {
   const event = given ?? useEvent()
   const { tenant } = useSiteConfig(event)
   const prerender = import.meta.prerender === true || isPrerender(event.request)
+  if (visitorReads.has(event)) return { tenant, drafts: false, now: new Date(), event, prerender }
   const opened = previewOf(event)
   const preview = opened?.tenant === tenant ? { collection: opened.collection, id: opened.id } : undefined
   return {
     tenant,
-    drafts: await readsDrafts(event, tenant),
+    drafts: await readsDrafts(event, tenant, collection),
     now: new Date(),
     event,
     prerender,
@@ -110,7 +115,7 @@ export function entryGates(
   hidden = false,
 ): SqlFragment {
   return createSqlFragment((dialect, first) => {
-    const values: Array<string | Date> = []
+    const values: ReturnType<SqlFragment[typeof sqlFragment]>["values"] = []
     const bound = (value: string | Date) => {
       values.push(value)
       const index = first + values.length - 1
@@ -118,8 +123,15 @@ export function entryGates(
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
-    const opened = !drafts && preview?.collection === collection ? `${column("id")} = ${bound(preview.id)}` : undefined
-    terms.push(...liveTerms(column, bound, now, { drafts, hidden, ...(opened ? { opened } : {}) }))
+    const opened: string[] = []
+    if (drafts !== true && preview?.collection === collection) opened.push(`${column("id")} = ${bound(preview.id)}`)
+    if (typeof drafts === "object") {
+      const allowed = drafts[sqlFragment](dialect, first + values.length)
+      values.push(...allowed.values)
+      opened.push(allowed.text)
+    }
+    const shown = opened.length ? { opened: opened.join(" OR ") } : {}
+    terms.push(...liveTerms(column, bound, now, { drafts: drafts === true, hidden, ...shown }))
     return { text: terms.join(" AND "), values }
   })
 }
@@ -237,7 +249,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
       return found && { type: found.type }
     },
     async merge(name, files, given) {
-      const asked = await request(given)
+      const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
       if (event && isCacheFork(event)) await cacheTag(event, collectionTag(tenant, name))
@@ -249,7 +261,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
     },
     async query(name, query, given) {
       refuseInternal(name, query)
-      const asked = await request(given)
+      const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
       const db = database()

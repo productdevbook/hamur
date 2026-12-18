@@ -4,7 +4,7 @@ import { formatUid } from "../../authz/values.ts"
 import type { EntityRef } from "../../shared/authz.ts"
 import { withinAuthz } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
-import { authzModules, type AuthzSet } from "./define.ts"
+import { linkSource, type AuthzSet } from "./define.ts"
 import { isPlain, isRef, shown } from "./entities.ts"
 
 const SLOTS = ["principal", "resource"] as const
@@ -81,9 +81,9 @@ export async function linkedPolicies(
   resourceType: string,
   resource?: EntityRef,
 ): Promise<AuthzSet["policies"]> {
-  const { default: definition } = await authzModules().entities()
-  if (!definition.links) return []
+  const source = await linkSource()
+  if (!source) return []
   const request = { principal, resourceType, event, ...(resource ? { resource: { ...resource } } : {}) }
-  const links = await withinAuthz("links", event, () => definition.links!(request))
+  const links = await withinAuthz("links", event, () => source(request))
   return linkTemplates(set, links, "links of defineEntities returned")
 }

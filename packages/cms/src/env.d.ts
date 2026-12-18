@@ -33,6 +33,11 @@ declare module "#hamur/cms/admin" {
   export const maxRows: number
   /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
   export const localePath: import("./server/admin/types.ts").AdminDeps["localePath"]
+  /** `@hamur/mail/server`; `undefined` without the module. */
+  export const loadMail:
+    (() => Promise<{ sendMail: NonNullable<import("./server/admin/types.ts").AdminDeps["mail"]> }>) | undefined
+  /** The file of `cms.users`; `undefined` without the option. */
+  export const loadUsers: (() => Promise<{ default: import("./types.ts").CmsUsers }>) | undefined
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }

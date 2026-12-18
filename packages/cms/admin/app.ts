@@ -10,6 +10,7 @@ import { listPage } from "./list.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
 import { settingsPage } from "./settings.ts"
+import { usersPage } from "./users.ts"
 
 export type AdminPage =
   | { name: "dashboard" }
@@ -19,18 +20,18 @@ export type AdminPage =
   | { name: "menus" }
   | { name: "redirects" }
   | { name: "settings" }
+  | { name: "users" }
   | { name: "missing" }
+
+const PAGES = ["collections", "menus", "redirects", "users", "settings"] as const
 
 /** The page of a URL path below `base`. */
 export function pageOf(base: string, pathname: string): AdminPage {
   if (pathname !== base && !pathname.startsWith(`${base}/`)) return { name: "missing" }
   const parts = pathname.slice(base.length).split("/").filter(Boolean).map(decodeURIComponent)
   if (!parts.length) return { name: "dashboard" }
-  if (
-    parts.length === 1 &&
-    (parts[0] === "collections" || parts[0] === "menus" || parts[0] === "redirects" || parts[0] === "settings")
-  )
-    return { name: parts[0] }
+  const page = parts.length === 1 ? PAGES.find((name) => name === parts[0]) : undefined
+  if (page) return { name: page }
   if (parts[0] === "c" && parts.length === 2) return { name: "list", collection: parts[1]! }
   if (parts[0] === "c" && parts.length === 3) return { name: "entry", collection: parts[1]!, id: parts[2]! }
   return { name: "missing" }
@@ -54,9 +55,9 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       link("Dashboard", ""),
       ...state.collections.map((one) => link(collectionLabel(one), `/c/${encodeURIComponent(one.name)}`)),
       link("Collections", "/collections"),
-      ...(state.role === "admin" || state.role === "editor"
-        ? [link("Menus", "/menus"), link("Redirects", "/redirects")]
-        : []),
+      ...(state.can.includes("Cms::menus") ? [link("Menus", "/menus")] : []),
+      ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
+      ...(state.can.includes("Cms::users") ? [link("Users", "/users")] : []),
       link("Settings", "/settings"),
     ])
   const nav = el(doc, "nav", { "aria-label": "Admin" }, [links()])
@@ -94,7 +95,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
           ? collectionsPage({
               doc,
               api,
-              role: state.role,
+              editable: state.can.includes("Cms::collections"),
               listed: (items) => own === shows && listed(items),
               saved,
               removed,
@@ -103,13 +104,20 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
             ? menusPage(context).element
             : page.name === "redirects"
               ? redirectsPage(context).element
-              : page.name === "settings"
-                ? settingsPage({ doc, api, role: state.role, collections: state.collections }).element
-                : collection && page.name === "list"
-                  ? listPage({ ...context, collection }).element
-                  : collection && page.name === "entry"
-                    ? editorPage({ ...context, collection, id: page.id }).element
-                    : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
+              : page.name === "users"
+                ? usersPage({ ...context, noInvites: state.noInvites }).element
+                : page.name === "settings"
+                  ? settingsPage({
+                      doc,
+                      api,
+                      editable: state.can.includes("Cms::settings"),
+                      collections: state.collections,
+                    }).element
+                  : collection && page.name === "list"
+                    ? listPage({ ...context, collection }).element
+                    : collection && page.name === "entry"
+                      ? editorPage({ ...context, collection, id: page.id }).element
+                      : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }
   view.addEventListener("popstate", render)

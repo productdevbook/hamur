@@ -1,11 +1,11 @@
 import { createError } from "../../app/error.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import type { ActionName, ContextOf, EntityRef, ResourceOf } from "../../shared/authz.ts"
+import type { ActionName, ContextOf, EntityRef, PrincipalOf, ResourceOf } from "../../shared/authz.ts"
 import { keepUnstored, notePrerenderCheck } from "../cache.ts"
 import { requestStore } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
 import { memoized } from "../memo.ts"
-import { authzModules, getPrincipal } from "./define.ts"
+import { authzModules, principalFor } from "./define.ts"
 import { noteDecision } from "./record.ts"
 
 /** The `authorize` key of `defineHandler`, checked after `input` and before `handler` on every path. */
@@ -58,9 +58,15 @@ export function keepDecisionUnstored(event: HamurEvent): void {
   if (current && current !== event) keepUnstored(current)
 }
 
-async function decision(event: HamurEvent, request: () => CheckRequest | Promise<CheckRequest>): Promise<Decision> {
+/** The decision for the request's principal, or for `as`. */
+async function decision(
+  event: HamurEvent,
+  action: string,
+  request: () => CheckRequest | Promise<CheckRequest>,
+  as?: EntityRef,
+): Promise<Decision> {
   keepDecisionUnstored(event)
-  const principal = await getPrincipal(event)
+  const principal = as ?? (await principalFor(event, action))
   if (!principal) return anonymous()
   const asked = await request()
   const { decide } = await memoized(event, loadEngine, "", loadEngine)
@@ -94,7 +100,7 @@ export async function authorize<A extends ActionName>(
   resource: EntityRef<ResourceOf<A>>,
   options?: { context?: ContextOf<A>; denyStatus?: 403 | 404 },
 ): Promise<void> {
-  enforce(await decision(event, () => asked("authorize", action, resource, options)), options?.denyStatus)
+  enforce(await decision(event, action, () => asked("authorize", action, resource, options)), options?.denyStatus)
 }
 
 /** Whether the principal may; `false` when no one is signed in and for a resource that does not exist. */
@@ -104,7 +110,19 @@ export async function can<A extends ActionName>(
   resource: EntityRef<ResourceOf<A>>,
   options?: { context?: ContextOf<A> },
 ): Promise<boolean> {
-  return (await decision(event, () => asked("can", action, resource, options))).outcome === "allow"
+  return (await decision(event, action, () => asked("can", action, resource, options))).outcome === "allow"
+}
+
+/** `can` for a principal the caller names: one whose right must still hold while it makes no request. */
+export async function canAs<A extends ActionName>(
+  event: HamurEvent,
+  principal: EntityRef<PrincipalOf<A>>,
+  action: A,
+  resource: EntityRef<ResourceOf<A>>,
+  options?: { context?: ContextOf<A> },
+): Promise<boolean> {
+  const as = { type: principal.type, id: principal.id }
+  return (await decision(event, action, () => asked("canAs", action, resource, options), as)).outcome === "allow"
 }
 
 /** `can` per resource, in order; the entities load together. */
@@ -117,7 +135,7 @@ export function canEach<A extends ActionName>(
   return Promise.all(
     resources.map(
       async (resource) =>
-        (await decision(event, () => asked("canEach", action, resource, options))).outcome === "allow",
+        (await decision(event, action, () => asked("canEach", action, resource, options))).outcome === "allow",
     ),
   )
 }
@@ -152,7 +170,7 @@ export async function explain<A extends ActionName>(
   resource: EntityRef<ResourceOf<A>>,
   options?: { context?: ContextOf<A> },
 ): Promise<AuthzExplanation> {
-  return (await decision(event, () => asked("explain", action, resource, options))).explanation
+  return (await decision(event, action, () => asked("explain", action, resource, options))).explanation
 }
 
 const KEYS = ["action", "resource", "context", "denyStatus"]
@@ -189,7 +207,7 @@ export async function authorizeHandler(
   name: string,
 ): Promise<void> {
   notePrerenderCheck(event, name)
-  const made = await decision(event, async () => {
+  const made = await decision(event, authorize.action, async () => {
     const [resource, context] = await Promise.all([authorize.resource(input, event), authorize.context?.(input, event)])
     const caller = { resource: `${name} authorize.resource returned`, context: `${name} authorize.context returned` }
     return { action: authorize.action, resource, context, caller }

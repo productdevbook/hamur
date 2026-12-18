@@ -1,6 +1,5 @@
 import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
-import type { AdminRole } from "../src/server/admin/types.ts"
 import { segment, type AdminApi } from "./api.ts"
 import { button, checkedOf, el } from "./dom.ts"
 import type { JsonSchema } from "./schema.ts"
@@ -8,7 +7,8 @@ import type { JsonSchema } from "./schema.ts"
 export interface CollectionsContext {
   doc: Document
   api: AdminApi
-  role: AdminRole
+  /** Whether the user may make, change and delete collections: `Cms::collections`. */
+  editable: boolean
   /** Called with the collections the site has, once they are read. */
   listed?(collections: readonly ListedCollection[]): void
   /** Called with a collection once it is saved, for the navigation and the pages that list them. */
@@ -220,10 +220,9 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
 
 /** The collections of the site: the app's, shown only, and those made here, each with its type, its fields and whether it has one entry. */
 export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement; loaded: Promise<void> } {
-  const { doc, api, confirm = (question: string) => doc.defaultView!.confirm(question) } = ctx
+  const { doc, api, editable, confirm = (question: string) => doc.defaultView!.confirm(question) } = ctx
   const list = el(doc, "div")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
-  const editable = ctx.role === "admin"
 
   const show = (collection: ListedCollection) => {
     const { name } = collection

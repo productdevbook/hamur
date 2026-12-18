@@ -771,6 +771,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1488](/errors/HAMUR_E1488) | A second tenant source is added |  |
 | [HAMUR_E1489](/errors/HAMUR_E1489) | addAppEvents names a file that does not exist |  |
 | [HAMUR_E1490](/errors/HAMUR_E1490) | A module's app event is declared again |  |
+| [HAMUR_E1491](/errors/HAMUR_E1491) | A policy file holds what belongs to another owner |  |
 
 ## Server (2001 – 2999)
 
@@ -2156,3 +2157,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7122](/errors/HAMUR_E7122) | cms.search.collections names a collection with expose false |  |
 | [HAMUR_E7123](/errors/HAMUR_E7123) | useSearchCollection on a page without a search index |  |
 | [HAMUR_E7124](/errors/HAMUR_E7124) | hamur cms pull runs in an app with tenants |  |
+| [HAMUR_E7125](/errors/HAMUR_E7125) | The file of cms.users is missing |  |

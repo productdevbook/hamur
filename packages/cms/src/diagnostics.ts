@@ -162,4 +162,10 @@ export const DIAGNOSTICS = {
       "`hamur cms pull` writes one type per collection made in the admin, and `cms.tenancy` is set. Two sites may each have a collection of one name with other fields, so no one type holds for both.",
     fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
   },
+  HAMUR_E7125: {
+    title: "The file of cms.users is missing",
+    message: "Cannot find cms.users {file}",
+    cause: "`cms.users` names a file that does not exist under the app's root.",
+    fix: 'Set `cms.users` to the path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite"
 import { afterEach, expect, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { parsePolicies } from "../../authz/parse.ts"
@@ -156,7 +157,8 @@ test("a function source and a policy outside the translation table are refused",
     [`resource.owner.name == "x"`, "resource.owner.name"],
     [`resource.owner.name like "x*"`, "resource.owner.name"],
     ["resource.title == resource.note", "resource.title == resource.note"],
-    [`["a"].contains(resource.title)`, "[…].contains(…)"],
+    [`["a"].containsAll([resource.title])`, "[…].containsAll(…)"],
+    [`["a"].contains(resource.owner.name)`, "resource.owner.name"],
     ["principal in resource.owner", "principal in resource.owner"],
     [`(if resource.public then "a" else "b") == "a"`, `(…) == "a"`],
   ]
@@ -176,6 +178,49 @@ test("an ancestor that only a closure table reaches is refused without one, as a
     "w",
   ])
   expect((await where(when(`resource in Folder::"f"`)))[sqlFragment]("sqlite", 1).values).toEqual(["f"])
+})
+
+test("a list of any length is one value on SQLite, and nests nothing", async () => {
+  const many = (item: (at: number) => string) => `[${Array.from({ length: 1500 }, (_, at) => item(at)).join(", ")}]`
+  for (const [list, value] of [
+    [many((at) => `"t${at}"`), "resource.title"],
+    [many((at) => `"t${at}"`), "resource.note"],
+    [many(String), "resource.size"],
+    [many((at) => `User::"u${at}"`), "resource.owner"],
+    [many((at) => `Document::"d${at}"`), "resource"],
+  ]) {
+    const { text, values } = (await where(when(`${list}.contains(${value})`)))[sqlFragment]("sqlite", 1)
+    expect([value, values.length]).toEqual([value, 1])
+    expect(text.length).toBeLessThan(1000)
+  }
+})
+
+test("a value that is not there makes a list of one, of many or of no fitting member err, negated too", async () => {
+  const database = new Database(":memory:")
+  database.run(
+    "create table documents (id text, folder_id text, owner_id text, title text, size text, is_public int, note text)",
+  )
+  for (const [id, size, note] of [
+    ["a", "1", "x"],
+    ["b", "9007199254740993", "z"],
+    ["c", "3", null],
+  ])
+    database.run("insert into documents values (?, 'f', 'ada', 't', ?, 1, ?)", [id!, size!, note!])
+  const ids = async (condition: string) => {
+    const { text, values } = (await where(when(condition)))[sqlFragment]("sqlite", 1)
+    return database
+      .query<{ id: string }, never[]>(`select id from documents where ${text} order by id`)
+      .all(...(values as never[]))
+      .map(({ id }) => id)
+  }
+  expect(await ids(`["x", "y"].contains(resource.note)`)).toEqual(["a"])
+  expect(await ids(`!["x", "y"].contains(resource.note)`)).toEqual(["b"])
+  expect(await ids(`!["x"].contains(resource.note)`)).toEqual(["b"])
+  expect(await ids(`![1, true].contains(resource.note)`)).toEqual(["a", "b"])
+  expect(await ids(`[1, 9007199254740993].contains(resource.size)`)).toEqual(["a", "b"])
+  expect(await ids(`!([1, 9007199254740992].contains(resource.size))`)).toEqual(["b", "c"])
+  expect(await ids(`[Document::"a", Document::"c", User::"b"].contains(resource)`)).toEqual(["a", "c"])
+  expect(await ids(`[User::"b"].contains(resource)`)).toEqual([])
 })
 
 test("no cache stores an answer made with the condition, also when it selects nothing or fails", async () => {

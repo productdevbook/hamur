@@ -1,5 +1,6 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
+import type { AddedPolicies } from "../build/authz.ts"
 import type { ImportHook } from "../build/import-hooks.ts"
 import type { HamurContext, HamurHooks, Layout, MiddlewareEntry, AppPlugin } from "../build/context.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
@@ -100,6 +101,8 @@ export interface KitState {
   logSink?: { src: string; by: string; shown: string; applied: boolean }
   /** The `addTenantSource` call: `file` is absolute, `by` the adding module's `meta.name` or entry. */
   tenantSource?: { file: string; by: string }
+  /** `addPolicies` calls in call order; `dir` is absolute, `module` the adding module as messages name it. */
+  policies: AddedPolicies[]
   /** `addAdapter` calls; `from` is an absolute path or a package specifier, `by` the adding module's `meta.name`, `base` its file's directory. */
   adapters: Array<{ name: string; from: string; by: string; base?: string }>
   /** `addTransform` calls in call order. */
@@ -189,6 +192,7 @@ export function kitState(hamur: HamurContext): KitState {
         prerenderPageBy: [],
         modules: [],
         adapters: [],
+        policies: [],
         transforms: [],
         importHooks: [],
         highlightLanguages: [],
@@ -270,10 +274,10 @@ export function extending(name: keyof HamurHooks): RunningHook | undefined {
   return hook?.name === name ? hook : undefined
 }
 
-/** Throws for a kit function that adds to what the build already read; `fn` is its name. */
-export function assertNotAfterRead(fn: string): void {
+/** Throws for a kit function that adds to what the build already read; `fn` is its name, and `also` the earlier hooks that are too late for it. */
+export function assertNotAfterRead(fn: string, also: ReadonlyArray<keyof HamurHooks> = []): void {
   const hook = current()?.hook?.name
-  if (hook && AFTER_READ.has(hook)) {
+  if (hook && (AFTER_READ.has(hook) || also.includes(hook))) {
     throw new DiagnosticError("HAMUR_E1268", diagnostic("HAMUR_E1268", { function: fn, hook }))
   }
 }

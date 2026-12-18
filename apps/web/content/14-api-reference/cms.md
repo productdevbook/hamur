@@ -34,6 +34,7 @@ The checks run in a build, not in `hamur dev`. A message names the first rule th
 interface CmsOptions {
   connection?: string // default "default": the db connection that holds the CMS tables
   admin?: { path?: string; deployment?: "same" | "separate" } // "/admin", "same"
+  users?: string // the file that gives each user's email, "server/cms-users.ts"; without it nobody can be invited
   rebuildHook?: string | EnvRef // an https URL; only with admin.deployment "separate"
   tenancy?:
     | false // default: one site, the base site, id "base"
@@ -152,7 +153,7 @@ An entry is one row: a save whose row would pass 1,900,000 bytes (the byte lengt
 A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
 
 1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
-2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id })` allows it; an app whose `server/policies/` schema declares no action `"cms:readDrafts"` (principal the signed-in type, resource `Tenant`), or that has no policies, allows no one, and its draft requests read the published rows;
+2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and the policies allow its user `Cms::readDrafts` on the row as a `Cms::Entry`, which the [shipped policies](#roles-and-policies) do for every member of the site; every other row is read as a visitor reads it;
 3. not hidden and not in the trash.
 
 `status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
@@ -183,6 +184,8 @@ A server preset serves the published entries of a collection made in the admin, 
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/api/_cms/<collection>`      | a JSON array, with the query string of [`GET /api/_content/<collection>`](/api-reference/content#get-apicontentcollection) (`where`, `order`, `limit` up to 100, `skip`) and its 400s |
 | `/api/_cms/<collection>/<id>` | the entry                                                                                                                                                                             |
+
+Draft mode and a [preview link](#preview-links) change no answer here, and no policy is asked: an editor reads what a visitor does.
 
 A collection the site does not have, one of another site and one with `expose: false` answer 404 `{"message":"no collection \"x\" on this site"}`; an entry no visitor reads, one whose `path` an access rule protects included, 404 `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
@@ -217,7 +220,7 @@ Every write of an entry (a create, a save, a publish or schedule, an unpublish, 
 This entry changed since you opened it (version 7, now 8). Reload to see the changes.
 ```
 
-A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of posts/b`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
+A create whose id is taken answers 409 `posts/a exists already`, and one whose path another entry of the collection and locale holds `/a is the path of another entry`. A move the status refuses is a 409 too (`posts/a is scheduled; publish takes a draft entry`: only `cms:due` publishes a scheduled entry, while a schedule takes a draft or scheduled one), and so is a write to an entry in the trash (`posts/a is in the trash; restore it first`).
 
 ### Redirects and slug changes
 
@@ -228,7 +231,7 @@ A save that gives an entry another path writes the row from the old path to the 
 A redirect added in the admin is stored over any row of its path, both paths as a browser asks for them: `.` and `..` segments resolved and no slash at the end. A chain of them is followed at the request, at most 10 rows, and answered in one hop: with `/a` to `/b` and `/b` to `/c`, `/a` goes to `/c`, and to `/b` while an entry is live there. The status is the first row's, made temporary when a later row's is (301 becomes 302, 308 becomes 307). One from the path of an entry visitors read is refused with 409, and so is one that leads back to its own path through the redirects you made, the inactive ones too. Two saves at the same moment are checked one after the other; one that other saves beat five times is refused as well:
 
 ```
-/a is the path of posts/a; a redirect cannot hide it
+/a is the path of a live entry; a redirect cannot hide it
 a redirect from /b to /a would loop
 The redirects of this site changed while this one was saved. Save it again.
 ```
@@ -241,7 +244,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 ### Singletons
 
-A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds the entry events/fair; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds 1 entry beside events/main; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are emitted. A [search index](#search-at-run-time) that cannot be asked for holds back no event: the announce logs it and keeps it as a row in `cms_search_asks`, and each sweep asks again until one succeeds, which removes the row. Each step is safe to repeat.
 
@@ -314,6 +317,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the collections of the app and those made here                                                                 | `/collections`          |
 | the menus, each a tree of items                                                                                | `/menus`                |
 | the redirects                                                                                                  | `/redirects`            |
+| the users: the invites that wait for an answer, and a new one                                                  | `/users`                |
 | the settings: the site's feeds                                                                                 | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
@@ -336,7 +340,7 @@ The form of an entry is built from the JSON Schema of its collection, as `conten
 
 A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
 
-`/collections` shows the collections of `content.config.ts` as they are and lets an `admin` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+`/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
 
 #### Writes
 
@@ -351,6 +355,10 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST collections`                   | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                               |
 | `PATCH collections/<name>`           | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                   |
 | `DELETE collections/<name>`          | `{ version }`                                              | `{ name }`                                                            |
+| `GET invites`                        | —                                                          | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`         |
+| `POST invites`                       | `{ email, role }`                                          | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed      |
+| `DELETE invites/<id>`                | `{}`                                                       | `{ id }`                                                              |
+| `POST invites/accept`                | `{ token }`, from a signed-in user, a member or not        | `{ role }`, the role the user now has                                 |
 | `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
 | `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
 | `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
@@ -381,11 +389,11 @@ The `path` of a preview link is the path and query of a page of the site as the 
 | 400    | `{"message":"\"/x\" is not below \"/docs\", where this app answers"}`, with an `app.baseURL`                                      |
 | 409    | `{"message":"posts/a is in the trash; restore it first"}`                                                                         |
 
-An item of `GET redirects` is `{ from, to, status, source, entry, heldBy, createdAt }`: `to` is the target as stored, or for a `slug` row the path its entry is live at, `null` while it is not; `entry` is the entry a `slug` row follows (`posts/a`), else `null`; `heldBy` is the live entry at `from`, or the output there (`a feed`), that makes the row inactive, else `null`. The admin says so beside the row: `inactive while posts/b is live at this path`, or `inactive: posts/a is not live`.
+An item of `GET redirects` is `{ from, to, status, source, entry, heldBy, createdAt }`: `to` is the target as stored, or for a `slug` row the path its entry is live at, `null` while it is not; `entry` is the entry a `slug` row follows (`posts/a`), else `null`; `heldBy` is the live entry at `from`, or the output there (`a feed`), that makes the row inactive, else `null`. An entry the member may not `Cms::readDrafts` is not named: its `entry` is `null`, its `heldBy` `another entry`. The admin says so beside the row: `inactive while posts/b is live at this path`, or `inactive: posts/a is not live`.
 
 In a collection of files and rows, a `PATCH` or a `DELETE` with `version` 0 is the first save or the trash of a file entry. The lists and `GET c/<collection>/<id>` show the merged entries, each with its `state`: `{ "state": "file" }` for a file entry no save has changed (`published`, at version 0, with `updatedAt` `null`), `{ "state": "file, edited" }` with a `note` when the file changed since the edit, `{ "state": "admin" }` for an entry of its own. In a list the file entries without a row come after the others, by `id`; `status`, `locale` and `text` filter the merged entry, and one with an `author` lists no such file. A file entry a hidden row removes is not listed, and 404. The editor sends the whole form: the schema checks all of it, and the row keeps the fields that differ from the file. A closed schema (`additionalProperties: false`) need not name the page fields (`title`, `description`, `seo`, `navigation`, `draft`) the entry has: one sent back as it is passes, a changed one is refused.
 
-`app` is `true` for a collection of `content.config.ts`, whose `version` is `null`; a `PATCH` or `DELETE` of one answers 403 `{"message":"posts is a collection of the app; content.config.ts defines it"}`. Any member reads the list, an `admin` alone writes: another member gets 403 `{"message":"Only an admin of this site can change its collections"}`. A name of the app answers 409 `{"message":"posts is a collection of the app; choose another name"}`, one the site has 409 `{"message":"the collection \"events\" exists already"}`, and a change at an old version 409 `This collection changed since you opened it (version 1, now 2). Reload to see the changes.` A `PATCH` with another `name` answers 400 `{"message":"the name of the collection \"events\" never changes; it cannot become \"shows\""}`, and a `DELETE` of a collection that holds entries 409 `{"message":"the collection \"events\" holds 3 entries (1 in the trash); delete every entry for good first"}`. When the last such entry is deleted for good at that very moment, the 409 is `the last entry that kept the collection "events" from changing is gone now; try again`. An entry created while its collection is deleted answers 404 `{"message":"no collection \"events\" on this site"}`.
+`app` is `true` for a collection of `content.config.ts`, whose `version` is `null`; a `PATCH` or `DELETE` of one answers 403 `{"message":"posts is a collection of the app; content.config.ts defines it"}`. The list asks `Cms::read`, a write `Cms::collections`, before anything else is said of the collection: another member gets 403 `{"message":"Forbidden"}`. A name of the app answers 409 `{"message":"posts is a collection of the app; choose another name"}`, one the site has 409 `{"message":"the collection \"events\" exists already"}`, and a change at an old version 409 `This collection changed since you opened it (version 1, now 2). Reload to see the changes.` A `PATCH` with another `name` answers 400 `{"message":"the name of the collection \"events\" never changes; it cannot become \"shows\""}`, and a `DELETE` of a collection that holds entries 409 `{"message":"the collection \"events\" holds 3 entries (1 in the trash); delete every entry for good first"}`. When the last such entry is deleted for good at that very moment, the 409 is `the last entry that kept the collection "events" from changing is gone now; try again`. An entry created while its collection is deleted answers 404 `{"message":"no collection \"events\" on this site"}`.
 
 The items of a menu are `CmsMenuItem`s; a wrong one answers 400 with its place (`items[0].children[1].url must be a path that starts with "/", or an http, https, mailto or tel URL (got "javascript:alert(1)")`). A menu saved at an old version answers 409 `This menu changed since you opened it (version 1, now 2). Reload to see the changes.`, and a name that is taken 409 `the menu "main" exists already`.
 
@@ -395,7 +403,84 @@ The `data` of a create or a save is validated against the collection's schema, i
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
 
-Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`. Menus and redirects are read and written by an `admin` or an `editor`; another member gets 403 `{"message":"Only an admin or editor of this site can edit menus and redirects"}`.
+A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`.
+
+### Roles and policies
+
+A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` or `contributor`. What a role may do is written as [Cedar policies](/authorization), which the module ships and every route of the admin's API asks:
+
+| Action                                             | admin | editor | author      | contributor |
+| -------------------------------------------------- | ----- | ------ | ----------- | ----------- |
+| `Cms::read`, `Cms::readDrafts`, `Cms::create`      | yes   | yes    | yes         | yes         |
+| `Cms::update`                                      | yes   | yes    | own entries | own drafts  |
+| `Cms::publish`, `Cms::unpublish`, `Cms::schedule`  | yes   | yes    | own entries | no          |
+| `Cms::trash`, `Cms::restore`                       | yes   | yes    | own entries | own drafts  |
+| `Cms::delete`                                      | yes   | yes    | no          | no          |
+| `Cms::media`                                       | yes   | yes    | yes         | upload only |
+| `Cms::menus`, `Cms::redirects`, `Cms::collections` | yes   | yes    | no          | no          |
+| `Cms::users`, `Cms::settings`                      | yes   | no     | no          | no          |
+
+Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`, and so does every `c/<collection>` before its own action, so a member without it gets 403 for a collection the site does not have too. No refusal names an entry the request did not name. The page of the admin holds the collections and their schemas only for a member who may `Cms::read`. Its navigation shows the menus, the redirects and the users to those who may edit them.
+
+The schema declares everything in the namespace `Cms`, so an app may have a `User`, a `Tenant` or a `publish` of its own beside it. A policy writes the full name, `Cms::User` and `Cms::Action::"publish"`, and code the name `Cms::publish`:
+
+| Entity type   | Attributes                                                                              |
+| ------------- | --------------------------------------------------------------------------------------- |
+| `Cms::Tenant` | none: the site                                                                          |
+| `Cms::User`   | `tenant`, `role`: a member, with the role on the request's site                         |
+| `Cms::Entry`  | `tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>` |
+| `Cms::Media`  | `tenant`: a file of the library                                                         |
+
+An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`; `Cms::media` is asked on the `Cms::Tenant` for an upload and on the `Cms::Media` for a change to a file that is there. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite gives as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
+
+A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
+
+To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor:
+
+@include samples/cms/server/policies/posts.cedar
+
+A collection that only admins see takes two policies, one on its entries and one on adding to it:
+
+@include samples/cms/server/policies/hr.cedar
+
+The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
+
+`Cms::readDrafts` is asked on each entry wherever a row that is not live can show: the entry's page, the lists, the dashboard, and draft mode on the site, in `queryCollection`, the query door, REST and GraphQL. A row a policy forbids is left out of a list of the admin, a live one too, and a page of the list is still full; draft mode shows its live version, as a visitor sees it. A member who may read none gets an empty list. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so a policy that applies to `Cms::readDrafts` needs an SQL form, and the build refuses one without ([HAMUR_E1264](/errors/HAMUR_E1264)).
+
+A `permit` adds a right. With this one an editor invites authors and contributors, and sees and cancels their invites only:
+
+@include samples/cms/server/policies/invites.cedar
+
+To change the table itself, run `hamur cms init`: it copies `cms.cedar` to `server/policies/`, and from then on the app's copy is read in place of the shipped file. The schema and the facts about users, entries and files stay the module's, and the app declares nothing in `Cms`. How its policies, its own types and its `entities.ts` stand beside the module's is in [Policies of a module](/authorization#policies-of-a-module).
+
+### Invites
+
+A user who may do `Cms::users` invites an email address with a role, on the users page or with `POST invites`. The invite is mailed with `@hamur/mail`, from the site's `settings.mailFrom` when it has one, and holds a link to `<admin.path>/invite?token=…` below the site's origin and `app.baseURL`, valid for 7 days. The origin is the tenant's `url` or `site.url`, else `app.origin`, else the request's host when `server.allowedHosts` names it, a forwarded one only under `server.trustProxy`; without any of them no one is invited, since anyone can send a `Host`. The mail goes out in the call, also where `mail.queue` is on, so a 201 means it was sent. `cms_invites` keeps only the SHA-256 of the token, which is the `id` of the invite.
+
+An invite is for one verified email, and only the app knows its users' emails, so `cms.users` names a file that gives them:
+
+@include samples/cms/server/cms-users.ts
+
+`ids` are user ids of `@hamur/auth` sessions. Set `emailVerified` to `true` only when the app has made sure that the email is the user's: by a mailed link or code, or by a provider that says so. An id the file leaves out has no email. It is asked when an invite is opened and when it is accepted, never read from the session. A missing file fails the build with `Cannot find cms.users "server/cms-users.ts"`.
+
+Opening the link changes nothing, since mail scanners and link previews open links too. A signed-out visitor goes to the app's sign-in page (`auth.redirect.login`) and comes back, after a sign-in or a sign-up. The user the invite is for sees the page "Join <site> as <role>", whose button posts `invites/accept`: that makes every check again, writes the membership and deletes the invite, so of two at once one joins. A user who is a member already keeps the role. The address is stored and compared with its ASCII letters in lower case; any other letter counts as it is written.
+
+| When                                                                                         | Status | Message                                                                                                                          |
+| -------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| the invite is used, cancelled, expired or unknown, or its sender may not invite the role now | 400    | `This invite is used, cancelled or expired. Ask for a new one.`                                                                  |
+| the user has another address, or none                                                        | 403    | `This invite is for ada@example.com. Sign in with the account of that address, then open the link again.`                        |
+| the same address, not verified                                                               | 403    | `Confirm ada@example.com in your account first, then open this link again.`                                                      |
+| `POST invites` without `cms.users`                                                           | 501    | `An invite is for one verified email: set cms.users in hamur.config.ts to a file that gives each user's email and emailVerified` |
+| `POST invites` without `mail()`                                                              | 501    | `An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts`                                                       |
+| `POST invites` on a site whose address only the request's `Host` tells                       | 501    | `An invite mails a link to this site: set site.url in hamur.config.ts, since the Host of a request may be anyone's`              |
+| `POST invites` whose mail fails; no invite is left                                           | 502    | `The invite could not be mailed; try again`                                                                                      |
+| `POST invites` while another to the address is being sent; the newest one is kept            | 409    | `Another invite to ada@example.com was sent at the same moment; only the newest one is kept`                                     |
+| `POST invites` whose invite was used, cancelled or replaced before its mail was sent         | 409    | `The invite to ada@example.com was used, cancelled or replaced while it was mailed`                                              |
+| `DELETE invites/<id>` of an invite that no longer stands                                     | 404    | `This invite is used, cancelled or expired already`                                                                              |
+
+The page answers them as text, the API as `{ "message" }`, and the users page shows a 501's sentence in place of its form.
+
+An invite is as good as its sender's right: while the sender is no member or may not invite the role, by a new role or by a policy, the invite is closed and on no list, and it is open again when the right comes back within the 7 days. The users page lists the open invites whose role the member may invite, each with a Cancel button. A new invite to an address replaces the older ones to it whose role its sender may invite. An `email` that is not one bare address or another `role` is a 400. An invite writes an audit row with the action `invite`, its acceptance one with `join`, and a cancel one with `uninvite`.
 
 ### Tenants
 
@@ -436,6 +521,21 @@ function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "
 
 The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`.
 
+### `CmsUser`, `CmsUsers`
+
+```ts
+interface CmsUser {
+  id: string
+  name?: string
+  email?: string
+  emailVerified?: boolean // the app has made sure that the email is the user's
+  platform?: boolean // the platform role; nothing reads it yet
+}
+type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | Iterable<CmsUser>
+```
+
+The default export of the file `cms.users` names: it gives the users of the ids it gets, and one it leaves out has no email. [Invites](#invites) shows one.
+
 ## `@hamur/cms/client`
 
 Browser code of the live preview. Nothing is exported yet.
@@ -446,12 +546,12 @@ Browser code of the live preview. Nothing is exported yet.
 
 ```ts
 function runCmsCommand(
-  args: { command: "migrate" | "pull"; out(line: string): void },
+  args: { command: "init" | "migrate" | "pull"; out(line: string): void },
   hamur: HamurContext,
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

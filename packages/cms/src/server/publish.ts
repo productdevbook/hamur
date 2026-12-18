@@ -9,7 +9,7 @@ import {
   type SqlFragment,
   type TaskName,
 } from "hamur/server"
-import { createSqlFragment } from "hamur/server/internal"
+import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
@@ -69,16 +69,24 @@ type Value = string | number | boolean | null | Date
 export type Bind = (value: Value) => string
 type Row = { version: number | string; status: EntryStatus; locale: string; trashed_at: unknown }
 
+/** The text of a fragment written into a statement where the text of it stands, its values bound there. */
+export type Splice = (fragment: SqlFragment) => string
+
 /** A statement written for the connection's dialect, every value bound. */
-export const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment =>
+export const statement = (write: (bind: Bind, dialect: Dialect, splice: Splice) => string): SqlFragment =>
   createSqlFragment((dialect, first) => {
-    const values: Value[] = []
+    const values: ReturnType<SqlFragment[typeof sqlFragment]>["values"] = []
+    const splice: Splice = (fragment) => {
+      const made = fragment[sqlFragment](dialect, first + values.length)
+      values.push(...made.values)
+      return made.text
+    }
     const bind: Bind = (value) => {
       values.push(value)
       const index = first + values.length - 1
       return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
     }
-    return { text: write(bind, dialect), values }
+    return { text: write(bind, dialect, splice), values }
   })
 
 /** A JSON column's value as the write binds it. */
@@ -179,11 +187,18 @@ function leftBy(to: string | null | undefined, row: string | null | undefined, f
   ]
 }
 
+/** The version of an entry, `0` without a row, as a file entry no one edited. */
+export async function entryVersion(db: Database, tenant: string, collection: string, id: string): Promise<number> {
+  const row = await readRow(db, tenant, collection, id)
+  return row ? versionOf(row.version) : 0
+}
+
 async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
   return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
 }
 
-const changed = (from: number, now: number) =>
+/** The 409 of a write at the version `from` of an entry that is at `now`. */
+export const changed = (from: number, now: number) =>
   createError({
     status: 409,
     message: `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`,
@@ -206,14 +221,11 @@ async function refusal(
   return createError({ status: 409, message: refused(row, name) })
 }
 
-/** The 409 of a path another entry of the collection and locale holds, or `undefined`. */
+/** The 409 of a path another entry of the collection and locale holds, or `undefined`. It leaves out which: the user may not read it. */
 async function pathTaken(db: Database, tenant: string, collection: string, locale: string, path: string, id: string) {
-  const other = await db.first<{
-    id: string
-  }>`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
-  return other
-    ? createError({ status: 409, message: `${path} is the path of ${label(collection, other.id)}` })
-    : undefined
+  const other =
+    await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
+  return other ? createError({ status: 409, message: `${path} is the path of another entry` }) : undefined
 }
 
 const inTrash = (row: Row) => row.trashed_at !== null && row.trashed_at !== undefined

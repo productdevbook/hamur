@@ -59,7 +59,7 @@ import {
   useHamur,
   type TypeContext,
 } from "./context.ts"
-import { moduleRuleKeys } from "./module.ts"
+import { moduleRuleKeys, moduleShown } from "./module.ts"
 import { slashPath } from "../shared/slash-path.ts"
 
 export { useHamur }
@@ -545,6 +545,27 @@ export function addTenantSource(path: string): void {
     file: appFile(hamur, path),
     by: state.currentModule ?? state.currentEntry ?? "hamur.config.ts",
   }
+}
+
+/**
+ * A module's folder of policies: the `.cedarschema` files that declare its types and actions in one namespace of its own, the policies on
+ * them, which a file of the app at the same path below `server/policies/` replaces, and the `entities.ts` that gives its principal and
+ * its sources. `lists` names the pairs its code passes to `authorizedWhere`, whose policies the build then checks for an SQL form.
+ */
+export function addPolicies(
+  dir: string,
+  { lists = [] }: { lists?: ReadonlyArray<{ action: string; type: string }> } = {},
+): void {
+  assertNotAfterRead("addPolicies", ["pages:extend", "server:extend", "templates:extend", "prepare:types"])
+  if (typeof dir !== "string" || !isAbsolute(dir))
+    throw new DiagnosticError(
+      "HAMUR_E1275",
+      diagnostic("HAMUR_E1275", { fn: "addPolicies", argument: "dir", value: show(dir), kind: "an absolute path" }),
+    )
+  const hamur = useHamur()
+  const state = kitState(hamur)
+  const module = moduleShown(hamur, runningModule(state) ?? "hamur.config.ts")
+  state.policies.push({ dir: appFile(hamur, dir), module, lists })
 }
 
 /** The adapter of framework id `name` is the default export of `from`; `createContext` loads it after the last setup. */

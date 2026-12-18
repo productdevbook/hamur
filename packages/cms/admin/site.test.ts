@@ -2,6 +2,9 @@ import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
 import type { AdminState } from "../src/server/admin/shell.ts"
 import { mountAdmin, pageOf } from "./app.ts"
+import { createApi } from "./api.ts"
+import { mountInvite } from "./invite.ts"
+import { usersPage } from "./users.ts"
 
 type Call = { method: string; url: string; body?: unknown }
 
@@ -9,13 +12,13 @@ type Call = { method: string; url: string; body?: unknown }
 async function mount(
   path: string,
   answer: (call: Call) => [number, unknown],
-  role: AdminState["role"] = "admin",
-  collections: AdminState["collections"] = [],
+  can: AdminState["can"] = [],
+  state: Partial<AdminState> = {},
 ) {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', { url: `https://a.test${path}` })
   const doc = window.document as unknown as Document
   const calls: Call[] = []
-  mountAdmin(doc, { base: "/admin", user: "ada", role, collections }, async (url, init = {}) => {
+  mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [], ...state }, async (url, init = {}) => {
     const call: Call = {
       method: init.method ?? "GET",
       url,
@@ -39,16 +42,24 @@ async function mount(
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 
-test("menus and redirects are pages of the admin, linked for an admin and an editor only", async () => {
+test("menus and redirects are pages of the admin, each linked for a user who may edit it", async () => {
   expect(pageOf("/admin", "/admin/menus")).toEqual({ name: "menus" })
   expect(pageOf("/admin", "/admin/redirects")).toEqual({ name: "redirects" })
   expect(pageOf("/admin", "/admin/menus/x")).toEqual({ name: "missing" })
-  const links = async (role: AdminState["role"]) => {
-    const { doc } = await mount("/admin/none", () => [200, {}], role)
+  const links = async (can: AdminState["can"]) => {
+    const { doc } = await mount("/admin/none", () => [200, {}], can)
     return [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
   }
-  expect(await links("editor")).toEqual(["Dashboard", "Collections", "Menus", "Redirects", "Settings"])
-  expect(await links("author")).toEqual(["Dashboard", "Collections", "Settings"])
+  expect(await links(["Cms::menus", "Cms::redirects", "Cms::users"])).toEqual([
+    "Dashboard",
+    "Collections",
+    "Menus",
+    "Redirects",
+    "Users",
+    "Settings",
+  ])
+  expect(await links(["Cms::redirects"])).toEqual(["Dashboard", "Collections", "Redirects", "Settings"])
+  expect(await links([])).toEqual(["Dashboard", "Collections", "Settings"])
 })
 
 test("a collection is linked by its label, and leaves the navigation when it is deleted", async () => {
@@ -61,8 +72,8 @@ test("a collection is linked by its label, and leaves the navigation when it is 
   const { doc, click } = await mount(
     "/admin/collections",
     (call) => [200, call.method === "GET" ? { items: [{ ...shows, app: false, version: 1 }] } : { name: "shows" }],
-    "admin",
-    [shows],
+    ["Cms::collections"],
+    { collections: [shows] },
   )
   const links = () => [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
   expect(links()).toContain("Shows on")
@@ -81,8 +92,8 @@ test("the navigation follows the list of the collections page, which another adm
         ? { items: [{ ...made("fresh"), app: false, version: 2 }] }
         : { items: [], nextCursor: null },
     ],
-    "admin",
-    [made("gone")],
+    ["Cms::collections", "Cms::menus", "Cms::redirects"],
+    { collections: [made("gone")] },
   )
   const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")].map((link) => link.textContent)
   expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Menus", "Redirects", "Settings"])
@@ -100,7 +111,7 @@ test("the list of a collections page left meanwhile does not change the navigati
   const answers: Array<(name: string) => void> = []
   mountAdmin(
     doc,
-    { base: "/admin", user: "ada", role: "admin", collections: [made("gone")] },
+    { base: "/admin", user: "ada", can: ["Cms::collections"], collections: [made("gone")] },
     () =>
       new Promise((resolve) =>
         answers.push((name) => resolve(Response.json({ items: [{ ...made(name), app: false, version: 1 }] }))),
@@ -148,7 +159,7 @@ test("a redirect is added, listed and deleted; a refusal keeps the form", async 
     heldBy: null,
     createdAt: "2026-01-01T00:00:00.000Z",
   }
-  const refused = "/c is the path of posts/c; a redirect cannot hide it"
+  const refused = "/c is the path of a live entry; a redirect cannot hide it"
   const { doc, calls, click, field } = await mount("/admin/redirects", (call) => {
     if (call.method === "POST") return [409, { message: refused }]
     return [200, call.method === "GET" ? { items: [row], nextCursor: null } : { from: "/a" }]
@@ -175,15 +186,134 @@ test("a redirect is added, listed and deleted; a refusal keeps the form", async 
   expect(doc.querySelectorAll("tbody tr")).toHaveLength(0)
 })
 
+test("the users page mails an invite with its role and lists those that wait; a refusal keeps the address", async () => {
+  expect(pageOf("/admin", "/admin/users")).toEqual({ name: "users" })
+  const items: unknown[] = []
+  let refuse = true
+  const { doc, calls, click, field } = await mount("/admin/users", (call) => {
+    if (call.method === "GET") return [200, { items }]
+    if (call.method === "DELETE") return [200, { id: (items.pop() as { id: string }).id }]
+    if (refuse) return [502, { message: "The invite could not be mailed; try again" }]
+    items.push({ id: "ab12", ...(call.body as object), invitedBy: "ada", expiresAt: "2026-01-08T00:00:00.000Z" })
+    return [201, items[0]]
+  })
+  field("Email")[0]!.value = "new@example.com"
+  field("Role")[0]!.value = "editor"
+  await click("Invite")
+  expect(calls[1]).toEqual({
+    method: "POST",
+    url: "/admin/api/invites",
+    body: { email: "new@example.com", role: "editor" },
+  })
+  expect(doc.querySelector("[role=status]")!.textContent).toBe("The invite could not be mailed; try again")
+  expect(field("Email")[0]!.value).toBe("new@example.com")
+  refuse = false
+  await click("Invite")
+  expect(doc.querySelector("[role=status]")!.textContent).toBe("Invited new@example.com")
+  expect([...doc.querySelectorAll("tbody td")].slice(0, 2).map((cell) => cell.textContent)).toEqual([
+    "new@example.com",
+    "editor",
+  ])
+  await click("Cancel")
+  expect(calls).toContainEqual({ method: "DELETE", url: "/admin/api/invites/ab12", body: {} })
+  expect(doc.querySelector("[role=status]")!.textContent).toBe("Cancelled the invite of new@example.com")
+  expect(doc.querySelectorAll("tbody tr")).toHaveLength(0)
+})
+
+test("the users page sends one invite at a time", async () => {
+  const held = Promise.withResolvers<Response>()
+  const { window } = new JSDOM("<!doctype html><body></body>")
+  const doc = window.document as unknown as Document
+  const api = createApi("/admin", (_url, init) =>
+    init?.method === "POST" ? held.promise : Promise.resolve(Response.json({ items: [] })),
+  )
+  const { element, loaded } = usersPage({ doc, api, base: "/admin", open: () => {} })
+  await loaded
+  const button = element.querySelector<HTMLButtonElement>("button[type=submit]")!
+  element.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+  expect(button.disabled).toBe(true)
+  held.resolve(Response.json({ message: "The invite could not be mailed; try again" }, { status: 502 }))
+  await settle()
+  expect(button.disabled).toBe(false)
+})
+
+test("the invites of an older answer never replace those of a newer one", async () => {
+  const first = Promise.withResolvers<Response>()
+  const row = {
+    id: "ab12",
+    email: "new@example.com",
+    role: "author",
+    invitedBy: "ada",
+    expiresAt: "2026-01-08T00:00:00.000Z",
+  }
+  const lists = [first.promise, Promise.resolve(Response.json({ items: [row] }))]
+  const { window } = new JSDOM("<!doctype html><body></body>")
+  const doc = window.document as unknown as Document
+  const api = createApi("/admin", (_url, init) =>
+    init?.method === "POST" ? Promise.resolve(Response.json(row, { status: 201 })) : lists.shift()!,
+  )
+  const { element, loaded } = usersPage({ doc, api, base: "/admin", open: () => {} })
+  element.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+  await settle()
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(1)
+  first.resolve(Response.json({ items: [] }))
+  await loaded
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(1)
+})
+
+test("the users page shows why no one can be invited in place of the form", async () => {
+  const noInvites = "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"
+  const { doc } = await mount("/admin/users", () => [200, { items: [] }], [], { noInvites })
+  expect(doc.querySelector("form")).toBeNull()
+  expect(doc.querySelector("main")!.textContent).toContain(noInvites)
+})
+
+test("the page of an invite joins by its button alone, then opens the admin; a refusal is shown", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://a.test/admin/invite?token=t-1",
+  })
+  const doc = window.document as unknown as Document
+  const calls: Array<[string, unknown]> = []
+  const gone: string[] = []
+  const answers = [Response.json({ message: "Closed" }, { status: 400 }), Response.json({ role: "author" })]
+  mountInvite(
+    doc,
+    { base: "/admin", invite: { site: "Site A", role: "author" } },
+    async (url, init) => {
+      calls.push([url, JSON.parse(String(init!.body))])
+      return answers.shift()!
+    },
+    (url) => gone.push(url),
+  )
+  await settle()
+  expect(doc.querySelector("h1")!.textContent).toBe("Join Site A as author")
+  expect(calls).toEqual([])
+  const join = doc.querySelector("button")!
+  join.click()
+  await settle()
+  expect([doc.querySelector("[role=status]")!.textContent, join.disabled, gone]).toEqual(["Closed", false, []])
+  join.click()
+  await settle()
+  expect(calls).toEqual([
+    ["/admin/api/invites/accept", { token: "t-1" }],
+    ["/admin/api/invites/accept", { token: "t-1" }],
+  ])
+  expect(gone).toEqual(["/admin"])
+})
+
 test("a redirect that does not answer says why", async () => {
   const row = { from: "/a", to: "/b", status: 301, source: "manual", entry: null, heldBy: null, createdAt: "" }
   const items = [
     { ...row, heldBy: "posts/b" },
     { ...row, to: null, source: "slug", entry: "posts/a" },
+    { ...row, heldBy: "another entry" },
+    { ...row, to: null, source: "slug" },
   ]
   const { doc } = await mount("/admin/redirects", () => [200, { items, nextCursor: null }])
   expect([...doc.querySelectorAll("tbody tr")].map((line) => line.children[4]!.textContent)).toEqual([
     "inactive while posts/b is live at this path",
     "inactive: posts/a is not live",
+    "inactive while another entry is live at this path",
+    "inactive: its entry is not live",
   ])
 })
