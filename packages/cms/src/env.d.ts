@@ -34,6 +34,12 @@ declare module "#hamur/cms/search" {
   export const collections: readonly string[]
   /** `cms.search.maxBytes`. */
   export const maxBytes: number
+  /** `accessFingerprint(hamur)` of `hamur/kit`: which paths the build's access rules protect. */
+  export const accessFingerprint: string
+  /** The ids of `site.tenants`. */
+  export const siteTenants: readonly string[]
+  /** Whether the app has `cms.tenancy`. */
+  export const tenancy: boolean
 }
 
 declare module "#hamur/cms/files" {

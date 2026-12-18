@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, setSystemTime, test } from "bun:test"
 import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -24,13 +24,24 @@ import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createEntryStore, publishedEntries } from "../src/server/entries.ts"
 import { dashboard } from "../src/server/admin/entries.ts"
-import { BURST_MS, createSearchIndexes, type SearchIndexOptions, type SearchRun } from "../src/server/search-index.ts"
+import {
+  BURST_MS,
+  createSearchIndexes,
+  HEAL_MAX,
+  HEAL_WAIT_MS,
+  KEEP_REPLACED_MS,
+  type SearchIndexOptions,
+  type SearchRun,
+  type SearchState,
+} from "../src/server/search-index.ts"
+import { sweptTenants } from "../src/server/tenants.ts"
 import {
   announceEntry,
   createEntry,
   publishEntry,
   runDue,
   trashEntry,
+  unpublishEntry,
   updateEntry,
   type Announcement,
   type Writer,
@@ -66,7 +77,13 @@ const guide = {
 const pending: Announcement[] = []
 const queued: SearchRun[] = []
 const logged: string[] = []
-const log = { warn: (message: string) => void logged.push(message) }
+const log = {
+  warn: (message: string) => void logged.push(message),
+  error: (_error: unknown, message: string) => void logged.push(message),
+}
+const stateOf = (tenant: string, collection = "posts") =>
+  useStorage("data").getItem<SearchState>(`cms:search:${tenant}:${collection}`)
+const sweep = () => indexes.sweep({ holds: () => true, log })
 
 const writer = (tenant: string): Writer => ({
   db,
@@ -100,6 +117,9 @@ const make = (options: Partial<SearchIndexOptions> = {}) =>
     collections: ["posts", "docs"],
     maxBytes: 8 * 1024 * 1024,
     baseURL: "/",
+    accessFingerprint: "rules",
+    files: async (collection) => (collection === "docs" ? [guide] : []),
+    tenants: async () => [],
     entries: (tenant, collection) =>
       publishedEntries(db, { tenant, collection, now: new Date() }, collection === "docs" ? [guide] : undefined),
     blob: () => createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never)),
@@ -277,10 +297,72 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await publishEntry(writer("a"), "posts", "due", { version: 1, at: new Date(Date.now() - HOUR / 2) })
       await published("a", "news", "n")
       pending.length = 0
-      expect(await runDue(db, undefined, indexes.ask)).toBe(true)
+      expect(await runDue(db, undefined, indexes)).toBe(true)
       expect(new Set(queued.map((run) => JSON.stringify(run)))).toEqual(
         new Set([JSON.stringify({ tenant: "a", collection: "posts" })]),
       )
+    })
+
+    test("an unpublished, a trashed and a newly protected page are not readable by the old hash once the new index is stored", async () => {
+      const { get, payload, found } = serve()
+      const url = async () => urlOf("a.com", "posts", (await payload("http://a.com/"))!.posts)
+      const statuses = (urls: string[]) =>
+        Promise.all(
+          urls.map(async (one) => {
+            const answer = await get(one)
+            await answer.arrayBuffer()
+            return answer.status
+          }),
+        )
+      for (const id of ["one", "two", "three"]) await published("a", "posts", id, "sunflower")
+      await build("a")
+      const first = await url()
+      await updateEntry(writer("a"), "posts", "one", { version: 2, body: md("sunflower field") })
+      await announce()
+      await runQueued()
+      const second = await url()
+      expect(second).not.toBe(first)
+      expect(await statuses([first, second])).toEqual([200, 200])
+      await unpublishEntry(writer("a"), "posts", "one", { version: 3 })
+      await announce()
+      await runQueued()
+      const third = await url()
+      expect(await statuses([first, second, third])).toEqual([404, 404, 200])
+      expect((await found(third, "sunflower")).sort()).toEqual(["/three", "/two"])
+      await trashEntry(writer("a"), "posts", "two", { version: 2 })
+      await announce()
+      await runQueued()
+      expect(await statuses([third, await url()])).toEqual([404, 200])
+    })
+
+    test("the first sweep asks for the index of every site, not for a suspended one, and the runs heal them", async () => {
+      await published("a", "posts", "open", "sunflower")
+      await announce()
+      queued.length = 0
+      await db.sql`delete from cms_tenants`
+      for (const [id, status] of [
+        ["a", "active"],
+        ["b", "suspended"],
+      ])
+        await db.sql`insert into cms_tenants (id, slug, name, status, settings, created_at) values (${id}, ${id}, ${id}, ${status}, ${"{}"}, ${new Date()})`
+      expect(await sweptTenants(db, ["base", "listed"], true)).toEqual(["base", "listed", "a"])
+      expect(await sweptTenants(db, [], false)).toEqual(["base"])
+      indexes = make({ tenants: () => sweptTenants(db, [], true) })
+      expect(await runDue(db, log, indexes)).toBe(true)
+      expect(queued).toEqual([
+        { tenant: "base", collection: "posts" },
+        { tenant: "base", collection: "docs" },
+        { tenant: "a", collection: "posts" },
+        { tenant: "a", collection: "docs" },
+      ])
+      await runQueued()
+      const { payload, found } = serve()
+      const { posts, docs } = (await payload("http://a.com/"))!
+      expect(await found(urlOf("a.com", "posts", posts), "sunflower")).toEqual(["/open"])
+      expect(await found(urlOf("a.com", "docs", docs), "written")).toEqual(["/start"])
+      expect(await runDue(db, log, indexes)).toBe(true)
+      expect(queued).toEqual([])
+      await db.sql`delete from cms_tenants`
     })
   })
 }
@@ -329,7 +411,166 @@ describe("runs and files", () => {
     dir = await mkdtemp(join(tmpdir(), "hamur-cms-search-"))
     own()
   })
-  afterEach(() => rm(dir, { recursive: true, force: true }))
+  afterEach(async () => {
+    setSystemTime()
+    await rm(dir, { recursive: true, force: true })
+  })
+  const statusOf = async (url: string) => {
+    const answer = await serve().get(url)
+    return [answer.status, answer.status === 200 ? void (await answer.arrayBuffer()) : await answer.text()] as const
+  }
+  const GONE = [404, "No search index answers at this address."] as const
+  const later = (ms: number) => setSystemTime(new Date(Date.now() + ms))
+
+  test("an index built under other access rules is served nowhere, until a run builds it under the build's", async () => {
+    const tenants = async () => ["a"]
+    const swr = serve({ routeRules: { "/": { swr: 600 } } })
+    await build("a")
+    const hash = (await swr.payload("http://a.com/"))!.posts!
+    own({ tenants, accessFingerprint: "more rules", collections: ["posts"] })
+    const { get, payload } = serve()
+    expect(await statusOf(urlOf("a.com", "posts", hash))).toEqual(GONE)
+    expect(await payload("http://a.com/")).toEqual({ posts: null })
+    expect(await (await get("http://a.com/_search?in=posts&q=first")).json()).toEqual([])
+    mountStorage("cache", memoryDriver())
+    expect((await swr.payload("http://a.com/"))!.posts).toBeNull()
+    await sweep()
+    expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
+    await runQueued()
+    expect((await swr.payload("http://a.com/"))!.posts).toBe(hash)
+    expect((await statusOf(urlOf("a.com", "posts", hash)))[0]).toBe(200)
+    rows.two = "second"
+    await build("a")
+    own({ tenants })
+    expect(await statusOf(urlOf("a.com", "posts", hash))).toEqual(GONE)
+  })
+
+  test("changed file entries and a state of an earlier version ask for a run, and the old index of the first is served until then", async () => {
+    const entry = { id: "start", title: "Start" } as unknown as ContentEntry
+    const options = { tenants: async () => ["a"], collections: ["posts"] }
+    own({ ...options, files: async () => [entry] })
+    await build("a")
+    const { hash, built } = (await stateOf("a"))!
+    await sweep()
+    expect(queued).toEqual([])
+    own({ ...options, files: async () => [{ ...entry, title: "Begin" }] })
+    await sweep()
+    expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
+    expect((await statusOf(urlOf("a.com", "posts", hash!)))[0]).toBe(200)
+    await runQueued()
+    expect((await stateOf("a"))!.built!.files).not.toBe(built!.files)
+    expect((await stateOf("a"))!.hash).toBe(hash!)
+    later(HEAL_WAIT_MS)
+    await sweep()
+    expect(queued).toEqual([])
+    await useStorage("data").setItem("cms:search:a:posts", { hash })
+    expect(await statusOf(urlOf("a.com", "posts", hash!))).toEqual(GONE)
+    await sweep()
+    expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
+  })
+
+  test("a run lost after the sweep asked is asked again after ten minutes, and one sweep asks for a hundred at most", async () => {
+    own({
+      tenants: async () => Array.from({ length: HEAL_MAX + 1 }, (_, index) => `t${index}`),
+      collections: ["posts"],
+    })
+    await sweep()
+    expect(queued.splice(0)).toHaveLength(HEAL_MAX)
+    await sweep()
+    expect(queued.splice(0)).toEqual([{ tenant: `t${HEAL_MAX}`, collection: "posts" }])
+    await sweep()
+    expect(queued).toEqual([])
+    later(HEAL_WAIT_MS)
+    await sweep()
+    expect(queued.splice(0)).toHaveLength(HEAL_MAX)
+    expect([HEAL_MAX, HEAL_WAIT_MS]).toEqual([100, 600_000])
+  })
+
+  test("a replaced file is served for an hour, then 404, and the sweep deletes it", async () => {
+    own({ tenants: async () => ["a"], collections: ["posts"] })
+    await build("a")
+    const old = (await stateOf("a"))!.hash!
+    rows.two = "second"
+    await build("a")
+    const now = (await stateOf("a"))!.hash!
+    const named = (await files()).filter((name) => name.includes(old))
+    expect(named.length).toBeGreaterThan(0)
+    later(KEEP_REPLACED_MS - 60_000)
+    await sweep()
+    expect((await statusOf(urlOf("a.com", "posts", old)))[0]).toBe(200)
+    later(60_000)
+    expect(await statusOf(urlOf("a.com", "posts", old))).toEqual(GONE)
+    expect((await files()).filter((name) => name.includes(old))).toEqual(named)
+    await sweep()
+    expect((await files()).filter((name) => name.includes(old))).toEqual([])
+    expect((await stateOf("a"))!.replaced).toBeUndefined()
+    expect((await statusOf(urlOf("a.com", "posts", now)))[0]).toBe(200)
+    expect(KEEP_REPLACED_MS).toBe(3_600_000)
+  })
+
+  test("an index whose content comes back is not deleted with the files it replaced before", async () => {
+    own({ tenants: async () => ["a"], collections: ["posts"] })
+    await build("a")
+    const first = (await stateOf("a"))!.hash!
+    rows.one = "other"
+    await build("a")
+    rows.one = "first"
+    await build("a")
+    expect((await stateOf("a"))!.hash).toBe(first)
+    later(KEEP_REPLACED_MS)
+    await sweep()
+    expect((await statusOf(urlOf("a.com", "posts", first)))[0]).toBe(200)
+    expect((await stateOf("a"))!.replaced).toBeUndefined()
+  })
+
+  test("a replaced file that could not be deleted is logged and tried again", async () => {
+    const store = createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never))
+    let fails = true
+    const blob: SearchIndexOptions["blob"] = () => ({
+      get: (path) => store.get(path),
+      put: (path, body, options) => store.put(path, body as never, options),
+      serve: (event, path, options) => store.serve(event, path, options),
+      delete: async (path) => {
+        if (fails) throw new Error("no storage")
+        await store.delete(path)
+      },
+    })
+    own({ tenants: async () => ["a"], collections: ["posts"], blob })
+    await build("a")
+    const old = (await stateOf("a"))!.hash!
+    rows.two = "second"
+    await build("a")
+    later(KEEP_REPLACED_MS)
+    await sweep()
+    expect(logged).toEqual([`cms: the replaced search index file "a/search/posts/${old}.json" could not be deleted`])
+    expect((await stateOf("a"))!.replaced).toHaveLength(1)
+    fails = false
+    await sweep()
+    expect((await stateOf("a"))!.replaced).toBeUndefined()
+    expect((await files()).filter((name) => name.includes(old))).toEqual([])
+  })
+
+  test("an index over cms.search.maxBytes that dropped a page withdraws the previous one", async () => {
+    own({ maxBytes: 1024, tenants: async () => ["a"], collections: ["posts"] })
+    await build("a")
+    const old = (await stateOf("a"))!.hash!
+    delete rows.one
+    rows.two = Array.from({ length: 200 }, (_, index) => `word${index}`).join(" ")
+    await build("a")
+    const { message } = (await stateOf("a"))!
+    expect(message).toEndWith(
+      ", over cms.search.maxBytes (1 KiB); the previous index is withdrawn, as it holds a page that is no longer readable",
+    )
+    expect(await statusOf(urlOf("a.com", "posts", old))).toEqual(GONE)
+    expect(await serve().payload("http://a.com/")).toEqual({ posts: null })
+    await build("a")
+    expect((await stateOf("a"))!.message).toBe(message!)
+    await sweep()
+    expect(queued).toEqual([])
+    rows.two = "second"
+    await build("a")
+    expect((await stateOf("a"))!.message).toBeUndefined()
+  })
 
   test("ten publishes in a second build once, ten seconds after the first", async () => {
     const waits: number[] = []
@@ -350,6 +591,9 @@ describe("runs and files", () => {
       collections: ["posts"],
       maxBytes: 1024 * 1024,
       baseURL: "/",
+      accessFingerprint: "rules",
+      files: async () => [],
+      tenants: async () => [],
       entries: pages,
       blob: () => createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never)),
       enqueue: async (run) => void queued.push(run),

@@ -2,6 +2,7 @@ import { join } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
   DiagnosticError,
+  accessFingerprint,
   addAppPlugin,
   addTask,
   addTemplate,
@@ -46,7 +47,7 @@ export async function checkSearchCollections(rootDir: string, names: readonly st
  * The task `cms:search` and what it reads; with `cms.search.collections`, the plugin that names each index in the page's payload
  * and the loaders `useSearchCollection` reads in the browser. A static build writes `content.search`'s files instead.
  */
-export function setupSearch({ search }: ResolvedCmsOptions, hamur: HamurContext): void {
+export function setupSearch({ search, tenancy }: ResolvedCmsOptions, hamur: HamurContext): void {
   const { resolve } = createResolver(import.meta.url)
   const collections = runtimeName(hamur.options.preset) === "static" ? [] : [...new Set(search.collections)]
   const client = resolve("../runtime/search-client.ts")
@@ -55,7 +56,14 @@ export function setupSearch({ search }: ResolvedCmsOptions, hamur: HamurContext)
     filename: "cms/search",
     server: true,
     getContents: () =>
-      `export const collections = ${JSON.stringify(collections)};\nexport const maxBytes = ${search.maxBytes};\n`,
+      [
+        `export const collections = ${JSON.stringify(collections)};`,
+        `export const maxBytes = ${search.maxBytes};`,
+        `export const accessFingerprint = ${JSON.stringify(accessFingerprint(hamur))};`,
+        `export const siteTenants = ${JSON.stringify((hamur.options.site.tenants ?? []).map(({ id }) => id))};`,
+        `export const tenancy = ${tenancy !== false};`,
+        "",
+      ].join("\n"),
   })
   addTemplate({
     filename: "cms/search-client",

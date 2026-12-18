@@ -692,6 +692,10 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 `searchIndexOf(entries: readonly ContentEntry[]): SearchIndex`: the search index of these pages as `content.search` builds it, code blocks left out. An entry without a body has no section.
 
+### `SEARCH_FORMAT`
+
+A string that names how `searchIndexOf` cuts pages: the version of the index, the tags it leaves out and the heading levels it starts a section at, `"1:pre:1-6"`. Keep it beside a stored index and build the index again when it is another.
+
 ### `SearchIndex`
 
 The search index of a collection as JSON: `{ version: 1, sections, titleLengths, bodyLengths, avgTitleLength, avgBodyLength, terms, postings }`, what `useSearchCollection` loads and `searchCollection` ranks with.

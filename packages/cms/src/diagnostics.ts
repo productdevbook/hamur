@@ -148,7 +148,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E7123: {
     title: "useSearchCollection on a page without a search index",
-    message: "useSearchCollection({name}): this page names no search index; a prerendered page has none",
+    message:
+      "useSearchCollection({name}): this page names no search index; a prerendered page has none, and neither has a page whose index could not be read (see the server log)",
     cause:
       "The server writes the hash of each site's search index into the payload of a page it renders for a request. A prerendered page is one file for every site and time, so it has no hash.",
     fix: "Render the page on request, with `swr` or `cache` in its route rule instead of `prerender`. When the page is rendered on request, read the server's log: the data storage did not answer.",

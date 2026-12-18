@@ -802,6 +802,12 @@ async function emitWrites(
 /** Asks for a new search index of a collection a write changed: `cms:search` for one of `cms.search.collections`. */
 export type AskSearch = (tenant: string, collection: string) => Promise<void>
 
+/** What `cms:due` does for the search indexes: asks for those of the entries it announces, then sweeps them all. */
+export interface SearchSweep {
+  ask: AskSearch
+  sweep(options: { holds(): boolean; log: NonNullable<Sweep["log"]> }): Promise<void>
+}
+
 /**
  * The body of `cms:announce`: revalidates the entry's tags and asks for its collection's search index, then emits `cms.published`
  * or `cms.unpublished` for each write of the entry after `announced_version` up to the version (`entryEvent`), setting
@@ -984,21 +990,23 @@ function cursorOf(stored: StoredCursor | null | undefined): SweepCursor | undefi
  * minute's run finds it released; what is left is swept then. Its cursor is written only inside the lease, where no other run has
  * taken the lock. A run that finds the lock held does nothing and resolves `false`.
  */
-export async function runDue(db: Database, log?: Sweep["log"], search?: AskSearch): Promise<boolean> {
+export async function runDue(db: Database, log?: Sweep["log"], search?: SearchSweep): Promise<boolean> {
   const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
   const outcome = await withLock(
     "cms:due",
     async () => {
       const storage = useStorage("data")
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
+      const holds = () => Date.now() < stop
       const next = await sweepDue(db, {
-        holds: () => Date.now() < stop,
+        holds,
         ...(since ? { since } : {}),
         ...(log ? { log } : {}),
-        ...(search ? { search } : {}),
+        ...(search ? { search: search.ask } : {}),
       })
-      if (next && Date.now() < stop)
+      if (next && holds())
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
+      await search?.sweep({ holds, log: log ?? useLogger().child({ name: "cms" }) })
     },
     { ttl: LEASE },
   )

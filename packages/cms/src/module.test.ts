@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { mkdir, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { diagnostic, servesTenants } from "hamur/kit"
+import { accessFingerprint, diagnostic, servesTenants } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { loadMigrations } from "../../db/src/build/migrations.ts"
@@ -314,7 +314,14 @@ test(
         .map(({ src, mode, payload, islands }) => [src.slice(src.lastIndexOf("/") + 1), mode, payload, islands?.files])
     const hamur = await createContext({ rootDir: app.root })
     expect(await hamur.vfs.source("#hamur/cms/search", "server")).toBe(
-      'export const collections = ["posts"];\nexport const maxBytes = 1024;\n',
+      [
+        'export const collections = ["posts"];',
+        "export const maxBytes = 1024;",
+        `export const accessFingerprint = "${accessFingerprint(hamur)}";`,
+        "export const siteTenants = [];",
+        "export const tenancy = false;",
+        "",
+      ].join("\n"),
     )
     expect(await hamur.vfs.source("#hamur/cms/search-client", "client")).toContain(
       'export default searchLoaders(["posts"]);',
