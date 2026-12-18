@@ -136,6 +136,7 @@ const handoffStep = defineMiddleware(({ event }) =>
 const FILES: Record<string, string> = {
   "pricing/index.html": "<p>prerendered pricing</p>",
   "pricing/_payload.json": '{"data":{}}',
+  "landing.html": "<p>public landing</p>",
 }
 
 /**
@@ -229,7 +230,8 @@ describe("the tenant source's gate", () => {
     expect(suspended.headers.get("content-type")).toBe("text/plain; charset=utf-8")
     expect(suspended.headers.get("retry-after")).toBe("3600")
     expect(await suspended.text()).toBe(SUSPENDED)
-    for (const path of ["/ruled", "/app-step", "/pricing"]) expect((await get(`http://c.com${path}`)).status).toBe(503)
+    for (const path of ["/ruled", "/app-step", "/pricing", "/landing.html"])
+      expect((await get(`http://c.com${path}`)).status).toBe(503)
     expect((await get("http://c.com/admin")).status).not.toBe(503)
     expect((await get("http://c.com/admin/x")).status).not.toBe(503)
     expect((await get("http://example.com/")).status).toBe(200)
@@ -240,9 +242,10 @@ describe("the tenant source's gate", () => {
     const { get } = serve({ origin: "https://public.test" })
     expect(await (await get("http://example.com/pricing")).text()).toBe("<p>prerendered pricing</p>")
     expect((await get("http://example.com/pricing/_payload.json")).status).toBe(200)
+    expect(await (await get("http://example.com/landing.html")).text()).toBe("<p>public landing</p>")
     expect((await get("http://example.com/ruled")).status).toBe(307)
     expect(await (await get("http://example.com/app-step")).text()).toBe("app step")
-    for (const path of ["/", "/pricing", "/pricing/_payload.json", "/ruled", "/app-step", "/admin"]) {
+    for (const path of ["/", "/pricing", "/pricing/_payload.json", "/landing.html", "/ruled", "/app-step", "/admin"]) {
       const unowned = await get(`http://nobody.test${path}`)
       expect(unowned.status, path).toBe(404)
       expect(await unowned.text(), path).toBe(UNOWNED)
@@ -264,6 +267,15 @@ describe("the tenant source's gate", () => {
       expect((await get(`http://example.com${path}`)).status).toBe(418)
     const prerender = markPrerender(new Request("http://example.com/", { headers: { accept: "text/html" } }))
     expect((await fetch(prerender)).status).toBe(200)
+  })
+
+  test("a CMS row with the base site's id is dropped and never suspends the base site", async () => {
+    await tenant("base", [{ host: "b.com", primary: true }], { status: "suspended" })
+    const { get, warnings } = serve()
+    expect((await get("http://b.com/")).status).toBe(404)
+    expect(isSuspended("base")).toBe(false)
+    expect((await get("http://example.com/")).status).toBe(200)
+    expect(warnings.some((line) => line.includes('answered.id \\"base\\" names the base site'))).toBe(true)
   })
 
   test("a suspended status is kept past 10,000 other tenants, as long as the resolver keeps the site", async () => {
@@ -296,6 +308,18 @@ describe("the CMS's request step", () => {
     expect((await get("http://example.com/old")).status).toBe(404)
     expect((await get("http://example.com/moved")).headers.get("location")).toBe("/")
     expect((await get("http://c.com/old", { method: "POST" })).status).not.toBe(301)
+  })
+
+  test("the request's query goes before the target's fragment, and a target with its own query keeps it", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+      values ('c', '/frag', '/new#section', 301, 'manual', ${NOW}), ('c', '/q', '/new?y=2#s', 302, 'manual', ${NOW}),
+        ('c', '/odd', '/new#a?b', 307, 'manual', ${NOW})`
+    const { get } = serve()
+    expect((await get("http://c.com/frag?x=1")).headers.get("location")).toBe("/new?x=1#section")
+    expect((await get("http://c.com/frag")).headers.get("location")).toBe("/new#section")
+    expect((await get("http://c.com/q?x=1")).headers.get("location")).toBe("/new?y=2#s")
+    expect((await get("http://c.com/odd?x=1")).headers.get("location")).toBe("/new?x=1#a?b")
   })
 
   test("a row is refused when written unless to_path is a path on this site", async () => {
@@ -454,6 +478,29 @@ describe("the handoff", () => {
     const expired = await get(`http://c.com/admin/handoff${late}`, json)
     expect(expired.status).toBe(400)
     expect(await expired.json()).toMatchObject({ message: USED })
+  })
+
+  test("a session the tenant refuses, of another tenant or from before tenants, is cleared and the link still signs in", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    const base = cookieOf(await get("http://example.com/login"))
+    const stale = [cookieOf(await get("http://a.com/login")), cookieOf(await get("http://example.com/legacy"))]
+    for (const cookie of stale) {
+      const { url } = (await (await get("http://example.com/go?to=c", { headers: { cookie: base } })).json()) as {
+        url: string
+      }
+      const opened = await get(`http://c.com/admin/handoff${new URL(url).search}`, { headers: { cookie } })
+      expect(opened.status).toBe(303)
+      const own = opened.headers
+        .getSetCookie()
+        .map((line) => line.split(";")[0]!)
+        .filter((pair) => !pair.endsWith("="))
+      expect(own).toHaveLength(1)
+      const me = await get("http://c.com/me", { headers: { cookie: own[0]!, accept: "application/json" } })
+      expect(me.status).toBe(200)
+      expect(await me.json()).toMatchObject({ user: { id: "u1" } })
+    }
   })
 
   test("a token of another purpose answers the same 400", async () => {

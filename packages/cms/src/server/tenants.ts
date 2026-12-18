@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import type { TenantSource } from "hamur/server"
+import { BASE_TENANT } from "hamur/server/internal"
 import type { CmsTenant } from "../types.ts"
 
 type Answer = NonNullable<Awaited<ReturnType<TenantSource["lookup"]>>>
@@ -21,7 +22,9 @@ export function isSuspended(id: string): boolean {
   return suspended.has(id)
 }
 
+/** The base site's id is never a CMS tenant's: the resolver drops such an answer, so its status is not kept. */
 function noteStatus(id: string, status: Status): void {
+  if (id === BASE_TENANT) return
   if (status === "suspended") suspended.add(id)
   else suspended.delete(id)
 }

@@ -172,6 +172,7 @@ export function createTenantResolver(options: {
     if (Array.isArray(tenant)) return drop(host, tenant)
     const found = tenantSite(site, tenant)
     primaryHosts.set(tenant.id, tenant.hosts[0]!)
+    missedIds.delete(tenant.id)
     return keep(host, found)
   }
 

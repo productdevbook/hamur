@@ -96,7 +96,9 @@ export function createRequestStep({ database, baseURL, adminPath }: RequestStepO
       return undefined
     }
     const target = `${base}${row.to_path as string}`
-    const location = target.includes("?") ? target : `${target}${event.url.search}`
+    const hash = target.indexOf("#")
+    const [to, fragment] = hash === -1 ? [target, ""] : [target.slice(0, hash), target.slice(hash)]
+    const location = to.includes("?") ? target : `${to}${event.url.search}${fragment}`
     return new Response(null, { status: Number(row.status), headers: { location, "cache-control": "no-store" } })
   }
 }

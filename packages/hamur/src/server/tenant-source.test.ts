@@ -378,6 +378,22 @@ describe("siteOfTenant with byId", () => {
     expect(ids).toEqual(["c", "c", "c"])
   })
 
+  test("a host lookup's answer clears the id's miss, so an expired answer asks byId again", async () => {
+    const start = Date.parse("2026-12-18T00:00:00Z")
+    setSystemTime(start)
+    const table: Record<string, Answer | undefined> = {}
+    const { ids, byId } = byIdOf(table)
+    const { source } = sourceOf({ "c.com": C }, { byId, maxAge: 1, missMaxAge: 60 })
+    const { get } = serve(source)
+    expect(await siteOfTenant("c")).toBeUndefined()
+    table.c = C
+    expect((await get("http://c.com/")).payload!.config.site).toMatchObject({ tenant: "c" })
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    setSystemTime(start + 3_000)
+    expect(await siteOfTenant("c")).toMatchObject({ tenant: "c" })
+    expect(ids).toEqual(["c", "c"])
+  })
+
   test("an answer with another id is dropped with its line, once per id", async () => {
     const { byId } = byIdOf({ a2: { ...C, id: "b" } })
     const { source } = sourceOf({}, { byId, missMaxAge: 0 })
