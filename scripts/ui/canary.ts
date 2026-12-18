@@ -301,6 +301,7 @@ const TEST_FILES: Record<string, RegExp> = {
   'prompt-input': /^(PromptInput|prompt-input\.)/,
   'image-compare': /^(ImageCompare|image-compare\.)/,
   'phone-input': /^(PhoneInput|phone-input\.)/,
+  'bottom-navigation': /^(BottomNavigation|bottom-navigation\.)/,
   'json-tree-view': /^(JsonTreeView|json-tree-view\.)/,
   'infinite-scroll': /^(InfiniteScroll|infinite-scroll\.)/,
   'overflow-list': /^(OverflowList|overflow-list\.)/,
