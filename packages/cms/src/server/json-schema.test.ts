@@ -85,7 +85,7 @@ describe("schemaProblem", () => {
       {
         title: { type: "string", title: "Title", minLength: 1, maxLength: 200, default: "" },
         intro: { type: "string", "x-hamur-cms": "textarea" },
-        text: { type: "object", "x-hamur-cms": "markdown" },
+        text: { type: "array", "x-hamur-cms": "markdown" },
         price: { type: "number", minimum: 0, multipleOf: 0.01 },
         seats: { type: "integer", exclusiveMinimum: 0 },
         free: { type: "boolean" },
@@ -128,6 +128,65 @@ describe("schemaProblem", () => {
     [object(many), "schema has more than 500 fields"],
   ])("refuses %#", (schema, message) => {
     expect(schemaProblem(schema)).toContain(message)
+  })
+})
+
+describe("a rich text field", () => {
+  const rich = { type: "array", "x-hamur-cms": "markdown" }
+  const root = (...nodes: unknown[]) => ["root", {}, ...nodes]
+
+  test("is an array without keywords of its own", () => {
+    expect(schemaProblem(object({ text: rich }))).toBeUndefined()
+    expect(schemaProblem(object({ text: { ...rich, type: "object" } }))).toBe(
+      'schema.properties.text.type must be "array", the Markdown AST of x-hamur-cms "markdown" (got "object")',
+    )
+    expect(schemaProblem(object({ text: { ...rich, items: { type: "string" } } }))).toBe(
+      'schema.properties.text has "items", a keyword the CMS does not check',
+    )
+    expect(schemaProblem(object({ text: { ...rich, enum: [root()] } }))).toBe(
+      'schema.properties.text has "enum", a keyword the CMS does not check',
+    )
+  })
+
+  test("takes a Markdown AST by its own bounds, not those of the data", async () => {
+    expect(await issuesOf(rich, root(["p", {}, "Hi"]))).toEqual([])
+    expect(await issuesOf(rich, root(...Array.from({ length: 20_000 }, () => ["p", {}, "x"])))).toEqual([])
+    let deep: unknown = "x"
+    for (let level = 0; level < 60; level++) deep = ["blockquote", {}, deep]
+    let prop: unknown = 1
+    for (let level = 0; level < 60; level++) prop = [prop]
+    expect(await issuesOf(rich, root(deep, ["card", { prop }]))).toEqual([])
+  })
+
+  test("refuses what is no Markdown AST with its place", async () => {
+    expect(await issuesOf(rich, root(["math", {}, "x"]))).toEqual([
+      'field.children.0: "math" cannot be written as Markdown',
+    ])
+    expect(await issuesOf(rich, { type: "root" })).toEqual([
+      'field: Expected a Markdown AST, ["root", {}, ...children] (got {"type":"root"})',
+    ])
+    expect(await issuesOf(rich, null)).toEqual(["field: Expected an array"])
+  })
+
+  test("is checked wherever the schema has one", async () => {
+    const math = root(["math", {}])
+    const message = '"math" cannot be written as Markdown'
+    expect(await issuesOf({ type: "array", items: object({ text: rich }) }, [{}, { text: math }])).toEqual([
+      `field.1.text.children.0: ${message}`,
+    ])
+    expect(await issuesOf({ type: "object", additionalProperties: rich }, { any: math })).toEqual([
+      `field.any.children.0: ${message}`,
+    ])
+  })
+
+  test("that is required holds at least one node", async () => {
+    const schema = jsonSchema(object({ text: rich }, { required: ["text"] }))
+    const messages = async (data: unknown) =>
+      (await schema["~standard"].validate(data)).issues?.map(({ message, path }) => [message, path])
+    expect(await messages({ text: root() })).toEqual([["Must hold at least one node", ["text"]]])
+    expect(await messages({})).toEqual([["Required", ["text"]]])
+    expect(await messages({ text: root("x") })).toBeUndefined()
+    expect(await issuesOf(rich, root())).toEqual([])
   })
 })
 
@@ -252,9 +311,12 @@ test("typeOfSchema writes the type of the values a schema takes", () => {
           "the kind": { enum: ["a", 1] },
           rows: { type: "array", items: object({ n: { type: "integer" } }) },
           text: { type: "object" },
+          story: { type: "array", "x-hamur-cms": "markdown" },
         },
         { required: ["title"] },
       ),
     ),
-  ).toBe('{ title: string; "the kind"?: "a" | 1; rows?: Array<{ n?: number }>; text?: Record<string, unknown> }')
+  ).toBe(
+    '{ title: string; "the kind"?: "a" | 1; rows?: Array<{ n?: number }>; text?: Record<string, unknown>; story?: import("hamur/markdown").MdRoot }',
+  )
 })

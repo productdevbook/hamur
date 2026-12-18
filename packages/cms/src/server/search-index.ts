@@ -11,6 +11,7 @@ import {
   type HamurEvent,
 } from "hamur/server"
 import { isCacheFork, isPrerender, sha256Hex } from "hamur/server/internal"
+import type { AdminBlock } from "./admin/types.ts"
 import { collectionTag } from "./cache-tags.ts"
 import { refusePrerender } from "./entries.ts"
 import { isOpen, pathOf } from "./outputs.ts"
@@ -86,6 +87,8 @@ export interface SearchIndexOptions {
   accessFingerprint: string
   /** The file entries of a mixed collection, none for any other. */
   files(collection: string): Promise<readonly ContentEntry[]>
+  /** The blocks of the app with the JSON Schema of their props: an index built under others is asked for again. */
+  blocks?: readonly AdminBlock[]
   /** The sites `sweep` looks after: the base site, those of `site.tenants` and the active ones of `cms_tenants`. */
   tenants(): Promise<readonly string[]>
   /** The entries of a collection a visitor of the tenant reads now. */
@@ -189,6 +192,7 @@ export function createSearchIndexes({
   baseURL,
   accessFingerprint,
   files,
+  blocks = [],
   tenants,
   entries,
   blob,
@@ -236,9 +240,9 @@ export function createSearchIndexes({
   const fileHashes = new Map<string, Promise<string>>()
   const hashFiles = async (collection: string) => {
     const hashes = (await files(collection)).map(async (entry) => [entry.id, await fileHash(entry)])
-    return sha256Hex(JSON.stringify(await Promise.all(hashes)))
+    return sha256Hex(JSON.stringify([...(await Promise.all(hashes)), ...blocks]))
   }
-  /** The build's fingerprint of `collection`; its file entries are hashed once per process, under `hamur dev` at each call. */
+  /** The build's fingerprint of `collection`; its file entries and the blocks are hashed once per process, under `hamur dev` at each call. */
   async function fingerprintOf(collection: string): Promise<IndexFingerprint> {
     let hashed = import.meta.dev === true ? undefined : fileHashes.get(collection)
     if (!hashed) {

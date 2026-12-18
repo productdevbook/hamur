@@ -22,7 +22,7 @@ import { defineMiddleware } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
-import { createEntryStore, publishedEntries } from "../src/server/entries.ts"
+import { createEntryCheck, createEntryStore, publishedEntries } from "../src/server/entries.ts"
 import { dashboard } from "../src/server/admin/entries.ts"
 import { createCollection, deleteCollection } from "../src/server/collections.ts"
 import {
@@ -119,6 +119,19 @@ const build = async (tenant: string, collection = "posts") => {
   await runQueued()
 }
 
+/** A callout's `propsSchema`, which takes the type "tip" only. */
+const blocks = {
+  callout: {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value: unknown) =>
+        (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+    },
+  },
+} as const
+const check = createEntryCheck(() => db, blocks)
+
 const make = (options: Partial<SearchIndexOptions> = {}) =>
   createSearchIndexes({
     collections: ["posts", "docs"],
@@ -128,7 +141,7 @@ const make = (options: Partial<SearchIndexOptions> = {}) =>
     files: async (collection) => (collection === "docs" ? [guide] : []),
     tenants: async () => [],
     entries: (tenant, collection) =>
-      publishedEntries(db, { tenant, collection, now: new Date() }, collection === "docs" ? [guide] : undefined),
+      publishedEntries(db, { tenant, collection, now: new Date(), check }, collection === "docs" ? [guide] : undefined),
     blob: () => createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never)),
     enqueue: async (run) => void queued.push(run),
     wait: async () => {},
@@ -279,6 +292,22 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const url = urlOf("a.com", "docs", (await payload("http://a.com/"))!.docs)
       expect(await found(url, "written")).toEqual(["/start"])
       expect(await found(url, "tulip")).toEqual(["/extra"])
+    })
+
+    test.each(["posts", "docs"])("a block its propsSchema refuses gives %s no word", async (collection) => {
+      const body = [
+        "root",
+        {},
+        ["callout", { type: "tip" }, ["p", {}, "tulip"]],
+        ["callout", { type: "note" }, ["p", {}, "orchid"]],
+      ]
+      await createEntry(writer("a"), collection, { id: "one", path: "/one", data: { title: "One" }, body })
+      await publishEntry(writer("a"), collection, "one", { version: 1 })
+      const { payload, found } = serve()
+      await build("a", collection)
+      const url = urlOf("a.com", collection, (await payload("http://a.com/"))![collection])
+      expect(await found(url, "tulip")).toEqual(["/one"])
+      expect(await found(url, "orchid")).toEqual([])
     })
 
     test("a publish, a save and a trash change the hash; a run that finds nothing new stores nothing", async () => {
@@ -539,6 +568,17 @@ describe("runs and files", () => {
     expect(queued).toEqual([])
     await useStorage("data").setItem("cms:search:a:posts", { hash })
     expect(await statusOf(urlOf("a.com", "posts", hash!))).toEqual(GONE)
+    await sweep()
+    expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
+  })
+
+  test("a changed propsSchema asks for a run", async () => {
+    const options = { tenants: async () => ["a"], collections: ["posts"] }
+    own({ ...options, blocks: [{ name: "callout", schema: { type: "object" } }] })
+    await build("a")
+    await sweep()
+    expect(queued).toEqual([])
+    own({ ...options, blocks: [{ name: "callout", schema: { type: "object", required: ["type"] } }] })
     await sweep()
     expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
   })

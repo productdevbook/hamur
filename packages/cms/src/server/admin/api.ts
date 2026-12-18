@@ -474,8 +474,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method === "POST") {
       const entry = await newEntry(await bodyOf(event), writer, collection)
       return (
-        (await refuseData(edited, entry.id, entry.data)) ??
         (await refuseText(deps, edited, entry.id, entry, async () => undefined)) ??
+        (await refuseData(edited, entry.id, entry.data)) ??
         answer(await createEntry(writer, collection, entry), 201)
       )
     }
@@ -497,8 +497,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       }
       const read = async () => readEntry(db, tenant, collection, id, await filesOf(deps, collection))
       return (
-        (await refuseData(edited, id, await savedData(edited, edit.data, read))) ??
         (await refuseText(deps, edited, id, edit, read)) ??
+        (await refuseData(edited, id, await savedData(edited, edit.data, read))) ??
         answer(await updateEntry(writer, collection, id, edit))
       )
     }

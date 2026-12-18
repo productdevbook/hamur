@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { MdNode } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
-import { createEvent } from "../../../hamur/src/server/event.ts"
+import { createEvent, setServerLogger, useLogger } from "../../../hamur/src/server/event.ts"
+import { createLogger } from "../../../hamur/src/log/index.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
@@ -12,7 +13,7 @@ import { DEPTH_MAX, NODES_MAX } from "../body.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import type { AdminDeps } from "./admin/types.ts"
-import { createEntryStore } from "./entries.ts"
+import { createEntryCheck, createEntryStore, publishedEntries } from "./entries.ts"
 
 /** A callout's props: `type` is tip or warning, `meta` a nested one. */
 const callout: StandardSchemaV1 = {
@@ -174,29 +175,55 @@ describe("a save", () => {
   })
 })
 
+describe("a collection made in the admin", () => {
+  const save = (data: unknown) => send("POST", "c/events", { id: "a", data })
+
+  test("stores a rich text field its editor sends, and refuses a required one without a node", async () => {
+    await db.run`insert into cms_collections (tenant_id, name, type, singleton, "schema", version, created_at, updated_at) values ('a', 'events', 'data', 0, ${JSON.stringify({ type: "object", properties: { text: rich }, required: ["text"] })}, 1, ${new Date()}, ${new Date()})`
+    expect(await save({ text: root() })).toEqual([
+      422,
+      {
+        message: "events/a: text: Must hold at least one node",
+        issues: [{ message: "Must hold at least one node", path: ["text"] }],
+      },
+    ])
+    expect((await save({ text: root(["callout", {}]) }))[1].message).toBe(
+      'block "Callout" at text.children[0]: type: Expected "tip" or "warning"',
+    )
+    expect((await save({ text: root(["math", {}]) }))[1].message).toBe(
+      'events/a: text.children[0]: "math" cannot be written as Markdown',
+    )
+    expect((await save({ text: root(p("x"), ["callout", { type: "tip" }]) }))[0]).toBe(201)
+  })
+})
+
 describe("a read", () => {
   const lines: string[] = []
-  const warn = spyOn(console, "warn").mockImplementation((...args: unknown[]) => void lines.push(args.join(" ")))
-  afterAll(() => warn.mockRestore())
+  const previous = useLogger()
+  beforeAll(() => setServerLogger(createLogger({ sink: { write: ({ msg }) => void lines.push(String(msg)) } })))
+  afterAll(() => setServerLogger(previous))
   const refused = () => lines.filter((line) => line.includes("propsSchema refuses"))
 
   test("renders nothing for a stored block its propsSchema refuses, in its place, and logs it once per entry version", async () => {
+    const check = createEntryCheck(() => db, schemas)
     const store = createEntryStore({
       database: () => db,
       request: async () => ({ tenant: "a", drafts: true, now: new Date() }),
       app: ["posts"],
-      blocks: schemas,
+      check,
     })
     const read = async () => (await store.query("posts", {})) as Array<Record<string, unknown>>
     await create("a", { body: root() })
     const bad: MdNode = ["callout", { type: "note" }, p("secret")]
-    await db.run`update cms_entries set body = ${JSON.stringify(root(p("a"), bad, p("b"), ["callout", { type: "tip" }, bad]))}, data = ${JSON.stringify({ intro: root(bad) })} where id = 'a'`
+    await db.run`update cms_entries set body = ${JSON.stringify(root(p("a"), bad, p("b"), ["callout", { type: "tip" }, bad]))}, data = ${JSON.stringify({ intro: root(bad) })}, status = 'published', published_at = ${new Date(0)} where id = 'a'`
     const [entry] = await read()
     expect(entry!.body).toEqual(root(p("a"), ["html", {}], p("b"), ["callout", { type: "tip" }, ["html", {}]]))
     expect(entry!.intro).toEqual(root(["html", {}]))
     await read()
+    const [published] = await publishedEntries(db, { tenant: "a", collection: "posts", now: new Date(), check })
+    expect(published).toMatchObject({ body: entry!.body })
     expect(refused()).toHaveLength(1)
-    expect((JSON.parse(refused()[0]!) as { msg: string }).msg).toBe(
+    expect(refused()[0]).toBe(
       'cms: block "Callout" of entry "posts/a" has props its propsSchema refuses: type: Expected "tip" or "warning"',
     )
     await db.run`update cms_entries set version = version + 1 where id = 'a'`

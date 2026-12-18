@@ -168,10 +168,10 @@ function referenceControl(
 }
 
 /** A field the form cannot render: its value as read-only JSON, kept as it is. */
-export function codeControl(ctx: FormContext, id: string, value: unknown): Control {
+export function codeControl(ctx: FormContext, id: string, value: unknown, note = CODE_NOTE): Control {
   const element = el(ctx.doc, "div", { class: "cms-code" }, [
     el(ctx.doc, "pre", { id, tabindex: "0" }, [value === undefined ? "" : JSON.stringify(value, null, 2)]),
-    el(ctx.doc, "p", { class: "cms-hint" }, [CODE_NOTE]),
+    el(ctx.doc, "p", { class: "cms-hint" }, [note]),
   ])
   return { element, value: () => value }
 }

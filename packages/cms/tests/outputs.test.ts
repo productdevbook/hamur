@@ -31,7 +31,7 @@ import {
   listCollections,
   updateCollection,
 } from "../src/server/collections.ts"
-import { createEntryStore } from "../src/server/entries.ts"
+import { createEntryCheck, createEntryStore } from "../src/server/entries.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
 import { checkFeeds, isPublicFile } from "../src/server/feeds.ts"
 import { settingsTag } from "../src/server/cache-tags.ts"
@@ -78,6 +78,18 @@ const store = createStore(
   },
   { cache: false },
 )
+
+/** A callout's `propsSchema`, which takes the type "tip" only. */
+const blocks = {
+  callout: {
+    "~standard": {
+      version: 1,
+      vendor: "test",
+      validate: (value: unknown) =>
+        (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+    },
+  },
+} as const
 
 const APP = ["posts", "news", "notes", "docs"]
 
@@ -264,7 +276,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       if (dialect !== "sqlite") await drop()
       await migrate(db, await migrationsOf(dialect))
       await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
-      setDbStore(createEntryStore({ database: () => db }))
+      setDbStore(createEntryStore({ database: () => db, check: createEntryCheck(() => db, blocks) }))
     })
     afterAll(async () => {
       if (dialect !== "sqlite") await drop()
@@ -342,6 +354,31 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const { get } = serve({ ...LLMS, raw: false })
         expect((await get("http://a.com/hello.md")).status).toBe(404)
       })
+    })
+
+    test("a block its propsSchema refuses gives no text to the Markdown, /llms-full.txt, /llms.txt or a feed", async () => {
+      await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts", "docs"] }] })
+      const body = ["root", {}, ["callout", { type: "tip" }, "tulip"], ["callout", { type: "note" }, "orchid"]]
+      for (const collection of ["posts", "docs"]) {
+        const id = `in-${collection}`
+        await createEntry(writer("a"), collection, {
+          id,
+          path: `/${id}`,
+          data: { title: "One", description: ["root", {}, ["callout", { type: "note" }, "orchid"]] },
+          body,
+        })
+        await publishEntry(writer("a"), collection, id, { version: 1 })
+      }
+      await announce()
+      const { body: read } = serve()
+      for (const path of ["/in-posts.md", "/in-docs.md", "/llms-full.txt"]) {
+        expect(await read(`http://a.com${path}`)).toContain("tulip")
+        expect(await read(`http://a.com${path}`)).not.toContain("orchid")
+      }
+      expect(await read("http://a.com/llms.txt")).toContain("- [One](https://a.com/in-posts)")
+      expect(await read("http://a.com/llms.txt")).not.toContain("orchid")
+      expect(await read("http://a.com/feed.xml")).toContain("<title>One</title>")
+      expect(await read("http://a.com/feed.xml")).not.toContain("orchid")
     })
 
     describe("/llms.txt and /llms-full.txt", () => {

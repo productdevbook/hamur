@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { blocks } from "#hamur/cms/blocks"
 import { store } from "#hamur/cms/files"
 import { connection } from "#hamur/cms/publish"
 import { accessFingerprint, collections, maxBytes, siteTenants, tenancy } from "#hamur/cms/search"
@@ -8,6 +9,7 @@ import { useDatabase } from "@hamur/db/server"
 import { enqueue, type TaskName } from "hamur/server"
 import { publishedEntries } from "./entries.ts"
 import { createSearchIndexes } from "./search-index.ts"
+import { checkEntries } from "./site-entries.ts"
 import { sweptTenants } from "./tenants.ts"
 
 const mixedFiles = async (collection: string) =>
@@ -21,8 +23,13 @@ export const searchIndexes = createSearchIndexes({
   accessFingerprint,
   blob: useBlob,
   files: async (collection) => (await mixedFiles(collection)) ?? [],
+  blocks,
   tenants: () => sweptTenants(useDatabase(connection), siteTenants, tenancy),
   entries: async (tenant, collection) =>
-    publishedEntries(useDatabase(connection), { tenant, collection, now: new Date() }, await mixedFiles(collection)),
+    publishedEntries(
+      useDatabase(connection),
+      { tenant, collection, now: new Date(), check: checkEntries },
+      await mixedFiles(collection),
+    ),
   enqueue: (run) => enqueue("cms:search" as TaskName, run as never),
 })

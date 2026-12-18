@@ -1,5 +1,5 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
-import { componentName, documentProblem, isComponent } from "../src/body.ts"
+import { componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
 import { el } from "./dom.ts"
 import {
   astOf,
@@ -103,7 +103,10 @@ function withProp(props: MdProps, name: string, value: string): MdProps {
 export function blockEditor(ctx: FormContext, label: string, value: unknown): Control {
   const { doc, blocks: components = [] } = ctx
   const problem = value === undefined || value === null ? undefined : documentProblem(value, [])
-  if (problem) return codeControl(ctx, `cms-block-${++editors}`, value)
+  if (problem) {
+    const place = problem.path.length ? `${placeText(problem.path)}: ` : ""
+    return codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${place}${problem.message}`)
+  }
 
   const view = doc.defaultView!
   const known = new Map(components.map((one) => [one.name, one]))

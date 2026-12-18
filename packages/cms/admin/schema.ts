@@ -51,7 +51,6 @@ export function fieldOf(schema: JsonSchema): Field {
     case "boolean":
       return { kind: "boolean" }
     case "object":
-      if (cms === "markdown") return { kind: "markdown" }
       if (cms !== undefined || !isSchema(schema.properties)) return { kind: "code" }
       return {
         kind: "group",
@@ -61,6 +60,7 @@ export function fieldOf(schema: JsonSchema): Field {
         required: Array.isArray(schema.required) ? schema.required.filter((key) => typeof key === "string") : [],
       }
     case "array": {
+      if (cms === "markdown") return { kind: "markdown" }
       const item = schema.items
       if (!isSchema(item) || cms !== undefined) return { kind: "code" }
       if (Array.isArray(item.enum)) return { kind: "multiselect", options: item.enum }

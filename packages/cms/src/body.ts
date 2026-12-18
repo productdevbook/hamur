@@ -131,3 +131,35 @@ export function* componentsOf(
   for (let index = 2; index < node.length; index++)
     yield* componentsOf(node[index] as MdNode, [...at, "children", index - 2])
 }
+
+/** A rich text field of an entry's data: its value, its place, and whether its object requires it. */
+export interface RichText {
+  value: unknown
+  at: Place
+  required: boolean
+}
+
+/** The values in the rich text fields of `data`, as `form`, the JSON Schema of the collection, marks them. */
+export function* richTexts(
+  form: unknown,
+  data: unknown,
+  at: Place,
+  required = false,
+): Generator<RichText, void, undefined> {
+  if (!isRecord(form) || data === undefined || data === null) return
+  if (form["x-hamur-cms"] === "markdown") return yield { value: data, at, required }
+  if (isRecord(data)) {
+    const properties = isRecord(form.properties) ? form.properties : {}
+    const names = Array.isArray(form.required) ? form.required : []
+    for (const [name, value] of Object.entries(data)) {
+      const field = Object.hasOwn(properties, name) ? properties[name] : form.additionalProperties
+      yield* richTexts(field, value, [...at, name], names.includes(name))
+    }
+  } else if (Array.isArray(data) && isRecord(form.items))
+    for (const [index, item] of data.entries()) yield* richTexts(form.items, item, [...at, index])
+}
+
+/** The first problem of a rich text field: that of its document, or that a required one holds no node. */
+export const richTextProblem = ({ value, at, required }: RichText): Problem | undefined =>
+  documentProblem(value, at) ??
+  (required && (value as unknown[]).length === 2 ? { message: "Must hold at least one node", path: at } : undefined)

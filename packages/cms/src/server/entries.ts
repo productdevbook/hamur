@@ -54,6 +54,37 @@ export interface EntryRequest {
   prerender?: boolean
 }
 
+/** Checks the blocks of the rows of a collection as they are read. */
+export type EntryCheck = <T extends { id: string; body?: unknown }>(
+  tenant: string,
+  collection: string,
+  rows: readonly T[],
+) => Promise<T[]>
+
+/**
+ * The check every answer made from rows reads them through: pages, the search index, the raw Markdown, `/llms.txt` and feeds. A block its
+ * `propsSchema` refuses gives none of them anything; one check for all of them logs it once.
+ */
+export function createEntryCheck(database: () => Database, blocks: BlockSchemas): EntryCheck {
+  const checkBlocks = createBlockCheck(blocks)
+  return (tenant, collection, rows) =>
+    Promise.all(
+      rows.map((row) =>
+        checkBlocks(row, {
+          tenant,
+          collection,
+          id: row.id,
+          version: async () => {
+            const found = await database().first<{
+              version: number | string
+            }>`select version from cms_entries where tenant_id = ${tenant} and collection = ${collection} and id = ${row.id}`
+            return Number(found?.version ?? 0)
+          },
+        }),
+      ),
+    )
+}
+
 export interface EntryStoreOptions {
   database(): Database
   /** The tenant, the drafts and the clock of a query; default the request's, `useEvent()` when the query names none. */
@@ -62,8 +93,8 @@ export interface EntryStoreOptions {
   maxValues?: number
   /** Every collection of `content.config.ts`: a collection a site made in the admin never takes the name of one. */
   app?: readonly string[]
-  /** The `propsSchema` of each block: one of a row whose props fail is read as a node that renders nothing. */
-  blocks?: BlockSchemas
+  /** The check the rows are read through, `createEntryCheck`; none by default. */
+  check?: EntryCheck
 }
 
 /** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -157,15 +188,19 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
 /** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order; with `files`, those of a mixed collection, its rows merged over them. */
 export async function publishedEntries(
   db: Database,
-  { tenant, collection, now }: { tenant: string; collection: string; now: Date },
+  { tenant, collection, now, check }: { tenant: string; collection: string; now: Date; check: EntryCheck },
   files?: readonly ContentEntry[],
 ): Promise<ContentEntry[]> {
   const asked: EntryRequest = { tenant, drafts: false, now }
-  if (files) return mergeRows(files, await mixedRows(db, collection, asked))
+  if (files) return mergeRows(files, await check(tenant, collection, await mixedRows(db, collection, asked)))
   const rows = await db.sql<
     Record<string, unknown>
   >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
-  return rows.map((row) => entryOf(db.dialect, row))
+  return check(
+    tenant,
+    collection,
+    rows.map((row) => entryOf(db.dialect, row)),
+  )
 }
 
 const epoch = (value: unknown): number | undefined =>
@@ -217,27 +252,10 @@ export function createEntryStore({
   request = fromRequest,
   maxValues,
   app = [],
-  blocks = {},
+  check = async (_tenant, _collection, rows) => [...rows],
 }: EntryStoreOptions): DbStore {
-  const checkBlocks = createBlockCheck(blocks)
-  const checked = <T extends { id: string; body?: unknown }>(tenant: string, collection: string, rows: T[]) =>
-    Promise.all(
-      rows.map((row) =>
-        checkBlocks(row, {
-          tenant,
-          collection,
-          id: row.id,
-          version: async () => {
-            const found = await database().first<{
-              version: number | string
-            }>`select version from cms_entries where tenant_id = ${tenant} and collection = ${collection} and id = ${row.id}`
-            return Number(found?.version ?? 0)
-          },
-        }),
-      ),
-    )
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
-    checked(asked.tenant, collection, await mixedRows(db, collection, asked))
+    check(asked.tenant, collection, await mixedRows(db, collection, asked))
   const collections = createCollectionReader(database, app)
   const made = async (tenant: string, name: string) =>
     app.includes(name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
@@ -299,7 +317,7 @@ export function createEntryStore({
         )
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
-      const entries = await checked(
+      const entries = await check(
         tenant,
         name,
         rows.map((row) => entryOf(db.dialect, row)),

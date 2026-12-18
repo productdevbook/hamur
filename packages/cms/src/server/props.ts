@@ -1,6 +1,16 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
 import { useLogger, type StandardSchemaV1 } from "hamur/server"
-import { componentName, componentsOf, DEPTH_MAX, documentProblem, isComponent, placeText, type Place } from "../body.ts"
+import {
+  componentName,
+  componentsOf,
+  DEPTH_MAX,
+  isComponent,
+  placeText,
+  richTextProblem,
+  richTexts,
+  type Place,
+  type RichText,
+} from "../body.ts"
 import { same } from "./mixed.ts"
 
 /** The `propsSchema` of each component that is a block, by its Markdown name. */
@@ -41,21 +51,6 @@ async function propsIssues(schema: StandardSchemaV1, props: MdProps): Promise<Is
   }
 }
 
-/** The documents in the rich text fields of `data`, each with its place, as `form`, the JSON Schema of the collection, names them. */
-function* richTexts(
-  form: unknown,
-  data: unknown,
-  at: Place,
-): Generator<{ value: unknown; at: Place }, void, undefined> {
-  if (!isRecord(form) || data === undefined || data === null) return
-  if (form["x-hamur-cms"] === "markdown") return yield { value: data, at }
-  if (isRecord(form.properties) && isRecord(data))
-    for (const [name, field] of Object.entries(form.properties))
-      if (Object.hasOwn(data, name)) yield* richTexts(field, data[name], [...at, name])
-  if (isRecord(form.items) && Array.isArray(data))
-    for (const [index, item] of data.entries()) yield* richTexts(form.items, item, [...at, index])
-}
-
 /** The documents of an entry a save sends: its `body`, and the rich text fields of its `data`. */
 export interface SavedDocuments {
   /** `<collection>/<id>`, which a message names. */
@@ -68,15 +63,15 @@ export interface SavedDocuments {
 }
 
 /**
- * The first document of a save the CMS does not store: one that is no Markdown AST within the bounds, or has a block whose props its
+ * The first document of a save the CMS does not store: one that is no Markdown AST within the bounds, is required and holds no node, or has a block whose props its
  * `propsSchema` refuses. The props of a component without a schema cannot be checked, so it is stored only as the entry has it already.
  */
 export async function refuseDocuments(
   schemas: BlockSchemas,
   { entry, form, data, body, stored }: SavedDocuments,
 ): Promise<Refusal | undefined> {
-  const documents = [
-    ...(body === undefined || body === null ? [] : [{ value: body, at: ["body"] as Place }]),
+  const documents: RichText[] = [
+    ...(body === undefined || body === null ? [] : [{ value: body, at: ["body"], required: false }]),
     ...richTexts(form, data, []),
   ]
   let kept: Promise<Array<{ tag: string; props: MdProps }>> | undefined
@@ -86,8 +81,9 @@ export async function refuseDocuments(
     )
     return (await kept).some((one) => one.tag === tag && same(one.props, props))
   }
-  for (const { value, at } of documents) {
-    const problem = documentProblem(value, at)
+  for (const text of documents) {
+    const { value, at } = text
+    const problem = richTextProblem(text)
     if (problem) return { message: `${entry}: ${placeText(problem.path)}: ${problem.message}`, issues: [problem] }
     for (const { tag, props, path } of componentsOf(value as MdNode, at)) {
       const schema = Object.hasOwn(schemas, tag) ? schemas[tag] : undefined

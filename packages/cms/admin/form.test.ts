@@ -48,7 +48,7 @@ describe("each field type of the schema", () => {
   })
 
   test("rich text: the block editor, whose value is the Markdown AST, and nothing when it is empty", () => {
-    const schema = { type: "object", "x-hamur-cms": "markdown" }
+    const schema = { type: "array", "x-hamur-cms": "markdown" }
     const ast = ["root", {}, ["p", {}, "Hi"]]
     const rich = render(schema, ast)
     expect(one('.cms-editor[role="group"]').getAttribute("aria-label")).toBe("Field")
@@ -57,10 +57,18 @@ describe("each field type of the schema", () => {
     expect(render(schema, undefined).value()).toBeUndefined()
   })
 
-  test("rich text that is no Markdown AST is shown as JSON and kept", () => {
-    const value = { type: "root", children: [] }
-    expect(render({ type: "object", "x-hamur-cms": "markdown" }, value).value()).toBe(value)
+  test("rich text the editor cannot hold is shown as JSON and kept, with the node it stops at", () => {
+    const schema = { type: "array", "x-hamur-cms": "markdown" }
+    const reason = () => [...doc.body.querySelectorAll(".cms-hint")].map((hint) => hint.textContent)
+    const value = ["root", {}, ["p", {}, "a"], ["p", {}, ["math", {}, "x"]]]
+    expect(render(schema, value).value()).toBe(value)
+    expect(doc.body.querySelector('[role="textbox"]')).toBeNull()
     expect(JSON.parse(one("pre").textContent!)).toEqual(value)
+    expect(reason()).toContain('Not edited here: children[1].children[0]: "math" cannot be written as Markdown')
+    render(schema, { type: "root" })
+    expect(reason()).toContain(
+      'Not edited here: Expected a Markdown AST, ["root", {}, ...children] (got {"type":"root"})',
+    )
   })
 
   test("number and integer: a number input that reads back a number", () => {
@@ -193,6 +201,7 @@ describe("each field type of the schema", () => {
       { type: "string", "x-hamur-cms": "color" },
       { type: "array", items: { type: "string" } },
       { type: "object" },
+      { type: "object", "x-hamur-cms": "markdown" },
       { type: "null" },
     ]) {
       expect(fieldOf(schema).kind).toBe("code")
