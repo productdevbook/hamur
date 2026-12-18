@@ -5,6 +5,7 @@ import {
   addPublicAssets,
   addTemplate,
   diagnostic,
+  DiagnosticError,
   hasModule,
   runtimeName,
   useInstalledModules,
@@ -12,9 +13,16 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
+import { HAMUR_E7125 } from "../diagnostics/HAMUR_E7125.ts"
 import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
 import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
+
+const isStaticBuild = ({ options }: HamurContext) => runtimeName(options.preset) === "static" && !options.dev
+
+/** Whether this build is the admin deployment of a static site; `hamur dev` serves the site and its admin together. */
+export const isSeparate = ({ admin }: ResolvedCmsOptions, hamur: HamurContext): boolean =>
+  admin.deployment === "separate" && !hamur.options.dev && !isStaticBuild(hamur)
 
 /** The prebuilt admin `scripts/build-admin.ts` writes, which the release ships. */
 export const ADMIN_DIST = fileURLToPath(new URL("../../admin-dist", import.meta.url))
@@ -110,11 +118,18 @@ export function adminModule(
  * door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
-  { admin, connection, mixed }: ResolvedCmsOptions,
+  options: ResolvedCmsOptions,
   hamur: HamurContext,
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
-  if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
+  const { admin, connection, mixed } = options
+  if (isStaticBuild(hamur)) {
+    if (admin.deployment === "same")
+      hamur.hooks.hook("build:before", () => {
+        throw new DiagnosticError(HAMUR_E7125, {})
+      })
+    return undefined
+  }
   const { baseURL, trailingSlash } = hamur.options.app
   if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
   else {
@@ -139,6 +154,7 @@ export function setupAdmin(
         trailingSlash,
         assets: adminAssets(baseURL, manifest),
         collections: await adminCollections(rootDir),
+        ...(isSeparate(options, hamur) ? { separate: true } : {}),
       }
       return adminModule(
         config,

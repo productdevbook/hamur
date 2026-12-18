@@ -21,6 +21,31 @@ export default defineConfig(() => ({
 
 The module, as `defineModule({ meta: { name: "notifications" } })`. Its setup checks the options, reads `server/notifications/`, adds the task `notifications:deliver`, and refuses `@hamur/notifications/server` in client code.
 
+### `addNotification`
+
+```ts
+function addNotification(name: string, path: string): void
+```
+
+Adds a notification of a module, so an app that lists the module needs no file for it. Call it in the module's setup; before or after `notifications()` in `use` makes no difference. A module that works without notifications asks `hasModule` first and imports the function only then:
+
+@include samples/notifications/shop-module.ts
+
+`path` is the absolute path of a file that default-exports [`defineNotification`](#definenotification):
+
+@include samples/valibot/order-paid.ts
+
+The build reads the file as one of `server/notifications/`: its channels, its types and its errors. `notify` sends it by its name. A name is segments joined by `:`, and the first is the module's own name. `hamur dev` restarts when the file changes.
+
+The app wins: `server/notifications/shop/order-paid.ts` of the app, or else of a layer, replaces the module's file of that name. It gets the same input and chooses its own channels.
+
+The same name and path again adds it once. These fail the build:
+
+- `addNotification takes an absolute .ts, .js or .mjs path (got "order-paid.ts")`
+- `addNotification: a notification name is segments of A-Z, a-z, 0-9, _ and - joined by ":" (got "shop/order-paid")`
+- `addNotification("shop:order-paid") needs @hamur/notifications in use; add notifications() to use`
+- `the notification "shop:entry" is added twice, by modules/shop/entry.ts and by modules/other/entry.ts; a module starts its names with its own, such as "shop:entry"`
+
 ### `NotificationsConfig`
 
 ```ts
@@ -60,7 +85,7 @@ interface NotificationRow {
 
 ### `NotificationName`, `HamurNotifications`
 
-`HamurNotifications` is filled in by typegen from `server/notifications/`: each notification's name and the input `notify` takes. `NotificationName` is one of its names, and `string` in an app that has none.
+`HamurNotifications` is filled in by typegen from `server/notifications/` and the notifications of modules: each notification's name and the input `notify` takes. `NotificationName` is one of its names, and `string` in an app that has none.
 
 ## `@hamur/notifications/server`
 
@@ -79,7 +104,7 @@ export default defineNotification({
 })
 ```
 
-A notification is a file of `server/notifications/`, named by its path below that folder: `server/notifications/team/invited.ts` is `team:invited`. A file or folder whose name starts with `_` or `.` is not one. Layers add theirs, and the app's file wins by name.
+A notification is a file of `server/notifications/`, named by its path below that folder: `server/notifications/team/invited.ts` is `team:invited`. A file or folder whose name starts with `_` or `.` is not one. Layers add theirs, and the app's file wins by name. A module adds one with [`addNotification`](#addnotification).
 
 `input` is a Standard Schema. A channel is a function of the validated input and the recipient, which it gets without its `webhook`:
 

@@ -19,7 +19,15 @@ import { jsonSchema } from "../json-schema.ts"
 import { bindJson, statement } from "../publish.ts"
 import { createRequestStep } from "../request.ts"
 import { settingsOf } from "../tenants.ts"
-import { ADMIN_ONLY, answerAdminApi, COLLECTIONS_ADMIN_ONLY, EDITORS_ONLY, SETTINGS_ADMIN_ONLY } from "./api.ts"
+import {
+  ADMIN_ONLY,
+  answerAdminApi,
+  COLLECTIONS_ADMIN_ONLY,
+  EDITORS_ONLY,
+  NO_PREVIEW,
+  SETTINGS_ADMIN_ONLY,
+  WEBHOOKS_NEED,
+} from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
@@ -542,6 +550,76 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await db.sql`select id from cms_audit`).toHaveLength(0)
       })
 
+      describe("webhooks", () => {
+        const SECRET = `whsec_${btoa("s".repeat(32))}`
+        const url = "https://hooks.example.com/t0ken"
+        const webhook = { url, secret: SECRET, events: ["published"] }
+        type Shown = { feeds: unknown[]; webhooks: Array<{ id: string; url: string; events: string[] }> }
+        const before = process.env.HAMUR_KEY
+        beforeAll(() => void (process.env.HAMUR_KEY = btoa("k".repeat(32))))
+        afterAll(() => {
+          if (before === undefined) delete process.env.HAMUR_KEY
+          else process.env.HAMUR_KEY = before
+        })
+        const send = async (init: Parameters<typeof request>[1] = {}, as: AdminDeps = { ...deps, webhooks: true }) => {
+          const response = await answerAdminApi(request("/admin/api/settings", { user: "ada", ...init }), as)
+          return [response.status, (await response.json()) as Shown] as const
+        }
+        const patch = (json: unknown, user = "ada") => send({ method: "PATCH", json, user })
+
+        test("an admin saves them, and no answer holds a secret", async () => {
+          await site("a")
+          expect(await send()).toEqual([200, { feeds: [], webhooks: [] }])
+          const [status, saved] = await patch({ webhooks: [webhook] })
+          const { id } = saved.webhooks[0]!
+          expect([status, saved]).toEqual([200, { feeds: [], webhooks: [{ id, url, events: ["published"] }] }])
+          expect(await send()).toEqual([200, saved])
+          const kept = (await stored("a")) as { mailFrom: string; webhooks: Array<{ secret: string }> }
+          expect(kept).toEqual({ mailFrom: "a@a.test", webhooks: [{ ...webhook, id, secret: expect.any(String) }] })
+          expect(JSON.stringify(kept)).not.toContain(SECRET)
+          const changed = { id, url, events: ["deleted"] }
+          expect(await patch({ feeds, webhooks: [changed] })).toEqual([200, { feeds, webhooks: [changed] }])
+          expect(await stored("a")).toEqual({
+            mailFrom: "a@a.test",
+            feeds,
+            webhooks: [{ ...changed, secret: kept.webhooks[0]!.secret }],
+          })
+          expect(await db.sql`select id from cms_audit`).toHaveLength(2)
+        })
+
+        test("a member who is not an admin neither reads nor writes them; a refused save writes nothing", async () => {
+          await site("a")
+          expect(await send({ user: "bob" })).toEqual([200, { feeds: [] }] as never)
+          expect(await patch({ webhooks: [webhook] }, "bob")).toEqual([403, { message: SETTINGS_ADMIN_ONLY }] as never)
+          expect(await patch({ feeds, webhooks: [{ ...webhook, url: "http://a.example.com/t0ken" }] })).toEqual([
+            422,
+            { message: "settings.webhooks[0].url cannot be used: http: is not https:" },
+          ] as never)
+          expect(await stored("a")).toEqual({ mailFrom: "a@a.test" })
+        })
+
+        test("the id of another site's webhook is refused", async () => {
+          await site("a")
+          await site("b")
+          const [, { webhooks }] = await patch({ webhooks: [webhook] })
+          const headers = { "x-tenant": "b" }
+          const json = { webhooks: [{ ...webhook, id: webhooks[0]!.id }] }
+          expect(await send({ method: "PATCH", json, user: "grace", headers })).toEqual([
+            422,
+            { message: "settings.webhooks[0].id is not a webhook of this site" },
+          ] as never)
+        })
+
+        test("without @hamur/notifications they are not read, and a save is 409", async () => {
+          await site("a")
+          expect(await send({}, deps)).toEqual([200, { feeds: [] }] as never)
+          expect(await send({ method: "PATCH", json: { webhooks: [] } }, deps)).toEqual([
+            409,
+            { message: WEBHOOKS_NEED },
+          ] as never)
+        })
+      })
+
       test("a save follows the write rules: another origin is 403, a form 415", async () => {
         await site("a")
         const send = (headers: Record<string, string>) =>
@@ -1035,6 +1113,15 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           403,
           { message: "You are not a member of this site." },
         ])
+      })
+
+      test("on the admin deployment of a static site, which renders no page, it is 409", async () => {
+        await insert("hello")
+        const refused = await answerAdminApi(
+          request("/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: {} }),
+          { ...deps, admin: { ...admin, separate: true } },
+        )
+        expect([refused.status, await refused.json()]).toEqual([409, { message: NO_PREVIEW }])
       })
 
       test("another site's entry is 404, one in the trash 409, and one without a page of its own 400 until a path is sent", async () => {

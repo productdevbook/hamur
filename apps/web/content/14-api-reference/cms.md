@@ -124,7 +124,7 @@ interface CmsTenant {
   name: string
   plan: string
   status: "provisioning" | "active" | "suspended" | "deleting"
-  settings: Record<string, unknown>
+  settings: Record<string, unknown> // without `webhooks` from useTenant
 }
 ```
 
@@ -247,7 +247,7 @@ Once the batch has committed, never inside it, the write enqueues the task `cms:
 
 Before it marks a version, the announce emits an [app event](/events) for each write after `announced_version` up to the version, in order, decided by the revision of that write's version and the one before it at the moment of that write, so an announce that runs late emits what each write did. `cms.published` with `{ tenant, collection, id, version, path }` when visitors read the entry the write left: a publish, the sweep's move of a scheduled entry, a save or a restore of a published one. `cms.unpublished` with the same payload when the write took from visitors an entry they read: an unpublish, an archive, the trash, and an entry the sweep announces past its `unpublish_at`. In a mixed collection visitors read a file entry wherever they do not read the row over it: the unpublish or archive of a published edit of a file entry, or the sweep's announce of one past its `unpublish_at`, emits `cms.published`, since visitors read the file entry again; the trash of a file entry writes its hidden row, so it emits `cms.unpublished`: the file entry stops being public. A write that leaves what visitors read as it was emits nothing, unless they read its row: a draft saved or trashed, a publish scheduled, a scheduled entry unpublished before its time, a second unpublish, a draft edit of a file entry. A synchronous listener that throws fails the announce with the writes before its own marked, so the retry, or the announce of a later version, emits that write's event again. A queued listener runs later, outside the announce, with a queue's retries where the platform has them: its failure fails no announce, and no announce emits its event again.
 
-The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version, every delete left in `cms_deletes` and every menu write left in `cms_menu_writes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The announces leave the last 10 seconds of that time to the search indexes, so a backlog of them does not stop their repair. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. Last, it keeps the [search indexes](#search-at-run-time): it asks for those that are missing or out of date and deletes replaced files. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
+The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version, every delete left in `cms_deletes` and every menu write left in `cms_menu_writes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The announces leave the last 10 seconds of that time to the search indexes, so a backlog of them does not stop their repair. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. An expired entry whose announce failed holds that point, so the next sweep announces it again. Last, it keeps the [search indexes](#search-at-run-time): it asks for those that are missing or out of date and deletes replaced files. On [the admin deployment of a static site](#the-admin-of-a-static-site) it ends with one `POST` to `cms.rebuildHook` for everything it announced. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
 
 ### Preview links
 
@@ -300,7 +300,7 @@ The lock and the hash are in the `data` storage mount, which needs a driver all 
 
 ### The admin
 
-The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Every path below it answers one HTML page, the shell, which loads the admin's prebuilt script: it is built on `@hamur/ui-web` and ships inside `@hamur/cms` (`admin-dist/`), its chunks served at `/_hamur/cms/admin/<name>.<hash>.js` with `cache-control: public, max-age=31536000, immutable`. It is never part of the site's own client, and it is the same in an app of any adapter. Its script carries the request's nonce, `event.context.nonce`, when the app sets one. A static build serves no admin; its admin is a deployment of the same app on a server preset.
+The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Every path below it answers one HTML page, the shell, which loads the admin's prebuilt script: it is built on `@hamur/ui-web` and ships inside `@hamur/cms` (`admin-dist/`), its chunks served at `/_hamur/cms/admin/<name>.<hash>.js` with `cache-control: public, max-age=31536000, immutable`. It is never part of the site's own client, and it is the same in an app of any adapter. Its script carries the request's nonce, `event.context.nonce`, when the app sets one. A static build serves no admin; its admin is [a deployment of the same app on a server preset](#the-admin-of-a-static-site).
 
 - Every answer below `<admin.path>` carries `content-security-policy: frame-ancestors 'none'`, so the admin is never framed. It is added after the route rules as a policy of its own: a policy the app sets on `/**` stays whole beside it (`default-src 'self', frame-ancestors 'none'`), and a browser enforces both.
 - A request without a session is a 302 to `<admin.path>/sign-in?redirect=<the path asked for>`, which sends on to the app's sign-in page, `auth.redirect.login` of `@hamur/auth`, with the same `redirect`. A signed-in user (the session's `user.id`) who is not in `cms_memberships` for the request's site gets 403 `You are not a member of this site.`
@@ -314,7 +314,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the collections of the app and those made here                                                                 | `/collections`          |
 | the menus, each a tree of items                                                                                | `/menus`                |
 | the redirects                                                                                                  | `/redirects`            |
-| the settings: the site's feeds                                                                                 | `/settings`             |
+| the settings: the site's feeds and [webhooks](#webhooks)                                                       | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -342,30 +342,30 @@ A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, 
 
 The admin's API is below `<admin.path>/api/`, for a member of the request's site:
 
-| Method and path                      | Body                                                       | Answer                                                                |
-| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
-| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
-| `GET settings`                       | —                                                          | `{ feeds }`                                                           |
-| `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                           |
-| `GET collections`                    | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`   |
-| `POST collections`                   | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                               |
-| `PATCH collections/<name>`           | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                   |
-| `DELETE collections/<name>`          | `{ version }`                                              | `{ name }`                                                            |
-| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
-| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
-| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
-| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`, with `state` in a collection of files and rows         |
-| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                                 |
-| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                                 |
-| `POST c/<collection>/<id>/preview`   | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours               |
-| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                           |
-| `GET menus`                          | —                                                          | `{ items }`, each `{ name, version, items }`                          |
-| `POST menus`                         | `{ name, items }`                                          | 201 `{ name, version }`                                               |
-| `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                                   |
-| `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                            |
-| `GET redirects`                      | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below         |
-| `POST redirects`                     | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                            |
-| `DELETE redirects`                   | `{ from }`                                                 | `{ from }`                                                            |
+| Method and path                      | Body                                                       | Answer                                                                               |
+| ------------------------------------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                                         |
+| `GET settings`                       | —                                                          | `{ feeds, webhooks }`; `webhooks` for an admin, with `@hamur/notifications` in `use` |
+| `PATCH settings`                     | `{ feeds }`, `{ webhooks }` or both, each the whole list   | as `GET settings`                                                                    |
+| `GET collections`                    | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`                  |
+| `POST collections`                   | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                                              |
+| `PATCH collections/<name>`           | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                                  |
+| `DELETE collections/<name>`          | `{ version }`                                              | `{ name }`                                                                           |
+| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                                              |
+| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                                |
+| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }`                |
+| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`, with `state` in a collection of files and rows                        |
+| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                                                |
+| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                                                |
+| `POST c/<collection>/<id>/preview`   | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours                              |
+| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                                          |
+| `GET menus`                          | —                                                          | `{ items }`, each `{ name, version, items }`                                         |
+| `POST menus`                         | `{ name, items }`                                          | 201 `{ name, version }`                                                              |
+| `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                                                  |
+| `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                                           |
+| `GET redirects`                      | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below                        |
+| `POST redirects`                     | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                                           |
+| `DELETE redirects`                   | `{ from }`                                                 | `{ from }`                                                                           |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, a tenant's `url` for a tenant; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
@@ -373,13 +373,14 @@ Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one 
 
 The `path` of a preview link is the path and query of a page of the site as the address bar shows it, `app.baseURL` included; without it the link opens the entry's `page`. A `cms-preview`, `expires` or `signature` in it is replaced. These sign nothing:
 
-| Status | Body                                                                                                                              |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | `{"message":"authors/ada has no page of its own; send the path of a page that shows it"}`, for an entry without one and no `path` |
-| 400    | `{"message":"path must be a path on this site, one \"/\" first and never \"//\" or a scheme (got \"https://x.example/\")"}`       |
-| 400    | `{"message":"\"/admin/x\" is in the admin, which opens no preview link"}`                                                         |
-| 400    | `{"message":"\"/x\" is not below \"/docs\", where this app answers"}`, with an `app.baseURL`                                      |
-| 409    | `{"message":"posts/a is in the trash; restore it first"}`                                                                         |
+| Status | Body                                                                                                                                                                                                                |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `{"message":"authors/ada has no page of its own; send the path of a page that shows it"}`, for an entry without one and no `path`                                                                                   |
+| 400    | `{"message":"path must be a path on this site, one \"/\" first and never \"//\" or a scheme (got \"https://x.example/\")"}`                                                                                         |
+| 400    | `{"message":"\"/admin/x\" is in the admin, which opens no preview link"}`                                                                                                                                           |
+| 400    | `{"message":"\"/x\" is not below \"/docs\", where this app answers"}`, with an `app.baseURL`                                                                                                                        |
+| 409    | `{"message":"posts/a is in the trash; restore it first"}`                                                                                                                                                           |
+| 409    | `{"message":"This deployment serves the admin; a preview link needs a server that renders the site"}`, on [the admin deployment of a static site](#the-admin-of-a-static-site), whose editor has no "Share preview" |
 
 An item of `GET redirects` is `{ from, to, status, source, entry, heldBy, createdAt }`: `to` is the target as stored, or for a `slug` row the path its entry is live at, `null` while it is not; `entry` is the entry a `slug` row follows (`posts/a`), else `null`; `heldBy` is the live entry at `from`, or the output there (`a feed`), that makes the row inactive, else `null`. The admin says so beside the row: `inactive while posts/b is live at this path`, or `inactive: posts/a is not live`.
 
@@ -396,6 +397,82 @@ The `data` of a create or a save is validated against the collection's schema, i
 ```
 
 Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`. Menus and redirects are read and written by an `admin` or an `editor`; another member gets 403 `{"message":"Only an admin or editor of this site can edit menus and redirects"}`.
+
+### Webhooks
+
+A site tells other services what its visitors can read now. With [`@hamur/notifications`](/api-reference/notifications) in `use`, an admin of the site adds webhooks at `/settings`: a URL, a secret and the events it wants. Without the module the page says `Webhooks need @hamur/notifications in the app`, and a save of `webhooks` is a 409 with the same message.
+
+| Event         | `type` of the body | Sent for                                                                                      |
+| ------------- | ------------------ | --------------------------------------------------------------------------------------------- |
+| `published`   | `cms.published`    | a publish, and each later save of an entry visitors read                                      |
+| `unpublished` | `cms.unpublished`  | an unpublish, an archive, a trash, an `unpublish_at` that passed                              |
+| `deleted`     | `cms.deleted`      | a delete from the trash, unless visitors go on reading the entry's file in a mixed collection |
+
+Each webhook that lists the event gets a `POST` with this body:
+
+```json
+{
+  "type": "cms.published",
+  "site": "a",
+  "collection": "posts",
+  "id": "hello",
+  "version": 8,
+  "path": "/posts/hello",
+  "at": "2026-12-18T10:00:00.000Z"
+}
+```
+
+`path` is `null` for an entry without a page, and `at` is the time of the write. A webhook that is sent twice has the same body byte for byte, so that is how a receiver tells a repeat. `id` and `version` do not: a trash and the delete after it have the same version.
+
+The request is signed as [Standard Webhooks](https://www.standardwebhooks.com) says, and the [webhook channel](/api-reference/notifications#webhooks) sends it. Each webhook is one delivery in your [queue](/tasks#queues-and-enqueue), whatever `notifications.queue` says, so a receiver that is down is retried alone. A delivery lasts as long as the queue does: the default queue of `bun` and `node` is the running process, and a restart loses what waits there. Use the `db` queue when a lost webhook matters. An app sends something else by its own file `server/notifications/cms/entry.ts`, which is used in place of the module's.
+
+A tenant sets the URL, so the server does not trust it:
+
+- It must be `https:` on the default port, without credentials, and name a public host, not an IP address. A save checks this.
+- Right before a delivery the name is looked up, and a private, loopback or link-local address is refused. The request goes to the address that was checked. On `cloudflare`, which has no DNS API, the rules of the URL are the whole check.
+- No redirect is followed, the receiver has 10 seconds, and nothing reads the body of its answer.
+
+The secret is `whsec_` followed by the base64 of 24 to 64 bytes. "Generate" makes one in the browser: copy it before you save, since no answer, log line or error shows it again. It is stored sealed with `HAMUR_KEY`. When the key is gone from the list, the webhook is not sent and the log says `cms: webhook <id> of site a is not sent: no key in HAMUR_KEY opens its secret; save the webhook with a new one`.
+
+`PATCH settings` takes `{ webhooks: [{ id?, url, secret?, events }] }`, the whole list, at most 10. An item with the `id` of a stored webhook keeps its secret when it sends none; an item without an `id` is new and needs one. The answer gives each webhook as `{ id, url, events }`. A list it refuses is a 422 and nothing is saved. No message repeats a URL beyond its host, or a secret:
+
+- `settings.webhooks must be an array`
+- `settings.webhooks must hold at most 10 webhooks (got 11)`
+- `settings.webhooks[0] must be an object`, `settings.webhooks[0] has no key "x"`
+- `settings.webhooks[0].id is not a webhook of this site`, `settings.webhooks[1].id is used twice`
+- `settings.webhooks[0].url must be a string of at most 2048 characters`
+- `settings.webhooks[0].url cannot be used: http: is not https:`, with the reason
+- `settings.webhooks[0].secret must be whsec_ followed by the base64 of 24 to 64 bytes`
+- `settings.webhooks[0].events must list "published", "unpublished" or "deleted", at least one and each once`
+
+### The admin of a static site
+
+The pages of a static build are files, so its admin is a second deployment of the same app, on a server preset and with the same database. Both builds have `cms.admin.deployment: "separate"`:
+
+@include samples/cms/static-config.ts
+
+A static build with `"same"` fails: `@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin`.
+
+The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read and after a save of a menu. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. A hook that does not answer 2xx within 10 seconds, or that redirects, is logged, and `cms:due` posts it again each minute until it does: `cms: the rebuild hook failed; the next sweep posts it again`. The log names the host alone, since the path may hold a token. The entry is published either way. `hamur dev` posts nothing.
+
+The admin deployment serves these paths, below `app.baseURL`, and nothing else:
+
+| Path                            | What                                                                             |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `cms.admin.path` and below      | the admin and its API                                                            |
+| `/api/_cms/` and below          | the content API                                                                  |
+| `/_hamur/` and below            | the build's files, the session of `@hamur/auth`, server functions                |
+| `auth.redirect.login` and below | the sign-in page and the routes you put below it; for `"/"` exactly `/`, no more |
+
+Every other path is a 404, `This deployment serves the admin; the site is at https://example.com`, with `site.url` in it. A path counts in whole segments: `/login` does not serve `/login-help`. The check only takes paths away. What it serves keeps its own checks, and a server function its own `authorize`. A call the server makes itself with `$fetch` while it answers such a path may reach any route.
+
+What follows from it for your sign-in:
+
+- **Put sign-in routes below the login path.** The callback of a provider or the link of a sign-in mail is served at `/login/github` and is a 404 at `/auth/github`. With `auth.redirect.login` `"/"` nothing is below it, so give the sign-in page a path of its own.
+- **The localised form of the login path is not served**, such as `/de/login`.
+- **Files of `public/` are not served.** Import the images of the sign-in page, which puts them below `/_hamur/`. A platform that answers public files from its CDN before the server runs (Cloudflare, Vercel, Netlify) still serves them.
+
+The site's pages do not render there, so the admin has no "Share preview".
 
 ### Tenants
 
@@ -434,7 +511,7 @@ In a cached answer it adds the tag `cms:<tenant>:menus`, which every menu write 
 function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
 ```
 
-The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`.
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
 
 ## `@hamur/cms/client`
 

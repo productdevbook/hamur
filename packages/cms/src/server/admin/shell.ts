@@ -11,6 +11,8 @@ export interface AdminState {
   user: string
   role: AdminRole
   collections: AdminCollection[]
+  /** On the admin deployment of a static site, where no preview link opens a page. */
+  separate?: boolean
 }
 
 const PRIVATE = { "cache-control": "private, no-store" }
@@ -97,6 +99,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     user: access.user,
     role: access.role,
     collections: await editedCollections(deps, db, tenant),
+    ...(admin.separate ? { separate: true } : {}),
   }
   return new Response(adminShell(admin, state, nonce), {
     headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },

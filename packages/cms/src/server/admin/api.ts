@@ -29,8 +29,9 @@ import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { checkFeeds } from "../feeds.ts"
+import { checkWebhooks } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
-import { readSettings, saveFeeds } from "./settings.ts"
+import { readSettings, saveSettings, storedWebhooks, type SettingsChange } from "./settings.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminCollection, AdminDeps, AdminRole } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
@@ -57,6 +58,12 @@ export const EDITORS_ONLY = "Only an admin or editor of this site can edit menus
 
 /** The refusal of a settings save by a member who is not an admin of the site. */
 export const SETTINGS_ADMIN_ONLY = "Only an admin of this site can change its settings"
+
+/** The refusal of "Share preview" on the admin deployment of a static site. */
+export const NO_PREVIEW = "This deployment serves the admin; a preview link needs a server that renders the site"
+
+/** The refusal of webhooks in an app without `@hamur/notifications`, which the settings page shows in their place. */
+export const WEBHOOKS_NEED = "Webhooks need @hamur/notifications in the app"
 
 /** The refusal of a write of a collection by a member who is not an admin of the site. */
 export const COLLECTIONS_ADMIN_ONLY = "Only an admin of this site can change its collections"
@@ -264,6 +271,7 @@ async function sharePreview(
   collection: string,
   id: string,
 ) {
+  if (deps.admin.separate) return answerMessage(409, NO_PREVIEW)
   const { path } = await bodyOf(event)
   const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
   if (!found) return noEntry(collection, id)
@@ -383,6 +391,26 @@ async function redirects(event: HamurEvent, site: RedirectSite): Promise<Respons
   return answerMessage(404, "Not Found")
 }
 
+/** `PATCH settings`: the feeds, the webhooks or both, each key checked whole before one write. */
+async function settingsChange(
+  body: Body,
+  deps: AdminDeps,
+  db: Database,
+  tenant: string,
+  pages: readonly string[],
+): Promise<SettingsChange> {
+  const other = Object.keys(body).find((key) => key !== "feeds" && key !== "webhooks")
+  if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
+  const { feeds, webhooks } = body
+  if (webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
+  return {
+    ...(feeds === undefined && webhooks !== undefined
+      ? {}
+      : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
+    ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, await storedWebhooks(db, tenant)) }),
+  }
+}
+
 async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const db = deps.db()
   const tenant = deps.tenant(event)
@@ -410,17 +438,16 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, role: access.role, made }, collection)
   if (first === "settings" && collection === undefined) {
-    if (method === "GET") return answer(await readSettings(db, tenant))
+    const editable = access.role === "admin"
+    const read = { webhooks: editable && deps.webhooks === true }
+    if (method === "GET") return answer(await readSettings(db, tenant, read))
     if (method !== "PATCH") return answerMessage(404, "Not Found")
-    if (access.role !== "admin") return answerMessage(403, SETTINGS_ADMIN_ONLY)
-    const body = await bodyOf(event)
-    const other = Object.keys(body).find((key) => key !== "feeds")
-    if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
+    if (!editable) return answerMessage(403, SETTINGS_ADMIN_ONLY)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
-    const feeds = checkFeeds(body.feeds, pages, deps.admin.path, deps.answered)
-    const saved = await saveFeeds(db, tenant, access.user, feeds)
-    deps.feedsSaved?.(tenant)
-    return answer(saved)
+    const change = await settingsChange(await bodyOf(event), deps, db, tenant, pages)
+    await saveSettings(db, tenant, access.user, change)
+    if (change.feeds) deps.feedsSaved?.(tenant)
+    return answer(await readSettings(db, tenant, read))
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   const edited = editedOf(deps, made, collection)

@@ -39,6 +39,9 @@ import {
   type Announcement,
   type Writer,
 } from "./publish.ts"
+import { createRebuild } from "./rebuild.ts"
+import type { EntryWebhook } from "./webhooks.ts"
+import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
 const HOUR = 3_600_000
@@ -1191,6 +1194,170 @@ function suite(
       expect(first).toEqual(since)
       await sweepDue(db, { now: sweepAt, since: first, announce, log })
       expect(expired).toEqual(["x"])
+    })
+
+    describe("what an announce tells outside the app", () => {
+      let hooks: string[] = []
+      let status = 200
+      let hook: ReturnType<typeof Bun.serve>
+      const logged: Array<[string, string]> = []
+      const log = { error: (error: unknown, message: string) => void logged.push([String(error), message]) }
+      const rebuild = createRebuild({
+        url: () => "https://hooks.test/build/t0ken?branch=main",
+        storage: () => useStorage("data"),
+        log: () => log,
+        send: (url, init) => fetch(new URL(new URL(url).pathname + new URL(url).search, hook.url), init),
+      })
+      const sent: EntryWebhook[] = []
+      const webhooks = async (body: EntryWebhook) => void sent.push(body)
+
+      beforeAll(() => {
+        hook = Bun.serve({
+          port: 0,
+          async fetch(request) {
+            const { pathname, search } = new URL(request.url)
+            const type = request.headers.get("content-type")
+            hooks.push(`${request.method} ${pathname}${search} ${type} ${JSON.stringify(await request.text())}`)
+            return new Response(null, { status, headers: { location: "/elsewhere" } })
+          },
+        })
+      })
+      afterAll(() => hook.stop(true))
+      beforeEach(async () => {
+        hooks = []
+        status = 200
+        sent.length = 0
+        logged.length = 0
+        await useStorage("data").removeItem("lock:cms:due")
+        await useStorage("data").removeItem("cms:rebuild")
+        await sweepDue(db, { announce: async () => {} })
+      })
+
+      const POST = 'POST /build/t0ken?branch=main application/json ""'
+      const announce = (version: number) =>
+        announceEntry(db, { tenant, collection: "posts", id: "a", version }, { webhooks, rebuild: rebuild.post, log })
+
+      test("a publish posts the rebuild hook once, with an empty body; a draft and a repeat post nothing", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await announce(1)
+        expect(hooks).toEqual([])
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        await announce(2)
+        await announce(2)
+        expect(hooks).toEqual([POST])
+        await announceMenus(db, { tenant, menus: "m" }, rebuild.post)
+        expect(hooks).toEqual([POST, POST])
+      })
+
+      test("a rebuild hook that answers 500 or redirects holds back no event and no mark, and the sweep posts it until it answers 2xx", async () => {
+        for (const refused of [500, 302]) {
+          hooks = []
+          logged.length = 0
+          emitted.length = 0
+          status = refused
+          const id = `a${refused}`
+          await createEntry(writer(), "posts", post(id))
+          await publishEntry(writer(), "posts", id, { version: 1 })
+          await announceEntry(db, { tenant, collection: "posts", id, version: 2 }, { rebuild: rebuild.post, log })
+          expect(emitted.map(([name]) => name)).toEqual(["cms.published"])
+          expect(Number((await row(id))!.announced_version)).toBe(2)
+          await runDue(db, log, undefined, { rebuild })
+          expect(hooks).toEqual([POST, POST])
+          expect(logged).toEqual(
+            Array(2).fill([
+              `Error: hooks.test answered ${refused}`,
+              "cms: the rebuild hook failed; the next sweep posts it again",
+            ]),
+          )
+          status = 200
+          await runDue(db, log, undefined, { rebuild })
+          await runDue(db, log, undefined, { rebuild })
+          expect(hooks).toEqual([POST, POST, POST])
+        }
+      })
+
+      test("a sweep that announces two entries posts the rebuild hook once", async () => {
+        for (const id of ["a", "b"]) {
+          await createEntry(writer(), "posts", post(id))
+          await publishEntry(writer(), "posts", id, { version: 1 })
+        }
+        await runDue(db, log, undefined, { rebuild })
+        expect(hooks).toEqual([POST])
+      })
+
+      test("each event goes to the webhooks with its path, version and time, the same in a repeat; a delete from the trash too", async () => {
+        const at = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const later = new Date(at.getTime() + 1000)
+        await createEntry(writer(at), "posts", post("a"))
+        await publishEntry(writer(at), "posts", "a", { version: 1 })
+        await announce(2)
+        const body = { site: tenant, collection: "posts", id: "a", path: "/a" }
+        const published = { ...body, type: "cms.published" as const, version: 2, at: at.toISOString() }
+        expect(sent).toEqual([published])
+        await db.run`update cms_entries set announced_version = 1 where tenant_id = ${tenant} and id = 'a'`
+        await announce(2)
+        expect(sent).toEqual([published, published])
+        await trashEntry(writer(later), "posts", "a", { version: 2 })
+        await deleteEntry(writer(later), "posts", "a", { version: 3 })
+        sent.length = 0
+        await announce(3)
+        const gone = { ...body, version: 3, at: later.toISOString() }
+        expect(sent).toEqual([
+          { ...gone, type: "cms.unpublished" },
+          { ...gone, type: "cms.deleted" },
+        ])
+        sent.length = 0
+        await announce(3)
+        expect(sent).toEqual([])
+      })
+
+      test("an entry past its unpublish_at is cms.unpublished at that time", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const until = new Date(now.getTime() + HOUR)
+        await createEntry(writer(now), "posts", post("a"))
+        await publishEntry(writer(now), "posts", "a", { version: 1, until })
+        await announce(2)
+        sent.length = 0
+        await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { expired: true, webhooks })
+        expect(sent).toMatchObject([{ type: "cms.unpublished", version: 2, at: until.toISOString() }])
+      })
+
+      test("webhooks the queue does not take hold back no event, search ask or rebuild; the write is announced again", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        const asked: string[] = []
+        const options = {
+          rebuild: rebuild.post,
+          search: async (_: string, collection: string) => void asked.push(collection),
+          log,
+        }
+        const down = async () => {
+          throw new Error("the queue is down")
+        }
+        const announcement = { tenant, collection: "posts", id: "a", version: 2 }
+        await expect(announceEntry(db, announcement, { ...options, webhooks: down })).rejects.toThrow(
+          "the queue is down",
+        )
+        expect([emitted.length, asked, hooks.length]).toEqual([1, ["posts"], 1])
+        expect(Number((await row("a"))!.announced_version)).toBeLessThan(2)
+        await announceEntry(db, announcement, { ...options, webhooks })
+        expect(sent).toMatchObject([{ type: "cms.published", version: 2 }])
+        expect(Number((await row("a"))!.announced_version)).toBe(2)
+      })
+
+      test("a listener that throws keeps its write from the webhooks until the retry", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        listenerFails = true
+        try {
+          await expect(announce(2)).rejects.toThrow()
+        } finally {
+          listenerFails = false
+        }
+        expect([sent, hooks]).toEqual([[], []])
+        await announce(2)
+        expect([sent.length, hooks.length]).toEqual([1, 1])
+      })
     })
 
     if (options.batches)

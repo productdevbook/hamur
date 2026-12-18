@@ -23,10 +23,14 @@
     "@hamur/auth": "workspace:*",
     "@hamur/blob": "workspace:*",
     "@hamur/image": "workspace:*",
+    "@hamur/notifications": "workspace:*",
     "@hamur/seo": "workspace:*"
   },
   "peerDependenciesMeta": {
     "@hamur/image": {
+      "optional": true
+    },
+    "@hamur/notifications": {
       "optional": true
     },
     "@hamur/seo": {

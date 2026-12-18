@@ -13,6 +13,8 @@ export interface EditorContext {
   base: string
   collection: AdminCollection
   id: string
+  /** The admin deployment of a static site, which renders no page to share. */
+  separate?: boolean
   open(path: string): void
 }
 
@@ -139,15 +141,19 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         el(doc, "label", { for: "cms-entry-at" }, ["Publish at"]),
         el(doc, "hamur-input", {}, [at]),
       ]),
-      el(doc, "div", { class: "cms-field" }, [
-        el(doc, "label", { for: "cms-entry-page" }, ["Page that shows this entry"]),
-        el(doc, "hamur-input", {}, [page]),
-      ]),
+      ...(ctx.separate
+        ? []
+        : [
+            el(doc, "div", { class: "cms-field" }, [
+              el(doc, "label", { for: "cms-entry-page" }, ["Page that shows this entry"]),
+              el(doc, "hamur-input", {}, [page]),
+            ]),
+          ]),
       el(doc, "div", { class: "cms-actions" }, [
         button(doc, "Save", () => void save()).element,
         button(doc, "Publish", () => void publish()).element,
         button(doc, "Unpublish", () => void unpublish()).element,
-        button(doc, "Share preview", () => void share()).element,
+        ...(ctx.separate ? [] : [button(doc, "Share preview", () => void share()).element]),
         button(doc, "Move to trash", () => void trash()).element,
       ]),
       notice,

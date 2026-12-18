@@ -162,4 +162,12 @@ export const DIAGNOSTICS = {
       "`hamur cms pull` writes one type per collection made in the admin, and `cms.tenancy` is set. Two sites may each have a collection of one name with other fields, so no one type holds for both.",
     fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
   },
+  HAMUR_E7125: {
+    title: "A static build whose admin has no server",
+    message:
+      '@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin',
+    cause:
+      'The app is built on a static preset, whose output is files, and `cms.admin.deployment` is `"same"`. The admin needs a server to write with, so this site could never be edited.',
+    fix: 'Set `cms.admin.deployment` to `"separate"` and deploy the same app a second time on a server preset with the same database. Set `cms.rebuildHook` to the URL that builds the site again.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

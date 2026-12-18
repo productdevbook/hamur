@@ -15,10 +15,10 @@ const press = (text: string, at = 0) => {
     [at]!.click()
 }
 
-async function mount(feeds: unknown[], role: AdminRole = "admin", refuse?: string) {
+async function mount(feeds: unknown[], role: AdminRole = "admin", refuse?: string, webhooks?: unknown[]) {
   const writes: Array<{ method: string; url: string; type: string | null; body: unknown }> = []
   const api = createApi("/admin", async (url, init = {}) => {
-    if (!init.method) return Response.json({ feeds })
+    if (!init.method) return Response.json({ feeds, webhooks })
     const body = JSON.parse(String(init.body)) as unknown
     writes.push({ method: init.method, url, type: new Headers(init.headers).get("content-type"), body })
     return refuse === undefined ? Response.json(body) : Response.json({ message: refuse }, { status: 422 })
@@ -87,4 +87,35 @@ test("a member who is not an admin reads the feeds and has no save", async () =>
   expect(all<HTMLInputElement>("li input")[0]!.value).toBe("/feed.xml")
   expect(all("button").map(({ textContent }) => textContent)).not.toContain("Save")
   expect(all("[inert]")).toHaveLength(1)
+})
+
+test("a saved webhook keeps its id and shows no secret; Generate fills the field, and a refusal shows on its row", async () => {
+  const saved = { id: "w1", url: "https://a.example.com/", events: ["deleted"] }
+  const message = "settings.webhooks[1].url cannot be used: http: is not https:"
+  const writes = await mount([], "admin", message, [saved])
+  const inputs = () => all<HTMLElement>("li").map((row) => [...row.querySelectorAll("input")])
+  expect(inputs()[0]!.map(({ value }) => value)).toEqual(["https://a.example.com/", ""])
+  press("Add webhook")
+  const [url, secret] = inputs()[1]!
+  expect(secret!.value).toBe("")
+  press("Generate", 1)
+  expect(atob(/^whsec_(.+)$/.exec(secret!.value)![1]!)).toHaveLength(32)
+  url!.value = "http://b.example.com/"
+  all<HTMLSelectElement>("li")[1]!.querySelector("select")!.options[0]!.selected = true
+  press("Save")
+  await settle()
+  expect(writes[0]!.body).toEqual({
+    feeds: [],
+    webhooks: [saved, { url: "http://b.example.com/", secret: secret!.value, events: ["published"] }],
+  })
+  expect(all("li > .cms-error").map(({ textContent }) => textContent)).toEqual(["", message])
+})
+
+test("without webhooks in the answer an admin reads what they need, and a save sends none", async () => {
+  const writes = await mount([])
+  expect(doc.body.textContent).toContain("Webhooks need @hamur/notifications in the app")
+  expect(all("button").map(({ textContent }) => textContent)).not.toContain("Add webhook")
+  press("Save")
+  await settle()
+  expect(writes[0]!.body).toEqual({ feeds: [] })
 })

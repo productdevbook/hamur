@@ -54,7 +54,7 @@ async function appOf({
     `db({ connections: { default: ${connection} } })`,
     "auth()",
     "blob()",
-    ...(cms ? ["cms()"] : []),
+    ...(cms ? [`cms(${config.includes('preset: "static"') ? '{ admin: { deployment: "separate" } }' : ""})`] : []),
   ]
   const app = await createApp({ ...(await fixtureFiles()), ...files })
   apps.push(app)

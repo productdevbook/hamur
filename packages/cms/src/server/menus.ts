@@ -158,8 +158,13 @@ const unannounced = (db: Database, tenant: string, writeId: string) =>
   })}`
 
 /** Drops what read a menu of the tenant, then the write's row, unless a later write has taken it. */
-export async function announceMenus(db: Database, { tenant, menus }: MenuAnnouncement): Promise<void> {
+export async function announceMenus(
+  db: Database,
+  { tenant, menus }: MenuAnnouncement,
+  rebuild?: () => Promise<void>,
+): Promise<void> {
   await revalidateTag(menusTag(tenant), { mode: "expire" })
+  await rebuild?.()
   await db.run`DELETE FROM cms_menu_writes WHERE tenant_id = ${tenant} AND write_id = ${menus}`
 }
 
