@@ -30,6 +30,7 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { saveFeeds } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
+import { createCollection, deleteCollection, updateCollection } from "./collections.ts"
 import { createEntryStore } from "./entries.ts"
 import {
   announceMenus,
@@ -61,6 +62,8 @@ import { createTenantReader } from "./tenants.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
 setAppEvents({ events: [async () => ({ default: cmsEvents })], listeners: [] })
+
+const readsAll = async (entries: readonly unknown[]) => entries.map(() => true)
 
 const store = createStore(
   {
@@ -158,7 +161,8 @@ function suite(
       tenant,
       announce: (announcement: MenuAnnouncement) => announceMenus(db, announcement),
     })
-    const rows = async () => (await listRedirects(site())).items.map(({ from, to, source }) => [from, to, source])
+    const rows = async () =>
+      (await listRedirects(site(), readsAll)).items.map(({ from, to, source }) => [from, to, source])
     const answer = async (path: string, files?: MixedFiles, trailingSlash?: string) => {
       const step = createRequestStep({
         database: () => db,
@@ -194,7 +198,11 @@ function suite(
         await live("a")
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
         expect(await rows()).toEqual([["/a", "/b", "slug"]])
-        expect((await listRedirects(site())).items[0]).toMatchObject({ entry: "posts/a", heldBy: null, status: 301 })
+        expect((await listRedirects(site(), readsAll)).items[0]).toMatchObject({
+          entry: "posts/a",
+          heldBy: null,
+          status: 301,
+        })
         expect(await answer("/a?x=1")).toEqual([301, "/b?x=1", "no-store"])
         expect(await answer("/b")).toBeUndefined()
       })
@@ -211,7 +219,7 @@ function suite(
         await updateEntry(writer(), "posts", "a", { version: 5, path: "/a" })
         expect(await answer("/a")).toBeUndefined()
         for (const path of ["/b", "/c", "/d"]) expect(await answer(path), path).toEqual([301, "/a", "no-store"])
-        expect((await listRedirects(site())).items.map(({ from, heldBy }) => [from, heldBy])).toEqual([
+        expect((await listRedirects(site(), readsAll)).items.map(({ from, heldBy }) => [from, heldBy])).toEqual([
           ["/a", "posts/a"],
           ["/b", null],
           ["/c", null],
@@ -263,7 +271,7 @@ function suite(
         await updateEntry(writer(), "posts", "c", { version: 2, path: "/c" })
         await updateEntry(writer(), "posts", "a", { version: 3, path: "/b-2" })
         await updateEntry(writer(), "posts", "a", { version: 4, path: "/e" })
-        expect((await listRedirects(site())).items.map(({ from, entry }) => [from, entry])).toEqual([
+        expect((await listRedirects(site(), readsAll)).items.map(({ from, entry }) => [from, entry])).toEqual([
           ["/a", null],
           ["/b", "posts/a"],
           ["/b-2", "posts/a"],
@@ -300,7 +308,9 @@ function suite(
         expect(await answer("/p")).toEqual(hand)
         await publishEntry(writer(), "posts", "p", { version: 1 })
         expect(await answer("/p")).toBeUndefined()
-        expect((await listRedirects(site())).items).toMatchObject([{ from: "/p", to: "/x", heldBy: "posts/p" }])
+        expect((await listRedirects(site(), readsAll)).items).toMatchObject([
+          { from: "/p", to: "/x", heldBy: "posts/p" },
+        ])
         await unpublishEntry(writer(), "posts", "p", { version: 2 })
         expect(await answer("/p")).toEqual(hand)
         await publishEntry(writer(), "posts", "p", { version: 3 })
@@ -343,7 +353,7 @@ function suite(
         await live("a")
         expect(await failure(saveRedirect(site(), { from: "/a", to: "/b" }))).toEqual({
           status: 409,
-          message: "/a is the path of posts/a; a redirect cannot hide it",
+          message: "/a is the path of a live entry; a redirect cannot hide it",
         })
         await createEntry(writer(), "posts", { id: "d", path: "/d", data: {} })
         expect(await saveRedirect(site(), { from: "/d", to: "/b", status: 302 })).toEqual({
@@ -361,7 +371,7 @@ function suite(
           to: "/c?x=1#y",
           status: 301,
         })
-        expect((await listRedirects(site())).items).toMatchObject([
+        expect((await listRedirects(site(), readsAll)).items).toMatchObject([
           { from: "/a", to: "/c?x=1#y", source: "manual", entry: null },
         ])
       })
@@ -473,13 +483,13 @@ function suite(
         for (let i = 0; i <= REDIRECT_PAGE; i++)
           await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
             values (${tenant}, ${`/r${String(i).padStart(3, "0")}`}, '/x', 301, 'manual', ${new Date()})`
-        const first = await listRedirects(site())
+        const first = await listRedirects(site(), readsAll)
         expect([first.items.length, first.nextCursor]).toEqual([REDIRECT_PAGE, "/r049"])
-        const rest = await listRedirects(site(), first.nextCursor!)
+        const rest = await listRedirects(site(), readsAll, first.nextCursor!)
         expect([rest.items.map(({ from }) => from), rest.nextCursor]).toEqual([["/r050"], null])
         expect(await failure(deleteRedirect({ db, tenant: "other" }, "/r050"))).toMatchObject({ status: 404 })
         await deleteRedirect(site(), "/r050")
-        expect((await listRedirects(site(), "/r049")).items).toEqual([])
+        expect((await listRedirects(site(), readsAll, "/r049")).items).toEqual([])
       })
     })
 
@@ -487,7 +497,7 @@ function suite(
       test("a renamed entry's old path redirects with a slash at its end too, to the form the app answers", async () => {
         await live("a", "/old/")
         await updateEntry(writer(), "posts", "a", { version: 2, path: "/new/" })
-        expect((await listRedirects(site())).items).toMatchObject([{ from: "/old", to: "/new" }])
+        expect((await listRedirects(site(), readsAll)).items).toMatchObject([{ from: "/old", to: "/new" }])
         for (const path of ["/old", "/old/", "/old//"]) {
           expect(await answer(path), path).toEqual([301, "/new", "no-store"])
           expect(await answer(path, undefined, "always"), path).toEqual([301, "/new/", "no-store"])
@@ -507,7 +517,7 @@ function suite(
         expect(await rows()).toEqual([])
         expect(await failure(createEntry(writer(), "posts", { id: "b", path: "/a/", data: {} }))).toEqual({
           status: 409,
-          message: "/a is the path of posts/a",
+          message: "/a is the path of another entry",
         })
       })
 
@@ -520,7 +530,7 @@ function suite(
         for (const from of ["/a/", "/./a", "/x/../a/", "/x/%2E%2e/a", "/x\\..\\a"])
           expect(await failure(saveRedirect(site(), { from, to: "/x" })), from).toEqual({
             status: 409,
-            message: "/a is the path of posts/a; a redirect cannot hide it",
+            message: "/a is the path of a live entry; a redirect cannot hide it",
           })
       })
 
@@ -566,16 +576,16 @@ function suite(
         await saveRedirect(site(), { from: "/intro", to: "/x" })
         expect(await answer("/intro")).toEqual([301, "/x", "no-store"])
         expect(await ask("/intro")).toBeUndefined()
-        expect((await listRedirects(mixedSite())).items).toMatchObject([{ heldBy: "docs/intro" }])
+        expect((await listRedirects(mixedSite(), readsAll)).items).toMatchObject([{ heldBy: "docs/intro" }])
         expect(await failure(saveRedirect(mixedSite(), { from: "/intro", to: "/x" }))).toEqual({
           status: 409,
-          message: "/intro is the path of docs/intro; a redirect cannot hide it",
+          message: "/intro is the path of a live entry; a redirect cannot hide it",
         })
       })
 
       test("an edit that moves a file entry redirects from the file's path once it is published, and follows it back", async () => {
         const { version } = await updateEntry(mixedWriter(), "docs", "intro", { version: 0, path: "/start" })
-        expect((await listRedirects(mixedSite())).items).toMatchObject([
+        expect((await listRedirects(mixedSite(), readsAll)).items).toMatchObject([
           { from: "/intro", to: "/intro", entry: "docs/intro", heldBy: "docs/intro" },
         ])
         expect(await ask("/intro")).toBeUndefined()
@@ -588,7 +598,7 @@ function suite(
         expect(await ask("/intro")).toBeUndefined()
         expect(await ask("/start")).toEqual([301, "/intro", "no-store"])
         await updateEntry(mixedWriter(), "docs", "intro", { version: version + 3, path: "/again" })
-        expect((await listRedirects(mixedSite())).items.map(({ from, to }) => [from, to])).toEqual([
+        expect((await listRedirects(mixedSite(), readsAll)).items.map(({ from, to }) => [from, to])).toEqual([
           ["/intro", "/intro"],
           ["/start", "/intro"],
         ])
@@ -619,7 +629,7 @@ function suite(
           adminPath: "/admin",
           llms: {
             raw: true,
-            title: undefined,
+            title: llms.length ? "Site" : undefined,
             description: undefined,
             sections: llms.map((collection) => ({ title: collection, collection })),
           },
@@ -661,6 +671,7 @@ function suite(
         expect(await ask(all, "/a.md")).toEqual([200, "text/markdown; charset=utf-8"])
         expect(await ask(all, "/old")).toEqual([301, "/llms.txt"])
         await saveFeeds(db, tenant, "ada", [])
+        all.forgetFeeds(tenant)
         await unpublishEntry(writer(), "posts", "a", { version: 2 })
         expect(await ask(all, "/güncel.xml")).toEqual([301, "/x"])
         expect(await ask(all, "/a.md")).toEqual([301, "/x"])
@@ -668,12 +679,13 @@ function suite(
 
       test("a redirect from an output's path is refused, and one the output came after is listed as inactive", async () => {
         await tenantRow()
-        const { at } = outputs()
+        const { at, forgetFeeds } = outputs()
         const visit = createEvent(new Request("https://a.test/admin/api/redirects"))
         const held = { ...site(), outputAt: (path: string) => at(visit, path) }
         await saveRedirect(held, { from: "/güncel.xml", to: "/x" })
         await saveFeeds(db, tenant, "ada", feeds)
-        expect((await listRedirects(held)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
+        forgetFeeds(tenant)
+        expect((await listRedirects(held, readsAll)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
         expect(await failure(saveRedirect(held, { from: "/g%C3%BCncel.xml", to: "/y" }))).toEqual({
           status: 409,
           message: "/güncel.xml is the path of a feed; a redirect cannot hide it",
@@ -792,6 +804,185 @@ function suite(
         })
         expect(await listMenus(db, tenant)).toEqual([{ name: "main", version: 2, items: [] }])
         expect(await listMenus(db, "other")).toEqual([])
+      })
+    })
+
+    describe("collections of the site", () => {
+      const app = ["posts", "header"]
+      const editor = () => ({ db, tenant, user: "ada", app })
+      const page = { type: "page" as const, singleton: false, schema: { type: "object", properties: {} } }
+
+      test("a create of an entry racing the delete of its collection is counted by it or refused, and leaves no row without one", async () => {
+        for (let round = 0; round < 20; round++) {
+          await db.exec("delete from cms_entries")
+          await db.exec("delete from cms_revisions")
+          await db.exec("delete from cms_collections")
+          const { version } = await createCollection(editor(), "events", page)
+          const create = () => failure(createEntry({ ...writer(), app }, "events", { id: "fair", data: {} }))
+          const remove = () => failure(deleteCollection(editor(), "events", version))
+          const [made, gone] =
+            round % 2 ? await Promise.all([create(), remove()]) : (await Promise.all([remove(), create()])).toReversed()
+          const left = await db.sql`select id from cms_entries where collection = 'events'`
+          const kept = await db.sql`select entry_id from cms_revisions where collection = 'events'`
+          if (gone === undefined) {
+            expect(made).toEqual({ status: 404, message: 'no collection "events" on this site' })
+            expect([left, kept]).toEqual([[], []])
+          } else {
+            expect(made).toBeUndefined()
+            expect(gone).toEqual({
+              status: 409,
+              message: 'the collection "events" holds 1 entry; delete every entry for good first',
+            })
+            expect(left).toHaveLength(1)
+          }
+        }
+      })
+
+      test("a collection becoming a singleton and a create of an entry beside main never both win", async () => {
+        for (let round = 0; round < 20; round++) {
+          await db.exec("delete from cms_entries")
+          await db.exec("delete from cms_revisions")
+          await db.exec("delete from cms_collections")
+          const { version } = await createCollection(editor(), "events", page)
+          const current = { name: "events", version, ...page }
+          const create = () => failure(createEntry({ ...writer(), app }, "events", { id: "fair", data: {} }))
+          const close = () => failure(updateCollection(editor(), current, version, { ...page, singleton: true }))
+          const [made, closed] =
+            round % 2 ? await Promise.all([create(), close()]) : (await Promise.all([close(), create()])).toReversed()
+          const outcome = [made?.message, closed?.message]
+          if (closed === undefined)
+            expect(outcome).toEqual(["events is a singleton; its one entry is events/main", undefined])
+          else
+            expect(outcome).toEqual([
+              undefined,
+              "events holds 1 entry beside events/main; a singleton holds events/main alone",
+            ])
+        }
+      })
+
+      test("a singleton set after an entry was let in is refused by the write itself", async () => {
+        const { version } = await createCollection(editor(), "events", page)
+        const current = { name: "events", version, ...page }
+        const late: Database = {
+          ...db,
+          batch: async (runs) => {
+            await createEntry({ ...writer(), app }, "events", { id: "fair", data: {} })
+            return db.batch(runs)
+          },
+        }
+        expect(
+          await failure(updateCollection({ ...editor(), db: late }, current, version, { ...page, singleton: true })),
+        ).toEqual({
+          status: 409,
+          message: "events holds 1 entry beside events/main; a singleton holds events/main alone",
+        })
+        const early: Database = {
+          ...db,
+          batch: async (runs) => {
+            await db.exec("update cms_collections set singleton = 1")
+            return db.batch(runs)
+          },
+        }
+        expect(await failure(createEntry({ ...writer(), db: early, app }, "events", { id: "more", data: {} }))).toEqual(
+          {
+            status: 409,
+            message: "events is a singleton; its one entry is events/main",
+          },
+        )
+        expect(await createEntry({ ...writer(), db: early, app }, "events", { data: {}, id: "main" })).toMatchObject({
+          id: "main",
+        })
+      })
+
+      test("a collection made again goes on from the last version, so an editor of the old one is refused", async () => {
+        expect(await createCollection(editor(), "events", page)).toEqual({ name: "events", version: 1 })
+        const old = { name: "events", version: 1, ...page }
+        await deleteCollection(editor(), "events", 1)
+        expect(await createCollection(editor(), "events", page)).toEqual({ name: "events", version: 2 })
+        const changed = {
+          status: 409,
+          message: "This collection changed since you opened it (version 1, now 2). Reload to see the changes.",
+        }
+        expect(await failure(updateCollection(editor(), old, 1, page))).toEqual(changed)
+        expect(await failure(deleteCollection(editor(), "events", 1))).toEqual(changed)
+        expect(await updateCollection(editor(), { ...old, version: 2 }, 2, page)).toMatchObject({ version: 3 })
+        expect(await createCollection({ ...editor(), tenant: "other" }, "events", page)).toMatchObject({ version: 1 })
+        expect(await createCollection(editor(), "shows", page)).toMatchObject({ version: 1 })
+      })
+
+      test("of two saves at one version in the same millisecond the audit names the one that won", async () => {
+        const now = new Date()
+        await createCollection({ ...editor(), now }, "events", page)
+        const current = { name: "events", version: 1, ...page }
+        const save = (user: string) => failure(updateCollection({ ...editor(), user, now }, current, 1, page))
+        expect(await save("ada")).toBeUndefined()
+        expect((await save("bob"))?.status).toBe(409)
+        const audit = await db.sql<{
+          user_id: string
+          action: string
+          version: number | string
+        }>`select user_id, action, version from cms_audit where collection = 'events' order by version`
+        expect(audit.map(({ user_id, action, version }) => [user_id, action, Number(version)])).toEqual([
+          ["ada", "create", 1],
+          ["ada", "update", 2],
+        ])
+      })
+
+      test("an entry deleted for good between the check of a write and the write lets neither the write nor its audit row through", async () => {
+        const { version } = await createCollection(editor(), "events", page)
+        await createEntry({ ...writer(), app }, "events", { id: "fair", data: {} })
+        const audit = () => db.sql`select action from cms_audit where collection = 'events' and entry_id is null`
+        const before = await audit()
+        const racing: Database = {
+          ...db,
+          batch: (async (runs: Parameters<Database["batch"]>[0]) => {
+            const checked = await db.batch(runs.slice(0, 2))
+            await db.run`delete from cms_entries where collection = 'events'`
+            return [...checked, ...(await db.batch(runs.slice(2)))]
+          }) as Database["batch"],
+        }
+        const current = { name: "events", version, ...page }
+        const again = {
+          status: 409,
+          message: 'the last entry that kept the collection "events" from changing is gone now; try again',
+        }
+        expect(await failure(deleteCollection({ ...editor(), db: racing }, "events", version))).toEqual(again)
+        await createEntry({ ...writer(), app }, "events", { id: "fair", data: {} })
+        expect(
+          await failure(updateCollection({ ...editor(), db: racing }, current, version, { ...page, singleton: true })),
+        ).toEqual(again)
+        expect(await audit()).toEqual(before)
+        expect(await deleteCollection(editor(), "events", version)).toEqual({ name: "events" })
+        expect(await audit()).toHaveLength(before.length + 1)
+      })
+
+      test("an entry of a site's collection is made with a path and a taken one refused; one of a collection that is gone is 404", async () => {
+        await createCollection(editor(), "events", page)
+        const create = (id: string, collection = "events", path: string | null = "/fair") =>
+          failure(
+            createEntry({ ...writer(), app }, collection, { id, path, data: { title: "Ünal" }, body: ["root", {}] }),
+          )
+        expect(await create("fair")).toBeUndefined()
+        expect(await create("fair")).toEqual({ status: 409, message: "events/fair exists already" })
+        expect(await create("other")).toEqual({ status: 409, message: "/fair is the path of another entry" })
+        expect(await create("x", "gone", null)).toEqual({ status: 404, message: 'no collection "gone" on this site' })
+        expect(await create("app", "posts")).toBeUndefined()
+      })
+
+      test("a delete drops what a menu of it was cached in, and stands when the caches cannot be told", async () => {
+        await createCollection(editor(), "events", page)
+        await createMenu(site(), "main", [{ label: "Home", url: "/" }])
+        const menu = cached((event) => useMenu(event, "main"))
+        await menu()
+        await db.run`delete from cms_menus`
+        expect(await menu()).toHaveLength(1)
+        await deleteCollection(editor(), "events", 1)
+        expect(await menu()).toEqual([])
+        await createCollection(editor(), "events", page)
+        const down = () => Promise.reject(new Error("the cache is down"))
+        mountStorage("cache", { ...memoryDriver(), getItem: down, setItem: down, getKeys: down, removeItem: down })
+        expect(await deleteCollection(editor(), "events", 2)).toEqual({ name: "events" })
+        expect(await db.sql`select name from cms_collections`).toEqual([])
       })
     })
 

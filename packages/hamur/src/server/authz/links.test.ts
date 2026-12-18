@@ -13,7 +13,7 @@ import { memoryDriver } from "../storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../storage/index.ts"
 import { authorizedWhere } from "./authorized-where.ts"
 import { can, canEach, explain } from "./authorize.ts"
-import { defineEntities, setAuthz, type LinkSource, type TemplateLink } from "./define.ts"
+import { defineEntities, linkSource, setAuthz, type LinkSource, type TemplateLink } from "./define.ts"
 import { createTableSource } from "./table.ts"
 
 const { schema } = resolveSchema([
@@ -155,6 +155,21 @@ test("a link to a group and a folder reaches what is in them, under the template
   expect(await allowed("edit")).toEqual([])
   given({ template: "ban", principal: ada }, { template: "share", principal: ada, resource: doc("d1") })
   expect(await allowed("view")).toEqual([])
+})
+
+test("links written as a method keeps its definition", async () => {
+  const definition = defineEntities({
+    principal: () => null,
+    sources: {},
+    async links() {
+      return [{ template: "ban", principal: (await this.principal(request())) ?? ada }]
+    },
+  })
+  setAuthz({ policies: async () => ({ default: null }), entities: async () => ({ default: definition }) } as never)
+  const source = (await linkSource())!
+  expect(await source({ principal: ada, resourceType: "Document", event: request() })).toEqual([
+    { template: "ban", principal: ada },
+  ])
 })
 
 test("a linked policy is named by its template, once for several links", async () => {

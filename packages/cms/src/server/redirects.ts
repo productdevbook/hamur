@@ -22,9 +22,12 @@ export interface AdminRedirect {
   to: string | null
   status: number
   source: "slug" | "manual"
-  /** The entry a `slug` row follows, as `posts/a`. */
+  /** The entry a `slug` row follows, as `posts/a`; `null` too for one the user may not read. */
   entry: string | null
-  /** The live entry that holds `from`, or the output there, while which the row does not answer. */
+  /**
+   * The live entry that holds `from`, or the output there, while which the row does not answer; `another entry` for one the user may not
+   * read.
+   */
   heldBy: string | null
   createdAt: string
 }
@@ -94,18 +97,27 @@ export interface RedirectSite {
   outputAt?(path: string): Promise<string | undefined>
 }
 
-/** The live entry that holds `path`, as `posts/a`, or the output there. */
+interface EntryId {
+  collection: string
+  id: string
+}
+
+const named = ({ collection, id }: EntryId) => `${collection}/${id}`
+
+/** The live entry that holds `path`, or the output there. */
 async function holderOf(
   { db, tenant, files, outputAt }: RedirectSite,
   path: string,
   now: Date,
-): Promise<string | undefined> {
-  const row = await db.first<{ collection: string; id: string }>`${statement(
+): Promise<{ entry: EntryId; output?: undefined } | { entry?: undefined; output: string } | undefined> {
+  const row = await db.first<EntryId>`${statement(
     (bind) =>
       `SELECT e.collection, e.id FROM cms_entries e WHERE e.tenant_id = ${bind(tenant)} AND e.path = ${bind(path)} AND ${live(bind, "e", now)} ORDER BY e.collection, e.id`,
   )}`
   const entry = row ?? (files && (await fileEntryAt(db, tenant, files, [path], now)))
-  return entry ? `${entry.collection}/${entry.id}` : outputAt?.(path)
+  if (entry) return { entry: { collection: entry.collection, id: entry.id } }
+  const output = await outputAt?.(path)
+  return output === undefined ? undefined : { output }
 }
 
 /** Whether the hand-made rows lead from `to` back to `from`, those that do not answer now too: they answer again when an entry leaves. */
@@ -142,7 +154,10 @@ export async function saveRedirect(
   const status = Number(input.status ?? 301)
   const holder = await holderOf(site, from, now)
   if (holder !== undefined)
-    throw createError({ status: 409, message: `${from} is the path of ${holder}; a redirect cannot hide it` })
+    throw createError({
+      status: 409,
+      message: `${from} is the path of ${holder.output ?? "a live entry"}; a redirect cannot hide it`,
+    })
   for (let attempt = 0; attempt < SAVE_TRIES; attempt++) {
     const set = await db.first<{
       version: number | string
@@ -192,9 +207,13 @@ export async function deleteRedirect(
   return { from }
 }
 
-/** One page of the redirects of the site, by `from`; the cursor of the next is the last `from` of this one. */
+/**
+ * One page of the redirects of the site, by `from`; the cursor of the next is the last `from` of this one. `readable`, asked once for the
+ * page, answers which entries the user may read; no other is named.
+ */
 export async function listRedirects(
   site: RedirectSite,
+  readable: (entries: readonly EntryId[]) => Promise<boolean[]>,
   after: string = "",
 ): Promise<{ items: AdminRedirect[]; nextCursor: string | null }> {
   const { db, tenant, files, now = new Date() } = site
@@ -211,19 +230,39 @@ export async function listRedirects(
     (bind) =>
       `SELECT r.from_path, r.to_path, r.status, r.source, r.collection, r.entry_id, t.path AS entry_path, r.created_at FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path > ${bind(after)} ORDER BY r.from_path LIMIT ${REDIRECT_PAGE + 1}`,
   )}`
-  const items: AdminRedirect[] = []
+  const found: Array<{
+    item: Omit<AdminRedirect, "entry" | "heldBy">
+    follows: EntryId | undefined
+    holder: Awaited<ReturnType<typeof holderOf>>
+  }> = []
   for (const row of rows.slice(0, REDIRECT_PAGE)) {
-    const slug = row.source === "slug"
-    const held = slug && files ? await fileEntryPath(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
-    items.push({
-      from: row.from_path,
-      to: slug ? (held === undefined ? row.entry_path : held) : row.to_path,
-      status: Number(row.status),
-      source: row.source,
-      entry: slug ? `${row.collection}/${row.entry_id}` : null,
-      heldBy: (await holderOf(site, row.from_path, now)) ?? null,
-      createdAt: iso(row.created_at)!,
+    const follows = row.source === "slug" ? { collection: row.collection!, id: row.entry_id! } : undefined
+    const held =
+      follows && files ? await fileEntryPath(db, tenant, files, follows.collection, follows.id, now) : undefined
+    found.push({
+      item: {
+        from: row.from_path,
+        to: follows ? (held === undefined ? row.entry_path : held) : row.to_path,
+        status: Number(row.status),
+        source: row.source,
+        createdAt: iso(row.created_at)!,
+      },
+      follows,
+      holder: await holderOf(site, row.from_path, now),
     })
   }
+  const entries = new Map<string, EntryId>()
+  for (const { follows, holder } of found)
+    for (const entry of [follows, holder?.entry]) if (entry) entries.set(named(entry), entry)
+  const allowed = entries.size ? await readable([...entries.values()]) : []
+  const open = new Set([...entries.keys()].filter((_, index) => allowed[index]))
+  const items = found.map(({ item, follows, holder }): AdminRedirect => {
+    const [entry, other] = [follows, holder?.entry].map((one) => one && named(one))
+    return {
+      ...item,
+      entry: entry !== undefined && open.has(entry) ? entry : null,
+      heldBy: other === undefined ? (holder?.output ?? null) : open.has(other) ? other : "another entry",
+    }
+  })
   return { items, nextCursor: rows.length > REDIRECT_PAGE ? items.at(-1)!.from : null }
 }

@@ -37,12 +37,22 @@ export const login = defineHandler({ route: "/test/login", method: "POST", raw: 
 } });
 `
 
+const USERS = `import type { CmsUsers } from "@hamur/cms/server";
+export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true }))) satisfies CmsUsers;
+`
+
 const SITE_ROUTE = `import { useMenu, useTenant } from "@hamur/cms/server";
 import { defineHandler } from "hamur/server";
 export const site = defineHandler({ route: "/test/site", method: "GET", handler: async (_, { event }) => ({
   menu: await useMenu(event, "main"),
   plan: (await useTenant(event))?.plan ?? null,
 }) });
+`
+
+const EVENTS_ROUTE = `import { queryCollection } from "@hamur/content/server";
+import { defineHandler } from "hamur/server";
+export const events = defineHandler({ route: "/test/events", method: "GET", handler: (_, { event }) =>
+  queryCollection(event, "events").select("title").all() });
 `
 
 const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
@@ -98,9 +108,12 @@ beforeAll(async () => {
 export default () => "home " + useSearchCollection("posts").status;`,
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
-    "server/index.ts": 'export { login } from "./login.ts";\nexport { site } from "./site.ts";\n',
+    "server/index.ts":
+      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./shows.ts";\n',
+    "server/shows.ts": EVENTS_ROUTE,
     "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
+    "server/cms-users.ts": USERS,
   })
   database = join(app.root, ".data/site.sqlite")
   await app.write(
@@ -113,7 +126,7 @@ export default defineConfig(() => ({
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
-  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ search: { collections: ["posts"] } })],
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] } })],
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -131,6 +144,7 @@ export default defineConfig(() => ({
   for (const [tenant, user, role] of [
     ["a", "ada", "admin"],
     ["a", "bob", "editor"],
+    ["a", "cy", "author"],
     ["b", "grace", "admin"],
   ])
     member.run(tenant, user, role, now)
@@ -145,6 +159,7 @@ export default defineConfig(() => ({
   for (const [user, host] of [
     ["ada", "a.test"],
     ["bob", "a.test"],
+    ["cy", "a.test"],
     ["grace", "a.test"],
     ["grace", "b.test"],
   ])
@@ -188,7 +203,7 @@ describe("the admin as served", () => {
     expect((await call("a.test", "/admin/api/dashboard")).status).toBe(401)
   })
 
-  test("writes through the router: the schema's 422, the admin's publish and an editor's draft", async () => {
+  test("writes through the router: the schema's 422, an editor's publish and what the policies refuse an author", async () => {
     expect(
       await answer(
         await call("a.test", "/admin/api/c/posts", {
@@ -214,21 +229,20 @@ describe("the admin as served", () => {
       await answer(
         await call("a.test", "/admin/api/c/posts/hi/publish", { method: "POST", user: "bob", json: { version: 1 } }),
       ),
-    ).toEqual([403, { message: "Only an admin of this site can publish, unpublish, schedule or trash an entry" }])
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/hi/publish", { method: "POST", user: "ada", json: { version: 1 } }),
-      ),
     ).toEqual([200, { version: 2, status: "published" }])
     expect(
       await answer(
         await call("a.test", "/admin/api/c/posts/hi", {
           method: "PATCH",
-          user: "bob",
+          user: "cy",
           json: { version: 2, data: { title: "Ho" } },
         }),
       ),
-    ).toEqual([403, { message: "posts/hi is published; only an admin of this site can save it" }])
+    ).toEqual([403, { message: "Forbidden" }])
+    expect(await answer(await call("a.test", "/admin/api/menus", { user: "cy" }))).toEqual([
+      403,
+      { message: "Forbidden" },
+    ])
   })
 
   test("useMenu and useTenant in the app's server code: a menu's entry follows its slug change, whose old path redirects", async () => {
@@ -253,6 +267,85 @@ describe("the admin as served", () => {
       "no-store",
     ])
     expect(await write("DELETE", "c/posts/nav", { version: 3 })).toBe(200)
+  })
+
+  test("an invite's button makes the user whose verified email was invited a member once; without mail() no one is invited", async () => {
+    const invited = await call("a.test", "/admin/api/invites", {
+      method: "POST",
+      user: "ada",
+      json: { email: "grace@b.test", role: "editor" },
+    })
+    expect(await answer(invited)).toEqual([
+      501,
+      { message: "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts" },
+    ])
+    const token = "t".repeat(43)
+    const sqlite = new Database(database)
+    sqlite
+      .prepare(
+        "insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values ('a', ?, 'new@a.test', 'editor', 'ada', ?)",
+      )
+      .run(new Bun.CryptoHasher("sha256").update(token).digest("hex"), new Date(Date.now() + 60_000).toISOString())
+    sqlite.close()
+    await signIn("new", "a.test")
+    const link = `/admin/invite?token=${token}`
+    const page = await call("a.test", link, { user: "new" })
+    expect([page.status, page.headers.get("cache-control")]).toEqual([200, "private, no-store"])
+    expect(await page.text()).toContain(" as editor</title>")
+    const accept = (user: string) =>
+      call("a.test", "/admin/api/invites/accept", { method: "POST", user, json: { token } }).then(answer)
+    expect(await accept("grace")).toEqual([
+      403,
+      {
+        message: "This invite is for new@a.test. Sign in with the account of that address, then open the link again.",
+      },
+    ])
+    expect((await call("a.test", "/admin/api/menus", { user: "new" })).status).toBe(403)
+    expect(await accept("new")).toEqual([200, { role: "editor" }])
+    expect((await call("a.test", "/admin/api/menus", { user: "new" })).status).toBe(200)
+    const again = await call("a.test", link, { user: "new" })
+    expect([again.status, await again.text()]).toEqual([
+      400,
+      "This invite is used, cancelled or expired. Ask for a new one.",
+    ])
+  })
+
+  test("a collection made in the admin is read at /api/_cms and by queryCollection in a server route, on its own site only", async () => {
+    const write = async (method: string, path: string, json: unknown) =>
+      (await call("a.test", `/admin/api/${path}`, { method, user: "ada", json })).status
+    const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
+    expect(await write("POST", "collections", { name: "events", type: "page", schema })).toBe(201)
+    expect(await write("POST", "c/events", { id: "bad", data: {} })).toBe(422)
+    expect(await write("POST", "c/events", { id: "fair", path: "/fair", data: { title: "The fair" } })).toBe(201)
+    expect(await answer(await call("a.test", "/api/_cms/events"))).toEqual([200, []])
+    expect(await write("POST", "c/events/fair/publish", { version: 1 })).toBe(200)
+    expect(await answer(await call("a.test", "/api/_cms/events"))).toMatchObject([
+      200,
+      [{ id: "fair", path: "/fair", title: "The fair" }],
+    ])
+    expect(await answer(await call("a.test", "/api/_cms/events/fair"))).toMatchObject([200, { title: "The fair" }])
+    expect(await answer(await call("a.test", "/test/events"))).toMatchObject([200, [{ title: "The fair" }]])
+    const none = [404, { message: 'no collection "events" on this site' }]
+    expect(await answer(await call("b.test", "/api/_cms/events"))).toEqual(none)
+    expect(await answer(await call("b.test", "/api/_cms/events/fair"))).toEqual(none)
+    expect((await call("b.test", "/test/events")).ok).toBe(false)
+  })
+
+  test("a feed at a path the app answers itself is refused; one under its catch-all page is not", async () => {
+    const save = async (path: string) =>
+      (
+        await answer(
+          await call("a.test", "/admin/api/settings", {
+            method: "PATCH",
+            user: "ada",
+            json: { feeds: [{ path, collections: ["posts"] }] },
+          }),
+        )
+      )[1]
+    expect(await save("/test/site")).toEqual({
+      message: 'settings.feeds[0].path "/test/site" is answered by the app; choose another',
+    })
+    expect(await save("/feed.xml")).toEqual({ message: 'site "a" has no row in cms_tenants to keep settings in' })
   })
 
   test("a write from another origin, the site's own host on another scheme among them, is 403; one that is not JSON is 415", async () => {

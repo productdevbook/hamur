@@ -1,4 +1,5 @@
 import type { CursorPage } from "hamur/server"
+import { collectionLabel } from "../src/label.ts"
 import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminRow } from "../src/server/admin/entries.ts"
 import { segment, type AdminApi } from "./api.ts"
@@ -39,6 +40,10 @@ interface Line {
 const STATUS_OPTIONS = ["", "draft", "scheduled", "published", "archived", "trash"]
 
 const DONE: Record<BulkAction, string> = { publish: "Published", unpublish: "Unpublished", trash: "Moved to the trash" }
+
+/** Where an entry of a collection of files and rows comes from, with the note on an edit whose file changed. */
+export const stateText = (state: AdminRow["state"]): string | undefined =>
+  state && "note" in state && state.note !== undefined ? `${state.state} (${state.note})` : state?.state
 
 /** The entries of a collection, 50 a page: filters by status, author, locale and title, two sorts, and the same change to many. */
 export function listPage(ctx: ListContext): ListPage {
@@ -94,6 +99,7 @@ export function listPage(ctx: ListContext): ListPage {
     ])
     const message = el(doc, "td", { class: "cms-row-message" })
     const statusCell = el(doc, "td", { class: "cms-status" }, [row.status])
+    const origin = stateText(row.state)
     const link = el(doc, "a", { href: `${ctx.base}/${path}/${segment(row.id)}` }, [row.title])
     link.addEventListener("click", (event) => {
       event.preventDefault()
@@ -101,10 +107,22 @@ export function listPage(ctx: ListContext): ListPage {
     })
     const element = el(doc, "tr", { "data-id": row.id }, [
       el(doc, "td", {}, [box]),
-      el(doc, "td", {}, [link]),
+      el(
+        doc,
+        "td",
+        {},
+        origin === undefined ? [link] : [link, " ", el(doc, "small", { class: "cms-origin" }, [origin])],
+      ),
       statusCell,
       el(doc, "td", {}, [row.locale]),
-      el(doc, "td", {}, [el(doc, "time", { datetime: row.updatedAt }, [new Date(row.updatedAt).toLocaleString()])]),
+      el(
+        doc,
+        "td",
+        {},
+        row.updatedAt === null
+          ? []
+          : [el(doc, "time", { datetime: row.updatedAt }, [new Date(row.updatedAt).toLocaleString()])],
+      ),
       message,
     ]) as HTMLTableRowElement
     const line: Line = { row, selected: false, element, box, message }
@@ -186,7 +204,7 @@ export function listPage(ctx: ListContext): ListPage {
     button(doc, "Move to trash", () => void bulk("trash")).element,
   ])
   const element = el(doc, "section", { class: "cms-page" }, [
-    el(doc, "header", {}, [el(doc, "h1", {}, [collection.name]), create.element]),
+    el(doc, "header", {}, [el(doc, "h1", {}, [collectionLabel(collection)]), create.element]),
     filters,
     actions,
     table,

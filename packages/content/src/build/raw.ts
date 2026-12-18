@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
-import { addTemplate, DiagnosticError, emitPublicAsset, type HamurContext } from "hamur/kit"
+import { addTemplate, DiagnosticError, emitPublicAsset, hasModule, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
 import { rawPath } from "../runtime/raw-path.ts"
 import { llmsFullText, llmsText, pageUrl } from "../runtime/llms.ts"
@@ -111,7 +111,7 @@ export async function rawSource(
   return file === undefined ? undefined : Bun.file(file).text()
 }
 
-/** The server module `#hamur/content/llms`: `content.raw`, and `content.llms` when a section of it reads a collection `@hamur/cms` serves. */
+/** The server module `#hamur/content/llms`: `content.raw`, and `content.llms` when `@hamur/cms` answers its files. */
 export function llmsModule(
   raw: boolean | "body",
   llms: LlmsOptions | undefined,
@@ -135,8 +135,8 @@ function claimLlms({ options }: HamurContext): void {
 
 /**
  * Writes `<path>.md`, `llms.txt` and `llms-full.txt` as public files, so every preset serves them and a static preset's output holds
- * them. On a server preset a collection with `store: "db"` gets no file: `@hamur/cms` answers its `<path>.md`, and when a section of
- * `content.llms` reads one, `llms.txt` and `llms-full.txt` too, from `#hamur/content/llms` and `#hamur/content/llms-full`.
+ * them. On a server preset a collection with `store: "db"` gets no file: `@hamur/cms` answers its `<path>.md`, and
+ * `llms.txt` and `llms-full.txt` too, whose sections of a site's own collections no build knows, from `#hamur/content/llms` and `#hamur/content/llms-full`.
  */
 export function setupRaw(
   options: ContentOptions,
@@ -147,7 +147,10 @@ export function setupRaw(
   const raw = resolveRaw(options.raw)
   const llms = resolveLlms(options.llms, config, hamur.options.site.url)
   const atRunTime = (name: string) => !buildsRows(hamur) && config.collections[name]!.store === "db"
-  const served = llms !== undefined && llms.sections.some(({ collection }) => atRunTime(collection))
+  const served =
+    llms !== undefined &&
+    !buildsRows(hamur) &&
+    (hasModule("@hamur/cms") || llms.sections.some(({ collection }) => atRunTime(collection)))
   const text = (entry: PageEntry) => rawSource(entry, config.collections[entry.collection]!, raw, index)
   const built = async () => {
     const entries = await index.read()
@@ -161,7 +164,7 @@ export function setupRaw(
     filename: "content/llms",
     server: true,
     getContents: async () => {
-      if (!served) return llmsModule(raw, llms, [])
+      if (!served) return llmsModule(raw, undefined, [])
       const isPublic = publicIn(hamur)
       const sections = (await built()).map(({ title, collection, where, entries }) => ({
         title,

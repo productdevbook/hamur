@@ -1,10 +1,14 @@
+import { existsSync } from "node:fs"
+import { join, relative } from "node:path"
 import { DiagnosticError, type HamurContext } from "hamur/kit"
+import { POLICIES_DIR } from "./build/admin.ts"
 import { dbCli } from "./build/db.ts"
+import { pullTypes } from "./build/types.ts"
 import { resolvedOptions } from "./module.ts"
 import { HAMUR_E7114 } from "./diagnostics/HAMUR_E7114.ts"
 
 export interface CmsCommand {
-  command: "migrate"
+  command: "init" | "migrate" | "pull"
   out(line: string): void
 }
 
@@ -13,13 +17,28 @@ type RunDbCommand = (
   hamur: HamurContext,
 ) => Promise<number>
 
+/** Copies the policies of the roles and their schema to the app's `server/policies/`, where they replace the module's; a file that is there stays. */
+async function copyPolicies({ out }: CmsCommand, hamur: HamurContext): Promise<number> {
+  const { rootDir, serverDir } = hamur.options
+  const file = join(serverDir, "policies", "cms.cedar")
+  const shown = relative(rootDir, file).replaceAll("\\", "/")
+  if (existsSync(file)) out(`Kept ${shown}: it exists already`)
+  else {
+    await Bun.write(file, Bun.file(join(POLICIES_DIR, "cms.cedar")))
+    out(`Created ${shown}`)
+  }
+  return 0
+}
+
 /**
- * The body of `hamur cms`, on a context `createContext` made with the dev config.
+ * The body of `hamur cms`, on a context `createContext` made with the dev config (or the production one for `--prod`).
  * Resolves to the exit code; a failure rejects with the message the CLI prints.
  */
 export async function runCmsCommand(args: CmsCommand, hamur: HamurContext): Promise<number> {
   const options = resolvedOptions.get(hamur)
   if (!options) throw new DiagnosticError(HAMUR_E7114, {})
+  if (args.command === "init") return copyPolicies(args, hamur)
+  if (args.command === "pull") return pullTypes(options, hamur, args.out)
   const { runDbCommand } = (await import(dbCli(hamur))) as { runDbCommand: RunDbCommand }
   return runDbCommand({ command: args.command, connection: options.connection, out: args.out }, hamur)
 }

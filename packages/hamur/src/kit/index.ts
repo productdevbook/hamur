@@ -34,6 +34,7 @@ export {
   addIslandDirective,
   addLayout,
   addPage,
+  addPolicies,
   addRouteMiddleware,
   addRouteRules,
   addServer,

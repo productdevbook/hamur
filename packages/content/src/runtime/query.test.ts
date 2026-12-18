@@ -1,15 +1,18 @@
 import { describe, expect, test } from "bun:test"
+import type { HamurEvent } from "hamur/server"
 import type { ContentEntry } from "../types.ts"
 import {
   answerQuery,
   createQuery,
   QUERY_LIMITS,
+  queryStore,
   runQuery,
   type CollectionQuery,
   type CollectionQueryBuilder,
   type QueryOperator,
 } from "./query.ts"
 import { entry, ORDER_CASES, THINGS, WHERE_CASES } from "./query-cases.ts"
+import { setDbStore } from "./server-store.ts"
 import { createStore } from "./store.ts"
 
 const things = (order?: [string, "ASC" | "DESC"]) =>
@@ -225,4 +228,29 @@ describe("the endpoint's answers", () => {
   ])("%s is refused", async (_, body, message) => {
     await expect(answer(body)).rejects.toThrow(message)
   })
+})
+
+test("a name the config does not have is asked of the database store, with the request and by the server's own query alone", async () => {
+  const store = createStore({ things: { type: "data", expose: true, load: async () => ({ default: THINGS }) } })
+  const asked: string[] = []
+  const event = { request: new Request("http://a.test/") } as unknown as HamurEvent
+  setDbStore({
+    query: async () => THINGS.slice(0, 1),
+    merge: async (_, files) => [...files],
+    collection: async (name) => {
+      asked.push(name)
+      return name === "events" ? { type: "data" } : undefined
+    },
+  })
+  try {
+    expect(await queryStore(store, "events", { select: ["id"] }, event)).toEqual([{ id: THINGS[0]!.id }])
+    await expect(queryStore(store, "gone", {}, event)).rejects.toThrow('unknown collection "gone"')
+    await queryStore(store, "things", {}, event)
+    expect(asked).toEqual(["events", "gone"])
+    await expect(queryStore(store, "events", {})).rejects.toThrow('unknown collection "events"')
+    await expect(answerQuery(store, { collection: "events", query: {} })).rejects.toThrow()
+    expect(asked).toEqual(["events", "gone"])
+  } finally {
+    setDbStore(undefined as never)
+  }
 })

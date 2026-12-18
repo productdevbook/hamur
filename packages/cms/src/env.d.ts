@@ -14,6 +14,8 @@ declare module "#hamur/cms/publish" {
 declare module "#hamur/cms/outputs" {
   /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
   export const pages: string[]
+  /** The decoded paths of the files of `public/`; a directory of many is `/<dir>/**`. */
+  export const publicFiles: readonly string[]
   /** `#hamur/content/llms`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
   export const llms: import("./server/outputs.ts").LlmsTemplate
   /** `#hamur/content/llms-full`. */
@@ -31,6 +33,11 @@ declare module "#hamur/cms/admin" {
   export const maxRows: number
   /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
   export const localePath: import("./server/admin/types.ts").AdminDeps["localePath"]
+  /** `@hamur/mail/server`; `undefined` without the module. */
+  export const loadMail:
+    (() => Promise<{ sendMail: NonNullable<import("./server/admin/types.ts").AdminDeps["mail"]> }>) | undefined
+  /** The file of `cms.users`; `undefined` without the option. */
+  export const loadUsers: (() => Promise<{ default: import("./types.ts").CmsUsers }>) | undefined
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
@@ -51,7 +58,18 @@ declare module "#hamur/cms/search" {
 declare module "#hamur/cms/files" {
   /** The store of `content.config.ts`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
   export const store: {
-    readonly collections: Readonly<Record<string, { mixed?: true }>>
+    readonly collections: Readonly<
+      Record<
+        string,
+        {
+          type: "page" | "data"
+          expose: boolean
+          order?: [field: string, direction: "ASC" | "DESC"]
+          store?: "db"
+          mixed?: true
+        }
+      >
+    >
     entries(name: string): Promise<import("@hamur/content").ContentEntry[]>
   }
 }

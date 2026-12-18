@@ -36,6 +36,12 @@ export async function prerenderDatabases(hamur: HamurContext): Promise<ReturnTyp
   return openDatabases(hamur, { ...options, connections })
 }
 
+/** The connections as `hamur db` opens them, with no migration applied; `undefined` without `db()`. */
+export function commandDatabases(hamur: HamurContext): ReturnType<typeof openDatabases> | undefined {
+  const options = resolvedOptions.get(hamur)
+  return options && openDatabases(hamur, options)
+}
+
 export interface DbCommand {
   command: "migrate" | "status" | "new"
   /** The migration name of `new`. */

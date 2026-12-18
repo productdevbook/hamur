@@ -19,11 +19,18 @@ import { searchIndex, type SearchIndex } from "../../content/src/runtime/search.
 import { setDbStore } from "../../content/src/runtime/server-store.ts"
 import type { ContentEntry } from "@hamur/content"
 import { defineMiddleware } from "hamur/server"
+import { createSqlFragment } from "hamur/server/internal"
+import { createEvent, eventInternals } from "../../hamur/src/server/event.ts"
+import { setAuthz } from "../../hamur/src/server/authz/define.ts"
+import type { SiteConfig } from "../../hamur/src/shared/site.ts"
+import { queryStore } from "../../content/src/runtime/query.ts"
+import { createStore } from "../../content/src/runtime/store.ts"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { createEntryStore, publishedEntries } from "../src/server/entries.ts"
 import { dashboard } from "../src/server/admin/entries.ts"
+import { createCollection, deleteCollection } from "../src/server/collections.ts"
 import {
   BURST_MS,
   createSearchIndexes,
@@ -43,6 +50,7 @@ import { sweptTenants } from "../src/server/tenants.ts"
 import {
   announceEntry,
   createEntry,
+  deleteEntry,
   publishEntry,
   runDue,
   trashEntry,
@@ -51,6 +59,7 @@ import {
   type Announcement,
   type Writer,
 } from "../src/server/publish.ts"
+import { useCmsPolicies } from "../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 
 type Indexes = ReturnType<typeof createSearchIndexes>
@@ -270,6 +279,36 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await found(urlOf("a.com", "posts", hash), "sunflower")).toEqual(["/open"])
     })
 
+    test("no right to read drafts reaches the index: an editor in draft mode, whose own query reads a draft, searches what a visitor does", async () => {
+      await published("a", "posts", "open", "sunflower")
+      await createEntry(writer("a"), "posts", {
+        id: "secret",
+        path: "/secret",
+        data: { title: "Secret" },
+        body: md("sunflower"),
+      })
+      await db.sql`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'editor', ${new Date()})`
+      const event = createEvent(new Request("http://a.com/"))
+      eventInternals(event).tenant = { tenant: "a" } as SiteConfig
+      eventInternals(event).draft = { buildId: "build", dev: false, path: "/", enabled: true }
+      await useCmsPolicies({ database: () => db, user: async () => "editor", tenant: () => "a" })
+      try {
+        const own = (await queryStore(
+          createStore({ posts: { type: "page", expose: true, store: "db" } }),
+          "posts",
+          {},
+          event,
+        )) as Array<{ id: string }>
+        expect(own.map(({ id }) => id).sort()).toEqual(["open", "secret"])
+        await build("a")
+        const index = await indexes.reader("posts")!(event)
+        expect(searchIndex(index, "sunflower", 5).map(({ id }) => id)).toEqual(["/open"])
+      } finally {
+        setAuthz(undefined)
+        await db.exec("delete from cms_memberships")
+      }
+    })
+
     test("the index of a mixed collection holds its file entries with the rows over them", async () => {
       await published("a", "docs", "extra", "tulip")
       const { payload, found } = serve()
@@ -326,6 +365,26 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(new Set(queued.map((run) => JSON.stringify(run)))).toEqual(
         new Set([JSON.stringify({ tenant: "a", collection: "posts" })]),
       )
+    })
+
+    test("a collection made in the admin has no index: its publish, its delete and a leftover ask enqueue nothing", async () => {
+      const editor = { db, tenant: "made", user: "ada", app: ["posts", "docs"] }
+      const schema = { type: "object", properties: {} }
+      await createCollection(editor, "events", { type: "page", singleton: false, schema })
+      await published("made", "events", "fair", "Balloons", "/fair")
+      await announce()
+      await trashEntry(writer("made"), "events", "fair", { version: 2 })
+      await deleteEntry(writer("made"), "events", "fair", { version: 3 })
+      await deleteCollection(editor, "events", 1)
+      await db.run`insert into cms_search_asks (tenant_id, collection, write_id) values ('made', 'events', 'lost')`
+      await runDue(db, log, indexes)
+      expect(await db.sql`select collection from cms_search_asks where tenant_id = 'made'`).toEqual([])
+      expect(await db.sql`select entry_id from cms_deletes where tenant_id = 'made'`).toEqual([])
+      expect(queued.filter(({ collection }) => collection === "events")).toEqual([])
+      expect(await stateOf("made", "events")).toBeUndefined()
+      expect(indexes.reader("events")).toBeUndefined()
+      expect((await serve().get("http://a.com/_search?in=events&q=balloons")).status).toBe(500)
+      pending.length = queued.length = 0
     })
 
     test("an unpublished, a trashed and a newly protected page are not readable by the old hash once the new index is stored", async () => {
@@ -1272,7 +1331,8 @@ describe("runs and files", () => {
     expect(logged).toEqual([message])
     expect((await payload("http://a.com/"))!.posts).toBe(before!)
     expect(await files()).toEqual(stored)
-    expect((await dashboard(db, "a", [], await indexes.problems("a"))).searchIndex).toEqual([
+    const readable = () => createSqlFragment(() => ({ text: "1 = 1", values: [] }))
+    expect((await dashboard(db, "a", [], readable, await indexes.problems("a"))).searchIndex).toEqual([
       { collection: "posts", message },
     ])
     expect(await indexes.problems("b")).toEqual([])

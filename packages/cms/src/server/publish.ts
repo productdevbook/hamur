@@ -9,13 +9,14 @@ import {
   type SqlFragment,
   type TaskName,
 } from "hamur/server"
-import { createSqlFragment } from "hamur/server/internal"
+import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
+  derivedFields,
   editedRow,
   FILE_HASH,
   hiddenRow,
@@ -51,6 +52,8 @@ export interface Writer {
   announce?(announcement: Announcement): Promise<void>
   /** The collections with `source` and `store: "db"`, whose rows are written over their file entries. */
   mixed?: MixedCollections
+  /** Every name of `content.config.ts`; an entry of another collection is added only while the site has it. */
+  app?: readonly string[]
 }
 
 /** What a write needs of the mixed collections of the app. */
@@ -66,16 +69,24 @@ type Value = string | number | boolean | null | Date
 export type Bind = (value: Value) => string
 type Row = { version: number | string; status: EntryStatus; locale: string; trashed_at: unknown }
 
+/** The text of a fragment written into a statement where the text of it stands, its values bound there. */
+export type Splice = (fragment: SqlFragment) => string
+
 /** A statement written for the connection's dialect, every value bound. */
-export const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlFragment =>
+export const statement = (write: (bind: Bind, dialect: Dialect, splice: Splice) => string): SqlFragment =>
   createSqlFragment((dialect, first) => {
-    const values: Value[] = []
+    const values: ReturnType<SqlFragment[typeof sqlFragment]>["values"] = []
+    const splice: Splice = (fragment) => {
+      const made = fragment[sqlFragment](dialect, first + values.length)
+      values.push(...made.values)
+      return made.text
+    }
     const bind: Bind = (value) => {
       values.push(value)
       const index = first + values.length - 1
       return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
     }
-    return { text: write(bind, dialect), values }
+    return { text: write(bind, dialect, splice), values }
   })
 
 /** A JSON column's value as the write binds it. */
@@ -176,11 +187,18 @@ function leftBy(to: string | null | undefined, row: string | null | undefined, f
   ]
 }
 
+/** The version of an entry, `0` without a row, as a file entry no one edited. */
+export async function entryVersion(db: Database, tenant: string, collection: string, id: string): Promise<number> {
+  const row = await readRow(db, tenant, collection, id)
+  return row ? versionOf(row.version) : 0
+}
+
 async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
   return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
 }
 
-const changed = (from: number, now: number) =>
+/** The 409 of a write at the version `from` of an entry that is at `now`. */
+export const changed = (from: number, now: number) =>
   createError({
     status: 409,
     message: `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`,
@@ -203,14 +221,11 @@ async function refusal(
   return createError({ status: 409, message: refused(row, name) })
 }
 
-/** The 409 of a path another entry of the collection and locale holds, or `undefined`. */
+/** The 409 of a path another entry of the collection and locale holds, or `undefined`. It leaves out which: the user may not read it. */
 async function pathTaken(db: Database, tenant: string, collection: string, locale: string, path: string, id: string) {
-  const other = await db.first<{
-    id: string
-  }>`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
-  return other
-    ? createError({ status: 409, message: `${path} is the path of ${label(collection, other.id)}` })
-    : undefined
+  const other =
+    await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND locale = ${locale} AND path = ${path} AND id <> ${id}`
+  return other ? createError({ status: 409, message: `${path} is the path of another entry` }) : undefined
 }
 
 const inTrash = (row: Row) => row.trashed_at !== null && row.trashed_at !== undefined
@@ -317,8 +332,11 @@ interface NewRow {
   hidden?: boolean
 }
 
+/** Whether `collection` is one the site made, whose row of `cms_collections` can go while an entry is added. */
+const madeBySite = ({ app }: Writer, collection: string): boolean => app !== undefined && !app.includes(collection)
+
 /**
- * The batch of an insert: an `INSERT` that does nothing on a taken id or path, then its revision and audit row. Its version is 1,
+ * The batch of an insert: an `INSERT` that does nothing on a taken id or path, or in a collection of the site that is gone, then its revision and audit row. Its version is 1,
  * or for the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`. Resolves
  * the version, or `undefined` when the insert changed nothing.
  */
@@ -334,28 +352,35 @@ async function insertRow(
   const now = writer.now ?? new Date()
   const writeId = crypto.randomUUID()
   const insert = statement((bind, dialect) => {
+    const text = (value: string | null) => bindAs(bind, dialect, value, "text")
+    const date = (value: Date) => bindAs(bind, dialect, value, "timestamptz")
     const kept = () =>
       `COALESCE((SELECT MAX(version) FROM cms_revisions WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(row.id)}), 0)`
     const values = [
-      bind(tenant),
-      bind(row.id),
-      bind(collection),
-      bind(row.locale),
-      bind(row.path),
+      text(tenant),
+      text(row.id),
+      text(collection),
+      text(row.locale),
+      text(row.path),
       row.hidden ? "'published'" : "'draft'",
       bindJson(bind, dialect, row.data),
       bindJson(bind, dialect, row.body),
-      bind(user),
+      text(user),
       `${kept()} + 1`,
-      bind(writeId),
-      row.hidden ? bind(now) : "NULL",
+      text(writeId),
+      row.hidden ? date(now) : dialect === "postgres" ? "CAST(NULL AS timestamptz)" : "NULL",
       row.hidden ? "1" : "0",
       kept(),
-      bind(now),
-      bind(now),
+      date(now),
+      date(now),
     ]
-    const conflict = dialect === "mysql" ? "ON DUPLICATE KEY UPDATE id = id" : "ON CONFLICT DO NOTHING"
-    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) VALUES (${values.join(", ")}) ${conflict}`
+    const conflict =
+      dialect === "mysql" ? "ON DUPLICATE KEY UPDATE cms_entries.id = cms_entries.id" : "ON CONFLICT DO NOTHING"
+    const lock = { sqlite: "", postgres: " FOR SHARE", mysql: " LOCK IN SHARE MODE" }[dialect]
+    const rows = madeBySite(writer, collection)
+      ? `SELECT ${values.join(", ")} WHERE EXISTS (SELECT 1 FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(collection)}${row.id === SINGLETON_ID ? "" : " AND singleton = 0"}${lock})`
+      : `VALUES (${values.join(", ")})`
+    return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) ${rows} ${conflict}`
   })
   const auditId = crypto.randomUUID()
   const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
@@ -404,7 +429,7 @@ async function firstRowLost(
 
 /**
  * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
- * row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`.
+ * row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
  */
 export async function createEntry(
   writer: Writer,
@@ -412,13 +437,14 @@ export async function createEntry(
   entry: NewEntry,
 ): Promise<{ id: string; version: number }> {
   const { db, tenant } = writer
-  const singleton = await isSingleton(db, tenant, collection)
+  const singleton = await isSingleton(db, tenant, collection, writer.app)
   const id = entry.id ?? (singleton ? SINGLETON_ID : crypto.randomUUID())
-  if (singleton && id !== SINGLETON_ID)
-    throw createError({
+  const oneEntry = () =>
+    createError({
       status: 409,
       message: `${collection} is a singleton; its one entry is ${label(collection, SINGLETON_ID)}`,
     })
+  if (singleton && id !== SINGLETON_ID) throw oneEntry()
   const locale = entry.locale ?? ""
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
@@ -434,11 +460,14 @@ export async function createEntry(
   if (version === undefined) {
     const taken =
       await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-    if (taken || path === null) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
-    throw (
-      (await pathTaken(db, tenant, collection, locale, path, id)) ??
-      createError({ status: 409, message: `${label(collection, id)} exists already` })
-    )
+    const exists = createError({ status: 409, message: `${label(collection, id)} exists already` })
+    if (taken) throw exists
+    const other = path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)
+    if (other) throw other
+    if (!madeBySite(writer, collection)) throw exists
+    throw (await isSingleton(db, tenant, collection, writer.app))
+      ? oneEntry()
+      : createError({ status: 404, message: `no collection ${JSON.stringify(collection)} on this site` })
   }
   await announced(writer, { tenant, collection, id, version })
   return { id, version }
@@ -484,7 +513,7 @@ function mixedRowOf(dialect: Dialect, id: string, stored: StoredRow): MixedRow {
 
 /**
  * A save of a file entry of a mixed collection: its row holds what the edit changes from the file, and the file's hash, so the
- * state it answers carries no note. `edit.data` sets fields over the entry as it reads now. Until its first save inserts the row
+ * state it answers carries no note. `edit.data` is the whole form: a field of the entry it leaves out is dropped. Until its first save inserts the row
  * the entry is at version 0; a deleted one is a 404.
  */
 async function editFileEntry(
@@ -500,9 +529,9 @@ async function editFileEntry(
     await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
+  const entry = current ? mergeRows([file], [current])[0]! : file
   const edited = {
-    ...(current ? mergeRows([file], [current])[0] : file),
-    ...edit.data,
+    ...(edit.data === undefined ? entry : { ...derivedFields(entry), ...edit.data }),
     ...(edit.body === undefined ? {} : { body: edit.body }),
     ...(typeof edit.path === "string" ? { path: edit.path } : {}),
   } as ContentEntry

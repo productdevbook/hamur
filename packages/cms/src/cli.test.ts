@@ -4,6 +4,7 @@ import { mkdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
 import { failureText } from "../../hamur/src/cli/output.ts"
+import { collectionTypes } from "./build/types.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
@@ -29,22 +30,31 @@ async function hamur(...args: string[]) {
   return { out: out.trim(), err: err.trim(), code }
 }
 
-const config = (framework: string, calls: string[]) => {
+const DB = '{ connections: { default: { connector: "bun-sqlite", path: ".data/site.sqlite" } } }'
+
+const config = (framework: string, calls: string[], cms: string, db: string, rest: string) => {
   const imports = calls
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   return `${imports}
 import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
-export default defineConfig(() => ({ framework: "${framework}", use: [${calls.map((name) => `${name}(${name === "db" ? '{ connections: { default: { connector: "bun-sqlite", path: ".data/site.sqlite" } } }' : ""})`).join(", ")}] }))`
+export default defineConfig(() => ({ ${rest}framework: "${framework}", use: [${calls.map((name) => `${name}(${name === "db" ? db : name === "cms" ? cms : ""})`).join(", ")}] }))`
 }
 
-async function appOf(calls: string[], installed: boolean, framework = "html"): Promise<FakeApp> {
+async function appOf(
+  calls: string[],
+  installed: boolean,
+  framework = "html",
+  cms = "",
+  db = DB,
+  rest = "",
+): Promise<FakeApp> {
   const app = await createApp(
     {
       "app/pages/index.ts": `export default () => "home";`,
       "content.config.ts": 'export default { collections: { blog: { type: "page", source: "blog/**/*.md" } } }',
     },
-    config(framework, calls),
+    config(framework, calls, cms, db, rest),
   )
   apps.push(app)
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -75,6 +85,280 @@ test(
     expect(tables).toContain("cms_redirects")
     expect(tables).toContain("cms_redirect_sets")
     expect(tables).toHaveLength(19)
+  },
+  TIMEOUT,
+)
+
+const REPO = join(PACKAGES, "..")
+
+/** What tsc says of the app's `server/titles.ts`, of the pulled types and of the sources they import. */
+async function typecheck(root: string): Promise<string[]> {
+  await Bun.write(
+    join(root, "tsconfig.check.json"),
+    JSON.stringify({
+      extends: join(REPO, "tsconfig/core.json"),
+      compilerOptions: { tsBuildInfoFile: null, typeRoots: [join(REPO, "node_modules/@types")] },
+      include: ["server/titles.ts", ".hamur/types/cms.d.ts", ".hamur/types/content.d.ts"],
+      exclude: [],
+    }),
+  )
+  const proc = Bun.spawn(
+    [process.execPath, join(REPO, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.check.json", "--pretty", "false"],
+    { cwd: root, stdout: "pipe", stderr: "pipe" },
+  )
+  const lines = (await new Response(proc.stdout).text()).split("\n")
+  const errors = lines.filter((line) => /error TS\d+/.test(line)).map((line) => line.replace(/\(\d+,/, "("))
+  expect((await proc.exited) === 0).toBe(errors.length === 0)
+  return errors
+}
+
+const serverFile = (rows: string, name = "events") => `import { queryCollection } from "@hamur/content/server"
+import type { HamurEvent } from "hamur/server"
+
+export async function titles(event: HamurEvent) {
+  const events = await queryCollection(event, "${name}").all()
+  ${rows}
+}
+`
+
+test(
+  "hamur cms pull writes the types of the collections made in the admin, which tsc checks a server file against",
+  async () => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    const sqlite = new Database(join(app.root, ".data/site.sqlite"))
+    const now = new Date().toISOString()
+    const schema = {
+      type: "object",
+      properties: { title: { type: "string" }, kind: { enum: ["talk", "party"] }, seats: { type: "integer" } },
+      required: ["title"],
+    }
+    const insert = sqlite.prepare(
+      "insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values (?, ?, 'page', 0, ?, 1, ?, ?)",
+    )
+    insert.run("base", "events", JSON.stringify(schema), now, now)
+    insert.run("base", "blog", JSON.stringify(schema), now, now)
+    insert.run("other", "theirs", JSON.stringify(schema), now, now)
+    sqlite.close()
+    const result = await hamur("cms", "pull", app.root)
+    expect([result.err, result.code]).toEqual(["", 0])
+    expect(result.out).toContain("Wrote .hamur/types/cms.d.ts: events")
+    const types = await Bun.file(join(app.root, ".hamur/types/cms.d.ts")).text()
+    expect(types).toContain('title: string; kind?: "talk" | "party"; seats?: number')
+    expect(types).not.toMatch(/blog|theirs/)
+    await app.write("server/titles.ts", serverFile("const title: string = events[0]!.title; return title"))
+    expect(await typecheck(app.root)).toEqual([])
+    expect(await Bun.file(join(app.root, ".hamur/types/content.d.ts")).text()).toContain("blog")
+    await app.write("server/titles.ts", serverFile("const seats: string = events[0]!.kind; return seats"))
+    expect((await typecheck(app.root)).join("\n")).toContain("server/titles.ts(")
+    for (const [name, known] of [
+      ["blog", true],
+      ["blgo", false],
+      ["evnts", false],
+    ] as const) {
+      await app.write("server/titles.ts", serverFile("return events.length", name))
+      const errors = await typecheck(app.root)
+      expect([name, errors.length === 0]).toEqual([name, known])
+      if (!known) expect(errors.join("\n")).toContain("No overload matches this call")
+    }
+    await app.write("content.config.ts", "export default { collections: {} }")
+    expect((await hamur("typegen", app.root)).code).toBe(0)
+    for (const [name, errors] of [
+      ["events", 0],
+      ["evnts", 1],
+    ] as const) {
+      await app.write("server/titles.ts", serverFile("return events.length", name))
+      expect([name, (await typecheck(app.root)).length]).toEqual([name, errors])
+    }
+    const emptied = new Database(join(app.root, ".data/site.sqlite"))
+    emptied.run("delete from cms_collections")
+    emptied.close()
+    expect((await hamur("cms", "pull", app.root)).code).toBe(0)
+    expect((await typecheck(app.root)).join("\n")).toContain("server/titles.ts(")
+    await app.write("server/titles.ts", "export {}")
+    expect(await typecheck(app.root)).toEqual([])
+  },
+  TIMEOUT,
+)
+
+test(
+  "until a pull every other name is a CmsEntry, also once tenancy is off again; after it a name it did not write is an error",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "process.env.CMS_TENANTS ? { tenancy: { baseDomain: 'example.com' } } : {}",
+    )
+    const typed = async (name: string) => {
+      await app.write("server/titles.ts", serverFile("return events.length", name))
+      return (await typecheck(app.root)).length === 0
+    }
+    expect((await hamur("typegen", app.root)).code).toBe(0)
+    expect([await typed("events"), await typed("blog")]).toEqual([true, true])
+    process.env.CMS_TENANTS = "1"
+    try {
+      expect((await hamur("typegen", app.root)).code).toBe(0)
+    } finally {
+      delete process.env.CMS_TENANTS
+    }
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    expect((await hamur("cms", "pull", app.root)).out).toBe(
+      "Wrote .hamur/types/cms.d.ts; the site has no collection made in the admin",
+    )
+    for (let round = 0; round < 2; round++) {
+      expect([await typed("events"), await typed("blog")]).toEqual([false, true])
+      expect((await hamur("typegen", app.root)).code).toBe(0)
+    }
+  },
+  TIMEOUT,
+)
+
+test("the type of an item keeps its id when the schema is a union", () => {
+  const schema = { type: "object", enum: [{ kind: "talk" }, { kind: "party" }] }
+  expect(collectionTypes([{ name: "events", type: "page", singleton: false, version: 1, schema }])).toContain(
+    'body?: unknown } & ({ kind: "talk" } | { kind: "party" })\n',
+  )
+})
+
+test(
+  "hamur cms pull names the file it wrote below build.dir",
+  async () => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true, "html", "", DB, 'buildDir: "gen", ')
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    expect((await hamur("cms", "pull", app.root)).out).toBe(
+      "Wrote gen/types/cms.d.ts; the site has no collection made in the admin",
+    )
+    expect(await Bun.file(join(app.root, "gen/types/cms.d.ts")).exists()).toBe(true)
+  },
+  TIMEOUT,
+)
+
+test(
+  "hamur cms pull reads the connection hamur cms migrate writes, its dev when it has one, and applies no migration",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "",
+      '{ migrate: "build", connections: { default: { connector: "bun-sqlite", path: ".data/site.sqlite", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }',
+    )
+    expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
+    const sqlite = new Database(join(app.root, ".data/dev.sqlite"))
+    sqlite.run(
+      "insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values ('base', 'events', 'page', 0, '{}', 1, '', '')",
+    )
+    await app.write("server/db/migrations/0001_later.sql", "create table later (id integer);\n")
+    const result = await hamur("cms", "pull", app.root)
+    const later = sqlite.query("select name from sqlite_master where name = 'later'").all()
+    sqlite.close()
+    expect([result.err, result.out]).toEqual(["", "Wrote .hamur/types/cms.d.ts: events"])
+    expect(later).toEqual([])
+    expect(await Bun.file(join(app.root, ".data/site.sqlite")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)
+
+test(
+  "--prod uses the connection of a build, with the production config and .env.production",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "",
+      '{ connections: { default: { connector: "bun-sqlite", path: process.env.SITE_DB ?? ".data/unset.sqlite", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }',
+    )
+    await app.write(".env.production", "SITE_DB=.data/live.sqlite\n")
+    for (const [flags, file, name] of [
+      [[], "dev", "drafts"],
+      [["--prod"], "live", "events"],
+    ] as const) {
+      const migrated = await hamur("cms", "migrate", ...flags, app.root)
+      expect([migrated.err, migrated.code]).toEqual(["", 0])
+      const sqlite = new Database(join(app.root, `.data/${file}.sqlite`))
+      sqlite.run(
+        "insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values ('base', ?, 'page', 0, '{}', 1, '', '')",
+        [name],
+      )
+      sqlite.close()
+    }
+    await app.write("server/db/migrations/0001_later.sql", "create table later (id integer);\n")
+    expect(await hamur("cms", "pull", "--prod", app.root)).toEqual({
+      code: 0,
+      err: "",
+      out: "Wrote .hamur/types/cms.d.ts: events",
+    })
+    expect(await Bun.file(join(app.root, ".hamur/types/cms.d.ts")).text()).toContain("events")
+    const live = new Database(join(app.root, ".data/live.sqlite"), { readonly: true })
+    expect(live.query("select name from sqlite_master where name = 'later'").all()).toEqual([])
+    live.close()
+    expect((await hamur("cms", "pull", app.root)).out).toBe("Wrote .hamur/types/cms.d.ts: drafts")
+    expect(await Bun.file(join(app.root, ".data/unset.sqlite")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)
+
+test(
+  "hamur cms pull --prod of a d1 connection names the binding; migrate names wrangler",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      "",
+      '{ connections: { default: { connector: "d1", binding: "DB", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }',
+      'preset: "cloudflare", ',
+    )
+    const pulled = await hamur("cms", "pull", "--prod", app.root)
+    expect(pulled.code).toBe(1)
+    expect(pulled.err).toContain('db.connections.default uses the d1 binding "DB"')
+    expect((await hamur("cms", "migrate", "--prod", app.root)).out).toBe(
+      "db.connections.default uses d1; run wrangler d1 migrations apply or list",
+    )
+  },
+  TIMEOUT,
+)
+
+test(
+  "with tenants hamur cms pull fails, and every other name is a CmsEntry",
+  async () => {
+    const app = await appOf(
+      ["content", "db", "auth", "blob", "cms"],
+      true,
+      "html",
+      '{ tenancy: { baseDomain: "example.com" } }',
+    )
+    const result = await hamur("cms", "pull", app.root)
+    expect(result.code).toBe(1)
+    expect(result.err).toContain(
+      "hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site",
+    )
+    expect((await hamur("typegen", app.root)).code).toBe(0)
+    await app.write("server/titles.ts", serverFile("const title: unknown = events[0]!.data; return title"))
+    expect(await typecheck(app.root)).toEqual([])
+  },
+  TIMEOUT,
+)
+
+test(
+  "hamur cms init copies cms.cedar alone to server/policies/ and keeps a copy that is there",
+  async () => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
+    const created = await hamur("cms", "init", app.root)
+    expect([created.code, created.err]).toEqual([0, ""])
+    expect(created.out).toEndWith("Created server/policies/cms.cedar")
+    const copy = join(app.root, "server/policies/cms.cedar")
+    const shipped = await Bun.file(join(import.meta.dir, "server/policies/cms.cedar")).text()
+    expect(await Bun.file(copy).text()).toBe(shipped)
+    expect(await Bun.file(join(app.root, "server/policies/cms.cedarschema")).exists()).toBe(false)
+    const own = `${shipped}\n// edited\n`
+    await app.write("server/policies/cms.cedar", own)
+    const kept = await hamur("cms", "init", app.root)
+    expect([kept.code, kept.err]).toEqual([0, ""])
+    expect(kept.out).toEndWith("Kept server/policies/cms.cedar: it exists already")
+    expect(await Bun.file(copy).text()).toBe(own)
   },
   TIMEOUT,
 )
@@ -112,7 +396,7 @@ test(
     const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
     const result = await hamur("cms", "sync", app.root)
     expect(result.code).toBe(2)
-    expect(result.err).toBe(failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use migrate'))
+    expect(result.err).toBe(failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use init, migrate or pull'))
   },
   TIMEOUT,
 )

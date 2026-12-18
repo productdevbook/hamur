@@ -14,7 +14,9 @@ import {
 import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
 import { collectionTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
-import { feedPath, readFeeds, type Feed } from "./feeds.ts"
+import { collectionLabel } from "../label.ts"
+import type { CollectionReader } from "./collections.ts"
+import { feedPath, readFeeds, type Answered, type Feed } from "./feeds.ts"
 import { liveTerms } from "./live.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
@@ -31,6 +33,7 @@ export interface PageQuery {
 /** `#hamur/content/llms`. */
 export interface LlmsTemplate {
   raw: boolean | "body"
+  /** Unset when the CMS does not answer `/llms.txt`. */
   title: string | undefined
   description: string | undefined
   sections: ReadonlyArray<{
@@ -44,6 +47,10 @@ export interface LlmsTemplate {
 export interface OutputOptions {
   /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
   pages: readonly string[]
+  /** The collections a site made in the admin; its page collections follow `pages`. */
+  collections?: CollectionReader
+  /** Whether the app answers a path itself, which no feed takes. */
+  answered?: Answered
   query(event: HamurEvent, collection: string): PageQuery
   database(): Database
   /** `app.baseURL`. */
@@ -81,6 +88,9 @@ interface Listed extends LlmsEntry {
 }
 
 const CACHE = { maxAge: 600, swr: false } as const
+/** The milliseconds an instance keeps the feeds of a site, as long as it keeps a tenant, and the sites it keeps them of. */
+const FEEDS_KEPT = 30_000
+const FEEDS_SITES = 10_000
 const TEXT = { "content-type": "text/plain; charset=utf-8" }
 const WARNED_MAX = 1_000
 /** The rows one more read takes when access rules left a feed short, and the most a feed reads. */
@@ -175,12 +185,30 @@ async function latestRows(db: Database, tenant: string, collections: readonly st
 
 /**
  * The CMS's outputs at run time, answered by its request step for `GET` and `HEAD` below `app.baseURL`: the sitemap source,
- * `/llms.txt` and `/llms-full.txt` when `content.llms` reads a db collection, `<path>.md` of a db page when `content.raw` is on,
+ * `/llms.txt` and `/llms-full.txt` when `content.llms` is set, `<path>.md` of a db page when `content.raw` is on,
  * and the feeds of the site's `settings.feeds`. Each is a cached function keyed by the tenant, then the site's origin, filled on a
- * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read.
+ * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read. The
+ * feeds a site has are kept in memory too, so a request no output answers reads nothing.
  */
-export function createOutputs({ pages, query, database, baseURL, adminPath, llms, llmsFull }: OutputOptions) {
-  const pageTags = (tenant: string) => pages.map((collection) => collectionTag(tenant, collection))
+export function createOutputs({
+  pages,
+  collections: made,
+  answered,
+  query,
+  database,
+  baseURL,
+  adminPath,
+  llms,
+  llmsFull,
+}: OutputOptions) {
+  /** The page collections the site made in the admin. */
+  const madePages = async (tenant: string) => ((await made?.(tenant)) ?? []).filter(({ type }) => type === "page")
+
+  /** The page collections of the site: the app's, then those it made in the admin. */
+  const pagesOf = async (tenant: string): Promise<string[]> => [
+    ...pages,
+    ...(await madePages(tenant)).map(({ name }) => name),
+  ]
 
   const pageList = defineCachedFunction(
     async function cmsPages(tenant: string, _origin: string, fork: HamurEvent): Promise<PagePath[]> {
@@ -188,7 +216,7 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
       const db = database()
       const now = new Date()
       const lists = await Promise.all(
-        pages.map(async (collection) => {
+        (await pagesOf(tenant)).map(async (collection) => {
           const [entries, rows] = await Promise.all([
             query(event, collection).all(),
             db.sql<{
@@ -207,7 +235,14 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
       )
       return lists.flat()
     },
-    { ...CACHE, getKey: (tenant, origin) => JSON.stringify([tenant, origin]), tags: pageTags },
+    {
+      ...CACHE,
+      getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
+      tags: async (tenant) => [
+        ...(made ? [settingsTag(tenant)] : []),
+        ...(await pagesOf(tenant)).map((collection) => collectionTag(tenant, collection)),
+      ],
+    },
   )
 
   const markdownOf = defineCachedFunction(
@@ -240,35 +275,38 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
         title: own("name") ?? llms.title ?? site.name ?? new URL(origin).hostname,
         description: own("description") ?? llms.description,
       }
-      const sections = await Promise.all(
-        llms.sections.map(
-          async ({ title, collection, where, entries }): Promise<{ title: string; entries: Listed[] }> => {
-            if (entries) return { title, entries: entries.map((entry) => ({ ...entry, built: true })) }
-            let asked = query(event, collection)
-            for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
-              asked = asked.where(field, operator, value)
-            const found = (await asked.all()) as Array<Record<string, unknown>>
-            return {
-              title,
-              entries: found.flatMap((entry) => {
-                const path = pathOf(entry)
-                if (path === undefined || !isOpen(path)) return []
-                return [
-                  {
-                    collection,
-                    id: String(entry.id),
-                    path,
-                    title: text(entry.title),
-                    description: text(entry.description),
-                    body: entry.body,
-                    built: false,
-                  },
-                ]
-              }),
-            }
-          },
-        ),
+      const read = async ({ title, collection, where, entries }: LlmsTemplate["sections"][number]) => {
+        if (entries) return { title, entries: entries.map((entry): Listed => ({ ...entry, built: true })) }
+        let asked = query(event, collection)
+        for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
+          asked = asked.where(field, operator, value)
+        const found = (await asked.all()) as Array<Record<string, unknown>>
+        return {
+          title,
+          entries: found.flatMap((entry): Listed[] => {
+            const path = pathOf(entry)
+            if (path === undefined || !isOpen(path)) return []
+            return [
+              {
+                collection,
+                id: String(entry.id),
+                path,
+                title: text(entry.title),
+                description: text(entry.description),
+                body: entry.body,
+                built: false,
+              },
+            ]
+          }),
+        }
+      }
+      const bySite = await Promise.all(
+        (await madePages(tenant)).map((one) => read({ title: collectionLabel(one), collection: one.name })),
       )
+      const sections = [
+        ...(await Promise.all(llms.sections.map(read))),
+        ...bySite.filter(({ entries }) => entries.length),
+      ]
       const listed = sections.map(({ title, entries }) => ({
         title,
         entries: entries.map(({ path, title, description }): LlmsEntry => ({ path, title, description })),
@@ -291,34 +329,54 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
     {
       ...CACHE,
       getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
-      tags: (tenant) => dbSections.map((collection) => collectionTag(tenant, collection)),
+      tags: async (tenant) => [
+        ...(made ? [settingsTag(tenant)] : []),
+        ...[...dbSections, ...(await madePages(tenant)).map(({ name }) => name)].map((collection) =>
+          collectionTag(tenant, collection),
+        ),
+      ],
     },
   )
 
   const feedList = defineCachedFunction(
-    async function cmsFeeds(tenant: string, _origin: string, fork: HamurEvent): Promise<Feed[]> {
+    async function cmsFeeds(tenant: string, fork: HamurEvent): Promise<unknown> {
       await cacheTag(fillEvent(fork), settingsTag(tenant))
       const row = await database().first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
-      return row ? readFeeds(settingsOf(row.settings).feeds, adminPath) : []
+      return (row && settingsOf(row.settings).feeds) ?? []
     },
-    {
-      ...CACHE,
-      getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
-      tags: (tenant) => [settingsTag(tenant)],
-    },
+    { ...CACHE, getKey: (tenant) => tenant, tags: (tenant) => [settingsTag(tenant)] },
   )
 
   const warned = new Set<string>()
-  const warnMissing = (event: HamurEvent, tenant: string, path: string, collection: string) => {
-    const key = JSON.stringify([tenant, path, collection])
-    if (warned.has(key)) return
+  const warnOnce = (event: HamurEvent, message: string) => {
+    if (warned.has(message)) return
     if (warned.size >= WARNED_MAX) warned.delete(warned.values().next().value!)
-    warned.add(key)
-    event.log
-      .child({ name: "cms" })
-      .warn(
-        `cms: feed ${path} of site ${tenant} lists collection ${JSON.stringify(collection)}, which this site does not have`,
-      )
+    warned.add(message)
+    event.log.child({ name: "cms" }).warn(message)
+  }
+
+  const kept = new Map<string, { until: number; feeds: Promise<Feed[]> }>()
+
+  /** The feeds of the site as this instance last read them, `FEEDS_KEPT` at most. */
+  function feedsOf(tenant: string, fork: HamurEvent): Promise<Feed[]> {
+    const found = kept.get(tenant)
+    const now = Date.now()
+    if (found && found.until > now) return found.feeds
+    const read = {
+      until: now + FEEDS_KEPT,
+      feeds: feedList(tenant, fork).then((stored) =>
+        readFeeds(stored, adminPath, answered, (problem) =>
+          warnOnce(fork, `cms: a stored feed of site ${tenant} is not served: ${problem}`),
+        ),
+      ),
+    }
+    kept.delete(tenant)
+    if (kept.size >= FEEDS_SITES) kept.delete(kept.keys().next().value!)
+    kept.set(tenant, read)
+    read.feeds.catch(() => {
+      if (kept.get(tenant) === read) kept.delete(tenant)
+    })
+    return read.feeds
   }
 
   const base = baseURL.replace(/\/+$/, "")
@@ -327,9 +385,13 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
     async function cmsFeed(tenant: string, origin: string, settings: Feed, fork: HamurEvent): Promise<FeedAnswer> {
       const event = fillEvent(fork)
       const site = useSiteConfig(event)
+      const has = await pagesOf(tenant)
       const collections = settings.collections.filter((collection) => {
-        if (pages.includes(collection)) return true
-        warnMissing(event, tenant, settings.path, collection)
+        if (has.includes(collection)) return true
+        warnOnce(
+          event,
+          `cms: feed ${settings.path} of site ${tenant} lists collection ${JSON.stringify(collection)}, which this site does not have`,
+        )
         return false
       })
       await cacheTag(event, ...collections.map((collection) => collectionTag(tenant, collection)))
@@ -387,7 +449,7 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
   /** The output of `file`, a path below `app.baseURL` as a request's `URL` holds it. */
   async function outputOf(event: HamurEvent, file: string): Promise<Output | undefined> {
     const { tenant, origin, fork } = siteOf(event)
-    if (llms.sections.length && (file === "/llms.txt" || file === "/llms-full.txt"))
+    if (llms.title !== undefined && (file === "/llms.txt" || file === "/llms-full.txt"))
       return {
         name: `the site's ${file.slice(1)}`,
         respond: async () => {
@@ -395,7 +457,7 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
           return reply(event, file === "/llms.txt" ? index : full, TEXT)
         },
       }
-    if (llms.raw && pages.length && file.endsWith(".md")) {
+    if (llms.raw && file.endsWith(".md")) {
       const page = (await pageList(tenant, origin, fork)).find(({ path }) => rawPath(path) === file)
       const markdown = page ? await markdownOf(tenant, origin, page.path, page.collection, fork) : null
       if (page && markdown !== null)
@@ -405,7 +467,7 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
         }
     }
     const asked = feedPath(file)
-    const settings = (await feedList(tenant, origin, fork)).find(({ path }) => path === asked)
+    const settings = (await feedsOf(tenant, fork)).find(({ path }) => path === asked)
     if (!settings) return undefined
     return {
       name: "a feed",
@@ -426,6 +488,10 @@ export function createOutputs({ pages, query, database, baseURL, adminPath, llms
 
   return {
     answer,
+    /** Reads the feeds of a site again at its next request: a save of them calls it on its own instance. */
+    forgetFeeds(tenant: string): void {
+      kept.delete(tenant)
+    },
     /** The name of the output of the site that answers `path`, a path below `app.baseURL` as it is stored or asked for. */
     async at(event: HamurEvent, path: string): Promise<string | undefined> {
       const url = new URL("http://site")
