@@ -36,10 +36,11 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
     list.replaceChildren(...items.map((domain) => row(domain, noResolver === undefined, primary)))
   }
 
-  async function run(write: Promise<Answer<unknown>>, done: string): Promise<void> {
+  async function run(write: Promise<Answer<{ notice?: string }>>, done: string): Promise<void> {
     const answer = await write
     await load()
-    notice.textContent = answer.ok ? done : answer.message
+    if (!answer.ok) notice.textContent = answer.message
+    else notice.textContent = answer.data.notice === undefined ? done : `${done}. ${answer.data.notice}`
   }
 
   function row(domain: AdminDomain, checks: boolean, primary: string): HTMLElement {

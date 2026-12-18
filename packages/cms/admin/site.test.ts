@@ -396,6 +396,30 @@ test("the settings page lists the domains of a site that has them, with the reco
   }
 })
 
+test("a domain change whose CDN copies could not be purged says so on the settings page", async () => {
+  const notice = "The CDN could not be purged"
+  let items: unknown[] = [
+    { host: "a.com", verified: true, primary: true },
+    { host: "b.com", verified: true, primary: false },
+    { host: "c.com", verified: false, primary: false },
+  ]
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return [200, { items }]
+    if (method === "DELETE") items = items.slice(0, 1)
+    return [200, { notice }]
+  }
+  const { doc, click } = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  doc.defaultView!.confirm = () => true
+  const status = () => [...doc.querySelectorAll("main [role=status]")].at(-1)!.textContent
+  await click("Check")
+  expect(status()).toBe(`c.com is verified. ${notice}`)
+  await click("Make primary")
+  expect(status()).toBe(`b.com is the primary domain. ${notice}`)
+  await click("Remove", doc.querySelectorAll(".cms-domains > li")[1])
+  expect(status()).toBe(`Removed b.com. ${notice}`)
+})
+
 test("a redirect that does not answer says why", async () => {
   const row = { from: "/a", to: "/b", status: 301, source: "manual", entry: null, heldBy: null, createdAt: "" }
   const items = [
