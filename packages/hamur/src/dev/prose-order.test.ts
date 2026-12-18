@@ -155,24 +155,55 @@ async function devEntry(hamur: HamurContext): Promise<string> {
 }
 
 const PROSE = "export default () => '';\n"
+const EXTENDS = 'import { ProseA } from "@hamur/content/fake";\nexport default class extends ProseA {}\n'
 const LAYER = {
   files: {
     "layers/base/hamur.config.ts": "import { defineConfig } from 'hamur';\nexport default defineConfig(() => ({}));",
-    "layers/base/app/components/content/ProseA.ts": PROSE,
+    "layers/base/app/components/content/ProseA.ts": EXTENDS,
   },
   config: `import base from "./layers/base/hamur.config.ts";
 import { defineConfig } from ${DEFINE_CONFIG};
 export default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
 }
 
-test("the dev client entry imports #hamur/markdown-components first when the app or a layer has a Prose<Tag> file, and not without one", async () => {
-  expect((await devEntry(await context({ [PROSE_A]: PROSE }, true))).split("\n")[0]).toBe(IMPORT)
+test("the dev client entry imports #hamur/markdown-components first when a Prose<Tag> file of the app or a layer imports the library's content entry, and not for any other file", async () => {
+  expect((await devEntry(await context({ [PROSE_A]: EXTENDS }, true))).split("\n")[0]).toBe(IMPORT)
   expect((await devEntry(await context(LAYER.files, true, LAYER.config))).split("\n")[0]).toBe(IMPORT)
-  expect(await devEntry(await context({ "app/components/content/Alert.ts": PROSE }, true))).not.toContain(IMPORT)
+  for (const files of [
+    {},
+    { [PROSE_A]: PROSE },
+    { [PROSE_A]: 'import { readFileSync } from "node:fs";\nexport default () => readFileSync("a", "utf8");\n' },
+    {
+      [PROSE_A]: 'import type { ProseProps } from "@hamur/content/fake";\nexport default (props: ProseProps) => "";\n',
+    },
+    { [PROSE_A]: 'import { ProseA } from "@hamur/content/other";\nexport default ProseA;\n' },
+    { [PROSE_A]: `// ${EXTENDS.replaceAll("\n", " ")}\n${PROSE}` },
+    { "app/components/content/Alert.ts": EXTENDS },
+  ])
+    expect(await devEntry(await context(files, true)), JSON.stringify(files)).not.toContain(IMPORT)
+})
+
+test("a saved Prose<Tag> file that gains or loses the import of the content entry rewrites the dev client entry, and no other save does", async () => {
+  const hamur = await context({ [PROSE_A]: PROSE }, true)
+  const file = join(hamur.options.rootDir, PROSE_A)
+  const virtual = createDevVirtual(hamur, join(hamur.options.rootDir, ".hamur/dev"))
+  await virtual.write()
+  const entry = () => Bun.file(join(virtual.dir, "client-entry.ts")).text()
+  await Bun.write(file, PROSE.replace("''", "'b'"))
+  expect(await virtual.refreshProse([file])).toBe(false)
+  expect(await entry()).not.toContain(IMPORT)
+  await Bun.write(file, EXTENDS)
+  expect(await virtual.refreshProse([join(hamur.options.rootDir, "app/pages/index.ts")])).toBe(false)
+  expect(await virtual.refreshProse([file])).toBe(true)
+  expect((await entry()).split("\n")[0]).toBe(IMPORT)
+  expect(await virtual.refreshProse([file])).toBe(false)
+  await Bun.write(file, PROSE)
+  expect(await virtual.refreshProse([file])).toBe(true)
+  expect(await entry()).not.toContain(IMPORT)
 })
 
 test("a production client entry and the islands runtime never import #hamur/markdown-components", async () => {
-  const hamur = await context({ [PROSE_A]: PROSE }, false)
+  const hamur = await context({ [PROSE_A]: EXTENDS }, false)
   expect(await hamur.vfs.source("#hamur/client-entry", "client")).not.toContain("#hamur/markdown-components")
   expect(islandsRuntimeModule(hamur)).not.toContain("#hamur/markdown-components")
 })

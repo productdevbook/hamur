@@ -12,6 +12,7 @@ import { modulePackages } from "../kit/module.ts"
 import { renderMarkdownAst } from "../markdown/render.ts"
 import { markdownAssetCode } from "../adapter/markdown.ts"
 import { componentName, type ComponentEntry } from "../scan/components.ts"
+import { transpiledScripts } from "../scan/page-meta.ts"
 import { ScanError } from "../scan/pages.ts"
 import { MARKDOWN_TAGS } from "../markdown/walk.ts"
 import { isMarkdownPage, markdownPageFiles, markdownPageMeta, metaExport } from "../scan/markdown-pages.ts"
@@ -256,8 +257,23 @@ async function proseFiles(hamur: HamurContext): Promise<{ prose: ComponentEntry[
   return { prose, rest }
 }
 
-/** Whether the app or a layer has a `Prose<Tag>` file. */
-export const hasProseFiles = async (hamur: HamurContext): Promise<boolean> => (await proseFiles(hamur)).prose.length > 0
+const importScanner = new Bun.Transpiler({ loader: "js" })
+
+/** Whether a `Prose<Tag>` file of the app or a layer statically imports the library's content entry, which renders through these files. */
+export async function proseImportsContent(hamur: HamurContext): Promise<boolean> {
+  const entry = `@hamur/content/${hamur.adapter.name}`
+  const { prose } = await proseFiles(hamur)
+  const found = await Promise.all(
+    prose.map(async ({ file }) =>
+      transpiledScripts(file, await Bun.file(file).text()).some((code) =>
+        importScanner.scan(code).imports.some(({ path, kind }) => path === entry && kind === "import-statement"),
+      ),
+    ),
+  )
+  return found.includes(true)
+}
+
+export const isProseFile = (file: string): boolean => PROSE_FILE.test(basename(file, extname(file)))
 
 /** `#hamur/markdown-components`, a loader per `app/components/content/<PascalName>.<ext>` by its Markdown name (`MyCard` → `my-card`), for documents rendered at run time, and `prose`, the `Prose<Tag>` files imported by `Prose<Tag>` and read through getters, since such a file may import the content entry that imports this module. */
 export async function markdownComponentsModule(hamur: HamurContext): Promise<string> {
