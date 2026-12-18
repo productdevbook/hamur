@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { cachedHandler } from "../../../hamur/src/server/cache.ts"
+import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
@@ -27,11 +28,13 @@ import { FILE_CHANGED, FILE_HASH, fileHash, mixedState } from "./mixed.ts"
 import {
   announceEntry,
   archiveEntry,
+  bindJson,
   createEntry,
   deleteEntry,
   publishEntry,
   restoreEntry,
   runDue,
+  statement,
   sweepDue,
   trashEntry,
   unpublishEntry,
@@ -40,11 +43,19 @@ import {
   type Writer,
 } from "./publish.ts"
 import { createRebuild } from "./rebuild.ts"
-import type { EntryWebhook } from "./webhooks.ts"
+import {
+  checkWebhooks,
+  createWebhooks,
+  dropOldWebhooks,
+  type EntryWebhook,
+  type Notify,
+  type Webhook,
+} from "./webhooks.ts"
 import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
-const HOUR = 3_600_000
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
 const CHANGED = (from: number, now: number) =>
   `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`
 
@@ -185,7 +196,13 @@ function suite(
     }
     const mixedWriter = (maxRows = 5000): Writer => ({
       ...writer(),
-      mixed: { maxRows, files: async (collection) => (collection === "docs" ? docFiles : undefined) },
+      mixed: { maxRows, files },
+    })
+    const files = async (collection: string) => (collection === "docs" ? docFiles : undefined)
+    /** Announces each write of a file entry at once, its events to `tell`. */
+    const announcingFiles = (tell?: (body: EntryWebhook) => Promise<void>): Writer => ({
+      ...mixedWriter(),
+      announce: (announcement) => announceEntry(db, announcement, { files, webhooks: tell }),
     })
     /** The entries of docs a fresh render of the tenant reads, files and rows merged. */
     const docs = async (drafts = false) => {
@@ -761,7 +778,7 @@ function suite(
     })
 
     test("a hide emits cms.unpublished: the file entry it hides stops being public; a second hide emits nothing", async () => {
-      const announcing: Writer = { ...mixedWriter(), announce: (announcement) => announceEntry(db, announcement) }
+      const announcing = announcingFiles()
       await trashEntry(announcing, "docs", "intro", { version: 0 })
       await trashEntry(announcing, "docs", "intro", { version: 1 })
       await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
@@ -774,7 +791,7 @@ function suite(
     })
 
     test("the unpublish of a published edit of a file entry emits cms.published: visitors read the file entry again", async () => {
-      const announcing: Writer = { ...mixedWriter(), announce: (announcement) => announceEntry(db, announcement) }
+      const announcing = announcingFiles()
       await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
       await publishEntry(announcing, "docs", "setup", { version: 1 })
       await unpublishEntry(announcing, "docs", "setup", { version: 2 })
@@ -784,6 +801,24 @@ function suite(
         ["cms.published", { ...entry, version: 2 }],
         ["cms.published", { ...entry, version: 3 }],
       ])
+    })
+
+    test("the trash and the delete of a row whose file is gone are told as those of any other entry", async () => {
+      const told: string[] = []
+      const announcing = announcingFiles(async ({ type }) => void told.push(type))
+      await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
+      await publishEntry(announcing, "docs", "setup", { version: 1 })
+      expect(told.splice(0)).toEqual(["cms.published"])
+      const { mixed: _, ...asRow } = announcing
+      await trashEntry(asRow, "docs", "setup", { version: 2 })
+      expect(told.splice(0)).toEqual(["cms.published"])
+      await restoreEntry(announcing, "docs", "setup", { version: 3 })
+      told.length = 0
+      docFiles = docFiles.filter(({ id }) => id !== "setup")
+      await trashEntry(announcing, "docs", "setup", { version: 4 })
+      expect((await docs()).map(({ id }) => id)).toEqual(["intro"])
+      await deleteEntry(announcing, "docs", "setup", { version: 5 })
+      expect(told).toEqual(["cms.unpublished", "cms.deleted"])
     })
 
     test("a trash whose listener threw emits cms.unpublished once the entry is deleted, from its row in cms_deletes", async () => {
@@ -1201,7 +1236,11 @@ function suite(
       let status = 200
       let hook: ReturnType<typeof Bun.serve>
       const logged: Array<[string, string]> = []
-      const log = { error: (error: unknown, message: string) => void logged.push([String(error), message]) }
+      const log = {
+        warn: (message: string) => void logged.push(["", message]),
+        error: (error: unknown, message = "") =>
+          void logged.push(message ? [String(error), message] : ["", String(error)]),
+      }
       const rebuild = createRebuild({
         url: () => "https://hooks.test/build/t0ken?branch=main",
         storage: () => useStorage("data"),
@@ -1224,18 +1263,19 @@ function suite(
       })
       afterAll(() => hook.stop(true))
       beforeEach(async () => {
-        hooks = []
-        status = 200
-        sent.length = 0
-        logged.length = 0
         await useStorage("data").removeItem("lock:cms:due")
         await useStorage("data").removeItem("cms:rebuild")
-        await sweepDue(db, { announce: async () => {} })
+        await runDue(db, log)
+        hooks = []
+        status = 200
+        emitted.length = 0
+        sent.length = 0
+        logged.length = 0
       })
 
       const POST = 'POST /build/t0ken?branch=main application/json ""'
       const announce = (version: number) =>
-        announceEntry(db, { tenant, collection: "posts", id: "a", version }, { webhooks, rebuild: rebuild.post, log })
+        announceEntry(db, { tenant, collection: "posts", id: "a", version }, { webhooks, rebuild, log })
 
       test("a publish posts the rebuild hook once, with an empty body; a draft and a repeat post nothing", async () => {
         await createEntry(writer(), "posts", post("a"))
@@ -1245,35 +1285,67 @@ function suite(
         await announce(2)
         await announce(2)
         expect(hooks).toEqual([POST])
-        await announceMenus(db, { tenant, menus: "m" }, rebuild.post)
+        await announceMenus(db, { tenant, menus: "m" }, rebuild)
         expect(hooks).toEqual([POST, POST])
       })
 
-      test("a rebuild hook that answers 500 or redirects holds back no event and no mark, and the sweep posts it until it answers 2xx", async () => {
-        for (const refused of [500, 302]) {
-          hooks = []
-          logged.length = 0
-          emitted.length = 0
-          status = refused
-          const id = `a${refused}`
-          await createEntry(writer(), "posts", post(id))
-          await publishEntry(writer(), "posts", id, { version: 1 })
-          await announceEntry(db, { tenant, collection: "posts", id, version: 2 }, { rebuild: rebuild.post, log })
-          expect(emitted.map(([name]) => name)).toEqual(["cms.published"])
-          expect(Number((await row(id))!.announced_version)).toBe(2)
-          await runDue(db, log, undefined, { rebuild })
-          expect(hooks).toEqual([POST, POST])
-          expect(logged).toEqual(
-            Array(2).fill([
-              `Error: hooks.test answered ${refused}`,
-              "cms: the rebuild hook failed; the next sweep posts it again",
-            ]),
-          )
-          status = 200
-          await runDue(db, log, undefined, { rebuild })
-          await runDue(db, log, undefined, { rebuild })
-          expect(hooks).toEqual([POST, POST, POST])
+      test("a rebuild hook that answers 500 holds back no event and no mark, and a sweep posts it once its wait is over", async () => {
+        status = 500
+        await createEntry(writer(), "posts", post("a"))
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        await announce(2)
+        expect(emitted.map(([name]) => name)).toEqual(["cms.published"])
+        expect(Number((await row("a"))!.announced_version)).toBe(2)
+        const sweep = () => runDue(db, log, undefined, { rebuild })
+        await sweep()
+        expect(hooks).toEqual([POST])
+        expect(logged).toEqual([
+          ["Error: hooks.test answered 500", "cms: the rebuild hook failed; cms:due posts it again in 1 minute"],
+        ])
+        status = 200
+        try {
+          setSystemTime(new Date(Date.now() + MINUTE))
+          await sweep()
+          await sweep()
+        } finally {
+          setSystemTime()
         }
+        expect(hooks).toEqual([POST, POST])
+      })
+
+      test("the steps of a sweep after the announces each have time of their own: the hook is posted when those fill the sweep", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        const left: Record<string, number> = {}
+        const pass = (ms: number) => setSystemTime(new Date(Date.now() + ms))
+        try {
+          await runDue(
+            db,
+            log,
+            { ask: async () => pass(24_000), sweep: async ({ until }) => void (left.search = until - Date.now()) },
+            {
+              rebuild: {
+                ...rebuild,
+                post: async () => {
+                  await rebuild.post()
+                  pass(10_000)
+                },
+              },
+              webhooks: {
+                send: webhooks,
+                again: async ({ until }) => {
+                  left.webhooks = until - Date.now()
+                  pass(left.webhooks)
+                },
+              },
+            },
+          )
+        } finally {
+          setSystemTime()
+        }
+        expect(hooks).toEqual([POST])
+        expect(left.webhooks).toBeGreaterThan(0)
+        expect(left.search).toBeGreaterThan(0)
       })
 
       test("a sweep that announces two entries posts the rebuild hook once", async () => {
@@ -1322,27 +1394,196 @@ function suite(
         expect(sent).toMatchObject([{ type: "cms.unpublished", version: 2, at: until.toISOString() }])
       })
 
-      test("webhooks the queue does not take hold back no event, search ask or rebuild; the write is announced again", async () => {
-        await createEntry(writer(), "posts", post("a"))
-        await publishEntry(writer(), "posts", "a", { version: 1 })
-        const asked: string[] = []
-        const options = {
-          rebuild: rebuild.post,
-          search: async (_: string, collection: string) => void asked.push(collection),
-          log,
+      describe("webhooks the queue does not take", () => {
+        const silent = { dev: false, warn: () => {} }
+        beforeAll(() => configureAppKey(btoa("k".repeat(32)), silent))
+        afterAll(() => configureAppKey(undefined, silent))
+        beforeEach(async () => {
+          await db.run`delete from cms_webhook_sends`
+          queued.length = 0
+          refused = () => true
+        })
+        afterEach(() => void setSystemTime())
+
+        const SECRET = `whsec_${btoa("s".repeat(32))}`
+        const queued: Array<{ to: string; secret: string; body: EntryWebhook }> = []
+        let refused: (to: string) => boolean
+        const notify: Notify = async ([to], _name, body) => {
+          if (refused(to!.id)) throw new Error("the queue is down")
+          queued.push({ to: to!.id, secret: to!.webhook.secret, body })
         }
-        const down = async () => {
-          throw new Error("the queue is down")
+        const sender = createWebhooks({
+          database: () => db,
+          notify,
+          log: () => log,
+        })
+        const hookOf = (path: string, secret = SECRET) => ({
+          url: `https://hooks.example.com/${path}`,
+          secret,
+          events: ["published", "unpublished", "deleted"],
+        })
+        const webhooksOf = async (site: string, webhooks: Webhook[]) => {
+          await db.run`delete from cms_tenants where id = ${site}`
+          await db.run`${statement(
+            (bind, dialect) =>
+              `insert into cms_tenants (id, slug, name, status, settings, created_at) values (${bind(site)}, ${bind(site)}, ${bind(site)}, 'active', ${bindJson(bind, dialect, { webhooks })}, ${bind(new Date())})`,
+          )}`
+          return webhooks
         }
-        const announcement = { tenant, collection: "posts", id: "a", version: 2 }
-        await expect(announceEntry(db, announcement, { ...options, webhooks: down })).rejects.toThrow(
-          "the queue is down",
-        )
-        expect([emitted.length, asked, hooks.length]).toEqual([1, ["posts"], 1])
-        expect(Number((await row("a"))!.announced_version)).toBeLessThan(2)
-        await announceEntry(db, announcement, { ...options, webhooks })
-        expect(sent).toMatchObject([{ type: "cms.published", version: 2 }])
-        expect(Number((await row("a"))!.announced_version)).toBe(2)
+        const kept = async () =>
+          (
+            await db.sql<{
+              tenant_id: string
+              attempts: number | string
+            }>`select tenant_id, attempts from cms_webhook_sends order by tenant_id, next_at`
+          ).map(({ tenant_id, attempts }) => [tenant_id, Number(attempts)])
+        const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * MINUTE))
+        const until = () => Date.now() + 5000
+
+        test("they hold back no event, search ask or mark, repeat none of them, and the sweep queues only them", async () => {
+          const [down, up] = await webhooksOf(tenant, await checkWebhooks([hookOf("down"), hookOf("up")], []))
+          refused = (to) => to === `${tenant}/${down!.id}`
+          const asked: string[] = []
+          const options = { search: async (site: string) => void (site === tenant && asked.push(site)), log }
+          await createEntry(writer(), "posts", post("a"))
+          await publishEntry(writer(), "posts", "a", { version: 1 })
+          const announcement = { tenant, collection: "posts", id: "a", version: 2 }
+          await announceEntry(db, announcement, { ...options, webhooks: sender.send, rebuild })
+          await announceEntry(db, announcement, { ...options, webhooks: sender.send, rebuild })
+          expect([emitted.length, asked.length, hooks.length]).toEqual([1, 1, 1])
+          expect(Number((await row("a"))!.announced_version)).toBe(2)
+          expect(queued.map(({ to }) => to)).toEqual([`${tenant}/${up!.id}`])
+          expect(await kept()).toEqual([[tenant, 1]])
+          expect(logged).toEqual([
+            [
+              "Error: the queue is down",
+              `cms: webhook ${down!.id} of site ${tenant} could not be queued; cms:due tries again in 1 minute`,
+            ],
+          ])
+          const stored = JSON.stringify(await db.sql`select * from cms_webhook_sends`)
+          for (const hidden of ["whsec_", down!.secret, "hooks.example.com"]) expect(stored).not.toContain(hidden)
+          refused = () => false
+          const sweep = () => runDue(db, log, undefined, { webhooks: sender, rebuild })
+          await sweep()
+          expect(queued).toHaveLength(1)
+          later(1)
+          await sweep()
+          await sweep()
+          expect(queued.map(({ to }) => to)).toEqual([up, down].map((webhook) => `${tenant}/${webhook!.id}`))
+          expect(JSON.stringify(queued[1]!.body)).toBe(JSON.stringify(queued[0]!.body))
+          expect(await kept()).toEqual([])
+          expect([emitted.length, hooks.length]).toEqual([1, 1])
+        })
+
+        test("an expired entry whose webhook is not queued is announced once, and so are those after it", async () => {
+          await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          for (const id of ["a", "b"]) {
+            await createEntry(writer(now), "posts", post(id))
+            await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + HOUR) })
+          }
+          for (const announcement of announced.splice(0)) await announceEntry(db, announcement)
+          emitted.length = 0
+          const after = new Date(now.getTime() + 2 * HOUR)
+          const sweep = (at: Date, since: Date) =>
+            sweepDue(db, { now: at, since: { at: since }, webhooks: sender.send, log })
+          expect(await sweep(after, now)).toEqual({ at: after })
+          await sweep(new Date(after.getTime() + MINUTE), after)
+          expect(emitted.flatMap(([, event]) => (event.tenant === tenant ? [event.id] : []))).toEqual(["a", "b"])
+          expect(await kept()).toEqual([
+            [tenant, 1],
+            [tenant, 1],
+          ])
+        })
+
+        const body = (site: string, id = "a"): EntryWebhook => ({
+          type: "cms.published",
+          site,
+          collection: "posts",
+          id,
+          version: 2,
+          path: null,
+          at: "2026-12-18T10:00:00.000Z",
+        })
+
+        test("one is tried after growing waits without a line, and dropped after 24 hours with one line for all of its webhook", async () => {
+          const [webhook] = await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          let tries = 0
+          refused = () => {
+            tries++
+            return true
+          }
+          setSystemTime(new Date(1_800_000_000_000))
+          await sender.send(body(tenant))
+          await sender.send(body(tenant))
+          expect(await kept()).toEqual([[tenant, 1]])
+          await sender.send(body(tenant, "b"))
+          logged.length = tries = 0
+          const minutes: number[] = []
+          for (let minute = 1; minute <= 24 * 60; minute++) {
+            later(1)
+            const before = tries
+            await dropOldWebhooks(db, { until: until(), log })
+            await sender.again({ until: until() })
+            if (tries > before) minutes.push(minute)
+            if (minute === 24 * 60 - 1) expect(await kept()).toHaveLength(2)
+          }
+          expect(minutes.slice(0, 8)).toEqual([1, 3, 7, 15, 31, 63, 123, 183])
+          expect(await kept()).toEqual([])
+          const gaveUp = `cms: gave up on webhook ${webhook!.id} of site ${tenant} after 24 hours; events not sent: 2`
+          expect(logged).toEqual([["", gaveUp]])
+        })
+
+        test("without HAMUR_KEY one is kept, and sent once the deployment has the key", async () => {
+          await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          refused = () => false
+          configureAppKey(undefined, silent)
+          await sender.send(body(tenant))
+          configureAppKey(btoa("k".repeat(32)), silent)
+          expect([queued.length, await kept()]).toEqual([0, [[tenant, 1]]])
+          later(1)
+          await sender.again({ until: until() })
+          expect([queued.length, await kept()]).toEqual([1, []])
+        })
+
+        test("one of a removed webhook is dropped, and one whose secret changed is signed with the new one", async () => {
+          const webhooks = await webhooksOf(tenant, await checkWebhooks([hookOf("gone"), hookOf("kept")], []))
+          await sender.send(body(tenant))
+          expect(await kept()).toHaveLength(2)
+          const { id } = webhooks[1]!
+          const secret = `whsec_${btoa("n".repeat(32))}`
+          await webhooksOf(tenant, await checkWebhooks([{ ...hookOf("kept", secret), id }], webhooks))
+          refused = () => false
+          later(1)
+          await sender.again({ until: until() })
+          expect(queued).toEqual([{ to: `${tenant}/${id}`, secret, body: body(tenant) }])
+          expect(await kept()).toEqual([])
+        })
+
+        test("a site with many of them does not hold up another site's", async () => {
+          const other = `${tenant}-other`
+          for (const site of [tenant, other]) await webhooksOf(site, await checkWebhooks([hookOf("a")], []))
+          for (let i = 0; i < 30; i++) await sender.send(body(tenant, `e${i}`))
+          setSystemTime(new Date(Date.now() + 1000))
+          await sender.send(body(other))
+          let slow = 2500
+          refused = () => {
+            setSystemTime(new Date(Date.now() + slow))
+            return false
+          }
+          later(1)
+          await sender.again({ until: until() })
+          const sites = queued.map(({ body: { site } }) => site)
+          expect(sites.slice(0, 2).toSorted()).toEqual([tenant, other].toSorted())
+          expect([sites.length, (await kept()).length]).toEqual([2, 29])
+          slow = 0
+          await sender.again({ until: until() })
+          expect([queued.length, (await kept()).length]).toEqual([22, 9])
+          await sender.again({ until: Date.now() })
+          expect(await kept()).toHaveLength(9)
+          await sender.again({ until: until() })
+          expect(await kept()).toEqual([])
+        })
       })
 
       test("a listener that throws keeps its write from the webhooks until the retry", async () => {

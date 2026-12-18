@@ -19,6 +19,7 @@ import { jsonSchema } from "../json-schema.ts"
 import { bindJson, statement } from "../publish.ts"
 import { createRequestStep } from "../request.ts"
 import { settingsOf } from "../tenants.ts"
+import { SETTINGS_CHANGED } from "./settings.ts"
 import {
   ADMIN_ONLY,
   answerAdminApi,
@@ -555,12 +556,6 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const url = "https://hooks.example.com/t0ken"
         const webhook = { url, secret: SECRET, events: ["published"] }
         type Shown = { feeds: unknown[]; webhooks: Array<{ id: string; url: string; events: string[] }> }
-        const before = process.env.HAMUR_KEY
-        beforeAll(() => void (process.env.HAMUR_KEY = btoa("k".repeat(32))))
-        afterAll(() => {
-          if (before === undefined) delete process.env.HAMUR_KEY
-          else process.env.HAMUR_KEY = before
-        })
         const send = async (init: Parameters<typeof request>[1] = {}, as: AdminDeps = { ...deps, webhooks: true }) => {
           const response = await answerAdminApi(request("/admin/api/settings", { user: "ada", ...init }), as)
           return [response.status, (await response.json()) as Shown] as const
@@ -574,7 +569,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           const { id } = saved.webhooks[0]!
           expect([status, saved]).toEqual([200, { feeds: [], webhooks: [{ id, url, events: ["published"] }] }])
           expect(await send()).toEqual([200, saved])
-          const kept = (await stored("a")) as { mailFrom: string; webhooks: Array<{ secret: string }> }
+          const kept = (await stored("a")) as { mailFrom: string; webhooks: Array<typeof webhook & { id: string }> }
           expect(kept).toEqual({ mailFrom: "a@a.test", webhooks: [{ ...webhook, id, secret: expect.any(String) }] })
           expect(JSON.stringify(kept)).not.toContain(SECRET)
           const changed = { id, url, events: ["deleted"] }
@@ -585,6 +580,32 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
             webhooks: [{ ...changed, secret: kept.webhooks[0]!.secret }],
           })
           expect(await db.sql`select id from cms_audit`).toHaveLength(2)
+        })
+
+        test("a save that another one overtook is a 409, so a replaced secret does not come back", async () => {
+          await site("a")
+          const [, { webhooks }] = await patch({ webhooks: [webhook] })
+          const { id } = webhooks[0]!
+          const first = await stored("a")
+          let replaced: unknown
+          const overtaken = new Proxy(db, {
+            get: (target, key) =>
+              key === "batch" && !replaced
+                ? async (statements: never) => {
+                    await patch({ webhooks: [{ ...webhook, id, secret: `whsec_${btoa("n".repeat(32))}` }] })
+                    replaced = await stored("a")
+                    return target.batch(statements)
+                  }
+                : Reflect.get(target, key),
+          })
+          const late = { feeds, webhooks: [{ id, url, events: ["published", "deleted"] }] }
+          expect(await send({ method: "PATCH", json: late }, { ...deps, webhooks: true, db: () => overtaken })).toEqual(
+            [409, { message: SETTINGS_CHANGED }] as never,
+          )
+          expect(replaced).not.toEqual(first)
+          expect(await stored("a")).toEqual(replaced as never)
+          expect(await db.sql`select id from cms_audit`).toHaveLength(2)
+          expect((await patch(late))[0]).toBe(200)
         })
 
         test("a member who is not an admin neither reads nor writes them; a refused save writes nothing", async () => {

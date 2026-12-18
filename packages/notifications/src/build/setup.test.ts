@@ -413,7 +413,7 @@ test("the app's file of the name, or a layer's, is used in place of a module's",
 test("each misuse of addNotification is a build error, word for word", async () => {
   const errorOf = (calls: string[], use?: string) => failure(contextOf({}, moduleConfig(calls, use)))
   const refused = async (code: string, message: string, calls: string[], use?: string) =>
-    expect(await errorOf(calls, use)).toBe(diagnostic({ code, message }, {}))
+    expect(await errorOf(calls, use)).toBe(diagnostic({ code, message } as never, {}))
   await refused("HAMUR_E6825", 'addNotification takes an absolute .ts, .js or .mjs path (got "entry.ts")', [
     'addNotification("shop:entry", "entry.ts")',
   ])

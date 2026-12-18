@@ -18,7 +18,6 @@ import {
   checkMixedRows,
   derivedFields,
   editedRow,
-  FILE_HASH,
   hiddenRow,
   mergeRows,
   mixedState,
@@ -30,8 +29,8 @@ import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
-import type { Rebuild } from "./rebuild.ts"
-import type { EntryWebhook, SendWebhooks } from "./webhooks.ts"
+import type { AskRebuild, Rebuild } from "./rebuild.ts"
+import { dropOldWebhooks, type EntryWebhook, type SendWebhooks, type Webhooks } from "./webhooks.ts"
 
 export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
 
@@ -788,7 +787,7 @@ export async function deleteEntry(
   await announced(writer, { tenant, collection, id, version })
 }
 
-type Revision = { version: number | string; entry: unknown; created_at: unknown }
+type Revision = { version: number; entry: Record<string, unknown>; at: number }
 
 /** A time as a dialect reads it back, from a column or from the JSON of a revision. */
 function timeOf(value: unknown): number {
@@ -802,9 +801,11 @@ const isSet = (value: unknown) => value !== null && value !== undefined
 
 const isHidden = (entry: Record<string, unknown>) => Number(entry.hidden) === 1
 
-/** Whether the row of a revision was written over a file entry of a mixed collection, which visitors read where they do not read the row. */
-const overFile = (entry: Record<string, unknown>) =>
-  typeof entry.data === "object" && entry.data !== null && FILE_HASH in entry.data
+/** Whether the app has a file entry of this id, which visitors read where they do not read the row. */
+const hasFile = async (
+  files: MixedCollections["files"] | undefined,
+  { collection, id }: Pick<Announcement, "collection" | "id">,
+): Promise<boolean> => ((await files?.(collection)) ?? []).some((file) => file.id === id)
 
 /** Whether the read gate passes the row of a revision at `at`, hidden or not. */
 function passesGate(entry: Record<string, unknown>, at: number): boolean {
@@ -820,9 +821,9 @@ function passesGate(entry: Record<string, unknown>, at: number): boolean {
 /** What visitors read of an entry at `at`: its row, the file entry under a row the gate holds back, or nothing. */
 type Seen = "row" | "file" | "none"
 
-function seenOf(entry: Record<string, unknown>, at: number): Seen {
+function seenOf(entry: Record<string, unknown>, file: boolean, at: number): Seen {
   if (passesGate(entry, at)) return isHidden(entry) ? "none" : "row"
-  return overFile(entry) ? "file" : "none"
+  return file ? "file" : "none"
 }
 
 type EntryEventName = "cms.published" | "cms.unpublished"
@@ -838,29 +839,27 @@ const pathIn = (entry: Record<string, unknown>) => (typeof entry.path === "strin
  * The app event of the write of `version`, decided by its revision and the one before it at the moment of that write, so a late
  * announce of an older version emits what that write did: `cms.published` when visitors read the entry the write left and either
  * read its row or now read something else, `cms.unpublished` when the write took from them an entry they read, or for an entry
- * whose `unpublish_at` passed; none for a write that leaves what visitors read as it was, unless they read its row.
+ * whose `unpublish_at` passed; none for a write that leaves what visitors read as it was, unless they read its row. `file` says
+ * whether the app has a file entry of its id.
  */
 function entryEvent(
-  dialect: Dialect,
   revisions: readonly Revision[],
   version: number,
   expired: boolean,
+  file: boolean,
 ): EntryEvent | undefined {
-  const revisionOf = (at: number) => revisions.find((row) => versionOf(row.version) === at)
-  const entryOf = (revision: Revision | undefined) =>
-    revision && (readJson(dialect, revision.entry) as Record<string, unknown>)
+  const revisionOf = (at: number) => revisions.find((row) => row.version === at)
   const written = revisionOf(version)
-  const after = entryOf(written)
-  if (!after) return undefined
+  if (!written) return undefined
+  const after = written.entry
   const path = pathIn(after)
-  if (expired)
-    return { name: overFile(after) ? "cms.published" : "cms.unpublished", path, at: isoOf(after.unpublish_at) }
-  const time = timeOf(written!.created_at)
-  const at = isoOf(written!.created_at)
-  const now = seenOf(after, time)
+  if (expired) return { name: file ? "cms.published" : "cms.unpublished", path, at: isoOf(after.unpublish_at) }
+  const time = written.at
+  const at = new Date(time).toISOString()
+  const now = seenOf(after, file, time)
   if (now === "row") return { name: "cms.published", path, at }
-  const before = entryOf(revisionOf(version - 1))
-  const was = before ? seenOf(before, time) : overFile(after) ? "file" : "none"
+  const before = revisionOf(version - 1)?.entry
+  const was = before ? seenOf(before, file, time) : file ? "file" : "none"
   if (now === was) return undefined
   return { name: now === "file" ? "cms.published" : "cms.unpublished", path, at }
 }
@@ -868,30 +867,17 @@ function entryEvent(
 /** What an announce tells outside the app, after its event and before its version is marked. */
 interface Outgoing {
   webhooks: SendWebhooks | undefined
+  /** Keeps the mark that a rebuild is owed. */
   rebuild(): Promise<void>
 }
 
-/** A rebuild that cannot be asked for is logged and holds no mark back. */
-const outgoing = (
-  webhooks: SendWebhooks | undefined,
-  rebuild: (() => Promise<void>) | undefined,
-  log: () => NonNullable<Sweep["log"]>,
-): Outgoing => ({
-  webhooks,
-  async rebuild() {
-    try {
-      await rebuild?.()
-    } catch (error) {
-      log().error(error, "cms: the rebuild of the static site could not be asked for")
-    }
-  },
-})
-
-/** The webhook body of a delete from the trash, at the time of its audit row; none when visitors read the file entry the row was written over. */
+/** The webhook body of a delete from the trash, at the time of its audit row; none when visitors read the file entry under the row. */
 async function deletedBody(
   db: Database,
   { tenant, collection, id, version }: Announcement,
+  file: boolean,
 ): Promise<EntryWebhook | undefined> {
+  if (file) return undefined
   const audit = await db.first<{
     at: unknown
   }>`SELECT at FROM cms_audit WHERE tenant_id = ${tenant} AND action = 'delete' AND collection = ${collection} AND entry_id = ${id} AND version = ${version}`
@@ -900,7 +886,6 @@ async function deletedBody(
     entry: unknown
   }>`SELECT entry FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${version}`
   const entry = (revision && readJson(db.dialect, revision.entry)) as Record<string, unknown> | undefined
-  if (entry && overFile(entry)) return undefined
   return {
     type: "cms.deleted",
     site: tenant,
@@ -915,7 +900,7 @@ async function deletedBody(
 /**
  * Emits the event of each write after `from` up to `to`, in order, and `mark`s each one an event was emitted for, then `to`: a
  * listener that throws stops there, with what came before it marked, so its write stays to announce. `expired` decides `to`.
- * Each event goes to the site's webhooks once its listeners ran, and all of them ask for one rebuild.
+ * Each event goes to the site's webhooks once its listeners ran, and all of them owe one rebuild.
  */
 async function emitWrites(
   db: Database,
@@ -923,25 +908,31 @@ async function emitWrites(
   from: number,
   to: number,
   expired: boolean,
+  file: boolean,
   tell: Outgoing,
   mark: (version: number) => Promise<unknown>,
 ): Promise<void> {
   if (to <= from) return
-  const revisions =
-    await db.sql<Revision>`SELECT version, entry, created_at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${from} AND version <= ${to}`
-  let changed = false
-  try {
-    for (let version = from + 1; version <= to; version++) {
-      const event = entryEvent(db.dialect, revisions, version, expired && version === to)
-      if (!event) continue
-      const { name, path, at } = event
-      await emitAppEvent(name, { tenant, collection, id, version, path })
-      changed = true
-      await tell.webhooks?.({ type: name, site: tenant, collection, id, version, path, at })
-      if (version < to) await mark(version)
-    }
-  } finally {
-    if (changed) await tell.rebuild()
+  const rows = await db.sql<{
+    version: number | string
+    entry: unknown
+    created_at: unknown
+  }>`SELECT version, entry, created_at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${from} AND version <= ${to}`
+  const revisions = rows.map(({ version, entry, created_at }) => ({
+    version: versionOf(version),
+    entry: readJson(db.dialect, entry) as Record<string, unknown>,
+    at: timeOf(created_at),
+  }))
+  let owed = false
+  for (let version = from + 1; version <= to; version++) {
+    const event = entryEvent(revisions, version, expired && version === to, file)
+    if (!event) continue
+    const { name, path, at } = event
+    await emitAppEvent(name, { tenant, collection, id, version, path })
+    await tell.webhooks?.({ type: name, site: tenant, collection, id, version, path, at })
+    if (!owed) await tell.rebuild()
+    owed = true
+    if (version < to) await mark(version)
   }
   await mark(to)
 }
@@ -995,22 +986,32 @@ async function askAgain(db: Database, ask: AskSearch, until: number, log: NonNul
  * is announced the same way from it, and goes, as does one an announce of a later version covers. `expired`, for an entry whose
  * `unpublish_at` has passed, announces it even when its version is announced.
  *
- * An ask that fails holds back no event: its row in `cms_search_asks`, written before the version is marked, keeps it for the sweep.
- * `webhooks` gets each event, and `cms.deleted` for a delete from the trash; `rebuild` is called once for what visitors read anew.
+ * Nothing outside the app fails an announce: a search ask, a webhook and a rebuild that fail are kept before the version is marked, in
+ * `cms_search_asks`, `cms_webhook_sends` and the storage key `cms:rebuild`, for the sweep.
+ * `files` gives the file entries a row may be over. `webhooks` gets each event, and `cms.deleted` for a delete from the trash; `rebuild` is
+ * asked before a version is marked and posted after all of them, so a slow hook repeats nothing.
  */
 export async function announceEntry(
   db: Database,
   announcement: Announcement,
   {
     expired = false,
+    files,
     search,
     webhooks,
     rebuild,
     log,
-  }: { expired?: boolean; log?: Sweep["log"] } & Pick<Sweep, "search" | "webhooks" | "rebuild"> = {},
+  }: { expired?: boolean; log?: Sweep["log"] } & Pick<Sweep, "files" | "search" | "webhooks" | "rebuild"> = {},
 ): Promise<void> {
   const logger = () => log ?? useLogger().child({ name: "cms" })
-  const tell = outgoing(webhooks, rebuild, logger)
+  let owed = false
+  const tell: Outgoing = {
+    webhooks,
+    async rebuild() {
+      owed = true
+      await rebuild?.ask()
+    },
+  }
   const { tenant, collection, id, version } = announcement
   const entry = { tenant, collection, id }
   const row = await db.first<{
@@ -1031,12 +1032,13 @@ export async function announceEntry(
     await db.run`${unasked(tenant, collection)}`
     logger().error(error, notAsked(tenant, collection))
   }
+  const file = await hasFile(files, entry)
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
-    await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, tell, async (at) => {
+    await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, file, tell, async (at) => {
       await db.run`UPDATE cms_deletes SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted} AND announced_version < ${at}`
     })
-    const body = webhooks && (await deletedBody(db, { ...entry, version: deleted }))
+    const body = webhooks && (await deletedBody(db, { ...entry, version: deleted }, file))
     if (body) await webhooks!(body)
     await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted}`
   }
@@ -1047,11 +1049,13 @@ export async function announceEntry(
       expired ? Math.min(announced, version - 1) : announced,
       version,
       expired,
+      file,
       tell,
       async (at) => {
         await db.run`UPDATE cms_entries SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${at}`
       },
     )
+  if (owed) await rebuild?.post?.()
 }
 
 /**
@@ -1071,13 +1075,15 @@ export interface Sweep {
   holds?(): boolean
   /** Default `announceEntry` on `db`. */
   announce?(announcement: Announcement, expired: boolean): Promise<void>
+  /** Which file entries the default `announce` finds under the rows of a mixed collection. */
+  files?: MixedCollections["files"] | undefined
   /** What the default `announce` hands the collection of each entry to. */
   search?: AskSearch | undefined
   /** What the default `announce` hands each event to. */
   webhooks?: SendWebhooks | undefined
-  /** What the default `announce`, and the announce of a menu, calls for the rebuild of a static site. */
-  rebuild?: (() => Promise<void>) | undefined
-  log?: { error(error: unknown, message: string): void }
+  /** What the default `announce`, and the announce of a menu, asks for the rebuild of a static site. Without `post` the caller posts it. */
+  rebuild?: AskRebuild | undefined
+  log?: { error(message: string): void; error(error: unknown, message: string): void }
 }
 
 type Due = { tenant_id: string; id: string; collection: string; version: number | string }
@@ -1111,6 +1117,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
     ((announcement: Announcement, expired: boolean) =>
       announceEntry(db, announcement, {
         expired,
+        files: sweep.files,
         search: sweep.search,
         webhooks: sweep.webhooks,
         rebuild: sweep.rebuild,
@@ -1194,7 +1201,9 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
 /** The lease of `cms:due` in seconds, one schedule apart: the sweep stops taking steps `SWEEP_MARGIN` ms before it ends. */
 const LEASE = 60
 const SWEEP_MARGIN = 10_000
-/** The end of the sweep's time, in ms, that announces leave to the search indexes. */
+/** The end of the sweep's time, in ms, that each step after the announces has for itself; the hook's is the time it has to answer. */
+const REBUILD_SHARE = 10_000
+const WEBHOOK_SHARE = 5000
 const SEARCH_SHARE = 10_000
 /** The end of that share the asks of `cms_search_asks` leave to the sweep of the indexes. */
 const REPAIR_SHARE = 5000
@@ -1215,14 +1224,18 @@ function cursorOf(stored: StoredCursor | null | undefined): SweepCursor | undefi
 /**
  * `cms:due`: the sweep under `withLock("cms:due")`, so one instance sweeps at a time, and within the lock's lease, so the next
  * minute's run finds it released; what is left is swept then. Its cursor is written only inside the lease, where no other run has
- * taken the lock. A run that finds the lock held does nothing and resolves `false`. What it announced asks for one rebuild, posted at
- * the end with one an earlier post failed.
+ * taken the lock. A run that finds the lock held does nothing and resolves `false`. After the announces, each in a share of the time
+ * they leave: the one rebuild they asked for or an earlier post owes, the webhooks the queue did not take, and the search indexes.
  */
 export async function runDue(
   db: Database,
   log?: Sweep["log"],
   search?: SearchSweep,
-  { webhooks, rebuild }: { webhooks?: SendWebhooks | undefined; rebuild?: Rebuild | undefined } = {},
+  {
+    files,
+    webhooks,
+    rebuild,
+  }: { files?: MixedCollections["files"]; webhooks?: Webhooks | undefined; rebuild?: Rebuild | undefined } = {},
 ): Promise<boolean> {
   const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
   const outcome = await withLock(
@@ -1230,23 +1243,28 @@ export async function runDue(
     async () => {
       const storage = useStorage("data")
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
-      const entriesStop = search ? stop - SEARCH_SHARE : stop
+      const searchStart = search ? stop - SEARCH_SHARE : stop
+      const webhooksStart = webhooks ? searchStart - WEBHOOK_SHARE : searchStart
+      const entriesStop = rebuild ? webhooksStart - REBUILD_SHARE : webhooksStart
       const next = await sweepDue(db, {
         holds: () => Date.now() < entriesStop,
         ...(since ? { since } : {}),
         ...(log ? { log } : {}),
+        files,
         search: search?.ask,
-        webhooks,
-        rebuild: rebuild?.ask,
+        webhooks: webhooks?.send,
+        ...(rebuild ? { rebuild: { ask: rebuild.ask } } : {}),
       })
       if (next && Date.now() < stop)
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
       const ownLog = log ?? useLogger().child({ name: "cms" })
+      if (Date.now() < stop) await rebuild?.post()
+      await dropOldWebhooks(db, { until: searchStart, log: ownLog })
+      await webhooks?.again({ until: searchStart })
       if (search) {
         await askAgain(db, search.ask, stop - REPAIR_SHARE, ownLog)
         await search.sweep({ until: stop, log: ownLog })
       }
-      if (Date.now() < stop) await rebuild?.again(ownLog)
     },
     { ttl: LEASE },
   )

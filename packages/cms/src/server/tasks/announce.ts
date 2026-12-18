@@ -5,7 +5,7 @@ import { defineTask } from "hamur/server"
 import { announceMenus, type MenuAnnouncement } from "../menus.ts"
 import { announceEntry, type Announcement } from "../publish.ts"
 import { rebuild, webhooks } from "../site-outgoing.ts"
-import { searchIndexes } from "../site-search.ts"
+import { mixedFiles, searchIndexes } from "../site-search.ts"
 
 export default defineTask({
   description:
@@ -13,7 +13,12 @@ export default defineTask({
   run: (announcement: Announcement | MenuAnnouncement) => {
     const db = useDatabase(connection)
     return "menus" in announcement
-      ? announceMenus(db, announcement, rebuild?.post)
-      : announceEntry(db, announcement, { search: searchIndexes.ask, webhooks, rebuild: rebuild?.post })
+      ? announceMenus(db, announcement, rebuild)
+      : announceEntry(db, announcement, {
+          files: mixedFiles,
+          search: searchIndexes.ask,
+          webhooks: webhooks?.send,
+          rebuild,
+        })
   },
 })

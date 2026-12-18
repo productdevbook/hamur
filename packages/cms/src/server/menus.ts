@@ -13,6 +13,7 @@ import type { Database } from "@hamur/db"
 import type { CmsMenuItem } from "../types.ts"
 import { menusTag } from "./cache-tags.ts"
 import { bindJson, readJson, statement } from "./publish.ts"
+import type { AskRebuild } from "./rebuild.ts"
 
 /** The ids one query of entries names, below the 100 values a D1 statement binds. */
 const CHUNK = 90
@@ -161,11 +162,12 @@ const unannounced = (db: Database, tenant: string, writeId: string) =>
 export async function announceMenus(
   db: Database,
   { tenant, menus }: MenuAnnouncement,
-  rebuild?: () => Promise<void>,
+  rebuild?: AskRebuild,
 ): Promise<void> {
   await revalidateTag(menusTag(tenant), { mode: "expire" })
-  await rebuild?.()
+  await rebuild?.ask()
   await db.run`DELETE FROM cms_menu_writes WHERE tenant_id = ${tenant} AND write_id = ${menus}`
+  await rebuild?.post?.()
 }
 
 /** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */

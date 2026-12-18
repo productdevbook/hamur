@@ -7,4 +7,9 @@ const input: StandardSchemaV1<EntryWebhook, EntryWebhook> = {
   "~standard": { version: 1, vendor: "@hamur/cms", validate: (value) => ({ value: value as EntryWebhook }) },
 }
 
-export default defineNotification({ input, webhook: (body) => body })
+const notification: ReturnType<typeof defineNotification<EntryWebhook>> = defineNotification({
+  input,
+  webhook: (body) => body,
+})
+
+export default notification

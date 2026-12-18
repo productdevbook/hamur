@@ -28,7 +28,7 @@ import { createSqlFragment } from "hamur/server/internal"
 import { setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
-import { saveSettings } from "./admin/settings.ts"
+import { saveSettings, settingsForSave, type SettingsChange } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
 import { createCollection, deleteCollection, updateCollection } from "./collections.ts"
 import { createEntryStore } from "./entries.ts"
@@ -159,6 +159,8 @@ function suite(
       tenant,
       announce: (announcement: MenuAnnouncement) => announceMenus(db, announcement),
     })
+    const save = async (change: SettingsChange) =>
+      saveSettings(db, tenant, "ada", change, await settingsForSave(db, tenant))
     const rows = async () => (await listRedirects(site())).items.map(({ from, to, source }) => [from, to, source])
     const answer = async (path: string, files?: MixedFiles, trailingSlash?: string) => {
       const step = createRequestStep({
@@ -654,14 +656,14 @@ function suite(
         for (const path of ["/güncel.xml", "/llms.txt", "/llms-full.txt", "/a.md"])
           expect(await ask(none, path), path).toEqual([301, "/x"])
         await publishEntry(writer(), "posts", "a", { version: 1 })
-        await saveSettings(db, tenant, "ada", { feeds })
+        await save({ feeds })
         const all = outputs(["posts"])
         expect(await ask(all, "/güncel.xml")).toEqual([200, expect.stringContaining("application/rss+xml")])
         expect(await ask(all, "/llms.txt")).toEqual([200, "text/plain; charset=utf-8"])
         expect(await ask(all, "/llms-full.txt")).toEqual([200, "text/plain; charset=utf-8"])
         expect(await ask(all, "/a.md")).toEqual([200, "text/markdown; charset=utf-8"])
         expect(await ask(all, "/old")).toEqual([301, "/llms.txt"])
-        await saveSettings(db, tenant, "ada", { feeds: [] })
+        await save({ feeds: [] })
         all.forgetFeeds(tenant)
         await unpublishEntry(writer(), "posts", "a", { version: 2 })
         expect(await ask(all, "/güncel.xml")).toEqual([301, "/x"])
@@ -674,7 +676,7 @@ function suite(
         const visit = createEvent(new Request("https://a.test/admin/api/redirects"))
         const held = { ...site(), outputAt: (path: string) => at(visit, path) }
         await saveRedirect(held, { from: "/güncel.xml", to: "/x" })
-        await saveSettings(db, tenant, "ada", { feeds })
+        await save({ feeds })
         forgetFeeds(tenant)
         expect((await listRedirects(held)).items).toMatchObject([{ from: "/güncel.xml", heldBy: "a feed" }])
         expect(await failure(saveRedirect(held, { from: "/g%C3%BCncel.xml", to: "/y" }))).toEqual({
@@ -990,13 +992,13 @@ function suite(
         await revalidateSettings()
         expect(await read()).toEqual({ ...row, plan: "free" })
         const feeds = [{ path: "/feed.xml", collections: ["posts"] }]
-        await saveSettings(db, tenant, "ada", { feeds })
+        await save({ feeds })
         const settings = { theme: "dark", feeds }
         expect(await read()).toEqual({ ...row, plan: "free", settings })
         await db.run`update cms_tenants set plan = 'team' where id = ${tenant}`
         const webhook = { id: "w", url: "https://hooks.example.com/", secret: "sealed", events: ["deleted" as const] }
         const webhooks = [webhook]
-        await saveSettings(db, tenant, "ada", { webhooks })
+        await save({ webhooks })
         expect(await read()).toEqual({ ...row, plan: "team", settings })
       })
 

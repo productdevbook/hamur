@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test"
 import { sealFor } from "hamur/server/internal"
+import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { postWebhook } from "../../../notifications/src/server/webhook.ts"
 import type { EntryWebhook, Notify, Webhook, WebhookRecipient } from "./webhooks.ts"
 
@@ -16,12 +17,9 @@ mock.module("#hamur/notifications/config", () => ({
 const { default: notification } = await import("./notifications/entry.ts")
 const { checkWebhooks, createWebhooks, WEBHOOKS_MAX } = await import("./webhooks.ts")
 
-const key = process.env.HAMUR_KEY
-beforeAll(() => void (process.env.HAMUR_KEY = btoa("k".repeat(32))))
-afterAll(() => {
-  if (key === undefined) delete process.env.HAMUR_KEY
-  else process.env.HAMUR_KEY = key
-})
+const silent = { dev: false, warn: () => {} }
+beforeEach(() => configureAppKey(btoa("k".repeat(32)), silent))
+afterAll(() => configureAppKey(undefined, silent))
 
 const SECRET = `whsec_${btoa("s".repeat(32))}`
 const url = "https://hooks.example.com/t0ken"
@@ -110,8 +108,8 @@ const senderOf = (settings: unknown, notify: Notify) =>
   createWebhooks({
     database: () => ({ first: async () => settings && { settings: JSON.stringify(settings) } }) as never,
     notify,
-    log: () => ({ error: (message) => void logged.push(message) }),
-  })
+    log: () => ({ error: (message: unknown) => void logged.push(String(message)) }),
+  }).send
 /** Posts each delivery through the channel's own request, to the local receiver. */
 async function deliver(recipient: WebhookRecipient, input: EntryWebhook) {
   const { webhook } = notification as unknown as { webhook(input: EntryWebhook): unknown }
@@ -140,9 +138,10 @@ test("each webhook that lists the event is a queued recipient of its own and get
     { path: "/one", body },
     { path: "/two", body },
   ]
-  expect(received).toEqual([...round, ...round])
+  const byPath = received.toSorted((a, b) => a.path.localeCompare(b.path))
+  expect(byPath).toEqual([round[0]!, round[0]!, round[1]!, round[1]!])
   const ids = webhooks.slice(0, 2).map(({ id }) => `CmsWebhook a/${id}`)
-  expect(calls[0]).toEqual(["cms:entry", ids, { queue: true }])
+  expect(calls.slice(0, 2)).toEqual(ids.map((id) => ["cms:entry", [id], { queue: true }]))
   await send({ ...body, type: "cms.unpublished" })
   expect(received.at(-1)).toEqual({ path: "/three", body: { ...body, type: "cms.unpublished" } })
 })

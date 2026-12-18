@@ -31,7 +31,7 @@ import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { checkFeeds } from "../feeds.ts"
 import { checkWebhooks } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
-import { readSettings, saveSettings, storedWebhooks, type SettingsChange } from "./settings.ts"
+import { readSettings, saveSettings, settingsForSave, type SettingsChange, type SettingsRead } from "./settings.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminCollection, AdminDeps, AdminRole } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
@@ -395,8 +395,7 @@ async function redirects(event: HamurEvent, site: RedirectSite): Promise<Respons
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
-  db: Database,
-  tenant: string,
+  stored: SettingsRead,
   pages: readonly string[],
 ): Promise<SettingsChange> {
   const other = Object.keys(body).find((key) => key !== "feeds" && key !== "webhooks")
@@ -407,7 +406,7 @@ async function settingsChange(
     ...(feeds === undefined && webhooks !== undefined
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
-    ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, await storedWebhooks(db, tenant)) }),
+    ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, stored.webhooks) }),
   }
 }
 
@@ -444,8 +443,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method !== "PATCH") return answerMessage(404, "Not Found")
     if (!editable) return answerMessage(403, SETTINGS_ADMIN_ONLY)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
-    const change = await settingsChange(await bodyOf(event), deps, db, tenant, pages)
-    await saveSettings(db, tenant, access.user, change)
+    const body = await bodyOf(event)
+    const stored = await settingsForSave(db, tenant)
+    const change = await settingsChange(body, deps, stored, pages)
+    await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)
     return answer(await readSettings(db, tenant, read))
   }
