@@ -215,7 +215,7 @@ export function createContentUpdater({
   }
 }
 
-/** Whether the dev route answers `<kind>/<name>.json`: an exposed collection the index holds, and for `search` one with a search index. */
+/** Whether the dev route answers `<kind>/<name>.json`: a chunk of an exposed collection the index holds, a search index of an exposed collection that has one. */
 export function devRouteServes(
   config: ContentConfig,
   kind: "chunks" | "search",
@@ -223,8 +223,8 @@ export function devRouteServes(
   search: readonly string[],
 ): boolean {
   const collection = Object.hasOwn(config.collections, name) ? config.collections[name]! : undefined
-  if (!collection || collection.expose === false || rowsOnly(collection)) return false
-  return kind === "chunks" || search.includes(name)
+  if (!collection || collection.expose === false) return false
+  return kind === "search" ? search.includes(name) : !rowsOnly(collection)
 }
 
 /** Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
@@ -262,7 +262,8 @@ export function setupDev(
       const name = match[2]!
       if (!devRouteServes(config, kind, name, search)) return undefined
       const isPublic = publicIn(hamur)
-      const entries = (await index.read())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur)))
+      const held = rowsOnly(config.collections[name]!) ? [] : (await index.read())[name]!
+      const entries = held.filter((entry) => isPublic(entry, chunkFile(hamur)))
       return Response.json(kind === "chunks" ? entries : searchIndexOf(entries), {
         headers: { "cache-control": "no-store" },
       })

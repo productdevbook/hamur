@@ -8,6 +8,7 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { dbStore } from "../../content/src/runtime/server-store.ts"
+import { searchIndexOf } from "../../content/src/build/search.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const FIXTURE = join(import.meta.dir, "fixtures/db-collections")
@@ -96,19 +97,19 @@ const REFUSALS: Array<[string, Setup, string, string]> = [
     "search",
     { content: '{ search: { collections: ["docs"] } }' },
     "HAMUR_E5394",
-    'content.search.collections[0] "docs" has store: "db"; @hamur/cms builds its search index at run time',
+    'content.search.collections[0] "docs" has store: "db"; its rows are not in the build output',
   ],
   [
     "raw",
     { content: "{ raw: true }" },
     "HAMUR_E5395",
-    'content.raw cannot write the Markdown of collection "docs", which has store: "db"; @hamur/cms serves <path>.md at run time',
+    'content.raw cannot write the Markdown of collection "docs", which has store: "db"; its rows are not in the build output',
   ],
   [
     "llms",
     { content: LLMS, config: SITE },
     "HAMUR_E5396",
-    'content.llms section "Docs" reads collection "docs", which has store: "db"; @hamur/cms serves /llms.txt at run time',
+    'content.llms section "Docs" reads collection "docs", which has store: "db"; its rows are not in the build output',
   ],
   [
     "prerender",
@@ -276,6 +277,9 @@ test(
       '"docs": {"type":"page","expose":true,"store":"db"},',
     )
     expect(await dev.vfs.source("#hamur/content/client", "client")).toContain('"docs": {"type":"page","expose":true},')
+    expect(await dev.vfs.source("#hamur/content/search-index/docs.json", "server")).toBe(
+      JSON.stringify(searchIndexOf([])),
+    )
     const lines: string[] = []
     expect(await runDbCommand({ command: "migrate", out: (line) => lines.push(line) }, dev)).toBe(0)
     expect(lines.at(-1)).toMatch(/^\d+ migrations? applied to "default"$/)

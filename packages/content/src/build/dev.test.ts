@@ -377,7 +377,7 @@ test("refresh of every collection, or of one of rows only, reads no rows and rep
   expect(Object.keys(await index.read())).not.toContain("posts")
 })
 
-test("the dev route serves the chunk of a collection the index holds, never one of rows only, and a search index only where one is built", () => {
+test("the dev route serves the chunk of a collection the index holds, never one of rows only, and a search index only where one is built, rows only included", () => {
   const config: ContentConfig = {
     collections: {
       ...CONFIG.collections,
@@ -389,6 +389,8 @@ test("the dev route serves the chunk of a collection the index holds, never one 
   expect(devRouteServes(config, "search", "blog", [])).toBe(false)
   expect(devRouteServes(config, "search", "blog", ["blog"])).toBe(true)
   expect(devRouteServes(config, "chunks", "posts", [])).toBe(false)
+  expect(devRouteServes(config, "search", "posts", [])).toBe(false)
+  expect(devRouteServes(config, "search", "posts", ["posts"])).toBe(true)
   expect(devRouteServes(config, "chunks", "hidden", [])).toBe(false)
   expect(devRouteServes(config, "chunks", "nope", [])).toBe(false)
 })

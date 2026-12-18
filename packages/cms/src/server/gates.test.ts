@@ -279,20 +279,18 @@ function draftRequest(user?: string, enabled = true): HamurEvent {
   return event
 }
 
-test("in draft mode the request's own check decides: an editor the policies allow cms:readDrafts reads drafts, anyone else reads what a visitor reads, and an app that has no policies or declares no such action fails the request with the authorization error", async () => {
+test("in draft mode the request's own check decides: an editor the policies allow cms:readDrafts reads drafts, anyone else and an app that declares no such action or has no policies read what a visitor reads", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   try {
     const ids = async (event: HamurEvent) => idsOf(await queryStore(store, "posts", {}, event))
-    await expect(ids(draftRequest("editor"))).rejects.toThrow(/^HAMUR_E2296 authorization needs policies/)
+    expect(await ids(draftRequest("editor"))).toEqual(["pub"])
     expect(await ids(draftRequest("editor", false))).toEqual(["pub"])
     policiesOf(true)
     expect(await ids(draftRequest("editor"))).toEqual(["draft", "due", "gone", "pub"])
     expect(await ids(draftRequest("author"))).toEqual(["pub"])
     expect(await ids(draftRequest())).toEqual(["pub"])
     policiesOf(false)
-    await expect(ids(draftRequest("editor"))).rejects.toThrow(
-      /^HAMUR_E2299 "cms:readDrafts" is not an action of the authorization schema/,
-    )
+    expect(await ids(draftRequest("editor"))).toEqual(["pub"])
   } finally {
     setAuthz(undefined)
     setDbStore(byRequest)

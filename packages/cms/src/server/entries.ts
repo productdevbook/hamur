@@ -9,7 +9,7 @@ import {
   type HamurEvent,
   type SqlFragment,
 } from "hamur/server"
-import { createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
+import { createSqlFragment, declaresAction, isCacheFork, isPrerender } from "hamur/server/internal"
 import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
@@ -53,8 +53,11 @@ export interface EntryStoreOptions {
   maxValues?: number
 }
 
+/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts. */
 const readsDrafts = async (event: HamurEvent, tenant: string): Promise<boolean> =>
-  useDraftMode(event).enabled && (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))
+  useDraftMode(event).enabled &&
+  (await declaresAction("cms:readDrafts")) &&
+  (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))
 
 async function fromRequest(given: HamurEvent | undefined): Promise<EntryRequest> {
   const event = given ?? useEvent()

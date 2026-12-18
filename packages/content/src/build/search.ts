@@ -18,7 +18,7 @@ import { HAMUR_E5324 } from "../diagnostics/HAMUR_E5324.ts"
 import { HAMUR_E5325 } from "../diagnostics/HAMUR_E5325.ts"
 import { HAMUR_E5326 } from "../diagnostics/HAMUR_E5326.ts"
 import { HAMUR_E5394 } from "../diagnostics/HAMUR_E5394.ts"
-import { buildsRows } from "./db.ts"
+import { buildsRows, rowsOnly } from "./db.ts"
 
 /** Code blocks are not indexed: they are a large share of a docs site and mostly noise as search text. */
 const INDEXED = resolveSectionOptions({ ignoredTags: ["pre"] })
@@ -76,7 +76,7 @@ export function searchLoadersHook(): ImportHook {
   }
 }
 
-/** Returns the collections that get a search index. */
+/** Returns the collections that get a search index; under `hamur dev` the index of a collection of rows only is empty. */
 export function setupSearch(
   options: ContentOptions,
   config: ContentConfig,
@@ -87,9 +87,11 @@ export function setupSearch(
   const resolver = createResolver(import.meta.url)
   const devLoad = hamur.options.dev ? resolver.resolve("../runtime/dev-client.ts") : undefined
   for (const name of names) {
+    const rows = hamur.options.dev && rowsOnly(config.collections[name]!)
     const index = async () => {
       const isPublic = publicIn(hamur)
-      return searchIndexOf((await entries())[name]!.filter((entry) => isPublic(entry, chunkFile(hamur))))
+      const held = rows ? [] : (await entries())[name]!
+      return searchIndexOf(held.filter((entry) => isPublic(entry, chunkFile(hamur))))
     }
     addTemplate({
       filename: `content/search-index/${name}.json`,

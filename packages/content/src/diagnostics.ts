@@ -584,27 +584,26 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5394: {
     title: "content.search lists a collection of store db",
-    message:
-      'content.search.collections[{index}] "{name}" has store: "db"; @hamur/cms builds its search index at run time',
+    message: 'content.search.collections[{index}] "{name}" has store: "db"; its rows are not in the build output',
     cause:
       '`content.search.collections` names a collection with `store: "db"` on a server preset. An index built at build would never show a publish.',
-    fix: "Remove it from `content.search.collections` and list it in `cms.search.collections`.",
+    fix: 'Remove it from `content.search.collections`; on a server preset the search index has no collection with `store: "db"`.',
   },
   HAMUR_E5395: {
     title: "content.raw with a page collection of store db",
     message:
-      'content.raw cannot write the Markdown of collection "{name}", which has store: "db"; @hamur/cms serves <path>.md at run time',
+      'content.raw cannot write the Markdown of collection "{name}", which has store: "db"; its rows are not in the build output',
     cause:
       '`content.raw` is on, on a server preset, and a page collection sets `store: "db"`. A file written at build would never show a publish.',
-    fix: "Turn `content.raw` off; `@hamur/cms` answers `<path>.md` of its entries.",
+    fix: 'Turn `content.raw` off; on a server preset the entries of a collection with `store: "db"` have no `<path>.md`.',
   },
   HAMUR_E5396: {
     title: "content.llms reads a collection of store db",
     message:
-      'content.llms section "{title}" reads collection "{name}", which has store: "db"; @hamur/cms serves /llms.txt at run time',
+      'content.llms section "{title}" reads collection "{name}", which has store: "db"; its rows are not in the build output',
     cause:
       'A section of `content.llms` reads a collection with `store: "db"` on a server preset. A file written at build would never show a publish.',
-    fix: "Remove the section from `content.llms`; `@hamur/cms` answers `/llms.txt` for its collections.",
+    fix: 'Remove the section from `content.llms`; on a server preset `/llms.txt` lists no collection with `store: "db"`.',
   },
   HAMUR_E5397: {
     title: "content.prerender with a page collection of store db",
