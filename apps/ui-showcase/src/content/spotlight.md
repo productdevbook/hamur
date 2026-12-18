@@ -52,12 +52,12 @@ When the palette opens, focus moves to the `Input`; set the Popup's `initialFocu
 
 ## Or something else
 
-| Component                        | Pick it when                                                           |
-| -------------------------------- | ---------------------------------------------------------------------- |
-| [Autocomplete](autocomplete)     | the field sits in a form and suggests values for it                    |
-| [Combobox](combobox)             | the person picks one value from a list and the field keeps it          |
-| [Dialog](dialog)                 | the popup holds something other than a searchable list of commands     |
-| [Hotkeys](hotkeys)               | a shortcut should run your code and no palette is involved             |
+| Component                    | Pick it when                                                       |
+| ---------------------------- | ------------------------------------------------------------------ |
+| [Autocomplete](autocomplete) | the field sits in a form and suggests values for it                |
+| [Combobox](combobox)         | the person picks one value from a list and the field keeps it      |
+| [Dialog](dialog)             | the popup holds something other than a searchable list of commands |
+| [Hotkeys](hotkeys)           | a shortcut should run your code and no palette is involved         |
 
 ## Examples
 

@@ -1042,9 +1042,7 @@ const unsorted: ComponentInfo[] = [
     blurb: 'A Select all checkbox that is mixed while some files are ticked.',
     more: 'indeterminate and checked come from your state; pressing it ticks all or none.',
     parts: ['Root', 'Indicator'],
-    keys: [
-      ['Space', 'Ticks or unticks the focused checkbox'],
-    ],
+    keys: [['Space', 'Ticks or unticks the focused checkbox']],
   },
   {
     id: 'checkbox-form',
@@ -1053,9 +1051,7 @@ const unsorted: ComponentInfo[] = [
     blurb: 'Checkboxes that share a name and submit one value each.',
     more: 'Every ticked box adds name=value to the form; unticked ones add nothing.',
     parts: ['Root', 'Indicator'],
-    keys: [
-      ['Space', 'Ticks or unticks the focused checkbox'],
-    ],
+    keys: [['Space', 'Ticks or unticks the focused checkbox']],
   },
   {
     id: 'checkbox-group',
@@ -1225,7 +1221,10 @@ const unsorted: ComponentInfo[] = [
     blurb: 'Number fields that write their value as a unit and as a percent.',
     more: 'The format is Intl.NumberFormat options; the value stays a number.',
     parts: ['Root', 'Group', 'Input', 'Increment', 'Decrement'],
-    keys: [['↑ ↓', 'Steps the value'], ['End', 'Jumps to the maximum']],
+    keys: [
+      ['↑ ↓', 'Steps the value'],
+      ['End', 'Jumps to the maximum'],
+    ],
   },
   {
     id: 'number-field-steps',
@@ -1234,7 +1233,11 @@ const unsorted: ComponentInfo[] = [
     blurb: 'A volume that steps by 5, by 1 with Alt and by 25 with Shift.',
     more: 'snapOnStep puts every step on a multiple of its own size, a typed 42 included.',
     parts: ['Root', 'Group', 'Input', 'Increment', 'Decrement'],
-    keys: [['↑ ↓', 'Steps by 5'], ['Alt ↑ ↓', 'Steps by 1'], ['Shift ↑ ↓', 'Steps by 25']],
+    keys: [
+      ['↑ ↓', 'Steps by 5'],
+      ['Alt ↑ ↓', 'Steps by 1'],
+      ['Shift ↑ ↓', 'Steps by 25'],
+    ],
   },
   {
     id: 'slider',
@@ -1635,7 +1638,21 @@ const unsorted: ComponentInfo[] = [
     group: 'Inputs',
     blurb: 'A required number in a form.',
     more: 'Sending without a number, or with one of the wrong length, shows the Field error; the form submits the E.164 number.',
-    parts: ['Root', 'Trigger', 'Flag', 'CallingCode', 'Icon', 'Input', 'Portal', 'Positioner', 'Popup', 'Search', 'Empty', 'List', 'Item'],
+    parts: [
+      'Root',
+      'Trigger',
+      'Flag',
+      'CallingCode',
+      'Icon',
+      'Input',
+      'Portal',
+      'Positioner',
+      'Popup',
+      'Search',
+      'Empty',
+      'List',
+      'Item',
+    ],
     keys: [
       ['+ Digits', 'Write a calling code, which moves the country to its region'],
       ['Tab', 'Moves from the country to the number'],
@@ -1648,7 +1665,21 @@ const unsorted: ComponentInfo[] = [
     group: 'Inputs',
     blurb: 'A short list of countries, in the order given.',
     more: 'countries limits and orders the regions the list offers; a typed calling code still moves the country within it.',
-    parts: ['Root', 'Trigger', 'Flag', 'CallingCode', 'Icon', 'Input', 'Portal', 'Positioner', 'Popup', 'Search', 'Empty', 'List', 'Item'],
+    parts: [
+      'Root',
+      'Trigger',
+      'Flag',
+      'CallingCode',
+      'Icon',
+      'Input',
+      'Portal',
+      'Positioner',
+      'Popup',
+      'Search',
+      'Empty',
+      'List',
+      'Item',
+    ],
     keys: [
       ['+ Digits', 'Write a calling code, which moves the country to its region'],
       ['Tab', 'Moves from the country to the number'],
@@ -2494,7 +2525,8 @@ const unsorted: ComponentInfo[] = [
     id: 'bottom-navigation-floating',
     label: 'Bottom Navigation Floating',
     group: 'Layout',
-    blurb: 'A rounded bar that floats a gap above the bottom edge and keeps only its icons when collapsed.',
+    blurb:
+      'A rounded bar that floats a gap above the bottom edge and keeps only its icons when collapsed.',
     more: 'The bar sits inside its gap from the sides and the bottom; the page pads by the published height plus the same gap.',
     parts: ['Root', 'List', 'Item', 'Link', 'Icon', 'Label'],
     keys: [
@@ -2506,7 +2538,8 @@ const unsorted: ComponentInfo[] = [
     id: 'bottom-navigation-chat',
     label: 'Bottom Navigation Chat',
     group: 'Layout',
-    blurb: 'A message list aligned to the bottom, a message input, and a bar that collapses on a scroll up.',
+    blurb:
+      'A message list aligned to the bottom, a message input, and a bar that collapses on a scroll up.',
     more: 'collapseOnScroll="up" follows a column-reverse list that starts at its end; focusing the input with the keyboard open sets data-keyboard-open and hides the bar.',
     parts: ['Root', 'List', 'Item', 'Link', 'Icon', 'Label'],
     keys: [
@@ -2809,9 +2842,7 @@ const unsorted: ComponentInfo[] = [
     blurb: 'Swatches named in the app’s own words.',
     more: 'labels replaces the color words, the transparency template and the name of no color; the name is the image’s accessible name.',
     parts: ['Root'],
-    keys: [
-      ['—', 'Nothing to press'],
-    ],
+    keys: [['—', 'Nothing to press']],
   },
   {
     id: 'color-swatch-picker',
@@ -4922,9 +4953,7 @@ const unsorted: ComponentInfo[] = [
       'Popup',
       'Calendar',
     ],
-    keys: [
-      ['Enter', 'In the months: sets the start, then commits the range'],
-    ],
+    keys: [['Enter', 'In the months: sets the start, then commits the range']],
   },
   {
     id: 'year-picker',
@@ -4969,9 +4998,7 @@ const unsorted: ComponentInfo[] = [
       'Calendar',
       'Close',
     ],
-    keys: [
-      ['Enter', 'On a year: chooses it and closes'],
-    ],
+    keys: [['Enter', 'On a year: chooses it and closes']],
   },
   {
     id: 'year-range-picker',
@@ -5015,9 +5042,7 @@ const unsorted: ComponentInfo[] = [
       'Popup',
       'Calendar',
     ],
-    keys: [
-      ['Enter', 'Sets the start, then commits the range'],
-    ],
+    keys: [['Enter', 'Sets the start, then commits the range']],
   },
   {
     id: 'week-picker',

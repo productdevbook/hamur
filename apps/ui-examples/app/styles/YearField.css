@@ -122,7 +122,7 @@
 }
 .date-field-clear[data-empty] {
   visibility: hidden;
-}/* Editable: the preview has the input's box with a transparent border, so starting an edit moves
+} /* Editable: the preview has the input's box with a transparent border, so starting an edit moves
 no text; hover shows the border, focus rings it, and an empty preview keeps a 24px target. */
 .editable {
   display: flex;

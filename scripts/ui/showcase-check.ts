@@ -4090,7 +4090,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(sms, 'aria-checked', 'false', 'on mount')
     await email.click()
     await attributeIs(email, 'aria-checked', 'false', 'Email pressed, saving')
-    await until(page, () => pending(email), true, () => 'Email pressed: no data-pending while saving')
+    await until(
+      page,
+      () => pending(email),
+      true,
+      () => 'Email pressed: no data-pending while saving',
+    )
     await until(
       page,
       () => pending(email.locator('.thumb')),
@@ -4099,14 +4104,29 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     await textIs(status, 'Saving Email alerts…', 'Email pressed')
     await textIs(status, 'Email alerts saved', 'Email saved')
-    await until(page, () => pending(email), false, () => 'Email saved: data-pending stayed')
+    await until(
+      page,
+      () => pending(email),
+      false,
+      () => 'Email saved: data-pending stayed',
+    )
     await attributeIs(email, 'aria-checked', 'false', 'Email saved')
     await sms.click()
     await attributeIs(sms, 'aria-checked', 'true', 'SMS pressed, saving')
-    await until(page, () => pending(sms), true, () => 'SMS pressed: no data-pending while saving')
+    await until(
+      page,
+      () => pending(sms),
+      true,
+      () => 'SMS pressed: no data-pending while saving',
+    )
     await textIs(status, 'SMS alerts not saved', 'SMS failed')
     await attributeIs(sms, 'aria-checked', 'false', 'SMS failed: the switch did not go back')
-    await until(page, () => pending(sms), false, () => 'SMS failed: data-pending stayed')
+    await until(
+      page,
+      () => pending(sms),
+      false,
+      () => 'SMS failed: data-pending stayed',
+    )
     await textIs(
       error,
       'Could not save SMS alerts. The switch is back to its last saved value.',
@@ -4116,7 +4136,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Space')
     await attributeIs(email, 'aria-checked', 'true', 'Space on Email')
     await textIs(status, 'Email alerts saved', 'Email saved by keyboard')
-    await until(page, () => error.count(), 0, () => 'a new save left the error showing')
+    await until(
+      page,
+      () => error.count(),
+      0,
+      () => 'a new save left the error showing',
+    )
     return 'a switch shows its new value with data-pending while saving, keeps it when saved, goes back with an alert when the save fails'
   },
   async Field(page) {
@@ -5066,7 +5091,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Enter')
     await dialog.waitFor({ timeout: 3000 })
     await input.pressSequentially('decrease', { delay: 30 })
-    await until(page, () => options.count(), 1, (got) => `${got} actions match "decrease", expected 1`)
+    await until(
+      page,
+      () => options.count(),
+      1,
+      (got) => `${got} actions match "decrease", expected 1`,
+    )
     await page.keyboard.press('Enter')
     await readoutShows(page, 'Font size: 14 px', 'Enter on Decrease font size')
     await stillOpen('after Enter on Decrease font size')
@@ -5076,7 +5106,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await trigger.click()
     await dialog.waitFor({ timeout: 3000 })
     await input.pressSequentially('copy', { delay: 30 })
-    await until(page, () => options.count(), 1, (got) => `${got} actions match "copy", expected 1`)
+    await until(
+      page,
+      () => options.count(),
+      1,
+      (got) => `${got} actions match "copy", expected 1`,
+    )
     await page.keyboard.press('Enter')
     await closed('after Enter on Copy link')
     await readoutShows(page, 'Last command: Copy link', 'Enter on Copy link')
@@ -5095,8 +5130,18 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
 
     await trigger.click()
     await dialog.waitFor({ timeout: 3000 })
-    await until(page, () => options.count(), 8, (got) => `${got} pages on open, expected 8`)
-    await until(page, () => searching.textContent(), '', (got) => `on open the line reads "${got}"`)
+    await until(
+      page,
+      () => options.count(),
+      8,
+      (got) => `${got} pages on open, expected 8`,
+    )
+    await until(
+      page,
+      () => searching.textContent(),
+      '',
+      (got) => `on open the line reads "${got}"`,
+    )
 
     await input.pressSequentially('dia', { delay: 30 })
     await until(
@@ -5106,9 +5151,16 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       (got) => `after typing the line reads "${got}", expected Searching…`,
     )
     if ((await options.count()) !== 8)
-      throw new Error(`${await options.count()} pages while searching, the list should wait for the server`)
+      throw new Error(
+        `${await options.count()} pages while searching, the list should wait for the server`,
+      )
     await until(page, texts, ['Dialog'], (got) => `the results for "dia" are ${got.join()}`)
-    await until(page, () => searching.textContent(), '', (got) => `the line reads "${got}" after the results`)
+    await until(
+      page,
+      () => searching.textContent(),
+      '',
+      (got) => `the line reads "${got}" after the results`,
+    )
     await dialog
       .locator('.combobox-status', { hasText: '1 result' })
       .waitFor({ timeout: 3000 })
@@ -5117,7 +5169,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       })
 
     await input.fill('')
-    await until(page, () => options.count(), 8, (got) => `${got} pages after clearing, expected 8`)
+    await until(
+      page,
+      () => options.count(),
+      8,
+      (got) => `${got} pages after clearing, expected 8`,
+    )
     await input.pressSequentially('access', { delay: 60 })
     await until(
       page,
@@ -5128,7 +5185,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
 
     await input.fill('')
     await input.pressSequentially('zzz', { delay: 30 })
-    await until(page, () => options.count(), 0, (got) => `${got} pages for "zzz", expected 0`)
+    await until(
+      page,
+      () => options.count(),
+      0,
+      (got) => `${got} pages for "zzz", expected 0`,
+    )
     await dialog
       .locator('.combobox-empty', { hasText: 'No pages match your search.' })
       .waitFor({ timeout: 3000 })
@@ -5147,8 +5209,18 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
 
     await trigger.click()
     await dialog.waitFor({ timeout: 3000 })
-    await until(page, () => input.inputValue(), '', (got) => `the Input reads "${got}" after reopening`)
-    await until(page, () => options.count(), 8, (got) => `${got} pages after reopening, expected 8`)
+    await until(
+      page,
+      () => input.inputValue(),
+      '',
+      (got) => `the Input reads "${got}" after reopening`,
+    )
+    await until(
+      page,
+      () => options.count(),
+      8,
+      (got) => `${got} pages after reopening, expected 8`,
+    )
     return 'typing shows Searching… while the old list waits for the server, then the matching pages, an Empty and a Status; a keystroke aborts the earlier search; Enter opens the page and closes; reopening starts from every page'
   },
   async PopoverOpenOnHover(page) {
@@ -5562,7 +5634,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Space')
     await attributeIs(follow, 'aria-pressed', 'false', 'Space on Follow')
     await textIs(status, 'Saved', 'third save')
-    await until(page, () => error.count(), 0, () => 'a new save left the error showing')
+    await until(
+      page,
+      () => error.count(),
+      0,
+      () => 'a new save left the error showing',
+    )
     return 'pressed with data-pending while saving, kept when saved, back to pressed with an alert when the save fails'
   },
   async Avatar(page) {
@@ -6467,14 +6544,18 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const text = async (el: typeof button) => (await el.textContent())?.trim()
     if ((await now()) !== 0) throw new Error(`starts at ${await now()}`)
     if ((await text(button)) !== 'Start') throw new Error(`the button reads ${await text(button)}`)
-    if ((await text(status)) !== 'Ready to upload') throw new Error('the status is not Ready to upload')
+    if ((await text(status)) !== 'Ready to upload')
+      throw new Error('the status is not Ready to upload')
     await button.click()
     await page.waitForFunction(
-      () => Number(document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow')) > 0,
+      () =>
+        Number(document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow')) >
+        0,
       undefined,
       { timeout: 3000 },
     )
-    if ((await text(button)) !== 'Pause') throw new Error('the button does not read Pause while running')
+    if ((await text(button)) !== 'Pause')
+      throw new Error('the button does not read Pause while running')
     if ((await text(status)) !== 'Uploading…') throw new Error('the status is not Uploading…')
     // Pause by keyboard: the value stops where it is.
     await button.focus()
@@ -6483,24 +6564,32 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.waitForTimeout(100)
     const held = await now()
     await page.waitForTimeout(800)
-    if ((await now()) !== held) throw new Error(`the value moved from ${held} to ${await now()} while paused`)
+    if ((await now()) !== held)
+      throw new Error(`the value moved from ${held} to ${await now()} while paused`)
     if ((await text(status)) !== 'Paused') throw new Error('the status is not Paused')
     await button.click()
     await page.waitForFunction(
-      () => document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow') === '100',
+      () =>
+        document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow') === '100',
       undefined,
       { timeout: 8000 },
     )
-    if ((await bar.getAttribute('data-complete')) === null) throw new Error('no data-complete at 100')
-    const width = await page.locator('.host .range-fill').evaluate((el) => (el as HTMLElement).style.width)
+    if ((await bar.getAttribute('data-complete')) === null)
+      throw new Error('no data-complete at 100')
+    const width = await page
+      .locator('.host .range-fill')
+      .evaluate((el) => (el as HTMLElement).style.width)
     if (width !== '100%') throw new Error(`the indicator is ${width} wide at 100`)
-    if ((await text(status)) !== 'Upload complete') throw new Error('the status is not Upload complete')
+    if ((await text(status)) !== 'Upload complete')
+      throw new Error('the status is not Upload complete')
     if ((await text(button)) !== 'Restart') throw new Error('the button does not read Restart')
     await button.focus()
     await page.keyboard.press('Space')
     await page.waitForFunction(
       () => {
-        const value = document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow')
+        const value = document
+          .querySelector('.host [role=progressbar]')
+          ?.getAttribute('aria-valuenow')
         return value !== null && value !== undefined && Number(value) < 100
       },
       undefined,
@@ -6557,13 +6646,17 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
         min: el.getAttribute('aria-valuemin'),
         max: el.getAttribute('aria-valuemax'),
         text: el.getAttribute('aria-valuetext'),
-        label: document.getElementById(el.getAttribute('aria-labelledby') ?? '')?.textContent?.trim(),
+        label: document
+          .getElementById(el.getAttribute('aria-labelledby') ?? '')
+          ?.textContent?.trim(),
       }))
     const temperature = await read(0)
-    if (temperature.label !== 'Room temperature') throw new Error(`first meter is "${temperature.label}"`)
+    if (temperature.label !== 'Room temperature')
+      throw new Error(`first meter is "${temperature.label}"`)
     if (temperature.now !== '21' || temperature.min !== '10' || temperature.max !== '30')
       throw new Error(`the scale is ${temperature.min}..${temperature.max} at ${temperature.now}`)
-    if (!/^21\s?°C$/.test(temperature.text ?? '')) throw new Error(`aria-valuetext "${temperature.text}"`)
+    if (!/^21\s?°C$/.test(temperature.text ?? ''))
+      throw new Error(`aria-valuetext "${temperature.text}"`)
     const budget = await read(1)
     if (budget.label !== 'Budget spent') throw new Error(`second meter is "${budget.label}"`)
     if (budget.now !== '340' || budget.min !== '0' || budget.max !== '500')
@@ -6575,7 +6668,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const widths = await page
       .locator('.host .range-fill')
       .evaluateAll((els) => els.map((el) => (el as HTMLElement).style.width))
-    if (widths.join() !== '55%,68%') throw new Error(`the indicators are ${widths.join(' / ')} wide`)
+    if (widths.join() !== '55%,68%')
+      throw new Error(`the indicators are ${widths.join(' / ')} wide`)
     return `"${temperature.text}" on 10..30 (indicator 55%) and "${budget.text}" on 0..500 (indicator 68%), as aria-valuetext and as visible text`
   },
   async MeterGroup(page) {
@@ -6728,11 +6822,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
   async CollapsibleControlled(page) {
     const trigger = page.locator('.host button', { hasText: 'Delivery notes' })
     const note = page.locator('.host').getByText('Leave the parcel')
-    const button = (name: string) => page.locator('.host').getByRole('button', { name, exact: true })
+    const button = (name: string) =>
+      page.locator('.host').getByRole('button', { name, exact: true })
     const state = (word: string) =>
       page.locator('.host', { hasText: `Panel is ${word}` }).waitFor({ timeout: 3000 })
     const expanded = () => trigger.getAttribute('aria-expanded')
-    if ((await expanded()) !== 'false') throw new Error(`starts with aria-expanded ${await expanded()}`)
+    if ((await expanded()) !== 'false')
+      throw new Error(`starts with aria-expanded ${await expanded()}`)
     if (await note.count()) throw new Error('the closed panel shows its text')
     // A button outside the panel opens it.
     await button('Open').click()
@@ -6774,7 +6870,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host', { hasText: 'Panel is closed' }).waitFor({ timeout: 3000 })
     await page.waitForFunction(
       () =>
-        document.querySelector('.host .collapsible-panel')?.getAttribute('hidden') === 'until-found',
+        document.querySelector('.host .collapsible-panel')?.getAttribute('hidden') ===
+        'until-found',
       undefined,
       { timeout: 3000 },
     )
@@ -6828,7 +6925,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const states = (want: string, step: string) =>
       until(
         page,
-        () => boxes.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        () =>
+          boxes.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
         want,
         (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
       )
@@ -7066,7 +7164,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const states = (want: string, step: string) =>
       until(
         page,
-        () => radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        () =>
+          radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
         want,
         (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
       )
@@ -7103,7 +7202,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const states = (want: string, step: string) =>
       until(
         page,
-        () => radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        () =>
+          radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
         want,
         (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
       )
@@ -7336,7 +7436,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const discount = inputs.nth(1)
     const compact = (el: typeof temperature) => el.inputValue().then((v) => v.replace(/\s/g, ''))
     const shows = (el: typeof temperature, want: string, step: string) =>
-      until(page, () => compact(el), want, (got) => `${step}: reads "${got}", expected "${want}"`)
+      until(
+        page,
+        () => compact(el),
+        want,
+        (got) => `${step}: reads "${got}", expected "${want}"`,
+      )
     await shows(temperature, '21°C', 'on mount')
     await shows(discount, '15%', 'on mount')
     await temperature.focus()
@@ -7646,8 +7751,7 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error(`separator orientations ${separators.join()}`)
     await bar.getByRole('button', { name: 'Select' }).focus()
     const down = await compositePath(page, Array(5).fill('ArrowDown'))
-    if (down !== 'Pen,Eraser,Zoom in,Zoom out,Select')
-      throw new Error(`ArrowDown visited ${down}`)
+    if (down !== 'Pen,Eraser,Zoom in,Zoom out,Select') throw new Error(`ArrowDown visited ${down}`)
     const up = await compositePath(page, ['ArrowUp', 'ArrowRight', 'ArrowLeft'])
     if (up !== 'Zoom out,Zoom out,Zoom out')
       throw new Error(`ArrowUp, ArrowRight, ArrowLeft visited ${up}`)
@@ -11013,8 +11117,20 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Trip: 2026-11-26 to 2026-12-03', 'on mount')
     if ((await page.locator('.host [role=grid]').count()) !== 2)
       throw new Error('the calendar has no two grids')
-    await cellAttribute(page, '2026-11-30', 'data-in-range', '', 'on mount, the last day of November')
-    await cellAttribute(page, '2026-12-01', 'data-in-range', '', 'on mount, the first day of December')
+    await cellAttribute(
+      page,
+      '2026-11-30',
+      'data-in-range',
+      '',
+      'on mount, the last day of November',
+    )
+    await cellAttribute(
+      page,
+      '2026-12-01',
+      'data-in-range',
+      '',
+      'on mount, the first day of December',
+    )
     // A start in the first grid and an end in the second.
     await calendarCell(page, '2026-11-20').click()
     await calendarCell(page, '2026-12-05').click()
@@ -11059,7 +11175,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Stay: 2026-11-10 to 2026-11-15', 'Enter on a booked night')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('ArrowRight')
-    await cellAttribute(page, '2026-11-19', 'data-unavailable', '', 'past the booked nights from November 16')
+    await cellAttribute(
+      page,
+      '2026-11-19',
+      'data-unavailable',
+      '',
+      'past the booked nights from November 16',
+    )
     await page.keyboard.press('Escape')
     await cellAttribute(page, '2026-11-19', 'data-unavailable', null, 'Escape')
     return 'described by the rule, booked nights unavailable, days past them refused once a start is set, a click and Enter on them do nothing, a stay before them commits'
@@ -12017,7 +12139,13 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await cellAttribute(page, '2026-12', 'data-unavailable', '', 'December')
     await calendarCell(page, '2026-12').click({ force: true })
     await page.waitForTimeout(100)
-    await cellAttribute(page, '2026-12', 'data-preview-start', null, 'a press on the closed December')
+    await cellAttribute(
+      page,
+      '2026-12',
+      'data-preview-start',
+      null,
+      'a press on the closed December',
+    )
     await readoutShows(page, 'Lease: none', 'a press on the closed December')
     await calendarNav(page, 'Next year').click()
     await headingsAre(page, ['2027'], 'Next year')
@@ -12298,7 +12426,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await hiddenValueIs(page, '2026-01', 'typing 01/2026')
     await until(
       page,
-      async () => (await page.locator('.host .date-field-input input[aria-invalid="true"]').count()) > 0,
+      async () =>
+        (await page.locator('.host .date-field-input input[aria-invalid="true"]').count()) > 0,
       true,
       () => 'a typed month before min is not aria-invalid',
     )
@@ -12386,7 +12515,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await fieldNamedBy(page, 'Graduation year')
     await openPicker(page, 'the trigger')
     const span = async () => {
-      const heading = (await page.locator('[role=dialog] .calendar-heading').first().textContent()) ?? ''
+      const heading =
+        (await page.locator('[role=dialog] .calendar-heading').first().textContent()) ?? ''
       const [from, to] = heading.split('–').map((part) => Number(part.trim()))
       return [from, to]
     }
@@ -13023,7 +13153,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
             }),
           )
       ).join(' ')
-      if (fills !== expected) throw new Error(`rating ${index} fills ${fills}, expected ${expected}`)
+      if (fills !== expected)
+        throw new Error(`rating ${index} fills ${fills}, expected ${expected}`)
     }
     await ratingTargetsOk(page)
     return 'three images named Rated 4.5 out of 5, 3.5 out of 5 and 2 out of 3; the halves fill 50% of the partial item and the scale of three has three items'
@@ -13035,7 +13166,8 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const waitNow = (want: string) =>
       page.waitForFunction(
         (expected) =>
-          document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow') === expected,
+          document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow') ===
+          expected,
         want,
         { timeout: 3000 },
       )
@@ -13056,7 +13188,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const control = (await page.locator('.host .slider-control').boundingBox())!
     await page.mouse.click(control.x + control.width * 0.2, control.y + control.height / 2)
     await page.waitForFunction(
-      () => Number(document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow')) > 70,
+      () =>
+        Number(document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow')) >
+        70,
       undefined,
       { timeout: 3000 },
     )
@@ -14613,8 +14747,10 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(radio('Yellow'), 'aria-disabled', 'true', 'on mount')
     const rows = await group
       .locator('[role=radio]')
-      .evaluateAll((els) =>
-        new Set((els as unknown as SegmentNode[]).map((el) => el.getBoundingClientRect().top)).size,
+      .evaluateAll(
+        (els) =>
+          new Set((els as unknown as SegmentNode[]).map((el) => el.getBoundingClientRect().top))
+            .size,
       )
     if (rows !== 2) throw new Error(`the swatches are on ${rows} rows, expected 2`)
     await radio('Yellow').click({ force: true })
@@ -16542,7 +16678,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (line.width < line.height * 10) throw new Error('the divider is not a horizontal line')
     const middle = line.y + line.height / 2 - frame.y
     if (Math.abs(middle - frame.height * 0.75) > 3)
-      throw new Error(`the divider is ${Math.round(middle)}px down a frame ${Math.round(frame.height)}px high`)
+      throw new Error(
+        `the divider is ${Math.round(middle)}px down a frame ${Math.round(frame.height)}px high`,
+      )
     return 'a vertical comparison: data-orientation and aria-orientation vertical; ArrowDown 51, ArrowUp 50, Home 0; a press at three quarters of the height sets 75 and puts a horizontal Divider there'
   },
   async ImageCompareControlled(page) {
@@ -16815,15 +16953,22 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const near = (value: number) => value >= 10 && value <= 15
     const scrollTo = (share: number) =>
       scroller.evaluate((el, at) => {
-        const box = el as unknown as { scrollTop: number; scrollHeight: number; clientHeight: number }
+        const box = el as unknown as {
+          scrollTop: number
+          scrollHeight: number
+          clientHeight: number
+        }
         box.scrollTop = Math.round((box.scrollHeight - box.clientHeight) * at)
       }, share)
     const labelOpacity = () =>
-      labels.first().evaluate((el) =>
-        (
-          globalThis as unknown as { getComputedStyle(e: unknown): { opacity: string } }
-        ).getComputedStyle(el).opacity,
-      )
+      labels
+        .first()
+        .evaluate(
+          (el) =>
+            (
+              globalThis as unknown as { getComputedStyle(e: unknown): { opacity: string } }
+            ).getComputedStyle(el).opacity,
+        )
     const before = await gaps()
     if (!near(before.left) || !near(before.right) || !near(before.bottom))
       throw new Error(`the bar is not inside a 12px gap: ${JSON.stringify(before)}`)
@@ -16874,7 +17019,9 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
             messages.last().boundingBox(),
             scroller.boundingBox(),
           ])
-          return !!last && !!list && last.y + last.height <= list.y + list.height + 1 && last.y >= list.y
+          return (
+            !!last && !!list && last.y + last.height <= list.y + list.height + 1 && last.y >= list.y
+          )
         },
         true,
         () => 'the last message is not in view at the bottom of the list',
@@ -16911,7 +17058,12 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (await nav.isVisible()) throw new Error('the bar stays visible while the keyboard is open')
     await page.setViewportSize(size)
     await attributeIs(nav, 'data-keyboard-open', null, 'the viewport back to its size')
-    await until(page, () => nav.isVisible(), true, () => 'the bar did not come back')
+    await until(
+      page,
+      () => nav.isVisible(),
+      true,
+      () => 'the bar did not come back',
+    )
     return 'fourteen messages from the bottom of a column-reverse list; a scroll up collapses the bar and a scroll back expands it; Enter sends and the new message stays in view; a shorter viewport with the input focused sets data-keyboard-open and hides the bar, and the original size brings it back'
   },
   async ImageCropper(page) {
