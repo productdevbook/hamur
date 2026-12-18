@@ -42,6 +42,7 @@ import {
   type Announcement,
   type Writer,
 } from "../src/server/publish.ts"
+import { ownDatabase } from "../../../tests/utils/own-database.ts"
 
 let db: Database
 
@@ -859,16 +860,18 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
 
 suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_outputs")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_outputs")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
 )

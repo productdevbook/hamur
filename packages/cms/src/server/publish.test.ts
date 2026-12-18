@@ -39,6 +39,7 @@ import {
   type Announcement,
   type Writer,
 } from "./publish.ts"
+import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
 const HOUR = 3_600_000
 const CHANGED = (from: number, now: number) =>
@@ -1100,16 +1101,18 @@ suite(
   { batches, exec: true },
 )
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_publish")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? {} : { skip: "HAMUR_TEST_POSTGRES_URL is not set" },
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_publish")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
 )
