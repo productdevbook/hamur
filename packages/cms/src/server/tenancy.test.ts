@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, set
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createAppHandler } from "../../../hamur/src/runtime/handler.ts"
-import { siteBase } from "../../../hamur/src/shared/site.ts"
+import { siteBase, type SiteTenant } from "../../../hamur/src/shared/site.ts"
 import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import { setTenantResolver, siteOfTenant } from "../../../hamur/src/server/tenant-source.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
@@ -143,7 +143,9 @@ const FILES: Record<string, string> = {
  * An app handler with the CMS's source, its gate and request list, the base site's prerendered `/pricing`, the page `/` cached
  * a minute, a route rule's redirect, a middleware of the app, and test steps for the session.
  */
-function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: TenantSource } = {}) {
+function serve(
+  options: { tenancy?: boolean; origin?: string; tenantSource?: TenantSource; tenants?: SiteTenant[] } = {},
+) {
   let renders = 0
   const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
   const tenancy = options.tenancy ?? true
@@ -158,7 +160,10 @@ function serve(options: { tenancy?: boolean; origin?: string; tenantSource?: Ten
     adapter: { render: async () => ({ body: `<p>render ${++renders}</p>` }) },
     rootId: "r",
     runtime: { name: "bun" },
-    site: siteBase({ url: "https://example.com", name: "Example" }, "production"),
+    site: siteBase(
+      { url: "https://example.com", name: "Example", ...(options.tenants ? { tenants: options.tenants } : {}) },
+      "production",
+    ),
     siteEnv: {},
     ...(tenantSource ? { tenantSource } : {}),
     routeRules: { "/": { cache: { maxAge: 60 } }, "/ruled": { redirect: "/" } },
@@ -276,6 +281,14 @@ describe("the tenant source's gate", () => {
     expect(isSuspended("base")).toBe(false)
     expect((await get("http://example.com/")).status).toBe(200)
     expect(warnings.some((line) => line.includes('answered.id \\"base\\" names the base site'))).toBe(true)
+  })
+
+  test("a CMS row with an id site.tenants lists is dropped and never suspends that tenant", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }], { status: "suspended" })
+    const { get } = serve({ tenants: [{ id: "c", hosts: ["c.listed"], url: "https://c.listed" }] })
+    expect((await get("http://c.com/")).status).toBe(404)
+    expect(isSuspended("c")).toBe(false)
+    expect((await get("http://c.listed/")).status).toBe(200)
   })
 
   test("a suspended status is kept past 10,000 other tenants, as long as the resolver keeps the site", async () => {
