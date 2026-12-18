@@ -317,6 +317,14 @@ The view of the `database` tab of `@hamur/devtools`, which the module registers 
 
 ## `@hamur/db/cli`
 
+### `connectionsOf`
+
+```ts
+function connectionsOf(hamur: HamurContext): Record<string, { dialect: "sqlite" | "postgres" | "mysql" }> | undefined
+```
+
+For a module that needs a connection's dialect in the build (`@hamur/cms` picks its migrations by it): the connections `db()` resolved, each with its `dialect`, or `undefined` when `db()` is not in use.
+
 ### `tableProblem`
 
 ```ts

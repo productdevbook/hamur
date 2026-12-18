@@ -1,0 +1,381 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
+import openBunSql from "../../db/src/connectors/bun-sql.ts"
+import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
+import openD1 from "../../db/src/connectors/d1.ts"
+import { fakeD1 } from "../../db/src/connectors/d1-fake.ts"
+import type { Connector } from "../../db/src/runtime/connector.ts"
+import { createDatabase } from "../../db/src/runtime/database.ts"
+import { checksumOf, migrate, type Migration } from "../../db/src/runtime/migrate.ts"
+import type { Database, Dialect } from "../../db/src/types.ts"
+import { ENTRY_MAX_BYTES, assertEntryFits, entrySize } from "./server/entry-size.ts"
+
+const DIR = join(import.meta.dir, "../migrations")
+const NAME = /^(\d{4,})_([a-z0-9_]+)\.sql$/
+
+const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
+  cms_tenants: {
+    columns: ["id", "slug", "name", "plan", "status", "settings", "created_at", "deleted_at"],
+    primaryKey: ["id"],
+  },
+  cms_domains: {
+    columns: ["host", "tenant_id", "verify_token", "verified_at", "is_primary"],
+    primaryKey: ["host"],
+  },
+  cms_memberships: {
+    columns: ["tenant_id", "user_id", "role", "created_at"],
+    primaryKey: ["tenant_id", "user_id"],
+  },
+  cms_invites: {
+    columns: ["tenant_id", "token_hash", "email", "role", "invited_by", "expires_at"],
+    primaryKey: ["tenant_id", "token_hash"],
+  },
+  cms_collections: {
+    columns: ["tenant_id", "name", "schema", "type", "singleton", "version", "created_at", "updated_at"],
+    primaryKey: ["tenant_id", "name"],
+  },
+  cms_entries: {
+    columns: [
+      "tenant_id",
+      "id",
+      "collection",
+      "locale",
+      "path",
+      "status",
+      "data",
+      "body",
+      "author",
+      "version",
+      "write_id",
+      "published_at",
+      "unpublish_at",
+      "announced_version",
+      "hidden",
+      "trashed_at",
+      "translation_of",
+      "review",
+      "created_at",
+      "updated_at",
+    ],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_revisions: {
+    columns: ["tenant_id", "entry_id", "version", "entry", "author", "created_at"],
+    primaryKey: ["tenant_id", "entry_id", "version"],
+  },
+  cms_media: {
+    columns: [
+      "tenant_id",
+      "id",
+      "key",
+      "name",
+      "folder",
+      "type",
+      "bytes",
+      "reserved_bytes",
+      "width",
+      "height",
+      "alt",
+      "focal_x",
+      "focal_y",
+      "version",
+      "status",
+      "trashed_at",
+      "created_at",
+    ],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_media_usage: {
+    columns: ["tenant_id", "media_id", "entry_id"],
+    primaryKey: ["tenant_id", "media_id", "entry_id"],
+  },
+  cms_menus: {
+    columns: ["tenant_id", "id", "name", "items", "version", "updated_at"],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_redirects: {
+    columns: ["tenant_id", "from_path", "to_path", "status", "source", "created_at"],
+    primaryKey: ["tenant_id", "from_path"],
+  },
+  cms_audit: {
+    columns: ["tenant_id", "id", "at", "user_id", "action", "entry_id", "version", "detail"],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_usage: { columns: ["tenant_id", "metric", "value"], primaryKey: ["tenant_id", "metric"] },
+  cms_submissions: {
+    columns: ["tenant_id", "id", "form", "data", "created_at", "status"],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_comments: {
+    columns: ["tenant_id", "id", "entry_id", "parent_id", "author_name", "user_id", "body", "status", "created_at"],
+    primaryKey: ["tenant_id", "id"],
+  },
+}
+
+/** The indexes of a table, other than the primary key; `unique` ones keep a path, a slug or a name once per tenant. */
+const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
+  cms_tenants: [{ unique: true, columns: ["slug"] }],
+  cms_domains: [{ unique: true, columns: ["tenant_id", "is_primary"] }],
+  cms_memberships: [{ unique: false, columns: ["user_id"] }],
+  cms_entries: [
+    { unique: true, columns: ["tenant_id", "collection", "locale", "path"] },
+    { unique: false, columns: ["tenant_id", "collection", "status", "published_at"] },
+  ],
+  cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
+  cms_media_usage: [{ unique: false, columns: ["tenant_id", "entry_id"] }],
+  cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],
+  cms_submissions: [{ unique: false, columns: ["tenant_id", "form", "created_at"] }],
+  cms_comments: [{ unique: false, columns: ["tenant_id", "entry_id", "status"] }],
+}
+
+const DIALECTS: Dialect[] = ["sqlite", "postgres", "mysql"]
+
+async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
+  const files = (await readdir(join(DIR, dialect))).sort()
+  return Promise.all(
+    files.map(async (file) => {
+      const [, id, name] = NAME.exec(file)!
+      const sql = await readFile(join(DIR, dialect, file), "utf8")
+      return { id: id!, name: name!, file, sql, checksum: await checksumOf(sql) }
+    }),
+  )
+}
+
+const names = (rows: Array<Record<string, unknown>>) => rows.map((row) => String(row.name))
+
+async function columnsOf(db: Database, table: string): Promise<string[]> {
+  if (db.dialect === "sqlite") return names(await db.sql`select name from pragma_table_info(${table}) order by cid`)
+  if (db.dialect === "postgres")
+    return names(
+      await db.sql`select column_name as name from information_schema.columns where table_schema = current_schema() and table_name = ${table} order by ordinal_position`,
+    )
+  return names(
+    await db.sql`select column_name as name from information_schema.columns where table_schema = database() and table_name = ${table} order by ordinal_position`,
+  )
+}
+
+async function primaryKeyOf(db: Database, table: string): Promise<string[]> {
+  if (db.dialect === "sqlite")
+    return names(await db.sql`select name from pragma_table_info(${table}) where pk > 0 order by pk`)
+  if (db.dialect === "postgres")
+    return names(
+      await db.sql`select kcu.column_name as name from information_schema.table_constraints tc join information_schema.key_column_usage kcu on kcu.constraint_name = tc.constraint_name and kcu.table_schema = tc.table_schema and kcu.table_name = tc.table_name where tc.constraint_type = 'PRIMARY KEY' and tc.table_schema = current_schema() and tc.table_name = ${table} order by kcu.ordinal_position`,
+    )
+  return names(
+    await db.sql`select column_name as name from information_schema.key_column_usage where table_schema = database() and table_name = ${table} and constraint_name = 'PRIMARY' order by ordinal_position`,
+  )
+}
+
+interface IndexRow {
+  unique: boolean
+  columns: string[]
+}
+
+/** The indexes of a table other than its primary key. `columns` is empty for an index over an expression (the MySQL form of a partial index). */
+async function indexesOf(db: Database, table: string): Promise<IndexRow[]> {
+  if (db.dialect === "sqlite") {
+    const list = await db.sql<{
+      name: string
+      unique: number
+    }>`select name, "unique" from pragma_index_list(${table}) where origin = 'c'`
+    return Promise.all(
+      list.map(async (index) => ({
+        unique: Number(index.unique) === 1,
+        columns: names(await db.sql`select name from pragma_index_info(${index.name}) order by seqno`),
+      })),
+    )
+  }
+  if (db.dialect === "postgres") {
+    const rows = await db.sql<{
+      is_unique: boolean
+      columns: string
+    }>`select i.indisunique as is_unique, array_to_string(array_agg(a.attname order by k.ord), ',') as columns from pg_index i join pg_class t on t.oid = i.indrelid join pg_namespace n on n.oid = t.relnamespace cross join lateral unnest(i.indkey) with ordinality as k(attnum, ord) join pg_attribute a on a.attrelid = t.oid and a.attnum = k.attnum where n.nspname = current_schema() and t.relname = ${table} and not i.indisprimary group by i.indexrelid, i.indisunique`
+    return rows.map((row) => ({ unique: row.is_unique, columns: row.columns.split(",") }))
+  }
+  const rows = await db.sql<{
+    nonunique: number | string
+    columns: string | null
+  }>`select non_unique as nonunique, group_concat(column_name order by seq_in_index) as columns from information_schema.statistics where table_schema = database() and table_name = ${table} and index_name <> 'PRIMARY' group by index_name, non_unique`
+  return rows.map((row) => ({
+    unique: Number(row.nonunique) === 0,
+    columns: row.columns ? String(row.columns).split(",") : [],
+  }))
+}
+
+const sameColumns = (found: IndexRow, wanted: IndexRow, dialect: Dialect) =>
+  found.unique === wanted.unique &&
+  (dialect === "mysql" && found.columns.length === 0 ? true : found.columns.join() === wanted.columns.join())
+
+async function readBack(db: Database): Promise<void> {
+  for (const [table, shape] of Object.entries(TABLES)) {
+    expect(await columnsOf(db, table), `${table} columns`).toEqual(shape.columns)
+    expect(await primaryKeyOf(db, table), `${table} primary key`).toEqual(shape.primaryKey)
+    const found = await indexesOf(db, table)
+    const wanted = INDEXES[table] ?? []
+    expect(found.length, `${table} indexes`).toBe(wanted.length)
+    for (const index of wanted)
+      expect(
+        found.some((candidate) => sameColumns(candidate, index, db.dialect)),
+        `${table} index on ${index.columns.join(", ")}`,
+      ).toBe(true)
+  }
+}
+
+const iso = "2026-12-18 00:00:00.000"
+
+function entryRow(tenant: string, id: string, path: string, size?: number): Record<string, unknown> {
+  const row: Record<string, unknown> = {
+    tenant_id: tenant,
+    id,
+    collection: "posts",
+    locale: "",
+    path,
+    status: "draft",
+    data: "",
+    created_at: iso,
+    updated_at: iso,
+  }
+  if (size !== undefined) row.data = "x".repeat(size - entrySize(row))
+  return row
+}
+
+async function save(db: Database, row: Record<string, unknown>): Promise<void> {
+  assertEntryFits(row)
+  await db.run`insert into cms_entries (tenant_id, id, collection, locale, path, status, data, created_at, updated_at) values (${row.tenant_id as string}, ${row.id as string}, ${row.collection as string}, ${row.locale as string}, ${row.path as string}, ${row.status as string}, ${JSON.stringify(row.data)}, ${row.created_at as string}, ${row.updated_at as string})`
+}
+
+const fails = (promise: Promise<unknown>) =>
+  promise.then(
+    () => undefined,
+    (error: { status?: number; message: string }) => ({ status: error.status, message: error.message }),
+  )
+
+const TOO_BIG = (mb: string) =>
+  `This entry is ${mb} MB; an entry holds at most 1.9 MB of text and blocks. Move images to the media library or split the page.`
+
+interface SuiteOptions {
+  skip?: string
+  /** D1 has no transaction; wrangler applies a file by running its statements, as `exec` does. */
+  wrangler?: boolean
+}
+
+function suite(
+  label: string,
+  dialect: Dialect,
+  open: () => Connector | Promise<Connector>,
+  { skip, wrangler = false }: SuiteOptions = {},
+): void {
+  describe.skipIf(skip !== undefined)(`${label}${skip ? ` (skipped: ${skip})` : ""}`, () => {
+    let db: Database
+    const apply = (database: Database, files: Migration[]) =>
+      wrangler
+        ? files.reduce((done, file) => done.then(() => database.exec(file.sql)), Promise.resolve())
+        : migrate(database, files)
+
+    beforeAll(async () => {
+      db = createDatabase("default", dialect, open)
+      if (dialect !== "sqlite") {
+        for (const table of [...Object.keys(TABLES), "_hamur_migrations"])
+          await db.exec(`drop table if exists ${table}`)
+      }
+      await apply(db, await migrationsOf(dialect))
+    })
+
+    afterAll(async () => {
+      if (dialect !== "sqlite") {
+        for (const table of [...Object.keys(TABLES), "_hamur_migrations"])
+          await db.exec(`drop table if exists ${table}`)
+      }
+      await db.close()
+    })
+
+    test("every table's columns, primary key and indexes read back as designed", async () => {
+      await readBack(db)
+    })
+
+    test("a path is unique per tenant, collection and locale, not across tenants", async () => {
+      await save(db, entryRow("a", "posts/one", "/one"))
+      await save(db, entryRow("b", "posts/one", "/one"))
+      await expect(save(db, entryRow("a", "posts/two", "/one"))).rejects.toThrow()
+      await save(db, entryRow("a", "posts/three", "/three"))
+    })
+
+    test("a row of 1,900,000 bytes is saved, one of 1,900,001 answers 413", async () => {
+      const fits = entryRow("a", "posts/fits", "/fits", ENTRY_MAX_BYTES)
+      expect(entrySize(fits)).toBe(1_900_000)
+      await save(db, fits)
+      const [saved] = await db.sql<{
+        n: number
+      }>`select count(*) as n from cms_entries where tenant_id = 'a' and id = 'posts/fits'`
+      expect(Number(saved!.n)).toBe(1)
+
+      const over = entryRow("a", "posts/over", "/over", ENTRY_MAX_BYTES + 1)
+      expect(entrySize(over)).toBe(1_900_001)
+      expect(await fails(save(db, over))).toEqual({ status: 413, message: TOO_BIG("1.9") })
+      const [kept] = await db.sql<{ n: number }>`select count(*) as n from cms_entries where id = 'posts/over'`
+      expect(Number(kept!.n)).toBe(0)
+
+      expect(await fails(save(db, entryRow("a", "posts/huge", "/huge", 2_100_000)))).toEqual({
+        status: 413,
+        message: TOO_BIG("2.1"),
+      })
+    })
+  })
+}
+
+suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
+suite(
+  "d1 (fake env.DB over bun:sqlite)",
+  "sqlite",
+  () => openD1({ name: "default", dialect: "sqlite", binding: "DB" }, async () => ({ DB: fakeD1() })),
+  { wrangler: true },
+)
+const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+suite(
+  "bun-sql (postgres)",
+  "postgres",
+  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  postgres ? {} : { skip: "HAMUR_TEST_POSTGRES_URL is not set" },
+)
+const mysql = process.env.HAMUR_TEST_MYSQL_URL
+suite(
+  "bun-sql (mysql)",
+  "mysql",
+  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  mysql ? {} : { skip: "HAMUR_TEST_MYSQL_URL is not set" },
+)
+
+describe("the files", () => {
+  test("each dialect has the same numbered files, named as db reads them", async () => {
+    const [sqlite, ...others] = await Promise.all(
+      DIALECTS.map(async (dialect) => (await migrationsOf(dialect)).map((m) => m.file)),
+    )
+    expect(sqlite!.length).toBeGreaterThan(0)
+    expect(sqlite![0]).toStartWith("0001_")
+    for (const other of others) expect(other).toEqual(sqlite!)
+    for (const file of sqlite!) expect(file).toMatch(NAME)
+  })
+
+  test("every table is created once per dialect, with its tenant first in the key", async () => {
+    for (const dialect of DIALECTS) {
+      const sql = (await migrationsOf(dialect)).map((migration) => migration.sql).join("\n")
+      const created = [...sql.matchAll(/^create table (\w+) \(/gm)].map((match) => match[1]!)
+      expect(created.sort(), dialect).toEqual(Object.keys(TABLES).sort())
+    }
+    for (const [table, shape] of Object.entries(TABLES))
+      expect(shape.primaryKey[0], table).toBe(
+        table === "cms_tenants" ? "id" : table === "cms_domains" ? "host" : "tenant_id",
+      )
+  })
+
+  test("a dialect's files use its own types", async () => {
+    const text = async (dialect: Dialect) => (await migrationsOf(dialect)).map((migration) => migration.sql).join("\n")
+    expect(await text("postgres")).toContain("jsonb")
+    expect(await text("postgres")).toContain("timestamptz")
+    expect(await text("mysql")).toContain("datetime(3)")
+    expect(await text("mysql")).toContain("json not null")
+    expect(await text("mysql")).toContain("`key`")
+    expect(await text("sqlite")).not.toContain("jsonb")
+  })
+})

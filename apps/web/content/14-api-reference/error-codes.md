@@ -2110,3 +2110,22 @@ Every error and warning that Hamur writes for the app's config, files or command
 | --- | --- | --- |
 | [HAMUR_E7001](/errors/HAMUR_E7001) | A package Tailwind needs is not installed |  |
 | [HAMUR_E7002](/errors/HAMUR_E7002) | The installed tailwindcss is not version 4 |  |
+
+## @hamur/cms (7101 – 7200)
+
+| Code | Title | Retired |
+| --- | --- | --- |
+| [HAMUR_E7101](/errors/HAMUR_E7101) | A cms option does not exist |  |
+| [HAMUR_E7102](/errors/HAMUR_E7102) | cms.connection names a connection db does not set |  |
+| [HAMUR_E7103](/errors/HAMUR_E7103) | cms.admin.path is not a path |  |
+| [HAMUR_E7104](/errors/HAMUR_E7104) | cms.admin.deployment is neither same nor separate |  |
+| [HAMUR_E7105](/errors/HAMUR_E7105) | cms.rebuildHook is not an https URL |  |
+| [HAMUR_E7106](/errors/HAMUR_E7106) | cms.rebuildHook is set on the same deployment |  |
+| [HAMUR_E7107](/errors/HAMUR_E7107) | cms.tenancy.baseDomain is not a host name |  |
+| [HAMUR_E7108](/errors/HAMUR_E7108) | A cms isolation is neither rows nor database |  |
+| [HAMUR_E7109](/errors/HAMUR_E7109) | A cms limit is not a positive integer |  |
+| [HAMUR_E7110](/errors/HAMUR_E7110) | cms.search.collections names a collection without store db |  |
+| [HAMUR_E7111](/errors/HAMUR_E7111) | cms.plans names no plan |  |
+| [HAMUR_E7112](/errors/HAMUR_E7112) | A cms option has an invalid value |  |
+| [HAMUR_E7113](/errors/HAMUR_E7113) | @hamur/cms needs a module that is not in use |  |
+| [HAMUR_E7114](/errors/HAMUR_E7114) | hamur cms runs in an app without cms() in use |  |

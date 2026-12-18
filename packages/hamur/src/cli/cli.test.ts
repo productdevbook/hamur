@@ -119,6 +119,7 @@ test("a command that loads the config lists --config, --set and --log-level in i
     "cleanup",
     "db",
     "i18n",
+    "cms",
   ]) {
     const r = await hamur(command, "--help")
     expect(r.stdout, command).toContain("\nOptions of every command that loads the config:\n  --config <file>")
@@ -427,6 +428,8 @@ test("the root of each command is its root positional, not its first", () => {
   expect(rootOf("task", "run", "db:seed", "site")).toBe("site")
   expect(rootOf("task", "list", "site")).toBe("site")
   expect(rootOf("i18n", "extract", "site")).toBe("site")
+  expect(rootOf("cms", "migrate", "site")).toBe("site")
+  expect(rootOf("cms", "migrate")).toBe(".")
   expect(rootOf("seo", "audit", "site")).toBe("site")
   expect(rootOf("dev", "site")).toBe("site")
   expect(rootOf("dev", "logs", "site")).toBe("site")

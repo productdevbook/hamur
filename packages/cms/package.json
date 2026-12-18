@@ -1,0 +1,32 @@
+{
+  "name": "@hamur/cms",
+  "version": "0.3.3",
+  "type": "module",
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server/index.ts",
+    "./client": "./src/client/index.ts",
+    "./cli": "./src/cli.ts",
+    "./diagnostics": "./src/diagnostics.ts"
+  },
+  "devDependencies": {
+    "@hamur/ui-web": "workspace:*"
+  },
+  "peerDependencies": {
+    "hamur": "workspace:*",
+    "@hamur/content": "workspace:*",
+    "@hamur/db": "workspace:*",
+    "@hamur/auth": "workspace:*",
+    "@hamur/blob": "workspace:*",
+    "@hamur/image": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@hamur/image": {
+      "optional": true
+    }
+  }
+}

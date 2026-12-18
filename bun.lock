@@ -846,6 +846,24 @@
         "hamur": "workspace:*",
       },
     },
+    "packages/cms": {
+      "name": "@hamur/cms",
+      "version": "0.3.3",
+      "devDependencies": {
+        "@hamur/ui-web": "workspace:*",
+      },
+      "peerDependencies": {
+        "@hamur/auth": "workspace:*",
+        "@hamur/blob": "workspace:*",
+        "@hamur/content": "workspace:*",
+        "@hamur/db": "workspace:*",
+        "@hamur/image": "workspace:*",
+        "hamur": "workspace:*",
+      },
+      "optionalPeers": [
+        "@hamur/image",
+      ],
+    },
     "packages/content": {
       "name": "@hamur/content",
       "version": "0.3.3",
@@ -2348,6 +2366,8 @@
     "@hamur/auth": ["@hamur/auth@workspace:packages/auth"],
 
     "@hamur/blob": ["@hamur/blob@workspace:packages/blob"],
+
+    "@hamur/cms": ["@hamur/cms@workspace:packages/cms"],
 
     "@hamur/content": ["@hamur/content@workspace:packages/content"],
 

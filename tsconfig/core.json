@@ -48,12 +48,16 @@
       "@hamur/mail/server": ["../packages/mail/src/server/index.ts"],
       "@hamur/notifications": ["../packages/notifications/src/index.ts"],
       "@hamur/notifications/server": ["../packages/notifications/src/server/index.ts"],
+      "@hamur/cms": ["../packages/cms/src/index.ts"],
+      "@hamur/cms/server": ["../packages/cms/src/server/index.ts"],
+      "@hamur/cms/client": ["../packages/cms/src/client/index.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
     }
   },
   "include": [
     "../packages/mail/src",
     "../packages/notifications/src",
+    "../packages/cms/src",
     "../packages/og-image/src",
     "../packages/content/src",
     "../packages/fonts/src",
@@ -83,6 +87,7 @@
     "../apps/web/samples/scripts/registry",
     "../apps/web/samples/recipes/*.ts",
     "../apps/web/samples/notifications",
+    "../apps/web/samples/cms",
     "../apps/web/samples/platform",
     "../apps/web/samples/valibot",
     "../packages/auth/src",

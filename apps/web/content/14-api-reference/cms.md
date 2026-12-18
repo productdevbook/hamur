@@ -1,0 +1,128 @@
+# `@hamur/cms`
+
+The first-party CMS module: pages, posts, menus and media edited while the site runs. Add it to `use` after `content()`, `db()`, `auth()` and `blob()`, which it needs, and pass its options to its call, `cms({ … })`. `@hamur/image` is used when it is in `use` too.
+
+@include samples/cms/config.ts
+
+### `default`
+
+The module, as `defineModule({ meta: { name: "cms" } })`. Its setup checks the options (a wrong value is a build error naming the option), fails the build when one of the modules it needs is not in `use`, and adds its SQL migrations to the folders `@hamur/db` applies to `cms.connection`.
+
+`@hamur/cms` needs `@hamur/content`, `@hamur/db`, `@hamur/auth` and `@hamur/blob` in `use`; a missing one fails the build, one message per module: `@hamur/cms needs @hamur/db in use; add db() to use` (the same with `content()`, `auth()` and `blob()`). A `cms.connection` that `db.connections` does not set fails with `cms.connection "x" is not a connection of db.connections`.
+
+### `CmsOptions`
+
+```ts
+interface CmsOptions {
+  connection?: string // default "default": the db connection that holds the CMS tables
+  admin?: { path?: string; deployment?: "same" | "separate" } // "/admin", "same"
+  rebuildHook?: string | EnvRef // an https URL; only with admin.deployment "separate"
+  tenancy?:
+    | false // default: one site, the base site, id "base"
+    | {
+        baseDomain: string
+        isolation?: "rows" | "database" // "rows"
+        dataDir?: string // ".data/tenants"
+        signup?: boolean // true
+        graceDays?: number // 30
+        dnsResolver?: string // an https URL
+      }
+  mixed?: { maxRows?: number } // 5000
+  search?: { collections?: string[]; maxBytes?: number } // [], 8 MiB
+  plans?: Record<
+    string,
+    {
+      entries?: number
+      mediaBytes?: number
+      users?: number
+      locales?: number
+      requests?: number
+      isolation?: "rows" | "database"
+    }
+  > // { free: {} }
+  extensions?: string[] // []
+  themes?: string[] // []
+  retentionDays?: number // 30
+}
+```
+
+A key the module does not have fails with `cms.tenants is not an option` (a nested one with its path, `cms.admin.mount is not an option`). The other messages, each with the value it got:
+
+| Option                                                                                         | Message                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin.path`                                                                                   | `cms.admin.path must start with "/" and not end with "/" (got "admin/")`                                                                                                                                       |
+| `admin.deployment`                                                                             | `cms.admin.deployment must be "same" or "separate" (got "x")`                                                                                                                                                  |
+| `rebuildHook`                                                                                  | `cms.rebuildHook must be an https URL (got "x")`; with `admin.deployment` `"same"`: `cms.rebuildHook is set but cms.admin.deployment is "same"; the hook runs only from the admin deployment of a static site` |
+| `tenancy.baseDomain`                                                                           | `cms.tenancy.baseDomain must be a host name in lower case, without a port or wildcard (got "*.a.com")`                                                                                                         |
+| `tenancy.isolation`, `plans.<name>.isolation`                                                  | `cms.tenancy.isolation must be "rows" or "database" (got "x")`                                                                                                                                                 |
+| `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                         |
+| `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                        |
+| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`                                                                                                                                           |
+| any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                             |
+
+### `CmsEntry`
+
+```ts
+interface CmsEntry {
+  id: string
+  collection: string
+  locale: string // "" without i18n
+  path: string | null
+  data: Record<string, unknown>
+  body: unknown // the Markdown AST of the document
+}
+```
+
+An entry as a query returns it. The columns of publishing (status, dates, version) are not fields of it.
+
+### `CmsTenant`
+
+```ts
+interface CmsTenant {
+  id: string
+  slug: string
+  name: string
+  plan: string
+  status: "provisioning" | "active" | "suspended" | "deleting"
+  settings: Record<string, unknown>
+}
+```
+
+### Tables
+
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`: four files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media` and `0004_site`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). A file of the app's own folder takes another number, as `@hamur/db` refuses two migrations of one number (`Migrations 0001_init.sql and 0001_tenants.sql share the number 0001`).
+
+Every table has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. `cms_domains` is keyed by `host`, which belongs to one tenant, and `cms_tenants` by `id`, the tenant id.
+
+| Table                                                                        | Holds                                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `cms_tenants`, `cms_domains`, `cms_memberships`, `cms_invites`               | sites, their hosts, their members and invitations                        |
+| `cms_collections`, `cms_entries`, `cms_revisions`                            | admin collections, entries (one row each) and copies of earlier versions |
+| `cms_media`, `cms_media_usage`, `cms_menus`                                  | files, where an entry uses them, menus                                   |
+| `cms_redirects`, `cms_audit`, `cms_usage`, `cms_submissions`, `cms_comments` | redirects, the audit log, counters, form submissions, comments           |
+
+Dates are ISO 8601 text on SQLite and `timestamptz` (postgres) or `datetime(3)` (mysql) elsewhere; JSON columns are text on SQLite and D1, `jsonb` on postgres and `json` on mysql; a flag is a whole number, `0` or `1`. A MySQL table is `utf8mb4_bin`, so a path is case-sensitive as on the other databases, and the one primary domain of a tenant is a unique index over an expression, which needs MySQL 8.0.13.
+
+An entry is one row: a save whose row would pass 1,900,000 bytes (the byte length of its text and JSON columns as written) is refused on every connector, whatever the database holds, with status 413 and `This entry is 2.1 MB; an entry holds at most 1.9 MB of text and blocks. Move images to the media library or split the page.`
+
+## `@hamur/cms/server`
+
+Server code of the app. Nothing is exported yet.
+
+## `@hamur/cms/client`
+
+Browser code of the live preview. Nothing is exported yet.
+
+## `@hamur/cms/cli`
+
+### `runCmsCommand`
+
+```ts
+function runCmsCommand(args: { command: "migrate"; out(line: string): void }, hamur: HamurContext): Promise<number>
+```
+
+The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+
+## `@hamur/cms/diagnostics`
+
+The rows of the package's diagnostic codes, `DIAGNOSTICS`, each a `DiagnosticRow` of `hamur/kit`. `hamur`'s CLI and the error pages read them; an app does not import this entry.
