@@ -1,0 +1,90 @@
+import { createError } from "hamur/server"
+
+export type FeedFormat = "rss" | "atom" | "json"
+
+/** A feed of a site's `settings.feeds`. */
+export interface Feed {
+  /** Below `app.baseURL`, such as `"/feed.xml"`. */
+  path: string
+  /** Page collections the CMS stores. */
+  collections: string[]
+  format?: FeedFormat
+  title?: string
+  description?: string
+  /** 1 to 500, default 50. */
+  limit?: number
+}
+
+const KEYS = ["path", "collections", "format", "title", "description", "limit"]
+const FORMATS: readonly unknown[] = ["rss", "atom", "json"]
+const SERVED = new Set(["/llms.txt", "/llms-full.txt", "/sitemap.xml", "/robots.txt"])
+
+const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`)
+
+/** `path` as a request's `URL` holds it: percent-encoded, dot segments resolved. */
+export const feedPath = (path: string): string => new URL(`http://site${path}`).pathname
+
+/** Whether Hamur or the CMS, with its admin at `adminPath`, answers `path` itself. */
+const isServed = (path: string, adminPath: string): boolean =>
+  SERVED.has(path) || under(path, feedPath(adminPath)) || under(path, "/api") || under(path, "/_hamur")
+
+function problemOf(value: unknown, collections: readonly string[], adminPath: string): string | undefined {
+  if (!Array.isArray(value)) return `settings.feeds must be an array (got ${shown(value)})`
+  const paths = new Set<string>()
+  for (const [index, feed] of value.entries()) {
+    const at = `settings.feeds[${index}]`
+    if (!isRecord(feed)) return `${at} must be an object (got ${shown(feed)})`
+    const unknown = Object.keys(feed).find((key) => !KEYS.includes(key))
+    if (unknown !== undefined) return `${at} has no key ${shown(unknown)}`
+    const { path } = feed
+    if (typeof path !== "string" || !path.startsWith("/") || /[?#]/.test(path))
+      return `${at}.path must start with "/" and hold no "?" or "#" (got ${shown(path)})`
+    const asked = feedPath(path)
+    if (isServed(asked, adminPath)) return `${at}.path ${shown(path)} is served by Hamur or the CMS; choose another`
+    if (paths.has(asked)) return `${at}.path ${shown(path)} is used twice`
+    paths.add(asked)
+    const listed = feed.collections
+    if (!Array.isArray(listed) || !listed.length) return `${at}.collections must name at least one collection`
+    for (const [place, collection] of listed.entries())
+      if (typeof collection !== "string" || !collections.includes(collection))
+        return `${at}.collections[${place}] ${shown(collection)} is not a page collection the CMS stores on this site`
+    if (feed.format !== undefined && !FORMATS.includes(feed.format))
+      return `${at}.format must be "rss", "atom" or "json" (got ${shown(feed.format)})`
+    for (const key of ["title", "description"] as const)
+      if (feed[key] !== undefined && typeof feed[key] !== "string")
+        return `${at}.${key} must be a string (got ${shown(feed[key])})`
+    const { limit } = feed
+    if (limit !== undefined && !(Number.isInteger(limit) && (limit as number) >= 1 && (limit as number) <= 500))
+      return `${at}.limit must be a whole number from 1 to 500 (got ${shown(limit)})`
+  }
+  return undefined
+}
+
+const asAsked = (feed: Feed): Feed => ({ ...feed, path: feedPath(feed.path) })
+
+/**
+ * The check of `settings.feeds` a settings save runs: `collections` are the site's page collections the CMS stores and `adminPath` is
+ * `cms.admin.path`. The first problem is a 422 whose message names it.
+ * The feeds come back with their paths in `feedPath` form.
+ */
+export function checkFeeds(value: unknown, collections: readonly string[], adminPath: string): Feed[] {
+  const problem = problemOf(value, collections, adminPath)
+  if (problem !== undefined) throw createError({ status: 422, message: problem })
+  return (value as Feed[]).map(asAsked)
+}
+
+/** The feeds of a stored `settings.feeds` a save would pass, whichever collections the site still has. */
+export function readFeeds(value: unknown, adminPath: string): Feed[] {
+  if (!Array.isArray(value)) return []
+  const passing = value.filter((feed): feed is Feed => {
+    const listed: unknown[] = isRecord(feed) && Array.isArray(feed.collections) ? feed.collections : []
+    const names = listed.filter((name): name is string => typeof name === "string")
+    return problemOf([feed], names, adminPath) === undefined
+  })
+  return passing.map(asAsked)
+}

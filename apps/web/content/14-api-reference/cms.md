@@ -200,6 +200,17 @@ A link that is changed, expired, or opened at another path or on another tenant'
 
 On `netlify` the CDN answers a page under an `isr` rule before the server runs, so a preview link shows the published page there. On `vercel` it does too, unless the rule's `cache.allowQuery` is `true` or lists both `signature` and `expires`. Give such a page `swr` or `cache` instead.
 
+### Outputs at run time
+
+On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, after its redirects, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
+
+- **`<path>.md`**, with `content.raw` on: `/index.md` is `/`, and a published entry with that path in a page collection with `store: "db"` answers `text/markdown; charset=utf-8` with `stringifyMarkdown(entry.body)`, for a file entry of a mixed collection too. A path no such entry has passes on to the app.
+- **`/llms.txt` and `/llms-full.txt`**, when a section of `content.llms` reads a collection with `store: "db"`; the build then writes neither file. The sections keep their order: one over a collection without `store` lists the pages the build read, one over a db collection runs its query, `where` included, for the site. The links use the site's own origin. The heading and quote are `content.llms.title` and `description` on the base site, and a tenant's `site.name` and `site.description` where it has them. `content-type: text/plain; charset=utf-8`.
+- **The sitemap**, with `seo()` in `use`: a paged sitemap source (`addSitemapSource` of `@hamur/seo`) of every published page of those collections, `loc` its path and `lastmod` its `published_at`. A static build has no such source: its sitemap lists the pages it prerenders.
+- **Feeds**, listed in the site's `cms_tenants.settings.feeds`: `{ path, collections, format?, title?, description?, limit? }`. Each answers `feed()` of `hamur/server` with the latest `limit` (default 50, at most 500) published entries of its collections together, newest first: `title` the entry's `title` (else its path), `link` its path, `published` its `published_at`, `description` its `description`, for an edited file entry of a mixed collection those of its file where the edit changed neither. Its `title` defaults to the site's name, its `description` to the site's description. A collection the site no longer has is skipped and logged once: `cms: feed /feed.xml of site a lists collection "x", which this site does not have`. The [settings page](#the-admin) of the admin edits the list, and a save shows on the next request. A `path` is saved as a browser asks for it, so `/güncel.xml` becomes `/g%C3%BCncel.xml` and `/a/../feed.xml` becomes `/feed.xml`, and the checks compare that form. It answers 422 with the first problem of the list, such as `settings.feeds[0].limit must be a whole number from 1 to 500 (got 0)`, or `settings.feeds[0].path "/api/feed.xml" is served by Hamur or the CMS; choose another` for a path under `admin.path`, `/api/` or `/_hamur/`, or `/llms.txt`, `/llms-full.txt`, `/sitemap.xml` or `/robots.txt`.
+
+Each is a cached function (600 seconds, no `swr`) keyed by the site's tenant id first, then its origin. It is read without the visitor's cookies, so a draft never reaches it, in draft mode or through a [preview link](#preview-links) too, and a page an access rule of `routeRules` protects (`basicAuth`, `ipRestriction`) is in none; a feed reads on past such pages, 10,000 rows at most, until it holds its `limit`. It is tagged `cms:<tenant>:<collection>` for each collection it read, and a feed `cms:<tenant>:settings` too, so a write's `cms:announce` shows on the next request.
+
 ### The admin
 
 The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Every path below it answers one HTML page, the shell, which loads the admin's prebuilt script: it is built on `@hamur/ui-web` and ships inside `@hamur/cms` (`admin-dist/`), its chunks served at `/_hamur/cms/admin/<name>.<hash>.js` with `cache-control: public, max-age=31536000, immutable`. It is never part of the site's own client, and it is the same in an app of any adapter. Its script carries the request's nonce, `event.context.nonce`, when the app sets one. A static build serves no admin; its admin is a deployment of the same app on a server preset.
@@ -213,6 +224,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the dashboard: entries edited last, scheduled, waiting review | `/`                     |
 | the entries of a collection                                   | `/c/<collection>`       |
 | an entry                                                      | `/c/<collection>/<id>`  |
+| the settings: the site's feeds                                | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -241,6 +253,8 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | Method and path                      | Body                                                       | Answer                                                                |
 | ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------- |
 | `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
+| `GET settings`                       | —                                                          | `{ feeds }`                                                           |
+| `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                           |
 | `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
 | `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
 | `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
@@ -270,7 +284,7 @@ The `data` of a create or a save is validated against the collection's schema in
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
 
-Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`.
+Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`.
 
 ### Tenants
 

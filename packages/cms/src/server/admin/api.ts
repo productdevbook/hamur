@@ -14,7 +14,9 @@ import {
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
+import { checkFeeds } from "../feeds.ts"
 import { dashboard, listEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
+import { readSettings, saveFeeds } from "./settings.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
@@ -28,6 +30,9 @@ const bad = (message: string) => createError({ status: 400, message })
 
 /** The refusal of a publish, an unpublish, a schedule or a trash by a member who is not an admin of the site. */
 export const ADMIN_ONLY = "Only an admin of this site can publish, unpublish, schedule or trash an entry"
+
+/** The refusal of a settings save by a member who is not an admin of the site. */
+export const SETTINGS_ADMIN_ONLY = "Only an admin of this site can change its settings"
 
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
 
@@ -217,6 +222,16 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
   if (first === "dashboard" && collection === undefined && method === "GET")
     return answer(await dashboard(db, tenant, names))
+  if (first === "settings" && collection === undefined) {
+    if (method === "GET") return answer(await readSettings(db, tenant))
+    if (method !== "PATCH") return answerMessage(404, "Not Found")
+    if (access.role !== "admin") return answerMessage(403, SETTINGS_ADMIN_ONLY)
+    const body = await bodyOf(event)
+    const other = Object.keys(body).find((key) => key !== "feeds")
+    if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
+    const pages = deps.admin.collections.filter(({ type }) => type === "page").map(({ name }) => name)
+    return answer(await saveFeeds(db, tenant, access.user, checkFeeds(body.feeds, pages, deps.admin.path)))
+  }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   if (!names.includes(collection)) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
   const writer: Writer = { db, tenant, user: access.user, ...(deps.announce ? { announce: deps.announce } : {}) }
@@ -276,7 +291,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists and the entry writes of the admin, for a member of the request's tenant. Every
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes and the settings of the admin, for a member of the request's tenant. Every
  * write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {

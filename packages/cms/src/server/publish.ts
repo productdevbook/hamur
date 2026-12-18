@@ -78,7 +78,8 @@ export const statement = (write: (bind: Bind, dialect: Dialect) => string): SqlF
 const jsonText = (value: unknown): string | null =>
   value === undefined || value === null ? null : JSON.stringify(value)
 
-const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
+/** A value bound for a JSON column. */
+export const bindJson = (bind: Bind, dialect: Dialect, value: unknown): string => {
   const text = jsonText(value)
   if (text === null || dialect === "sqlite") return bind(text)
   return dialect === "postgres" ? `CAST(CAST(${bind(text)} AS text) AS jsonb)` : `CAST(${bind(text)} AS JSON)`

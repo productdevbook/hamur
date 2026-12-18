@@ -1,5 +1,5 @@
 import { bypassCache, signURL, useSiteConfig, verifySignedURL, type HamurEvent } from "hamur/server"
-import { callerOf, isPrerender, signatureOf } from "hamur/server/internal"
+import { callerOf, isCacheFork, isPrerender, signatureOf } from "hamur/server/internal"
 
 /** The entry a preview link opens, for the request that carried it. */
 export interface PreviewEntry {
@@ -25,9 +25,10 @@ export function previewLink(path: string, entry: PreviewEntry): Promise<string> 
   return signURL(`${pathname}?${query}`, { ttl: LIFETIME, purpose: previewPurpose(entry) })
 }
 
-/** The entry the preview link of `event`, or of a request that called it in process, opens. */
+/** The entry the preview link of `event`, or of a request that called it in process, opens; none on a cache fork, whose answer is for every visitor. */
 export function previewOf(event: HamurEvent): PreviewEntry | undefined {
   for (let at: HamurEvent | undefined = event; at; at = callerOf(at.request)) {
+    if (isCacheFork(at)) return undefined
     const entry = previews.get(at)
     if (entry) return entry
   }

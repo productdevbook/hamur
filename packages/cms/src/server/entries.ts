@@ -59,8 +59,9 @@ export interface EntryStoreOptions {
   maxValues?: number
 }
 
-/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts. */
+/** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
 const readsDrafts = async (event: HamurEvent, tenant: string): Promise<boolean> =>
+  !isCacheFork(event) &&
   useDraftMode(event).enabled &&
   (await declaresAction("cms:readDrafts")) &&
   (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))

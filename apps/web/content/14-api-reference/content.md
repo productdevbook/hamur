@@ -211,7 +211,7 @@ A `Hero.ts`, `Hero.tsx`, `Hero.js`, `Hero.jsx` or `Hero.mjs` exports `propsSchem
 | `order`  | `[field, "ASC" \| "DESC"]` | the source order                     | the collection's default order; stored with the collection, the entries stay in source order                                                                                                |
 | `store`  | `"db"`                     | —                                    | the entries are rows that `@hamur/cms` keeps, read at run time; without `source` it needs neither `source` nor `loader`, with `source` the collection is mixed, and it never takes `loader` |
 
-A `store` other than `"db"` fails with `collection "posts": store must be "db" (got "sql")`, `store: "db"` with a `loader` with `content.config.ts: collection "posts" sets store: "db" and loader; set one`, and `store: "db"` without `cms()` in `use` with `collection "posts" has store: "db", which @hamur/cms provides; add cms() to use`. On a server preset the build writes nothing of such a collection, so it refuses what would: `content.clientQuery: "local"` with it exposed, `content.search.collections` naming it, `content.raw` or `content.prerender` with it a page collection, and a `content.llms` section reading it (`content.raw cannot write the Markdown of collection "docs", which has store: "db"; its rows are not in the build output`). A route prerendered through `routeRules` that reads it fails the prerender. On the static preset none of these is refused: the build reads the base site's published rows, after the migrations it applies before its prerender, and writes them as it writes files. Neither `hamur dev` nor `hamur db` reads a row while it starts: under `hamur dev` the rows are read at run time on every preset, and the browser asks `POST /_hamur/content/query` for them.
+A `store` other than `"db"` fails with `collection "posts": store must be "db" (got "sql")`, `store: "db"` with a `loader` with `content.config.ts: collection "posts" sets store: "db" and loader; set one`, and `store: "db"` without `cms()` in `use` with `collection "posts" has store: "db", which @hamur/cms provides; add cms() to use`. On a server preset the build writes nothing of such a collection, so it refuses what would: `content.clientQuery: "local"` with it exposed, `content.search.collections` naming it, and `content.prerender` with it a page collection (`content.prerender cannot prerender collection "docs", which has store: "db"; a prerendered file never shows a publish`). `content.raw` and a `content.llms` section reading it are not refused: the build writes no `<path>.md` of such a collection and, with such a section, neither llms file, and [`@hamur/cms` answers those paths](/api-reference/cms#outputs-at-run-time) per site at run time. A `public/llms.txt` or `public/llms-full.txt` beside such a section fails the build: `public file /llms.txt comes from public/llms.txt and from emitPublicAsset`. A route prerendered through `routeRules` that reads it fails the prerender. On the static preset none of these is refused: the build reads the base site's published rows, after the migrations it applies before its prerender, and writes them as it writes files. Neither `hamur dev` nor `hamur db` reads a row while it starts: under `hamur dev` the rows are read at run time on every preset, and the browser asks `POST /_hamur/content/query` for them.
 
 With `source` too the collection is mixed: its files are built as for a collection of files, and each query reads the rows of the request's site and merges them over the file entries before the in-memory engine runs it, so `where`, `order`, `skip` and `limit` see the merged entries. A row with the `id` of a file entry overrides it field by field (`body` whole), a hidden row removes it, and a row of another `id` is an entry of its own, after the files. `source` with `loader` is still refused. What is refused above for a collection with `store: "db"` is refused for a mixed one too, and on the static preset the build merges the base site's published rows once.
 
@@ -688,6 +688,26 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 `{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, and the most values one statement may bind (`@hamur/cms` sets `100` on a `d1` connection).
 
+### `llmsText`
+
+`llmsText(llms: { title: string; description?: string }, sections: LlmsSection[], siteUrl: string, baseURL: string): string`: the text of `/llms.txt` as `content.llms` writes it, each link made of `siteUrl`, `baseURL` and the entry's path.
+
+### `LlmsSection`
+
+`{ title: string; entries: LlmsEntry[] }`: a section of `/llms.txt`.
+
+### `LlmsEntry`
+
+`{ path: string; title?: string; description?: string }`: a page `/llms.txt` lists.
+
+### `llmsFullText`
+
+`llmsFullText(sources: string[]): string`: the text of `/llms-full.txt`, the Markdown sources joined by a line `---`.
+
+### `rawPath`
+
+`rawPath(path: string): string`: the path of a page's raw Markdown, `"/blog/hello"` to `"/blog/hello.md"` and `"/"` to `"/index.md"`.
+
 ### `QueryError`
 
 A query the engine refuses: the message is the 400 of `POST /_hamur/content/query` and REST, and `queryCollection` throws it.
@@ -837,7 +857,7 @@ The Qwik entry exports the same names as the other libraries, and its two peer d
 
 ## `@hamur/content/angular`
 
-The Angular entry exports `ContentRenderer`, the default prose components, `editAttrs`, `injectContentPage` and `injectSearchCollection`. Its peer dependencies are `@angular/core` and `@hamur/adapter-angular`. `ContentRenderer` is the component `<hamur-content>` with the inputs `value`, `components`, `tag`, `excerpt` and `unwrap`; it builds its wrapper element and its children with the renderer, so Angular skips hydration for it and the browser builds them again from the same AST. A prose component is a component whose selector is its element (`ProseH1` is `h1`, `ProseA` is `a`), so the element it writes is its host and the attributes of the Markdown element land on it; `ProseA` writes `Link`'s attributes and its active and exact-active classes for an internal `href` and a plain `href` for any other. A prose component of your own passed in `components` may extend one; a `Prose<Tag>` file in `app/components/content/` cannot import `@hamur/content/angular`, which imports that file.
+The Angular entry exports `ContentRenderer`, the default prose components, `editAttrs`, `injectContentPage` and `injectSearchCollection`. Its peer dependencies are `@angular/core` and `@hamur/adapter-angular`. `ContentRenderer` is the component `<hamur-content>` with the inputs `value`, `components`, `tag`, `excerpt` and `unwrap`; it builds its wrapper element and its children with the renderer, so Angular skips hydration for it and the browser builds them again from the same AST. A prose component is a component whose selector is its element (`ProseH1` is `h1`, `ProseA` is `a`), so the element it writes is its host and the attributes of the Markdown element land on it; `ProseA` writes `Link`'s attributes and its active and exact-active classes for an internal `href` and a plain `href` for any other. A prose component of your own, passed in `components` or written as a `Prose<Tag>` file in `app/components/content/`, may extend one.
 
 ### `injectContentPage`
 

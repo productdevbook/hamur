@@ -8,6 +8,7 @@ import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { loadMigrations } from "../../db/src/build/migrations.ts"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
 import { resolvedOptions } from "../../db/src/module.ts"
+import { sitemapSourcesOf } from "../../seo/src/build/sources.ts"
 import { createDatabase } from "../../db/src/runtime/database.ts"
 import { migrate } from "../../db/src/runtime/migrate.ts"
 import module from "./index.ts"
@@ -33,7 +34,7 @@ const CALLS: Record<string, string> = {
 
 /** An app on the html adapter whose `use` is the given calls, in order, and `cms(options)` after them. */
 async function appOf(calls: string[], cms = "cms()", files: Record<string, string> = {}): Promise<FakeApp> {
-  const imports = ["content", "db", "auth", "blob", "cms"]
+  const imports = ["content", "db", "auth", "blob", "cms", "seo"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   const config = `${imports}
@@ -483,6 +484,29 @@ test(
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
     expect(await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()).not.toContain("cmsAdmin")
+  },
+  TIMEOUT,
+)
+
+test(
+  "the outputs read the page collections with store db, and with seo() in use the module adds its sitemap source",
+  async () => {
+    const config = [
+      'blog: { type: "page", source: "blog/**/*.md" }',
+      'posts: { type: "page", store: "db" }',
+      'docs: { type: "page", store: "db", source: "docs/**/*.md" }',
+      'notes: { type: "data", store: "db" }',
+    ]
+    const app = await appOf([...Object.values(CALLS), "seo()"], "cms()", {
+      "content.config.ts": `export default { collections: { ${config.join(", ")} } }`,
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    expect(await hamur.vfs.source("#hamur/cms/outputs", "server")).toBe('export const pages = ["posts","docs"];\n')
+    expect(sitemapSourcesOf(hamur)).toEqual([join(import.meta.dir, "server/sitemap.ts")])
+    const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
+    expect(sitemapSourcesOf(plain)).toEqual([])
+    const site = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
+    expect(sitemapSourcesOf(site)).toEqual([])
   },
   TIMEOUT,
 )

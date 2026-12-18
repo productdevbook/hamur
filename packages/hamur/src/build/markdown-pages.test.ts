@@ -190,7 +190,7 @@ test("a Prose<Tag> file is a page component and a named export of the components
   expect(seen[0]!.components).toEqual({ ProseA: file })
   expect(markdownPageCode(seen[0]!).props).toBe('{ value, components: { "ProseA": MarkdownComponent0 } }')
   expect(await markdownComponentsModule(hamur)).toBe(
-    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  "ProseA": Prose0,\n};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n};\n`,
+    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  get "ProseA"() { return Prose0 },\n};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n};\n`,
   )
   const wrong = await page(
     "# Hi\n",

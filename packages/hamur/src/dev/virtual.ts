@@ -24,6 +24,7 @@ import {
   webmcpOption,
 } from "../build/modules/client-entry.ts"
 import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/webmcp.ts"
+import { isProseFile, proseImportsContent } from "../build/markdown-pages.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
 import { serverIslandStyleImports } from "../build/server-only-pages.ts"
@@ -113,6 +114,8 @@ export interface DevVirtual {
   refreshData(): Promise<void>
   /** Rewrites `#hamur/webmcp` so the page registers the current tool list again, with no reload. */
   refreshTools(): Promise<void>
+  /** Rewrites the client entry when an edited `Prose<Tag>` file among `files` gained or lost its import of the library's content entry; returns whether it did. */
+  refreshProse(files: string[]): Promise<boolean>
 }
 
 const REFRESH_FILE = "__data-refresh.ts"
@@ -383,6 +386,8 @@ export function createDevVirtual(
     const adapterEntry = Bun.resolveSync(hamur.adapter.clientEntry, hamur.options.rootDir)
     const holds = await holdsClicks(adapterEntry)
     return [
+      // Bun's dev loader gives an importer no exports of a module that still runs, so a `Prose<Tag>` file that extends a default of the content entry must not be reached from that entry first.
+      ...((await proseImportsContent(hamur)) ? [`import "#hamur/markdown-components";`] : []),
       `import routes, { notFound } from "#hamur/routes";`,
       `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
       ...appRootImport(hamur),
@@ -567,6 +572,9 @@ export function createDevVirtual(
       await write()
       await Bun.sleep(RELOAD_DELAY)
       for (const socket of sockets) socket.send(reloadMessage(String(reloads)))
+    },
+    async refreshProse(files) {
+      return files.some(isProseFile) && (await write()).includes(CLIENT_ENTRY)
     },
     reloadCount: () => reloads,
     clientPages: () => [...sockets].filter((socket) => !socket.data.bare || socket.data.islands).length,

@@ -1262,6 +1262,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       return
     }
 
+    const proseEdit = await virtual.refreshProse(files).catch((error) => {
+      report(error)
+      return false
+    })
+
     // A page's text gives its route types file `Errors` and, for the pages below it, the layout.
     const pages = pageFiles(hamur.routes)
     if (files.some((file) => pages.has(file))) await writePageTypes(hamur)
@@ -1299,7 +1304,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       await typegen(hamur)
     }
     if (!server.length) {
-      if (workerEdit || pageScriptEdit) {
+      if (workerEdit || pageScriptEdit || proseEdit) {
         await virtual.reload()
         log("Reloading the browser")
       }
@@ -1331,6 +1336,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     if (
       workerEdit ||
       pageScriptEdit ||
+      proseEdit ||
       dataEdit ||
       !hamur.options.app.scripts ||
       operations ||
