@@ -3,6 +3,7 @@ import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, unownedRequestHost } from "hamur/server/internal"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
+import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
 import { statement } from "./publish.ts"
 import { isSuspended } from "./tenants.ts"
 
@@ -26,6 +27,8 @@ export interface RequestStepOptions {
   baseURL: string
   /** The admin's path below `app.baseURL`, which no row redirects. */
   adminPath: string
+  /** `app.trailingSlash`, the form a redirect's target is answered in. */
+  trailingSlash?: string
   /** The file entries of the collections of files and rows, whose paths no row holds. */
   files?: MixedFiles
 }
@@ -41,15 +44,6 @@ function below(pathname: string, baseURL: string): string | undefined {
   if (base === "") return pathname
   if (pathname === base) return "/"
   return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : undefined
-}
-
-/** A URL path as an entry's `path` is written, or as it is when it is not valid percent-encoded text. */
-export function decodedPath(path: string): string {
-  try {
-    return decodeURIComponent(path)
-  } catch {
-    return path
-  }
 }
 
 /** A target as a header holds it: what is not printable ASCII percent-encoded. */
@@ -69,6 +63,15 @@ export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
     return undefined
   }
+}
+
+/** The target of a `cms_redirects` row as it is stored and walked, or why it cannot be one. */
+export function redirectTargetOf(to: unknown, status: unknown): { to: string } | { problem: string } {
+  const typed = redirectRowProblem(to, status)
+  if (typed) return { problem: typed }
+  const resolved = resolvedTarget(to as string)
+  const problem = redirectRowProblem(resolved, status)
+  return problem ? { problem } : { to: resolved }
 }
 
 /** Why a `cms_redirects` row cannot answer, or `undefined` for one that can: a path on this site and a redirect status. */
@@ -117,12 +120,6 @@ const answeringRows = (tenant: string, paths: readonly [string, string], now: Da
 /** An entry's path as a URL path: a `?` or a `#` in it starts no query and no fragment. */
 const urlPath = (path: string) => path.toWellFormed().split("/").map(encodeURIComponent).join("/")
 
-/** A target's path, query and fragment. */
-function partsOf(target: string): { path: string; query: string; fragment: string } {
-  const [, path, query, fragment] = /^([^?#]*)(\?[^#]*)?(#.*)?$/s.exec(target)!
-  return { path: path!, query: query ?? "", fragment: fragment ?? "" }
-}
-
 const PERMANENT = new Set([301, 308])
 
 /** The status of a walk: the first row's, temporary once a later row is. */
@@ -132,9 +129,9 @@ const statusOf = (first: number, later: number) =>
 /**
  * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry holds the path, and a `slug` row
  * while its entry is live, at that entry's path; what makes a row answer or not is read at the request, so no write has to follow a
- * publish or a date. A chain is followed to its last target and answered in one hop, never stored by a cache.
+ * publish or a date. Paths are compared without a slash at their end and the target is sent in the form of `app.trailingSlash`. A chain is followed to its last target and answered in one hop, never stored by a cache.
  */
-export function createRequestStep({ database, baseURL, adminPath, files }: RequestStepOptions) {
+export function createRequestStep({ database, baseURL, adminPath, trailingSlash, files }: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
   /** The target of the row that answers `path`, as it is in the URL. */
   const targetOf = async (event: HamurEvent, tenant: string, path: string, now: Date) => {
@@ -148,10 +145,9 @@ export function createRequestStep({ database, baseURL, adminPath, files }: Reque
         slug && files ? await fileEntryPath(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
       const entryPath = held === undefined ? row.entry_path : held
       if (slug && entryPath === null) continue
-      const to = slug ? urlPath(entryPath!) : row.to_path
-      const problem = redirectRowProblem(to, row.status)
-      if (!problem) return { to: to!, status: Number(row.status), slug }
-      warnSkipped(event, tenant, row.from_path, problem)
+      const target = redirectTargetOf(slug ? urlPath(entryPath!) : row.to_path, row.status)
+      if ("to" in target) return { to: target.to, status: Number(row.status), slug }
+      warnSkipped(event, tenant, row.from_path, target.problem)
     }
     return undefined
   }
@@ -159,8 +155,9 @@ export function createRequestStep({ database, baseURL, adminPath, files }: Reque
     if (isPrerender(event.request)) return undefined
     const { method } = event.request
     if (method !== "GET" && method !== "HEAD") return undefined
-    const path = below(event.url.pathname, baseURL)
-    if (path === undefined || inAdmin(path, adminPath)) return undefined
+    const asked = below(event.url.pathname, baseURL)
+    if (asked === undefined || inAdmin(asked, adminPath)) return undefined
+    const path = withoutSlash(asked)
     const { tenant } = useSiteConfig(event)
     const now = new Date()
     const first = await targetOf(event, tenant, path, now)
@@ -177,7 +174,9 @@ export function createRequestStep({ database, baseURL, adminPath, files }: Reque
       ended = next.slug
     }
     if (decodedPath(last.path) === decodedPath(path)) return undefined
-    const location = asLocation(`${base}${last.path}${last.query || event.url.search}${last.fragment}`)
+    const location = asLocation(
+      `${base}${answeredForm(last.path, trailingSlash)}${last.query || event.url.search}${last.fragment}`,
+    )
     return new Response(null, { status, headers: { location, "cache-control": "no-store" } })
   }
 }

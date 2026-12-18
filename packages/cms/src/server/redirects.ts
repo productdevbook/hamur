@@ -3,7 +3,8 @@ import type { Database } from "@hamur/db"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
 import { bindAs, iso, statement } from "./publish.ts"
-import { decodedPath, redirectRowProblem } from "./request.ts"
+import { decodedPath, partsOf, resolvedPath, withoutSlash } from "./paths.ts"
+import { redirectTargetOf } from "./request.ts"
 
 /** The rows one page of the admin's list holds. */
 export const REDIRECT_PAGE = 50
@@ -70,9 +71,12 @@ export function slugRedirect(
 
 const bad = (message: string) => createError({ status: 400, message })
 
-/** The path a manual redirect answers, decoded as an entry's path is written, or a 400. */
+const FROM = /^\/(?![/\\])[^?#]*$/
+
+/** The path a manual redirect answers, resolved and decoded as an entry's path is written, or a 400. */
 function fromPath(from: unknown): string {
-  const path = typeof from === "string" && /^\/(?![/\\])[^?#]*$/.test(from) ? decodedPath(from) : undefined
+  const resolved = typeof from === "string" && FROM.test(from) ? resolvedPath(from) : undefined
+  const path = resolved !== undefined && FROM.test(resolved) ? decodedPath(resolved) : undefined
   if (path === undefined || /[\x00-\x1f\x7f]/.test(path) || path.length > FROM_MAX)
     throw bad(
       `from must be a path on this site, one "/" first, at most ${FROM_MAX} characters, without a query or fragment (got ${JSON.stringify(from)})`,
@@ -102,9 +106,9 @@ async function holderOf({ db, tenant, files }: RedirectSite, path: string, now: 
 async function loops(db: Database, tenant: string, from: string, to: string): Promise<boolean> {
   const seen = new Set<string>()
   for (let target: string | undefined = to; target !== undefined;) {
-    const raw: string = target.replace(/[?#].*$/s, "")
+    const raw: string = partsOf(target).path
     const path = decodedPath(raw)
-    if (path === from) return true
+    if (path === from || raw === from) return true
     if (seen.has(path)) return false
     seen.add(path)
     const next: { to_path: string } | undefined = await db.first<{
@@ -116,7 +120,7 @@ async function loops(db: Database, tenant: string, from: string, to: string): Pr
 }
 
 /**
- * A hand-made redirect, stored as it was typed over any row of the path. One from a live entry's path is refused with 409, and so is
+ * A hand-made redirect, over any row of the path; its paths are stored as a browser asks for them, without a slash at their end. One from a live entry's path is refused with 409, and so is
  * one that leads back to its own path: the rows walked are the site's `cms_redirect_sets` version, which the batch takes, so a save
  * that another one beat writes nothing and walks again.
  */
@@ -126,9 +130,9 @@ export async function saveRedirect(
 ): Promise<{ from: string; to: string; status: number }> {
   const { db, tenant, now = new Date() } = site
   const from = fromPath(input.from)
-  const problem = redirectRowProblem(input.to, input.status ?? 301)
-  if (problem) throw bad(problem.replace("to_path", "to"))
-  const to = input.to as string
+  const target = redirectTargetOf(input.to, input.status ?? 301)
+  if ("problem" in target) throw bad(target.problem.replace("to_path", "to"))
+  const { to } = target
   const status = Number(input.status ?? 301)
   const holder = await holderOf(site, from, now)
   if (holder !== undefined)
@@ -139,7 +143,7 @@ export async function saveRedirect(
     }>`SELECT version FROM cms_redirect_sets WHERE tenant_id = ${tenant}`
     const version = Number(set?.version ?? 0)
     if (await loops(db, tenant, from, to))
-      throw createError({ status: 409, message: `a redirect from ${from} to ${to} would loop` })
+      throw createError({ status: 409, message: `a redirect from ${from} to ${input.to as string} would loop` })
     const writeId = crypto.randomUUID()
     const row = statement((bind, dialect) => {
       const text = (value: string) => bindAs(bind, dialect, value, "text")
@@ -175,7 +179,8 @@ export async function deleteRedirect(
   from: unknown,
 ): Promise<{ from: string }> {
   if (typeof from !== "string") throw bad(`from must be the path of a redirect (got ${JSON.stringify(from)})`)
-  const written = await db.run`DELETE FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${from}`
+  const written =
+    await db.run`DELETE FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${withoutSlash(from)}`
   if (written.changes === 0)
     throw createError({ status: 404, message: `no redirect from ${JSON.stringify(from)} on this site` })
   return { from }

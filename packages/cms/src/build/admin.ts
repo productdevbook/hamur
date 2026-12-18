@@ -60,10 +60,14 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 }
 
 /**
- * `#hamur/cms/admin`: `config`, the connection, `auth.redirect.login` and the Standard Schema of each collection that has one,
+ * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login` and the Standard Schema of each collection that has one,
  * read from `content.config.ts` itself.
  */
-export function adminModule(config: AdminConfig, connection: string, contentConfig: string): string {
+export function adminModule(
+  config: AdminConfig,
+  { connection, mixed }: Pick<ResolvedCmsOptions, "connection" | "mixed">,
+  contentConfig: string,
+): string {
   const names = JSON.stringify(config.collections.map(({ name }) => name))
   return [
     ...(config.collections.length ? [`import contentConfig from ${JSON.stringify(contentConfig)};`] : []),
@@ -71,6 +75,7 @@ export function adminModule(config: AdminConfig, connection: string, contentConf
     "",
     `export const admin = ${JSON.stringify(config)};`,
     `export const connection = ${JSON.stringify(connection)};`,
+    `export const maxRows = ${mixed.maxRows};`,
     "export const login = redirect.login;",
     config.collections.length
       ? `export const schemas = Object.fromEntries(${names}.map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));`
@@ -85,7 +90,7 @@ export function adminModule(config: AdminConfig, connection: string, contentConf
  * door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
-  { admin, connection }: ResolvedCmsOptions,
+  { admin, connection, mixed }: ResolvedCmsOptions,
   hamur: HamurContext,
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
@@ -108,7 +113,7 @@ export function setupAdmin(
         assets: adminAssets(baseURL, manifest),
         collections: await adminCollections(rootDir),
       }
-      return adminModule(config, connection, module.importPath(join(rootDir, "content.config.ts")))
+      return adminModule(config, { connection, mixed }, module.importPath(join(rootDir, "content.config.ts")))
     },
   })
   return admin.path

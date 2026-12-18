@@ -35,8 +35,8 @@ export interface AdminDeps {
   login: string
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?(announcement: Announcement | MenuAnnouncement): Promise<void>
-  /** The file entries of the collections of files and rows, whose paths a redirect cannot hide. */
-  files?: MixedFiles
+  /** The collections of files and rows, whose file entries a save writes rows over, and `cms.mixed.maxRows`. */
+  mixed?: MixedFiles & { maxRows: number }
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

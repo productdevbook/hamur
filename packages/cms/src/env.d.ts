@@ -18,6 +18,8 @@ declare module "#hamur/cms/admin" {
   export const connection: string
   /** `auth.redirect.login`: the app path of the app's sign-in page. */
   export const login: string
+  /** `cms.mixed.maxRows`: the rows one tenant may hold in a collection of files and rows. */
+  export const maxRows: number
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
@@ -25,6 +27,8 @@ declare module "#hamur/cms/admin" {
 declare module "#hamur/cms/tenancy" {
   /** `app.baseURL`. */
   export const baseURL: string
+  /** `app.trailingSlash`. */
+  export const trailingSlash: string
   /** `cms.admin.path`. */
   export const adminPath: string
   /** The admin's path with `app.baseURL` before it. */

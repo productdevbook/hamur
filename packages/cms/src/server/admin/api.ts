@@ -230,11 +230,25 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (access.role !== "admin" && access.role !== "editor") return answerMessage(403, EDITORS_ONLY)
     return first === "menus"
       ? menus(event, { db, tenant, ...announce }, names, collection)
-      : redirects(event, { db, tenant, ...(deps.files ? { files: deps.files } : {}) })
+      : redirects(event, { db, tenant, ...(deps.mixed ? { files: deps.mixed } : {}) })
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   if (!names.includes(collection)) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
-  const writer: Writer = { db, tenant, user: access.user, ...announce }
+  const { mixed } = deps
+  const writer: Writer = {
+    db,
+    tenant,
+    user: access.user,
+    ...announce,
+    ...(mixed
+      ? {
+          mixed: {
+            maxRows: mixed.maxRows,
+            files: async (name) => (mixed.collections.includes(name) ? mixed.files(name) : undefined),
+          },
+        }
+      : {}),
+  }
   const publisher = access.role === "admin"
   if (id === undefined) {
     if (method === "GET")

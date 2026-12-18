@@ -26,6 +26,7 @@ import {
   type MixedWrite,
 } from "./mixed.ts"
 import { announceMenus } from "./menus.ts"
+import { withoutSlash } from "./paths.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 
@@ -292,6 +293,10 @@ async function write(writer: Writer, collection: string, id: string, version: nu
   return next
 }
 
+/** The `path` of a write as a row holds it: no slash at its end, which `app.trailingSlash` alone adds. */
+const storedPath = <P extends string | null | undefined>(path: P) =>
+  typeof path === "string" ? withoutSlash(path) : path
+
 export interface NewEntry {
   id?: string
   path?: string | null
@@ -414,7 +419,7 @@ export async function createEntry(
       message: `${collection} is a singleton; its one entry is ${label(collection, SINGLETON_ID)}`,
     })
   const locale = entry.locale ?? ""
-  const path = entry.path ?? null
+  const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
   assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
@@ -544,9 +549,10 @@ export async function updateEntry(
   writer: Writer,
   collection: string,
   id: string,
-  edit: EntryEdit,
+  save: EntryEdit,
 ): Promise<{ version: number; state?: MixedState }> {
   const { db, tenant } = writer
+  const edit = save.path === undefined ? save : { ...save, path: storedPath(save.path) }
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
   const stored = await db.first<{

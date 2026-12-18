@@ -151,12 +151,13 @@ function suite(
       announce: (announcement: MenuAnnouncement) => announceMenus(db, announcement),
     })
     const rows = async () => (await listRedirects(site())).items.map(({ from, to, source }) => [from, to, source])
-    const answer = async (path: string, files?: MixedFiles) => {
+    const answer = async (path: string, files?: MixedFiles, trailingSlash?: string) => {
       const step = createRequestStep({
         database: () => db,
         baseURL: "/",
         adminPath: "/admin",
         ...(files ? { files } : {}),
+        ...(trailingSlash ? { trailingSlash } : {}),
       })
       const response = await step(createEvent(new Request(new URL(path, "https://a.test"))))
       return response && [response.status, response.headers.get("location"), response.headers.get("cache-control")]
@@ -471,6 +472,75 @@ function suite(
         expect(await failure(deleteRedirect({ db, tenant: "other" }, "/r050"))).toMatchObject({ status: 404 })
         await deleteRedirect(site(), "/r050")
         expect((await listRedirects(site(), "/r049")).items).toEqual([])
+      })
+    })
+
+    describe("the form of a path", () => {
+      test("a renamed entry's old path redirects with a slash at its end too, to the form the app answers", async () => {
+        await live("a", "/old/")
+        await updateEntry(writer(), "posts", "a", { version: 2, path: "/new/" })
+        expect((await listRedirects(site())).items).toMatchObject([{ from: "/old", to: "/new" }])
+        for (const path of ["/old", "/old/", "/old//"]) {
+          expect(await answer(path), path).toEqual([301, "/new", "no-store"])
+          expect(await answer(path, undefined, "always"), path).toEqual([301, "/new/", "no-store"])
+        }
+        expect(await answer("/new/")).toBeUndefined()
+        await saveRedirect(site(), { from: "/file", to: "/guide.pdf" })
+        await saveRedirect(site(), { from: "/home", to: "/" })
+        await saveRedirect(site(), { from: "/top", to: "/new?a=1#b" })
+        expect(await answer("/file/", undefined, "always")).toEqual([301, "/guide.pdf", "no-store"])
+        expect(await answer("/home/", undefined, "always")).toEqual([301, "/", "no-store"])
+        expect(await answer("/top/", undefined, "always")).toEqual([301, "/new/?a=1#b", "no-store"])
+      })
+
+      test("a save of the same path with a slash writes no row, and two entries cannot differ by one", async () => {
+        await live("a")
+        await updateEntry(writer(), "posts", "a", { version: 2, path: "/a/" })
+        expect(await rows()).toEqual([])
+        expect(await failure(createEntry(writer(), "posts", { id: "b", path: "/a/", data: {} }))).toEqual({
+          status: 409,
+          message: "/a is the path of posts/a",
+        })
+      })
+
+      test("a redirect from a live entry's path in another form is refused, and one stored before it hides nothing", async () => {
+        await saveRedirect(site(), { from: "/b/", to: "/x/" })
+        expect(await rows()).toEqual([["/b", "/x", "manual"]])
+        await live("a")
+        await live("b")
+        for (const path of ["/b", "/b/"]) expect(await answer(path, undefined, "always"), path).toBeUndefined()
+        for (const from of ["/a/", "/./a", "/x/../a/", "/x/%2E%2e/a", "/x\\..\\a"])
+          expect(await failure(saveRedirect(site(), { from, to: "/x" })), from).toEqual({
+            status: 409,
+            message: "/a is the path of posts/a; a redirect cannot hide it",
+          })
+      })
+
+      test("a target that leads back once a browser resolves it would loop, and one that leaves the site is refused", async () => {
+        for (const to of ["/a/", "/./a", "/x/../a", "/x/%2e%2E/a/?q#h", "/x\\..\\a", "/../a"])
+          expect(await failure(saveRedirect(site(), { from: "/a", to })), to).toEqual({
+            status: 409,
+            message: `a redirect from /a to ${to} would loop`,
+          })
+        expect(await failure(saveRedirect(site(), { from: "/a/", to: "/a" }))).toMatchObject({ status: 409 })
+        for (const path of ["/.//evil.test", "/x/..//evil.test", "/.\\/evil.test"]) {
+          expect(await failure(saveRedirect(site(), { from: "/a", to: path })), path).toMatchObject({ status: 400 })
+          expect(await failure(saveRedirect(site(), { from: path, to: "/a" })), path).toMatchObject({ status: 400 })
+        }
+        expect(await saveRedirect(site(), { from: "/x/../a/", to: "/y/./z/../w/?p=/../q#/./r" })).toEqual({
+          from: "/a",
+          to: "/y/w?p=/../q#/./r",
+          status: 301,
+        })
+        await deleteRedirect(site(), "/a/")
+        expect(await rows()).toEqual([])
+      })
+
+      test("a row stored in another way neither loops nor leaves the site", async () => {
+        await db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at)
+          values (${tenant}, '/a', '/x/../a', 301, 'manual', ${new Date()}), (${tenant}, '/b', '/.//evil.test', 301, 'manual', ${new Date()})`
+        expect(await answer("/a")).toBeUndefined()
+        expect(await answer("/b")).toBeUndefined()
       })
     })
 

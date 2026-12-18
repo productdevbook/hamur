@@ -12,6 +12,7 @@ import type { ContentEntry } from "@hamur/content"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { statement } from "../publish.ts"
+import { createRequestStep } from "../request.ts"
 import { ADMIN_ONLY, answerAdminApi, EDITORS_ONLY } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
@@ -529,7 +530,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           nextCursor: null,
         })
         const file = { collection: "docs", id: "intro", path: "/intro" } as unknown as ContentEntry
-        const mixed = { ...deps, files: { collections: ["docs"], files: async () => [file] } }
+        const mixed = { ...deps, mixed: { collections: ["docs"], files: async () => [file], maxRows: 5 } }
         const held = await answerAdminApi(
           request("/admin/api/redirects", { user: "ada", method: "POST", json: { from: "/intro", to: "/b" } }),
           mixed,
@@ -540,6 +541,31 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
         expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(200)
         expect((await api("redirects", { method: "DELETE", json: { from: "/old" } })).status).toBe(404)
+      })
+
+      test("a file entry a save moves is redirected from the file's path once its edit is published", async () => {
+        const file = { collection: "posts", id: "intro", path: "/intro", title: "Intro" } as unknown as ContentEntry
+        const mixed: AdminDeps = {
+          ...deps,
+          tenant: () => "base",
+          mixed: { collections: ["posts"], files: async () => [file], maxRows: 5 },
+        }
+        const send = (path: string, method: string, body: unknown) =>
+          answerAdminApi(request(`/admin/api/${path}`, { user: "ada", method, json: body }), mixed)
+        const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin", files: mixed.mixed! })
+        const visit = async () => (await step(createEvent(new Request(`${SITE}/intro`))))?.headers.get("location")
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('base', 'ada', 'admin', ${new Date()})`
+        expect(await json(await send("c/posts", "POST", { id: "intro", data: { title: "Mine" } }))).toEqual([
+          409,
+          { message: "posts/intro exists already" },
+        ])
+        expect(await json(await send("c/posts/intro", "PATCH", { version: 0, path: "/start/" }))).toEqual([
+          200,
+          { version: 1, state: { state: "file, edited" } },
+        ])
+        expect(await visit()).toBeUndefined()
+        expect((await send("c/posts/intro/publish", "POST", { version: 1 })).status).toBe(200)
+        expect(await visit()).toBe("/start")
       })
 
       test("an editor edits both, an author and a contributor neither", async () => {
