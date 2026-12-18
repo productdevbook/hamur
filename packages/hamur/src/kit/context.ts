@@ -1,5 +1,6 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
+import type { AddedPolicies } from "../build/authz.ts"
 import type { ImportHook } from "../build/import-hooks.ts"
 import type { HamurContext, HamurHooks, Layout, MiddlewareEntry, AppPlugin } from "../build/context.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
@@ -100,8 +101,8 @@ export interface KitState {
   logSink?: { src: string; by: string; shown: string; applied: boolean }
   /** The `addTenantSource` call: `file` is absolute, `by` the adding module's `meta.name` or entry. */
   tenantSource?: { file: string; by: string }
-  /** `addPolicies` folders in call order, absolute. */
-  policies: string[]
+  /** `addPolicies` calls in call order; `dir` is absolute, `module` the adding module as messages name it. */
+  policies: AddedPolicies[]
   /** `addAdapter` calls; `from` is an absolute path or a package specifier, `by` the adding module's `meta.name`, `base` its file's directory. */
   adapters: Array<{ name: string; from: string; by: string; base?: string }>
   /** `addTransform` calls in call order. */

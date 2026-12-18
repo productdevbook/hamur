@@ -5,7 +5,7 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { diagnosticURL } from "../shared/diagnostic-link.ts"
 import { addPolicies, defineModule } from "../kit/index.ts"
 import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
-import { authzModule } from "./authz.ts"
+import { authzEntry, authzModule } from "./authz.ts"
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
@@ -137,28 +137,290 @@ test("the scan reads the app's and a layer's server/policies, skips _, . and *.t
   expect(authz!.actions.all).toEqual({ type: "Action", id: "all", groups: [] })
 })
 
-test("a module's folder joins below the app and its layers: a file of theirs at its path replaces it, and its entities.ts serves an app without one", async () => {
-  const files = {
-    "module/schema.cedarschema": SCHEMA,
-    "module/docs.cedar": DOCS,
-    "module/entities.ts": ENTITIES,
-  }
-  const inUse = async (more: Record<string, string> = {}) => {
-    const { app } = await context({ ...files, ...more })
-    const module = defineModule({ meta: { name: "policies" }, setup: () => addPolicies(join(app.root, "module")) })
-    const { authz } = await createContext({ rootDir: app.root, overrides: { use: [module()] } })
-    return { app, authz: authz! }
-  }
-  const alone = await inUse()
-  expect(alone.authz.files.map(({ shown }) => shown)).toEqual(["module/docs.cedar", "module/schema.cedarschema"])
-  expect(alone.authz.entities).toBe(join(alone.app.root, "module/entities.ts"))
-  const own = await inUse({
-    "server/policies/docs.cedar": '@id("own") permit (principal, action == Action::"view", resource);\n',
-    "server/policies/entities.ts": ENTITIES,
+const CMS = {
+  "cms/cms.cedarschema": `namespace Cms {
+  entity Tenant;
+  entity User { role: String, tenant: Tenant };
+  entity Entry in [Tenant] { tenant: Tenant, collection: String, status: String };
+  entity Media in [Tenant] { tenant: Tenant };
+  action publish, readDrafts appliesTo { principal: [User], resource: [Entry] };
+  action upload appliesTo { principal: [User], resource: [Tenant, Media] };
+}
+`,
+  "cms/cms.cedar": `@id("cms-members")
+permit (principal is Cms::User, action in [Cms::Action::"publish", Cms::Action::"readDrafts"], resource)
+when { resource in principal.tenant };
+`,
+  "cms/entities.ts": entitiesWith(`sources: { "Cms::User": () => [], "Cms::Entry": () => [], "Cms::Media": () => [] }`),
+}
+const BLOG = {
+  "blog/blog.cedarschema": `namespace Blog { entity User { name: String }; entity Post; action publish appliesTo { principal: [User], resource: [Post] }; }\n`,
+  "blog/blog/posts.cedar": `@id("blog") permit (principal, action == Blog::Action::"publish", resource);\n`,
+  "blog/entities.ts": entitiesWith(`sources: { "Blog::User": () => [] }`),
+}
+const LISTS = [{ action: "Cms::readDrafts", type: "Cms::Entry" }]
+/** An app's own `User`, `Tenant` and `publish`. */
+const OWN = {
+  "server/policies/app.cedarschema": `entity Tenant;
+entity User { suspended: Bool };
+entity Page { owner: User };
+action publish appliesTo { principal: [User], resource: [Page] };
+`,
+  "server/policies/pages.cedar": `@id("own-pages")
+permit (principal is User, action == Action::"publish", resource is Page) when { resource.owner == principal };
+`,
+  "server/policies/entities.ts": entitiesWith("sources: { User: () => [], Page: () => [] }"),
+}
+
+async function withModules(
+  files: Record<string, string>,
+  modules = [{ name: "@hamur/cms", dir: "cms", lists: LISTS }],
+) {
+  const { app } = await context(files)
+  const use = modules.map(({ name, dir, lists }) =>
+    defineModule({ meta: { name }, setup: () => addPolicies(join(app.root, dir), { lists }) })(),
+  )
+  const run = () => createContext({ rootDir: app.root, overrides: { use } })
+  return { app, run }
+}
+
+const withoutFile = (files: Record<string, string>, name: string) =>
+  Object.fromEntries(Object.entries(files).filter(([key]) => key !== name))
+
+test("an app with a User, a Tenant and a publish of its own takes a module that declares the same names", async () => {
+  const { app, run } = await withModules({ ...OWN, ...CMS, ...BLOG }, [
+    { name: "@hamur/cms", dir: "cms", lists: LISTS },
+    { name: "blog", dir: "blog", lists: [] },
+  ])
+  const hamur = await run()
+  const { entities, modules, actions, index, policies } = hamur.authz!
+  expect(entities).toBe(join(app.root, "server/policies/entities.ts"))
+  expect(modules).toEqual([
+    { namespace: "Blog", module: "blog", file: join(app.root, "blog/entities.ts") },
+    { namespace: "Cms", module: "@hamur/cms", file: join(app.root, "cms/entities.ts") },
+  ])
+  const owners = Object.entries(actions).map(([name, { owner }]) => [name, owner])
+  expect(Object.fromEntries(owners)).toEqual({
+    publish: undefined,
+    "Blog::publish": "Blog",
+    "Cms::publish": "Cms",
+    "Cms::readDrafts": "Cms",
+    "Cms::upload": "Cms",
   })
-  expect(own.authz.files.map(({ shown }) => shown)).toEqual(["server/policies/docs.cedar", "module/schema.cedarschema"])
-  expect(own.authz.policies.map(({ id }) => id)).toEqual(["own"])
-  expect(own.authz.entities).toBe(join(own.app.root, "server/policies/entities.ts"))
+  const ids = (key: string) => index[key]!.map((at) => policies[at]!.id)
+  expect(ids("publish|User|Page")).toEqual(["own-pages"])
+  expect(ids("Cms::publish|Cms::User|Cms::Entry")).toEqual(["cms-members"])
+  expect(ids("Blog::publish|Blog::User|Blog::Post")).toEqual(["blog"])
+  const [, line] = authzEntry(hamur)
+  expect(line).toContain(
+    `modules: { "Blog": () => import(${JSON.stringify(join(app.root, "blog/entities.ts"))}), "Cms": `,
+  )
+  const types = await Bun.file(join(app.root, ".hamur/types/authz.d.ts")).text()
+  expect(types).toContain(`"Cms::publish": { principal: "Cms::User"; resource: "Cms::Entry"; context: {} };`)
+  expect(types).toContain(`publish": { principal: "User"; resource: "Page"; context: {} };`)
+
+  const alone = await context(OWN)
+  const without = (await alone.run()).authz!
+  expect(without.index["publish|User|Page"]!.map((at) => without.policies[at]!.id)).toEqual(["own-pages"])
+})
+
+test("an app whose policies name only a module's types needs no schema and no entities.ts", async () => {
+  const { app, run } = await withModules({
+    ...CMS,
+    "server/policies/hr.cedar": `@id("hr") forbid (principal is Cms::User, action, resource is Cms::Entry) when { ["hr"].contains(resource.collection) };\n`,
+  })
+  const hamur = await run()
+  expect(hamur.authz!.entities).toBeUndefined()
+  expect(hamur.authz!.policies.map(({ id }) => id)).toEqual(["cms-members", "hr"])
+  expect(authzEntry(hamur)[1]).toStartWith(
+    `setAuthz({ modules: { "Cms": () => import(${JSON.stringify(join(app.root, "cms/entities.ts"))}) }, policies: `,
+  )
+})
+
+test("an app's cms.cedar replaces the module's and its cms.cedarschema does not", async () => {
+  const files = {
+    ...CMS,
+    "server/policies/cms.cedar": '@id("own") permit (principal, action == Cms::Action::"publish", resource);\n',
+  }
+  const { authz } = await (await withModules(files)).run()
+  expect(authz!.files.map(({ shown }) => shown)).toEqual(["server/policies/cms.cedar", "cms/cms.cedarschema"])
+  expect(authz!.policies.map(({ id }) => id)).toEqual(["own"])
+  const copied = await withModules({ ...files, "server/policies/cms.cedarschema": CMS["cms/cms.cedarschema"] })
+  expect(await failure(copied.run())).toBe(
+    coded(
+      "HAMUR_E1256",
+      'namespace "Cms" belongs to the module @hamur/cms; declare this outside it',
+      "server/policies/cms.cedarschema:1:1",
+    ),
+  )
+})
+
+test("an action of the app may take a module's entity, and a module's principal, whose owner then answers", async () => {
+  const { authz } = await (
+    await withModules({
+      ...CMS,
+      ...OWN,
+      "server/policies/approve.cedarschema": `action approve appliesTo { principal: [User], resource: [Cms::Entry] };
+action star appliesTo { principal: [Cms::User], resource: [Page] };
+`,
+    })
+  ).run()
+  expect([authz!.actions.approve!.owner, authz!.actions.star!.owner]).toEqual([undefined, "Cms"])
+})
+
+test("a name in a module's schema is never the app's", async () => {
+  const { run } = await withModules({
+    ...CMS,
+    "cms/more.cedarschema": `namespace Cms::Media { entity File { owner: Cms::User, page: Page }; }\n`,
+    "server/policies/app.cedarschema": "entity Page;\nentity String;\n",
+  })
+  expect(await failure(run())).toBe(coded("HAMUR_E1256", 'unknown type "Page"', "cms/more.cedarschema:1:62"))
+})
+
+test("every error of a module's policies has its message", async () => {
+  const module = { name: "@hamur/cms", dir: "cms", lists: LISTS }
+  const schema = (text: string) => ({ ...CMS, "cms/more.cedarschema": text })
+  const cases: Array<[Record<string, string>, string, Array<typeof module>?]> = [
+    [
+      schema("entity User;\naction publish;\ntype Name = String;\n"),
+      [
+        ["entity type", "User", 1],
+        ["action", "publish", 2],
+        ["common type", "Name", 3],
+      ]
+        .map(([what, name, line]) =>
+          coded(
+            "HAMUR_E1256",
+            `${what} "${name}" is declared outside a namespace; a module declares its types and actions in one of its own, such as namespace Cms { … }`,
+            `cms/more.cedarschema:${line}:1`,
+          ),
+        )
+        .join("\n"),
+    ],
+    [
+      schema("namespace Blog {}\n"),
+      coded(
+        "HAMUR_E1256",
+        'namespace "Blog" is the second of @hamur/cms, after "Cms"; a module declares one, and others below it',
+        "cms/more.cedarschema:1:1",
+      ),
+    ],
+    [
+      { ...CMS, "server/policies/more.cedarschema": "namespace cms::Extra { entity Note; }\n" },
+      coded(
+        "HAMUR_E1256",
+        'namespace "Cms" belongs to the module @hamur/cms; declare this outside it',
+        "server/policies/more.cedarschema:1:1",
+      ),
+    ],
+    [
+      { ...CMS, ...BLOG, "blog/cms.cedarschema": "namespace CMS {}\n", "blog/blog.cedarschema": "" },
+      coded(
+        "HAMUR_E1256",
+        'namespace "Cms" belongs to the module @hamur/cms; declare this outside it',
+        "blog/cms.cedarschema:1:1",
+      ),
+      [module, { name: "blog", dir: "blog", lists: [] }],
+    ],
+    [
+      {
+        ...CMS,
+        ...OWN,
+        "server/policies/approve.cedarschema":
+          "\naction approve appliesTo { principal: [Cms::User, User], resource: [Cms::Entry] };\n",
+      },
+      coded(
+        "HAMUR_E1256",
+        'action "approve" takes principals of the app ("User") and of @hamur/cms ("Cms::User"); a check acts as one of them, so declare an action for each',
+        "server/policies/approve.cedarschema:2:1",
+      ),
+    ],
+    [
+      {
+        ...CMS,
+        ...OWN,
+        "server/policies/suspended.cedar": `@id("suspended")\nforbid (principal, action, resource) when { principal.suspended };\n`,
+      },
+      coded(
+        "HAMUR_E1257",
+        'policy "suspended": Cms::User has no attribute "suspended" (it has: role, tenant); its scope names no type, so it applies to the actions of @hamur/cms too: name the types it is for, such as principal is User',
+        "server/policies/suspended.cedar:2:45",
+      ),
+    ],
+    [
+      { ...CMS, "cms/cms/all.cedar": `@id("all")\npermit (principal, action, resource);\n` },
+      coded(
+        "HAMUR_E1257",
+        'policy "all": a policy of a module names actions of its own namespace in its scope, such as action == Cms::Action::"publish"',
+        "cms/cms/all.cedar:2:20",
+      ),
+    ],
+    [
+      withoutFile(CMS, "cms/cms.cedarschema"),
+      coded(
+        "HAMUR_E1258",
+        "cms of @hamur/cms has no .cedarschema file; a module declares the types and actions of its policies in one",
+      ),
+    ],
+    [
+      { ...CMS, "cms/entities.ts": entitiesWith('sources: { "Cms::User": () => [], "Cms::Entry": () => [] }') },
+      coded(
+        "HAMUR_E1262",
+        'cms/entities.ts has no source for "Cms::Media", an entity type of the schema with attributes or parents; add sources["Cms::Media"]',
+      ),
+    ],
+    [
+      withoutFile(CMS, "cms/entities.ts"),
+      coded(
+        "HAMUR_E1263",
+        "cms of @hamur/cms has no entities.ts; write it with defineEntities({ principal, sources })",
+      ),
+    ],
+    [
+      {
+        ...CMS,
+        "server/policies/hr.cedar": `@id("hr")\nforbid (principal is Cms::User, action, resource is Cms::Entry) when { resource.status == resource.collection };\n`,
+      },
+      coded(
+        "HAMUR_E1264",
+        'Cedar policy "hr" (hr.cedar:1) uses resource.status == resource.collection, which has no SQL form; @hamur/cms lists "Cms::Entry" for "Cms::readDrafts" in SQL, so compare one attribute at a time with ==, !=, in, has or like, or a list of values with contains',
+        "server/policies/hr.cedar:1:1",
+      ),
+    ],
+    [
+      {
+        ...CMS,
+        ...OWN,
+        "server/policies/entities.ts": entitiesWith(
+          'sources: { User: () => [], Page: () => [], "Cms::User": () => [] }',
+        ),
+      },
+      coded(
+        "HAMUR_E1491",
+        'sources["Cms::User"] is the source of @hamur/cms, which declares the type; remove it',
+        "server/policies/entities.ts",
+      ),
+    ],
+    [
+      { ...CMS, "cms/entities.ts": entitiesWith("links: () => [], sources: { User: () => [] }") },
+      [
+        coded("HAMUR_E1491", "links belong to the app's server/policies/entities.ts", "cms/entities.ts"),
+        coded("HAMUR_E1491", 'sources.User is not a type of its namespace "Cms"', "cms/entities.ts"),
+      ].join("\n"),
+    ],
+    [
+      { ...CMS, "cms/posts.cedar": `permit (principal, action == Cms::Action::"publish", resource);\n` },
+      coded(
+        "HAMUR_E1491",
+        "a policy file of @hamur/cms is cms.cedar or a file below cms/, after its namespace",
+        "cms/posts.cedar",
+      ),
+    ],
+  ]
+  for (const [files, message, modules] of cases) {
+    const { run } = await withModules(files, modules)
+    expect(await failure(run())).toBe(message)
+  }
 })
 
 test("#hamur/authz/policies holds the frozen trees, the groups and the index for the server, null for the client and for an app without policies", async () => {

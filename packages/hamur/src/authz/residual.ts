@@ -211,9 +211,22 @@ export function residual(policy: Policy, facts: Facts): Condition {
       : fixed(null)
   }
 
+  /** `[…].contains(resource.a)`, the list known: `resource.a` is one of its members. */
+  const listed = (expr: Extract<Expr, { kind: "method" }>, list: Value | undefined): Condition => {
+    const argument = term(expr.args[0]!)
+    if (argument.kind === "error") return fixed(null)
+    if (argument.kind !== "attr" && argument.kind !== "resource") return refuse(shown(expr))
+    if (list === undefined) return equal(expr, argument, { kind: "known" })
+    if (!(list instanceof CedarSet)) return fixed(null)
+    const none = argument.kind === "attr" ? present(argument, false) : fixed(false)
+    const [first = none, ...rest] = [...list].map((value) => equal(expr, argument, { kind: "known", value }))
+    return rest.reduce((found, condition) => sequence("or", found, () => condition), first)
+  }
+
   const method = (expr: Extract<Expr, { kind: "method" }>): Condition => {
     const target = term(expr.target)
     if (target.kind === "error") return fixed(null)
+    if (target.kind === "known" && expr.name === "contains") return listed(expr, target.value)
     const element = elementOf(target)
     if (target.kind !== "attr" || !element) return refuse(shown(expr))
     if (expr.name === "isEmpty") return not({ kind: "some", attr: target.name, values: null })

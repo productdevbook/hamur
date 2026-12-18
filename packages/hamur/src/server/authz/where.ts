@@ -9,7 +9,7 @@ import { HAMUR_E1264 } from "../../shared/diagnostics/texts/build.ts"
 import type { HamurEvent } from "../event.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"
 import { candidatesOf, checkAction, checkResourceType, contextOf } from "./check.ts"
-import { authzModules, getPrincipal, type AuthzSet } from "./define.ts"
+import { entityDefinitions, principalFor, type AuthzSet } from "./define.ts"
 import { requestEntities } from "./entities.ts"
 import { linkedPolicies } from "./links.ts"
 import { checkIdentifier, SqlWriter, tableOf, type TableSource } from "./table.ts"
@@ -303,13 +303,14 @@ export async function where(
   options: { context?: unknown; alias?: string },
 ): Promise<SqlFragment> {
   const call = `authorizedWhere(${JSON.stringify(action)}, ${JSON.stringify(resourceType)})`
-  const { default: definition } = await authzModules().entities()
-  const sources = definition.sources as Record<string, unknown>
-  const table = Object.hasOwn(sources, resourceType) ? tableOf(sources[resourceType]) : undefined
+  const holder = (await entityDefinitions())
+    .map(({ sources }) => sources as Record<string, unknown>)
+    .find((sources) => Object.hasOwn(sources, resourceType))
+  const table = holder && tableOf(holder[resourceType])
   if (!table) throw new DiagnosticError(HAMUR_E2310, { call, type: resourceType })
   const alias = checkIdentifier(options.alias ?? table.table, `${call}: alias`)
 
-  const principal = await getPrincipal(event)
+  const principal = await principalFor(event, action)
   if (!principal) return constant("(1 = 0)")
   const entities = await requestEntities(event)
   const { set } = entities

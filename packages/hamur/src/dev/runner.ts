@@ -355,7 +355,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   await structure.scan()
   const moduleEventFiles = new Set(kitState(hamur).appEvents.map(({ file }) => file))
   // Compared with the files once the watcher reports: a save made while the server starts must not be missed.
-  const startPaths = [...rootDirs, ...publicFolders, ...kitState(hamur).watchFiles, ...moduleEventFiles]
+  const modulePolicyDirs = kitState(hamur).policies.map(({ dir }) => dir)
+  const startPaths = [
+    ...rootDirs,
+    ...publicFolders,
+    ...kitState(hamur).watchFiles,
+    ...moduleEventFiles,
+    ...modulePolicyDirs,
+  ]
   const ignored = (file: string) => ignoreRules.ignored(file)
   const startFiles = await snapshotFiles(startPaths, ignored)
   await publicSources(hamur)
@@ -541,7 +548,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   const appPath = fromRealPath(rootDirs)
   const toolsDirs = hamur.options.experimental.webmcp ? layered.map((dirs) => join(dirs.srcDir, "tools")) : []
   const inTools = (file: string) => toolsDirs.some((dir) => isInside(file, dir))
-  const policyDirs = layered.map((dirs) => join(dirs.serverDir, "policies"))
+  const policyDirs = [...layered.map((dirs) => join(dirs.serverDir, "policies")), ...modulePolicyDirs]
   const inPolicies = (file: string) => policyDirs.some((dir) => isInside(file, dir))
   // A moved or deleted folder is reported by its own path, which may hold a policies folder.
   const touchesPolicies = (file: string) => policyDirs.some((dir) => isInside(file, dir) || isInside(dir, file))
@@ -1415,7 +1422,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
 
   let queue = Promise.resolve()
   watcher = watchFiles(
-    [...rootDirs, ...(await existingDirs(publicFolders)), ...(await globDirsOutside())],
+    [...rootDirs, ...(await existingDirs(publicFolders)), ...(await globDirsOutside()), ...modulePolicyDirs],
     (files) => {
       sourceCss
         .changed(files)

@@ -30,7 +30,7 @@ import { HAMUR_E2301, HAMUR_E2302, HAMUR_E2305 } from "../../shared/diagnostics/
 import { requestStore, withinAuthz } from "../context.ts"
 import type { HamurEvent } from "../event.ts"
 import { memoized } from "../memo.ts"
-import { authzModules, type AuthzSet, type EntitiesDefinition } from "./define.ts"
+import { authzModules, entityDefinitions, type AuthzSet, type EntitiesDefinition } from "./define.ts"
 
 const MAX_ENTITIES = 10_000
 const MAX_DEPTH = 32
@@ -154,7 +154,8 @@ export function toRecord(
 export class RequestEntities {
   readonly set: AuthzSet
   readonly #event: HamurEvent
-  readonly #sources: Record<string, Source | undefined>
+  /** Each type's source, as the `sources` of its owner's `entities.ts` holds it. */
+  readonly #sources = new Map<string, { read: Source; holder: unknown }>()
   readonly #types: AuthzSet["entityTypes"]
   readonly #actions = new Map<string, Entity>()
   readonly #known = new Map<string, Entity | undefined>()
@@ -164,10 +165,12 @@ export class RequestEntities {
   readonly #walked = new Set<string>()
   #requested = 0
 
-  constructor(event: HamurEvent, definition: EntitiesDefinition, set: AuthzSet) {
+  constructor(event: HamurEvent, definitions: readonly EntitiesDefinition[], set: AuthzSet) {
     this.set = set
     this.#event = event
-    this.#sources = definition.sources as unknown as Record<string, Source | undefined>
+    for (const { sources } of definitions)
+      for (const [type, read] of Object.entries(sources as unknown as Record<string, Source | undefined>))
+        if (read && !this.#sources.has(type)) this.#sources.set(type, { read, holder: sources })
     this.#types = set.entityTypes
     for (const { type, id, groups } of Object.values(set.actions))
       this.#actions.set(uidKey({ type, id }), { uid: { type, id }, attrs: EMPTY, parents: groups })
@@ -250,7 +253,7 @@ export class RequestEntities {
     const held = this.#loading.get(key)
     if (held) return held
     const type = this.#types.get(uid.type)
-    const source = Object.hasOwn(this.#sources, uid.type) ? this.#sources[uid.type] : undefined
+    const source = this.#sources.get(uid.type)
     if (!type || !source) {
       if (type && (type.attributes.size || type.ancestors.size || type.tags))
         throw new DiagnosticError(HAMUR_E2301, { type: JSON.stringify(uid.type) })
@@ -273,12 +276,16 @@ export class RequestEntities {
     return batch.done
   }
 
-  async #read(type: string, source: Source, ids: ReadonlySet<string>): Promise<void> {
+  async #read(
+    type: string,
+    { read, holder }: { read: Source; holder: unknown },
+    ids: ReadonlySet<string>,
+  ): Promise<void> {
     this.#requested += ids.size
     if (this.#requested > MAX_ENTITIES) throw new DiagnosticError(HAMUR_E2302, { max: MAX_ENTITIES })
     const found = new Map<string, Entity>()
     const returned = await withinAuthz("source", this.#event, () =>
-      source.call(this.#sources, [...ids], { event: this.#event }, this.#types.get(type)!),
+      read.call(holder, [...ids], { event: this.#event }, this.#types.get(type)!),
     )
     if (typeof (returned as Iterable<unknown> | null | undefined)?.[Symbol.iterator] !== "function")
       throw new DiagnosticError(
@@ -410,7 +417,6 @@ export async function requestEntities(event: HamurEvent): Promise<RequestEntitie
 }
 
 async function loadEntities(event: HamurEvent): Promise<RequestEntities> {
-  const modules = authzModules()
-  const [entities, policies] = await Promise.all([modules.entities(), modules.policies()])
-  return new RequestEntities(event, entities.default, policies.default)
+  const [definitions, { default: set }] = await Promise.all([entityDefinitions(), authzModules().policies()])
+  return new RequestEntities(event, definitions, set)
 }

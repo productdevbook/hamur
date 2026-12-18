@@ -1,5 +1,5 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
-import { HAMUR_E2296, HAMUR_E2297 } from "../../shared/diagnostics/texts/server.ts"
+import { HAMUR_E2296, HAMUR_E2297, HAMUR_E2299 } from "../../shared/diagnostics/texts/server.ts"
 import type { Policy } from "../../authz/parse.ts"
 import type { CedarType, ResolvedEntityType } from "../../authz/validate.ts"
 import type { EntityRef, EntityTypeName } from "../../shared/authz.ts"
@@ -78,11 +78,19 @@ export interface AuthzSet {
   readonly index: Readonly<Record<string, readonly number[]>>
   readonly contexts: Readonly<Record<string, Extract<CedarType, { kind: "record" }>>>
   readonly entityTypes: ReadonlyMap<string, ResolvedEntityType>
-  readonly actions: Readonly<Record<string, { type: string; id: string; groups: readonly EntityRef[] }>>
+  /** `owner` is the namespace of the module whose principal a check of the action acts as; the app's without one. */
+  readonly actions: Readonly<
+    Record<string, { type: string; id: string; groups: readonly EntityRef[]; owner?: string | undefined }>
+  >
 }
 
+type LoadEntities = () => Promise<{ default: EntitiesDefinition }>
+
 export interface AuthzModules {
-  entities(): Promise<{ default: EntitiesDefinition }>
+  /** `server/policies/entities.ts`; absent in an app whose only policies are a module's. */
+  entities?: LoadEntities
+  /** The `entities.ts` of each module that added policies, by its namespace. */
+  modules?: Readonly<Record<string, LoadEntities>>
   policies(): Promise<{ default: AuthzSet }>
   /** Only `check.ts` and `where.ts` import the engine, so an app without policies bundles none. */
   engine(): Promise<typeof import("./check.ts")>
@@ -91,7 +99,7 @@ export interface AuthzModules {
 
 let modules: AuthzModules | undefined
 
-/** Called by the server entry of an app with `server/policies/entities.ts`; the modules load at the first check. */
+/** Called by the server entry of an app with policies, its own or a module's; the modules load at the first check. */
 export function setAuthz(next: AuthzModules | undefined): void {
   modules = next
 }
@@ -110,8 +118,31 @@ export function authzModules(): AuthzModules {
   return modules
 }
 
-async function resolvePrincipal(event: HamurEvent): Promise<EntityRef | null> {
-  const { default: definition } = await authzModules().entities()
+/** The owner of the app's types and actions, beside the namespaces of modules. */
+const APP = ""
+
+/** The `entities.ts` of `owner`, a module's namespace or `APP`. */
+function loadDefinition(owner: string): Promise<{ default: EntitiesDefinition }> {
+  const { entities, modules } = authzModules()
+  const load = owner === APP ? entities : modules?.[owner]
+  if (!load) throw new DiagnosticError(HAMUR_E2296, {})
+  return load()
+}
+
+/** Every `entities.ts`, the app's first. */
+export async function entityDefinitions(): Promise<EntitiesDefinition[]> {
+  const { entities, modules = {} } = authzModules()
+  const loaded = await Promise.all([...(entities ? [entities] : []), ...Object.values(modules)].map((load) => load()))
+  return loaded.map(({ default: definition }) => definition)
+}
+
+/** `links` of the app's `entities.ts`, which run for a module's actions too. */
+export async function linkSource(): Promise<LinkSource | undefined> {
+  return (await authzModules().entities?.())?.default.links
+}
+
+async function resolvePrincipal(event: HamurEvent, owner: string): Promise<EntityRef | null> {
+  const { default: definition } = await loadDefinition(owner)
   const principal = await withinAuthz("principal", event, () => definition.principal(event))
   if (principal === null) return null
   if (typeof principal?.type !== "string" || typeof principal.id !== "string")
@@ -119,17 +150,40 @@ async function resolvePrincipal(event: HamurEvent): Promise<EntityRef | null> {
   return Object.freeze({ type: principal.type, id: principal.id })
 }
 
-/** Makes `principal` the one `getPrincipal(event)` answers, so the resolver never runs for `event`; the devtools explain form's. */
+/** Makes `principal` the one of the owner of its type, whose resolver then never runs for `event`; the devtools explain form's. */
 export async function setPrincipal(event: HamurEvent, principal: EntityRef): Promise<void> {
-  await memoized(event, resolvePrincipal, "", async () => Object.freeze({ type: principal.type, id: principal.id }))
+  const root = principal.type.split("::", 1)[0]!
+  const owner = root !== principal.type && Object.hasOwn(authzModules().modules ?? {}, root) ? root : APP
+  await memoized(event, resolvePrincipal, owner, async () => Object.freeze({ type: principal.type, id: principal.id }))
 }
 
-/** The request's principal, `null` when no one is signed in; the resolver runs once per request, and again after a mutation. */
+/** The app's principal, `null` when no one is signed in; the resolver runs once per request, and again after a mutation. */
 export async function getPrincipal(event: HamurEvent): Promise<EntityRef | null> {
+  return principalOf(event, APP)
+}
+
+/** The principal a check of `action` acts as: that of the owner of the action's principal types. */
+export async function principalFor(event: HamurEvent, action: string): Promise<EntityRef | null> {
+  const { entities, policies } = authzModules()
+  const { default: set } = await policies()
+  const declared = Object.hasOwn(set.actions, action) ? set.actions[action] : undefined
+  if (!declared && !entities) throw new DiagnosticError(HAMUR_E2299, { action: JSON.stringify(action) })
+  return principalOf(event, declared?.owner ?? APP)
+}
+
+/** The principal of every owner, the app's first, then the modules' by namespace; an owner with none is left out. */
+export async function principals(event: HamurEvent): Promise<EntityRef[]> {
+  const { entities, modules = {} } = authzModules()
+  const owners = [...(entities ? [APP] : []), ...Object.keys(modules).sort()]
+  const found = await Promise.all(owners.map((owner) => principalOf(event, owner)))
+  return found.filter((principal) => principal !== null)
+}
+
+async function principalOf(event: HamurEvent, owner: string): Promise<EntityRef | null> {
   if (requestStore()?.authz === "principal")
     throw new DiagnosticError(
       "HAMUR_E2298",
       "principal of defineEntities asked for the principal (getPrincipal or an authorization check), which waits for it; read the data without a check",
     )
-  return memoized(event, resolvePrincipal, "", () => resolvePrincipal(event))
+  return memoized(event, resolvePrincipal, owner, () => resolvePrincipal(event, owner))
 }
