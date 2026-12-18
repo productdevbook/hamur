@@ -169,7 +169,7 @@ export default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
 test("the dev client entry imports #hamur/markdown-components first when a Prose<Tag> file of the app or a layer imports the library's content entry, and not for any other file", async () => {
   expect((await devEntry(await context({ [PROSE_A]: EXTENDS }, true))).split("\n")[0]).toBe(IMPORT)
   expect((await devEntry(await context(LAYER.files, true, LAYER.config))).split("\n")[0]).toBe(IMPORT)
-  for (const files of [
+  const others: Record<string, string>[] = [
     {},
     { [PROSE_A]: PROSE },
     { [PROSE_A]: 'import { readFileSync } from "node:fs";\nexport default () => readFileSync("a", "utf8");\n' },
@@ -179,7 +179,8 @@ test("the dev client entry imports #hamur/markdown-components first when a Prose
     { [PROSE_A]: 'import { ProseA } from "@hamur/content/other";\nexport default ProseA;\n' },
     { [PROSE_A]: `// ${EXTENDS.replaceAll("\n", " ")}\n${PROSE}` },
     { "app/components/content/Alert.ts": EXTENDS },
-  ])
+  ]
+  for (const files of others)
     expect(await devEntry(await context(files, true)), JSON.stringify(files)).not.toContain(IMPORT)
 })
 
