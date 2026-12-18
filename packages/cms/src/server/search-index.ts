@@ -43,7 +43,13 @@ interface ReplacedIndex {
   served: boolean
 }
 
-/** What the runs of `cms:search` and the sweeps left for one collection of a tenant. */
+/** An ask for an index that no stored index answers yet. */
+interface WantedIndex {
+  id: string
+  at: string
+}
+
+/** What the asks, the runs of `cms:search` and the sweeps left for one collection of a tenant. */
 export interface SearchState {
   /** The hash of the index stored last, the name of its file. */
   hash?: string
@@ -55,13 +61,15 @@ export interface SearchState {
   replaced?: ReplacedIndex[]
   /** When `cms:due` last enqueued a run. */
   asked?: string
+  /** The newest ask; the run that read it before its rows clears it. */
+  wanted?: WantedIndex
 }
 
 export interface SearchBlob {
   put(pathname: string, body: Uint8Array<ArrayBuffer>, options: { contentType: string }): Promise<unknown>
   get(pathname: string): Promise<Blob | undefined>
   serve(event: HamurEvent, pathname: string, options: { cacheControl: string }): Promise<Response>
-  delete(pathname: string): Promise<void>
+  delete(pathnames: string[]): Promise<void>
 }
 
 export interface SearchIndexOptions {
@@ -115,18 +123,25 @@ const HELD_MAX = 16
 export const KEEP_REPLACED_MS = 3_600_000
 /** How long a sweep leaves a collection alone after it asked for its index. */
 export const HEAL_WAIT_MS = 600_000
+/** How old an ask no run answered is when a sweep asks again: its run was killed, failed or gave up. */
+export const WANTED_AFTER_MS = 300_000
 /** The most runs one sweep asks for. */
 export const HEAL_MAX = 100
 /** The lease of the lock a change of a state holds, in seconds, and how often one waits for it. */
 const CHANGE_LEASE = 30
 const CHANGE_RETRY_MS = 100
+/** How long an ask waits for that lock. */
+const ASK_PATIENCE_MS = 5000
 const WITHDRAWN = "; the previous index is withdrawn, as it holds a page that is no longer readable"
 
 const part = (value: string) => encodeURIComponent(value)
 const stateKey = ({ tenant, collection }: SearchRun) => `cms:search:${part(tenant)}:${part(collection)}`
-const askedKey = ({ tenant, collection }: SearchRun) => `cms:search-asked:${part(tenant)}:${part(collection)}`
+const lockKey = ({ tenant, collection }: SearchRun) => `cms:search-state:${part(tenant)}:${part(collection)}`
+const nameOf = ({ tenant, collection }: SearchRun) =>
+  `cms search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)}`
 
-const pageOf = ({ id }: { id: string }) => id.split("#", 1)[0]!
+const want = (): WantedIndex => ({ id: crypto.randomUUID(), at: new Date().toISOString() })
+const memberOf = ({ id, locale }: { id: string; locale?: unknown }) => [id, typeof locale === "string" ? locale : ""]
 const since = (at: string): number => Date.now() - Date.parse(at)
 const sameFingerprint = (a: IndexFingerprint | undefined, b: IndexFingerprint): boolean =>
   a?.access === b.access && a.files === b.files && a.format === b.format
@@ -178,27 +193,35 @@ export function createSearchIndexes({
     (await states().getItem<SearchState>(stateKey(run))) ?? {}
   const fileOf = ({ tenant, collection }: SearchRun, hash: string) =>
     tenantBlobPath(tenant, "search", collection, `${hash}.json`)
+  /** The `[id, locale]` of each entry the index holds, sorted; never served. */
+  const listOf = ({ tenant, collection }: SearchRun, hash: string) =>
+    tenantBlobPath(tenant, "search", collection, `${hash}.entries.json`)
 
   /**
-   * One change of a state and of the files it names, under a lock of its own: a run and a sweep change the same state. `change` gets
-   * the state as it is now; what it answers is stored. `false` when the lock was not free within `patience` milliseconds.
+   * One change of a state under a lock of its own. `change` answers the next state from the one stored now and does no slow work, so
+   * the lease cannot end under it. `false` when the lock was not free within `patience` milliseconds.
    */
   async function changeState(
     run: SearchRun,
     patience: number,
-    change: (state: SearchState) => Promise<SearchState | undefined>,
+    change: (state: SearchState) => SearchState | undefined,
   ): Promise<boolean> {
     const until = Date.now() + patience
     for (;;) {
-      const { ran } = await withLock(
-        `cms:search-state:${part(run.tenant)}:${part(run.collection)}`,
+      const leaseEnd = Date.now() + CHANGE_LEASE * 1000
+      const outcome = await withLock(
+        lockKey(run),
         async () => {
-          const next = await change(await stateOf(run))
+          const state = await stateOf(run)
+          if (Date.now() >= leaseEnd) return false
+          const next = change(state)
           if (next) await states().setItem(stateKey(run), next)
+          return true
         },
         { ttl: CHANGE_LEASE },
       )
-      if (ran || Date.now() >= until) return ran
+      const done = outcome.ran && outcome.value
+      if (done || Date.now() >= until) return done
       await pause(CHANGE_RETRY_MS)
     }
   }
@@ -229,65 +252,125 @@ export function createSearchIndexes({
       (old) => old.hash === hash && old.served && old.access === accessFingerprint && since(old.at) < KEEP_REPLACED_MS,
     )
 
-  /** Whether the stored index `hash` holds a page that `pages` does not; an index that cannot be read counts as one that does. */
-  async function dropsPage(run: SearchRun, hash: string, pages: ReadonlySet<string>): Promise<boolean> {
+  /** Whether the stored index `hash` holds an entry `members` does not; one whose entry list cannot be read counts as one that does. */
+  async function dropsEntry(run: SearchRun, hash: string, members: readonly string[][]): Promise<boolean> {
+    const kept = new Set(members.map((member) => JSON.stringify(member)))
     try {
-      const file = await blob().get(fileOf(run, hash))
-      const { sections } = JSON.parse(await file!.text()) as SearchIndex
-      return sections.some((section) => !pages.has(pageOf(section)))
+      const list = await blob().get(listOf(run, hash))
+      return (JSON.parse(await list!.text()) as string[][]).some((member) => !kept.has(JSON.stringify(member)))
     } catch {
       return true
     }
   }
 
-  /** The state's replaced files with its own index added. An index that dropped a page ends the files before it too, which may hold that page. */
+  /** The state's replaced files with its own index added. An index that dropped an entry ends the files before it too, which may hold it. */
   function replacedOf({ hash, built, replaced = [] }: SearchState, dropped: boolean): ReplacedIndex[] {
     const before = dropped ? replaced.map((old) => ({ ...old, served: false })) : replaced
     if (hash === undefined) return before
     return [...before, { hash, at: new Date().toISOString(), access: built?.access ?? "", served: !dropped }]
   }
 
-  async function build(run: SearchRun, leaseEnd: number, log: Log): Promise<void> {
+  async function build(run: SearchRun, answers: string | undefined, leaseEnd: number, log: Log): Promise<void> {
     const { tenant, collection } = run
-    const named = `cms search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)}`
+    const named = nameOf(run)
     const open = (await entries(tenant, collection)).filter((entry) => {
       const path = pathOf(entry)
       return path !== undefined && isOpen(path)
     })
-    const index = searchIndexOf(open)
-    const bytes = new TextEncoder().encode(JSON.stringify(index))
+    const bytes = new TextEncoder().encode(JSON.stringify(searchIndexOf(open)))
+    const members = open
+      .filter((entry) => Array.isArray((entry as { body?: unknown }).body))
+      .map(memberOf)
+      .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
     const built = await fingerprintOf(collection)
     const hash = await sha256Hex(bytes)
     const before = await stateOf(run)
-    const pages = new Set(index.sections.map(pageOf))
-    const dropped = before.hash !== undefined && before.hash !== hash && (await dropsPage(run, before.hash, pages))
+    const dropped = before.hash !== undefined && before.hash !== hash && (await dropsEntry(run, before.hash, members))
     const tooLarge = bytes.length > maxBytes
+    const store = async () => {
+      const type = { contentType: "application/json" }
+      await blob().put(listOf(run, hash), new TextEncoder().encode(JSON.stringify(members)), type)
+      await blob().put(fileOf(run, hash), bytes, type)
+    }
+    if (!tooLarge && before.hash !== hash) await store()
+    const replacedHash = ({ replaced }: SearchState) => replaced?.some((old) => old.hash === hash) === true
+    let warning: string | undefined
     let revalidate = false
-    const stored = await changeState(run, CHANGE_LEASE * 1000, async (state) => {
+    let comesBack = replacedHash(before)
+    const change = (state: SearchState): SearchState | undefined => {
       if (Date.now() >= leaseEnd) {
-        log.warn(`${named} took longer than ${LEASE} seconds; the previous index stays`)
+        warning = `${named} took longer than ${LEASE} seconds; the previous index stays`
         return undefined
       }
-      const { asked, replaced } = state
-      const kept = asked === undefined ? {} : { asked }
+      if (state.hash !== before.hash) {
+        warning = `${named} was changed by another run while this one read its rows; the previous index stays`
+        return undefined
+      }
+      const { asked, replaced, wanted } = state
+      const kept = {
+        ...(asked === undefined ? {} : { asked }),
+        ...(wanted && wanted.id !== answers ? { wanted } : {}),
+      }
       if (tooLarge) {
         const withdrawn = state.hash !== undefined && (dropped || state.built?.access !== accessFingerprint)
         const gone = withdrawn || (state.hash === undefined && state.message?.endsWith(WITHDRAWN) === true)
         const message = `${named} is ${sizeText(bytes.length, Math.ceil)}, over cms.search.maxBytes (${sizeText(maxBytes, Math.round)})${gone ? WITHDRAWN : "; the previous index stays"}`
-        log.warn(message)
-        if (!withdrawn) return { ...state, refused: built, message }
-        revalidate = true
-        return { ...kept, refused: built, message, replaced: replacedOf(state, true) }
+        warning = message
+        revalidate = withdrawn
+        if (withdrawn) return { ...kept, refused: built, message, replaced: replacedOf(state, true) }
+        const { hash: current, built: from } = state
+        return {
+          ...kept,
+          ...(current === undefined ? {} : { hash: current }),
+          ...(from ? { built: from } : {}),
+          ...(replaced ? { replaced } : {}),
+          refused: built,
+          message,
+        }
       }
       revalidate = state.hash !== hash || state.built?.access !== built.access
       if (state.hash === hash) return { ...kept, ...(replaced ? { replaced } : {}), hash, built }
-      await blob().put(fileOf(run, hash), bytes, { contentType: "application/json" })
+      comesBack ||= replacedHash(state)
       const old = replacedOf(state, dropped).filter((one) => one.hash !== hash)
       return { ...kept, hash, built, ...(old.length ? { replaced: old } : {}) }
+    }
+    if (!(await changeState(run, CHANGE_LEASE * 1000, change)))
+      warning = `${named} could not be stored, as another change of it holds its lock; the previous index stays`
+    if (warning !== undefined) log.warn(warning)
+    if (!revalidate) return
+    // A sweep may have deleted the file of a hash that comes back after this run stored it.
+    if (!tooLarge && comesBack && !(await blob().get(fileOf(run, hash)))) await store()
+    await revalidateTag(collectionTag(tenant, collection), { mode: "expire" })
+  }
+
+  /** Deletes the files `state` lists as replaced for long enough, outside the state's lock, then takes those from the state. */
+  async function deleteReplaced(
+    run: SearchRun,
+    state: SearchState,
+    holds: () => boolean,
+    log: SweepLog,
+  ): Promise<void> {
+    const deleted = new Set<string>()
+    for (const { hash, at } of state.replaced ?? []) {
+      if (hash === state.hash || since(at) < KEEP_REPLACED_MS) continue
+      if (!holds()) break
+      const path = fileOf(run, hash)
+      try {
+        await blob().delete([path, listOf(run, hash)])
+        deleted.add(hash)
+      } catch (error) {
+        log.error(error, `cms: the replaced search index file ${JSON.stringify(path)} could not be deleted`)
+      }
+    }
+    if (!deleted.size) return
+    await changeState(run, ASK_PATIENCE_MS, ({ replaced = [], ...now }) => {
+      const kept = replaced.filter(({ hash }) => !deleted.has(hash))
+      const rest = { ...now, ...(kept.length ? { replaced: kept } : {}) }
+      if (now.hash === undefined || !deleted.has(now.hash)) return rest
+      // A run took this hash again while its file was deleted.
+      const { hash: _hash, built: _built, ...withdrawn } = rest
+      return { ...withdrawn, wanted: want() }
     })
-    if (!stored)
-      log.warn(`${named} could not be stored, as another change of it holds its lock; the previous index stays`)
-    if (revalidate) await revalidateTag(collectionTag(tenant, collection), { mode: "expire" })
   }
 
   const parsed = new Map<string, Promise<SearchIndex>>()
@@ -322,8 +405,8 @@ export function createSearchIndexes({
 
   return {
     /**
-     * Builds the index of one collection of a tenant, once for a burst: a run that finds the lock held leaves its mark for the run
-     * that holds it, which enqueues one more when the mark came after it read the rows.
+     * Builds the index of one collection of a tenant, once for a burst: a run that finds the lock held does nothing, and the run that
+     * holds it enqueues one more when an ask came after it read the rows. The ask of a run that fails stays for `sweep`.
      */
     async run(payload: SearchRun, { log, signal }: { log: Log; signal?: AbortSignal }): Promise<void> {
       const { tenant, collection } = payload ?? {}
@@ -334,28 +417,38 @@ export function createSearchIndexes({
         return
       }
       const run = { tenant, collection }
-      let seen: string | undefined = crypto.randomUUID()
-      await states().setItem(askedKey(run), seen)
-      let locked = false
+      let began = false
+      let answers: string | undefined
       try {
         await withLock(
           stateKey(run),
           async () => {
-            locked = true
             const leaseEnd = Date.now() + LEASE * 1000
             await wait(BURST_MS, signal)
-            seen = await states().getItem<string>(askedKey(run))
-            await build(run, leaseEnd, log)
+            answers = (await stateOf(run)).wanted?.id
+            began = true
+            await build(run, answers, leaseEnd, log)
           },
           { ttl: LEASE },
         )
       } finally {
-        if (locked && (await states().getItem<string>(askedKey(run))) !== seen) await enqueue(run)
+        if (began) {
+          const { wanted } = await stateOf(run)
+          if (wanted && wanted.id !== answers) await enqueue(run)
+        }
       }
     },
-    /** Enqueues a run for a collection that has an index; nothing for any other. */
+    /** Marks a collection that has an index as wanted, then enqueues a run; nothing for any other. */
     async ask(tenant: string, collection: string): Promise<void> {
-      if (collections.includes(collection)) await enqueue({ tenant, collection })
+      if (!collections.includes(collection)) return
+      const run = { tenant, collection }
+      const wanted = want()
+      if (!(await changeState(run, ASK_PATIENCE_MS, (state) => ({ ...state, wanted }))))
+        throw createError({
+          status: 503,
+          message: `${nameOf(run)} could not be marked as wanted, as another change of it holds its lock`,
+        })
+      await enqueue(run)
     },
     /** `GET` and `HEAD` of `/_hamur/cms/search/<collection>.<hash>.json` below `app.baseURL`; 404 for a hash the site does not serve now. */
     async answer(event: HamurEvent): Promise<Response | undefined> {
@@ -391,8 +484,9 @@ export function createSearchIndexes({
       }
     },
     /**
-     * The search steps of `cms:due`, each while `holds`: asks `cms:search` for every index that is missing or was built from other
-     * file entries, access rules or format than the build's, and deletes the replaced files whose time is over.
+     * The search steps of `cms:due`, each while `holds`: asks `cms:search` for every index that is missing, was built from other file
+     * entries, access rules or format than the build's, or whose last ask no run answered, and deletes the replaced files whose time
+     * is over.
      */
     async sweep({ holds, log }: { holds(): boolean; log: SweepLog }): Promise<void> {
       if (!collections.length || !holds()) return
@@ -401,41 +495,30 @@ export function createSearchIndexes({
         for (const collection of collections) {
           if (!holds()) return
           const run = { tenant, collection }
-          const named = `${JSON.stringify(collection)} for site ${JSON.stringify(tenant)}`
           try {
             const state = await stateOf(run)
             const built = await fingerprintOf(collection)
-            const due =
-              healed < HEAL_MAX &&
-              !sameFingerprint(state.message === undefined ? state.built : state.refused, built) &&
-              !(state.asked !== undefined && since(state.asked) < HEAL_WAIT_MS)
-            const over = (old: ReplacedIndex) => since(old.at) >= KEEP_REPLACED_MS
-            if (due || state.replaced?.some(over)) {
-              const asked = due ? { asked: new Date().toISOString() } : {}
-              const changed = await changeState(run, 0, async ({ replaced = [], ...now }) => {
-                const kept: ReplacedIndex[] = []
-                for (const old of replaced) {
-                  if (!over(old) || old.hash === now.hash) {
-                    if (old.hash !== now.hash) kept.push(old)
-                    continue
-                  }
-                  const file = fileOf(run, old.hash)
-                  try {
-                    await blob().delete(file)
-                  } catch (error) {
-                    kept.push(old)
-                    log.error(error, `cms: the replaced search index file ${JSON.stringify(file)} could not be deleted`)
-                  }
-                }
-                return { ...now, ...asked, ...(kept.length ? { replaced: kept } : {}) }
+            const isDue = ({ message, built: from, refused, asked, wanted }: SearchState) =>
+              (!sameFingerprint(message === undefined ? from : refused, built) ||
+                (wanted !== undefined && since(wanted.at) >= WANTED_AFTER_MS)) &&
+              !(asked !== undefined && since(asked) < HEAL_WAIT_MS)
+            if (healed < HEAL_MAX && isDue(state)) {
+              let due = false
+              await changeState(run, 0, (now) => {
+                due = isDue(now)
+                return due ? { ...now, asked: new Date().toISOString() } : undefined
               })
-              if (due && changed) {
+              if (due) {
                 healed++
                 await enqueue(run)
               }
             }
+            await deleteReplaced(run, state, holds, log)
           } catch (error) {
-            log.error(error, `cms: the search index of ${named} could not be asked for`)
+            log.error(
+              error,
+              `cms: the search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)} could not be asked for`,
+            )
           }
         }
     },
