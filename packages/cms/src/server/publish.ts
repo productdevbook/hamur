@@ -826,15 +826,9 @@ export async function announceEntry(
   await revalidateTag(entryTags(tenant, collection, id), { mode: "expire" })
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
-    await emitWrites(
-      db,
-      entry,
-      versionOf(pending.announced_version),
-      deleted,
-      false,
-      (at) =>
-        db.run`UPDATE cms_deletes SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted} AND announced_version < ${at}`,
-    )
+    await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, async (at) => {
+      await db.run`UPDATE cms_deletes SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted} AND announced_version < ${at}`
+    })
     await db.run`DELETE FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted}`
   }
   if (announced !== undefined && !covered)
@@ -844,8 +838,9 @@ export async function announceEntry(
       expired ? Math.min(announced, version - 1) : announced,
       version,
       expired,
-      (at) =>
-        db.run`UPDATE cms_entries SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${at}`,
+      async (at) => {
+        await db.run`UPDATE cms_entries SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id} AND announced_version < ${at}`
+      },
     )
 }
 
