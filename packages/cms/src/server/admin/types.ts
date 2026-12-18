@@ -33,6 +33,10 @@ export interface AdminDeps {
   /** The id of the signed-in user, `undefined` without a session. */
   user(event: HamurEvent): Promise<string | undefined>
   tenant(event: HamurEvent): string
+  /** The request's site as an invite names and links it. */
+  site(event: HamurEvent): { origin: string; name: string }
+  /** `sendMail` of `@hamur/mail`; unset without the module, when no one can be invited. */
+  mail?(message: { to: { address: string }; from?: string; subject: string; html: string }): Promise<unknown>
   /** `auth.redirect.login`, the app path of the app's sign-in page. */
   login: string
   /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */

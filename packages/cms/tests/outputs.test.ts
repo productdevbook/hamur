@@ -407,18 +407,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 permit (principal == User::"editor", action == Action::"cms:readDrafts", resource is Tenant);`,
         "server/policies/cms.cedar",
       )
+      const COLLECTION = new Map([["collection", { type: { kind: "string" as const }, required: false }]])
       const SCHEMA = resolveSchema([
         parseSchema(
           `entity User;
 entity Tenant;
-action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
+action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant], context: { collection?: String } };`,
           "server/policies/cms.cedarschema",
         ),
       ]).schema
       const set: AuthzSet = {
         policies: ALLOWED.map((policy) => ({ id: "drafts", source: "cms.cedar:1", policy })),
         index: { "cms:readDrafts|User|Tenant": [0] },
-        contexts: { "cms:readDrafts": { kind: "record" as const, attributes: new Map() } },
+        contexts: { "cms:readDrafts": { kind: "record" as const, attributes: COLLECTION } },
         entityTypes: SCHEMA.entityTypes,
         actions: { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } },
       }

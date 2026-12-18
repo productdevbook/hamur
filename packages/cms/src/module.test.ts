@@ -34,7 +34,7 @@ const CALLS: Record<string, string> = {
 
 /** An app on the html adapter whose `use` is the given calls, in order, and `cms(options)` after them. */
 async function appOf(calls: string[], cms = "cms()", files: Record<string, string> = {}): Promise<FakeApp> {
-  const imports = ["content", "db", "auth", "blob", "cms", "seo"]
+  const imports = ["content", "db", "auth", "blob", "cms", "seo", "mail"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   const config = `${imports}
@@ -542,6 +542,40 @@ test(
       ),
     ).toBe("")
     expect(await beforeBuild(await appOf(calls, "cms()", files))).toBe("")
+  },
+  TIMEOUT,
+)
+
+test(
+  "the app's policies are the module's, with its facts; the app's cms.cedar replaces the shipped one and a static build has none",
+  async () => {
+    const app = await appOf(Object.values(CALLS))
+    const shipped = (await createContext({ rootDir: app.root })).authz!
+    expect(shipped.files.map(({ path }) => path)).toEqual(["cms.cedar", "cms.cedarschema"])
+    expect(shipped.entities).toBe(join(import.meta.dir, "server/policies/entities.ts"))
+    expect([...new Set(shipped.policies.map(({ id }) => id))]).toContain("cms-contributors-own-drafts")
+    await app.write(
+      "server/policies/cms.cedar",
+      '@id("mine") permit (principal, action == Action::"cms:read", resource);',
+    )
+    const own = (await createContext({ rootDir: app.root })).authz!
+    expect(own.policies.map(({ id }) => id)).toEqual(["mine"])
+    expect(own.files[0]!.shown).toBe("server/policies/cms.cedar")
+    const fixed = await appOf(Object.values(CALLS))
+    expect((await createContext({ rootDir: fixed.root, overrides: { preset: "static" } })).authz).toBeUndefined()
+  },
+  TIMEOUT,
+)
+
+test(
+  "the admin mails its invites through the app's own @hamur/mail when it is in use",
+  async () => {
+    const own = 'mail({ from: "a@a.test", transport: { type: "outbox" } })'
+    const app = await appOf([...Object.values(CALLS), own])
+    const source = await (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
+    expect(source).toMatch(/^export const loadMail = \(\) => import\(".*mail\/src\/server\/index\.ts"\);$/m)
+    const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
+    expect(await plain.vfs.source("#hamur/cms/admin", "server")).toContain("export const loadMail = undefined;")
   },
   TIMEOUT,
 )

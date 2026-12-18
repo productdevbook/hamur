@@ -42,7 +42,7 @@ const INTERNAL = new Set([
 /** What a query of a db collection reads from its request. */
 export interface EntryRequest {
   tenant: string
-  /** The draft rows too: draft mode and a principal allowed `cms:readDrafts` on the tenant. */
+  /** The draft rows too: draft mode and a principal allowed `cms:readDrafts` on the tenant, with the collection as its context. */
   drafts: boolean
   /** The entry a preview link opens: its latest row whatever its status, the other entries as a visitor reads them. */
   preview?: { collection: string; id: string }
@@ -55,20 +55,20 @@ export interface EntryRequest {
 
 export interface EntryStoreOptions {
   database(): Database
-  /** The tenant, the drafts and the clock of a query; default the request's, `useEvent()` when the query names none. */
-  request?(event: HamurEvent | undefined): Promise<EntryRequest>
+  /** The tenant, the drafts and the clock of a query of `collection`; default the request's, `useEvent()` when the query names none. */
+  request?(event: HamurEvent | undefined, collection: string): Promise<EntryRequest>
   /** The most values one statement binds: `100` on a `d1` connection, none on the others. */
   maxValues?: number
 }
 
 /** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
-const readsDrafts = async (event: HamurEvent, tenant: string): Promise<boolean> =>
+const readsDrafts = async (event: HamurEvent, tenant: string, collection: string): Promise<boolean> =>
   !isCacheFork(event) &&
   useDraftMode(event).enabled &&
   (await declaresAction("cms:readDrafts")) &&
-  (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }))
+  (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }, { context: { collection } }))
 
-async function fromRequest(given: HamurEvent | undefined): Promise<EntryRequest> {
+async function fromRequest(given: HamurEvent | undefined, collection: string): Promise<EntryRequest> {
   const event = given ?? useEvent()
   const { tenant } = useSiteConfig(event)
   const prerender = import.meta.prerender === true || isPrerender(event.request)
@@ -76,7 +76,7 @@ async function fromRequest(given: HamurEvent | undefined): Promise<EntryRequest>
   const preview = opened?.tenant === tenant ? { collection: opened.collection, id: opened.id } : undefined
   return {
     tenant,
-    drafts: await readsDrafts(event, tenant),
+    drafts: await readsDrafts(event, tenant, collection),
     now: new Date(),
     event,
     prerender,
@@ -214,7 +214,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
   )
   return {
     async merge(name, files, given) {
-      const asked = await request(given)
+      const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
       if (event && isCacheFork(event)) await cacheTag(event, collectionTag(tenant, name))
@@ -226,7 +226,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues }:
     },
     async query(name, query, given) {
       refuseInternal(name, query)
-      const asked = await request(given)
+      const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
       const db = database()

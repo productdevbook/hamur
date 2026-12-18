@@ -152,7 +152,7 @@ An entry is one row: a save whose row would pass 1,900,000 bytes (the byte lengt
 A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
 
 1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
-2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id })` allows it; an app whose `server/policies/` schema declares no action `"cms:readDrafts"` (principal the signed-in type, resource `Tenant`), or that has no policies, allows no one, and its draft requests read the published rows;
+2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id }, { context: { collection } })` allows it, which the [shipped policies](#roles-and-policies) do for every member of the site; a static build has no policies, and its draft requests read the published rows;
 3. not hidden and not in the trash.
 
 `status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
@@ -264,6 +264,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | an entry                                                      | `/c/<collection>/<id>`  |
 | the menus, each a tree of items                               | `/menus`                |
 | the redirects                                                 | `/redirects`            |
+| the users: the invites that wait for an answer, and a new one | `/users`                |
 | the settings: the site's feeds                                | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
@@ -295,6 +296,8 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                          |
 | `GET settings`                       | —                                                          | `{ feeds }`                                                           |
 | `PATCH settings`                     | `{ feeds }`, the whole list                                | `{ feeds }`                                                           |
+| `GET invites`                        | —                                                          | `{ items }`, each `{ email, role, invitedBy, expiresAt }`             |
+| `POST invites`                       | `{ email, role }`                                          | 201 `{ email, role, invitedBy, expiresAt }`, the link mailed          |
 | `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                               |
 | `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                 |
 | `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }` |
@@ -337,7 +340,42 @@ The `data` of a create or a save is validated against the collection's schema in
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
 
-Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`. Menus and redirects are read and written by an `admin` or an `editor`; another member gets 403 `{"message":"Only an admin or editor of this site can edit menus and redirects"}`.
+A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`.
+
+### Roles and policies
+
+A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` or `contributor`. What a role may do is written as [Cedar policies](/authorization), which the module ships and every route of the admin's API asks:
+
+| Action                                          | admin | editor | author      | contributor |
+| ----------------------------------------------- | ----- | ------ | ----------- | ----------- |
+| `cms:read`, `cms:readDrafts`, `cms:create`      | yes   | yes    | yes         | yes         |
+| `cms:update`                                    | yes   | yes    | own entries | own drafts  |
+| `cms:publish`, `cms:unpublish`, `cms:schedule`  | yes   | yes    | own entries | no          |
+| `cms:trash`, `cms:restore`                      | yes   | yes    | own entries | own drafts  |
+| `cms:delete`                                    | yes   | yes    | no          | no          |
+| `cms:media`                                     | yes   | yes    | yes         | upload only |
+| `cms:menus`, `cms:redirects`, `cms:collections` | yes   | yes    | no          | no          |
+| `cms:users`, `cms:settings`                     | yes   | no     | no          | no          |
+
+Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `cms:schedule`, any other `cms:publish`; a preview link asks `cms:readDrafts` on its entry; `GET settings` asks `cms:read`. The navigation of the admin shows the menus, the redirects and the users to those who may edit them.
+
+The schema has four entity types: `Tenant` (the site), `User` (`tenant`, `role`), `Entry` (`tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>`) and `Media` (`tenant`). `cms:read`, `cms:readDrafts` and `cms:create` asked on the site carry the collection as `context.collection`.
+
+To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them:
+
+@include samples/cms/server/policies/posts.cedar
+
+To change the table itself, run `hamur cms init`: it copies `cms.cedar` and `cms.cedarschema` to `server/policies/`, and from then on the app's copy is read in place of the shipped file of that name.
+
+The facts about users, entries and files come from the module. An app with a `server/policies/entities.ts` of its own replaces that file whole, and a second `User` entity type cannot be declared beside the CMS's, so an app with policies of its own for its own signed-in type does not build with `cms()` yet: it fails with `HAMUR_E1256` or `HAMUR_E1262`, which name the type.
+
+### Invites
+
+A user who may do `cms:users` invites an email address with a role, on the users page or with `POST invites`. The invite is mailed with `@hamur/mail`, from the site's `settings.mailFrom` when it has one, and holds a link to `https://<site host><admin.path>/invite?token=…`. `cms_invites` keeps only the SHA-256 of the token.
+
+The link works once, for 7 days. A signed-out visitor goes to the app's sign-in page (`auth.redirect.login`) and comes back to the link, after a sign-in or a sign-up; a signed-in user becomes a member with the role of the invite and lands in the admin. Whoever holds the link joins, whatever the address of the account. A user who is a member already keeps the role. A link that is used, expired or unknown answers 400 `This invite is used or expired. Ask for a new one.`
+
+A new invite of an address replaces its older one. `POST invites` answers 400 for an `email` that is not one bare address or another `role`, 501 `{"message":"An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"}` without the mail module, and 502 `{"message":"The invite could not be mailed; try again"}` when the mail fails, which leaves no invite. An invite writes an audit row with the action `invite`, its acceptance one with `join`.
 
 ### Tenants
 
@@ -387,10 +425,13 @@ Browser code of the live preview. Nothing is exported yet.
 ### `runCmsCommand`
 
 ```ts
-function runCmsCommand(args: { command: "migrate"; out(line: string): void }, hamur: HamurContext): Promise<number>
+function runCmsCommand(
+  args: { command: "init" | "migrate"; out(line: string): void },
+  hamur: HamurContext,
+): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `migrate` runs `hamur db migrate --connection <cms.connection>`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies and their schema](#roles-and-policies) to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

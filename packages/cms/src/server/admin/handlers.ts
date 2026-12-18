@@ -1,28 +1,27 @@
 /// <reference path="../../env.d.ts" />
-import { admin, connection, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
-import { getUserSession } from "@hamur/auth/server"
+import { admin, connection, loadMail, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
 import { outputs } from "../site-outputs.ts"
 import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
+import { sessionUser } from "./session-user.ts"
 import { answerAdminPage } from "./shell.ts"
 import type { AdminDeps } from "./types.ts"
-
-/** The session's `user.id`, the id `cms_memberships` holds. */
-async function userOf(event: HamurEvent): Promise<string | undefined> {
-  const { user } = await getUserSession(event)
-  const id = (user as { id?: unknown } | undefined)?.id
-  return typeof id === "string" || typeof id === "number" ? String(id) : undefined
-}
 
 const deps: AdminDeps = {
   admin,
   schemas,
   db: () => useDatabase(connection),
-  user: userOf,
+  user: sessionUser,
   tenant: (event) => useSiteConfig(event).tenant,
+  site: (event) => {
+    const { url, name } = useSiteConfig(event)
+    const { origin, host } = new URL(url ?? event.request.url)
+    return { origin, name: name ?? host }
+  },
+  ...(loadMail ? { mail: async (message) => (await loadMail!()).sendMail(message) } : {}),
   login,
   mixed: { ...appFiles, maxRows },
   outputAt: outputs.at,

@@ -6,11 +6,11 @@ import { mountAdmin, pageOf } from "./app.ts"
 type Call = { method: string; url: string; body?: unknown }
 
 /** The admin mounted at `path`, its API answering from `answer`. */
-async function mount(path: string, answer: (call: Call) => [number, unknown], role: AdminState["role"] = "admin") {
+async function mount(path: string, answer: (call: Call) => [number, unknown], can: AdminState["can"] = []) {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', { url: `https://a.test${path}` })
   const doc = window.document as unknown as Document
   const calls: Call[] = []
-  mountAdmin(doc, { base: "/admin", user: "ada", role, collections: [] }, async (url, init = {}) => {
+  mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [] }, async (url, init = {}) => {
     const call: Call = {
       method: init.method ?? "GET",
       url,
@@ -34,16 +34,23 @@ async function mount(path: string, answer: (call: Call) => [number, unknown], ro
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 
-test("menus and redirects are pages of the admin, linked for an admin and an editor only", async () => {
+test("menus and redirects are pages of the admin, each linked for a user who may edit it", async () => {
   expect(pageOf("/admin", "/admin/menus")).toEqual({ name: "menus" })
   expect(pageOf("/admin", "/admin/redirects")).toEqual({ name: "redirects" })
   expect(pageOf("/admin", "/admin/menus/x")).toEqual({ name: "missing" })
-  const links = async (role: AdminState["role"]) => {
-    const { doc } = await mount("/admin/none", () => [200, {}], role)
+  const links = async (can: AdminState["can"]) => {
+    const { doc } = await mount("/admin/none", () => [200, {}], can)
     return [...doc.querySelectorAll("nav a")].map((link) => link.textContent)
   }
-  expect(await links("editor")).toEqual(["Dashboard", "Menus", "Redirects", "Settings"])
-  expect(await links("author")).toEqual(["Dashboard", "Settings"])
+  expect(await links(["cms:menus", "cms:redirects", "cms:users"])).toEqual([
+    "Dashboard",
+    "Menus",
+    "Redirects",
+    "Users",
+    "Settings",
+  ])
+  expect(await links(["cms:redirects"])).toEqual(["Dashboard", "Redirects", "Settings"])
+  expect(await links([])).toEqual(["Dashboard", "Settings"])
 })
 
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {
@@ -102,6 +109,35 @@ test("a redirect is added, listed and deleted; a refusal keeps the form", async 
   await click("Delete")
   expect(calls[2]).toEqual({ method: "DELETE", url: "/admin/api/redirects", body: { from: "/a" } })
   expect(doc.querySelectorAll("tbody tr")).toHaveLength(0)
+})
+
+test("the users page mails an invite with its role and lists those that wait; a refusal keeps the address", async () => {
+  expect(pageOf("/admin", "/admin/users")).toEqual({ name: "users" })
+  const items: unknown[] = []
+  let refuse = true
+  const { doc, calls, click, field } = await mount("/admin/users", (call) => {
+    if (call.method === "GET") return [200, { items }]
+    if (refuse) return [502, { message: "The invite could not be mailed; try again" }]
+    items.push({ ...(call.body as object), invitedBy: "ada", expiresAt: "2026-01-08T00:00:00.000Z" })
+    return [201, items[0]]
+  })
+  field("Email")[0]!.value = "new@example.com"
+  field("Role")[0]!.value = "editor"
+  await click("Invite")
+  expect(calls[1]).toEqual({
+    method: "POST",
+    url: "/admin/api/invites",
+    body: { email: "new@example.com", role: "editor" },
+  })
+  expect(doc.querySelector("[role=status]")!.textContent).toBe("The invite could not be mailed; try again")
+  expect(field("Email")[0]!.value).toBe("new@example.com")
+  refuse = false
+  await click("Invite")
+  expect(doc.querySelector("[role=status]")!.textContent).toBe("Invited new@example.com")
+  expect([...doc.querySelectorAll("tbody td")].slice(0, 2).map((cell) => cell.textContent)).toEqual([
+    "new@example.com",
+    "editor",
+  ])
 })
 
 test("a redirect that does not answer says why", async () => {

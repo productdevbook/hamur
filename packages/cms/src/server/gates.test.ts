@@ -230,11 +230,12 @@ test("on D1 a query over 100 bound values is refused on every route before it ru
   }
 })
 
+const COLLECTION = new Map([["collection", { type: { kind: "string" as const }, required: false }]])
 const SCHEMA = resolveSchema([
   parseSchema(
     `entity User;
 entity Tenant;
-action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
+action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant], context: { collection?: String } };`,
     "server/policies/cms.cedarschema",
   ),
 ]).schema
@@ -251,7 +252,7 @@ permit (principal == User::"editor", action == Action::"cms:readDrafts", resourc
   const set: AuthzSet = {
     policies: policies.map((policy) => ({ id: "editor-drafts", source: "cms.cedar:1", policy })),
     index: declared ? { "cms:readDrafts|User|Tenant": [0] } : {},
-    contexts: declared ? { "cms:readDrafts": { kind: "record" as const, attributes: new Map() } } : {},
+    contexts: declared ? { "cms:readDrafts": { kind: "record" as const, attributes: COLLECTION } } : {},
     entityTypes: SCHEMA.entityTypes,
     actions: declared ? { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } } : {},
   }

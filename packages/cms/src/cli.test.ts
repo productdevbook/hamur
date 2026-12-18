@@ -80,6 +80,25 @@ test(
 )
 
 test(
+  "hamur cms init copies the policies and their schema to server/policies/ and leaves a file that is there",
+  async () => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
+    const own = '@id("none") forbid (principal, action == Action::"cms:delete", resource);\n'
+    await app.write("server/policies/cms.cedar", own)
+    const result = await hamur("cms", "init", app.root)
+    expect([result.code, result.err]).toEqual([0, ""])
+    expect(result.out).toEndWith(
+      "Created server/policies/cms.cedarschema\nKept server/policies/cms.cedar: it exists already",
+    )
+    const shipped = join(import.meta.dir, "server/policies/cms.cedarschema")
+    const copied = await Bun.file(join(app.root, "server/policies/cms.cedarschema")).text()
+    expect(copied).toBe(await Bun.file(shipped).text())
+    expect(await Bun.file(join(app.root, "server/policies/cms.cedar")).text()).toBe(own)
+  },
+  TIMEOUT,
+)
+
+test(
   "without @hamur/cms installed the command names the package",
   async () => {
     const app = await appOf(["content", "db", "auth", "blob"], false)
@@ -112,7 +131,7 @@ test(
     const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
     const result = await hamur("cms", "sync", app.root)
     expect(result.code).toBe(2)
-    expect(result.err).toBe(failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use migrate'))
+    expect(result.err).toBe(failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use init or migrate'))
   },
   TIMEOUT,
 )

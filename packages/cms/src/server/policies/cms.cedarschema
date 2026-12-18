@@ -1,0 +1,57 @@
+// The actions of the CMS: an admin route asks one of them before it reads or writes. To change the rights, run
+// `hamur cms init`, which copies this file and cms.cedar to server/policies/, and edit the copies.
+
+/// A site.
+entity Tenant;
+
+/// A member of the request's site, with the role of its membership.
+entity User {
+  tenant: Tenant,
+  /// "admin", "editor", "author" or "contributor".
+  role: String,
+};
+
+/// An entry of a collection. An entry of a file that no one edited has no author and is "published".
+entity Entry in [Tenant] {
+  tenant: Tenant,
+  collection: String,
+  /// The id in its collection; the id of the entity is "<collection>/<id>".
+  id: String,
+  author?: User,
+  /// "draft", "scheduled", "published" or "archived".
+  status: String,
+};
+
+/// A file of the media library.
+entity Media in [Tenant] {
+  tenant: Tenant,
+};
+
+// On a site, `context.collection` names the collection that is listed, queried or added to.
+action "cms:read", "cms:readDrafts" appliesTo {
+  principal: [User],
+  resource: [Tenant, Entry],
+  context: { collection?: String },
+};
+
+action "cms:create" appliesTo {
+  principal: [User],
+  resource: [Tenant],
+  context: { collection?: String },
+};
+
+action "cms:update", "cms:publish", "cms:unpublish", "cms:schedule", "cms:trash", "cms:restore", "cms:delete" appliesTo {
+  principal: [User],
+  resource: [Entry],
+};
+
+// An upload asks it on the site, any other change of a file on the file.
+action "cms:media" appliesTo {
+  principal: [User],
+  resource: [Tenant, Media],
+};
+
+action "cms:menus", "cms:redirects", "cms:collections", "cms:users", "cms:settings" appliesTo {
+  principal: [User],
+  resource: [Tenant],
+};

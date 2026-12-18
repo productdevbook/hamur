@@ -1,0 +1,83 @@
+import type { Database } from "@hamur/db"
+import type { EntityRef, HamurEvent } from "hamur/server"
+import type { AdminRole } from "./admin/types.ts"
+import type { MixedFiles } from "./mixed-files.ts"
+import { entryRef } from "./menus.ts"
+
+export interface FactsOptions {
+  database(): Database
+  /** The id of the signed-in user, `undefined` without a session. */
+  user(event: HamurEvent): Promise<string | undefined>
+  tenant(event: HamurEvent): string
+  /** The file entries, which no row of `cms_entries` says until someone edits them. */
+  files?: MixedFiles
+}
+
+type Ids = readonly string[]
+type Context = { event: HamurEvent }
+
+const present = async <T>(found: Array<Promise<T | undefined>>) =>
+  (await Promise.all(found)).flatMap((item) => (item === undefined ? [] : [item]))
+
+/** What the policies of the CMS read: the principal and the entities of the request's site, from the CMS tables as they are now. */
+export function createFacts({ database, user, tenant, files }: FactsOptions) {
+  const siteOf = (event: HamurEvent): EntityRef => ({ type: "Tenant", id: tenant(event) })
+
+  async function entry(site: EntityRef, uid: string) {
+    const ref = entryRef(uid)
+    if (!ref) return undefined
+    const { collection, id } = ref
+    const row = await database().first<{
+      author: string | null
+      status: string
+    }>`SELECT author, status FROM cms_entries WHERE tenant_id = ${site.id} AND collection = ${collection} AND id = ${id}`
+    if (!row) {
+      if (!files?.collections.includes(collection)) return undefined
+      if (!(await files.files(collection)).some((file) => file.id === id)) return undefined
+    }
+    const author = row?.author ?? undefined
+    return {
+      id: uid,
+      attrs: {
+        tenant: site,
+        collection,
+        id,
+        status: row?.status ?? "published",
+        ...(author === undefined ? {} : { author: { type: "User", id: author } }),
+      },
+      parents: [site],
+    }
+  }
+
+  return {
+    async principal(event: HamurEvent): Promise<EntityRef | null> {
+      const id = await user(event)
+      return id === undefined ? null : { type: "User", id }
+    },
+    /** A user is one on the sites the user is a member of. */
+    users(ids: Ids, { event }: Context) {
+      const site = siteOf(event)
+      return present(
+        ids.map(async (id) => {
+          const row = await database().first<{
+            role: AdminRole
+          }>`SELECT role FROM cms_memberships WHERE tenant_id = ${site.id} AND user_id = ${id}`
+          return row ? { id, attrs: { tenant: site, role: row.role } } : undefined
+        }),
+      )
+    },
+    entries(ids: Ids, { event }: Context) {
+      const site = siteOf(event)
+      return present(ids.map((uid) => entry(site, uid)))
+    },
+    media(ids: Ids, { event }: Context) {
+      const site = siteOf(event)
+      return present(
+        ids.map(async (id) => {
+          const row = await database().first`SELECT id FROM cms_media WHERE tenant_id = ${site.id} AND id = ${id}`
+          return row ? { id, attrs: { tenant: site }, parents: [site] } : undefined
+        }),
+      )
+    },
+  }
+}

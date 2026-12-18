@@ -1,13 +1,15 @@
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
-import { NOT_A_MEMBER, adminAccess } from "./access.ts"
-import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
+import { NOT_A_MEMBER, adminAccess, siteActions, type CmsAction } from "./access.ts"
+import { USED_INVITE, acceptInvite, inviteIsOpen } from "./invites.ts"
+import type { AdminCollection, AdminConfig, AdminDeps } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
 export interface AdminState {
   /** The URL path of `cms.admin.path`, `app.baseURL` included. */
   base: string
   user: string
-  role: AdminRole
+  /** The site-wide actions the policies let the user do; the API asks them again. */
+  can: CmsAction[]
   collections: AdminCollection[]
 }
 
@@ -50,9 +52,13 @@ ${admin.assets.script === undefined ? "" : html`<script type="module" src="${adm
 `.value
 }
 
+const refused = (status: number, message: string) =>
+  new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8", ...PRIVATE } })
+
 /**
  * An admin page: without a session, a 302 to `<admin.path>/sign-in`, which sends to the app's sign-in page and back; a user who is
- * no member of the request's tenant, 403; a member, the shell.
+ * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` makes the user a member first, by the token
+ * of its link, or answers 400.
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
@@ -67,21 +73,24 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
         : urlOf(admin.baseURL, back),
     )
   }
+  const token = path === `${admin.path}/invite` ? (url.searchParams.get("token") ?? "") : undefined
+  if (token !== undefined && !(await inviteIsOpen(deps.db(), deps.tenant(event), token)))
+    return refused(400, USED_INVITE)
   if (user === undefined)
     return found(
       `${urlOf(admin.baseURL, `${admin.path}/sign-in`)}?redirect=${encodeURIComponent(`${path}${url.search}`)}`,
     )
+  if (token !== undefined)
+    return (await acceptInvite(deps.db(), deps.tenant(event), token, user))
+      ? found(urlOf(admin.baseURL, admin.path))
+      : refused(400, USED_INVITE)
   const access = await adminAccess(deps.db(), deps.tenant(event), user)
-  if (access.state !== "member")
-    return new Response(NOT_A_MEMBER, {
-      status: 403,
-      headers: { "content-type": "text/plain; charset=utf-8", ...PRIVATE },
-    })
+  if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
   const state: AdminState = {
     base: urlOf(admin.baseURL, admin.path),
     user: access.user,
-    role: access.role,
+    can: await siteActions(event, deps.tenant(event)),
     collections: admin.collections,
   }
   return new Response(adminShell(admin, state, nonce), {
