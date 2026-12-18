@@ -1,4 +1,4 @@
-import { defineModule } from "hamur/kit"
+import { addAppPlugin, createResolver, defineModule } from "hamur/kit"
 import { setupDev } from "./build/dev.ts"
 import { setupIndex } from "./build/index.ts"
 import { setupLive } from "./build/live.ts"
@@ -28,5 +28,11 @@ export default defineModule<ContentOptions>({
     setupDev(hamur, config, index, search)
     setupLive(config, hamur)
     setupTypes(config, hamur)
+    const r = createResolver(import.meta.url)
+    addAppPlugin({
+      src: r.resolve("./runtime/prose-plugin.ts"),
+      mode: "all",
+      islands: { files: [r.resolve("./adapters/prose.ts")] },
+    })
   },
 })
