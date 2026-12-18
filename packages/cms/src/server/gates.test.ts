@@ -3,10 +3,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { answerTags, cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
 import { createEvent, eventInternals } from "../../../hamur/src/server/event.ts"
-import { defineEntities, setAuthz, type AuthzSet } from "../../../hamur/src/server/authz/define.ts"
-import { parsePolicies } from "../../../hamur/src/authz/parse.ts"
-import { parseSchema } from "../../../hamur/src/authz/schema.ts"
-import { resolveSchema } from "../../../hamur/src/authz/validate.ts"
+import { defineEntities, setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
@@ -25,6 +22,7 @@ import { answerRest } from "../../../content/src/server/rest.ts"
 import { contentItem, contentList } from "../../../content/src/server/graphql.ts"
 import type { Database } from "@hamur/db"
 import type { HamurEvent } from "hamur/server"
+import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { createEntryStore, type EntryRequest } from "./entries.ts"
 
@@ -230,47 +228,26 @@ test("on D1 a query over 100 bound values is refused on every route before it ru
   }
 })
 
-const COLLECTION = new Map([["collection", { type: { kind: "string" as const }, required: false }]])
-const SCHEMA = resolveSchema([
-  parseSchema(
-    `entity User;
-entity Tenant;
-action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant], context: { collection?: String } };`,
-    "server/policies/cms.cedarschema",
-  ),
-]).schema
+/** The shipped policies over `db`, a request signed in as its `user` parameter; `files` are of the app's `server/policies/`. */
+const policiesOf = (files?: Record<string, string>) =>
+  useCmsPolicies(
+    {
+      database: () => db,
+      user: async (event) => event.url.searchParams.get("user") ?? undefined,
+      tenant: (event) => event.url.hostname.split(".")[0]!,
+    },
+    files,
+  )
 
-/** Policies that allow `User::"editor"` `cms:readDrafts` on every tenant, or, with `declared` false, a schema without the action. */
-function policiesOf(declared: boolean) {
-  const policies = declared
-    ? parsePolicies(
-        `@id("editor-drafts")
-permit (principal == User::"editor", action == Action::"cms:readDrafts", resource is Tenant);`,
-        "server/policies/cms.cedar",
-      )
-    : []
-  const set: AuthzSet = {
-    policies: policies.map((policy) => ({ id: "editor-drafts", source: "cms.cedar:1", policy })),
-    index: declared ? { "cms:readDrafts|User|Tenant": [0] } : {},
-    contexts: declared ? { "cms:readDrafts": { kind: "record" as const, attributes: COLLECTION } } : {},
-    entityTypes: SCHEMA.entityTypes,
-    actions: declared ? { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } } : {},
-  }
-  const known = (ids: readonly string[]) => ids.map((id) => ({ id, attrs: {} }))
+/** A policy set whose schema does not declare `cms:readDrafts`. */
+const undeclared = () =>
   setAuthz({
     engine: () => import("../../../hamur/src/server/authz/check.ts"),
-    policies: async () => ({ default: set }),
-    entities: async () => ({
-      default: defineEntities({
-        principal: (event) => {
-          const id = event.url.searchParams.get("user")
-          return id === null ? null : { type: "User", id }
-        },
-        sources: { User: known, Tenant: known },
-      }),
+    policies: async () => ({
+      default: { policies: [], index: {}, contexts: {}, entityTypes: new Map(), actions: {} },
     }),
+    entities: async () => ({ default: defineEntities({ principal: () => null, sources: {} }) }),
   })
-}
 
 /** A request of tenant `a`, in draft mode unless `enabled` is false, signed in as `user` when one is given. */
 function draftRequest(user?: string, enabled = true): HamurEvent {
@@ -280,19 +257,44 @@ function draftRequest(user?: string, enabled = true): HamurEvent {
   return event
 }
 
-test("in draft mode the request's own check decides: an editor the policies allow cms:readDrafts reads drafts, anyone else and an app that declares no such action or has no policies read what a visitor reads", async () => {
+test("in draft mode the request's own check decides: a member of the site reads drafts, anyone else and an app that declares no such action or has no policies read what a visitor reads", async () => {
   setDbStore(createEntryStore({ database: () => db }))
   try {
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'editor', ${new Date()}), ('b', 'outsider', 'editor', ${new Date()})`
     const ids = async (event: HamurEvent) => idsOf(await queryStore(store, "posts", {}, event))
     expect(await ids(draftRequest("editor"))).toEqual(["pub"])
-    expect(await ids(draftRequest("editor", false))).toEqual(["pub"])
-    policiesOf(true)
+    await policiesOf()
     expect(await ids(draftRequest("editor"))).toEqual(["draft", "due", "gone", "pub"])
-    expect(await ids(draftRequest("author"))).toEqual(["pub"])
+    expect(await ids(draftRequest("editor", false))).toEqual(["pub"])
+    expect(await ids(draftRequest("outsider"))).toEqual(["pub"])
     expect(await ids(draftRequest())).toEqual(["pub"])
-    policiesOf(false)
+    undeclared()
     expect(await ids(draftRequest("editor"))).toEqual(["pub"])
   } finally {
+    await db.exec("delete from cms_memberships")
+    setAuthz(undefined)
+    setDbStore(byRequest)
+  }
+})
+
+test("a forbid of cms:readDrafts on an entry or its collection leaves draft mode the rows a visitor reads", async () => {
+  setDbStore(createEntryStore({ database: () => db }))
+  const forbid = (when: string) => ({
+    "closed.cedar": `@id("closed") forbid (principal is User, action == Action::"cms:readDrafts", resource is Entry) when { ${when} };`,
+  })
+  try {
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'editor', ${new Date()})`
+    const ids = async (query: Parameters<typeof queryStore>[2] = {}) =>
+      idsOf(await queryStore(store, "posts", query, draftRequest("editor")))
+    await policiesOf(forbid('resource.collection == "posts"'))
+    expect(await ids()).toEqual(["pub"])
+    await policiesOf(forbid('resource.collection == "pages"'))
+    expect(await ids()).toEqual(["draft", "due", "gone", "pub"])
+    await policiesOf(forbid('resource.id == "draft" || resource.id == "pub"'))
+    expect(await ids()).toEqual(["due", "gone", "pub"])
+    expect(await ids({ where: [{ field: "id", operator: "=", value: "draft", join: "AND" }] })).toEqual([])
+  } finally {
+    await db.exec("delete from cms_memberships")
     setAuthz(undefined)
     setDbStore(byRequest)
   }

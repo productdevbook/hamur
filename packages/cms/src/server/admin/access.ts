@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import { authorize, can, createError, isHamurError, type HamurEvent } from "hamur/server"
+import type { AdminRole } from "./types.ts"
 
 export type AdminAccess =
   { state: "signed-out" } | { state: "outsider"; user: string } | { state: "member"; user: string }
@@ -30,17 +31,27 @@ export type CmsAction =
   | "cms:restore"
   | "cms:delete"
 
-/** What an action is asked on: an entry with `collection` and `id`, a collection of the site with `collection`, else the site. */
-export type CmsTarget = { collection?: string; id?: undefined } | { collection: string; id: string }
+/**
+ * What an action is asked on: an entry with `collection` and `id`, a collection of the site with `collection`, else the site;
+ * `role` is the role `cms:users` gives.
+ */
+export type CmsTarget =
+  { collection?: string; id?: undefined; role?: AdminRole } | { collection: string; id: string; role?: undefined }
+
+const IN_COLLECTION = new Set<CmsAction>(["cms:read", "cms:readDrafts", "cms:create"])
 
 const resourceOf = (tenant: string, { collection, id }: CmsTarget) =>
   id === undefined ? { type: "Tenant", id: tenant } : { type: "Entry", id: `${collection}/${id}` }
 
-const optionsOf = ({ collection, id }: CmsTarget) =>
-  collection === undefined || id !== undefined ? {} : { context: { collection } }
+const optionsOf = (action: CmsAction, { collection, role }: CmsTarget) => ({
+  context: {
+    ...(collection !== undefined && IN_COLLECTION.has(action) ? { collection } : {}),
+    ...(role === undefined ? {} : { role }),
+  },
+})
 
 /**
- * The one check of every admin route: returns when the policies let the request's user do `action` in `tenant`, the request's site,
+ * The one check of every admin route, asked once the body of a write is read, since a client may hold it back: returns when the policies let the request's user do `action` in `tenant`, the request's site,
  * else throws 401, 403, or 404 for an entry that does not exist.
  */
 export async function allow(
@@ -50,7 +61,7 @@ export async function allow(
   target: CmsTarget = {},
 ): Promise<void> {
   try {
-    await authorize(event, action, resourceOf(tenant, target), optionsOf(target))
+    await authorize(event, action, resourceOf(tenant, target), optionsOf(action, target))
   } catch (error) {
     if (target.id !== undefined && isHamurError(error) && error.status === 404)
       throw createError({ status: 404, message: `${target.collection}/${target.id} does not exist` })
@@ -64,7 +75,7 @@ export const allows = (
   tenant: string,
   action: CmsAction,
   target: CmsTarget = {},
-): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(target))
+): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(action, target))
 
 /** The `SITE_ACTIONS` the request's user may do. */
 export async function siteActions(event: HamurEvent, tenant: string): Promise<CmsAction[]> {

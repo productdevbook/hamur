@@ -112,7 +112,8 @@ export function adminModule(
 
 /**
  * The admin at `cms.admin.path`: its chunks from `admin-dist/` and what its answers read; the door's plugin keeps its answers out
- * of every frame. A static build serves no admin: its admin is a deployment of its own on a server preset. Returns the path the
+ * of every frame. A static build serves no admin: its admin is a deployment of its own on a server preset, and the policies of that
+ * one app compile in both. Returns the path the
  * door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
@@ -120,6 +121,7 @@ export function setupAdmin(
   hamur: HamurContext,
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
+  addPolicies(POLICIES_DIR)
   if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) return undefined
   const { baseURL, trailingSlash } = hamur.options.app
   if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
@@ -129,7 +131,6 @@ export function setupAdmin(
     hamur.hooks.hook("dev:ready", warn)
   }
   const { rootDir } = hamur.options
-  addPolicies(POLICIES_DIR)
   let i18n: string | undefined
   let mail: string | undefined
   const serverOf = (name: string) => {

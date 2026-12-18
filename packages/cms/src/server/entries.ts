@@ -10,12 +10,13 @@ import {
   type HamurEvent,
   type SqlFragment,
 } from "hamur/server"
-import { createSqlFragment, declaresAction, isCacheFork, isPrerender } from "hamur/server/internal"
+import { createSqlFragment, declaresAction, isCacheFork, isPrerender, sqlFragment } from "hamur/server/internal"
 import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
+import { readableDrafts } from "./drafts.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
@@ -42,8 +43,8 @@ const INTERNAL = new Set([
 /** What a query of a db collection reads from its request. */
 export interface EntryRequest {
   tenant: string
-  /** The draft rows too: draft mode and a principal allowed `cms:readDrafts` on the tenant, with the collection as its context. */
-  drafts: boolean
+  /** The draft rows too: all of them, or those the condition holds for, the other rows as a visitor reads them. */
+  drafts: boolean | SqlFragment
   /** The entry a preview link opens: its latest row whatever its status, the other entries as a visitor reads them. */
   preview?: { collection: string; id: string }
   now: Date
@@ -62,11 +63,12 @@ export interface EntryStoreOptions {
 }
 
 /** An app without policies, or whose schema does not declare `cms:readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
-const readsDrafts = async (event: HamurEvent, tenant: string, collection: string): Promise<boolean> =>
-  !isCacheFork(event) &&
-  useDraftMode(event).enabled &&
-  (await declaresAction("cms:readDrafts")) &&
-  (await can(event, "cms:readDrafts", { type: "Tenant", id: tenant }, { context: { collection } }))
+async function readsDrafts(event: HamurEvent, tenant: string, collection: string): Promise<false | SqlFragment> {
+  if (isCacheFork(event) || !useDraftMode(event).enabled || !(await declaresAction("cms:readDrafts"))) return false
+  const site = { type: "Tenant", id: tenant }
+  if (!(await can(event, "cms:readDrafts", site, { context: { collection } }))) return false
+  return readableDrafts(event, tenant, [collection])
+}
 
 async function fromRequest(given: HamurEvent | undefined, collection: string): Promise<EntryRequest> {
   const event = given ?? useEvent()
@@ -108,7 +110,7 @@ export function entryGates(
   hidden = false,
 ): SqlFragment {
   return createSqlFragment((dialect, first) => {
-    const values: Array<string | Date> = []
+    const values: ReturnType<SqlFragment[typeof sqlFragment]>["values"] = []
     const bound = (value: string | Date) => {
       values.push(value)
       const index = first + values.length - 1
@@ -116,8 +118,15 @@ export function entryGates(
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
     const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
-    const opened = !drafts && preview?.collection === collection ? `${column("id")} = ${bound(preview.id)}` : undefined
-    terms.push(...liveTerms(column, bound, now, { drafts, hidden, ...(opened ? { opened } : {}) }))
+    const opened: string[] = []
+    if (drafts !== true && preview?.collection === collection) opened.push(`${column("id")} = ${bound(preview.id)}`)
+    if (typeof drafts === "object") {
+      const allowed = drafts[sqlFragment](dialect, first + values.length)
+      values.push(...allowed.values)
+      opened.push(allowed.text)
+    }
+    const shown = opened.length ? { opened: opened.join(" OR ") } : {}
+    terms.push(...liveTerms(column, bound, now, { drafts: drafts === true, hidden, ...shown }))
     return { text: terms.join(" AND "), values }
   })
 }

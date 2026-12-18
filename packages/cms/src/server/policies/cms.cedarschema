@@ -27,7 +27,7 @@ entity Media in [Tenant] {
   tenant: Tenant,
 };
 
-// On a site, `context.collection` names the collection that is listed, queried or added to.
+// `context.collection` names the collection that is listed, queried or added to, and that of the entry.
 action "cms:read", "cms:readDrafts" appliesTo {
   principal: [User],
   resource: [Tenant, Entry],
@@ -51,7 +51,14 @@ action "cms:media" appliesTo {
   resource: [Tenant, Media],
 };
 
-action "cms:menus", "cms:redirects", "cms:collections", "cms:users", "cms:settings" appliesTo {
+action "cms:menus", "cms:redirects", "cms:collections", "cms:settings" appliesTo {
   principal: [User],
   resource: [Tenant],
+};
+
+// `context.role` is the role an invite gives.
+action "cms:users" appliesTo {
+  principal: [User],
+  resource: [Tenant],
+  context: { role?: String },
 };

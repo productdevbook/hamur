@@ -152,7 +152,7 @@ An entry is one row: a save whose row would pass 1,900,000 bytes (the byte lengt
 A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` on `cms.connection`: `id`, `path`, `locale` and `body` are their own columns, every other field is read from `data`. `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run its queries as one SQL statement, with three conditions taken from the request and never from the query:
 
 1. the request's tenant (`useSiteConfig(event).tenant`, `"base"` without tenants);
-2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id }, { context: { collection } })` allows it, which the [shipped policies](#roles-and-policies) do for every member of the site; a static build has no policies, and its draft requests read the published rows;
+2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and `can(event, "cms:readDrafts", { type: "Tenant", id }, { context: { collection } })` allows it, which the [shipped policies](#roles-and-policies) do for every member of the site, and then for each row the policies allow `cms:readDrafts` on as an `Entry`, the other rows read as a visitor reads them;
 3. not hidden and not in the trash.
 
 `status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
@@ -359,7 +359,11 @@ A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` 
 
 Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `cms:schedule`, any other `cms:publish`; a preview link asks `cms:readDrafts` on its entry; `GET settings` asks `cms:read`. The navigation of the admin shows the menus, the redirects and the users to those who may edit them.
 
-The schema has four entity types: `Tenant` (the site), `User` (`tenant`, `role`), `Entry` (`tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>`) and `Media` (`tenant`). `cms:read`, `cms:readDrafts` and `cms:create` asked on the site carry the collection as `context.collection`.
+The schema has four entity types: `Tenant` (the site), `User` (`tenant`, `role`), `Entry` (`tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>`) and `Media` (`tenant`). `cms:read`, `cms:readDrafts` and `cms:create` carry the collection as `context.collection`, and `cms:users` the role an invite gives as `context.role`.
+
+Rights of one collection or one entry are policies on `resource.collection` and `resource.id` of an `Entry`. A policy of `cms:readDrafts` there decides the lists, the dashboard and draft mode as it decides opening the entry: a row it forbids is left out, and a page of a list is still full. `cms:create` has no entry yet, so its policy reads `context.collection`. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so such a policy must have an SQL form; one without fails them with an error that names the policy.
+
+A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409.
 
 To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them:
 

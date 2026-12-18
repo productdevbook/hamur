@@ -22,6 +22,7 @@ export async function useCmsPolicies(options: FactsOptions, files: Record<string
     const { principal, users, entries, media } = createFacts(options)
     setAuthz({
       engine: () => import("../../packages/hamur/src/server/authz/check.ts"),
+      where: () => import("../../packages/hamur/src/server/authz/where.ts"),
       policies: async () => ({ default: set }),
       entities: async () => ({
         default: defineEntities({ principal, sources: { User: users, Entry: entries, Media: media } }),

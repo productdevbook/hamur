@@ -2,7 +2,9 @@ import type { Database } from "@hamur/db"
 import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { slashForm } from "hamur/server/internal"
 import {
+  changed,
   createEntry,
+  entryVersion,
   publishEntry,
   trashEntry,
   unpublishEntry,
@@ -17,7 +19,8 @@ import type { CmsMenuItem } from "../../types.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
-import { NOT_A_MEMBER, adminAccess, allow, allows } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allow, allows, type CmsAction } from "./access.ts"
+import { readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import { dashboard, listEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import { inviteOf, listInvites, sendInvite } from "./invites.ts"
@@ -180,11 +183,11 @@ async function sharePreview(
   tenant: string,
   collection: string,
   id: string,
+  { path }: Body,
 ) {
   const found = await readEntry(db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
   await allow(event, tenant, "cms:readDrafts", { collection, id })
-  const { path } = await bodyOf(event)
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(deps, path)
   if (!page) throw bad(`${collection}/${id} has no page of its own; send the path of a page that shows it`)
@@ -231,48 +234,75 @@ async function menus(
   site: MenuWriter,
   collections: readonly string[],
   name: string | undefined,
+  body: Body,
 ): Promise<Response> {
   const { method } = event.request
   if (name === undefined) {
     if (method === "GET") return answer({ items: await listMenus(site.db, site.tenant) })
     if (method !== "POST") return answerMessage(404, "Not Found")
-    const body = await bodyOf(event)
     if (typeof body.name !== "string" || body.name.trim() === "" || body.name.length > 191)
       throw bad(`name must be a string of 1 to 191 characters (got ${shown(body.name)})`)
     return answer(await createMenu(site, body.name, itemsOf(body, collections)), 201)
   }
-  if (method === "PATCH") {
-    const body = await bodyOf(event)
+  if (method === "PATCH")
     return answer(await updateMenu(site, name, { version: versionOf(body), items: itemsOf(body, collections) }))
-  }
   if (method === "DELETE") {
-    await deleteMenu(site, name, { version: versionOf(await bodyOf(event)) })
+    await deleteMenu(site, name, { version: versionOf(body) })
     return answer({ name })
   }
   return answerMessage(404, "Not Found")
 }
 
 /** `redirects`. */
-async function redirects(event: HamurEvent, site: RedirectSite): Promise<Response> {
+async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Promise<Response> {
   const { method } = event.request
   if (method === "GET") {
     const cursor = new URL(event.request.url).searchParams.get("cursor")
     return answer(await listRedirects(site, cursor ?? ""))
   }
   if (method === "POST") {
-    const { from, to, status } = await bodyOf(event)
+    const { from, to, status } = body
     return answer(await saveRedirect(site, { from, to, status }), 201)
   }
-  if (method === "DELETE") return answer(await deleteRedirect(site, (await bodyOf(event)).from))
+  if (method === "DELETE") return answer(await deleteRedirect(site, body.from))
   return answerMessage(404, "Not Found")
 }
 
 /** `invites`. */
-async function invites(event: HamurEvent, deps: AdminDeps, tenant: string, user: string): Promise<Response> {
+async function invites(
+  event: HamurEvent,
+  deps: AdminDeps,
+  tenant: string,
+  user: string,
+  body: Body,
+): Promise<Response> {
   const { method } = event.request
-  if (method === "GET") return answer({ items: await listInvites(deps.db(), tenant) })
-  if (method === "POST") return answer(await sendInvite(event, deps, user, inviteOf(await bodyOf(event))), 201)
-  return answerMessage(404, "Not Found")
+  if (method === "GET") {
+    await allow(event, tenant, "cms:users")
+    return answer({ items: await listInvites(deps.db(), tenant) })
+  }
+  if (method !== "POST") return answerMessage(404, "Not Found")
+  const invite = inviteOf(body)
+  await allow(event, tenant, "cms:users", { role: invite.role })
+  return answer(await sendInvite(event, deps, user, invite), 201)
+}
+
+/**
+ * `allow` of a change of an entry, and the version the write is guarded by. A version the entry did not have before the check is
+ * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back.
+ */
+async function allowChange(
+  event: HamurEvent,
+  { db, tenant }: Writer,
+  action: CmsAction,
+  entry: { collection: string; id: string },
+  body: Body,
+): Promise<number> {
+  const before = await entryVersion(db, tenant, entry.collection, entry.id)
+  await allow(event, tenant, action, entry)
+  const version = versionOf(body)
+  if (version > before) throw changed(version, before)
+  return version
 }
 
 /** The collections whose drafts the user reads; an admin without one is read by whoever reads the site's. */
@@ -290,34 +320,34 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (access.state === "signed-out") return answerMessage(401, "Unauthorized")
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const { method } = event.request
+  const body: Body = method === "GET" || method === "HEAD" ? {} : await bodyOf(event)
   const announce = deps.announce ? { announce: deps.announce } : {}
   const names = deps.admin.collections.map(({ name }) => name)
   const [first, collection, id, action, ...more] = segmentsOf(event, deps)
-  if (first === "dashboard" && collection === undefined && method === "GET")
-    return answer(await dashboard(db, tenant, await readable(event, tenant, names)))
+  if (first === "dashboard" && collection === undefined && method === "GET") {
+    const read = await readable(event, tenant, names)
+    return answer(await dashboard(db, tenant, read, await readableDrafts(event, tenant, read)))
+  }
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "cms:menus")
-    return menus(event, { db, tenant, ...announce }, names, collection)
+    return menus(event, { db, tenant, ...announce }, names, collection, body)
   }
   if (first === "redirects" && collection === undefined) {
     await allow(event, tenant, "cms:redirects")
     const { mixed: files, outputAt } = deps
-    return redirects(event, {
+    const site: RedirectSite = {
       db,
       tenant,
       ...(files ? { files } : {}),
       ...(outputAt ? { outputAt: (path) => outputAt(event, path) } : {}),
-    })
+    }
+    return redirects(event, site, body)
   }
-  if (first === "invites" && collection === undefined) {
-    await allow(event, tenant, "cms:users")
-    return invites(event, deps, tenant, access.user)
-  }
+  if (first === "invites" && collection === undefined) return invites(event, deps, tenant, access.user, body)
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "cms:read" : "cms:settings")
     if (method === "GET") return answer(await readSettings(db, tenant))
-    const body = await bodyOf(event)
     const other = Object.keys(body).find((key) => key !== "feeds")
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const pages = deps.admin.collections.filter(({ type }) => type === "page").map(({ name }) => name)
@@ -345,11 +375,13 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (id === undefined) {
     if (method === "GET") {
       await allow(event, tenant, "cms:readDrafts", { collection })
-      return answer(await listEntries(db, tenant, collection, listQuery(new URL(event.request.url).searchParams)))
+      const query = listQuery(new URL(event.request.url).searchParams)
+      const read = await readableDrafts(event, tenant, [collection])
+      return answer(await listEntries(db, tenant, collection, query, read))
     }
     if (method === "POST") {
       await allow(event, tenant, "cms:create", { collection })
-      const entry = await newEntry(await bodyOf(event), db, tenant, collection)
+      const entry = await newEntry(body, db, tenant, collection)
       return (
         (await refuseData(deps, collection, entry.id, entry.data)) ??
         answer(await createEntry(writer, collection, entry), 201)
@@ -366,35 +398,35 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
     }
     if (method === "PATCH") {
-      await allow(event, tenant, "cms:update", { collection, id })
-      const edit = entryEdit(await bodyOf(event))
+      await allowChange(event, writer, "cms:update", { collection, id }, body)
+      const edit = entryEdit(body)
       return (
         (await refuseData(deps, collection, id, edit.data)) ?? answer(await updateEntry(writer, collection, id, edit))
       )
     }
     if (method === "DELETE") {
-      await allow(event, tenant, "cms:trash", { collection, id })
-      return answer(await trashEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
+      const version = await allowChange(event, writer, "cms:trash", { collection, id }, body)
+      return answer(await trashEntry(writer, collection, id, { version }))
     }
     return answerMessage(404, "Not Found")
   }
-  if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id)
+  if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
   if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
   if (action === "publish") {
-    const body = await bodyOf(event)
     const at = dateOf(body, "at")
-    await allow(event, tenant, at && at > now ? "cms:schedule" : "cms:publish", { collection, id })
+    const asked = at && at > now ? "cms:schedule" : "cms:publish"
+    const version = await allowChange(event, writer, asked, { collection, id }, body)
     const until = dateOf(body, "until")
     return answer(
       await publishEntry(writer, collection, id, {
-        version: versionOf(body),
+        version,
         ...(at ? { at } : {}),
         ...(until === undefined ? {} : { until }),
       }),
     )
   }
-  await allow(event, tenant, "cms:unpublish", { collection, id })
-  return answer(await unpublishEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
+  const version = await allowChange(event, writer, "cms:unpublish", { collection, id }, body)
+  return answer(await unpublishEntry(writer, collection, id, { version }))
 }
 
 /**

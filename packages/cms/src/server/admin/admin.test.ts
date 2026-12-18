@@ -851,6 +851,123 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
     })
 
+    describe("a write is decided on the state it changes", () => {
+      const open = (user: string, path: string, method: string, json: unknown, meanwhile: () => Promise<unknown>) => {
+        const body = new ReadableStream<Uint8Array>(
+          {
+            async pull(controller) {
+              await meanwhile()
+              controller.enqueue(new TextEncoder().encode(JSON.stringify(json)))
+              controller.close()
+            },
+          },
+          { highWaterMark: 0 },
+        )
+        const headers = { "content-type": "application/json" }
+        return api(path, { user, method, headers, body, duplex: "half" } as Parameters<typeof request>[1])
+      }
+      const refusal = async (response: Response) => [response.status, await response.json()]
+      const publish = () => api("c/posts/d/publish", { user: "bob", method: "POST", json: { version: 1 } })
+
+      test.each([
+        ["PATCH", "c/posts/d", { version: 2, data: { title: "E" } }],
+        ["DELETE", "c/posts/d", { version: 2 }],
+      ])("a %s whose body comes after the draft was published is the policy's 403", async (method, path, json) => {
+        await insert("d", { author: "dee" })
+        expect(await refusal(await open("dee", path, method, json, publish))).toEqual([403, FORBIDDEN])
+        expect(await (await api("c/posts/d")).json()).toMatchObject({
+          version: 2,
+          trashed: false,
+          entry: { data: { title: "d" } },
+        })
+      })
+
+      test("a version the entry does not have yet is the 409, even when a write reaches it before the save does", async () => {
+        await insert("d", { author: "dee" })
+        const schemas = {
+          posts: {
+            "~standard": {
+              ...titled["~standard"],
+              validate: async (value: unknown) => {
+                await publish()
+                return { value }
+              },
+            },
+          } as StandardSchemaV1,
+        }
+        const saved = await answerAdminApi(
+          request("/admin/api/c/posts/d", {
+            user: "dee",
+            method: "PATCH",
+            json: { version: 2, data: { title: "E" } },
+          }),
+          { ...deps, schemas },
+        )
+        expect(await refusal(saved)).toEqual([409, { message: CHANGED(2, 1) }])
+        expect(await (await api("c/posts/d")).json()).toMatchObject({ entry: { data: { title: "d" } } })
+      })
+
+      test("a member whose role is taken while the body is on its way may no longer write", async () => {
+        const demote = () =>
+          db.run`update cms_memberships set role = 'author' where tenant_id = 'a' and user_id = 'bob'`
+        try {
+          const menu = { name: "late", items: [] }
+          expect(await refusal(await open("bob", "menus", "POST", menu, demote))).toEqual([403, FORBIDDEN])
+        } finally {
+          await db.run`update cms_memberships set role = 'editor' where tenant_id = 'a' and user_id = 'bob'`
+        }
+      })
+    })
+
+    describe("a forbid of cms:readDrafts on an entry", () => {
+      type Page = { items: Array<{ id: string }>; nextCursor: string | null }
+      const list = async (path: string, user: string) => (await (await api(path, { user })).json()) as Page
+      const ids = (rows: Array<{ id: string }>) => rows.map(({ id }) => id)
+      const withRule = async (when: string, run: () => Promise<void>) => {
+        const rule = `@id("closed") forbid (principal is User, action == Action::"cms:readDrafts", resource is Entry)
+when { principal.role == "contributor" && ${when} };`
+        try {
+          await policies({ "closed.cedar": rule })
+          await run()
+        } finally {
+          await policies()
+        }
+      }
+
+      test("on its collection leaves the list and the dashboard without the collection's entries", async () => {
+        await insert("pay", { collection: "authors", status: "scheduled", published_at: at(400) })
+        await insert("news")
+        await withRule('resource.collection == "authors"', async () => {
+          expect((await api("c/authors/pay", { user: "dee" })).status).toBe(403)
+          expect(ids((await list("c/authors", "dee")).items)).toEqual([])
+          const seen = async (user: string) => {
+            const { recent, scheduled } = (await (await api("dashboard", { user })).json()) as Record<
+              string,
+              Array<{ id: string }>
+            >
+            return [ids(recent!).sort(), ids(scheduled!)]
+          }
+          expect(await seen("dee")).toEqual([["news"], []])
+          expect(await seen("cy")).toEqual([["news", "pay"], ["pay"]])
+          expect(ids((await list("c/authors", "cy")).items)).toEqual(["pay"])
+        })
+      })
+
+      test.each([
+        ["its id", 'resource.id == "p1"'],
+        ["its entity", 'resource == Entry::"posts/p1"'],
+        ["the context", 'context has collection && context.collection == "posts" && resource.id == "p1"'],
+      ])("on %s leaves that entry out of a full page", async (_name, when) => {
+        for (let index = 0; index < PAGE_SIZE + 2; index++) await insert(`p${index}`, { updated_at: at(index) })
+        await withRule(when, async () => {
+          const first = await list("c/posts", "dee")
+          const second = await list(`c/posts?cursor=${first.nextCursor}`, "dee")
+          expect([first.items.length, ids(second.items)]).toEqual([PAGE_SIZE, ["p0"]])
+          expect((await api("c/posts/p1", { user: "dee" })).status).toBe(403)
+        })
+      })
+    })
+
     describe("the roles", () => {
       const ROLES = { ada: "admin", bob: "editor", cy: "author", dee: "contributor" }
       const USERS = Object.keys(ROLES) as Array<keyof typeof ROLES>
@@ -1069,6 +1186,21 @@ when { principal.role == "author" && context has collection && context.collectio
         expect(await answerOf(await visit(linkOf(sent[0]!), "new"))).toEqual([400, USED])
         expect((await visit(linkOf(sent[1]!), "bob")).status).toBe(302)
         expect(await roleOf("bob")).toBe("editor")
+      })
+
+      test("a policy of cms:users reads the role an invite gives, so an editor may invite no admin", async () => {
+        try {
+          await policies({
+            "invites.cedar": `@id("editors-invite") permit (principal is User, action == Action::"cms:users", resource is Tenant)
+when { resource in principal.tenant && principal.role == "editor" && context has role && ["author", "contributor"].contains(context.role) };`,
+          })
+          expect((await invite({ email: "new@example.com", role: "author" }, mailing, "bob")).status).toBe(201)
+          for (const role of ["editor", "admin"])
+            expect((await invite({ email: "new@example.com", role }, mailing, "bob")).status).toBe(403)
+          expect(sent).toHaveLength(1)
+        } finally {
+          await policies()
+        }
       })
 
       test("a bad address or role is 400, an app without mail() 501, and a mail that fails 502; none leaves an invite", async () => {

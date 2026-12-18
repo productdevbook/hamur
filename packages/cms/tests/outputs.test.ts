@@ -12,15 +12,12 @@ import { createDatabase } from "../../db/src/runtime/database.ts"
 import { migrate } from "../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../db/src/types.ts"
 import { eventInternals } from "../../hamur/src/server/event.ts"
-import { defineEntities, setAuthz, type AuthzSet } from "../../hamur/src/server/authz/define.ts"
-import { parsePolicies } from "../../hamur/src/authz/parse.ts"
-import { parseSchema } from "../../hamur/src/authz/schema.ts"
-import { resolveSchema } from "../../hamur/src/authz/validate.ts"
+import { setAuthz } from "../../hamur/src/server/authz/define.ts"
 import { setDbStore } from "../../content/src/runtime/server-store.ts"
 import { createStore } from "../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../content/src/runtime/query.ts"
 import type { ContentEntry } from "@hamur/content"
-import { defineMiddleware, revalidateTag, useSiteConfig } from "hamur/server"
+import { defineMiddleware, revalidateTag, useSiteConfig, type HamurEvent } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
@@ -42,6 +39,7 @@ import {
   type Announcement,
   type Writer,
 } from "../src/server/publish.ts"
+import { useCmsPolicies } from "../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 
 let db: Database
@@ -127,6 +125,10 @@ interface Served {
   database?: () => Database
 }
 
+/** The admin's routes are asked by `ada`, any other as the `user` parameter says. */
+const signedIn = async (event: HamurEvent) =>
+  event.url.pathname.includes("/admin/") ? "ada" : (event.url.searchParams.get("user") ?? undefined)
+
 function serve(
   llms: LlmsTemplate = LLMS,
   routeRules: Record<string, unknown> = LOCKED,
@@ -186,8 +188,9 @@ function serve(
                   },
                   schemas: {},
                   db: () => db,
-                  user: async () => "ada",
+                  user: signedIn,
                   tenant: (asked) => useSiteConfig(asked).tenant,
+                  site: (asked) => ({ origin: new URL(asked.request.url).origin, name: "Site" }),
                   login: "/login",
                 }),
               ),
@@ -241,10 +244,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       db = createDatabase("default", dialect, open)
       if (dialect !== "sqlite") await drop()
       await migrate(db, await migrationsOf(dialect))
-      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()}), ('a', 'editor', 'editor', ${new Date()})`
+      await useCmsPolicies({ database: () => db, user: signedIn, tenant: (event) => useSiteConfig(event).tenant })
       setDbStore(createEntryStore({ database: () => db }))
     })
     afterAll(async () => {
+      setAuthz(undefined)
       if (dialect !== "sqlite") await drop()
       await db.close()
     })
@@ -402,64 +407,24 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
 
     describe("in draft mode", () => {
-      const ALLOWED = parsePolicies(
-        `@id("drafts")
-permit (principal == User::"editor", action == Action::"cms:readDrafts", resource is Tenant);`,
-        "server/policies/cms.cedar",
-      )
-      const COLLECTION = new Map([["collection", { type: { kind: "string" as const }, required: false }]])
-      const SCHEMA = resolveSchema([
-        parseSchema(
-          `entity User;
-entity Tenant;
-action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant], context: { collection?: String } };`,
-          "server/policies/cms.cedarschema",
-        ),
-      ]).schema
-      const set: AuthzSet = {
-        policies: ALLOWED.map((policy) => ({ id: "drafts", source: "cms.cedar:1", policy })),
-        index: { "cms:readDrafts|User|Tenant": [0] },
-        contexts: { "cms:readDrafts": { kind: "record" as const, attributes: COLLECTION } },
-        entityTypes: SCHEMA.entityTypes,
-        actions: { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } },
-      }
-      const known = (ids: readonly string[]) => ids.map((id) => ({ id, attrs: {} }))
-
       test("no output holds a draft, for an editor whose own query reads them too", async () => {
-        setAuthz({
-          engine: () => import("../../hamur/src/server/authz/check.ts"),
-          policies: async () => ({ default: set }),
-          entities: async () => ({
-            default: defineEntities({
-              principal: (event) => {
-                const id = event.url.searchParams.get("user")
-                return id === null ? null : { type: "User", id }
-              },
-              sources: { User: known, Tenant: known },
-            }),
-          }),
+        await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"] }] })
+        await published("a", "posts", "open", { title: "Open" })
+        await createEntry(writer("a"), "posts", {
+          id: "secret",
+          path: "/secret",
+          data: { title: "Secret" },
+          body: md("s"),
         })
-        try {
-          await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"] }] })
-          await published("a", "posts", "open", { title: "Open" })
-          await createEntry(writer("a"), "posts", {
-            id: "secret",
-            path: "/secret",
-            data: { title: "Secret" },
-            body: md("s"),
-          })
-          await announce()
-          const { body, get } = serve(LLMS, LOCKED, { draft: true })
-          expect(await body("http://a.com/_own?user=editor")).toContain("Secret")
-          for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml", "/open.md"]) {
-            const answer = await body(`http://a.com${path}?user=editor`)
-            expect(answer, path).toMatch(/open/i)
-            expect(answer, path).not.toMatch(/secret/i)
-          }
-          expect((await get("http://a.com/secret.md?user=editor")).status).toBe(404)
-        } finally {
-          setAuthz(undefined)
+        await announce()
+        const { body, get } = serve(LLMS, LOCKED, { draft: true })
+        expect(await body("http://a.com/_own?user=editor")).toContain("Secret")
+        for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml", "/open.md"]) {
+          const answer = await body(`http://a.com${path}?user=editor`)
+          expect(answer, path).toMatch(/open/i)
+          expect(answer, path).not.toMatch(/secret/i)
         }
+        expect((await get("http://a.com/secret.md?user=editor")).status).toBe(404)
       })
     })
 

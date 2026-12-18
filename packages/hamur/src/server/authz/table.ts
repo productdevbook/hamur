@@ -311,13 +311,19 @@ export class TableSource {
 
 const tables = new WeakMap<object, TableSource>()
 
-/** What `tableEntities` of `@hamur/db/server` returns. */
+/**
+ * What `tableEntities` of `@hamur/db/server` returns. With `load`, the entities come from it and `options` only say how a row is
+ * one, for `authorizedWhere`.
+ */
 export function createTableSource<T extends EntityTypeName>(
   options: TableOptions,
   database: () => TableDatabase,
+  load?: EntitySource<T>,
 ): EntitySource<T> {
   const table = new TableSource(options, database)
-  const source = (ids: readonly string[], _ctx: unknown, type: ResolvedEntityType) => table.load(ids, type)
+  const source = load
+    ? (ids: readonly string[], ctx: Parameters<EntitySource<T>>[1]) => load(ids, ctx)
+    : (ids: readonly string[], _ctx: unknown, type: ResolvedEntityType) => table.load(ids, type)
   tables.set(source, table)
   return source as unknown as EntitySource<T>
 }

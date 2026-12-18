@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import type { EntityRef, HamurEvent } from "hamur/server"
+import { createTableSource } from "hamur/server/internal"
 import type { AdminRole } from "./admin/types.ts"
 import type { MixedFiles } from "./mixed-files.ts"
 import { entryRef } from "./menus.ts"
@@ -66,10 +67,20 @@ export function createFacts({ database, user, tenant, files }: FactsOptions) {
         }),
       )
     },
-    entries(ids: Ids, { event }: Context) {
-      const site = siteOf(event)
-      return present(ids.map((uid) => entry(site, uid)))
-    },
+    /** Loaded from the row or file, and for `authorizedWhere` the columns `readableDrafts` gives its table. */
+    entries: createTableSource<"Entry">(
+      {
+        table: "cms_entries",
+        id: "uid",
+        attributes: { tenant: "tenant_id", collection: "collection", id: "id", author: "author", status: "status" },
+        parents: { tenant_id: "Tenant" },
+      },
+      database,
+      (ids, { event }) => {
+        const site = siteOf(event)
+        return present(ids.map((uid) => entry(site, uid)))
+      },
+    ),
     media(ids: Ids, { event }: Context) {
       const site = siteOf(event)
       return present(

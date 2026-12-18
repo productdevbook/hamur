@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import { createError, type CursorPage } from "hamur/server"
+import { createError, type CursorPage, type SqlFragment } from "hamur/server"
 import { fromBase64Url, toBase64Url } from "hamur/server/internal"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
@@ -160,19 +160,21 @@ export function listQuery(params: URLSearchParams): ListQuery {
   return query
 }
 
-/** One page of a collection's entries of `tenant`, newest first, with the cursor of the next. */
+/** One page of a collection's entries of `tenant` that `readable` holds for, newest first, with the cursor of the next. */
 export async function listEntries(
   db: Database,
   tenant: string,
   collection: string,
   query: ListQuery,
+  readable: SqlFragment,
 ): Promise<CursorPage<AdminRow>> {
   const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor)
   const sort = sortOf(query.sort)
-  const rows = await db.sql<StoredRow>`${statement((bind, dialect) => {
+  const rows = await db.sql<StoredRow>`${statement((bind, dialect, splice) => {
     const where = [
       `tenant_id = ${bind(tenant)}`,
       `collection = ${bind(collection)}`,
+      splice(readable),
       "hidden = 0",
       query.status === "trash" ? "trashed_at IS NOT NULL" : "trashed_at IS NULL",
     ]
@@ -199,13 +201,18 @@ export async function listEntries(
   return { items: page.map((row) => rowOf(db.dialect, row)), nextCursor }
 }
 
-/** The dashboard of `tenant` over `collections`: the entries edited last, those scheduled, soonest first, and those waiting for review. */
-export async function dashboard(db: Database, tenant: string, collections: readonly string[]): Promise<Dashboard> {
+/** The dashboard of `tenant` over `collections`, of the entries `readable` holds for: the entries edited last, those scheduled, soonest first, and those waiting for review. */
+export async function dashboard(
+  db: Database,
+  tenant: string,
+  collections: readonly string[],
+  readable: SqlFragment,
+): Promise<Dashboard> {
   if (!collections.length) return { recent: [], scheduled: [], review: [], searchIndex: [] }
   const rows = (condition: string, order: string) =>
     db.sql<StoredRow>`${statement(
-      (bind) =>
-        `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection IN (${collections.map((name) => bind(name)).join(", ")}) AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
+      (bind, _dialect, splice) =>
+        `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection IN (${collections.map((name) => bind(name)).join(", ")}) AND ${splice(readable)} AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
     )}`
   const [recent, scheduled, review] = await Promise.all([
     rows("", "updated_at DESC, id DESC"),

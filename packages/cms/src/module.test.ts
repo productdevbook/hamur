@@ -547,7 +547,7 @@ test(
 )
 
 test(
-  "the app's policies are the module's, with its facts; the app's cms.cedar replaces the shipped one and a static build has none",
+  "the app's policies are the module's, with its facts; the app's cms.cedar replaces the shipped one",
   async () => {
     const app = await appOf(Object.values(CALLS))
     const shipped = (await createContext({ rootDir: app.root })).authz!
@@ -561,8 +561,32 @@ test(
     const own = (await createContext({ rootDir: app.root })).authz!
     expect(own.policies.map(({ id }) => id)).toEqual(["mine"])
     expect(own.files[0]!.shown).toBe("server/policies/cms.cedar")
-    const fixed = await appOf(Object.values(CALLS))
-    expect((await createContext({ rootDir: fixed.root, overrides: { preset: "static" } })).authz).toBeUndefined()
+  },
+  TIMEOUT,
+)
+
+test(
+  "a static build compiles an app's CMS policies as its server build does, a policy beside the shipped ones and the files hamur cms init writes",
+  async () => {
+    const read = (path: string) => Bun.file(join(import.meta.dir, path)).text()
+    const sample = await read("../../../apps/web/samples/cms/server/policies/posts.cedar")
+    const [cedar, schema] = await Promise.all(
+      ["cms.cedar", "cms.cedarschema"].map((name) => read(`server/policies/${name}`)),
+    )
+    for (const files of [
+      { "server/policies/posts.cedar": sample },
+      { "server/policies/cms.cedar": cedar!, "server/policies/cms.cedarschema": schema! },
+    ]) {
+      const app = await appOf(Object.values(CALLS), "cms()", files)
+      const [fixed, server] = [
+        await createContext({ rootDir: app.root, overrides: { preset: "static" } }),
+        await createContext({ rootDir: app.root }),
+      ]
+      expect(fixed.authz!.policies.map(({ id }) => id)).toEqual(server.authz!.policies.map(({ id }) => id))
+      expect(fixed.authz!.entities).toBe(join(import.meta.dir, "server/policies/entities.ts"))
+      for (const module of ["#hamur/cms/publish", "#hamur/cms/files"])
+        expect(await fixed.vfs.source(module, "server")).toContain("export")
+    }
   },
   TIMEOUT,
 )
