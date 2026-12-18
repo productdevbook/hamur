@@ -661,7 +661,7 @@ Cache-Control: public, s-maxage=<maxAge>, stale-while-revalidate=<staleMaxAge, e
 ```
 
 - `stale-while-revalidate` is left out when `swr` is `false`.
-- `cache.varies` is added to `Vary`. On Netlify the same value is also sent as `Netlify-CDN-Cache-Control`.
+- `cache.varies` is added to `Vary`. On Netlify the same value is also sent as `Netlify-CDN-Cache-Control`; in an app with tenants the answer is `private, max-age=<clientMaxAge, else 0>, must-revalidate` there instead, so the CDN keeps none.
 - A response that sets a cookie or its own `cache-control`, an event stream and a `206` are left as they are. This is the rule cache only.
 
 @include samples/cdn-cache-rules-config.ts

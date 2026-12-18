@@ -14,7 +14,7 @@ import {
   type CacheLife,
 } from "../../server/cache.ts"
 import { cdnTagValue, tenantCdnTag } from "../../server/cache-tag.ts"
-import { requestTenant } from "../../server/utils.ts"
+import { cdnMixesHosts, requestTenant } from "../../server/utils.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
@@ -48,7 +48,7 @@ function sentControl(event: HamurEvent, request: Request) {
 export const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
   answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
 
-/** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own. */
+/** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
 export function cdnCacheControl(
   context: CdnContext,
   response: Response,
@@ -91,9 +91,13 @@ export function cdnCacheControl(
     const clientMaxAge = life ? life[2] : options.clientMaxAge
     const staleMaxAge = life?.[1] ?? options.staleMaxAge ?? 31536000
     const rescued = answerRescued(event)
+    const shared = !cdnMixesHosts(event)
     const value = `public, ${clientMaxAge === null || clientMaxAge === undefined ? "" : `max-age=${rescued ? 0 : clientMaxAge}, `}s-maxage=${rescued ? 0 : (life?.[0] ?? options.maxAge)}${swr ? `, stale-while-revalidate=${staleMaxAge}` : ""}${options.staleIfError === undefined ? "" : `, stale-if-error=${options.staleIfError}`}`
-    added.push(["cache-control", value])
-    if (cdnCacheHeader) added.push([cdnCacheHeader, value])
+    added.push([
+      "cache-control",
+      shared ? value : `private, max-age=${rescued ? 0 : (clientMaxAge ?? 0)}, must-revalidate`,
+    ])
+    if (cdnCacheHeader && shared) added.push([cdnCacheHeader, value])
   }
   const { varies, allowCookies } = options as { varies?: string[]; allowCookies?: string[] }
   const vary = [...(varies ?? []), ...(allowCookies ? ["Cookie"] : [])]

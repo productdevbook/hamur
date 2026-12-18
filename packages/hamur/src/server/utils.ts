@@ -220,6 +220,11 @@ export function cacheSite(event: HamurEvent): string {
   return `${tenantKey(event)}|${cacheHost(event)}`
 }
 
+/** Whether a CDN may mix the hosts of the request's app: it has tenants, and Netlify does not say that its CDN keeps one copy per host. */
+export function cdnMixesHosts(event: HamurEvent): boolean {
+  return event.runtime.name === "netlify" && eventInternals(event).tenantResolver?.active === true
+}
+
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */
 export function pinnedOrigin(event: HamurEvent, own = ownRequestURL(event)): string | undefined {
   const { origin } = eventInternals(event)

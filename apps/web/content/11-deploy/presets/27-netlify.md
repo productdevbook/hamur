@@ -54,6 +54,8 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
 
 `netlify.functions` in the config is merged into the function's `config`, for example `netlify: { functions: { region: "fra", memory: "2gb" } }`. `path` and `preferStatic` stay Hamur's. Netlify takes only literal values there, so the build writes the merged object into `server.mjs` as JSON. A value that is not an object fails when the config loads. Synchronous execution stops at 60 seconds on Netlify, whatever the config says.
 
+In an app with tenants (`site.tenants` or a tenant source) the CDN keeps no answer of a `swr` or `cache` rule: every request reaches the function, whose own cache answers it, and an `isr` rule fails the build. A public cache header you set yourself is sent, and Netlify may then give one tenant's answer to another ([Caching and ISR](/caching-and-isr#revalidation-by-preset)).
+
 `getRequestIP(event)` returns Netlify's `context.ip`.
 
 A `function` route rule writes a function file for each distinct setting, `.netlify/v1/functions/hamur-fn-<hash>.mjs`, which serves the same app with `config.path` set to the rule's patterns (`/api/export/**` is `/api/export` and `/api/export/*`). `memory` is written as `memory` and the first of `regions` as `region`; `maxDuration` is not read, since Netlify's 60 seconds cannot be raised, and the build warns: `function.maxDuration is not read on the netlify preset (route rule "/api/export/**")`. See [Route rules](/route-rules#function-rule).

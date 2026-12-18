@@ -127,6 +127,7 @@ function serve(
     tenants?: boolean
     runtime?: { name: string }
     cdnTagHeader?: string
+    cdnCacheHeader?: string
     rule?: RouteRule
   } = {},
 ) {
@@ -145,7 +146,7 @@ function serve(
   }
   const stamp = cachedHandler(
     eventHandler(() => `stamp ${++stamps}`),
-    { maxAge: 60, swr: false },
+    { maxAge: 60, swr: false, sendCacheControl: true },
   )
   const handler = createAppHandler({
     routes: [home],
@@ -159,6 +160,7 @@ function serve(
     rootId: "r",
     runtime: options.runtime ?? { name: "bun" },
     ...(options.cdnTagHeader ? { cdnTagHeader: options.cdnTagHeader } : {}),
+    ...(options.cdnCacheHeader ? { cdnCacheHeader: options.cdnCacheHeader } : {}),
     site: siteBase(tenants ? SITE : { url: SITE.url, name: SITE.name }, "production"),
     siteEnv: {},
     ...(tenants
@@ -171,7 +173,7 @@ function serve(
           }),
         }
       : {}),
-    server: { logLevel: "silent" },
+    server: { logLevel: "silent", cache: { profiles: { short: { maxAge: 60, clientMaxAge: 5 } } } },
     routeRules: { "/": options.rule ?? { cache: { maxAge: 60 } } },
     serverRoutes: rawRoutes([
       { name: "stamp", path: "/api/stamp", handler: async () => ({ default: stamp }) },
@@ -190,6 +192,7 @@ function serve(
     return {
       text: await response.text(),
       cacheControl: response.headers.get("cache-control"),
+      cdn: response.headers.get("x-cdn"),
       tags: response.headers.get("x-tags"),
     }
   }
@@ -225,7 +228,7 @@ for (const origin of [undefined, "https://example.com"])
     })
 
     for (const [name, rule] of [
-      ["netlify", { swr: 60 }],
+      ["vercel", { swr: 60 }],
       ["vercel", { cache: { maxAge: 60 } }],
     ] as const)
       test(`the answer a CDN keeps under ${JSON.stringify(rule)} on ${name} carries its tenant's own tag, first, which no entry holds`, async () => {
@@ -236,6 +239,44 @@ for (const origin of [undefined, "https://example.com"])
           expect((await get("http://example.com/")).tags).toBe("path:/,route:index,layout:/")
         }
       })
+
+    test("on netlify no CDN may keep a cached answer of an app with tenants, which the server's own cache answers", async () => {
+      const on = { origin, runtime: { name: "netlify" }, cdnTagHeader: "x-tags", cdnCacheHeader: "x-cdn" }
+      for (const [rule, cacheControl] of [
+        [{ swr: 60 }, "private, max-age=0, must-revalidate"],
+        [{ cache: { profile: "short" } }, "private, max-age=5, must-revalidate"],
+      ] as const) {
+        const { get } = serve({ ...on, rule })
+        for (const host of ["a.com", "c.com", "example.com", "evil.test"]) {
+          const first = await get(`http://${host}/`)
+          expect(await get(`http://${host}/`)).toEqual(first)
+          expect([first.cacheControl, first.cdn, first.tags], host).toEqual([cacheControl, null, null])
+        }
+      }
+      const { get } = serve(on)
+      expect(await get("http://a.com/api/stamp")).toMatchObject({
+        cacheControl: "private, max-age=0, must-revalidate",
+        cdn: null,
+        tags: null,
+      })
+      expect(await get("http://a.com/api/count")).toMatchObject({
+        cacheControl: "private, max-age=60",
+        cdn: null,
+        tags: null,
+      })
+    })
+
+    test("on netlify an app without tenants, and cache headers the app sets itself, are as before", async () => {
+      const on = { origin, runtime: { name: "netlify" }, cdnTagHeader: "x-tags", cdnCacheHeader: "x-cdn" }
+      const value = "public, s-maxage=60, stale-while-revalidate=31536000"
+      expect(await serve({ ...on, tenants: false, rule: { swr: 60 } }).get("http://a.com/")).toMatchObject({
+        cacheControl: value,
+        cdn: value,
+        tags: "path:/,route:index,layout:/",
+      })
+      const byHand = serve({ ...on, rule: { swr: 60, headers: { "cache-control": "public, s-maxage=9" } } })
+      expect(await byHand.get("http://a.com/")).toMatchObject({ cacheControl: "public, s-maxage=9", cdn: null })
+    })
 
     test("an answer whose cache headers the app set has the tenant's tag; a private one and a preset without the header have none", async () => {
       const tagsOf = async (cacheControl: string, cdnTagHeader: string | undefined = "x-tags") => {
