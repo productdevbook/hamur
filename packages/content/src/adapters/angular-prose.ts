@@ -1,8 +1,9 @@
 import { Component, ElementRef, Renderer2, effect, inject, input } from "@angular/core"
-import { injectLink } from "@hamur/adapter-angular"
+import { injectApp, injectLink } from "@hamur/adapter-angular"
+import { linkDefaultsOf } from "hamur/adapter"
 import { isInternal } from "./prose.ts"
 
-/** An internal `href` is written as `Link` writes it, an external one as a plain `href`. */
+/** An internal `href` is written as `Link` writes it, its active and exact-active classes included; an external one as a plain `href`. */
 @Component({ selector: "a", template: "<ng-content />" })
 export class ProseA {
   readonly href = input<string>()
@@ -10,14 +11,23 @@ export class ProseA {
   constructor() {
     const element = inject<ElementRef<HTMLAnchorElement>>(ElementRef).nativeElement
     const renderer = inject(Renderer2)
+    const defaults = linkDefaultsOf(injectApp())
     const link = injectLink(() => this.href() ?? "#")
     let written: string[] = []
+    let marked: string[] = []
     effect(() => {
       const href = this.href()
-      const attributes = isInternal(href) ? link().attrs : href === undefined ? {} : { href }
+      const slot = isInternal(href) ? link() : undefined
+      const attributes = slot ? slot.attrs : href === undefined ? {} : { href }
       for (const name of written) if (!(name in attributes)) renderer.removeAttribute(element, name)
       for (const [name, value] of Object.entries(attributes)) renderer.setAttribute(element, name, value)
       written = Object.keys(attributes)
+      const classes = [slot?.active && defaults.activeClass, slot?.exact && defaults.exactActiveClass].flatMap(
+        (name) => (name ? name.split(/\s+/).filter(Boolean) : []),
+      )
+      for (const name of marked) if (!classes.includes(name)) renderer.removeClass(element, name)
+      for (const name of classes) renderer.addClass(element, name)
+      marked = classes
     })
   }
 }
