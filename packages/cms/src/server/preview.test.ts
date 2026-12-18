@@ -15,10 +15,12 @@ import type { Database, Dialect } from "../../../db/src/types.ts"
 import type { ContentEntry } from "@hamur/content"
 import { signURL, useEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import { previewOfPost } from "../../../../apps/web/samples/cms/preview-link.ts"
 import { createEntryStore } from "./entries.ts"
 import { previewLink } from "./preview.ts"
 import { createEntry, publishEntry, type Writer } from "./publish.ts"
 import { createPreviewHook } from "./request.ts"
+import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const SIGNATURE = "A".repeat(43)
@@ -144,6 +146,16 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await (await get("/site/docs/intro")).text()).toContain("<i>Intro file,Setup file,Published row</i>")
     })
 
+    test("the link of the documented sample opens its entry, at a path with a query of its own or a fragment too", async () => {
+      await draft("posts", "2026/hello", null, "Sample draft")
+      const get = serve()
+      for (const path of ["/site/list", "/site/list?page=2&q=a+b", "/site/list?page=2#top", "/site/café"]) {
+        const link = await previewOfPost("base", "2026/hello", path)
+        expect([path, await (await get(link)).text()]).toEqual([path, expect.stringContaining("<p>Sample draft</p>")])
+        expect(new URL(link, "http://localhost").searchParams.get("page")).toBe(path.includes("page") ? "2" : null)
+      }
+    })
+
     test("a link opens its entry at any page that reads it, one whose id holds a slash and one without a path too", async () => {
       await draft("posts", "2026/hello", null, "Pathless draft")
       await draft("posts", "other", "/other", "Other draft")
@@ -224,16 +236,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
 suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_preview")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_preview")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
 )

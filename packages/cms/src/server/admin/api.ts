@@ -161,6 +161,7 @@ function answeredAt({ baseURL, trailingSlash }: AdminDeps["admin"], url: URL): U
 async function pageOf(event: HamurEvent, deps: AdminDeps, entry: AdminEntry["entry"]): Promise<URL | undefined> {
   if (entry.path === null) return undefined
   const path = entry.path.split("/").map(encodeURIComponent).join("/")
+  if (!ON_SITE.test(path)) return undefined
   const located = (await deps.localePath?.(event, path, entry.locale)) ?? path
   const url = new URL(located.startsWith("/") ? urlOf(deps.admin.baseURL, located) : located, HERE)
   return ON_SITE.test(url.pathname) ? answeredAt(deps.admin, url) : undefined

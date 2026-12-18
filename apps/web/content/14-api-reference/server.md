@@ -2759,7 +2759,7 @@ Where it is called decides what it reaches:
 
 On a cache fork, while a fill runs (a cached function's body, a cached page's render), or once the answer is made (`beforeResponse`, `afterResponse`) it throws `bypassCache() ran on /p after its cache was looked up; call it in the tenant source's gate, a request hook or a request step`, and the fill it ran in is not stored. In a prerender it throws a `500`: `/p called bypassCache() and cannot be prerendered`. Outside a request and without an event: `bypassCache() needs an event outside a request`.
 
-It acts in the server, so it cannot reach a cache that answers before the server runs: an `isr` page the `vercel` or `netlify` CDN keeps, and a prerendered page file the platform serves first (`netlify`, `cloudflare`, and `vercel` without an `isr` rule). A page that must be bypassed there has no `isr` rule and is not prerendered.
+It acts in the server, so it cannot reach a cache that answers before the server runs: an `isr` page the `vercel` or `netlify` CDN keeps, and a prerendered page file the platform serves first (`netlify`, `cloudflare`, and `vercel` without an `isr` rule). A page that must be bypassed there has no `isr` rule and is not prerendered. The exception is a link of [`signURL`](/api-reference/server#signurl-verifysignedurl) on `vercel`: under an `isr` rule whose `cache.allowQuery` is `true`, or lists both `signature` and `expires`, it goes past the ISR copy to the server ([ISR on Vercel](/deploy/presets/vercel#isr-on-vercel)).
 
 @include samples/caching/bypass-request.ts
 

@@ -22,6 +22,7 @@ import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
 import { refuseWrite } from "./write.ts"
+import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
 
 let db: Database
 const SITE = "https://a.test"
@@ -724,6 +725,31 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
         expect((await share("c/authors/x", { json: { path: "/team" } })).status).toBe(200)
       })
+
+      test("an entry whose path starts with two slashes has no page of its own: no link and no page on the host the path names", async () => {
+        await insert("outside")
+        await insert("dots")
+        await db.exec("update cms_entries set path = '//x.example/hello' where id = 'outside'")
+        await db.exec("update cms_entries set path = '/.//x.example/hello' where id = 'dots'")
+        const localePath: AdminDeps["localePath"] = async (_event, path) => path
+        for (const [id, baseURL] of [
+          ["outside", "/"],
+          ["outside", "/site/"],
+          ["dots", "/"],
+        ] as const)
+          for (const more of [{}, { localePath }]) {
+            const as = { ...deps, admin: { ...admin, baseURL }, ...more }
+            const url = `${baseURL}admin/api/c/posts/${id}`
+            const read = await answerAdminApi(request(url, { user: "ada" }), as)
+            expect([id, baseURL, ((await read.json()) as { page: unknown }).page]).toEqual([id, baseURL, null])
+            const link = await answerAdminApi(request(`${url}/preview`, { method: "POST", user: "ada", json: {} }), as)
+            expect([baseURL, ...(await refusal(link))]).toEqual([
+              baseURL,
+              400,
+              { message: `posts/${id} has no page of its own; send the path of a page that shows it` },
+            ])
+          }
+      })
     })
 
     describe("who may publish", () => {
@@ -822,16 +848,18 @@ describe("the admin's policy", () => {
 
 suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL
+const postgresDatabase = ownDatabase(postgres, "hamur_cms_admin")
 suite(
   "bun-sql (postgres)",
   "postgres",
-  () => openBunSql({ name: "default", dialect: "postgres", url: postgres }),
+  async () => openBunSql({ name: "default", dialect: "postgres", url: await postgresDatabase() }),
   postgres ? undefined : "HAMUR_TEST_POSTGRES_URL is not set",
 )
 const mysql = process.env.HAMUR_TEST_MYSQL_URL
+const mysqlDatabase = ownDatabase(mysql, "hamur_cms_admin")
 suite(
   "bun-sql (mysql)",
   "mysql",
-  () => openBunSql({ name: "default", dialect: "mysql", url: mysql }),
+  async () => openBunSql({ name: "default", dialect: "mysql", url: await mysqlDatabase() }),
   mysql ? undefined : "HAMUR_TEST_MYSQL_URL is not set",
 )
