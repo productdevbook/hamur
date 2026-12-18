@@ -66,6 +66,11 @@ and helpers to type, press a key and place the caret) and its cases in
 `image-compare` has its fixture in `src/image-compare/fixtures.tsx` (a 200 by 100 Root with both
 layers, the Divider and a named Handle, a controlled variant, and pointer helpers that compute
 each point from the Root's box) and its cases in `src/image-compare/ImageCompare.test.tsx`.
+`bottom-navigation` has its fixture in `src/bottom-navigation/fixtures.tsx` (a named Root of three Items, each a
+Link with an Icon and a Label, the Inbox with a Badge, an Item with a trigger and no Link, an Extra Item, a
+scroller whose position the test sets, a stand-in for the Root's `offsetHeight` and `ResizeObserver` in jsdom, and
+the visual viewport, the layout viewport and the VirtualKeyboard API as the test sets them) and its cases in
+`src/bottom-navigation/BottomNavigation.test.tsx`.
 `phone-input` has its fixture in `src/phone-input/fixtures.tsx` (a Field with a label, the Trigger with
 its Flag, Value, CallingCode and Icon, the Input and a popup with a Search and a List of the thirteen
 regions of `ui-core`'s numbering fixture, every part found by `data-testid`, and helpers that focus,
