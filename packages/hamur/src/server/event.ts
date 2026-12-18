@@ -8,6 +8,7 @@ import type { RequestMemo } from "./memo.ts"
 import type { ServerTiming } from "./telemetry/server-timing.ts"
 import type { TraceState } from "./telemetry/trace.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
+import type { SiteConfig } from "../shared/site.ts"
 
 /** What middleware puts on `event.context`; an app or module augments it with `declare module "hamur/server"`. */
 export interface HamurEventContext {
@@ -161,6 +162,8 @@ export interface EventInternals {
   draft?: DraftState
   /** The request's memoized reads, made at the first one; a cache fork starts without one. */
   memo?: RequestMemo
+  /** The tenant the app handler resolved for the request, shared with its cache forks; `null` for the base site. */
+  tenant?: SiteConfig | null
 }
 
 /** `route`: the matched server route pattern or page path, noted only while metrics are on. */

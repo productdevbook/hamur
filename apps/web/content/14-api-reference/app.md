@@ -1539,9 +1539,12 @@ interface SiteConfig {
   readonly indexable: boolean
   readonly canonicalQuery: readonly string[]
   readonly headDefaults: boolean
+  readonly tenant: string
 }
 function siteConfigOf(app: AppContext): SiteConfig
 ```
+
+`tenant` is the id of the request's tenant (`site.tenants` or the tenant source), `"base"` for the base site.
 
 `canonicalQuery` and `headDefaults` drive the site defaults of the head: with `headDefaults` (default `true`) every page gets `<link rel="canonical">` and `og:url` (`url` set, and not on an error page: the app error page, a `_not-found` page, a route boundary or `404.html`), `og:site_name` (`name` set), `og:type` `website`, a default `description` (`description` set), the title template `<title> | <name>` (`name` set) and `twitter:card` `summary_large_image` beside an `og:image`. The canonical is `url` + `app.baseURL` + the path, its query reduced to the names in `canonicalQuery`, with a trailing slash only under `app.trailingSlash: "always"`. A page's own `useHead`, `useSeoMeta`, load `head` or `@hamur/i18n` canonical wins. A relative `og:image`, `twitter:image`, `og:url`, `canonical` or `alternate` URL is resolved against `url` + `app.baseURL` whether `headDefaults` is on or not.
 

@@ -6,7 +6,7 @@ import { checkedStatus } from "../shared/status.ts"
 import { appTarget, isExternal, locationHeaders } from "../shared/url.ts"
 import { isPrerender } from "../shared/prerender.ts"
 import { withOrigin } from "../shared/public-url.ts"
-import { tenantOfConfig } from "../shared/site.ts"
+import { tenantOfConfig, type SiteConfig } from "../shared/site.ts"
 import { validated, type Validate, type ValueCheck } from "./body.ts"
 import { eventInternals, type RequestIPOptions, type HamurEvent } from "./event.ts"
 import { assertStaticRead, requestHeaders } from "./static-guard.ts"
@@ -162,19 +162,28 @@ export function getRequestURL(event: HamurEvent): URL {
   return pinned ? withOrigin(own, pinned) : own
 }
 
-/** The host a cache key carries: a `site.tenants` host as the request sent it (bounded by the config) under a public origin, else the host of `getRequestURL`, so a client-sent `Host` never makes a key of its own. */
+/** The request's tenant: the one the app handler resolved for it (a tenant source's too), else the `site.tenants` entry of its own host; none for the base site and a prerender request. */
+export function requestTenant(
+  event: HamurEvent,
+  config = eventInternals(event).runtimeConfig,
+  own?: URL,
+): SiteConfig | undefined {
+  const { tenant } = eventInternals(event)
+  if (tenant !== undefined) return tenant ?? undefined
+  if (!config || isPrerender(event.request)) return undefined
+  return tenantOfConfig(config, () => (own ?? ownRequestURL(event)).hostname.replace(/\.$/, ""))
+}
+
+/** The host a cache key carries: a tenant's host as the request sent it (bounded by the config or the tenant source) under a public origin, else the host of `getRequestURL`, so a client-sent `Host` never makes a key of its own. */
 export function cacheHost(event: HamurEvent): string {
-  const { origin, runtimeConfig } = eventInternals(event)
-  if (origin && runtimeConfig && !isPrerender(event.request)) {
-    const host = ownRequestURL(event).hostname.replace(/\.$/, "")
-    if (tenantOfConfig(runtimeConfig, () => host)) return host
-  }
+  const { origin } = eventInternals(event)
+  if (origin && requestTenant(event)) return ownRequestURL(event).hostname.replace(/\.$/, "")
   return getRequestURL(event).host
 }
 
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */
 export function pinnedOrigin(event: HamurEvent, own = ownRequestURL(event)): string | undefined {
-  const { origin, runtimeConfig } = eventInternals(event)
-  if (!origin || !runtimeConfig || isPrerender(event.request)) return origin
-  return tenantOfConfig(runtimeConfig, () => own.hostname.replace(/\.$/, ""))?.url ?? origin
+  const { origin } = eventInternals(event)
+  if (!origin) return origin
+  return requestTenant(event, undefined, own)?.url ?? origin
 }

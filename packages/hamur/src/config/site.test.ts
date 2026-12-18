@@ -57,6 +57,7 @@ test("defaults: env is the mode, indexable follows env, no head keys are set, ca
     indexable: true,
     canonicalQuery: [],
     headDefaults: true,
+    tenant: "base",
   })
   const dev = await loadConfig({ rootDir: dir, dev: true })
   expect(dev.site.env).toBe("development")
@@ -111,6 +112,7 @@ test("site.url, name, description, env, indexable, canonicalQuery and headDefaul
     indexable: true,
     canonicalQuery: ["page"],
     headDefaults: false,
+    tenant: "base",
   })
 })
 
@@ -218,6 +220,7 @@ test("on a bun build the site is resolved at start from the env the entry read, 
     indexable: false,
     canonicalQuery: [],
     headDefaults: true,
+    tenant: "base",
   })
   await handler.fetch(new Request("http://localhost/"))
   const app = renders[0]!.app as AppContext
@@ -286,6 +289,7 @@ test("siteConfigOf of a client app context reads config.site from the payload an
     indexable: true,
     canonicalQuery: ["page"],
     headDefaults: true,
+    tenant: "base",
   })
   expect(Object.isFrozen(read)).toBe(true)
   expect(siteConfigOf(context(undefined))).toEqual(siteFromPayload({}))
@@ -295,6 +299,7 @@ test("siteConfigOf of a client app context reads config.site from the payload an
     indexable: true,
     canonicalQuery: [],
     headDefaults: true,
+    tenant: "base",
   })
 })
 
@@ -352,6 +357,84 @@ test("every site.tenants error has its message", () => {
   expect(problems(TENANTS)).toEqual([])
 })
 
+test("every site.tenants id error has its message", () => {
+  const problems = (tenants: unknown) => validateConfig({ site: { tenants } } as never)
+  expect(problems([{ id: "A B", hosts: ["a.com"], url: "https://a.com" }])).toEqual([
+    'site.tenants[0].id must match /^[a-z0-9][a-z0-9-]{0,62}$/ (got "A B")',
+  ])
+  for (const id of ["-a", "", "a".repeat(64), 3])
+    expect(problems([{ id, hosts: ["a.com"], url: "https://a.com" }])).toEqual([
+      `site.tenants[0].id must match /^[a-z0-9][a-z0-9-]{0,62}$/ (got ${JSON.stringify(id)})`,
+    ])
+  expect(
+    problems([
+      { id: "a", hosts: ["a.com"], url: "https://a.com" },
+      { id: "a", hosts: ["b.com"], url: "https://b.com" },
+    ]),
+  ).toEqual(['site.tenants: id "a" is used twice'])
+  expect(
+    problems([
+      { hosts: ["a.com"], url: "https://a.com" },
+      { id: "a-com", hosts: ["b.com"], url: "https://b.com" },
+    ]),
+  ).toEqual(['site.tenants: id "a-com" is used twice'])
+  expect(problems([{ id: "base", hosts: ["a.com"], url: "https://a.com" }])).toEqual([
+    'site.tenants[0].id "base" names the base site; choose another',
+  ])
+  expect(problems([{ hosts: ["base"], url: "https://a.com" }])).toEqual([
+    'site.tenants[0].id "base" names the base site; choose another',
+  ])
+  expect(problems([{ id: "a", hosts: ["a.com"], url: "https://a.com" }, ...TENANTS.slice(1)])).toEqual([])
+})
+
+test("a tenant's id defaults to its first host with every character outside a-z, 0-9 and - as -", () => {
+  expect(
+    siteBase(
+      { tenants: [...TENANTS, { id: "own", hosts: ["c.com"], url: "https://c.com" }] },
+      "production",
+    ).tenants!.map((tenant) => tenant.id),
+  ).toEqual(["a-com", "b-com", "own"])
+  expect(siteBase({ tenants: [{ hosts: ["bücher.de"], url: "https://b.de" }] }, "production").tenants![0]!.id).toBe(
+    "xn--bcher-kva-de",
+  )
+})
+
+test("useSiteConfig(event).tenant is the tenant's id, \"base\" for the base site, and the payload carries a tenant's", async () => {
+  const config = { public: {} }
+  const base = siteBase(
+    { url: "https://example.com", tenants: [...TENANTS, { id: "c", hosts: ["c.com"], url: "https://c.com" }] },
+    "production",
+  )
+  const site = resolveSite(base, {}, "bun")
+  bindSite(config, site, tenantSites(site, base.tenants))
+  const tenantOf = (url: string) => useSiteConfig(createEvent(new Request(url), { runtimeConfig: config })).tenant
+  expect([tenantOf("http://www.a.com/"), tenantOf("http://c.com/"), tenantOf("http://evil.test/")]).toEqual([
+    "a-com",
+    "c",
+    "base",
+  ])
+  expect(useSiteConfig().tenant).toBe("base")
+  const renders: RenderContext[] = []
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    adapter: { render: async (ctx) => (renders.push(ctx), { body: "" }) },
+    rootId: "r",
+    runtime: { name: "bun" },
+    site: base,
+    siteEnv: {},
+  })
+  const payloadSiteOf = async (url: string) => {
+    await (await handler.fetch(new Request(url, { headers: { accept: "text/html" } }))).text()
+    return JSON.parse(JSON.stringify(renders.at(-1)!.payload.config)).site as Record<string, unknown>
+  }
+  const a = await payloadSiteOf("http://a.com/")
+  expect(a.tenant).toBe("a-com")
+  expect(siteFromPayload(a).tenant).toBe("a-com")
+  const other = await payloadSiteOf("http://evil.test/")
+  expect(other.tenant).toBeUndefined()
+  expect(siteFromPayload(other).tenant).toBe("base")
+})
+
 test("a tenant host is kept in its URL form, an IDN as punycode", () => {
   expect(tenantHost("a.com")).toBe("a.com")
   expect(tenantHost("bücher.de")).toBe("xn--bcher-kva.de")
@@ -361,7 +444,7 @@ test("a tenant host is kept in its URL form, an IDN as punycode", () => {
       { url: "https://example.com", tenants: [{ hosts: ["bücher.de"], url: "https://xn--bcher-kva.de/" }] },
       "production",
     ).tenants,
-  ).toEqual([{ hosts: ["xn--bcher-kva.de"], url: "https://xn--bcher-kva.de" }])
+  ).toEqual([{ id: "xn--bcher-kva-de", hosts: ["xn--bcher-kva.de"], url: "https://xn--bcher-kva.de" }])
 })
 
 test("each tenant is the base site with its url, name and indexable over it, frozen, one object per tenant; HAMUR_SITE_URL sets the base only", () => {
@@ -371,9 +454,9 @@ test("each tenant is the base site with its url, name and indexable over it, fro
   )
   const site = resolveSite(base, { HAMUR_SITE_URL: "https://env.example.com", HAMUR_SITE_NAME: "Env" }, "bun")
   const hosts = tenantSites(site, base.tenants)
-  expect(hosts.get("a.com")).toEqual({ ...site, url: "https://a.com", name: "A" })
+  expect(hosts.get("a.com")).toEqual({ ...site, url: "https://a.com", name: "A", tenant: "a-com" })
   expect(hosts.get("www.a.com")).toBe(hosts.get("a.com")!)
-  expect(hosts.get("b.com")).toEqual({ ...site, url: "https://b.com", name: "Env", indexable: false })
+  expect(hosts.get("b.com")).toEqual({ ...site, url: "https://b.com", name: "Env", indexable: false, tenant: "b-com" })
   expect(Object.isFrozen(hosts.get("b.com"))).toBe(true)
   expect(site.url).toBe("https://env.example.com")
 })

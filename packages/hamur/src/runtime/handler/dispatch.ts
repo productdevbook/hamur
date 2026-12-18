@@ -53,6 +53,7 @@ import { peekRequestId } from "../../server/telemetry/request-id.ts"
 import { startServerTiming, addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/telemetry/trace.ts"
 import { ownRequestURL } from "../../server/utils.ts"
+import { tenantRequestHost } from "../../server/config.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
@@ -483,6 +484,21 @@ async function serve(
   return response
 }
 
+/** The request's tenant, resolved once before the middleware and the route rules; a failing tenant source answers 503, never the base site. */
+async function resolveTenant(setupContext: SetupContext, event: HamurEvent): Promise<void> {
+  const { tenants } = setupContext
+  if (!tenants?.active) return
+  const host = tenantRequestHost(event)
+  if (host === undefined) return
+  let found: SiteConfig | undefined
+  try {
+    found = await tenants.resolve(host)
+  } catch {
+    throw createError({ status: 503 })
+  }
+  eventInternals(event).tenant = found ?? null
+}
+
 /** Fills a target's leading `{env:NAME}` from the value `app/env.ts` read at start, for the key whose rule set it. */
 const envTarget =
   (matched: RouteRuleMatch, kind: "redirect" | "proxy") =>
@@ -621,6 +637,7 @@ async function handle(
   try {
     at(event, "request")
     await ready(setupContext)
+    if (!pass) await resolveTenant(setupContext, event)
     if (!pass && !isPrerender(request)) await readDraftMode(event, { buildId: await buildId, dev, path: baseURL })
     const input: StepInput = {
       request,

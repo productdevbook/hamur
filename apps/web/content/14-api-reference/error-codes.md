@@ -768,6 +768,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1485](/errors/HAMUR_E1485) | installModule is given a module, not a use of one |  |
 | [HAMUR_E1486](/errors/HAMUR_E1486) | Two optional params stand before other segments |  |
 | [HAMUR_E1487](/errors/HAMUR_E1487) | meta.parents names no parent of the page |  |
+| [HAMUR_E1488](/errors/HAMUR_E1488) | A second tenant source is added |  |
 
 ## Server (2001 – 2999)
 

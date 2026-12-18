@@ -733,6 +733,14 @@ Replaces the default log sink of the build logger and of the server logger with 
 function setLogSink(src: string): void
 ```
 
+### `addTenantSource`
+
+Adds the app's tenant source: `path` is an absolute `.ts`, `.js` or `.mjs` server file whose default export is `defineTenantSource(…)` of `hamur/server` (see [`defineTenantSource`](/api-reference/server)). The server imports it through the virtual module `#hamur/tenant-source`. With a source the build applies every rule it applies for a non-empty `site.tenants`: a tenant's request never takes a prerendered file, and each tenant keeps its own cache entries. An app has one source: a second call fails the build with `site.tenants: a tenant source is already added by @hamur/cms; an app has one` (the first adder's name), and on the static preset the build fails with `site.tenants: a tenant source needs a server preset; the static preset serves every host with site.url`. A relative path throws `hamur/kit: addTenantSource path "./tenants.ts" must be an absolute .ts, .js or .mjs path`. From `build:before` on it throws.
+
+```ts
+function addTenantSource(path: string): void
+```
+
 ### `addAdapter`
 
 Registers the adapter of framework id `name`: the default export of `from`, an absolute path or a package specifier, so an app with `framework: "lit"` builds without an `@hamur/adapter-lit` package. A package `from` resolves from the directory of the calling module's file first, then from the app root, and its package name is where the build looks for the adapter's keyed composables (`useState`, `useAsyncData`, `useLazyAsyncData`) and `useServerHead` calls; an adapter given by path has no package, so its composables need an explicit key. The core loads it after the last module's `setup`, before `modules:done`, with the checks of a first-party adapter: its `contract` equals `ADAPTER_CONTRACT` (see [`hamur/adapter`](/api-reference/adapter#adaptercontract)), its `name` equals `framework`, and its `peers` are installed. An app on such an adapter sets `framework` itself, since detection runs before modules and counts only `@hamur/adapter-<library>` packages. During `setup` only: later it throws `hamur/kit: addAdapter() needs the config unfrozen; call it in setup`. A first-party name throws `hamur/kit: addAdapter name "react" is a first-party adapter; install @hamur/adapter-react`, except `qwik` while `@hamur/adapter-qwik` is not published; a name two modules add, or one module adds twice, `hamur/kit: addAdapter "lit" is already registered by module "a"`, and a relative `from` `hamur/kit: addAdapter from "./lit.ts" must be an absolute path or a package specifier`.

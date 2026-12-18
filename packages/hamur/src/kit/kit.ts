@@ -503,6 +503,29 @@ export function setLogSink(src: string): void {
   state.logSink = { src, by, shown: shown(src), applied: false }
 }
 
+/** `path` is a server file whose default export, `defineTenantSource(…)` of `hamur/server`, answers the hosts `site.tenants` does not list; an app has one. */
+export function addTenantSource(path: string): void {
+  assertNotAfterRead("addTenantSource")
+  if (typeof path !== "string" || !isAbsolute(path) || !/\.(?:ts|m?js)$/.test(path))
+    throw new DiagnosticError(
+      "HAMUR_E1275",
+      diagnostic("HAMUR_E1275", {
+        fn: "addTenantSource",
+        argument: "path",
+        value: show(path),
+        kind: "an absolute .ts, .js or .mjs path",
+      }),
+    )
+  const hamur = useHamur()
+  const state = kitState(hamur)
+  if (state.tenantSource)
+    throw new DiagnosticError("HAMUR_E1488", diagnostic("HAMUR_E1488", { by: state.tenantSource.by }))
+  state.tenantSource = {
+    file: appFile(hamur, path),
+    by: state.currentModule ?? state.currentEntry ?? "hamur.config.ts",
+  }
+}
+
 /** The adapter of framework id `name` is the default export of `from`; `createContext` loads it after the last setup. */
 export function addAdapter(options: { name: string; from: string }): void {
   const hamur = useHamur()

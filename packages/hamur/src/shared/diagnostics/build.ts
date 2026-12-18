@@ -3173,4 +3173,11 @@ export const DIAGNOSTICS = {
       "`meta.parents` is the name of the last parent page or pathless layout the page keeps, and no parent of the page has that name.",
     fix: "Write one of the names the message lists, or `false` to keep no parent.",
   },
+  HAMUR_E1488: {
+    title: "A second tenant source is added",
+    message: "site.tenants: a tenant source is already added by {by}; an app has one",
+    cause:
+      "Two modules, or the config and a module, call `addTenantSource`. An app answers the hosts `site.tenants` does not list from one source.",
+    fix: "Add the tenant source from one module.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

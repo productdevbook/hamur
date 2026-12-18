@@ -10,6 +10,7 @@ const site: SiteConfig = {
   indexable: true,
   canonicalQuery: [],
   headDefaults: true,
+  tenant: "base",
 }
 const titleOf = (html: string[]) => html.find((line) => line.startsWith("<title>"))
 

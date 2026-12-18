@@ -1846,6 +1846,7 @@ const site: SiteConfig = {
   indexable: true,
   canonicalQuery: [],
   headDefaults: true,
+  tenant: "base",
 }
 
 describe("server entries", () => {

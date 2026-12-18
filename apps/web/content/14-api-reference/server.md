@@ -437,11 +437,27 @@ function useRuntimeEnv(): HamurRuntimeEnv
 
 The resolved `site` of the config: `SiteConfig` of `hamur/app`, frozen, the same object for every request. It holds `HAMUR_SITE_URL`, `HAMUR_SITE_NAME` and `HAMUR_SITE_ENV` over `site.url`, `site.name` and `site.env`, then `VERCEL_ENV` (vercel) or `CONTEXT` (netlify) over `site.env`; `indexable` is `site.indexable`, or `env === "production"`. Without an event it follows `useRuntimeConfig()`: on cloudflare, vercel and netlify it throws the same error before the first request. A `HAMUR_SITE_URL` that is not an origin stops the server at load with `HAMUR_SITE_URL "example.com" must be an origin such as "https://example.com"`.
 
-With `site.tenants`, `useSiteConfig(event)` returns the tenant whose `hosts` holds the request's host: the request's own host (the `Host` header, or `X-Forwarded-Host` only under `server.trustProxy` for a host `server.allowedHosts` admits), read before `app.origin` replaces it, lower-cased, without its port or a trailing dot. That tenant is the base site with the tenant's `url`, `name` and `indexable` over it, frozen and built once per tenant. A host no tenant lists, a prerender request and a call without an event get the base site; the request's host is never written into the value. `HAMUR_SITE_URL` and `HAMUR_SITE_NAME` set the base only. The page head, the payload's `config.site`, the non-indexable rule, the manifest, and `@hamur/seo`'s robots, sitemap, schema.org and `/llms.txt` all read the request's tenant.
+With `site.tenants`, `useSiteConfig(event)` returns the tenant whose `hosts` holds the request's host: the request's own host (the `Host` header, or `X-Forwarded-Host` only under `server.trustProxy` for a host `server.allowedHosts` admits), read before `app.origin` replaces it, lower-cased, without its port or a trailing dot. That tenant is the base site with the tenant's `url`, `name` and `indexable` over it, frozen and built once per tenant, and `tenant` is its id (`"base"` for the base site). A host the list does not hold is asked of the tenant source when a module added one (`defineTenantSource`, below); the tenant is resolved once per request, before the middleware and the route rules. A host no tenant lists, a prerender request and a call without an event get the base site; the request's host is never written into the value. `HAMUR_SITE_URL` and `HAMUR_SITE_NAME` set the base only. The page head, the payload's `config.site`, the non-indexable rule, the manifest, and `@hamur/seo`'s robots, sitemap, schema.org and `/llms.txt` all read the request's tenant.
 
 ```ts
 function useSiteConfig(event?: HamurEvent): SiteConfig
 ```
+
+### `defineTenantSource`, `TenantSource`, `siteOfTenant`
+
+The default export of the file that kit `addTenantSource(path)` names: the tenants an app makes at run time, beside `site.tenants`. Each request's host is matched against `site.tenants` first, then `lookup(host)` is asked; its answer is a `site.tenants` entry with its `id`, or `undefined` for a host that is no tenant's (the base site). One instance keeps an answer `maxAge` seconds (default 30) and a miss `missMaxAge` seconds (default 5). An answer is checked as a config entry is, and dropped with its message when it fails (`site.tenants: the tenant source answered.url "b.com" must be an origin such as "https://b.com"`); an answer whose id or host the config list holds is dropped with `site.tenants: the tenant source answered "a.com" with id "a", which the config list already holds`. Each is logged once per host, and the host gets the base site. A lookup that throws or rejects answers 503 and logs `site.tenants: the tenant source failed for host "a.com": <message>`; it never falls back to the base site, which would serve the base's content on a tenant's host, and the failure is not kept. A tenant the source answers is served as one written in `site.tenants`: the head and canonical, the payload's `config.site`, robots, the sitemap, `/llms.txt`, its own cache entries, and under `app.origin` its `url`'s origin in `getRequestURL(event)`. `siteOfTenant(id)` gives a tenant's site outside a request (a queued mail, a task): the `site.tenants` entry of that id, else the source's answer for the primary host (the first of `hosts`) of that id this instance has seen, the base site for `"base"`, and `undefined` for an id it does not know.
+
+```ts
+interface TenantSource {
+  lookup(host: string): Promise<(SiteTenant & { id: string }) | undefined>
+  maxAge?: number
+  missMaxAge?: number
+}
+function defineTenantSource(source: TenantSource): TenantSource
+function siteOfTenant(id: string): Promise<SiteConfig | undefined>
+```
+
+@include samples/seo/tenant-source.ts
 
 ### `useEvent`
 

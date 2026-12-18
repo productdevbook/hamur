@@ -7,7 +7,7 @@ export default defineConfig(() => ({
     url: "https://example.com",
     name: "Example",
     tenants: [
-      { hosts: ["a.com", "www.a.com"], url: "https://a.com", name: "A" },
+      { id: "a", hosts: ["a.com", "www.a.com"], url: "https://a.com", name: "A" },
       { hosts: ["staging.b.com"], url: "https://staging.b.com", indexable: false },
     ],
   },

@@ -1,9 +1,10 @@
 import seo from "@hamur/seo"
 import { defineConfig } from "hamur"
+import tenants from "./modules/tenants.ts"
 
 export default defineConfig(() => ({
   framework: "html",
-  use: [seo({ llms: true })],
+  use: [seo({ llms: true }), tenants()],
   site: {
     url: "https://example.com",
     name: "Example",

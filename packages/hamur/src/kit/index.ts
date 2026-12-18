@@ -37,6 +37,7 @@ export {
   addServerAssets,
   addServerGraphQL,
   addTask,
+  addTenantSource,
   addTemplate,
   addTool,
   addTransform,

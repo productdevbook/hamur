@@ -1736,6 +1736,7 @@ export function cacheFork(
     globalCss: state.globalCss,
     routeRule: state.routeRule,
     baseURL: state.baseURL,
+    tenant: state.tenant,
     cacheFork: true,
     cacheFill: fill,
   })

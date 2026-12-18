@@ -1,0 +1,269 @@
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test"
+import { join } from "node:path"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import type { RenderContext } from "../adapter/types.ts"
+import type { LazyRoute } from "../app/routes.ts"
+import type { LogRecord } from "../log/index.ts"
+import { createContext } from "../build/context.ts"
+import * as kit from "../kit/index.ts"
+import { checkPreset } from "../presets/check.ts"
+import { getPreset } from "../presets/index.ts"
+import { createAppHandler } from "../runtime/handler.ts"
+import { siteBase, type SiteTenant } from "../shared/site.ts"
+import { defineTenantSource, siteOfTenant, type TenantSource } from "./tenant-source.ts"
+
+const apps: FakeApp[] = []
+afterEach(async () => {
+  setSystemTime()
+  await Promise.all(apps.splice(0).map((app) => app.cleanup()))
+})
+
+const route = (name: string, path: string): LazyRoute => ({
+  name,
+  path,
+  children: [],
+  component: async () => ({ default: name }),
+})
+
+type Answer = SiteTenant & { id: string }
+
+const C: Answer = { id: "c", hosts: ["c.com", "www.c.com"], url: "https://c.com/", name: "C" }
+
+/** A source that answers from `table`, recording each host it is asked. */
+function sourceOf(table: Record<string, Answer | Error>, more: Partial<TenantSource> = {}) {
+  const asked: string[] = []
+  const source = defineTenantSource({
+    async lookup(host) {
+      asked.push(host)
+      const answer = table[host]
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+    ...more,
+  })
+  return { source, asked }
+}
+
+function serve(source: TenantSource, options: { origin?: string; routeRules?: Record<string, unknown> } = {}) {
+  const renders: RenderContext[] = []
+  const messages: string[] = []
+  let count = 0
+  const handler = createAppHandler({
+    routes: [route("index", "/")],
+    adapter: { render: async (ctx) => (renders.push(ctx), { body: `<p>render ${++count}</p>` }) },
+    rootId: "r",
+    runtime: { name: "bun" },
+    site: siteBase(
+      {
+        url: "https://example.com",
+        name: "Example",
+        tenants: [{ id: "a", hosts: ["a.com"], url: "https://a.com", name: "A" }],
+      },
+      "production",
+    ),
+    siteEnv: {},
+    tenantSource: source,
+    logSink: { factory: () => ({ write: (record: LogRecord) => void messages.push(record.msg) }), src: "test" },
+    ...options,
+  } as Parameters<typeof createAppHandler>[0])
+  const get = async (url: string) => {
+    const before = renders.length
+    const response = await handler.fetch(new Request(url, { headers: { accept: "text/html" } }))
+    const text = await response.text()
+    const ctx = renders.length > before ? renders.at(-1) : undefined
+    return {
+      status: response.status,
+      text,
+      html: ctx?.head.render().head.join("") ?? "",
+      payload: ctx && (JSON.parse(JSON.stringify(ctx.payload)) as { origin?: string; config: { site?: unknown } }),
+    }
+  }
+  const logged = (message: string) => messages.filter((line) => line === message).length
+  return { get, logged }
+}
+
+describe("a tenant source", () => {
+  test("the config list is matched first; any other host asks the source, whose answer is the request's site", async () => {
+    const { source, asked } = sourceOf({ "c.com": C })
+    const { get } = serve(source)
+    const a = await get("http://a.com/")
+    expect(asked).toEqual([])
+    expect(a.payload!.config.site).toMatchObject({ url: "https://a.com", name: "A", tenant: "a" })
+    const c = await get("http://C.com:8080/")
+    expect(asked).toEqual(["c.com"])
+    expect(c.html).toContain('<link rel="canonical" href="https://c.com/" data-hamur-head>')
+    expect(c.payload!.config.site).toMatchObject({ url: "https://c.com", name: "C", tenant: "c" })
+    const other = await get("http://evil.test/")
+    expect(asked).toEqual(["c.com", "evil.test"])
+    expect(other.html).toContain('<link rel="canonical" href="https://example.com/" data-hamur-head>')
+    expect(JSON.stringify(other.payload!.config.site)).not.toContain("c.com")
+  })
+
+  test("an answer is kept maxAge seconds and a miss missMaxAge seconds, each 30 and 5 by default", async () => {
+    const start = Date.parse("2026-01-01T00:00:00Z")
+    setSystemTime(start)
+    const { source, asked } = sourceOf({ "c.com": C })
+    const { get } = serve(source)
+    const count = (host: string) => asked.filter((name) => name === host).length
+    await get("http://c.com/")
+    await get("http://c.com/")
+    await get("http://d.com/")
+    await get("http://d.com/")
+    expect([count("c.com"), count("d.com")]).toEqual([1, 1])
+    setSystemTime(start + 4_000)
+    await get("http://d.com/")
+    expect(count("d.com")).toBe(1)
+    setSystemTime(start + 6_000)
+    await get("http://d.com/")
+    expect(count("d.com")).toBe(2)
+    setSystemTime(start + 29_000)
+    await get("http://c.com/")
+    expect(count("c.com")).toBe(1)
+    setSystemTime(start + 31_000)
+    expect((await get("http://c.com/")).payload!.config.site).toMatchObject({ tenant: "c" })
+    expect(count("c.com")).toBe(2)
+  })
+
+  test("maxAge and missMaxAge of the source set how long its answers are kept", async () => {
+    const start = Date.parse("2026-01-01T00:00:00Z")
+    setSystemTime(start)
+    const { source, asked } = sourceOf({ "c.com": C }, { maxAge: 120, missMaxAge: 0 })
+    const { get } = serve(source)
+    await get("http://c.com/")
+    await get("http://d.com/")
+    setSystemTime(start + 60_000)
+    await get("http://c.com/")
+    await get("http://d.com/")
+    expect(asked).toEqual(["c.com", "d.com", "d.com"])
+  })
+
+  test("an answer whose id or host the config list holds is dropped, with its line once per host", async () => {
+    const start = Date.parse("2026-01-01T00:00:00Z")
+    setSystemTime(start)
+    const { source, asked } = sourceOf({
+      "c.com": { id: "a", hosts: ["c.com"], url: "https://c.com" },
+      "d.com": { id: "d", hosts: ["d.com", "a.com"], url: "https://d.com" },
+    })
+    const { get, logged } = serve(source)
+    const c = await get("http://c.com/")
+    expect(c.html).toContain('<link rel="canonical" href="https://example.com/" data-hamur-head>')
+    await get("http://d.com/")
+    setSystemTime(start + 10_000)
+    await get("http://c.com/")
+    await get("http://d.com/")
+    expect(asked).toEqual(["c.com", "d.com", "c.com", "d.com"])
+    expect(
+      logged('site.tenants: the tenant source answered "c.com" with id "a", which the config list already holds'),
+    ).toBe(1)
+    expect(
+      logged('site.tenants: the tenant source answered "d.com" with id "d", which the config list already holds'),
+    ).toBe(1)
+  })
+
+  test("an answer is checked as a config entry is and dropped with its message", async () => {
+    const { source } = sourceOf({
+      "c.com": { id: "C C", hosts: ["c.com"], url: "c.com" },
+      "d.com": { id: "base", hosts: ["d.com"], url: "https://d.com" },
+      "e.com": { hosts: ["e.com"], url: "https://e.com" } as Answer,
+    })
+    const { get, logged } = serve(source)
+    expect((await get("http://c.com/")).html).toContain('href="https://example.com/"')
+    await get("http://d.com/")
+    await get("http://e.com/")
+    expect(
+      logged('site.tenants: the tenant source answered.url "c.com" must be an origin such as "https://c.com"'),
+    ).toBe(1)
+    expect(
+      logged('site.tenants: the tenant source answered.id must match /^[a-z0-9][a-z0-9-]{0,62}$/ (got "C C")'),
+    ).toBe(1)
+    expect(logged('site.tenants: the tenant source answered.id "base" names the base site; choose another')).toBe(1)
+    expect(
+      logged("site.tenants: the tenant source answered.id must match /^[a-z0-9][a-z0-9-]{0,62}$/ (got undefined)"),
+    ).toBe(1)
+  })
+
+  test("a failing lookup answers 503 with its line, never the base site, and is not kept", async () => {
+    const table: Record<string, Answer | Error> = { "c.com": new Error("database is down") }
+    const { source, asked } = sourceOf(table)
+    const { get, logged } = serve(source)
+    const failed = await get("http://c.com/")
+    expect(failed.status).toBe(503)
+    expect(failed.text).not.toContain("render")
+    expect(logged('site.tenants: the tenant source failed for host "c.com": database is down')).toBe(1)
+    table["c.com"] = C
+    const served = await get("http://c.com/")
+    expect(served.status).toBe(200)
+    expect(served.payload!.config.site).toMatchObject({ tenant: "c" })
+    expect(asked).toEqual(["c.com", "c.com"])
+  })
+
+  test("siteOfTenant gives a tenant's site outside a request: the config list's, then the source's", async () => {
+    const { source } = sourceOf({ "c.com": C })
+    const { get } = serve(source)
+    expect(await siteOfTenant("a")).toMatchObject({ url: "https://a.com", name: "A", tenant: "a" })
+    expect(await siteOfTenant("c")).toBeUndefined()
+    await get("http://c.com/")
+    expect(await siteOfTenant("c")).toMatchObject({ url: "https://c.com", name: "C", tenant: "c" })
+    expect(await siteOfTenant("base")).toMatchObject({ url: "https://example.com", tenant: "base" })
+    expect(await siteOfTenant("nobody")).toBeUndefined()
+  })
+
+  test("under app.origin a source tenant's request has its url's origin and cache entries of its own host", async () => {
+    const { source } = sourceOf({ "c.com": C })
+    const { get } = serve(source, { origin: "https://example.com", routeRules: { "/": { cache: { maxAge: 60 } } } })
+    const base = await get("http://example.com/")
+    expect(base.text).toContain("render 1")
+    expect(base.payload!.origin).toBe("https://example.com")
+    const c = await get("http://c.com/")
+    expect(c.text).toContain("render 2")
+    expect(c.payload!.origin).toBe("https://c.com")
+    expect(c.payload!.config.site).toMatchObject({ tenant: "c" })
+    expect((await get("http://c.com/")).text).toContain("render 2")
+    expect((await get("http://evil.test/")).text).toContain("render 1")
+  })
+})
+
+describe("addTenantSource", () => {
+  async function context(
+    preset: string,
+    modules: Array<{ name: string; path: (root: string) => string }>,
+  ): Promise<Awaited<ReturnType<typeof createContext>>> {
+    const app = await createApp({ "app/pages/index.ts": `export default () => "home";` })
+    apps.push(app)
+    await app.write(
+      "server/tenants.ts",
+      `import { defineTenantSource } from "hamur/server";\nexport default defineTenantSource({ lookup: async () => undefined });\n`,
+    )
+    return createContext({
+      rootDir: app.root,
+      overrides: {
+        preset,
+        use: modules.map(({ name, path }) =>
+          kit.defineModule({ meta: { name }, setup: () => kit.addTenantSource(path(app.root)) })(),
+        ),
+      },
+    })
+  }
+
+  test("a second source fails the build with the first adder's name, and a relative path is refused", async () => {
+    const file = (root: string) => join(root, "server/tenants.ts")
+    await expect(
+      context("bun", [
+        { name: "@hamur/cms", path: file },
+        { name: "other", path: file },
+      ]),
+    ).rejects.toThrow("site.tenants: a tenant source is already added by @hamur/cms; an app has one")
+    await expect(context("bun", [{ name: "rel", path: () => "./server/tenants.ts" }])).rejects.toThrow(
+      'hamur/kit: addTenantSource path "./server/tenants.ts" must be an absolute .ts, .js or .mjs path',
+    )
+  })
+
+  test("the static preset refuses a source", async () => {
+    const hamur = await context("static", [{ name: "@hamur/cms", path: (root) => join(root, "server/tenants.ts") }])
+    await expect(checkPreset(hamur, getPreset("static"))).rejects.toThrow(
+      "site.tenants: a tenant source needs a server preset; the static preset serves every host with site.url",
+    )
+    const server = await context("bun", [{ name: "@hamur/cms", path: (root) => join(root, "server/tenants.ts") }])
+    await expect(checkPreset(server, getPreset("bun"))).resolves.toBeUndefined()
+  })
+})
