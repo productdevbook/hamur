@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { BottomNavigation } from '@hamur/ui-react/bottom-navigation'
 import { play } from './_play'
 
@@ -27,12 +28,17 @@ const CARDS = [
   'The playlist for the long drive is updated.',
 ]
 
-const scroller = () => document.querySelector('.bottom-navigation-page')
-
 export default function BottomNavigationExample() {
+  const [page, setPage] = useState<HTMLDivElement | null>(null)
   return (
     <div className="bottom-navigation-phone">
-      <div className="bottom-navigation-page" role="region" aria-label="Home feed" tabIndex={0}>
+      <div
+        ref={setPage}
+        className="bottom-navigation-page"
+        role="region"
+        aria-label="Home feed"
+        tabIndex={0}
+      >
         <h3 className="bottom-navigation-title">Home</h3>
         {CARDS.map((text) => (
           <p key={text} className="bottom-navigation-card">
@@ -44,7 +50,7 @@ export default function BottomNavigationExample() {
         className="bottom-navigation"
         aria-label="Main"
         collapseOnScroll="down"
-        scrollContainer={scroller}
+        scrollContainer={page}
         {...play('Root')}
       >
         <BottomNavigation.List className="bottom-navigation-list" {...play('List')}>

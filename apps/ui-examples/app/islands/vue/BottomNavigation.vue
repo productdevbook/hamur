@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { BottomNavigation } from '@hamur/ui-vue/bottom-navigation'
 import { play } from './_play'
 
@@ -20,12 +21,18 @@ const CARDS = [
   'The playlist for the long drive is updated.',
 ]
 
-const scroller = () => document.querySelector('.bottom-navigation-page')
+const page = ref<HTMLElement | null>(null)
 </script>
 
 <template>
   <div class="bottom-navigation-phone">
-    <div class="bottom-navigation-page" role="region" aria-label="Home feed" tabindex="0">
+    <div
+      ref="page"
+      class="bottom-navigation-page"
+      role="region"
+      aria-label="Home feed"
+      tabindex="0"
+    >
       <h3 class="bottom-navigation-title">Home</h3>
       <p v-for="text in CARDS" :key="text" class="bottom-navigation-card">{{ text }}</p>
     </div>
@@ -33,7 +40,7 @@ const scroller = () => document.querySelector('.bottom-navigation-page')
       class="bottom-navigation"
       aria-label="Main"
       collapse-on-scroll="down"
-      :scroll-container="scroller"
+      :scroll-container="page"
       v-bind="play('Root')"
     >
       <BottomNavigation.List class="bottom-navigation-list" v-bind="play('List')">

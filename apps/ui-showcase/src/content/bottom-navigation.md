@@ -12,14 +12,14 @@ Navigation landmark of links (APG), with the current page marked by aria-current
 
 ## Keyboard
 
-| Keys                            | Does                                                                                   | Part | Test                                                                                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Tab`, `Shift+Tab`              | Moves through every Link in turn: the bar is never a single tab stop                   | Link | `../behavior-tests/src/bottom-navigation/BottomNavigation.test.tsx` "keeps every Link a tab stop"                                          |
-| `ArrowRight`, `ArrowLeft`       | Moves focus to the next or the previous Item's Link, without wrapping                  | Link | `../behavior-tests/src/bottom-navigation/BottomNavigation.test.tsx` "moves focus to the next Link with ArrowRight and back with ArrowLeft" |
-| `ArrowLeft`, `ArrowRight`       | Swapped in a right-to-left layout                                                      | Link | `../behavior-tests/src/bottom-navigation/BottomNavigation.test.tsx` "swaps ArrowLeft and ArrowRight in a right-to-left layout"             |
-| `Home`, `End`                   | Moves focus to the first or the last Item's Link                                       | Link | `../behavior-tests/src/bottom-navigation/BottomNavigation.test.tsx` "moves focus to the first Link with Home and to the last with End"     |
-| `ArrowLeft`, `ArrowRight`       | Reaches a trigger in an Item that holds no Link, such as a More button, and comes back | Item | `../behavior-tests/src/bottom-navigation/BottomNavigation.test.tsx` "reaches a trigger in an Item without a Link, and comes back"          |
-| `ArrowUp`, `ArrowDown`, `Space` | Left to the page, which scrolls                                                        | Link | `../behavior-tests/src/bottom-navigation/BottomNavigation.test.tsx` "leaves %s to the page"                                                |
+| Keys                            | Does                                                                                   | Part | Test                                                                                                                              |
+| ------------------------------- | -------------------------------------------------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `Tab`, `Shift+Tab`              | Moves through every Link in turn: the bar is never a single tab stop                   | Link | `../../ui/src/bottom-navigation/BottomNavigation.test.tsx` "keeps every Link a tab stop"                                          |
+| `ArrowRight`, `ArrowLeft`       | Moves focus to the next or the previous Item's Link, without wrapping                  | Link | `../../ui/src/bottom-navigation/BottomNavigation.test.tsx` "moves focus to the next Link with ArrowRight and back with ArrowLeft" |
+| `ArrowLeft`, `ArrowRight`       | Swapped in a right-to-left layout                                                      | Link | `../../ui/src/bottom-navigation/BottomNavigation.test.tsx` "swaps ArrowLeft and ArrowRight in a right-to-left layout"             |
+| `Home`, `End`                   | Moves focus to the first or the last Item's Link                                       | Link | `../../ui/src/bottom-navigation/BottomNavigation.test.tsx` "moves focus to the first Link with Home and to the last with End"     |
+| `ArrowLeft`, `ArrowRight`       | Reaches a trigger in an Item that holds no Link, such as a More button, and comes back | Item | `../../ui/src/bottom-navigation/BottomNavigation.test.tsx` "reaches a trigger in an Item without a Link, and comes back"          |
+| `ArrowUp`, `ArrowDown`, `Space` | Left to the page, which scrolls                                                        | Link | `../../ui/src/bottom-navigation/BottomNavigation.test.tsx` "leaves %s to the page"                                                |
 
 `Enter` follows the link, as on any link. Keys with a modifier are not handled.
 
@@ -128,24 +128,6 @@ A glass bar is an enhancement over an opaque one, kept mostly opaque so the cont
 }
 ```
 
-In a short landscape viewport the bar is static, in the flow after the page.
-
-```css
-@media (orientation: landscape) and (max-height: 480px) {
-  .Root,
-  .Accessory {
-    position: static;
-  }
-  .Root {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  body {
-    padding-bottom: 0;
-    scroll-padding-bottom: 0;
-  }
-}
-```
-
 A bottom accessory, such as a player, is your own element after the nav, not a part: it is not navigation, so it stays out of the landmark. Place it above the bar, give the page room for it with your own variable, and switch it to its compact layout from the bar's `data-collapsed`. Name it when it is more than a control or two.
 
 ```css
@@ -161,5 +143,23 @@ A bottom accessory, such as a player, is your own element after the nav, not a p
 }
 body {
   padding-bottom: calc(var(--bottom-navigation-height) + var(--bottom-accessory-height, 0px));
+}
+```
+
+In a short landscape viewport the bar and the accessory are static, in the flow after the page. Keep this block last, so it wins over the rules above.
+
+```css
+@media (orientation: landscape) and (max-height: 480px) {
+  .Root,
+  .Accessory {
+    position: static;
+  }
+  .Root {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  body {
+    padding-bottom: 0;
+    scroll-padding-bottom: 0;
+  }
 }
 ```

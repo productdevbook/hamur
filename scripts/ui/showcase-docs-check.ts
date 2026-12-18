@@ -1116,9 +1116,11 @@ async function runAxe(
         '[aria-hidden=true], [role=group], [role=treeitem], [role=button], button, a[href], input',
       ))
         nested.remove()
+      const visible = text(own)
       for (const id of (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean))
         own.querySelector(`#${CSS.escape(id)}`)?.remove()
-      const shown = text(own)
+      // A description that is all the control shows is its visible label.
+      const shown = text(own) || visible
       const ids = el.getAttribute('aria-labelledby')
       const name = ids
         ? ids

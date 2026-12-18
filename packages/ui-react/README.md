@@ -458,8 +458,8 @@ image compare research note) is `createParts` over dom's `imageComparePrimitive`
 `src/image-compare/`. `phone-input` (not upstream; spec: the decision of the phone input
 research note) is `anchoredPopupParts` over dom's `phoneInputPrimitive` with a group element of its
 own (`src/phone-input/`); the picker's parts are the Combobox's; its tests are the neutral suite in
-`src/phone-input/`. `bottom-navigation` (not upstream; spec: the decision of the bottom navigation
-research note) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
+`src/phone-input/`. `bottom-navigation` (not upstream; spec: the neutral suite in
+`tests/ui/src/bottom-navigation/`) is `createParts` over dom's `bottomNavigationPrimitive` (Root, List) and
 `bottomNavigationItemPrimitive` (Item, Link, Icon, Label, Badge: each Item its own instance)
 (`src/bottom-navigation/`). Nothing else here differs from upstream's exports.
 

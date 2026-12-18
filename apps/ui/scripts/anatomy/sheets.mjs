@@ -9294,13 +9294,13 @@ export function bottomNavigationDrawing() {
       dimH(x0, x1, top + h + 24, top + h + 4, '336'),
     ],
     bals: [
-      [1, x1, top + h - 8],
-      [2, x1 - inset, top + 18],
-      [3, x0 + inset + iw * 3 + iw - 3, top + 26],
-      [4, x0 + inset + iw * 3 + iw - 6, top + h / 2 + 2],
-      [5, cx(3) + 5.5, iy],
-      [6, cx(3) + 12, ly],
-      [7, cx(2) + 16, iy - 8],
+      [1, x1, top + h - 8, 216],
+      [2, x1 - inset, top + 18, 96],
+      [3, x0 + inset + iw * 3 + iw - 3, top + 26, 136],
+      [4, x0 + inset + iw * 3 + iw - 6, top + h / 2 + 2, 176],
+      [5, cx(3) + 5.5, iy, 156],
+      [6, cx(3) + 12, ly, 196],
+      [7, cx(2) + 16, iy - 8, 116],
     ],
   })
 }

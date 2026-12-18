@@ -6,7 +6,7 @@ import { BottomNavigation } from '@hamur/ui-angular/bottom-navigation'
   imports: [BottomNavigation],
   template: `
     <div class="bottom-navigation-phone">
-      <div class="bottom-navigation-page" role="region" aria-label="Home feed" tabindex="0">
+      <div #page class="bottom-navigation-page" role="region" aria-label="Home feed" tabindex="0">
         <h3 class="bottom-navigation-title">Home</h3>
         @for (text of cards; track text) {
           <p class="bottom-navigation-card">{{ text }}</p>
@@ -17,7 +17,7 @@ import { BottomNavigation } from '@hamur/ui-angular/bottom-navigation'
         class="bottom-navigation"
         aria-label="Main"
         collapseOnScroll="down"
-        [scrollContainer]="scroller"
+        [scrollContainer]="page"
       >
         <ul hamurBottomNavigationList class="bottom-navigation-list">
           <li hamurBottomNavigationItem class="bottom-navigation-item">
@@ -91,5 +91,4 @@ export default class Example {
     'Your order left the warehouse this morning.',
     'The playlist for the long drive is updated.',
   ]
-  scroller = () => document.querySelector('.bottom-navigation-page')
 }

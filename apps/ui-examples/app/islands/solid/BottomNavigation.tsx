@@ -28,12 +28,17 @@ const CARDS = [
   'The playlist for the long drive is updated.',
 ]
 
-const scroller = () => document.querySelector('.bottom-navigation-page')
-
 export default function BottomNavigationExample() {
+  let page: HTMLDivElement | null = null
   return (
     <div class="bottom-navigation-phone">
-      <div class="bottom-navigation-page" role="region" aria-label="Home feed" tabIndex={0}>
+      <div
+        ref={(element) => (page = element)}
+        class="bottom-navigation-page"
+        role="region"
+        aria-label="Home feed"
+        tabIndex={0}
+      >
         <h3 class="bottom-navigation-title">Home</h3>
         <For each={CARDS}>{(text) => <p class="bottom-navigation-card">{text}</p>}</For>
       </div>
@@ -41,7 +46,7 @@ export default function BottomNavigationExample() {
         class="bottom-navigation"
         aria-label="Main"
         collapseOnScroll="down"
-        scrollContainer={scroller}
+        scrollContainer={() => page}
         {...play('Root')}
       >
         <BottomNavigation.List class="bottom-navigation-list" {...play('List')}>

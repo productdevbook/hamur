@@ -20,11 +20,11 @@
     'The playlist for the long drive is updated.',
   ]
 
-  const scroller = () => document.querySelector('.bottom-navigation-page')
+  let page = $state<HTMLElement | null>(null)
 </script>
 
 <div class="bottom-navigation-phone">
-  <div class="bottom-navigation-page" role="region" aria-label="Home feed" tabindex="0">
+  <div bind:this={page} class="bottom-navigation-page" role="region" aria-label="Home feed" tabindex="0">
     <h3 class="bottom-navigation-title">Home</h3>
     {#each CARDS as text (text)}
       <p class="bottom-navigation-card">{text}</p>
@@ -34,7 +34,7 @@
     class="bottom-navigation"
     aria-label="Main"
     collapseOnScroll="down"
-    scrollContainer={scroller}
+    scrollContainer={page}
     {...play('Root')}
   >
     <BottomNavigation.List class="bottom-navigation-list" {...play('List')}>
