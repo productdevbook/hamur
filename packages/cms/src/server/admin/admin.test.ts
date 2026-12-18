@@ -8,11 +8,12 @@ import type { Connector } from "../../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
 import { migrate } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
-import type { HamurEvent } from "hamur/server"
+import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { statement } from "../publish.ts"
-import { answerAdminApi } from "./api.ts"
+import { ADMIN_ONLY, answerAdminApi } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
+import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
 import { refuseWrite } from "./write.ts"
@@ -32,9 +33,22 @@ const admin: AdminConfig = {
   ],
 }
 
+/** A title that must be a string, as a schema library's would be. */
+const titled: StandardSchemaV1 = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate: (value) =>
+      typeof (value as { title?: unknown }).title === "string"
+        ? { value }
+        : { issues: [{ message: "Expected a string", path: [{ key: "title" }] }] },
+  },
+}
+
 let sessionReads = 0
 const deps: AdminDeps = {
   admin,
+  schemas: { posts: titled },
   db: () => db,
   user: async (event) => {
     sessionReads++
@@ -118,7 +132,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       if (dialect !== "sqlite") await drop()
       await migrate(db, await migrationsOf(dialect))
       const now = new Date()
-      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'editor', ${now}), ('b', 'grace', 'admin', ${now})`
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${now}), ('a', 'bob', 'editor', ${now}), ('a', 'cy', 'author', ${now}), ('a', 'dee', 'contributor', ${now}), ('b', 'grace', 'admin', ${now})`
     })
 
     afterAll(async () => {
@@ -135,13 +149,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
     describe("the write rules", () => {
       test("a JSON POST from another origin is 403, and so is one from another site's host or a sandboxed frame", async () => {
-        for (const headers of [
+        const refused: Array<Record<string, string>> = [
           { origin: "https://evil.test" },
           { origin: "https://b.test" },
           { origin: "null" },
           { "sec-fetch-site": "cross-site", origin: "https://evil.test" },
           { "sec-fetch-site": "same-site", origin: "https://b.a.test" },
-        ]) {
+        ]
+        for (const headers of refused) {
           const response = await api("c/posts", {
             method: "POST",
             headers: { "content-type": "application/json", ...headers },
@@ -189,6 +204,21 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ).toBeUndefined()
         expect(refuseWrite(request("/admin/api/c/posts", { method: "POST", headers: json }))).toBeUndefined()
         expect(refuseWrite(request("/admin/api/c/posts", { headers: { origin: "https://evil.test" } }))).toBeUndefined()
+      })
+
+      test("under app.origin the Origin header must be the site's origin, scheme and port included", () => {
+        const write = (origin: string) =>
+          refuseWrite(
+            createEvent(
+              new Request("http://a.test/admin/api/c/posts", {
+                method: "POST",
+                headers: { "content-type": "application/json", origin },
+              }),
+              { origin: SITE },
+            ),
+          )?.status
+        expect(write(SITE)).toBeUndefined()
+        expect([write("http://a.test"), write("https://a.test:8443"), write("null")]).toEqual([403, 403, 403])
       })
 
       test("a change carries the version the editor opened", async () => {
@@ -261,7 +291,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const state = JSON.parse(
           html.match(/<script type="application\/json" id="hamur-cms-admin">(.*?)<\/script>/s)![1]!,
         )
-        expect(state).toEqual({ base: "/admin", user: "ada", role: "editor", collections: admin.collections })
+        expect(state).toEqual({ base: "/admin", user: "ada", role: "admin", collections: admin.collections })
       })
 
       test("the shell's state cannot close its script, and without admin-dist it has no script", () => {
@@ -372,7 +402,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           version: 6,
         })
         expect(await (await api("c/posts/hello")).json()).toMatchObject({ trashed: true, version: 6 })
-        const taken = await api("c/posts", { method: "POST", json: { id: "hello", data: {} } })
+        const taken = await api("c/posts", { method: "POST", json: { id: "hello", data: { title: "Again" } } })
         expect([taken.status, await taken.json()]).toEqual([409, { message: "posts/hello exists already" }])
       })
 
@@ -398,8 +428,100 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         })
       })
     })
+
+    describe("who may publish", () => {
+      test.each(["bob", "cy", "dee"])(
+        "%s, a member who is not an admin, creates and saves drafts; publishing, unpublishing, scheduling, trashing and saving a published entry are an admin's",
+        async (user) => {
+          const as = (path: string, init: Parameters<typeof request>[1] = {}) => api(path, { user, ...init })
+          const refusal = async (response: Response) => [response.status, await response.json()]
+          expect(
+            await refusal(await as("c/posts", { method: "POST", json: { id: "d", data: { title: "D" } } })),
+          ).toEqual([201, { id: "d", version: 1 }])
+          expect(
+            await refusal(await as("c/posts/d", { method: "PATCH", json: { version: 1, data: { title: "E" } } })),
+          ).toEqual([200, { version: 2 }])
+          const later = new Date(Date.now() + DAY).toISOString()
+          for (const [path, method, json] of [
+            ["c/posts/d/publish", "POST", { version: 2 }],
+            ["c/posts/d/publish", "POST", { version: 2, at: later }],
+            ["c/posts/d/unpublish", "POST", { version: 2 }],
+            ["c/posts/d", "DELETE", { version: 2 }],
+          ] as const)
+            expect([path, method, ...(await refusal(await as(path, { method, json })))]).toEqual([
+              path,
+              method,
+              403,
+              { message: ADMIN_ONLY },
+            ])
+          expect(await refusal(await api("c/posts/d/publish", { method: "POST", json: { version: 2 } }))).toEqual([
+            200,
+            { version: 3, status: "published" },
+          ])
+          expect(
+            await refusal(await as("c/posts/d", { method: "PATCH", json: { version: 3, data: { title: "F" } } })),
+          ).toEqual([403, { message: "posts/d is published; only an admin of this site can save it" }])
+          expect(await (await api("c/posts/d")).json()).toMatchObject({ version: 3, entry: { data: { title: "E" } } })
+        },
+      )
+    })
+
+    describe("the collection's schema", () => {
+      test("a create or a save whose data the schema refuses is 422 with every issue, and writes nothing", async () => {
+        const issue = {
+          message: "posts/a: title: Expected a string",
+          issues: [{ message: "Expected a string", path: ["title"] }],
+        }
+        const created = await api("c/posts", { method: "POST", json: { id: "a", data: { title: 42 } } })
+        expect([created.status, await created.json()]).toEqual([422, issue])
+        expect(created.headers.get("cache-control")).toBe("private, no-store")
+        expect((await api("c/posts/a")).status).toBe(404)
+        await insert("a")
+        const saved = await api("c/posts/a", { method: "PATCH", json: { version: 1, data: { title: 42 } } })
+        expect([saved.status, await saved.json()]).toEqual([422, issue])
+        expect(await (await api("c/posts/a")).json()).toMatchObject({ version: 1, entry: { data: { title: "a" } } })
+        expect((await api("c/posts/a", { method: "PATCH", json: { version: 1, path: "/b" } })).status).toBe(200)
+      })
+
+      test("a create without an id names the id it was given, and a collection without a schema takes any data", async () => {
+        const created = await api("c/posts", { method: "POST", json: { data: {} } })
+        const { message } = (await created.json()) as { message: string }
+        expect(created.status).toBe(422)
+        expect(message).toMatch(/^posts\/[0-9a-f-]{36}: title: Expected a string$/)
+        const free = await api("c/authors", { method: "POST", json: { id: "x", data: { name: 42 } } })
+        expect([free.status, await free.json()]).toEqual([201, { id: "x", version: 1 }])
+      })
+    })
   })
 }
+
+describe("the admin's policy", () => {
+  const event = (path: string) => createEvent(new Request(`${SITE}${path}`))
+  test("joins the policy an answer below admin.path already carries as a policy of its own, and leaves other paths alone", () => {
+    for (const path of ["/admin", "/admin/c/posts", "/admin/api/dashboard"]) {
+      const response = new Response("", { headers: { "content-security-policy": "default-src 'self'" } })
+      withAdminPolicy(admin, event(path), response)
+      expect([path, response.headers.get("content-security-policy")]).toEqual([
+        path,
+        `default-src 'self', ${ADMIN_POLICY}`,
+      ])
+    }
+    const bare = new Response("")
+    withAdminPolicy(admin, event("/admin/c"), bare)
+    expect(bare.headers.get("content-security-policy")).toBe("frame-ancestors 'none'")
+    for (const path of ["/", "/administrator", "/blog/admin"]) {
+      const other = new Response("")
+      withAdminPolicy(admin, event(path), other)
+      expect([path, other.headers.has("content-security-policy")]).toEqual([path, false])
+    }
+  })
+
+  test("below app.baseURL it reads the path under it", () => {
+    const response = new Response("")
+    withAdminPolicy({ path: "/admin", baseURL: "/site/" }, event("/site/admin/c/posts"), response)
+    expect(response.headers.get("content-security-policy")).toBe(ADMIN_POLICY)
+  })
+})
 
 suite("bun-sqlite", "sqlite", () => openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }))
 const postgres = process.env.HAMUR_TEST_POSTGRES_URL

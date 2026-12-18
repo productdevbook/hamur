@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import type { HamurEvent } from "hamur/server"
+import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Writer } from "../publish.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
@@ -23,6 +23,8 @@ export interface AdminConfig {
 /** What the admin's answers read of the request and the app; the door gives the app's own. */
 export interface AdminDeps {
   admin: AdminConfig
+  /** The Standard Schema of each collection of `content.config.ts` that has one, which a save's `data` must pass. */
+  schemas: Readonly<Record<string, StandardSchemaV1>>
   db(): Database
   /** The id of the signed-in user, `undefined` without a session. */
   user(event: HamurEvent): Promise<string | undefined>

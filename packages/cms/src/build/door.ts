@@ -14,11 +14,15 @@ export interface EntriesPlugin {
 const adminHandler = (name: string, route: string, method: string, call: string) =>
   `export const ${name} = defineHandler({ route: ${JSON.stringify(route)}, method: ${JSON.stringify(method)}, raw: true, meta: { hidden: true }, handler: (_, { event }) => ${call}(event) });`
 
-/** `.hamur/cms/server/admin.ts`: the handlers of the admin mounted at `path`, its pages and its API, which the door re-exports. */
+/**
+ * `.hamur/cms/server/admin.ts`: the handlers of the admin mounted at `path`, its pages and its API, which the door re-exports,
+ * and the plugin that adds its policy.
+ */
 export function cmsAdminHandlers(answers: string, path: string): string {
   return [
     `import { defineHandler } from "hamur/server";`,
     `import { adminApi, adminPage } from ${JSON.stringify(answers)};`,
+    `export { adminFrames } from ${JSON.stringify(answers)};`,
     "",
     adminHandler("cmsAdmin", path, "GET", "adminPage"),
     adminHandler("cmsAdminPages", `${path}/**:page`, "GET", "adminPage"),
@@ -29,7 +33,7 @@ export function cmsAdminHandlers(answers: string, path: string): string {
 
 /**
  * `.hamur/cms/server/door.ts`: the tag index warning; with `entries`, the plugin that sets the store of the collections with
- * `store: "db"`; with `admin`, the admin's handlers of `.hamur/cms/server/admin.ts`.
+ * `store: "db"`; with `admin`, the admin's handlers and policy plugin of `.hamur/cms/server/admin.ts`.
  */
 export function cmsDoor(paths: { tagIndex: string; install: string }, entries?: EntriesPlugin, admin = false): string {
   const imports = [
@@ -44,6 +48,10 @@ export function cmsDoor(paths: { tagIndex: string; install: string }, entries?: 
     ]
     imports.push(`import { installEntries } from ${JSON.stringify(paths.install)};`)
     plugins.push(`installEntries(${args.join(", ")})`)
+  }
+  if (admin) {
+    imports.push('import { adminFrames } from "./admin.ts";')
+    plugins.push("adminFrames")
   }
   return [
     ...imports,

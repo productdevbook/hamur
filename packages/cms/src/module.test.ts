@@ -325,18 +325,21 @@ const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
 
 test(
-  "the admin: a route rule keeps every page below admin.path out of frames, its chunks are served immutable and its answers read the db collections with their JSON Schema",
+  "the admin: no route rule of its own, its chunks are served immutable, its answers read the db collections with their JSON Schema and Standard Schema, and the door's plugin adds its policy",
   async () => {
     const app = await appOf(Object.values(CALLS), 'cms({ admin: { path: "/editor" } })', {
       "content.config.ts": ADMIN_CONFIG,
     })
-    const { ADMIN_POLICY, setupAdmin } = await import("./build/admin.ts")
-    expect(ADMIN_POLICY).toBe("frame-ancestors 'none'")
+    const { setupAdmin } = await import("./build/admin.ts")
     const hamur = await createContext({ rootDir: app.root })
-    expect(hamur.routeRules?.["/editor/**"]).toEqual({
-      headers: { "content-security-policy": "frame-ancestors 'none'" },
-    })
+    expect(hamur.routeRules?.["/editor/**"]).toBeUndefined()
     const source = await hamur.vfs.source("#hamur/cms/admin", "server")
+    expect(source).toContain('import { redirect } from "#hamur/auth/guards";')
+    expect(source).toContain("export const login = redirect.login;")
+    expect(source).toMatch(/^import contentConfig from ".*content\.config\.ts";$/m)
+    expect(source).toContain(
+      'export const schemas = Object.fromEntries(["posts","authors"].map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));',
+    )
     const config = JSON.parse(source.match(/^export const admin = (.*);$/m)![1]!)
     expect(config).toMatchObject({ path: "/editor", baseURL: "/" })
     expect(config.collections).toEqual([
@@ -350,6 +353,8 @@ test(
     expect(source).toContain('export const connection = "default";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('export { cmsAdmin, cmsAdminApi, cmsAdminPages } from "./admin.ts";')
+    expect(door).toContain('import { adminFrames } from "./admin.ts";')
+    expect(door).toContain('plugins: [warnTagIndex, installEntries("default"), adminFrames]')
     const handlers = await Bun.file(join(hamur.options.buildDir, "cms/server/admin.ts")).text()
     for (const route of [
       'route: "/editor", method: "GET"',

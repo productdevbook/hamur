@@ -1,4 +1,5 @@
-import { isHamurError, readBody, createError, type HamurEvent } from "hamur/server"
+import type { Database } from "@hamur/db"
+import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import {
   createEntry,
   publishEntry,
@@ -21,6 +22,9 @@ const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "cache-control": "private, no-store" } })
 
 const bad = (message: string) => createError({ status: 400, message })
+
+/** The refusal of a publish, an unpublish, a schedule or a trash by a member who is not an admin of the site. */
+export const ADMIN_ONLY = "Only an admin of this site can publish, unpublish, schedule or trash an entry"
 
 const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
 
@@ -68,13 +72,13 @@ function dataOf(body: Body, required: boolean): Record<string, unknown> | undefi
   return body.data
 }
 
-function newEntry(body: Body): NewEntry {
-  const id = optionalText(body, "id")
+function newEntry(body: Body): NewEntry & { id: string } {
+  const id = optionalText(body, "id") ?? crypto.randomUUID()
   const locale = optionalText(body, "locale")
   const path = pathOf(body)
   return {
     data: dataOf(body, true)!,
-    ...(id === undefined ? {} : { id }),
+    id,
     ...(locale === undefined ? {} : { locale }),
     ...(path === undefined ? {} : { path }),
     ...(body.body === undefined ? {} : { body: body.body }),
@@ -90,6 +94,41 @@ function entryEdit(body: Body): EntryEdit {
     ...(path === undefined ? {} : { path }),
     ...(body.body === undefined ? {} : { body: body.body }),
   }
+}
+
+const keyOf = (segment: PropertyKey | StandardSchemaV1.PathSegment) => {
+  const key = typeof segment === "object" ? segment.key : segment
+  return typeof key === "symbol" ? String(key) : key
+}
+
+/** The 422 of `data` the collection's schema refuses, with every issue; `undefined` when it passes or the collection has none. */
+async function refuseData(
+  deps: AdminDeps,
+  collection: string,
+  id: string,
+  data: Record<string, unknown> | undefined,
+): Promise<Response | undefined> {
+  const schema = deps.schemas[collection]
+  if (data === undefined || !schema) return undefined
+  const result = await schema["~standard"].validate(data)
+  if (!result.issues) return undefined
+  const issues = result.issues.map(({ message, path }) => ({ message, path: (path ?? []).map(keyOf) }))
+  const first = issues[0]
+  const issue = first
+    ? `${first.path.length ? `${first.path.join(".")}: ` : ""}${first.message}`
+    : "data does not pass the schema"
+  return Response.json(
+    { message: `${collection}/${id}: ${issue}`, issues },
+    { status: 422, headers: { "cache-control": "private, no-store" } },
+  )
+}
+
+/** The status of an entry of the request's tenant, `undefined` when it has none. */
+async function statusOf(db: Database, tenant: string, collection: string, id: string) {
+  const row = await db.first<{
+    status: string
+  }>`SELECT status FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  return row?.status
 }
 
 /** The segments of the path below `<admin.path>/api/`, decoded. */
@@ -119,10 +158,17 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   if (!names.includes(collection)) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
   const writer: Writer = { db, tenant, user: access.user, ...(deps.announce ? { announce: deps.announce } : {}) }
+  const publisher = access.role === "admin"
   if (id === undefined) {
     if (method === "GET")
       return answer(await listEntries(db, tenant, collection, listQuery(new URL(event.request.url).searchParams)))
-    if (method === "POST") return answer(await createEntry(writer, collection, newEntry(await bodyOf(event))), 201)
+    if (method === "POST") {
+      const entry = newEntry(await bodyOf(event))
+      return (
+        (await refuseData(deps, collection, entry.id, entry.data)) ??
+        answer(await createEntry(writer, collection, entry), 201)
+      )
+    }
     return answerMessage(404, "Not Found")
   }
   if (action === undefined) {
@@ -132,12 +178,25 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
         ? answer(entry)
         : answerMessage(404, `no entry ${JSON.stringify(id)} in collection ${JSON.stringify(collection)} on this site`)
     }
-    if (method === "PATCH") return answer(await updateEntry(writer, collection, id, entryEdit(await bodyOf(event))))
-    if (method === "DELETE")
+    if (method === "PATCH") {
+      const edit = entryEdit(await bodyOf(event))
+      if (!publisher) {
+        const status = await statusOf(db, tenant, collection, id)
+        if (status !== undefined && status !== "draft")
+          return answerMessage(403, `${collection}/${id} is ${status}; only an admin of this site can save it`)
+      }
+      return (
+        (await refuseData(deps, collection, id, edit.data)) ?? answer(await updateEntry(writer, collection, id, edit))
+      )
+    }
+    if (method === "DELETE") {
+      if (!publisher) return answerMessage(403, ADMIN_ONLY)
       return answer(await trashEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
+    }
     return answerMessage(404, "Not Found")
   }
-  if (method !== "POST") return answerMessage(404, "Not Found")
+  if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
+  if (!publisher) return answerMessage(403, ADMIN_ONLY)
   if (action === "publish") {
     const body = await bodyOf(event)
     const at = dateOf(body, "at")
@@ -150,9 +209,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       }),
     )
   }
-  if (action === "unpublish")
-    return answer(await unpublishEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
-  return answerMessage(404, "Not Found")
+  return answer(await unpublishEntry(writer, collection, id, { version: versionOf(await bodyOf(event)) }))
 }
 
 /**

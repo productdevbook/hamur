@@ -16,6 +16,10 @@ declare module "#hamur/cms/admin" {
   export const admin: import("./server/admin/types.ts").AdminConfig
   /** `cms.connection`: the connection that holds the CMS tables. */
   export const connection: string
+  /** `auth.redirect.login`: the app path of the app's sign-in page. */
+  export const login: string
+  /** The Standard Schema of each collection the admin edits that has one. */
+  export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
 
 interface ImportMeta {

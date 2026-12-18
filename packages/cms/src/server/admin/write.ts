@@ -1,4 +1,5 @@
-import { getRequestURL, type HamurEvent } from "hamur/server"
+import type { HamurEvent } from "hamur/server"
+import { sameRequestOrigin } from "hamur/server/internal"
 
 const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"])
 
@@ -6,18 +7,16 @@ const WRITES = new Set(["POST", "PUT", "PATCH", "DELETE"])
 export const answerMessage = (status: number, message: string): Response =>
   Response.json({ message }, { status, headers: { "cache-control": "private, no-store" } })
 
-/** `Sec-Fetch-Site` when the browser sends it, else the `Origin` header's host against the site's; a request with neither is no browser's. */
+/**
+ * `Sec-Fetch-Site` when the browser sends it, else the `Origin` header against the site's origin: the tenant's, scheme and port
+ * included, under `app.origin`, else the request's host; `Origin: null` never passes. A request with neither is no browser's.
+ */
 function sameOrigin(event: HamurEvent): boolean {
   const { headers } = event.request
   const site = headers.get("sec-fetch-site")
   if (site !== null) return site === "same-origin" || site === "none"
   const origin = headers.get("origin")
-  if (origin === null) return true
-  try {
-    return new URL(origin).host === getRequestURL(event).host
-  } catch {
-    return false
-  }
+  return origin === null || sameRequestOrigin(event, origin)
 }
 
 /**
