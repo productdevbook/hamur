@@ -645,9 +645,10 @@ export async function loadStylePlugins(rootDir: string): Promise<Bun.BunPlugin[]
   return resolved.build.plugins.filter((plugin) => plugin.name === "hamur-css")
 }
 
-/** The compiled policies of `rootDir`, its layers and its modules, from the config alone; no scan, no write. */
+/** The compiled policies of `rootDir`, its layers and its modules, `modules:done` included, as `createContext` compiles them; no scan. */
 export async function loadAuthz(rootDir: string): Promise<AuthzState | undefined> {
-  const { hamur, resolved } = await resolveConfig({ rootDir })
+  const { hamur, hooks, resolved } = await resolveConfig({ rootDir })
+  await hooks.callHook("modules:done")
   return compileAuthz(resolved, kitState(hamur).policies)
 }
 

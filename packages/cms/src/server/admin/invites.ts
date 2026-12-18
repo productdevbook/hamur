@@ -14,6 +14,8 @@ export const GONE_INVITE = "This invite is used, cancelled or expired already"
 const NO_USERS =
   "An invite is for one verified email: set cms.users in hamur.config.ts to a file that gives each user's email and emailVerified"
 const NO_MAIL = "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"
+const NO_ORIGIN =
+  "An invite mails a link to this site: set site.url in hamur.config.ts, since the Host of a request may be anyone's"
 export const ROLES: readonly AdminRole[] = ["admin", "editor", "author", "contributor"]
 
 const DAYS = 7
@@ -51,9 +53,12 @@ export function inviteOf({ email, role }: Record<string, unknown>): { email: str
   return { email: addressOf(email), role: role as AdminRole }
 }
 
-/** Why no one can be invited to any site of the app, if so. */
-export const noInvites = ({ users, mail }: AdminDeps): string | undefined =>
-  users ? (mail ? undefined : NO_MAIL) : NO_USERS
+/** Why no one can be invited to the request's site, if so. */
+export function noInvites(event: HamurEvent, { users, mail, site }: AdminDeps): string | undefined {
+  if (!users) return NO_USERS
+  if (!mail) return NO_MAIL
+  return site(event).origin === undefined ? NO_ORIGIN : undefined
+}
 
 type InviteRow = { token_hash: string; email: string; role: AdminRole; invited_by: string; expires_at: unknown }
 
@@ -113,7 +118,7 @@ export async function sendInvite(
   user: string,
   { email, role }: { email: string; role: AdminRole },
 ): Promise<AdminInvite> {
-  const missing = noInvites(deps)
+  const missing = noInvites(event, deps)
   if (missing !== undefined) throw createError({ status: 501, message: missing })
   const db = deps.db()
   const tenant = deps.tenant(event)
@@ -143,12 +148,15 @@ export async function sendInvite(
   const url = `${site.origin}${urlOf(deps.admin.baseURL, deps.admin.path)}/invite?token=${token}`
   try {
     const from = await tenantMailFrom(db, tenant)
-    await deps.mail!({
-      to: { address: email },
-      ...(from === undefined ? {} : { from }),
-      subject: `You are invited to edit ${site.name}`,
-      html: mailBody(site.name, url, expiresAt),
-    })
+    await deps.mail!(
+      {
+        to: { address: email },
+        ...(from === undefined ? {} : { from }),
+        subject: `You are invited to edit ${site.name}`,
+        html: mailBody(site.name, url, expiresAt),
+      },
+      { queue: false },
+    )
   } catch (error) {
     await withdraw()
     const reason = (error instanceof Error ? error.message : String(error))

@@ -119,7 +119,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   const tenant = deps.tenant(event)
   const access = await adminAccess(db, tenant, user)
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
-  const missing = noInvites(deps)
+  const missing = noInvites(event, deps)
   return shell({
     base,
     user: access.user,

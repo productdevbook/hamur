@@ -556,7 +556,7 @@ export function addPolicies(
   dir: string,
   { lists = [] }: { lists?: ReadonlyArray<{ action: string; type: string }> } = {},
 ): void {
-  assertNotAfterRead("addPolicies")
+  assertNotAfterRead("addPolicies", ["pages:extend", "server:extend", "templates:extend", "prepare:types"])
   if (typeof dir !== "string" || !isAbsolute(dir))
     throw new DiagnosticError(
       "HAMUR_E1275",

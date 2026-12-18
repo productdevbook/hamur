@@ -804,7 +804,7 @@ Every schema and every policy joins one set. A file of the app or a layer at the
 
 `lists` names the pairs of action and entity type the module's code passes to [`authorizedWhere`](/api-reference/server#authorizedwhere). The build then checks every policy that can apply to one, the app's too, for an SQL form: `Cedar policy "hr" (hr.cedar:2) uses resource.labels.containsAll(…), which has no SQL form; @hamur/cms lists "Cms::Entry" for "Cms::readDrafts" in SQL, so compare one attribute at a time with ==, !=, in, has or like, or a list of values with contains` ([HAMUR_E1264](/errors/HAMUR_E1264)).
 
-A folder that breaks a rule fails the build with its place ([HAMUR_E1256](/errors/HAMUR_E1256), [HAMUR_E1257](/errors/HAMUR_E1257), [HAMUR_E1258](/errors/HAMUR_E1258), [HAMUR_E1262](/errors/HAMUR_E1262), [HAMUR_E1263](/errors/HAMUR_E1263), [HAMUR_E1491](/errors/HAMUR_E1491)). A relative path throws `hamur/kit: addPolicies dir "./policies" must be an absolute path`. From `build:before` on it throws.
+A folder that breaks a rule fails the build with its place ([HAMUR_E1256](/errors/HAMUR_E1256), [HAMUR_E1257](/errors/HAMUR_E1257), [HAMUR_E1258](/errors/HAMUR_E1258), [HAMUR_E1262](/errors/HAMUR_E1262), [HAMUR_E1263](/errors/HAMUR_E1263), [HAMUR_E1491](/errors/HAMUR_E1491)). A relative path throws `hamur/kit: addPolicies dir "./policies" must be an absolute path`. Call it in `setup` or in `modules:done`: in `pages:extend`, `server:extend`, `templates:extend` and `prepare:types`, and from `build:before` on, it throws ([HAMUR_E1268](/errors/HAMUR_E1268)), since the build and `createAuthorizer` have read the policies.
 
 ```ts
 function addPolicies(dir: string, options?: { lists?: ReadonlyArray<{ action: string; type: string }> }): void

@@ -54,6 +54,14 @@ test("the context functions say when they are called out of place", async () => 
   expect(await inModule(() => kit.resetDevRuntimeConfig(), { dev: true })).toBe("HAMUR_E1271")
 })
 
+test("addPolicies in a hook that runs after the policies were compiled, or that a test's authorizer does not run", async () => {
+  const add = (hook: "pages:extend" | "server:extend" | "templates:extend" | "modules:done") =>
+    inModule((hamur) => void hamur.hooks.hook(hook, () => kit.addPolicies("policies")))
+  for (const hook of ["pages:extend", "server:extend", "templates:extend"] as const)
+    expect([hook, await add(hook)]).toEqual([hook, "HAMUR_E1268"])
+  expect(await add("modules:done")).toBe("HAMUR_E1275")
+})
+
 test("a public file emitted after the files were written, twice with other bytes, or from two sources", async () => {
   const app = await createApp({ ...page, "extra/a.txt": "dir" })
   apps.push(app)

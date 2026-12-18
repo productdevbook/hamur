@@ -19,6 +19,8 @@ export type Condition =
   | { readonly kind: "if"; readonly test: Condition; readonly then: Condition; readonly else: Condition }
   | { readonly kind: "has" | "true"; readonly attr: string }
   | { readonly kind: "compare"; readonly attr: string; readonly op: Comparison; readonly value: string | bigint }
+  /** The attribute is one of the values. */
+  | { readonly kind: "one"; readonly attr: string; readonly values: ReadonlyArray<string | bigint> }
   | { readonly kind: "like"; readonly attr: string; readonly pattern: readonly LikePart[] }
   /** The set holds one of the values; with `null`, it holds anything. */
   | { readonly kind: "some"; readonly attr: string; readonly values: ReadonlyArray<string | bigint> | null }
@@ -218,8 +220,18 @@ export function residual(policy: Policy, facts: Facts): Condition {
     if (argument.kind !== "attr" && argument.kind !== "resource") return refuse(shown(expr))
     if (list === undefined) return equal(expr, argument, { kind: "known" })
     if (!(list instanceof CedarSet)) return fixed(null)
-    const none = argument.kind === "attr" ? present(argument, false) : fixed(false)
-    const [first = none, ...rest] = [...list].map((value) => equal(expr, argument, { kind: "known", value }))
+    if (argument.kind === "resource") {
+      const ids = members({ kind: "entity", name: resource.name }, list) as string[]
+      return ids.length ? { kind: "id", ids } : fixed(false)
+    }
+    const { type } = argument.attribute
+    if (type.kind === "string" || type.kind === "long" || type.kind === "entity") {
+      const values = members(type, list)
+      return values.length ? { kind: "one", attr: argument.name, values } : present(argument, false)
+    }
+    const [first = present(argument, false), ...rest] = [...list].map((value) =>
+      equal(expr, argument, { kind: "known", value }),
+    )
     return rest.reduce((found, condition) => sequence("or", found, () => condition), first)
   }
 

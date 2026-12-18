@@ -274,10 +274,10 @@ export function extending(name: keyof HamurHooks): RunningHook | undefined {
   return hook?.name === name ? hook : undefined
 }
 
-/** Throws for a kit function that adds to what the build already read; `fn` is its name. */
-export function assertNotAfterRead(fn: string): void {
+/** Throws for a kit function that adds to what the build already read; `fn` is its name, and `also` the earlier hooks that are too late for it. */
+export function assertNotAfterRead(fn: string, also: ReadonlyArray<keyof HamurHooks> = []): void {
   const hook = current()?.hook?.name
-  if (hook && AFTER_READ.has(hook)) {
+  if (hook && (AFTER_READ.has(hook) || also.includes(hook))) {
     throw new DiagnosticError("HAMUR_E1268", diagnostic("HAMUR_E1268", { function: fn, hook }))
   }
 }

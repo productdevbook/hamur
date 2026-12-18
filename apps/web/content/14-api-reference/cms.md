@@ -431,9 +431,9 @@ The schema declares everything in the namespace `Cms`, so an app may have a `Use
 | `Cms::Entry`  | `tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>` |
 | `Cms::Media`  | `tenant`: a file of the library                                                         |
 
-An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite gives as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
+An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`; `Cms::media` is asked on the `Cms::Tenant` for an upload and on the `Cms::Media` for a change to a file that is there. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite gives as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
 
-A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409.
+A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
 
 To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor:
 
@@ -442,6 +442,8 @@ To change the rights, add a policy to `server/policies/`. It joins the shipped o
 A collection that only admins see takes two policies, one on its entries and one on adding to it:
 
 @include samples/cms/server/policies/hr.cedar
+
+The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
 
 `Cms::readDrafts` is asked on each entry wherever a row that is not live can show: the entry's page, the lists, the dashboard, and draft mode on the site, in `queryCollection`, the query door, REST and GraphQL. A row a policy forbids is left out of a list of the admin, a live one too, and a page of the list is still full; draft mode shows its live version, as a visitor sees it. A member who may read none gets an empty list. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so a policy that applies to `Cms::readDrafts` needs an SQL form, and the build refuses one without ([HAMUR_E1264](/errors/HAMUR_E1264)).
 
@@ -453,7 +455,7 @@ To change the table itself, run `hamur cms init`: it copies `cms.cedar` to `serv
 
 ### Invites
 
-A user who may do `Cms::users` invites an email address with a role, on the users page or with `POST invites`. The invite is mailed with `@hamur/mail`, from the site's `settings.mailFrom` when it has one, and holds a link to `https://<site host><admin.path>/invite?token=…`, valid for 7 days. `cms_invites` keeps only the SHA-256 of the token, which is the `id` of the invite.
+A user who may do `Cms::users` invites an email address with a role, on the users page or with `POST invites`. The invite is mailed with `@hamur/mail`, from the site's `settings.mailFrom` when it has one, and holds a link to `<admin.path>/invite?token=…` below the site's origin and `app.baseURL`, valid for 7 days. The origin is the tenant's `url` or `site.url`, else `app.origin`, else the request's host when `server.allowedHosts` names it, a forwarded one only under `server.trustProxy`; without any of them no one is invited, since anyone can send a `Host`. The mail goes out in the call, also where `mail.queue` is on, so a 201 means it was sent. `cms_invites` keeps only the SHA-256 of the token, which is the `id` of the invite.
 
 An invite is for one verified email, and only the app knows its users' emails, so `cms.users` names a file that gives them:
 
@@ -470,6 +472,7 @@ Opening the link changes nothing, since mail scanners and link previews open lin
 | the same address, not verified                                                               | 403    | `Confirm ada@example.com in your account first, then open this link again.`                                                      |
 | `POST invites` without `cms.users`                                                           | 501    | `An invite is for one verified email: set cms.users in hamur.config.ts to a file that gives each user's email and emailVerified` |
 | `POST invites` without `mail()`                                                              | 501    | `An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts`                                                       |
+| `POST invites` on a site whose address only the request's `Host` tells                       | 501    | `An invite mails a link to this site: set site.url in hamur.config.ts, since the Host of a request may be anyone's`              |
 | `POST invites` whose mail fails; no invite is left                                           | 502    | `The invite could not be mailed; try again`                                                                                      |
 | `POST invites` while another to the address is being sent; the newest one is kept            | 409    | `Another invite to ada@example.com was sent at the same moment; only the newest one is kept`                                     |
 | `POST invites` whose invite was used, cancelled or replaced before its mail was sent         | 409    | `The invite to ada@example.com was used, cancelled or replaced while it was mailed`                                              |
@@ -477,7 +480,7 @@ Opening the link changes nothing, since mail scanners and link previews open lin
 
 The page answers them as text, the API as `{ "message" }`, and the users page shows a 501's sentence in place of its form.
 
-An invite is as good as its sender's right: while the sender is no member, has another role or may not invite the role by a policy, the invite is closed and on no list, and it is open again when the right comes back within the 7 days. The users page lists the open invites whose role the member may invite, each with a Cancel button. A new invite to an address replaces the older ones to it whose role its sender may invite. An `email` that is not one bare address or another `role` is a 400. An invite writes an audit row with the action `invite`, its acceptance one with `join`, and a cancel one with `uninvite`.
+An invite is as good as its sender's right: while the sender is no member or may not invite the role, by a new role or by a policy, the invite is closed and on no list, and it is open again when the right comes back within the 7 days. The users page lists the open invites whose role the member may invite, each with a Cancel button. A new invite to an address replaces the older ones to it whose role its sender may invite. An `email` that is not one bare address or another `role` is a 400. An invite writes an audit row with the action `invite`, its acceptance one with `join`, and a cancel one with `uninvite`.
 
 ### Tenants
 

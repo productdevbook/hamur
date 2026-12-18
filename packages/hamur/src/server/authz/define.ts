@@ -138,7 +138,8 @@ export async function entityDefinitions(): Promise<EntitiesDefinition[]> {
 
 /** `links` of the app's `entities.ts`, which run for a module's actions too. */
 export async function linkSource(): Promise<LinkSource | undefined> {
-  return (await authzModules().entities?.())?.default.links
+  const definition = (await authzModules().entities?.())?.default
+  return definition?.links && ((request) => definition.links!(request))
 }
 
 async function resolvePrincipal(event: HamurEvent, owner: string): Promise<EntityRef | null> {

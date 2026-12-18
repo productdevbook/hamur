@@ -8,7 +8,7 @@ import type { DiagnosticCode } from "../shared/diagnostics/index.ts"
 import { authzEntry, authzModule } from "./authz.ts"
 import { build } from "./build.ts"
 import { buildClient } from "./client.ts"
-import { createContext } from "./context.ts"
+import { createContext, loadAuthz } from "./context.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -235,6 +235,32 @@ test("an app whose policies name only a module's types needs no schema and no en
   expect(authzEntry(hamur)[1]).toStartWith(
     `setAuthz({ modules: { "Cms": () => import(${JSON.stringify(join(app.root, "cms/entities.ts"))}) }, policies: `,
   )
+})
+
+test("a list is checked with the policies of its own action, not of one whose name starts with its name", async () => {
+  const { run } = await withModules({
+    ...CMS,
+    "cms/more.cedarschema": `namespace Cms { action "readDrafts|audit" appliesTo { principal: [User], resource: [Entry] }; }\n`,
+    "server/policies/audit.cedar": `@id("audit") forbid (principal, action == Cms::Action::"readDrafts|audit", resource) when { resource.status == resource.collection };\n`,
+  })
+  expect(await failure(run())).toBe("")
+})
+
+test("a module that adds its policies in modules:done is read by the tests' authorizer as by the build", async () => {
+  const { app } = await context(
+    CMS,
+    `import { join } from "node:path"
+import { defineConfig } from ${DEFINE_CONFIG}
+import { addPolicies, defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))}
+const late = defineModule({
+  meta: { name: "late" },
+  setup: (_options, hamur) => void hamur.hooks.hook("modules:done", () => addPolicies(join(import.meta.dirname, "cms"))),
+})
+export default defineConfig(() => ({ framework: "fake", use: [late()] }))`,
+  )
+  const ids = (state: { policies: ReadonlyArray<{ id: string }> } | undefined) => state?.policies.map(({ id }) => id)
+  expect(ids((await createContext({ rootDir: app.root })).authz)).toEqual(["cms-members"])
+  expect(ids(await loadAuthz(app.root))).toEqual(["cms-members"])
 })
 
 test("an app's cms.cedar replaces the module's and its cms.cedarschema does not", async () => {

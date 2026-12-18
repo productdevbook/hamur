@@ -39,10 +39,13 @@ export interface AdminDeps {
   /** The id of the signed-in user, `undefined` without a session. */
   user(event: HamurEvent): Promise<string | undefined>
   tenant(event: HamurEvent): string
-  /** The request's site as an invite names and links it. */
-  site(event: HamurEvent): { origin: string; name: string }
+  /** The request's site as an invite names and links it; no `origin` when only the request's Host tells it. */
+  site(event: HamurEvent): { origin?: string; name: string }
   /** `sendMail` of `@hamur/mail`; unset without the module, when no one can be invited. */
-  mail?(message: { to: { address: string }; from?: string; subject: string; html: string }): Promise<unknown>
+  mail?(
+    message: { to: { address: string }; from?: string; subject: string; html: string },
+    options: { queue: false },
+  ): Promise<unknown>
   /** The file of `cms.users`; unset without the option, when no one can be invited. */
   users?: CmsUsers
   /** `auth.redirect.login`, the app path of the app's sign-in page. */

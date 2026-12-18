@@ -28,8 +28,11 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const body = el(doc, "tbody")
 
+  let loads = 0
   async function load(): Promise<void> {
+    const own = ++loads
     const answer = await api.get<{ items: AdminInvite[] }>("invites")
+    if (own !== loads) return
     if (!answer.ok) {
       notice.textContent = answer.message
       return

@@ -237,6 +237,30 @@ test("the users page sends one invite at a time", async () => {
   expect(button.disabled).toBe(false)
 })
 
+test("the invites of an older answer never replace those of a newer one", async () => {
+  const first = Promise.withResolvers<Response>()
+  const row = {
+    id: "ab12",
+    email: "new@example.com",
+    role: "author",
+    invitedBy: "ada",
+    expiresAt: "2026-01-08T00:00:00.000Z",
+  }
+  const lists = [first.promise, Promise.resolve(Response.json({ items: [row] }))]
+  const { window } = new JSDOM("<!doctype html><body></body>")
+  const doc = window.document as unknown as Document
+  const api = createApi("/admin", (_url, init) =>
+    init?.method === "POST" ? Promise.resolve(Response.json(row, { status: 201 })) : lists.shift()!,
+  )
+  const { element, loaded } = usersPage({ doc, api, base: "/admin", open: () => {} })
+  element.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+  await settle()
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(1)
+  first.resolve(Response.json({ items: [] }))
+  await loaded
+  expect(element.querySelectorAll("tbody tr")).toHaveLength(1)
+})
+
 test("the users page shows why no one can be invited in place of the form", async () => {
   const noInvites = "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"
   const { doc } = await mount("/admin/users", () => [200, { items: [] }], [], { noInvites })

@@ -584,9 +584,10 @@ function* notInSql(
   action: string,
   type: ResolvedEntityType,
 ): Generator<{ entry: CompiledPolicy; use: string }> {
-  const applied = Object.entries(index).flatMap(([key, at]) =>
-    key.startsWith(`${action}|`) && key.endsWith(`|${type.name}`) ? at : [],
-  )
+  const applied = [...state.schema.actions.values()]
+    .filter((declared) => actionName(declared) === action)
+    .flatMap(({ appliesTo }) => appliesTo?.principals ?? [])
+    .flatMap((principal) => index[`${action}|${principal}|${type.name}`] ?? [])
   for (const at of [...new Set(applied)].sort((a, b) => a - b)) {
     const entry = state.policies[at]!
     const use = withoutSqlForm(entry.policy, type)

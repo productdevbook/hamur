@@ -10,6 +10,7 @@ import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { sessionUser } from "./session-user.ts"
 import { answerAdminPage } from "./shell.ts"
+import { inviteSite } from "./site.ts"
 import type { AdminDeps } from "./types.ts"
 
 const deps: AdminDeps = {
@@ -19,12 +20,8 @@ const deps: AdminDeps = {
   db: () => useDatabase(connection),
   user: sessionUser,
   tenant: (event) => useSiteConfig(event).tenant,
-  site: (event) => {
-    const { url, name } = useSiteConfig(event)
-    const { origin, host } = new URL(url ?? event.request.url)
-    return { origin, name: name ?? host }
-  },
-  ...(loadMail ? { mail: async (message) => (await loadMail!()).sendMail(message) } : {}),
+  site: inviteSite,
+  ...(loadMail ? { mail: async (message, options) => (await loadMail!()).sendMail(message, options) } : {}),
   ...(loadUsers ? { users: async (ids) => (await loadUsers!()).default(ids) } : {}),
   login,
   searchIndex: searchIndexes.problems,

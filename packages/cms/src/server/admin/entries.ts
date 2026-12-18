@@ -329,8 +329,10 @@ export async function listEntries(
 }
 
 /** Newest first by `updated_at`, then `id`, as the statement of the dashboard orders them. */
-const byUpdate = (one: AdminRow, two: AdminRow) =>
-  one.updatedAt === two.updatedAt ? (one.id < two.id ? 1 : -1) : one.updatedAt < two.updatedAt ? 1 : -1
+const byUpdate = (one: AdminRow, two: AdminRow) => {
+  const [first, second] = [one.updatedAt ?? "", two.updatedAt ?? ""]
+  return first === second ? (one.id < two.id ? 1 : -1) : first < second ? 1 : -1
+}
 
 /** Soonest first by `published_at`, then `id`. */
 const byPublish = (one: AdminRow, two: AdminRow) => {

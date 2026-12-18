@@ -247,6 +247,26 @@ function sentPage({ admin }: AdminDeps, path: unknown): URL {
 const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
   mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
 
+/**
+ * The entry `id` once `Cms::readDrafts` allows it, `undefined` when there is none. The check loads the row itself, so one that
+ * another write moved meanwhile is the 409: what is answered is what the policies saw.
+ */
+async function readableEntry(
+  event: HamurEvent,
+  deps: AdminDeps,
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+): Promise<Omit<AdminEntry, "page"> | undefined> {
+  const entry = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  if (!entry) return undefined
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
+  const now = await entryVersion(db, tenant, collection, id)
+  if (now !== entry.version) throw changed(entry.version, now)
+  return entry
+}
+
 /** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
 async function sharePreview(
   event: HamurEvent,
@@ -257,9 +277,8 @@ async function sharePreview(
   id: string,
   { path }: Body,
 ) {
-  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  const found = await readableEntry(event, deps, db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
-  await allow(event, tenant, "Cms::readDrafts", { collection, id })
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const page = path === undefined ? await pageOf(event, deps, found.entry) : sentPage(deps, path)
   if (!page) throw bad(`${collection}/${id} has no page of its own; send the path of a page that shows it`)
@@ -528,9 +547,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   }
   if (action === undefined) {
     if (method === "GET") {
-      const entry = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+      const entry = await readableEntry(event, deps, db, tenant, collection, id)
       if (!entry) return noEntry(collection, id)
-      await allow(event, tenant, "Cms::readDrafts", { collection, id })
       const page = await pageOf(event, deps, entry.entry)
       return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
     }

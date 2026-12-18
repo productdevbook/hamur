@@ -1280,6 +1280,41 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await (await api("c/posts/d")).json()).toMatchObject({ entry: { data: { title: "d" } } })
       })
 
+      test("an entry that changes while it is checked is not answered: what the policy saw is not what was read", async () => {
+        const meanwhile = (change: () => Promise<unknown>): Database =>
+          new Proxy(db, {
+            get(target, key) {
+              const value = Reflect.get(target, key) as unknown
+              if (key !== "first") return typeof value === "function" ? value.bind(target) : value
+              return async (strings: TemplateStringsArray, ...values: never[]) => {
+                const row = await target.first(strings, ...values)
+                if (strings.join("").includes("data, body, version")) await change()
+                return row
+              }
+            },
+          })
+        const ask = (path: string, init: Parameters<typeof request>[1], change: () => Promise<unknown>) =>
+          answerAdminApi(request(`/admin/api/${path}`, { user: "dee", ...init }), {
+            ...deps,
+            db: () => meanwhile(change),
+          })
+        const open = async () =>
+          void (await db.run`update cms_entries set status = 'published', version = 2 where tenant_id = 'a' and id = 'theirs'`)
+        await policies({
+          "closed.cedar": `@id("closed") forbid (principal, action == Cms::Action::"readDrafts", resource is Cms::Entry) when { resource.status == "draft" };`,
+        })
+        for (const [path, init] of [
+          ["c/posts/theirs", {}],
+          ["c/posts/theirs/preview", { method: "POST", json: { path: "/hello" } }],
+        ] as const) {
+          await insert("theirs")
+          expect(await refusal(await ask(path, init, async () => {}))).toEqual([403, FORBIDDEN])
+          expect(await refusal(await ask(path, init, open))).toEqual([409, { message: CHANGED(1, 2) }])
+          await db.run`delete from cms_entries where tenant_id = 'a' and id = 'theirs'`
+        }
+        await policies()
+      })
+
       test("a member whose role is taken while the body is on its way may no longer write", async () => {
         const demote = async () =>
           void (await db.run`update cms_memberships set role = 'author' where tenant_id = 'a' and user_id = 'bob'`)
@@ -2092,6 +2127,27 @@ when { context has role && context.role == "author" };`,
         } finally {
           await policies()
         }
+      })
+
+      test("the mail is sent in the call, not queued, since an invite stands only once it went out", async () => {
+        const options: unknown[] = []
+        const mail = async (_message: Sent, given?: { queue?: boolean }) => void options.push(given)
+        expect((await invite({ email: "a@b.test", role: "author" }, { ...mailing, mail })).status).toBe(201)
+        expect(options).toEqual([{ queue: false }])
+        await db.run`delete from cms_invites`
+        await db.run`delete from cms_audit`
+      })
+
+      test("a site whose address is known from the request's Host alone mails no link and says what to set", async () => {
+        const unknown: AdminDeps = { ...mailing, site: () => ({ name: "Site A" }) }
+        const message =
+          "An invite mails a link to this site: set site.url in hamur.config.ts, since the Host of a request may be anyone's"
+        expect(await answered(await invite({ email: "a@b.test", role: "author" }, unknown))).toEqual([501, { message }])
+        const page = await (await answerAdminPage(request("/admin/users", { user: "ada" }), unknown)).text()
+        expect(JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(page)![1]!)).toMatchObject({
+          noInvites: message,
+        })
+        expect(await db.sql`select email from cms_invites`).toHaveLength(0)
       })
 
       test("a bad address or role is 400, an app without cms.users or mail() 501, and a mail that fails 502; none leaves an invite", async () => {
