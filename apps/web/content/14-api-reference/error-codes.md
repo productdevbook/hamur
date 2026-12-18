@@ -2156,3 +2156,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7122](/errors/HAMUR_E7122) | cms.search.collections names a collection with expose false |  |
 | [HAMUR_E7123](/errors/HAMUR_E7123) | useSearchCollection on a page without a search index |  |
 | [HAMUR_E7124](/errors/HAMUR_E7124) | hamur cms pull runs in an app with tenants |  |
+| [HAMUR_E7125](/errors/HAMUR_E7125) | The propsSchema of a block is not a Standard Schema |  |

@@ -1,4 +1,5 @@
 /// <reference path="../../env.d.ts" />
+import { blocks, schemas as blockSchemas } from "#hamur/cms/blocks"
 import { admin, connection, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { getUserSession } from "@hamur/auth/server"
 import { useDatabase } from "@hamur/db/server"
@@ -22,6 +23,7 @@ async function userOf(event: HamurEvent): Promise<string | undefined> {
 const deps: AdminDeps = {
   admin,
   schemas,
+  blocks: { list: blocks, schemas: blockSchemas },
   appCollections,
   db: () => useDatabase(connection),
   user: userOf,

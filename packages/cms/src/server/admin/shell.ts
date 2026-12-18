@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
 import { listCollections } from "../collections.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
-import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
+import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
 export interface AdminState {
@@ -11,6 +11,8 @@ export interface AdminState {
   user: string
   role: AdminRole
   collections: AdminCollection[]
+  /** The components the editor inserts as blocks. */
+  blocks: readonly AdminBlock[]
 }
 
 const PRIVATE = { "cache-control": "private, no-store" }
@@ -97,6 +99,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     user: access.user,
     role: access.role,
     collections: await editedCollections(deps, db, tenant),
+    blocks: deps.blocks?.list ?? [],
   }
   return new Response(adminShell(admin, state, nonce), {
     headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },

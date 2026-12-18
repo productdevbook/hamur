@@ -311,6 +311,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored | `/`                     |
 | the entries of a collection                                                                                    | `/c/<collection>`       |
 | an entry                                                                                                       | `/c/<collection>/<id>`  |
+| a new entry, created by its first save                                                                         | `/new/<collection>`     |
 | the collections of the app and those made here                                                                 | `/collections`          |
 | the menus, each a tree of items                                                                                | `/menus`                |
 | the redirects                                                                                                  | `/redirects`            |
@@ -324,7 +325,7 @@ The form of an entry is built from the JSON Schema of its collection, as `conten
 | --------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
 | text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                      |
 | long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                    |
-| rich text | `{ "type": "object", "x-hamur-cms": "markdown" }`                            | the Markdown AST as JSON                      |
+| rich text | `{ "type": "object", "x-hamur-cms": "markdown" }`                            | the block editor                              |
 | number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                |
 | boolean   | `{ "type": "boolean" }`                                                      | a switch                                      |
 | date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                    |
@@ -335,6 +336,21 @@ The form of an entry is built from the JSON Schema of its collection, as `conten
 | group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                    |
 
 A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
+
+The body of an entry of a `page` collection and every rich text field are edited in the block editor, which holds the Markdown AST of `hamur/markdown`. "New entry" opens it on an entry that is not there yet, filled with the defaults of the schema; its first save creates it.
+
+- **Blocks**: paragraph, heading, bulleted, numbered and task list, quote, code, table, image, thematic break, and each Markdown component of `components/content/`, a layer's too, that exports a `propsSchema`.
+- **In a text**: bold, italic, strikethrough, code, links, images and components. A link is a path or an `http`, `https`, `mailto`, `tel` or `sms` URL, an image a path or an `http` or `https` one.
+- **Keys** (Command on a Mac where it says Control): Control+B, I, E and K for bold, italic, code and a link, Control+Shift+X for strikethrough, Control+Z and Control+Shift+Z to undo and redo, Alt+Shift with the up and down arrows to move a block and with the right and left ones to nest an item or take it out. Tab leaves the text, and the arrows move in the toolbar.
+- **Pasted HTML** keeps the elements listed here with their `href`, `src`, `alt` and `title`; of any other element its text stays, and a script or a style leaves nothing.
+
+A component is a block by its schema, with no second list to keep. The form of its props is built from the JSON Schema of `propsSchema`, with the fields of the table above, and its content is edited inside it. An export that is no [Standard Schema](https://standardschema.dev) fails the build with `HAMUR_E7125`. A `.vue` or `.svelte` component keeps the schema in a sibling `Callout.props.ts`:
+
+@include samples/cms/callout.ts
+
+A component without a `propsSchema`, HTML and a document the editor cannot read are shown as JSON and kept.
+
+The props are validated again when the entry is read, since the schema can have changed after the save. A block whose props fail renders nothing, and the server logs it once per version of the entry: `cms: block "Callout" of entry "posts/a" has props its propsSchema refuses: type: Expected "tip" or "warning"`.
 
 `/collections` shows the collections of `content.config.ts` as they are and lets an `admin` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
 
@@ -394,6 +410,17 @@ The `data` of a create or a save is validated against the collection's schema, i
 ```json
 { "message": "posts/a: title: Expected a string", "issues": [{ "message": "Expected a string", "path": ["title"] }] }
 ```
+
+The `body`, and each rich text field of `data`, must be a Markdown AST, `["root", {}, ...children]`, of the elements `stringifyMarkdown` writes and of components, at most 64 deep and 50,000 nodes and prop values in all; anything else answers 422 with its place, `posts/a: body.children[0]: "Script" is not a Markdown element or a component name`. The props of each component are validated with its `propsSchema`, and a refused block answers 422 with the block and its place:
+
+```json
+{
+  "message": "block \"Callout\" at body.children[3]: type: Expected \"tip\" or \"warning\"",
+  "issues": [{ "message": "Expected \"tip\" or \"warning\"", "path": ["body", "children", 3, "props", "type"] }]
+}
+```
+
+A component without a `propsSchema` cannot be checked, so a save may only keep one the entry already has, with the same props: `block "Note" at body.children[2]: the component exports no propsSchema, so its props cannot be checked`.
 
 Until each role has its own rights, the rule is this: a member whose role in `cms_memberships` is `admin` may make every write; a member of any other role (`editor`, `author`, `contributor`) may create entries, save drafts and share a preview only. A publish, a schedule, an unpublish or a trash by such a member answers 403 `{"message":"Only an admin of this site can publish, unpublish, schedule or trash an entry"}`, and a save of an entry that is not a draft 403 `{"message":"posts/a is published; only an admin of this site can save it"}`. A save of the settings by such a member answers 403 `{"message":"Only an admin of this site can change its settings"}`; a site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save keeps every other key of `settings` and writes an audit row with the action `settings`. Menus and redirects are read and written by an `admin` or an `editor`; another member gets 403 `{"message":"Only an admin or editor of this site can edit menus and redirects"}`.
 

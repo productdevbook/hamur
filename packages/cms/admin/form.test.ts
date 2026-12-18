@@ -47,16 +47,20 @@ describe("each field type of the schema", () => {
     }
   })
 
-  test("rich text: the Markdown AST as JSON, which keeps the last value that parsed and says why another does not", () => {
-    const ast = { type: "root", children: [{ type: "text", value: "Hi" }] }
-    const rich = render({ type: "object", "x-hamur-cms": "markdown" }, ast)
-    const area = one<HTMLTextAreaElement>("textarea[data-cms-markdown]")
-    expect(JSON.parse(area.value)).toEqual(ast)
-    type(area, '{"type":"root","children":[]}')
-    expect(rich.value()).toEqual({ type: "root", children: [] })
-    type(area, '{"type":')
-    expect(rich.value()).toEqual({ type: "root", children: [] })
-    expect(one('[role="alert"]').textContent).toStartWith("Not valid JSON: ")
+  test("rich text: the block editor, whose value is the Markdown AST, and nothing when it is empty", () => {
+    const schema = { type: "object", "x-hamur-cms": "markdown" }
+    const ast = ["root", {}, ["p", {}, "Hi"]]
+    const rich = render(schema, ast)
+    expect(one('.cms-editor[role="group"]').getAttribute("aria-label")).toBe("Field")
+    expect(one('[role="textbox"]').textContent).toBe("Hi")
+    expect(rich.value()).toEqual(ast)
+    expect(render(schema, undefined).value()).toBeUndefined()
+  })
+
+  test("rich text that is no Markdown AST is shown as JSON and kept", () => {
+    const value = { type: "root", children: [] }
+    expect(render({ type: "object", "x-hamur-cms": "markdown" }, value).value()).toBe(value)
+    expect(JSON.parse(one("pre").textContent!)).toEqual(value)
   })
 
   test("number and integer: a number input that reads back a number", () => {

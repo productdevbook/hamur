@@ -26,6 +26,7 @@ import type { CmsMenuItem } from "../../types.ts"
 import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
+import { refuseDocuments } from "../props.ts"
 import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess } from "./access.ts"
 import { checkFeeds } from "../feeds.ts"
@@ -205,6 +206,24 @@ async function refuseData(
     { message: `${collection}/${id}: ${issue}`, issues },
     { status: 422, headers: { "cache-control": "private, no-store" } },
   )
+}
+
+/** The 422 of a save whose body, or a rich text field of it, the CMS does not store; `undefined` lets it through. */
+async function refuseText(
+  deps: AdminDeps,
+  { name, form }: Edited,
+  id: string,
+  { data, body }: Pick<EntryEdit, "data" | "body">,
+  read: () => Promise<Pick<AdminEntry, "entry"> | undefined>,
+): Promise<Response | undefined> {
+  const refusal = await refuseDocuments(deps.blocks?.schemas ?? {}, {
+    entry: `${name}/${id}`,
+    form,
+    data,
+    body,
+    stored: async () => (await read())?.entry,
+  })
+  return refusal && Response.json(refusal, { status: 422, headers: { "cache-control": "private, no-store" } })
 }
 
 /** The status of an entry of the request's tenant, `undefined` when it has none. */
@@ -455,7 +474,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     if (method === "POST") {
       const entry = await newEntry(await bodyOf(event), writer, collection)
       return (
-        (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
+        (await refuseData(edited, entry.id, entry.data)) ??
+        (await refuseText(deps, edited, entry.id, entry, async () => undefined)) ??
+        answer(await createEntry(writer, collection, entry), 201)
       )
     }
     return answerMessage(404, "Not Found")
@@ -474,10 +495,12 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
         if (status !== undefined && status !== "draft")
           return answerMessage(403, `${collection}/${id} is ${status}; only an admin of this site can save it`)
       }
-      const data = await savedData(edited, edit.data, async () =>
-        readEntry(db, tenant, collection, id, await filesOf(deps, collection)),
+      const read = async () => readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+      return (
+        (await refuseData(edited, id, await savedData(edited, edit.data, read))) ??
+        (await refuseText(deps, edited, id, edit, read)) ??
+        answer(await updateEntry(writer, collection, id, edit))
       )
-      return (await refuseData(edited, id, data)) ?? answer(await updateEntry(writer, collection, id, edit))
     }
     if (method === "DELETE") {
       if (!publisher) return answerMessage(403, ADMIN_ONLY)

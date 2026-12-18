@@ -2,6 +2,7 @@ import { setDbStore, type DbStore } from "@hamur/content/db"
 import { runtimeName, type HamurContext } from "hamur/kit"
 import { createEntryStore } from "../server/entries.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
+import { readBlocks } from "./blocks.ts"
 import { connectionOf, dbCli } from "./db.ts"
 import type { EntriesPlugin } from "./door.ts"
 
@@ -37,9 +38,11 @@ export function setupEntries(
           prerenderDatabases(hamur: HamurContext): Promise<Databases | undefined>
         }
         const databases = (opened = (await prerenderDatabases(hamur))!)
+        const blocks = await readBlocks(hamur)
         return createEntryStore({
           database: () => databases.use(connection),
           request: async () => ({ tenant: "base", drafts: false, now: new Date() }),
+          blocks: Object.fromEntries(blocks.map(({ name, propsSchema }) => [name, propsSchema])),
         })
       })())
     setDbStore({

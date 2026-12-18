@@ -178,16 +178,14 @@ test("select all picks every row; a bulk trash and unpublish send DELETE and POS
   expect(doc.body.querySelector("tbody .cms-row-message")!.textContent).toBe("Moved to the trash")
 })
 
-test("a title opens its entry, and New entry creates one and opens it", async () => {
-  const { calls, opened, page } = mount((call) =>
-    call.method === "GET" ? [200, { items: [row("a b")], nextCursor: null }] : [201, { id: "new-1", version: 1 }],
-  )
+test("a title opens its entry, and New entry the editor of one not created yet", async () => {
+  const { calls, opened, page } = mount(() => [200, { items: [row("a b")], nextCursor: null }])
   await page.loaded
   const link = doc.body.querySelector("tbody a") as HTMLAnchorElement
   expect(link.getAttribute("href")).toBe("/admin/c/posts/a%20b")
   link.click()
   byText("New entry").click()
   await settle()
-  expect(calls[1]).toEqual({ method: "POST", url: "/admin/api/c/posts", body: { data: {} }, type: "application/json" })
-  expect(opened).toEqual(["/c/posts/a%20b", "/c/posts/new-1"])
+  expect(calls).toHaveLength(1)
+  expect(opened).toEqual(["/c/posts/a%20b", "/new/posts"])
 })

@@ -1,19 +1,24 @@
-import type { AdminCollection } from "../src/server/admin/types.ts"
+import type { AdminBlock, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
 import type { CursorPage } from "hamur/server"
 import { segment, type AdminApi, type Answer } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
-import { entryForm, type Control } from "./form.ts"
-import type { JsonSchema } from "./schema.ts"
+import { editorField, entryForm, type Control, type FormContext } from "./form.ts"
+import { emptyOf, type JsonSchema } from "./schema.ts"
 
 export interface EditorContext {
   doc: Document
   api: AdminApi
   base: string
   collection: AdminCollection
-  id: string
+  /** The entry; none for a new one, which the first save creates. */
+  id?: string
+  /** The components the editor offers as blocks. */
+  blocks?: readonly AdminBlock[]
   open(path: string): void
+  /** Told the path of a new entry once it is created; the page stays. */
+  created?(path: string): void
 }
 
 /** The entries a reference field offers: the first page of the collection it names. */
@@ -32,109 +37,179 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
 }
 
 /**
- * One entry: its form from the collection's schema, its path, and save, publish, unpublish and trash, each with the version it was
- * opened at; "Share preview" makes a link to the page that shows the entry, which shows it as it is saved.
+ * One entry: its form from the collection's schema, its path and the blocks of its body, and save, publish, unpublish and trash, each
+ * with the version it was opened at; "Share preview" makes a link to the page that shows the entry, which shows it as it is saved.
+ * A new entry holds the defaults of the schema, and its first save creates it.
  */
 export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void> } {
-  const { doc, api, collection, id } = ctx
-  const target = `c/${segment(collection.name)}/${segment(id)}`
-  const element = el(doc, "section", { class: "cms-page" }, [el(doc, "h1", {}, [id])])
+  const { doc, api, collection } = ctx
+  const list = `c/${segment(collection.name)}`
+  let id = ctx.id
+  const target = () => `${list}/${segment(id!)}`
+  const heading = el(doc, "h1", {}, [id ?? "New entry"])
+  const element = el(doc, "section", { class: "cms-page" }, [heading])
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const state = el(doc, "p", { class: "cms-state" })
-  let version = 0
-  let form: Control | undefined
-  let path: HTMLInputElement | undefined
-  let origin: string | undefined
-  const show = (status: string, trashed: boolean) => {
-    state.textContent = `${trashed ? "In the trash · " : ""}${status} · version ${version}${origin === undefined ? "" : ` · ${origin}`}`
-  }
-  const failed = (answer: Answer<unknown> & { ok: false }) => {
-    notice.replaceChildren(answer.message)
-    if (answer.status === 409) notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target}`)).element)
-  }
-  const loaded = api.get<AdminEntry>(target).then((answer) => {
-    if (!answer.ok) {
-      element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
-      return
+  const show = (text: string) => void (state.textContent = text)
+
+  const mount = (opened: AdminEntry | undefined) => {
+    const schema = collection.schema as JsonSchema
+    let status: string = opened?.status ?? "draft"
+    let version = opened?.version ?? 0
+    let origin = stateText(opened?.state)
+    const showState = () =>
+      show(
+        id === undefined
+          ? "Not saved yet"
+          : `${opened?.trashed ? "In the trash · " : ""}${status} · version ${version}${origin === undefined ? "" : ` · ${origin}`}`,
+      )
+    const failed = (answer: Answer<unknown> & { ok: false }) => {
+      notice.replaceChildren(answer.message)
+      if (answer.status === 409 && id !== undefined)
+        notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
-    const { entry, trashed } = answer.data
-    let status: string = answer.data.status
-    version = answer.data.version
-    origin = stateText(answer.data.state)
-    show(status, trashed)
-    form = entryForm({ doc, references: referencesOf(api) }, collection.schema as JsonSchema, entry.data)
+    showState()
+    const forms: FormContext = { doc, references: referencesOf(api), blocks: ctx.blocks ?? [] }
+    const isRecord = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value)
+    const empty = emptyOf(schema)
+    const form = entryForm(
+      forms,
+      schema,
+      opened ? opened.entry.data : isRecord(empty) ? (empty as Record<string, unknown>) : {},
+    )
+    let path: HTMLInputElement | undefined
+    let body: Control | undefined
     const fields: Node[] = []
     if (collection.type === "page") {
-      path = el(doc, "input", { id: "cms-entry-path", type: "text", value: entry.path ?? "" }) as HTMLInputElement
+      path = el(doc, "input", {
+        id: "cms-entry-path",
+        type: "text",
+        value: opened?.entry.path ?? "",
+      }) as HTMLInputElement
       fields.push(
         el(doc, "div", { class: "cms-field" }, [
           el(doc, "label", { for: "cms-entry-path" }, ["Path"]),
           el(doc, "hamur-input", {}, [path]),
         ]),
       )
+      body = editorField(forms, "Body", {}, opened?.entry.body ?? undefined)
     }
+    const bodyText = () => JSON.stringify(body?.value() ?? null)
+    let savedBody = bodyText()
     const at = el(doc, "input", { id: "cms-entry-at", type: "datetime-local" }) as HTMLInputElement
-    let own = answer.data.page ?? ""
+    let own = opened?.page ?? ""
     const page = el(doc, "input", { id: "cms-entry-page", type: "text", value: own }) as HTMLInputElement
+
+    let isBusy = false
+    /** Runs one write at a time, since each needs the version the one before it answers. */
+    const once = (run: () => Promise<void>) => async () => {
+      if (isBusy) return
+      isBusy = true
+      try {
+        await run()
+      } finally {
+        isBusy = false
+      }
+    }
     const write = async (
       run: () => Promise<Answer<{ version: number; status?: string; state?: AdminEntry["state"] }>>,
       done: string,
-    ) => {
+    ): Promise<boolean> => {
       const result = await run()
-      if (!result.ok) return failed(result)
+      if (!result.ok) {
+        failed(result)
+        return false
+      }
       version = result.data.version
       status = result.data.status ?? (origin === "file" ? "draft" : status)
       origin = stateText(result.data.state) ?? origin
-      show(status, trashed)
+      showState()
       notice.replaceChildren(done)
+      return true
     }
     let saved = path?.value
-    const save = async () => {
-      await write(
-        () =>
-          api.send("PATCH", target, {
-            version,
-            data: form!.value(),
-            ...(path ? { path: path.value === "" ? null : path.value } : {}),
-          }),
-        "Saved",
-      )
-      if (path?.value === saved) return
-      const again = await api.get<AdminEntry>(target)
+    const readPage = async () => {
+      const again = await api.get<AdminEntry>(target())
       if (!again.ok) return
       saved = again.data.entry.path ?? ""
       if (page.value === own) page.value = again.data.page ?? ""
       own = again.data.page ?? ""
     }
-    const publish = () =>
-      write(
+    const create = async () => {
+      const sentBody = bodyText()
+      const answer = await api.send<{ id: string; version: number }>("POST", list, {
+        data: form.value(),
+        ...(sentBody === "null" ? {} : { body: JSON.parse(sentBody) }),
+        ...(path && path.value !== "" ? { path: path.value } : {}),
+      })
+      if (!answer.ok) return failed(answer)
+      id = answer.data.id
+      version = answer.data.version
+      savedBody = sentBody
+      heading.textContent = id
+      for (const native of later) native.disabled = false
+      showState()
+      notice.replaceChildren("Saved")
+      ctx.created?.(`/${target()}`)
+      await readPage()
+    }
+    const save = async () => {
+      if (id === undefined) return create()
+      const sentBody = bodyText()
+      const isSaved = await write(
         () =>
-          api.send("POST", `${target}/publish`, {
+          api.send("PATCH", target(), {
+            version,
+            data: form.value(),
+            ...(path ? { path: path.value === "" ? null : path.value } : {}),
+            ...(sentBody === savedBody ? {} : { body: JSON.parse(sentBody) }),
+          }),
+        "Saved",
+      )
+      if (isSaved) savedBody = sentBody
+      if (path?.value !== saved) await readPage()
+    }
+    const publish = async () => {
+      await write(
+        () =>
+          api.send("POST", `${target()}/publish`, {
             version,
             ...(at.value ? { at: new Date(at.value).toISOString() } : {}),
           }),
         at.value ? "Scheduled" : "Published",
       )
-    const unpublish = () => write(() => api.send("POST", `${target}/unpublish`, { version }), "Unpublished")
+    }
+    const unpublish = async () => {
+      await write(() => api.send("POST", `${target()}/unpublish`, { version }), "Unpublished")
+    }
     const trash = async () => {
-      const result = await api.send<{ version: number }>("DELETE", target, { version })
+      const result = await api.send<{ version: number }>("DELETE", target(), { version })
       if (!result.ok) return failed(result)
-      ctx.open(`/c/${segment(collection.name)}`)
+      ctx.open(`/${list}`)
     }
     const share = async () => {
       const result = await api.send<{ url: string }>(
         "POST",
-        `${target}/preview`,
+        `${target()}/preview`,
         pageSent(page.value.trim(), own, doc.baseURI),
       )
       if (!result.ok) return failed(result)
       const { href } = new URL(result.data.url, doc.baseURI)
       notice.replaceChildren("Preview link, open to anyone who has it for 24 hours: ", el(doc, "a", { href }, [href]))
     }
+    const actions = [
+      button(doc, "Publish", once(publish)),
+      button(doc, "Unpublish", once(unpublish)),
+      button(doc, "Share preview", () => void share()),
+      button(doc, "Move to trash", once(trash)),
+    ]
+    const later = actions.map(({ native }) => native)
+    for (const native of later) native.disabled = id === undefined
     element.append(
       state,
       ...fields,
       form.element,
+      ...(body ? [body.element] : []),
       el(doc, "div", { class: "cms-field" }, [
         el(doc, "label", { for: "cms-entry-at" }, ["Publish at"]),
         el(doc, "hamur-input", {}, [at]),
@@ -144,14 +219,20 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         el(doc, "hamur-input", {}, [page]),
       ]),
       el(doc, "div", { class: "cms-actions" }, [
-        button(doc, "Save", () => void save()).element,
-        button(doc, "Publish", () => void publish()).element,
-        button(doc, "Unpublish", () => void unpublish()).element,
-        button(doc, "Share preview", () => void share()).element,
-        button(doc, "Move to trash", () => void trash()).element,
+        button(doc, "Save", once(save)).element,
+        ...actions.map((action) => action.element),
       ]),
       notice,
     )
+  }
+
+  if (id === undefined) {
+    mount(undefined)
+    return { element, loaded: Promise.resolve() }
+  }
+  const loaded = api.get<AdminEntry>(target()).then((answer) => {
+    if (answer.ok) mount(answer.data)
+    else element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
   })
   return { element, loaded }
 }

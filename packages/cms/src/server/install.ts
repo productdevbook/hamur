@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { schemas as blocks } from "#hamur/cms/blocks"
 import { store } from "#hamur/cms/files"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
@@ -13,6 +14,7 @@ export const installEntries = (connection: string, maxValues?: number) =>
       ...createEntryStore({
         database: () => useDatabase(connection),
         app: Object.keys(store.collections),
+        blocks,
         ...(maxValues === undefined ? {} : { maxValues }),
       }),
       searchIndex: searchIndexes.reader,

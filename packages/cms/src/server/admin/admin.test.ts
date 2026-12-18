@@ -685,7 +685,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       test("a member gets the shell: the prebuilt script with the request's nonce, its styles and its state", async () => {
         const event = request("/admin/c/posts", { user: "ada" })
         event.context.nonce = "bm9uY2Utbm9uY2Utbm9uY2Utbm9uY2U="
-        const page = await answerAdminPage(event, deps)
+        const page = await answerAdminPage(event, {
+          ...deps,
+          blocks: { list: [{ name: "callout", schema: {} }], schemas: {} },
+        })
         expect(page.status).toBe(200)
         expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
         expect(page.headers.get("cache-control")).toBe("private, no-store")
@@ -697,7 +700,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const state = JSON.parse(
           html.match(/<script type="application\/json" id="hamur-cms-admin">(.*?)<\/script>/s)![1]!,
         )
-        expect(state).toEqual({ base: "/admin", user: "ada", role: "admin", collections: admin.collections })
+        expect(state).toEqual({
+          base: "/admin",
+          user: "ada",
+          role: "admin",
+          collections: admin.collections,
+          blocks: [{ name: "callout", schema: {} }],
+        })
       })
 
       test("the shell's state cannot close its script, and without admin-dist it has no script", () => {

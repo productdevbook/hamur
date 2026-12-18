@@ -621,3 +621,47 @@ test(
   },
   TIMEOUT,
 )
+
+/** A Standard Schema whose props must hold `type`. */
+const PROPS = `export const propsSchema = { "~standard": { version: 1, vendor: "test",
+  validate: (value) => (typeof value.type === "string" ? { value } : { issues: [{ message: "Expected a string", path: ["type"] }] }),
+  jsonSchema: { input: () => ({ type: "object", properties: { type: { type: "string" } } }), output: () => ({}) } } }\n`
+
+test(
+  "#hamur/cms/blocks has each component of components/content/ that exports a propsSchema, in it or in its .props.ts",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "app/components/content/Callout.ts": `${PROPS}export default () => ""\n`,
+      "app/components/content/my-card.ts": 'export default () => ""\n',
+      "app/components/content/my-card.props.ts": PROPS,
+      "app/components/content/Note.ts": 'export default () => ""\n',
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    const source = await hamur.vfs.source("#hamur/cms/blocks", "server")
+    const schema = { type: "object", properties: { type: { type: "string" } } }
+    expect(source).toContain(
+      `export const blocks = ${JSON.stringify([
+        { name: "callout", schema },
+        { name: "my-card", schema },
+      ])};`,
+    )
+    expect(source).toMatch(/import \{ propsSchema as schema0 \} from ".*Callout\.ts";/)
+    expect(source).toMatch(/import \{ propsSchema as schema1 \} from ".*my-card\.props\.ts";/)
+    expect(source).toContain('export const schemas = {"callout": schema0, "my-card": schema1};')
+  },
+  TIMEOUT,
+)
+
+test(
+  "a propsSchema that is no Standard Schema fails with the file",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "app/components/content/Callout.ts": 'export const propsSchema = {}\nexport default () => ""\n',
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    expect(await failure(hamur.vfs.source("#hamur/cms/blocks", "server") as Promise<unknown>)).toContain(
+      `propsSchema of ${join(app.root, "app/components/content/Callout.ts")} must be a Standard Schema`,
+    )
+  },
+  TIMEOUT,
+)

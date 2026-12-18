@@ -1,6 +1,18 @@
-import { expect, test } from "bun:test"
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { join } from "node:path"
 import { JSDOM } from "jsdom"
+import type { ContentEntry } from "@hamur/content"
+import type { MdNode } from "hamur/markdown"
+import { createEvent } from "../../hamur/src/server/event.ts"
+import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
+import { createDatabase } from "../../db/src/runtime/database.ts"
+import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
+import { answerAdminApi } from "../src/server/admin/api.ts"
+import type { AdminBlock, AdminDeps } from "../src/server/admin/types.ts"
+import { jsonSchema } from "../src/server/json-schema.ts"
 import { createApi } from "./api.ts"
+import { blockEditor } from "./blocks.ts"
 import { editorPage } from "./editor.ts"
 
 const { window } = new JSDOM("<!doctype html><body></body>", { url: "https://a.test/admin/c/posts/hello" })
@@ -98,4 +110,437 @@ test("a save that changes the path reads the entry's page again, and leaves an a
   expect(await save("/moved")).toBe("/fr/moved")
   field("page").value = "/list"
   expect(await save("/again")).toBe("/list")
+})
+
+const CALLOUT: AdminBlock = {
+  name: "callout",
+  schema: {
+    type: "object",
+    properties: { type: { enum: ["tip", "warning"] }, title: { type: "string" }, open: { type: "boolean" } },
+    required: ["type"],
+  },
+}
+type Event = InstanceType<typeof window.Event>
+
+/** A block editor of `nodes`, and what a person does in it; jsdom edits no text, so `type` changes it as a browser does. */
+function editing(...nodes: MdNode[]) {
+  const editor = blockEditor(
+    { doc, references: async () => [], blocks: [CALLOUT] },
+    "Body",
+    nodes.length ? ["root", {}, ...nodes] : undefined,
+  )
+  doc.body.replaceChildren(editor.element)
+  const all = <T extends Element>(selector: string) => [...editor.element.querySelectorAll(selector)] as T[]
+  const host = (text: string) => all<HTMLElement>("[data-text]").find((one) => one.textContent === text)!
+  const select = (element: HTMLElement, start: number, end = start) => {
+    element.focus()
+    const texts: Node[] = []
+    const walk = (node: Node) => (node.nodeType === 3 ? texts.push(node) : node.childNodes.forEach(walk))
+    walk(element)
+    const point = (at: number): [Node, number] => {
+      let left = at
+      for (const text of texts) {
+        if (left <= text.textContent!.length) return [text, left]
+        left -= text.textContent!.length
+      }
+      return [element, 0]
+    }
+    const selection = window.getSelection()!
+    const [from, to] = [point(start), point(end)]
+    selection.setBaseAndExtent(from[0] as never, from[1], to[0] as never, to[1])
+  }
+  const fire = (event: Event, target: Element = doc.activeElement!) => target.dispatchEvent(event as never)
+  const before = (inputType: string, data: string | null = null) =>
+    fire(new window.InputEvent("beforeinput", { inputType, data, bubbles: true, cancelable: true }))
+  const type = (text: string) => {
+    for (const character of text) {
+      if (!before("insertText", character)) continue
+      const selection = window.getSelection()!
+      selection.deleteFromDocument()
+      const { startContainer, startOffset } = selection.getRangeAt(0)
+      if (startContainer.nodeType === 3) {
+        const node = startContainer as unknown as Text
+        node.insertData(startOffset, character)
+        selection.collapse(startContainer, startOffset + 1)
+      } else {
+        const node = window.document.createTextNode(character)
+        startContainer.insertBefore(node, startContainer.childNodes[startOffset] ?? null)
+        selection.collapse(node, 1)
+      }
+      fire(new window.InputEvent("input", { inputType: "insertText", data: character, bubbles: true }))
+    }
+  }
+  const key = (name: string, init: KeyboardEventInit = {}) =>
+    fire(new window.KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...init } as never))
+  const press = (name: string) =>
+    all<HTMLButtonElement>("button")
+      .find((one) => one.textContent === name)!
+      .click()
+  const choose = (name: string, value: string) => {
+    const field = all<HTMLSelectElement>("select").find((one) => one.getAttribute("aria-label") === name)!
+    field.value = value
+    fire(new window.Event("change", { bubbles: true }), field)
+  }
+  const fill = (input: HTMLInputElement, value: string) => {
+    input.value = value
+    fire(new window.Event("input", { bubbles: true }), input)
+  }
+  const paste = (data: Record<string, string>) => {
+    const event = new window.Event("paste", { bubbles: true, cancelable: true })
+    Object.assign(event, { clipboardData: { getData: (kind: string) => data[kind] ?? "" } })
+    fire(event)
+  }
+  const value = () => editor.value() as MdNode[] | undefined
+  return {
+    editor,
+    all,
+    host,
+    select,
+    before,
+    type,
+    key,
+    press,
+    choose,
+    fill,
+    paste,
+    nodes: () => value()?.slice(2) ?? [],
+  }
+}
+const p = (...children: MdNode[]): MdNode => ["p", {}, ...children]
+
+describe("the block editor", () => {
+  test("typing makes paragraphs; Enter starts one and Backspace joins them", () => {
+    const { all, select, type, before, key, nodes } = editing()
+    expect(nodes()).toEqual([])
+    select(all<HTMLElement>("[data-text]")[0]!, 0)
+    type("One")
+    before("insertParagraph")
+    type("Two")
+    expect(nodes()).toEqual([p("One"), p("Two")])
+    expect(doc.activeElement!.textContent).toBe("Two")
+    select(doc.activeElement as HTMLElement, 0)
+    key("Backspace")
+    expect(nodes()).toEqual([p("OneTwo")])
+    type("-")
+    expect(nodes()).toEqual([p("One-Two")])
+    before("insertLineBreak")
+    expect(nodes()).toEqual([p("One-", ["br", {}], "Two")])
+  })
+
+  test("marks of a selection by button and key, and of what is typed next at a caret", () => {
+    const { host, select, press, key, type, all, nodes } = editing(p("one two"))
+    select(host("one two"), 4, 7)
+    press("Bold")
+    expect(nodes()).toEqual([p("one ", ["strong", {}, "two"])])
+    const bold = all("button").find((one) => one.textContent === "Bold")!
+    expect(bold.getAttribute("aria-pressed")).toBe("true")
+    key("i", { ctrlKey: true })
+    expect(nodes()).toEqual([p("one ", ["strong", {}, ["em", {}, "two"]])])
+    key("b", { metaKey: true })
+    expect(nodes()).toEqual([p("one ", ["em", {}, "two"])])
+    select(host("one two"), 3)
+    key("e", { ctrlKey: true })
+    type("xy")
+    expect(nodes()).toEqual([p("one", ["code", {}, "xy"], " ", ["em", {}, "two"])])
+    select(host("onexy two"), 0, 3)
+    key("x", { ctrlKey: true, shiftKey: true })
+    expect(nodes()[0]).toEqual(p(["del", {}, "one"], ["code", {}, "xy"], " ", ["em", {}, "two"]))
+  })
+
+  test("a link from its form, which refuses another scheme, and away again", () => {
+    const { host, select, key, all, fill, press, nodes } = editing(p("see docs"))
+    select(host("see docs"), 4, 8)
+    key("k", { ctrlKey: true })
+    const url = all<HTMLInputElement>(".cms-panel input")[0]!
+    expect(doc.activeElement as unknown).toBe(url)
+    fill(url, "javascript:alert(1)")
+    press("Apply")
+    expect(all(".cms-panel [role=alert]")[0]!.textContent).toBe(
+      "Enter a path, or a URL of http, https, mailto, tel or sms",
+    )
+    expect(nodes()).toEqual([p("see docs")])
+    fill(url, "/docs")
+    press("Apply")
+    expect(nodes()).toEqual([p("see ", ["a", { href: "/docs" }, "docs"])])
+    select(host("see docs"), 5)
+    press("Link")
+    press("Remove")
+    expect(nodes()).toEqual([p("see docs")])
+  })
+
+  test("a block from the components directory is inserted with the form of its props, and text inside it", () => {
+    const { host, select, choose, press, all, fill, type, nodes } = editing(p("a"))
+    select(host("a"), 1)
+    expect(all<HTMLSelectElement>("[aria-label='Block to insert'] option").map((one) => one.textContent)).toContain(
+      "Callout",
+    )
+    choose("Block to insert", "component:callout")
+    press("Insert block")
+    const block = all<HTMLElement>(".cms-component")[0]!
+    expect(block.querySelector("legend")!.textContent).toBe("Callout")
+    expect([...block.querySelectorAll("label")].map((one) => one.textContent)).toEqual(["type", "title", "open"])
+    const kind = block.querySelector("select")!
+    kind.value = "0"
+    kind.dispatchEvent(new window.Event("change", { bubbles: true }) as never)
+    fill(block.querySelector("input")!, "Note")
+    select(block.querySelector<HTMLElement>("[data-text]")!, 0)
+    type("Hi")
+    expect(nodes()).toEqual([p("a"), ["callout", { type: "tip", title: "Note", open: false }, p("Hi")]])
+  })
+
+  test("a switch of a component's form reaches the document, though its change does not bubble", async () => {
+    const { all, nodes, press } = editing(["callout", { type: "tip", open: false }, p("x")])
+    all("hamur-switch")[0]!.dispatchEvent(
+      new window.CustomEvent("checkedchange", { detail: { value: true }, composed: true }) as never,
+    )
+    await settle()
+    expect(nodes()).toEqual([["callout", { type: "tip", open: true }, p("x")]])
+    press("Undo")
+    expect(nodes()).toEqual([["callout", { type: "tip", open: false }, p("x")]])
+  })
+
+  test("a component in a text takes the selection as its content, and opens its form", () => {
+    const { host, select, choose, press, all, nodes } = editing(p("a new b"))
+    select(host("a new b"), 2, 5)
+    choose("Block to insert", "component:callout")
+    press("Insert in text")
+    const kind = all<HTMLSelectElement>(".cms-panel select")[0]!
+    kind.value = "1"
+    press("Apply")
+    expect(nodes()).toEqual([p("a ", ["callout", { type: "warning", open: false }, "new"], " b")])
+    expect(all(".cms-atom")[0]!.getAttribute("aria-label")).toBe("Edit Callout: new")
+  })
+
+  test("undo and redo go back over typing, marks and blocks, with the caret where it was", () => {
+    const { host, select, type, press, key, choose, nodes, before } = editing(p("a"))
+    select(host("a"), 1)
+    type("bc")
+    select(host("abc"), 0, 3)
+    press("Bold")
+    choose("Block to insert", "hr")
+    press("Insert block")
+    const all = [p(["strong", {}, "abc"]), ["hr", {}]]
+    expect(nodes()).toEqual(all as MdNode[])
+    press("Undo")
+    expect(nodes()).toEqual([p(["strong", {}, "abc"])])
+    press("Undo")
+    expect(nodes()).toEqual([p("abc")])
+    expect(window.getSelection()!.toString()).toBe("abc")
+    key("z", { ctrlKey: true })
+    expect(nodes()).toEqual([p("a")])
+    key("z", { ctrlKey: true, shiftKey: true })
+    before("historyRedo")
+    press("Redo")
+    expect(nodes()).toEqual(all as MdNode[])
+    press("Undo")
+    select(host("abc"), 3)
+    type("d")
+    press("Redo")
+    expect(nodes()).toEqual([p(["strong", {}, "abcd"])])
+  })
+
+  test("undo into a component gives its form and text back together", () => {
+    const { host, select, before, press, all, type, fill, nodes } = editing([
+      "callout",
+      { type: "tip", title: "T", open: false },
+      p("ab"),
+    ])
+    const start = nodes()
+    select(host("ab"), 1)
+    before("insertParagraph")
+    press("Undo")
+    expect(nodes()).toEqual(start)
+    expect(all("[data-text]").map((one) => one.textContent)).toEqual(["ab"])
+    fill(all<HTMLInputElement>(".cms-component input")[0]!, "New")
+    select(host("ab"), 2)
+    type("c")
+    expect(nodes()).toEqual([["callout", { type: "tip", title: "New", open: false }, p("abc")]])
+  })
+
+  test("a heading, lists, a quote, a moved block and a table by keys and buttons", () => {
+    const { host, select, choose, press, key, nodes, type } = editing(p("a"), p("b"))
+    select(host("b"), 1)
+    choose("Style", "h2")
+    expect(nodes()).toEqual([p("a"), ["h2", {}, "b"]])
+    expect(host("b").getAttribute("aria-label")).toBe("Heading 2")
+    key("ArrowUp", { altKey: true, shiftKey: true })
+    expect(nodes()).toEqual([["h2", {}, "b"], p("a")])
+    select(host("a"), 1)
+    press("Numbered list")
+    expect(host("a").getAttribute("aria-label")).toBe("List item")
+    press("Numbered list")
+    press("Quote")
+    expect(nodes()[1]).toEqual(["blockquote", {}, p("a")])
+    choose("Block to insert", "table")
+    press("Insert block")
+    expect(doc.activeElement!.getAttribute("aria-label")).toBe("Row 1, column 1")
+    type("H")
+    press("Add row")
+    press("Remove column")
+    expect(nodes()[2]).toEqual([
+      "table",
+      {},
+      ["thead", {}, ["tr", {}, ["th", {}]]],
+      ["tbody", {}, ["tr", {}, ["td", {}]], ["tr", {}, ["td", {}]]],
+    ])
+  })
+
+  test("pasted HTML goes through the allow-list, plain text is text", () => {
+    const { host, select, paste, all, nodes } = editing(p("ab"))
+    select(host("ab"), 1)
+    paste({
+      "text/html": '<b onclick="x()">B</b><img src="x" onerror="alert(1)"><script>alert(1)</script>',
+      "text/plain": "no",
+    })
+    expect(nodes()).toEqual([p("a", ["strong", {}, "B"], ["img", { src: "x", alt: "" }], "b")])
+    paste({ "text/html": "<h2>H</h2><p>P</p>" })
+    expect(nodes().map((node) => (node as MdNode[])[0])).toEqual(["p", "h2", "p", "p"])
+    paste({ "text/plain": "<i>x</i>" })
+    expect(JSON.stringify(nodes())).toContain("P<i>x</i>")
+    expect(all(".cms-blocks script, .cms-blocks img, .cms-blocks i")).toEqual([])
+  })
+
+  test("every control has a name, and the toolbar is one stop of Tab that the arrows move in", () => {
+    const { all, key } = editing(
+      p("a"),
+      ["pre", {}, ["code", {}, "x\n"]],
+      p(["img", { src: "/a.png", alt: "" }]),
+      ["hr", {}],
+      ["note", {}],
+    )
+    const unnamed = all<HTMLInputElement>("button, input, select, textarea, [role=textbox], [tabindex]").filter(
+      (one) => !one.textContent?.trim() && !one.getAttribute("aria-label") && !one.labels?.length,
+    )
+    expect(unnamed).toEqual([])
+    const tools = all<HTMLElement>("[role=toolbar] > *")
+    expect(tools.filter((one) => one.tabIndex === 0)).toEqual([tools[0]!])
+    tools[0]!.focus()
+    key("ArrowRight")
+    expect(doc.activeElement as unknown).toBe(tools[1])
+    key("ArrowLeft")
+    key("ArrowLeft")
+    expect(doc.activeElement as unknown).toBe(tools.at(-1))
+    expect(tools.filter((one) => one.tabIndex === 0)).toEqual([tools.at(-1)!])
+  })
+})
+
+describe("an entry in the editor", () => {
+  const ADMIN: Omit<AdminDeps, "db"> = {
+    admin: {
+      path: "/admin",
+      baseURL: "/",
+      trailingSlash: "ignore",
+      assets: { script: "/main.js", styles: [] },
+      collections: [],
+    },
+    schemas: {},
+    appCollections: ["posts"],
+    user: async () => "ada",
+    tenant: () => "a",
+    login: "/login",
+    announce: async () => {},
+  }
+  const schema = {
+    type: "object",
+    properties: { title: { type: "string" }, summary: { type: "string" } },
+    required: ["title", "summary"],
+  }
+  const collection = { name: "posts", type: "page" as const, schema }
+  const file = {
+    collection: "posts",
+    id: "intro",
+    path: "/intro",
+    title: "Intro",
+    summary: "From the file",
+    body: ["root", {}, ["p", {}, "Hello"]],
+  } as unknown as ContentEntry
+  const db = createDatabase("default", "sqlite", () =>
+    openBunSqlite({ name: "default", dialect: "sqlite", path: ":memory:" }),
+  )
+  const deps: AdminDeps = {
+    ...ADMIN,
+    admin: { ...ADMIN.admin, collections: [collection] },
+    schemas: { posts: jsonSchema(schema) },
+    mixed: { collections: ["posts"], files: async () => [file], maxRows: 50 },
+    db: () => db,
+  }
+  beforeAll(async () => {
+    const dir = join(MIGRATIONS_DIR, "sqlite")
+    for (const name of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, name)).text())
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+  })
+  afterAll(() => db.close())
+
+  async function opened(id?: string) {
+    const sent: Array<[string, string, Record<string, unknown>]> = []
+    const api = createApi("/admin", async (url, init = {}) => {
+      if (init.body !== undefined) sent.push([init.method!, url, JSON.parse(String(init.body))])
+      const headers = { ...(init.headers as Record<string, string>), "sec-fetch-site": "same-origin" }
+      const request = new Request(`https://a.test${url}`, {
+        method: init.method,
+        headers,
+        body: init.body,
+      } as RequestInit)
+      return answerAdminApi(createEvent(request), deps)
+    })
+    const created: string[] = []
+    const page = editorPage({
+      doc,
+      api,
+      base: "/admin",
+      collection,
+      ...(id === undefined ? {} : { id }),
+      open: () => {},
+      created: (path) => void created.push(path),
+    })
+    doc.body.replaceChildren(page.element)
+    await page.loaded
+    const field = (name: string) =>
+      [...doc.body.querySelectorAll("label")].find((one) => one.textContent === name)!.htmlFor
+    const input = (name: string) => doc.getElementById(field(name)) as HTMLInputElement
+    const save = async () => {
+      byText("Save").click()
+      for (let i = 0; i < 20; i++) await settle()
+      return doc.body.querySelector(".cms-notice")!.textContent
+    }
+    return { sent, created, input, save }
+  }
+
+  test("a file entry opens with the file's fields and body, and its first save sends every field, so a required one it did not change passes", async () => {
+    const { sent, input, save } = await opened("intro")
+    expect([input("title").value, input("summary").value]).toEqual(["Intro", "From the file"])
+    expect(doc.body.querySelector(".cms-editor [data-text]")!.textContent).toBe("Hello")
+    input("title").value = "Changed"
+    expect(await save()).toBe("Saved")
+    expect(sent).toEqual([
+      [
+        "PATCH",
+        "/admin/api/c/posts/intro",
+        { version: 0, path: "/intro", data: { title: "Changed", summary: "From the file" } },
+      ],
+    ])
+    const again = await opened("intro")
+    expect([again.input("title").value, again.input("summary").value]).toEqual(["Changed", "From the file"])
+    const text = doc.body.querySelector<HTMLElement>(".cms-editor [data-text]")!
+    text.textContent = "Edited"
+    text.dispatchEvent(new window.InputEvent("input", { bubbles: true }) as never)
+    expect(await again.save()).toBe("Saved")
+    expect(again.sent[0]![2].body).toEqual(["root", {}, ["p", {}, "Edited"]])
+  })
+
+  test("New entry is not there until its first save, which creates it once, though Save is pressed twice", async () => {
+    const { sent, created, input, save } = await opened()
+    expect(doc.body.querySelector(".cms-state")!.textContent).toBe("Not saved yet")
+    expect([sent, byText("Publish").disabled]).toEqual([[], true])
+    input("title").value = "New"
+    input("summary").value = "Text"
+    byText("Save").click()
+    expect(await save()).toBe("Saved")
+    expect(sent).toEqual([["POST", "/admin/api/c/posts", { data: { title: "New", summary: "Text" } }]])
+    expect(created).toEqual([expect.stringMatching(/^\/c\/posts\/[0-9a-f-]{36}$/)])
+    expect(byText("Publish").disabled).toBe(false)
+    input("title").value = "Newer"
+    expect(await save()).toBe("Saved")
+    expect([sent[1]![0], sent[1]![2].version]).toEqual(["PATCH", 1])
+  })
 })

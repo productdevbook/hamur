@@ -22,6 +22,13 @@ declare module "#hamur/cms/outputs" {
   export const llmsFull: Readonly<Record<string, string>>
 }
 
+declare module "#hamur/cms/blocks" {
+  /** The components of `components/content/` that export a `propsSchema`, by Markdown name, each with the JSON Schema of its props. */
+  export const blocks: import("./server/admin/types.ts").AdminBlock[]
+  /** The `propsSchema` itself of each, by Markdown name. */
+  export const schemas: import("./server/props.ts").BlockSchemas
+}
+
 declare module "#hamur/cms/admin" {
   /** What the build tells the admin's answers. */
   export const admin: import("./server/admin/types.ts").AdminConfig

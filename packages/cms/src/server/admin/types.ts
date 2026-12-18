@@ -3,6 +3,7 @@ import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Answered } from "../feeds.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
+import type { BlockSchemas } from "../props.ts"
 import type { Announcement } from "../publish.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
@@ -12,6 +13,12 @@ export interface AdminCollection {
   schema: Record<string, unknown>
   /** Set for a collection the site made in the admin. */
   singleton?: boolean
+}
+
+/** A component the editor inserts as a block: its Markdown name and the JSON Schema of its props, `{}` when its schema has none. */
+export interface AdminBlock {
+  name: string
+  schema: Record<string, unknown>
 }
 
 /** What the build tells the admin: where it is mounted, its prebuilt files and the collections it edits. */
@@ -32,6 +39,8 @@ export interface AdminDeps {
   admin: AdminConfig
   /** The Standard Schema of each collection of `content.config.ts` that has one, which a save's `data` must pass. */
   schemas: Readonly<Record<string, StandardSchemaV1>>
+  /** The components that are blocks, and the `propsSchema` of each, which the props of a save must pass; none when it is not set. */
+  blocks?: { list: readonly AdminBlock[]; schemas: BlockSchemas }
   /** Every collection of `content.config.ts`, whose names no site can take. */
   appCollections: readonly string[]
   db(): Database

@@ -162,4 +162,11 @@ export const DIAGNOSTICS = {
       "`hamur cms pull` writes one type per collection made in the admin, and `cms.tenancy` is set. Two sites may each have a collection of one name with other fields, so no one type holds for both.",
     fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
   },
+  HAMUR_E7125: {
+    title: "The propsSchema of a block is not a Standard Schema",
+    message: "propsSchema of {file} must be a Standard Schema; the CMS admin builds the form of the block from it",
+    cause:
+      "A component of `components/content/` exports a `propsSchema` without a `~standard.validate` function. The CMS checks the props of the block with it at every save and read.",
+    fix: "Export a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType, or rename the export.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

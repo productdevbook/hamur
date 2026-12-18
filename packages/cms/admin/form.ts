@@ -1,3 +1,5 @@
+import type { AdminBlock } from "../src/server/admin/types.ts"
+import { blockEditor } from "./blocks.ts"
 import { checkedOf, el } from "./dom.ts"
 import { emptyOf, fieldOf, type Field, type JsonSchema } from "./schema.ts"
 
@@ -6,6 +8,8 @@ export interface FormContext {
   doc: Document
   /** The entries a reference field may name. */
   references(collection: string): Promise<Array<{ id: string; title: string }>>
+  /** The components a rich text field offers as blocks. */
+  blocks?: readonly AdminBlock[]
 }
 
 /** One rendered field: its element and the value it holds now. */
@@ -163,33 +167,8 @@ function referenceControl(
   return { element: select, value: () => (select.value === "" ? undefined : select.value) }
 }
 
-/** The AST of a rich text field as JSON text; text that does not parse keeps the last value that did, and says why. */
-function markdownControl(ctx: FormContext, id: string, value: unknown): Control {
-  let current = value
-  const area = ctx.doc.createElement("textarea")
-  area.id = id
-  area.rows = 10
-  area.dataset.cmsMarkdown = ""
-  area.value = value === undefined ? "" : JSON.stringify(value, null, 2)
-  const error = el(ctx.doc, "p", { class: "cms-error", role: "alert" })
-  area.addEventListener("input", () => {
-    if (area.value.trim() === "") {
-      current = undefined
-      error.textContent = ""
-      return
-    }
-    try {
-      current = JSON.parse(area.value)
-      error.textContent = ""
-    } catch (cause) {
-      error.textContent = `Not valid JSON: ${(cause as Error).message}`
-    }
-  })
-  return { element: el(ctx.doc, "div", {}, [area, error]), value: () => current }
-}
-
 /** A field the form cannot render: its value as read-only JSON, kept as it is. */
-function codeControl(ctx: FormContext, id: string, value: unknown): Control {
+export function codeControl(ctx: FormContext, id: string, value: unknown): Control {
   const element = el(ctx.doc, "div", { class: "cms-code" }, [
     el(ctx.doc, "pre", { id, tabindex: "0" }, [value === undefined ? "" : JSON.stringify(value, null, 2)]),
     el(ctx.doc, "p", { class: "cms-hint" }, [CODE_NOTE]),
@@ -260,6 +239,18 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
   return { element: el(doc, "div", { class: "cms-field" }, [list, more]), value: () => items.map((one) => one.value()) }
 }
 
+/** A Markdown document under its name: the block editor names itself, as no label reaches into it. */
+export function editorField(ctx: FormContext, label: string, schema: JsonSchema, value: unknown): Control {
+  const { doc } = ctx
+  const control = blockEditor(ctx, label, value)
+  const element = el(doc, "div", { class: "cms-field" }, [
+    el(doc, "span", { class: "cms-label", "aria-hidden": "true" }, [label]),
+    control.element,
+    ...(typeof schema.description === "string" ? [el(doc, "p", { class: "cms-hint" }, [schema.description])] : []),
+  ])
+  return { element, value: control.value }
+}
+
 /** The control of one field of `schema`, holding `value`. */
 export function fieldControl(
   ctx: FormContext,
@@ -275,6 +266,8 @@ export function fieldControl(
       return groupControl(ctx, field, value, label)
     case "repeater":
       return repeaterControl(ctx, label, field.item, value)
+    case "markdown":
+      return editorField(ctx, label, schema, value)
     case "text":
     case "number":
     case "date":
@@ -292,9 +285,7 @@ export function fieldControl(
               ? selectControl(ctx, id, field.options, value, required, field.kind === "multiselect")
               : field.kind === "reference"
                 ? referenceControl(ctx, id, field.collection, value, required)
-                : field.kind === "markdown"
-                  ? markdownControl(ctx, id, value)
-                  : codeControl(ctx, id, value)
+                : codeControl(ctx, id, value)
       return { element: labelled(ctx, id, label, schema, control.element), value: control.value }
     }
   }

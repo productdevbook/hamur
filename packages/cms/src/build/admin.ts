@@ -36,7 +36,7 @@ export function readAdminManifest(dir: string = ADMIN_DIST): AdminManifest | und
 type Collection = { type?: unknown; store?: unknown; schema?: unknown }
 
 /** The JSON Schema the editor validates against, as content's typegen writes it: the schema's input, or `{}` without one. */
-function inputSchema(schema: unknown): Record<string, unknown> {
+export function inputSchema(schema: unknown): Record<string, unknown> {
   const converter = (schema as Partial<StandardJSONSchemaV1> | undefined)?.["~standard"]?.jsonSchema
   if (typeof converter?.input !== "function") return {}
   try {
