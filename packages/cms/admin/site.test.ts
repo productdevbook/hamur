@@ -349,7 +349,7 @@ test("the settings page lists the domains of a site that has them, with the reco
     if (url.endsWith("/settings")) return [200, { feeds: [] }]
     if (method === "GET") return [200, { items, noResolver }]
     if (url.endsWith("/check")) {
-      if (items.length === 2) items = [items[0], { host: "shop.com", verified: true, primary: false }]
+      items = [items[0], { host: "shop.com", verified: true, primary: false, record }]
       return [200, {}]
     }
     return method === "POST" ? [422, { message: "No domain" }] : [200, {}]
@@ -358,8 +358,13 @@ test("the settings page lists the domains of a site that has them, with the reco
   const rows = () => [...doc.querySelectorAll(".cms-domains > li")]
   expect(rows().map((row) => row.querySelectorAll("button").length)).toEqual([0, 2])
   expect(rows()[1]!.querySelector("code")!.textContent).toBe('_hamur.shop.com TXT "hamur-verify=t"')
+  expect(rows()[1]!.textContent).toContain("Add this DNS record")
   await click("Check")
   expect(rows()[1]!.textContent).toContain("Verified")
+  expect(rows()[1]!.textContent).toContain(
+    "Leave this DNS record in place: once it is gone, another site that shows its own takes the domain.",
+  )
+  expect(rows()[0]!.textContent).not.toContain("DNS record")
   await click("Make primary")
   doc.defaultView!.confirm = () => true
   await click("Remove", rows()[1]!)
@@ -373,6 +378,11 @@ test("the settings page lists the domains of a site that has them, with the reco
     { method: "DELETE", url: "/admin/api/domains/shop.com", body: {} },
     { method: "POST", url: "/admin/api/domains", body: { host: "x" } },
   ])
+  items = [items[0], { host: "shop.com", verified: false, primary: false, record, lostAt: "2026-12-18T10:00:00.000Z" }]
+  const lost = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  expect(lost.doc.querySelector(".cms-domains")!.textContent).toContain(
+    "This site lost shop.com on 2026-12-18: its DNS record was gone and another site showed its own. The site is at a.sites.example.com.",
+  )
   noResolver = "No resolver"
   const without = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
   expect(without.doc.querySelector("main")!.textContent).toContain("No resolver")

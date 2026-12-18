@@ -462,7 +462,7 @@ async function domains(
   if (host === undefined) {
     if (method === "GET")
       return answer({
-        items: await listDomains(db, tenant),
+        items: await listDomains(db, tenancy, tenant),
         ...(tenancy.dnsResolver === undefined ? { noResolver: NO_RESOLVER } : {}),
       } satisfies ListedDomains)
     if (method === "POST") return answer(await addDomain(event, deps, tenant, user, body.host), 201)
@@ -472,7 +472,7 @@ async function domains(
   if (action !== undefined) return answerMessage(404, "Not Found")
   if (method === "PATCH") {
     if (body.primary !== true) throw bad(`primary must be true (got ${shown(body.primary)})`)
-    return answer(await makePrimary(db, tenant, user, host))
+    return answer(await makePrimary(db, tenancy, tenant, user, host))
   }
   if (method === "DELETE") return answer(await removeDomain(db, tenancy, tenant, user, host))
   return answerMessage(404, "Not Found")

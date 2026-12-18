@@ -38,6 +38,8 @@ export interface TenantResolver {
   baseHost(host: string): boolean
   /** Who serves `host` by the config: the base site, or a tenant of the config list; `undefined` for a host the source is asked of. */
   configured(host: string): "base" | "listed" | undefined
+  /** Drops the source's kept answer or miss of each of `hosts`, so the next request of it asks again; a lookup that is running is not kept. */
+  forget(hosts: readonly string[]): void
   /** Whether the config list holds tenant `id`, which the source's answers never take. */
   listed(id: string): boolean
   /** The tenant of `id`: the config list's entry, the base site for `"base"`, else the source's `byId` answer or, without `byId`, its answer for the primary host of an id this instance has served. Rejects with the source's error, which it logs. */
@@ -122,6 +124,9 @@ export function createTenantResolver(options: {
     return missId(id)
   }
 
+  /** Counts `forget`, so an answer read before one is asked again instead of kept. */
+  let forgets = 0
+
   const isBase = (host: string) => baseHosts().includes(host)
 
   /** The source's answer, which has `LOOKUP_TIMEOUT` to come; a failure is logged as the source failing for `asked`. */
@@ -170,7 +175,9 @@ export function createTenantResolver(options: {
   }
 
   async function ask(from: TenantSource, host: string): Promise<SiteConfig | undefined> {
+    const before = forgets
     const answer = await answerOf(() => from.lookup(host), `host ${JSON.stringify(host)}`)
+    if (forgets !== before) return ask(from, host)
     if (answer === undefined || answer === null) return miss(host)
     const tenant = checked(answer, undefined, host)
     if (Array.isArray(tenant)) return drop(host, tenant)
@@ -181,7 +188,9 @@ export function createTenantResolver(options: {
   }
 
   async function askId(byId: NonNullable<TenantSource["byId"]>, id: string): Promise<SiteConfig | undefined> {
+    const before = forgets
     const answer = await answerOf(() => byId(id), `id ${JSON.stringify(id)}`)
+    if (forgets !== before) return askId(byId, id)
     if (answer === undefined || answer === null) return missId(id)
     const tenant = checked(answer, id)
     if (Array.isArray(tenant)) return dropId(id, tenant)
@@ -241,6 +250,13 @@ export function createTenantResolver(options: {
     known,
     baseHost: isBase,
     configured: (host) => (tenants.has(host) ? "listed" : isBase(host) ? "base" : undefined),
+    forget(hosts) {
+      forgets++
+      for (const host of hosts) {
+        kept.delete(host)
+        missed.delete(host)
+      }
+    },
     listed: (id) => ids.has(id),
     failed: Object.freeze({
       ...site,
@@ -300,6 +316,11 @@ export function configuredHost(host: string): "base" | "listed" | undefined {
 /** Whether the running app's tenant source answers `host` with a tenant, kept and bounded as for a request of that host. Rejects with the source's error, which is logged. */
 export async function sourceAnswers(host: string): Promise<boolean> {
   return (await runningAppTenants()?.answered(host)) !== undefined
+}
+
+/** Drops what this instance keeps of `hosts` from the running app's tenant source, after a write moved one of them to another tenant; other instances keep theirs for `maxAge`. */
+export function forgetTenantHosts(hosts: readonly string[]): void {
+  runningAppTenants()?.forget(hosts)
 }
 
 /**

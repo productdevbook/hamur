@@ -32,6 +32,8 @@ import { createCollection, createCollectionReader, listCollections, updateCollec
 import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
 import { previewLink, readPreviewLink } from "./preview.ts"
+import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
+import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { DOMAIN_CHECK } from "./domain-check.ts"
@@ -1061,6 +1063,44 @@ describe("signup on the base host", () => {
   })
 })
 
+describe("a domain that changes hands", () => {
+  test("serves its new site, and the old one answers with its own address, on the next request of the instance that checked", async () => {
+    await useCmsPolicies({
+      database: () => db,
+      user: adminDeps.user,
+      tenant: adminDeps.tenant,
+      files: { collections: [], files: async () => [] },
+    })
+    adminDeps.tenancy!.dnsResolver = "https://dns.test/"
+    adminDeps.fetch = async () =>
+      Response.json({ Status: 0, Answer: [{ name: "_hamur.shop.com.", type: 16, data: '"hamur-verify=new"' }] })
+    try {
+      await tenant("a", [{ host: "a.sites.example.com" }, { host: "shop.com", primary: true }])
+      await tenant("b", [{ host: "b.sites.example.com", primary: true }])
+      await db.run`insert into cms_domains (host, tenant_id, verify_token, is_primary) values ('shop.com', 'b', 'new', 0)`
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('b', 'u1', 'admin', ${NOW})`
+      for (const id of ["a", "b"]) await entry(id, "hello", "/hello", "published", `Site ${id}`)
+      const { get } = serve({ tenantSource: source({ gate: createGate({ baseURL: "/", adminPath: "/admin" }) }) })
+      const title = async () => (await (await get("http://shop.com/hello")).text()).match(/<h1>(.*)<\/h1>/)?.[1]
+      expect(await title()).toBe("Site a")
+      expect((await siteOfTenant("a"))?.url).toBe("https://shop.com")
+      const cookie = cookieOf(await get("http://b.sites.example.com/login"))
+      const checked = await get("http://b.sites.example.com/admin/api/domains/shop.com/check", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json", "sec-fetch-site": "same-origin" },
+        body: "{}",
+      })
+      expect([checked.status, await checked.json()]).toMatchObject([200, { host: "shop.com", verified: true }])
+      expect(await title()).toBe("Site b")
+      expect((await siteOfTenant("a"))?.url).toBe("https://a.sites.example.com")
+    } finally {
+      delete adminDeps.tenancy!.dnsResolver
+      delete adminDeps.fetch
+      setAuthz(undefined)
+    }
+  })
+})
+
 describe("GET /_hamur/cms/domains/check", () => {
   const ask = async (get: ReturnType<typeof serve>["get"], query: string, init?: RequestInit) => {
     const answer = await get(`http://127.0.0.1:3000${DOMAIN_CHECK}${query}`, init)
@@ -1073,6 +1113,7 @@ describe("GET /_hamur/cms/domains/check", () => {
       { host: "c.sites.example.com", primary: true },
       { host: "shop.com" },
       { host: "xn--mnchen-3ya.de" },
+      { host: "c.sites.corp.internal" },
       { host: "later.com", verified: false },
     ])
     await tenant("s", [{ host: "s.com", primary: true }], { status: "suspended" })
@@ -1085,6 +1126,7 @@ describe("GET /_hamur/cms/domains/check", () => {
       "xn--mnchen-3ya.de",
       "m\u00fcnchen.de",
       "s.com",
+      "c.sites.corp.internal",
     ])
       expect([host, await ask(get, `?domain=${encodeURIComponent(host)}`)]).toEqual([host, 200])
     for (const host of [

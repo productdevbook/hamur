@@ -115,28 +115,29 @@ async function writeSite(
   return page && { collection: page.collection, id: page.id }
 }
 
-/** Who has the address of a new site: nobody, `user`, whose signup was cut short before the site was active, or another site. */
-async function holderOf(
-  db: Database,
-  user: string,
-  { slug, host }: NewSite,
-): Promise<"nobody" | "cut-short" | "taken"> {
+/** Who has the address of a new site: nobody, `user`, whose own signup made the site and who is still its admin, or another site. */
+async function holderOf(db: Database, user: string, { slug, host }: NewSite): Promise<"nobody" | "own" | "taken"> {
   const row = await db.first<{
     id: string
     status: string
     role: string | null
-  }>`select t.id, t.status, m.role from cms_tenants t
+    made: string | null
+  }>`select t.id, t.status, m.role, a.user_id as made from cms_tenants t
     left join cms_memberships m on m.tenant_id = t.id and m.user_id = ${user}
+    left join cms_audit a on a.tenant_id = t.id and a.user_id = ${user} and a.action = 'signup'
     where t.id = ${slug} or t.slug = ${slug}`
-  if (row) return row.id === slug && row.status === "provisioning" && row.role === "admin" ? "cut-short" : "taken"
+  if (row) {
+    const open = row.status === "provisioning" || row.status === "active"
+    return row.id === slug && open && row.role === "admin" && row.made !== null ? "own" : "taken"
+  }
   const domain = await db.first`select host from cms_domains where host = ${host} and verified_at is not null`
   return domain ? "taken" : "nobody"
 }
 
 /**
  * Makes the site `slug` of `<slug>.<cms.tenancy.baseDomain>` with `user` as its admin: every row in one batch, then the status
- * `active`. A signup cut short between the two is finished by the same user's next one, or by `cms:due`. Resolves the address that
- * signs the user in to the site's admin.
+ * `active`. A signup cut short between the two is finished by the same user's next one, or by `cms:due`; the next one of a site
+ * that is active changes nothing. Resolves the address that signs the user in to the site's admin.
  */
 export async function signUp(
   event: HamurEvent,

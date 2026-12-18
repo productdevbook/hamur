@@ -3,9 +3,10 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { cachedHandler } from "../../../../hamur/src/server/cache.ts"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
-import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
+import { createEvent, eventInternals, setServerLogger } from "../../../../hamur/src/server/event.ts"
 import { runHandler } from "../../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../../hamur/src/server/storage/drivers/memory.ts"
+import { createConsoleSink, createLogger } from "../../../../hamur/src/log/index.ts"
 import { mountStorage, unmountStorage } from "../../../../hamur/src/server/storage/index.ts"
 import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
@@ -239,7 +240,6 @@ function suite(
       test("a taken address is the 409 and a reserved one the 422, and neither writes a row", async () => {
         expect((await signup("a", "u1"))[0]).toBe(201)
         expect(await signup("a", "u2")).toEqual(taken("a"))
-        expect(await signup("a", "u1")).toEqual(taken("a"))
         for (const slug of ["www", "admin", "api", "mail", "base"])
           expect(await signup(slug, `r-${slug}`)).toEqual([
             422,
@@ -291,6 +291,22 @@ function suite(
         expect(
           await db.sql`select id from cms_tenants union all select host from cms_domains union all select user_id from cms_memberships union all select id from cms_entries`,
         ).toEqual([])
+      })
+
+      test("the user who made an active site gets its link again for the same address, and nobody else does", async () => {
+        const made = await signup("ada", "u1")
+        const rows = async () => [
+          await db.sql`select * from cms_tenants`,
+          await db.sql`select * from cms_entries`,
+          await db.sql`select * from cms_audit`,
+        ]
+        const before = await rows()
+        expect(await signup("ada", "u1")).toEqual(made)
+        expect(await rows()).toEqual(before)
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('ada', 'u2', 'admin', ${new Date()})`
+        expect(await signup("ada", "u2")).toEqual(taken("ada"))
+        await db.run`update cms_memberships set role = 'editor' where user_id = 'u1'`
+        expect(await signup("ada", "u1")).toEqual(taken("ada"))
       })
 
       test("a signup cut short after its batch is finished by its owner, by nobody else, and by the sweep", async () => {
@@ -397,6 +413,13 @@ function suite(
         expect((await check(host, init))[0]).toBe(200)
       }
 
+      const HELD =
+        "shop.com is the domain of another site, whose TXT record is still at _hamur.shop.com; remove that record from the DNS, then check again"
+      const primaries = async () =>
+        (await db.sql<{ host: string }>`select host from cms_domains where is_primary = 1 order by host`).map(
+          ({ host }) => host,
+        )
+
       beforeEach(async () => {
         await signup("a", "ada")
         await signup("b", "grace")
@@ -437,7 +460,10 @@ function suite(
         more = []
         expect(await lookup("www.shop.com")).toBeUndefined()
         publish(added)
-        expect(await check("www.shop.com")).toEqual([200, { host: "www.shop.com", verified: true, primary: false }])
+        expect(await check("www.shop.com")).toEqual([
+          200,
+          { host: "www.shop.com", verified: true, primary: false, record: added.record },
+        ])
         expect(asked.at(-1)).toBe("https://dns.test/query?ct=json&name=_hamur.www.shop.com&type=TXT")
         expect(await lookup("www.shop.com")).toMatchObject({ id: "a", url: "https://a.sites.example.com" })
         const questions = asked.length
@@ -446,7 +472,7 @@ function suite(
         expect((await domains("", { method: "GET" }))[1]).toEqual({
           items: [
             { host: "a.sites.example.com", verified: true, primary: true },
-            { host: "www.shop.com", verified: true, primary: false },
+            { host: "www.shop.com", verified: true, primary: false, record: added.record },
           ],
         })
       })
@@ -466,18 +492,23 @@ function suite(
           new Response("down", { status: 500 }),
           new Response("<html>"),
           Response.json({ Status: 2 }),
+          Response.json({ Status: 0, TC: true, Answer: [] }),
+          Response.json({ Status: 0, Answer: "none" }),
           Response.redirect("https://evil.test", 302),
         ]) {
           records["_hamur.www.shop.com"] = answer
           expect(await check("www.shop.com")).toEqual([
             502,
-            { message: "The DNS resolver gave no answer for _hamur.www.shop.com; try again" },
+            {
+              message:
+                "The check could not be completed: the DNS resolver gave no answer for _hamur.www.shop.com. Nothing changed; try again",
+            },
           ])
         }
         expect(await lookup("www.shop.com")).toBeUndefined()
       })
 
-      test("two sites may claim a domain; each needs its own token, and the first verified has it until it removes it", async () => {
+      test("two sites may claim a domain; each needs its own token, and the first verified has it while its record stands", async () => {
         const [, mine] = await add("shop.com")
         const [status, theirs] = await add("shop.com", grace)
         expect(status).toBe(201)
@@ -486,15 +517,168 @@ function suite(
         expect((await check("shop.com", grace))[0]).toBe(409)
         expect((await check("shop.com"))[0]).toBe(200)
         publish(theirs)
-        expect(await check("shop.com", grace)).toEqual([
-          409,
-          { message: "shop.com is the domain of another site; it has to be removed there first" },
-        ])
+        expect(await check("shop.com", grace)).toEqual([409, { message: HELD }])
+        expect((await domains("", { ...grace, method: "GET" }))[1].items[1]).not.toHaveProperty("lostAt")
         expect(await lookup("shop.com")).toMatchObject({ id: "a" })
         expect(await domains("/shop.com", { method: "DELETE" })).toEqual([200, { host: "shop.com" }])
         expect(await lookup("shop.com")).toBeUndefined()
         expect((await check("shop.com", grace))[0]).toBe(200)
         expect(await lookup("shop.com")).toMatchObject({ id: "b" })
+      })
+
+      test("a domain whose holder's record is gone goes to the site that proves it, primary or not, with an audit row on both", async () => {
+        await verified("shop.com")
+        await verified("www.shop.com")
+        expect((await domains("/shop.com", { method: "PATCH", json: { primary: true } }))[0]).toBe(200)
+        records = {}
+        expect(await lookup("shop.com")).toMatchObject({ id: "a" })
+        for (const host of ["shop.com", "www.shop.com"]) publish((await add(host, grace))[1])
+        expect((await check("shop.com", grace))[1]).toMatchObject({ host: "shop.com", verified: true, primary: false })
+        expect(await lookup("shop.com")).toMatchObject({ id: "b", url: "https://b.sites.example.com" })
+        expect(await lookup("www.shop.com")).toMatchObject({ id: "a", url: "https://a.sites.example.com" })
+        expect((await domains("", { method: "GET" }))[1].items).toMatchObject([
+          { host: "a.sites.example.com", verified: true, primary: true },
+          { host: "shop.com", verified: false, primary: false, lostAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
+          { host: "www.shop.com", verified: true, primary: false },
+        ])
+        expect((await check("www.shop.com", grace))[0]).toBe(200)
+        expect(await primaries()).toEqual(["a.sites.example.com", "b.sites.example.com"])
+        const notes = await db.sql<{ tenant_id: string; user_id: string | null; detail: unknown }>`
+          select tenant_id, user_id, detail from cms_audit where action = 'domain'`
+        const last = notes
+          .map(({ tenant_id, user_id, detail }) => [tenant_id, user_id, settingsOf(detail)] as const)
+          .filter(
+            ([tenant, , { host, change }]) =>
+              host === "shop.com" && change !== "add" && (tenant === "b" || change === "lost"),
+          )
+        expect(last.sort(([one], [two]) => one.localeCompare(two))).toEqual([
+          ["a", null, { host: "shop.com", change: "lost" }],
+          ["b", "grace", { host: "shop.com", change: "verify" }],
+        ])
+        publish((await domains("", { method: "GET" }))[1].items[1])
+        expect(await check("shop.com")).toEqual([409, { message: HELD }])
+        records = {}
+        publish((await domains("", { method: "GET" }))[1].items[1])
+        const [status, back] = await check("shop.com")
+        expect([status, back]).toMatchObject([200, { host: "shop.com", verified: true, primary: false }])
+        expect(back).not.toHaveProperty("lostAt")
+        expect(await lookup("shop.com")).toMatchObject({ id: "a" })
+      })
+
+      test("a site without a first address whose last domain goes has no address, which is logged", async () => {
+        await verified("shop.com")
+        await db.run`delete from cms_domains where host = 'a.sites.example.com'`
+        await db.run`update cms_domains set is_primary = 1 where host = 'shop.com'`
+        records = {}
+        publish((await add("shop.com", grace))[1])
+        const logged: string[] = []
+        setServerLogger(createLogger({ sink: { write: (record) => void logged.push(JSON.stringify(record)) } }))
+        try {
+          expect((await check("shop.com", grace))[0]).toBe(200)
+        } finally {
+          setServerLogger(createLogger({ sink: createConsoleSink("json") }))
+        }
+        expect(logged.map((line) => JSON.parse(line).msg)).toEqual([
+          'cms: site "a" lost shop.com, its last verified domain, and has no address',
+        ])
+        expect(await lookup("shop.com")).toMatchObject({ id: "b" })
+        expect(await primaries()).toEqual(["b.sites.example.com"])
+      })
+
+      test("a cached page of either site that read useTenant is rendered again after the move", async () => {
+        await verified("shop.com")
+        records = {}
+        publish((await add("shop.com", grace))[1])
+        const useTenant = createTenantReader({ database: () => db })
+        let renders = 0
+        const page = cachedHandler(async (event) => `${(await useTenant(event))!.id} ${++renders}`, {
+          maxAge: 600,
+          base: "domain-answers",
+        })
+        const read = async (tenant: string) => {
+          const event = createEvent(new Request(`https://${tenant}.sites.example.com/page`))
+          eventInternals(event).tenant = { tenant } as SiteConfig
+          return (await runHandler(page, event)).text()
+        }
+        expect([await read("a"), await read("b"), await read("a")]).toEqual(["a 1", "b 2", "a 1"])
+        expect((await check("shop.com", grace))[0]).toBe(200)
+        expect([await read("a"), await read("b")]).toEqual(["a 3", "b 4"])
+      })
+
+      test("a lookup of the holder's record that gives no definite answer changes nothing", async () => {
+        await verified("shop.com")
+        records = {}
+        publish((await add("shop.com", grace))[1])
+        const before = await db.sql`select * from cms_domains order by tenant_id, host`
+        const answers = [
+          () => new Response("down", { status: 503 }),
+          () => Response.json({ Status: 2 }),
+          () => Response.json({ Status: 0, TC: true, Answer: [] }),
+          () => {
+            throw new DOMException("The operation timed out.", "TimeoutError")
+          },
+        ]
+        for (const second of answers) {
+          let questions = 0
+          const using: AdminDeps = {
+            ...deps,
+            fetch: async () => (questions++, second()),
+          }
+          expect(await check("shop.com", { ...grace, using })).toEqual([
+            502,
+            {
+              message:
+                "The check could not be completed: the DNS resolver gave no answer for _hamur.shop.com. Nothing changed; try again",
+            },
+          ])
+          expect(questions).toBe(1)
+        }
+        expect(await db.sql`select * from cms_domains order by tenant_id, host`).toEqual(before)
+        expect(await lookup("shop.com")).toMatchObject({ id: "a" })
+        const questions = asked.length
+        expect((await check("shop.com", grace))[0]).toBe(200)
+        expect(asked).toHaveLength(questions + 1)
+      })
+
+      test("of two claimants of a domain whose holder's record is gone one has it, and every site keeps one primary", async () => {
+        await signup("c", "cleo")
+        const cleo = { user: "cleo", tenant: "c" }
+        for (let round = 0; round < 6; round++) {
+          mountStorage("ratelimit", memoryDriver())
+          const host = `shop${round}.com`
+          await verified(host)
+          await domains(`/${host}`, { method: "PATCH", json: { primary: true } })
+          records = {}
+          for (const init of [grace, cleo]) publish((await add(host, init))[1])
+          const answers = await Promise.all([check(host, grace), check(host, cleo)])
+          expect(answers.map(([status]) => status).sort()).toEqual([200, 409])
+          const winner = answers[0]![0] === 200 ? "b" : "c"
+          expect(
+            await db.sql`select tenant_id from cms_domains where host = ${host} and verified_at is not null`,
+          ).toEqual([{ tenant_id: winner }])
+          expect(await primaries()).toEqual(["a.sites.example.com", "b.sites.example.com", "c.sites.example.com"])
+        }
+      })
+
+      test("a holder that makes the domain primary, removes it or adds it again meanwhile leaves one holder and one primary", async () => {
+        for (const [round, act] of [
+          (host: string) => domains(`/${host}`, { method: "PATCH", json: { primary: true } }),
+          (host: string) => domains(`/${host}`, { method: "DELETE" }),
+          async (host: string) => {
+            await domains(`/${host}`, { method: "DELETE" })
+            await add(host)
+          },
+        ].entries()) {
+          mountStorage("ratelimit", memoryDriver())
+          const host = `shop${round}.com`
+          await verified(host)
+          records = {}
+          publish((await add(host, grace))[1])
+          const [[status]] = await Promise.all([check(host, grace), act(host)])
+          expect(status).toBe(200)
+          expect(await lookup(host)).toMatchObject({ id: "b" })
+          expect(await primaries()).toEqual(["a.sites.example.com", "b.sites.example.com"])
+        }
       })
 
       test("two sites whose records both stand verify at once: one has the domain", async () => {
@@ -532,6 +716,13 @@ function suite(
         }
         expect((await check("shop.com", { using }))[1]).toMatchObject({ host: "shop.com", verified: false })
         expect(await lookup("shop.com")).toBeUndefined()
+      })
+
+      test("a host that can never be public is refused, unless the service runs under such a name itself", async () => {
+        expect((await add("shop.corp.internal"))[0]).toBe(422)
+        const using: AdminDeps = { ...deps, tenancy: { ...deps.tenancy!, baseDomain: "sites.localhost" } }
+        expect((await add("shop.corp.internal", { using }))[0]).toBe(201)
+        expect((await add("shop", { using }))[0]).toBe(422)
       })
 
       test("a domain is kept in lower case as punycode, and one that is no domain is a 422", async () => {
@@ -589,7 +780,7 @@ function suite(
           409,
           { message: "www.shop.com is not verified yet; check its TXT record first" },
         ])
-        expect(await primary("shop.com")).toEqual([200, { host: "shop.com", verified: true, primary: true }])
+        expect(await primary("shop.com")).toMatchObject([200, { host: "shop.com", verified: true, primary: true }])
         expect(await db.sql`select host from cms_domains where tenant_id = 'a' and is_primary = 1`).toEqual([
           { host: "shop.com" },
         ])

@@ -3,6 +3,7 @@ create table cms_domains_next (
   tenant_id text not null,
   verify_token text not null,
   verified_at text,
+  lost_at text,
   is_primary integer not null default 0,
   primary key (tenant_id, host)
 );

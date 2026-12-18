@@ -1,4 +1,4 @@
-alter table cms_domains drop primary key, add primary key (tenant_id, host);
+alter table cms_domains drop primary key, add primary key (tenant_id, host), add column lost_at datetime(3);
 
 create index cms_domains_host on cms_domains (host);
 

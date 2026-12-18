@@ -3,7 +3,7 @@ import type { AdminDomain } from "../src/server/admin/domains.ts"
 import { segment, type AdminApi, type Answer } from "./api.ts"
 import { button, el } from "./dom.ts"
 
-/** The domains of the site: each with its DNS record until it is verified, the primary one named, and the form that adds one. */
+/** The domains of the site: each with the DNS record that verifies and keeps it, the primary one named, one that went to another site marked, and the form that adds one. */
 export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): {
   element: HTMLElement
   loaded: Promise<void>
@@ -32,7 +32,8 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
     form.hidden = noResolver !== undefined
     missing.hidden = noResolver === undefined
     missing.textContent = noResolver ?? ""
-    list.replaceChildren(...items.map((domain) => row(domain, noResolver === undefined)))
+    const primary = items.find((domain) => domain.primary)?.host ?? "no address now"
+    list.replaceChildren(...items.map((domain) => row(domain, noResolver === undefined, primary)))
   }
 
   async function run(write: Promise<Answer<unknown>>, done: string): Promise<void> {
@@ -41,23 +42,33 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
     notice.textContent = answer.ok ? done : answer.message
   }
 
-  function row(domain: AdminDomain, checks: boolean): HTMLElement {
+  function row(domain: AdminDomain, checks: boolean, primary: string): HTMLElement {
     const path = `domains/${segment(domain.host)}`
     const act = (label: string, write: () => void) =>
       button(doc, label, write, { "aria-label": `${label} ${domain.host}` }).element
     const state = domain.primary ? "Primary" : domain.verified ? "Verified" : "Not verified"
+    const advice = domain.verified
+      ? "Leave this DNS record in place: once it is gone, another site that shows its own takes the domain. "
+      : "Add this DNS record, then press Check: "
     return el(doc, "li", {}, [
       el(doc, "strong", {}, [domain.host]),
       ` ${state}`,
+      ...(domain.lostAt
+        ? [
+            el(doc, "p", {}, [
+              `This site lost ${domain.host} on ${domain.lostAt.slice(0, 10)}: its DNS record was gone and another site showed its own. The site is at ${primary}.`,
+            ]),
+          ]
+        : []),
       ...(domain.record
         ? [
             el(doc, "p", {}, [
-              "Add this DNS record, then press Check: ",
+              advice,
               el(doc, "code", {}, [`${domain.record.name} ${domain.record.type} "${domain.record.value}"`]),
             ]),
           ]
         : []),
-      ...(domain.record && checks
+      ...(!domain.verified && checks
         ? [act("Check", () => void run(api.send("POST", `${path}/check`, {}), `${domain.host} is verified`))]
         : []),
       ...(domain.verified && !domain.primary

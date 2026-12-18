@@ -472,6 +472,48 @@ describe("the kept answers", () => {
   })
 })
 
+describe("a forgotten host", () => {
+  const A: Answer = { id: "a", hosts: ["a.com"], url: "https://shop.com", name: "A" }
+  const resolverOf = (source: TenantSource) =>
+    createTenantResolver({
+      site: resolveSite(siteBase({ url: "https://example.com" }, "production"), {}, "bun"),
+      tenants: new Map(),
+      source,
+      baseHosts: () => ["example.com"],
+      warn: () => {},
+      error: () => {},
+    })
+
+  test("is asked again at once, whether an answer or a miss was kept, and no other", async () => {
+    const table: Record<string, Answer> = { "a.com": A, "shop.com": { ...A, hosts: ["shop.com"] }, "c.com": C }
+    const { source, asked } = sourceOf(table)
+    const resolver = resolverOf(source)
+    for (const host of ["a.com", "shop.com", "c.com", "new.com"]) await resolver.resolve(host)
+    table["shop.com"] = { ...C, hosts: ["shop.com"] }
+    asked.length = 0
+    resolver.forget(["shop.com", "a.com"])
+    expect((await resolver.resolve("shop.com"))?.tenant).toBe("c")
+    for (const host of ["a.com", "c.com", "new.com"]) await resolver.resolve(host)
+    expect(asked).toEqual(["shop.com", "a.com"])
+    resolver.forget(["new.com"])
+    await resolver.resolve("new.com")
+    expect(asked.at(-1)).toBe("new.com")
+  })
+
+  test("is not kept by a lookup that was running", async () => {
+    const answers: Array<(answer: Answer) => void> = []
+    const resolver = resolverOf({ lookup: () => new Promise((resolve) => answers.push(resolve)) })
+    const first = resolver.resolve("shop.com")
+    resolver.forget(["shop.com"])
+    answers[0]!({ ...A, hosts: ["shop.com"] })
+    await Promise.resolve()
+    while (answers.length < 2) await new Promise((resolve) => setTimeout(resolve, 0))
+    answers[1]!({ ...C, hosts: ["shop.com"] })
+    expect((await first)?.tenant).toBe("c")
+    expect((await resolver.resolve("shop.com"))?.tenant).toBe("c")
+  })
+})
+
 describe("a socket route on cloudflare", () => {
   function sockets(table: Record<string, Answer | Error>) {
     const { source } = sourceOf(table)

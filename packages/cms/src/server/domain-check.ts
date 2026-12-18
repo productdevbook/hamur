@@ -1,14 +1,16 @@
 import type { HamurEvent } from "hamur/server"
-import { hostProblem, sourceAnswers } from "hamur/server/internal"
+import { sourceAnswers } from "hamur/server/internal"
 
 /** Below `app.baseURL`: what a TLS terminator asks before it requests a certificate for a host. */
 export const DOMAIN_CHECK = "/_hamur/cms/domains/check"
 
 const answer = (status: 200 | 404) => new Response(null, { status, headers: { "cache-control": "no-store" } })
 
+const HOST = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
 /**
  * A host as `cms_domains` holds it, in lower case, an IDN as punycode and without the dot at its end; `undefined` for what is no
- * host name of two labels or more under a public suffix.
+ * host name of two labels or more.
  */
 export function domainOf(value: unknown): string | undefined {
   if (typeof value !== "string" || value.length > 1_000 || /[\s:*/\\@?#[\]%]/.test(value)) return undefined
@@ -18,7 +20,7 @@ export function domainOf(value: unknown): string | undefined {
   } catch {
     return undefined
   }
-  return hostProblem(host) === undefined ? host : undefined
+  return HOST.test(host) ? host : undefined
 }
 
 /**

@@ -21,7 +21,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["id"],
   },
   cms_domains: {
-    columns: ["host", "tenant_id", "verify_token", "verified_at", "is_primary"],
+    columns: ["host", "tenant_id", "verify_token", "verified_at", "lost_at", "is_primary"],
     primaryKey: ["tenant_id", "host"],
   },
   cms_memberships: {
