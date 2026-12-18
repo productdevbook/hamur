@@ -694,12 +694,16 @@ action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
         for (const [index, path] of forms.entries()) {
           await createEntry(writer("a", at), "posts", {
             id: `p${index}`,
-            path,
+            path: path === "/locked/" ? "/slashed" : path,
             data: { title: `Secret ${index}`, description: "Secret" },
             body: md("Secret"),
           })
           await publishEntry(writer("a", at), "posts", `p${index}`, { version: 1 })
         }
+        // A save drops the slash at a path's end; a row written any other way may hold one.
+        await db.run`update cms_entries set path = '/locked/' where tenant_id = 'a' and path = '/slashed'`
+        const stored = await db.sql<{ path: string }>`select path from cms_entries where tenant_id = 'a'`
+        expect(stored.map(({ path }) => path).sort()).toEqual([...forms].sort())
         await published("a", "posts", "open", { title: "Open" })
         await announce()
         const { body, get } = serve()

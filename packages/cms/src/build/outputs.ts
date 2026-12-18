@@ -7,13 +7,20 @@ export async function dbPages(rootDir: string): Promise<string[]> {
 }
 
 /**
- * `#hamur/cms/outputs`, the page collections `<path>.md` and the sitemap read; with `@hamur/seo`, the CMS's sitemap source, but in a
+ * `#hamur/cms/outputs`, the page collections `<path>.md` and the sitemap read and what `content.llms` lists; with `@hamur/seo`, the CMS's sitemap source, but in a
  * static build, whose sitemap lists the pages it prerenders.
  */
 export async function setupOutputs(hamur: HamurContext): Promise<void> {
   addTemplate({
     filename: "cms/outputs",
-    getContents: async () => `export const pages = ${JSON.stringify(await dbPages(hamur.options.rootDir))};\n`,
+    server: true,
+    getContents: async () =>
+      [
+        'export * as llms from "#hamur/content/llms";',
+        'export { default as llmsFull } from "#hamur/content/llms-full";',
+        `export const pages = ${JSON.stringify(await dbPages(hamur.options.rootDir))};`,
+        "",
+      ].join("\n"),
   })
   const isStatic = runtimeName(hamur.options.preset) === "static" && !hamur.options.dev
   if (isStatic || !hasModule("@hamur/seo")) return

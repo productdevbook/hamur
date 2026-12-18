@@ -508,7 +508,7 @@ test(
       "content.config.ts": `export default { collections: { ${config.join(", ")} } }`,
     })
     const hamur = await createContext({ rootDir: app.root })
-    expect(await hamur.vfs.source("#hamur/cms/outputs", "server")).toBe('export const pages = ["posts","docs"];\n')
+    expect(await hamur.vfs.source("#hamur/cms/outputs", "server")).toContain('export const pages = ["posts","docs"];\n')
     expect(sitemapSourcesOf(hamur)).toEqual([join(import.meta.dir, "server/sitemap.ts")])
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(sitemapSourcesOf(plain)).toEqual([])

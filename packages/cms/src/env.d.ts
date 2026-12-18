@@ -14,6 +14,10 @@ declare module "#hamur/cms/publish" {
 declare module "#hamur/cms/outputs" {
   /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
   export const pages: string[]
+  /** `#hamur/content/llms`, under a name of its own: the published types of `@hamur/content` do not declare its module. */
+  export const llms: import("./server/outputs.ts").LlmsTemplate
+  /** `#hamur/content/llms-full`. */
+  export const llmsFull: Readonly<Record<string, string>>
 }
 
 declare module "#hamur/cms/admin" {
