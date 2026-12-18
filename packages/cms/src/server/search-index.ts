@@ -366,14 +366,17 @@ export function createSearchIndexes({
       }
     }
     if (!deleted.size) return
+    let withdrew = false
     await changeState(run, ASK_PATIENCE_MS, ({ replaced = [], ...now }) => {
       const kept = replaced.filter(({ hash }) => !deleted.has(hash))
       const rest = { ...now, ...(kept.length ? { replaced: kept } : {}) }
       if (now.hash === undefined || !deleted.has(now.hash)) return rest
       // A run took this hash again while its file was deleted.
       const { hash: _hash, built: _built, ...withdrawn } = rest
+      withdrew = true
       return { ...withdrawn, wanted: want() }
     })
+    if (withdrew) await revalidateTag(collectionTag(run.tenant, run.collection), { mode: "expire" })
   }
 
   const isWaiting = ({ asked }: SearchState) => asked !== undefined && since(asked) < HEAL_WAIT_MS

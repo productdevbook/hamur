@@ -227,12 +227,15 @@ async function migrationsOf(dialect: Dialect) {
   )
 }
 
+const useStore = () =>
+  setDbStore({ ...createEntryStore({ database: () => db }), searchIndex: (name) => indexes.reader(name) })
+
 function suite(name: string, dialect: Dialect, open: () => Connector | Promise<Connector>, skip?: string) {
   describe.skipIf(skip !== undefined)(skip ? `${name} (skipped: ${skip})` : name, () => {
     beforeAll(async () => {
       db = createDatabase("default", dialect, open)
       await migrate(db, await migrationsOf(dialect))
-      setDbStore({ ...createEntryStore({ database: () => db }), searchIndex: (name) => indexes.reader(name) })
+      useStore()
     })
     afterAll(() => db.close())
     beforeEach(async () => {
@@ -457,6 +460,8 @@ describe("runs and files", () => {
     reads = queued.length = logged.length = 0
     dir = await mkdtemp(join(tmpdir(), "hamur-cms-search-"))
     own()
+    useStore()
+    serve()
   })
   afterEach(async () => {
     setSystemTime()
@@ -731,17 +736,38 @@ describe("runs and files", () => {
     await sweep()
     expect(queued).toEqual([])
   }
-  const never = new Promise<never>(() => {})
+  /** A step that never ends, and what resolves once a run is in it. */
+  const hang = () => {
+    const { promise: reached, resolve } = Promise.withResolvers<void>()
+    const step = () => {
+      resolve()
+      return new Promise<never>(() => {})
+    }
+    return { reached, step }
+  }
+  /** Mounts a `data` storage; `tried` resolves once the lock `name` is asked for after the call. */
+  const watchLocks = () => {
+    const data = memoryDriver()
+    const increment = data.increment!.bind(data)
+    const waiting = new Map<string, () => void>()
+    data.increment = (key, ...rest) => {
+      waiting.get(key)?.()
+      return increment(key, ...rest)
+    }
+    mountStorage("data", data)
+    return (name: string) => new Promise<void>((resolve) => void waiting.set(name, resolve))
+  }
 
-  test.each<[string, () => Partial<SearchIndexOptions>]>([
-    ["in its burst", () => ({ wait: () => never })],
-    ["between reading its rows and storing", () => ({ entries: () => never })],
-    ["while it stores the file", () => ({ blob: blobWith({ put: () => never }) })],
+  test.each<[string, (step: () => Promise<never>) => Partial<SearchIndexOptions>]>([
+    ["in its burst", (step) => ({ wait: step })],
+    ["between reading its rows and storing", (step) => ({ entries: step })],
+    ["while it stores the file", (step) => ({ blob: blobWith({ put: step }) })],
   ])("a run killed %s is asked again five minutes later, with an index in place", async (_, options) => {
     const old = await unpublishedOne()
-    own({ ...one, ...options() })
+    const { reached, step } = hang()
+    own({ ...one, ...options(step) })
     void indexes.run(A, { log })
-    await Bun.sleep(20)
+    await reached
     await healed(old)
     expect(WANTED_AFTER_MS).toBe(300_000)
   })
@@ -764,7 +790,8 @@ describe("runs and files", () => {
     async (_, edit) => {
       const cache = memoryDriver()
       let killed = false
-      mountStorage("cache", { ...cache, increment: (...args) => (killed ? never : cache.increment!(...args)) })
+      const { reached, step } = hang()
+      mountStorage("cache", { ...cache, increment: (...args) => (killed ? step() : cache.increment!(...args)) })
       const limited = { ...one, maxBytes: 2048 }
       own(limited)
       rows = { one: "first", two: "second" }
@@ -775,7 +802,7 @@ describe("runs and files", () => {
       edit()
       killed = true
       void indexes.run(A, { log })
-      await Bun.sleep(30)
+      await reached
       killed = false
       const { hash, wanted } = (await stateOf("a"))!
       expect(hash).not.toBe(old)
@@ -833,18 +860,21 @@ describe("runs and files", () => {
   })
 
   test("a run and an ask that find the state's lock held give up, and the ask enqueues nothing", async () => {
+    const tried = watchLocks()
     const old = await unpublishedOne()
     const lock = "lock:cms:search-state:a:posts"
     await useStorage("data").increment(lock, 1)
+    const runTried = tried(lock)
     const run = indexes.run(A, { log })
-    await Bun.sleep(50)
+    await runTried
     later(30_000)
     await run
     expect(logged).toEqual([
       'cms search index of "posts" for site "a" could not be stored, as another change of it holds its lock; the previous index stays',
     ])
+    const askTried = tried(lock)
     const ask = indexes.ask("a", "posts").catch((error: Error) => error.message)
-    await Bun.sleep(50)
+    await askTried
     later(5000)
     expect(await ask).toBe(
       'cms search index of "posts" for site "a" could not be marked as wanted, as another change of it holds its lock',
@@ -914,18 +944,20 @@ describe("runs and files", () => {
     later(KEEP_REPLACED_MS)
     rows.one = "first"
     const store = blobWith()()
+    const { payload } = serve({ routeRules: { "/": { swr: 86_400 } } })
     own({
       ...one,
       blob: blobWith({
         delete: async (paths) => {
           await indexes.run(A, { log })
+          expect((await payload("http://a.com/"))!.posts).toBe(first)
           await store.delete(paths)
         },
       }),
     })
     await sweep()
     expect((await stateOf("a"))!.hash).toBeUndefined()
-    expect(await serve().payload("http://a.com/")).toEqual({ posts: null })
+    expect(await payload("http://a.com/")).toEqual({ posts: null })
     own(one)
     later(WANTED_AFTER_MS)
     await sweep()
@@ -1052,8 +1084,15 @@ describe("runs and files", () => {
       enqueue: async (run) => void queued.push(run),
     })
     const drain = new AbortController()
+    const { promise: waits, resolve } = Promise.withResolvers<void>()
+    Object.defineProperty(drain.signal, "addEventListener", {
+      value: (type: string, listener: () => void) => {
+        EventTarget.prototype.addEventListener.call(drain.signal, type, listener)
+        resolve()
+      },
+    })
     const run = indexes.run({ tenant: "a", collection: "posts" }, { log, signal: drain.signal })
-    await Bun.sleep(5)
+    await waits
     expect(reads).toBe(0)
     drain.abort()
     await run
@@ -1091,8 +1130,8 @@ describe("runs and files", () => {
         throw new Error("no database")
       },
     })
-    expect(indexes.run({ tenant: "a", collection: "posts" }, { log })).rejects.toThrow("no database")
-    while (!queued.length) await Bun.sleep(1)
+    await expect(indexes.run({ tenant: "a", collection: "posts" }, { log })).rejects.toThrow("no database")
+    expect(queued).toHaveLength(1)
     await runQueued()
     expect((await serve().payload("http://a.com/"))!.posts).toMatch(/^[0-9a-f]{64}$/)
   })

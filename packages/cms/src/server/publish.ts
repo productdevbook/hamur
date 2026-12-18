@@ -877,11 +877,14 @@ export interface SearchSweep {
  * announce does not skip. A deleted entry has no row to mark: its row in `cms_deletes` keeps the `announced_version` the row had,
  * is announced the same way from it, and goes, as does one an announce of a later version covers. `expired`, for an entry whose
  * `unpublish_at` has passed, announces it even when its version is announced.
+ *
+ * An ask that fails holds back no event: before the version is marked, a row of `cms_deletes` with the version negated, which no write
+ * has, keeps the ask for the next sweep, and goes once an ask succeeds.
  */
 export async function announceEntry(
   db: Database,
   announcement: Announcement,
-  { expired = false, search }: { expired?: boolean; search?: AskSearch | undefined } = {},
+  { expired = false, search, log }: { expired?: boolean; search?: AskSearch | undefined; log?: Sweep["log"] } = {},
 ): Promise<void> {
   const { tenant, collection, id, version } = announcement
   const entry = { tenant, collection, id }
@@ -897,9 +900,25 @@ export async function announceEntry(
   if (covered && !deletes.length) return
   const settings = (await isSingleton(db, tenant, collection)) ? [settingsTag(tenant)] : []
   await revalidateTag([...entryTags(tenant, collection, id), ...settings], { mode: "expire" })
-  await search?.(tenant, collection)
+  let asked = true
+  try {
+    await search?.(tenant, collection)
+  } catch (error) {
+    asked = false
+    const unasked = statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) VALUES (${[tenant, collection, id, -Math.abs(version), -Math.abs(version)].map(bind).join(", ")}) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE version = version" : "ON CONFLICT DO NOTHING"}`,
+    )
+    await db.run`${unasked}`
+    const logger = log ?? useLogger().child({ name: "cms" })
+    logger.error(
+      error,
+      `cms: the search index of ${JSON.stringify(collection)} for site ${JSON.stringify(tenant)} could not be asked for; the next sweep asks again`,
+    )
+  }
   for (const pending of deletes) {
     const deleted = versionOf(pending.version)
+    if (deleted < 0 && !asked) continue
     await emitWrites(db, entry, versionOf(pending.announced_version), deleted, false, async (at) => {
       await db.run`UPDATE cms_deletes SET announced_version = ${at} WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version = ${deleted} AND announced_version < ${at}`
     })
@@ -969,7 +988,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const announce =
     sweep.announce ??
     ((announcement: Announcement, expired: boolean) =>
-      announceEntry(db, announcement, { expired, search: sweep.search }))
+      announceEntry(db, announcement, { expired, search: sweep.search, log }))
   const log = sweep.log ?? useLogger().child({ name: "cms" })
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,
@@ -1048,6 +1067,8 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
 /** The lease of `cms:due` in seconds, one schedule apart: the sweep stops taking steps `SWEEP_MARGIN` ms before it ends. */
 const LEASE = 60
 const SWEEP_MARGIN = 10_000
+/** The end of the sweep's time, in ms, that announces leave to the search indexes. */
+const SEARCH_SHARE = 10_000
 const SINCE_KEY = "cms:due:since"
 
 type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
@@ -1074,14 +1095,14 @@ export async function runDue(db: Database, log?: Sweep["log"], search?: SearchSw
     async () => {
       const storage = useStorage("data")
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
-      const holds = () => Date.now() < stop
+      const entriesStop = search ? stop - SEARCH_SHARE : stop
       const next = await sweepDue(db, {
-        holds,
+        holds: () => Date.now() < entriesStop,
         ...(since ? { since } : {}),
         ...(log ? { log } : {}),
         ...(search ? { search: search.ask } : {}),
       })
-      if (next && holds())
+      if (next && Date.now() < stop)
         await storage.setItem(SINCE_KEY, { at: next.at.toISOString(), ...(next.entry ? { entry: next.entry } : {}) })
       await search?.sweep({ until: stop, log: log ?? useLogger().child({ name: "cms" }) })
     },
