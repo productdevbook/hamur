@@ -69,6 +69,8 @@ export interface ErrorSource {
 export const ErrorKey: InjectionKey<ErrorSource> = Symbol("hamur-error")
 export const HeadKey: InjectionKey<Head> = Symbol("hamur-head")
 export const HeadPatchesKey: InjectionKey<Array<() => void>> = Symbol("hamur-head-patches")
+/** The component files the documents of a server render wait on. */
+export const DocumentWaitsKey: InjectionKey<Array<Promise<void>>> = Symbol("hamur-document-waits")
 export const StateKey: InjectionKey<State> = Symbol("hamur-state")
 interface NavigationSource {
   get(): NavigationState

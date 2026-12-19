@@ -3,12 +3,13 @@ import type { MarkdownSource } from "hamur/adapter"
 
 function module(source: MarkdownSource): { contents: string; extension: string } {
   const { imports, value, props, head } = markdownPageCode(source)
-  const contents = `${imports}import { MarkdownRenderer, useHead } from "@hamur/adapter-html";
+  const contents = `${imports}import { useHead } from "@hamur/adapter-html";
+import { MarkdownTree } from "@hamur/adapter-html/markdown-tree";
 
 const value = ${value};
 
 export default function MarkdownPage() {
-${head ? `  useHead(${head});\n` : ""}  return MarkdownRenderer(${props});
+${head ? `  useHead(${head});\n` : ""}  return MarkdownTree(${props});
 }
 `
   return { contents, extension: ".js" }

@@ -144,15 +144,15 @@ export function repaintPage(): void {
   repaint?.()
 }
 
-/** Paints again once `loading` settled, unless another paint came since; what that paint throws shows the app error page. */
-function repaintAfter(loading: Promise<unknown>, app: AppContext): void {
+/** Paints again with `again` once `loading` settled, unless another paint came since; what that paint throws shows the app error page. */
+export function repaintAfter(loading: Promise<unknown>, app: AppContext | undefined, again = repaintPage): void {
   const count = paints
   void loading.then(() => {
     if (count !== paints) return
     try {
-      repaint?.()
+      again()
     } catch (error) {
-      app.error?.show(error)
+      app?.error?.show(error)
     }
   })
 }
@@ -170,6 +170,35 @@ export function repaintWithData(count: number): void {
   } finally {
     keepingData = false
   }
+}
+
+let hasRenderer = false
+
+/** Marks that a loaded module renders documents, so `hydrate` keeps those of the first page. */
+export function keepingDocuments<T>(files: T): T {
+  hasRenderer = true
+  return files
+}
+
+export const keepsDocuments = (): boolean => hasRenderer
+
+/** The documents the paint in progress and the one before it showed, by the entry and the order they render in. */
+let documents = { paint: 0, shown: new Map<string, unknown>(), before: new Map<string, unknown>() }
+let documentPlaces = new Map<string, number>()
+
+/** Keeps what a document shows in this paint; for one whose files load, `shown` unset, gives what the paint before showed in its place. */
+export function keepDocument<T>(entry: string | undefined, shown: T | undefined): T | undefined {
+  if (documents.paint !== paints) {
+    const before = documents.paint === paints - 1 ? documents.shown : new Map<string, unknown>()
+    documents = { paint: paints, shown: new Map(), before }
+    documentPlaces = new Map()
+  }
+  const at = documentPlaces.get(entry ?? "") ?? 0
+  documentPlaces.set(entry ?? "", at + 1)
+  const place = `${entry ?? ""} ${at}`
+  const kept = shown ?? (documents.before.get(place) as T | undefined)
+  if (kept) documents.shown.set(place, kept)
+  return kept
 }
 
 export function isRepaintingWithData(): boolean {

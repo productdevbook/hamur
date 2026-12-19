@@ -330,6 +330,8 @@ How an adapter's `MarkdownRenderer` finds the components a document names. `#ham
 
 `loadDocument(value)` loads the files of a document ahead of its render, as a loader that fetches one does; it resolves at once while no module with a renderer ran.
 
+@include samples/api/adapter-documents.ts
+
 ```ts
 type DocumentFiles = Readonly<Record<string, () => Promise<{ default: unknown }>>>
 interface DocumentComponents<Component> {

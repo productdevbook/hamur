@@ -2096,7 +2096,7 @@ describe("renderComponent", () => {
   })
 })
 
-const { MarkdownRenderer } = await import("./index.ts")
+const { MarkdownTree } = await import("./markdown-tree.ts")
 import {
   COMPONENT_AST,
   MARKDOWN_AST,
@@ -2108,18 +2108,18 @@ import {
 const { default: MarkdownAlert } = await import("./test/MarkdownAlert.svelte")
 const { default: MarkdownBadge } = await import("./test/MarkdownBadge.svelte")
 
-describe("MarkdownRenderer", () => {
+describe("MarkdownTree", () => {
   test("renders the Markdown AST on the server, an internal link through Link", async () => {
-    expectMarkdownHtml(await html([{ id: "p", component: MarkdownRenderer, props: { value: MARKDOWN_AST } }]))
+    expectMarkdownHtml(await html([{ id: "p", component: MarkdownTree, props: { value: MARKDOWN_AST } }]))
   })
 
   test("never sets a DOM property, style, key or ref from a prop; html nodes only with html", async () => {
-    expectPropertyHtml(await html([{ id: "p", component: MarkdownRenderer, props: { value: PROPERTY_AST } }]))
+    expectPropertyHtml(await html([{ id: "p", component: MarkdownTree, props: { value: PROPERTY_AST } }]))
     expect(
       await html([
         {
           id: "p",
-          component: MarkdownRenderer,
+          component: MarkdownTree,
           props: { value: ["root", {}, ["html", {}, "<b>raw</b>"]], raw: (raw: string) => raw },
         },
       ]),
@@ -2131,7 +2131,7 @@ describe("MarkdownRenderer", () => {
       await html([
         {
           id: "p",
-          component: MarkdownRenderer,
+          component: MarkdownTree,
           props: { value: COMPONENT_AST, components: { alert: MarkdownAlert, badge: MarkdownBadge } },
         },
       ]),

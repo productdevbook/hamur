@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { join } from "node:path"
 import * as adapterIndex from "./index.ts"
 import {
   Teleport,
@@ -210,6 +211,30 @@ describe("render", () => {
         rest += decoder.decode(chunk.value)
       expect(settled).toBe(true)
       expect(rest).toContain("<p>slow done</p>")
+    })
+
+    test("the components of a document that streams are named before the answer starts, behind async data too, and a file that fails rejects the render", async () => {
+      const run = Bun.spawn(
+        [
+          "bun",
+          "--preload",
+          join(import.meta.dir, "../../../tests/utils/vue-sfc.ts"),
+          join(import.meta.dir, "test/document-stream.ts"),
+        ],
+        { stdout: "pipe", stderr: "pipe" },
+      )
+      const [out, err, code] = await Promise.all([
+        new Response(run.stdout).text(),
+        new Response(run.stderr).text(),
+        run.exited,
+      ])
+      expect(err).toBe("")
+      expect(code).toBe(0)
+      expect(JSON.parse(out)).toEqual({
+        direct: { names: ["alert"], html: "<main><h1>shell</h1><aside>alert</aside></main>" },
+        behindData: { names: ["badge"], html: "<main><h1>shell</h1><i>badge</i></main>" },
+        failed: "no such file",
+      })
     })
 
     test("a throw in the shell rejects the render", async () => {
@@ -3858,7 +3883,7 @@ describe("renderComponent", () => {
   })
 })
 
-import { MarkdownRenderer } from "./index.ts"
+import { MarkdownTree } from "./markdown-tree.ts"
 import {
   COMPONENT_AST,
   MARKDOWN_AST,
@@ -3868,13 +3893,13 @@ import {
   expectPropertyHtml,
 } from "../../../tests/utils/markdown-renderer.ts"
 
-describe("MarkdownRenderer", () => {
+describe("MarkdownTree", () => {
   test("renders the Markdown AST on the server, an internal link through Link", async () => {
     expectMarkdownHtml(
       await text(
         (
           await render(
-            context([{ id: "p", component: { setup: () => () => h(MarkdownRenderer, { value: MARKDOWN_AST }) } }]),
+            context([{ id: "p", component: { setup: () => () => h(MarkdownTree, { value: MARKDOWN_AST }) } }]),
           )
         ).body,
       ),
@@ -3884,8 +3909,7 @@ describe("MarkdownRenderer", () => {
   test("Vue SSR writes no innerHTML, textContent, .prop, style, key or ref from a prop; html nodes only with html", async () => {
     const page = async (props: Record<string, unknown>) =>
       text(
-        (await render(context([{ id: "p", component: { setup: () => () => h(MarkdownRenderer, props as never) } }])))
-          .body,
+        (await render(context([{ id: "p", component: { setup: () => () => h(MarkdownTree, props as never) } }]))).body,
       )
     const out = await page({ value: PROPERTY_AST })
     expectPropertyHtml(out)
@@ -3922,7 +3946,7 @@ describe("MarkdownRenderer", () => {
               id: "p",
               component: {
                 setup: () => () =>
-                  h(MarkdownRenderer, { value: COMPONENT_AST, components: { alert: Alert, badge: Badge } }),
+                  h(MarkdownTree, { value: COMPONENT_AST, components: { alert: Alert, badge: Badge } }),
               },
             },
           ]),
@@ -3939,7 +3963,7 @@ describe("MarkdownRenderer", () => {
               id: "p",
               component: {
                 setup: () => () =>
-                  h(MarkdownRenderer, {
+                  h(MarkdownTree, {
                     value: ["plain", { title: "kept", onclick: "alert(7)", innerHTML: "<b>x</b>" }],
                     components: { plain: Plain },
                   }),

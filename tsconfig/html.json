@@ -39,6 +39,8 @@
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
       "@hamur/alpine": ["../packages/alpine/src/index.ts"],
+      "@hamur/adapter-html/markdown": ["../packages/adapter-html/src/markdown.ts"],
+      "@hamur/adapter-html/markdown-tree": ["../packages/adapter-html/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
     }
   },

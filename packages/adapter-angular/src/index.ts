@@ -28,8 +28,6 @@ export {
   injectLoadingIndicator,
   injectRouteAnnouncer,
 } from "./indicators.ts"
-export { MarkdownRenderer } from "./markdown.ts"
-export type { MarkdownRendererProps } from "./markdown.ts"
 export { Island } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export { Form, injectAction, injectForm, injectFormStatus, injectOptimistic } from "./form.ts"

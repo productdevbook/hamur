@@ -1,29 +1,31 @@
-import { markdownProse, markdownView, writeMarkdownView } from "hamur/adapter"
-import type { MarkdownDocument, MdNode } from "hamur/markdown"
-import { Link } from "./index.ts"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
+import list from "#hamur/markdown-components"
+import { currentState, keepDocument, keepingDocuments, paintCount, repaintAfter, repaintWithData } from "./context.ts"
+import { renderAgainAfter } from "./island-html.ts"
+import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
-export interface MarkdownRendererProps {
-  /** A Markdown AST node, a list of nodes, or a document, which renders its `ast`. */
-  value: MdNode | MdNode[] | MarkdownDocument
-  /** Components by Markdown component name (kebab case), each called with the node's props, `children` and a string argument per named slot. */
-  components?: Record<string, (props: Record<string, any>) => string>
-  /** Renders `html` nodes, writing what it returns as their inner HTML; without it they are left out. A Markdown page under config `markdown.html` passes the core's Trusted Types writer. */
-  raw?: (html: string) => string
+type Components = NonNullable<MarkdownTreeProps["components"]>
+
+export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "components"> {
+  /** Components by Markdown component name (kebab case), each in place of its file `app/components/content/<PascalName>.<ext>` and called with the node's props, `children` and a string argument per named slot. `false` renders with no component. */
+  components?: Components | false
 }
 
-/** Renders the Markdown AST as an HTML string, an internal link through `Link`, a component node through its function in `components`. */
-export function MarkdownRenderer({ value, components: given = {}, raw }: MarkdownRendererProps): string {
-  const { value: nodes, components } = markdownProse(value, given)
-  const writers = Object.fromEntries(
-    Object.entries(components).map(([name, component]) => [
-      name,
-      (props: Record<string, unknown>, children: string, slots: Record<string, string>) =>
-        component({ ...props, ...slots, ...(children === "" ? {} : { children }) }),
-    ]),
-  )
-  return writeMarkdownView(markdownView(nodes, { html: raw !== undefined, components }), {
-    components: writers,
-    link: (to, attrs, children) => Link({ ...attrs, to, children } as Parameters<typeof Link>[0]),
-    raw: (html) => `<hamur-html style="display:contents">${raw!(html)}</hamur-html>`,
-  })
+const files = /* @__PURE__ */ keepingDocuments(/* @__PURE__ */ documentFiles(list))
+const isServer = typeof document === "undefined"
+
+/** Renders the Markdown AST as an HTML string with the component files its names have. While they load, the server renders again and the browser writes the document the page showed there, `""` without one, and paints again. */
+export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): string {
+  const state = currentState()
+  const { components, loading } = documentComponents(state?.app, value, files, given)
+  if (loading && isServer) {
+    renderAgainAfter(loading)
+    return ""
+  }
+  if (loading) {
+    const paint = paintCount()
+    repaintAfter(loading, state?.app, () => repaintWithData(paint))
+  }
+  const shown = isServer ? { value, components } : keepDocument(state?.id, loading ? undefined : { value, components })
+  return shown ? MarkdownTree({ ...shown, raw }) : ""
 }
