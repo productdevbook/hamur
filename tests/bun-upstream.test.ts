@@ -345,6 +345,19 @@ for await (const chunk of Bun.stdin.stream()) {
 }, 60_000)
 
 describe("what Bun still does wrong: when one fails, Bun has fixed it and our workaround or note goes", () => {
+  test("the dev server loads a file imported with two types once", async () => {
+    const server = await bunPage({
+      "entry.ts":
+        'import raw from "./settings.data" with { type: "text" }\nimport parsed from "./settings.data" with { type: "toml" }\nconsole.log(raw, parsed)\n',
+      "settings.data": 'name = "marked"\n',
+    })
+    cleanups.push(server.stop)
+    const script = /<script[^>]*\bsrc="([^"]+)"/.exec(await (await fetch(server.origin)).text())?.[1]
+    expect(script).toBeString()
+    const text = await (await fetch(new URL(script!, server.origin))).text()
+    expect(text.match(/marked/g)).toHaveLength(1)
+  })
+
   // oven-sh/bun#50076
   describe("a new HTTP/3 connection while the server drains gets no answer, and no refusal", () => {
     const CLIENT = `const [url, ms] = process.argv.slice(2)

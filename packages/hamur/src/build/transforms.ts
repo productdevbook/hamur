@@ -7,7 +7,7 @@ import { adapterLabel } from "../adapter/load.ts"
 import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
 import { isInside } from "../dev/watch.ts"
 import { runtimeName } from "../presets/index.ts"
-import { sqliteGuardStep } from "./assets.ts"
+import { oneTypeStep, sqliteGuardStep } from "./assets.ts"
 import { assetUrlStep } from "./asset-url.ts"
 import { asyncDataHandlerStep } from "./async-data-handlers.ts"
 import { callSiteStep, type CallSiteScope } from "./call-sites.ts"
@@ -201,7 +201,7 @@ export function withTransforms(
     hamur.options.build.extractAsyncDataHandlers &&
     runtimeName(hamur.options.preset) === "static"
   const checks = [
-    ...(client && !hamur.options.dev ? [sqliteGuardStep(hamur)] : []),
+    ...(client ? [hamur.options.dev ? oneTypeStep(hamur) : sqliteGuardStep(hamur)] : []),
     ...(warn ? [envReadsStep(hamur.options.rootDir, warn)] : []),
     ...(foreignIslands(hamur).length ? [islandImportsStep(hamur)] : []),
     guard.importScan,

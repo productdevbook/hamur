@@ -704,7 +704,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1421](/errors/HAMUR_E1421) | An import has a query and a type attribute |  |
 | [HAMUR_E1422](/errors/HAMUR_E1422) | The adapter has no svgComponent |  |
 | [HAMUR_E1423](/errors/HAMUR_E1423) | An import has a query Hamur does not know |  |
-| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types | retired |
+| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types in hamur dev |  |
 | [HAMUR_E1425](/errors/HAMUR_E1425) | Bun.Image could not decode a file |  |
 | [HAMUR_E1426](/errors/HAMUR_E1426) | A stylesheet needs the css module |  |
 | [HAMUR_E1427](/errors/HAMUR_E1427) | A file has no loader |  |

@@ -2767,11 +2767,12 @@ export const DIAGNOSTICS = {
     fix: "Use one of the queries the message lists, or remove it.",
   },
   HAMUR_E1424: {
-    title: "A file is imported with two types",
-    message: '{shown} is imported with type "{first}" and type "{second}"; a file takes one type per build',
-    cause: "One file is imported twice with different `type` attributes, and a build took one type per file.",
-    fix: "Import it with one type everywhere.",
-    retired: true,
+    title: "A file is imported with two types in hamur dev",
+    message:
+      '{shown} is imported with type "{first}" and type "{second}"; hamur build takes both, hamur dev takes one type per file',
+    cause:
+      "Browser code imports one file with two `type` attributes. `hamur build` loads the file once per type; Bun's dev server loads it once, so one of the imports would get the other's value.",
+    fix: "Import it with one type everywhere, or read the text with `?raw`.",
   },
   HAMUR_E1425: {
     title: "Bun.Image could not decode a file",

@@ -383,7 +383,7 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
         })
       }
       if (resolvers.length && loaders.length) {
-        // The dev client's packages are left to Bun, which picks their browser build; Bun.resolveSync picks the server's.
+        // Relative imports only in the dev client: Bun.resolveSync picks a package's server build, a second copy beside the browser build Bun picks for the app.
         const filter = !ssr && runtime.hamur.options.dev ? /^\.{1,2}\// : resolveFilter(/.*/)
         build.onResolve({ filter, namespace: NAMESPACE }, (args) => {
           const first = [...ids.importersOf(args.importer)][0]

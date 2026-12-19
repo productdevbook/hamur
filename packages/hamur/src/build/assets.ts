@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { basename, extname, join, relative } from "node:path"
+import { basename, dirname, extname, join, relative } from "node:path"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { shownPath } from "../config/errors.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
@@ -355,6 +355,54 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
             diagnostic("HAMUR_E1428", { specifier: JSON.stringify(specifier) }),
             { at: `${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}` },
           )
+      }
+      return undefined
+    },
+  }
+}
+
+/**
+ * Bun's dev server loads a file once, with the first type it meets, where a build loads it once per type. A chain check of the
+ * dev client: it fails on a second type of a file; a plain import, `type: "file"` and a macro are not counted.
+ */
+export function oneTypeStep(hamur: HamurContext): ChainStep {
+  const { rootDir } = hamur.options
+  const typedBy = new Map<string, Map<string, string>>()
+  const typedIn = (path: string, source: string) =>
+    [...importUses(source)].flatMap(([specifier, uses]) => {
+      const typed = uses.filter(({ type }) => type !== "file" && type !== "macro")
+      const file = typed.length ? resolveAsset(hamur, specifier, dirname(path)) : undefined
+      return file ? typed.map((use) => ({ ...use, file })) : []
+    })
+  /** An importer saved without the import, or removed, no longer gives the file that type. */
+  const still = async (path: string, file: string, type: string) =>
+    typedIn(
+      path,
+      await Bun.file(path)
+        .text()
+        .catch(() => ""),
+    ).some((use) => use.file === file && use.type === type)
+  return {
+    name: "hamur:one-type",
+    check: true,
+    files: SOURCE,
+    sees: (path, namespace) => namespace === "file" && SOURCE.test(path) && !path.includes("/node_modules/"),
+    code: /\b(?:with|assert)\s*[:{]/,
+    async transform(_code, { path, source }) {
+      for (const { file, type, line, column } of typedIn(path, source!)) {
+        const types = typedBy.get(file) ?? new Map<string, string>()
+        typedBy.set(file, types)
+        for (const [other, importer] of types) {
+          if (other === type) continue
+          if (await still(importer, file, other))
+            throw new DiagnosticError(
+              "HAMUR_E1424",
+              diagnostic("HAMUR_E1424", { shown: shownPath(rootDir, file), first: other, second: type }),
+              { at: `${shownPath(rootDir, path)}:${line}:${column}` },
+            )
+          types.delete(other)
+        }
+        types.set(type, path)
       }
       return undefined
     },

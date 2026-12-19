@@ -5,10 +5,11 @@ import { contentType } from "../shared/static.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp } from "../../../../tests/utils/app.ts"
 import { addTransform, defineModule, type TransformOptions } from "../kit/index.ts"
 import { build as buildOutput } from "./build.ts"
-import { loaderGuard } from "./assets.ts"
+import { loaderGuard, oneTypeStep } from "./assets.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
+import { runChain } from "./transform-chain.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
@@ -297,6 +298,59 @@ test("a file imported with type text and as a URL is both, from two importers an
     }
   }
 }, 30_000)
+
+test("a file imported with type text and type toml is both in a build", async () => {
+  const { client } = await buildAll({
+    "app/settings.data": 'name = "marked"\n',
+    "app/pages/index.ts": `import raw from "../settings.data" with { type: "text" };\nexport default () => raw;`,
+    "app/pages/about.ts": `import settings from "../settings.data" with { type: "toml" };\nexport default () => settings.name;`,
+  })
+  expect(client).toMatch(/name = \\?"marked/)
+  expect(client.replace(/name = \\?"marked/g, "")).toContain("marked")
+})
+
+test("in hamur dev a second type of a file fails with both named, and passes once the first importer is saved without it", async () => {
+  const text = `import raw from "../settings.data" with { type: "text" };\nexport default () => raw;\n`
+  const toml = `const title = "x";\nconst load = () => import("../settings.data", { with: { type: "toml" } });\nexport default load;\n`
+  const app = await createApp({
+    "app/settings.data": 'name = "marked"\n',
+    "app/logo.svg": SVG,
+    "app/pages/index.ts": text,
+    "app/pages/about.ts": toml,
+  })
+  apps.push(app)
+  const step = oneTypeStep(await createContext({ rootDir: app.root, dev: true }))
+  const load = async (page: string, source: string) => {
+    const path = join(app.root, "app/pages", page)
+    await Bun.write(path, source)
+    return runChain([step], source, {
+      id: path,
+      path,
+      namespace: "file",
+      loader: "ts",
+      target: "client",
+      dev: true,
+      rootDir: app.root,
+      source,
+    })
+  }
+  const message = `app/pages/about.ts:2:20: HAMUR_E1424 app/settings.data is imported with type "text" and type "toml"; hamur build takes both, hamur dev takes one type per file`
+  await load("index.ts", text)
+  await load("index.ts", text)
+  await expect(load("about.ts", toml)).rejects.toThrow(message)
+  await Bun.write(join(app.root, "app/pages/index.ts"), `export default () => "home";\n`)
+  await load("about.ts", toml)
+  await load(
+    "logo.ts",
+    `import raw from "../logo.svg" with { type: "text" };\nimport url from "../logo.svg";\nexport default () => raw + url;\n`,
+  )
+  await expect(
+    load(
+      "both.ts",
+      `import a from "../logo.svg" with { type: "text" };\nimport b from "../logo.svg" with { type: "xml" };\nexport default () => a + b;\n`,
+    ),
+  ).rejects.toThrow(`app/pages/both.ts:2:1: HAMUR_E1424 app/logo.svg is imported with type "text" and type "xml"`)
+})
 
 test("a module a plugin makes imports an asset as text and as a URL", async () => {
   const plugin = `{ name: "art", setup(build) {

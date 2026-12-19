@@ -279,7 +279,7 @@ A `.md` import is Hamur's parsed Markdown document: `import post, { frontmatter,
 
 ### The `with { type }` form
 
-`with { type: "<loader>" }` picks the loader whatever the extension is, and Hamur leaves the attribute to Bun. `import source from "./intro.md" with { type: "text" }` gives the Markdown itself at run time, but TypeScript types it as the `.md` document, so use `./intro.md?raw` for a typed string, and `import settings from "./settings.data" with { type: "toml" }` parses a file with any name as TOML.
+`with { type: "<loader>" }` picks the loader whatever the extension is, and Hamur leaves the attribute to Bun. `import source from "./intro.md" with { type: "text" }` gives the Markdown itself at run time, but TypeScript types it as the `.md` document, so use `./intro.md?raw` for a typed string, and `import settings from "./settings.data" with { type: "toml" }` parses a file with any name as TOML. One file can be imported with several types in `hamur build`; browser code under `hamur dev` takes one type per file and fails on a second with [`HAMUR_E1424`](/errors/HAMUR_E1424).
 
 `with { type: "sqlite" }` gives a `Database`, but only when the build's target is `bun`, so Hamur fails the client build at the import, with the file, line and column:
 
