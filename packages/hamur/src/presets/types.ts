@@ -166,7 +166,7 @@ export interface PresetChecks {
   lateProblems?: (hamur: HamurContext, preset: Preset) => string[]
   /** The build error for `tasks.runOnStart`, instead of the general one. */
   runOnStart?: string
-  /** True where `build.bytecode` runs. */
+  /** True where `build.bytecode` takes `true` and `"aot"`. */
   bytecode?: true
   /** Build errors of this preset, after those of `build.external`. */
   buildProblems?: (hamur: HamurContext, preset: Preset) => string[]

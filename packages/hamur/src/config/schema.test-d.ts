@@ -75,7 +75,7 @@ export type DeclaredOnce = [
     Equal<Pick<NonNullable<HamurConfig["build"]>, "clientBundle">, { clientBundle?: "split" | "single" | "inline" }>
   >,
   Expect<Equal<Pick<NonNullable<HamurConfig["build"]>, "sourcemap">, { sourcemap?: SourcemapMode | SourcemapSides }>>,
-  Expect<Equal<Pick<ResolvedConfig["build"], "bytecode">, { bytecode?: boolean }>>,
+  Expect<Equal<Pick<ResolvedConfig["build"], "bytecode">, { bytecode?: boolean | "aot" }>>,
   Expect<Equal<ResolvedConfig["build"]["sri"], "sha256" | "sha384" | "sha512" | false>>,
   Expect<Equal<ResolvedConfig["build"]["worker"], { plugins: BunPlugin[] }>>,
   Expect<Equal<keyof NonNullable<HamurConfig["server"]>, keyof typeof SERVER_CONFIG>>,
