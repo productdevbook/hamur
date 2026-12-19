@@ -39,9 +39,10 @@ Pick by what you are labeling.
 
 ## Examples
 
-| Example | How                                                                                |
-| ------- | ---------------------------------------------------------------------------------- |
-| `hero`  | A text field with a label, a description and an error that shows after validation. |
+| Example            | How                                                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`             | A text field with a label, a description and an error that shows after validation.                                                                   |
+| `async-validation` | An async `validate` with `validationMode="onChange"` and a `validationDebounceTime` of 200: a taken username shows its error once the check returns. |
 
 ## Animation
 

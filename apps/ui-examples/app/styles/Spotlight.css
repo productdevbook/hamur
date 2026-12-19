@@ -1,5 +1,3 @@
-
-
 .backdrop {
   position: fixed;
   z-index: 50;
@@ -44,7 +42,7 @@
   margin: 0;
   padding: 4px 0 4px 20px;
   line-height: 1.8;
-}/* Select, Combobox and Autocomplete */
+} /* Select, Combobox and Autocomplete */
 .select-label {
   font-size: 14px;
   font-weight: 500;
@@ -96,7 +94,7 @@
 .drawer-viewport.contained {
   position: absolute;
   z-index: 2;
-}/* Select demos: group headings, a separator between groups, a two-line value. */
+} /* Select demos: group headings, a separator between groups, a two-line value. */
 .select-group-label {
   padding: 8px 10px 4px 32px;
   color: var(--demo-muted);
@@ -136,4 +134,12 @@
 }
 .la-dialog .actions {
   margin-top: 16px;
+}
+.spotlight-searching {
+  padding: 10px 12px;
+  color: var(--demo-muted);
+  font-size: 14px;
+}
+.spotlight-searching:empty {
+  display: none;
 }

@@ -1702,6 +1702,9 @@
 /errors/HAMUR_E6042
 /errors/HAMUR_E6043
 /errors/HAMUR_E6044
+/errors/HAMUR_E6045
+/errors/HAMUR_E6046
+/errors/HAMUR_E6047
 /errors/HAMUR_E6101
 /errors/HAMUR_E6102
 /errors/HAMUR_E6103

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { MdRoot } from "../markdown/ast.ts"
+import type { MdNode, MdRoot } from "../markdown/ast.ts"
 import { markdownProse } from "./prose.ts"
 
 const AST: MdRoot = [
@@ -54,4 +54,53 @@ test("ProsePre's code is the block's source when the highlight hook returned HTM
   expect(((markdownProse(coloured, { ProsePre: Pre }).value as MdRoot)[2] as [string, { code: string }])[1].code).toBe(
     "let\n",
   )
+})
+
+test("a prose component gets no children from a prop and no prop from a slot, which would pass the attribute checks", () => {
+  const ast: MdRoot = [
+    "root",
+    {},
+    ["p", { children: "<img src=x onerror=alert(1)>" }],
+    ["a", { href: "/x" }, ["template", { slot: "href" }, "javascript:alert(1)"]],
+  ]
+  const Prose = () => null
+  expect(markdownProse(ast, { ProseP: Prose, ProseA: Prose }).value).toEqual([
+    "root",
+    {},
+    ["prose:p", {}],
+    ["prose:a", { href: "/x" }, "javascript:alert(1)"],
+  ])
+})
+
+test("a slot is the direct child of a component as it was written: none reaches an element, nor a component through a dropped element", () => {
+  const slot = (name: string, ...children: MdNode[]): MdNode => ["template", { slot: name }, ...children]
+  const components = { ProseP: () => null, ProseA: () => null, callout: () => null }
+  const value = (node: MdNode, drop?: string) =>
+    (markdownProse(["root", {}, node], components, { drop: new Set(drop ? [drop] : []) }).value as MdRoot).slice(2)
+  expect(value(["p", {}, ["template", {}, slot("onmouseover", "x")], slot("id", slot("href", "y"))])).toEqual([
+    ["prose:p", {}, "x", "y"],
+  ])
+  const callout: MdNode = ["callout", { type: "tip" }, ["p", {}, slot("type", "x")], slot("side", ["p", {}, "z"])]
+  expect(value(callout, "p")).toEqual([["callout", { type: "tip" }, "x", slot("side", "z")]])
+  expect(value(["p", {}, ["callout", {}, slot("title", "t")]], "callout")).toEqual([["prose:p", {}, "t"]])
+})
+
+test("a prose key in the value is its content, and what is no node is left out", () => {
+  const A = () => null
+  const code = ["pre", {}, ["code", {}, ["html", null], ["html"], "let a"]]
+  expect(markdownProse(code as never, { ProsePre: A }).value).toEqual([
+    "root",
+    {},
+    ["prose:pre", { code: "let a" }, ["code", {}, "let a"]],
+  ])
+  const value = [
+    "root",
+    {},
+    ["prose:a", { href: "javascript:x", onclick: "x" }, "t"],
+    null,
+    ["a", [], "u"],
+    ["a", {}, 1],
+  ]
+  expect(markdownProse(value as never, { ProseA: A }).value).toEqual(["root", {}, "t", ["prose:a", {}]])
+  expect(markdownProse(["root", [], ["a", {}, "x"]] as never, { ProseA: A }).value).toEqual(["root", {}])
 })

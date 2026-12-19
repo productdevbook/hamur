@@ -1,5 +1,3 @@
-
-
 .popover,
 .tooltip {
   position: relative;
@@ -65,7 +63,7 @@
 .select:focus-visible {
   outline: 2px solid var(--demo-ring);
   outline-offset: 2px;
-}/* The stack at the top center (Toast Position). */
+} /* The stack at the top center (Toast Position). */
 .toast-stack-viewport.top {
   top: 16px;
   right: 0;
@@ -123,7 +121,7 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}/*
+} /*
  * CalendarHeatmap: a table of 11 px cells with 3 px gaps (the vertical example's are 24 px, the
  * size WCAG 2.5.8 asks for). A level is a shade mixed from the accent by
  * `--calendar-heatmap-level`; in forced colours, where shades are gone, the level is the size of a
@@ -157,6 +155,7 @@
 }
 .heatmap-viewport {
   overflow-x: auto;
+  background: var(--demo-surface);
   scroll-padding-inline-start: 40px;
 }
 .heatmap-grid {
@@ -181,10 +180,6 @@
   inset-inline-start: 0;
   z-index: 1;
   background: var(--demo-surface);
-}
-.heatmap:not(.heatmap-vertical)
-  .heatmap-weekday:not([data-weekday='1'], [data-weekday='3'], [data-weekday='5']) {
-  color: transparent;
 }
 .heatmap-vertical .heatmap-weekday {
   text-align: center;

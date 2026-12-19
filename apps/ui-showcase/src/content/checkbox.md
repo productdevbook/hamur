@@ -64,9 +64,11 @@ Pick by what the choice does.
 
 ## Examples
 
-| Example | How                                                     |
-| ------- | ------------------------------------------------------- |
-| `hero`  | A checkbox inside a `<label>` with a tick in Indicator. |
+| Example         | How                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`          | A checkbox inside a `<label>` with a tick in Indicator.                                                                                           |
+| `indeterminate` | A Select all checkbox over three controlled ones: `indeterminate` while some are ticked, `aria-checked="mixed"`, and one press ticks all or none. |
+| `form`          | Three checkboxes with the same `name` and a `value` each: the form gets one `topics=value` entry per ticked box.                                  |
 
 ## Animation
 
