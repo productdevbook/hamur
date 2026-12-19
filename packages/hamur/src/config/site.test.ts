@@ -589,6 +589,34 @@ describe("tenants under a public origin", () => {
     expect(() => originCheck(post("https://example.com"), {}, { allow: [] })).toThrow("Cross-origin request blocked")
   })
 
+  test("the origin check takes each host of the tenant on that host, under the scheme of its url, and no other site's", () => {
+    const passes = (host: string, origin: string) => {
+      const event = at(`http://${host}/submit`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded", origin },
+      })
+      try {
+        originCheck(event, {}, { allow: [] })
+        return true
+      } catch {
+        return false
+      }
+    }
+    expect(passes("www.a.com", "https://www.a.com")).toBe(true)
+    expect(passes("www.a.com", "https://a.com")).toBe(true)
+    for (const [host, origin] of [
+      ["a.com", "https://www.a.com"],
+      ["www.a.com", "http://www.a.com"],
+      ["www.a.com", "https://www.a.com:8443"],
+      ["www.a.com", "https://b.com"],
+      ["www.a.com", "https://example.com"],
+      ["www.a.com", "null"],
+      ["b.com", "https://www.a.com"],
+      ["evil.test", "https://evil.test"],
+    ] as const)
+      expect([host, origin, passes(host, origin)]).toEqual([host, origin, false])
+  })
+
   test("sendRedirect treats the tenant's origin as local and the public origin as external", () => {
     const original = console.error
     console.error = () => {}
