@@ -9,6 +9,7 @@ import type { CollectionReader } from "./collections.ts"
 import { listDrafts, readDraft, type DraftSource } from "./draft-entries.ts"
 import { segmentsOf } from "./entries-api.ts"
 import { MEDIA_NAME } from "./media-url.ts"
+import { refuseSuspended, writeDeps } from "./site-writes.ts"
 
 export interface ContentApiOptions {
   /** The admin's, with the user of a session or of an access token. */
@@ -104,14 +105,16 @@ export function createContentApi({
   async function change(event: HamurEvent, [collection, id, action]: [string, string?, string?]): Promise<Response> {
     const { method } = event.request
     const user = await memberOf(event, deps)
+    await refuseSuspended(event, deps)
+    const own = writeDeps(event, deps)
     if (collection === MEDIA_NAME) {
-      const site = { db: deps.db(), tenant: deps.tenant(event), user }
+      const site = { db: own.db(), tenant: own.tenant(event), user }
       const body: Record<string, unknown> = id === undefined ? await bodyOf(event) : {}
       if ("data" in body && (await isUnderLibrary(event))) return answerMessage(409, UNDER_THE_LIBRARY)
-      return media(event, deps, site, [id, action], body)
+      return media(event, own, site, [id, action], body)
     }
     const body = await bodyOf(event)
-    const open = await openCollection(event, deps, user, collection)
+    const open = await openCollection(event, own, user, collection)
     if (id === undefined) return answer(await entryChanges.create(open, body), 201)
     if (action !== undefined) return answer(await entryChanges[action as (typeof ACTIONS)[number]](open, id, body))
     if (method === "PATCH") return answer({ version: (await entryChanges.update(open, id, body)).version })

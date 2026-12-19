@@ -70,6 +70,7 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 | `tenancy.baseDomain`                                                                           | `cms.tenancy.baseDomain must be a host name in lower case, without a port or wildcard (got "*.a.com")`                                                                                                                                                                                                                         |
 | `tenancy.isolation`, `plans.<name>.isolation`                                                  | `cms.tenancy.isolation must be "rows" or "database" (got "x")`                                                                                                                                                                                                                                                                 |
 | `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                                                                                                                                         |
+| `tenancy.graceDays` over 3650                                                                  | `cms.tenancy.graceDays must be at most 3650 (got 30000)`                                                                                                                                                                                                                                                                       |
 | `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                                                                                                                                        |
 | `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser` |
 | any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                                                                                                                                             |
@@ -157,9 +158,9 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: thirteen files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims` and `0013_media_uploads`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0013` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: fourteen files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims`, `0013_media_uploads` and `0014_removed_tenants`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0014` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
-Every table but `cms_tenants`, keyed by `id`, the tenant id, has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. One index has no tenant: several tenants may hold a row of one `host` in `cms_domains`, and `cms_domains_verified`, unique on `host` over the verified rows, gives it to one of them. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
+Every table but `cms_tenants` and `cms_removed_tenants`, both keyed by `id`, the tenant id, has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. One index has no tenant: several tenants may hold a row of one `host` in `cms_domains`, and `cms_domains_verified`, unique on `host` over the verified rows, gives it to one of them. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
 | Table                                                                        | Holds                                                                                        |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
@@ -169,6 +170,7 @@ Every table but `cms_tenants`, keyed by `id`, the tenant id, has `tenant_id`, fi
 | `cms_redirects`, `cms_audit`, `cms_usage`, `cms_submissions`, `cms_comments` | redirects, the audit log, counters, form submissions, comments                               |
 | `cms_redirect_sets`, `cms_menu_writes`, `cms_media_writes`                   | the version of a site's redirects; the menu write and the media change not announced yet     |
 | `cms_search_asks`                                                            | the search indexes that could not be asked for yet                                           |
+| `cms_removed_tenants`                                                        | the ids of removed sites, which no signup takes again                                        |
 | `cms_retries`                                                                | the webhooks no queue took, the events a listener did not take and the announces that failed |
 
 Dates are ISO 8601 text on SQLite and `timestamptz` (postgres) or `datetime(3)` (mysql) elsewhere; JSON columns are text on SQLite and D1, `jsonb` on postgres and `json` on mysql; a flag is a whole number, `0` or `1`. A MySQL table is `utf8mb4_bin`, so a path is case-sensitive as on the other databases, and the one primary domain of a tenant and the one tenant of a verified domain are unique indexes over an expression, which need MySQL 8.0.13.
@@ -720,7 +722,7 @@ A collection that only admins see takes two policies, one on its entries and one
 
 The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
 
-Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives no scope a meaning: a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
+Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives one scope a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 
 @include samples/cms/server/policies/tokens.cedar
 
@@ -902,7 +904,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ### Your sites
 
-One user may be a member of many sites, with a role in each. With `cms.tenancy` the admin of every site, and the signup and the platform page, hold the link "All sites" to `<admin.path>/sites` on the base host, at the origin of `site.url`; without a `site.url` or `app.origin` a site shows no link. The page is open to every signed-in user, a member of the base site or not, and lists the user's sites with `GET sites`. A site that is neither `active` nor `suspended` is left out. "Open this site's admin" posts `sites/<id>/handoff` and goes to the link it answers, the handoff above, so the user needs no second sign-in. Each press makes a link of its own. The base site, for a member of it, is a plain link. A site the user is no member of and one that does not exist are the same 404, also for the platform role: `no site "b" that you may open`.
+One user may be a member of many sites, with a role in each. With `cms.tenancy` the admin of every site, and the signup and the platform page, hold the link "All sites" to `<admin.path>/sites` on the base host, at the origin of `site.url`; without a `site.url` or `app.origin` a site shows no link. The page is open to every signed-in user, a member of the base site or not, and lists the user's sites with `GET sites`. A site that is neither `active` nor `suspended` is left out of `items`; for an admin of a deleted one, until its days of grace are over, `deleted` holds `{ id, name, removesAt, exportURL }`, where `exportURL` is the signed link to its [export](#suspend-export-and-delete-a-site) once that is made. "Open this site's admin" posts `sites/<id>/handoff` and goes to the link it answers, the handoff above, so the user needs no second sign-in. Each press makes a link of its own. The base site, for a member of it, is a plain link. A site the user is no member of and one that does not exist are the same 404, also for the platform role: `no site "b" that you may open`.
 
 On a site's host `sites`, `platform` and `signup` are neither pages nor routes. The admin of a site controls the DNS of its domain and could take a visiting member's session cookie there, so a session of one site is worth that site alone. Three things are yours to keep:
 
@@ -914,20 +916,48 @@ On a site's host `sites`, `platform` and `signup` are neither pages nor routes. 
 
 `<admin.path>/platform` on the base host is for the platform role: the users for whom the file of [`cms.users`](#invites) says `platform: true`, asked at every request. Anyone else gets 403 `Only a user with the platform role may manage the sites.`, and on another host there is no such page. No policy gives the role or reads it, and it is no right on a site: the page opens no site's admin, and its verified domains are plain links to the sites. To edit a site, the user needs an invite of its admin.
 
-The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, status, createdAt, domains, usage }`, with `domains` as `{ host, verified, primary }` and `usage` the counts of `cms_usage` by metric. The base site and those of `site.tenants` are in the app's config and not in the list.
+The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, status, createdAt, domains, usage }`, with `domains` as `{ host, verified, primary }` and `usage` the counts of `cms_usage` by metric; a deleted site has `removesAt` too, or `removing: true` once its removal began, and `exportFailed: true` while the export it needs is missing. The base site and those of `site.tenants` are in the app's config and not in the list.
 
-`PATCH platform/<id>` changes the plan to one of `cms.plans` and the status between `active` and `suspended`. A suspended site answers the 503 above at once in the instance that changed it and within 30 seconds in the others, and the copies a CDN keeps of it are purged as for a [domain](#custom-domains), with the same `notice` when they cannot be.
+`PATCH platform/<id>` changes the plan to one of `cms.plans` and the status between `active` and `suspended`. A suspended site answers the 503 above at once in the instance that changed it and within 30 seconds in the others, and the copies a CDN keeps of it are purged as for a [domain](#custom-domains), with the same `notice` when they cannot be. `DELETE platform/<id>` [deletes a site](#suspend-export-and-delete-a-site), and a `status` for a deleted one restores it.
 
-| Case                                      | Status | Message                                                                                              |
-| ----------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `plan` is no plan of `cms.plans`          | 400    | `plan must be a plan of cms.plans: "free", "pro" (got "x")`                                          |
-| `status` is another one                   | 400    | `status must be "active" or "suspended" (got "deleting")`                                            |
-| the isolation of the plan is `"database"` | 501    | `Plan "pro" needs a database per site, which is not built yet; choose one whose isolation is "rows"` |
-| the site is `provisioning` or `deleting`  | 409    | `Site "a" is provisioning; only an active or a suspended one is changed`                             |
-| another change of the site came first     | 409    | `Site "a" changed meanwhile. Reload to see the change.`                                              |
-| the site does not exist                   | 404    | `no site "a"`                                                                                        |
+| Case                                                                | Status | Message                                                                                              |
+| ------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `plan` is no plan of `cms.plans`                                    | 400    | `plan must be a plan of cms.plans: "free", "pro" (got "x")`                                          |
+| `status` is another one                                             | 400    | `status must be "active" or "suspended" (got "deleting")`                                            |
+| the isolation of the plan is `"database"`                           | 501    | `Plan "pro" needs a database per site, which is not built yet; choose one whose isolation is "rows"` |
+| the site is `provisioning`, or `deleting` and only the plan is sent | 409    | `Site "a" is provisioning; only an active or a suspended one is changed`                             |
+| a delete of a site that is `provisioning` or `deleting`             | 409    | `Site "a" is deleting; only an active or a suspended one is deleted`                                 |
+| a restore after the days of grace                                   | 409    | `Site "a" was deleted 30 days ago or more and can no longer be restored`                             |
+| another change of the site came first                               | 409    | `Site "a" changed meanwhile. Reload to see the change.`                                              |
+| the site does not exist                                             | 404    | `no site "a"`                                                                                        |
 
 A change writes two audit rows with the action `platform`: the base site's names the user, and the site's own names nobody.
+
+### Suspend, export and delete a site
+
+**Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too, and an upload whose bytes end after it is refused and not kept. `cms:due` publishes no scheduled entry of the site until it is active again.
+
+**Export.** A user who may change the settings makes an archive on the settings page, with `POST exports`, or with [`hamur cms export`](/cli). An [access token](/api-reference/auth) of theirs needs the scope `cms:export`, else `GET exports` and `POST exports` are a 403 `An access token exports a site only with the scope "cms:export"`. The task `cms:export` writes it to the blob store as `<tenant>/exports/<time>.tar.gz`, one per site at a time: a new one takes the place of the last. It holds:
+
+| Path                           | What                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `tables/<table>.jsonl`         | every row of the site in every `cms_*` table, one JSON object a line, dates as ISO 8601 |
+| `media/<id>.<extension>`       | each ready file of the media library                                                    |
+| `entries/<collection>/<id>.md` | each entry as Markdown, its fields as frontmatter, drafts and the trash too             |
+
+The secrets of webhooks, the tokens of invites and those of domain checks are left out; users, their passwords and access tokens belong to `@hamur/auth` and are not in it. Members are there by user id, and form submissions and comments with what visitors wrote. A file the blob store does not have is left out and logged.
+
+`GET exports` answers `{ items, pending, failed }`: each item is `{ name, bytes, createdAt, url }`, `pending` is the name of an archive that is being made and `failed` the one whose run failed. Both are kept in the `data` storage mount, so every instance has to share it, with an atomic `increment`, as `cms:due` needs. `url` is signed for that archive, opens for 24 hours without a session, so share it as you would the archive, and then answers 403 `Invalid or expired link`. A second `POST exports` while one is made is a 409.
+
+**Delete.** The platform role alone deletes a site, on the platform page or with `DELETE platform/<id>`. From then on the site, its admin too, answers the 404 of a host nobody owns, an export of it is asked for, and its admins find the link to that export on the page of [their sites](#your-sites). For `cms.tenancy.graceDays` days, 30 by default, `removesAt` in the answer, the platform role can restore it to `active` or `suspended`.
+
+The task `cms:purge`, at `30 3 * * *` (UTC), then removes the site for good: every row of every `cms_*` table, in chunks, its files in the blob store below `<tenant>/.media/` and `<tenant>/search/`, then its export below `<tenant>/exports/`, and last its row of `cms_tenants`, with an audit row of the base site. From the first delete on nothing restores the site, and a run that stops is finished by the next. Download the export before `removesAt`. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
+
+It removes no site without an export whose rows were read after the delete: it asks for one, and from `removesAt` on it warns each night, `cms: site "a" was deleted 30 days ago or more and is kept, since it has no export; cms:export is asked for one again. The platform page can remove it without one`. For a site whose export failed, such as one too large for a task of the platform it runs on, the platform page then offers "Remove without an export", `DELETE platform/<id>` with `{ "withoutExport": true }`. That is a 409 before `removesAt`; after it the next `cms:purge` removes the site, and the audit log of the base site and the server's log name the user.
+
+The id of a removed site, which is its address too, stays in `cms_removed_tenants`: a signup of it is the 409 of a taken address, so no later site gets what still names the old one, such as an access token, a session, a signed link or a row of your app. Do not give it to an entry of `site.tenants` either. What your app keeps of the site in tables of its own, the access tokens made there among them, or elsewhere in the blob store is yours to remove.
+
+A suspend and a delete purge the copies a CDN keeps, at once and again by `cms:due` 35 seconds later, as for a [domain](#custom-domains).
 
 ### Signup
 
@@ -937,7 +967,7 @@ The slug is the tenant id. A signup that stops between the batch and the status 
 
 | Case                                                                                                                                             | Status | Message                                                                                                                                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| the address is another user's, of two signups at once for one of them                                                                            | 409    | `The address a.sites.example.com is taken`                                                                                                                      |
+| the address is another user's or was a removed site's, of two signups at once for one of them                                                    | 409    | `The address a.sites.example.com is taken`                                                                                                                      |
 | the slug is `www`, `admin`, `api`, `mail` or `base`, or `site.tenants` or the base site has its id or host                                       | 422    | `admin is reserved; choose another address`                                                                                                                     |
 | the slug is no host label in lower case; one with `--` as its third and fourth characters, such as `xn--…`, could show as the letters of another | 422    | `slug must be 1 to 63 of a-z, 0-9 and "-", with no "-" at either end and no "--" as its third and fourth characters (got "xn--a")`                              |
 | the name is empty or over 100 characters                                                                                                         | 400    | `name must be a string of 1 to 100 characters (got "")`                                                                                                         |
@@ -1094,12 +1124,18 @@ The entry has no exports, and an app imports nothing from it. The browser code o
 
 ```ts
 function runCmsCommand(
-  args: { command: "init" | "migrate" | "pull"; out(line: string): void },
+  args: {
+    command: "init" | "migrate" | "pull" | "export"
+    to?: string
+    site?: string
+    token?: string
+    out(line: string): void
+  },
   hamur: HamurContext,
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

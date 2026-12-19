@@ -4,6 +4,7 @@ import { entryChanges, openCollection, type OpenCollection } from "./admin/api.t
 import type { AdminDeps } from "./admin/types.ts"
 import { memberOf } from "./content-api.ts"
 import type { EntryStatus } from "./publish.ts"
+import { refuseSuspended, writeDeps } from "./site-writes.ts"
 
 /** The fields of an entry `cmsEntry` writes. */
 export interface CmsEntryInput {
@@ -61,7 +62,9 @@ export function createEntryWriter(event: HamurEvent, collection: string, deps: A
   async function change<T>(run: (open: OpenCollection) => Promise<T>): Promise<T> {
     clearMemo(event)
     try {
-      return await run(await openCollection(event, deps, await memberOf(event, deps), collection))
+      const user = await memberOf(event, deps)
+      await refuseSuspended(event, deps)
+      return await run(await openCollection(event, writeDeps(event, deps), user, collection))
     } finally {
       clearMemo(event)
     }

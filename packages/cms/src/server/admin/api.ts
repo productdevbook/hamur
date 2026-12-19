@@ -41,7 +41,7 @@ import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
-import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, type CmsAction } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, scopesOf, type CmsAction } from "./access.ts"
 import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import {
@@ -54,8 +54,10 @@ import {
   removeDomain,
   type AdminDomain,
 } from "./domains.ts"
+import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
+import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
 import {
   saveSettings,
@@ -77,7 +79,7 @@ import {
 } from "./invites.ts"
 import { media } from "./media.ts"
 import { changeMember, listMembers, removeMember } from "./members.ts"
-import { changeTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
+import { changeTenant, deleteTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import { offersSignup, signUp } from "./signup.ts"
 import { listSites, openSite } from "./sites.ts"
@@ -392,6 +394,10 @@ function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   }
 }
 
+/** Whether a request of the admin's API is for the exports of the site. */
+export const asksExports = (event: HamurEvent, { admin }: AdminDeps): boolean =>
+  appPathOf(admin.baseURL, new URL(event.request.url).pathname) === `${admin.path}/api/exports`
+
 /** `menus` and `menus/<name>`. */
 async function menus(
   event: HamurEvent,
@@ -551,7 +557,10 @@ async function sites(
   [id, action]: readonly [id: string | undefined, action: string | undefined],
 ): Promise<Response> {
   const { method } = event.request
-  if (id === undefined && method === "GET") return answer({ items: await listSites(event, deps, user) })
+  if (id === undefined && method === "GET") {
+    const deleted = await deletedSites(deps, user)
+    return answer({ items: await listSites(event, deps, user), ...(deleted.length ? { deleted } : {}) })
+  }
   if (id === undefined || action !== "handoff" || method !== "POST") return answerMessage(404, "Not Found")
   await bodyOf(event)
   return answer(await openSite(event, deps, user, id))
@@ -560,11 +569,29 @@ async function sites(
 /** `platform` and `platform/<id>` of the base host, for the platform role, a member of the base site or not. */
 async function platform(event: HamurEvent, deps: AdminDeps, user: string, id: string | undefined): Promise<Response> {
   const { method } = event.request
-  const body = method === "PATCH" ? await bodyOf(event) : {}
+  const body = method === "PATCH" || method === "DELETE" ? await bodyOf(event) : {}
   await requirePlatform(deps, user)
-  if (method === "GET" && id === undefined) return answer(await listTenants(deps.db(), deps.tenancy!, cursorOf(event)))
+  if (method === "GET" && id === undefined) return answer(await listTenants(deps, cursorOf(event)))
   if (method === "PATCH" && id !== undefined) return answer(await changeTenant(event, deps, user, id, body))
+  if (method === "DELETE" && id !== undefined) return answer(await deleteTenant(event, deps, user, id, body))
   return answerMessage(404, "Not Found")
+}
+
+/** The scope of an access token that exports a site: what an archive holds is more than a token made for something else may read. */
+const EXPORT_SCOPE = "cms:export"
+
+/** `exports`: the archives of the site, for a member who may change its settings, with a token only under `EXPORT_SCOPE`. */
+async function exportsOfSite(event: HamurEvent, deps: AdminDeps, tenant: string): Promise<Response> {
+  const { method } = event.request
+  if (!deps.exports || (method !== "GET" && method !== "POST")) return answerMessage(404, "Not Found")
+  const { scopes } = scopesOf(event)
+  if (scopes && !scopes.includes(EXPORT_SCOPE))
+    throw createError({
+      status: 403,
+      message: `An access token exports a site only with the scope ${shown(EXPORT_SCOPE)}`,
+    })
+  await allow(event, tenant, "Cms::settings")
+  return method === "GET" ? answer(await listExports(event, deps)) : answer(await makeExport(event, deps), 202)
 }
 
 /** What `GET domains` answers; `noResolver` says why no domain can be added. */
@@ -744,13 +771,18 @@ export function answerRefusal(error: unknown): Response {
   return answer({ message: error.message, ...(issues === undefined ? {} : { issues }) }, error.status)
 }
 
-async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
-  const db = deps.db()
-  const tenant = deps.tenant(event)
-  const access = await adminAccess(db, tenant, await deps.user(event))
-  if (access.state === "signed-out") return answerMessage(401, "Unauthorized")
+async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   const { method } = event.request
-  const [first, collection, id, action, ...more] = segmentsOf(event, deps)
+  const isRead = method === "GET" || method === "HEAD"
+  const [first, collection, id, action, ...more] = segmentsOf(event, given)
+  if (isRead && first === "exports" && collection !== undefined && id !== undefined && action === undefined)
+    return answerExport(event, given, collection, id)
+  const tenant = given.tenant(event)
+  const access = await adminAccess(given.db(), tenant, await given.user(event))
+  if (access.state === "signed-out") return answerMessage(401, "Unauthorized")
+  if (!isRead) await refuseSuspended(event, given)
+  const deps = isRead ? given : writeDeps(event, given)
+  const db = deps.db()
   if (method === "POST" && first === "invites" && collection === "accept" && id === undefined) {
     const { token } = await bodyOf(event)
     return answer(await acceptInvite(event, deps, typeof token === "string" ? token : "", access.user))
@@ -764,7 +796,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (first === "platform" && id === undefined && onBaseHost(event, deps))
     return platform(event, deps, access.user, collection)
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
-  const body: Body = method === "GET" || method === "HEAD" ? {} : await bodyOf(event)
+  const body: Body = isRead ? {} : await bodyOf(event)
   const announce = deps.announce ? { announce: deps.announce } : {}
   const made = await listCollections(db, tenant, deps.appCollections)
   const names = [...deps.admin.collections, ...made].map(({ name }) => name)
@@ -790,6 +822,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   }
   if (first === "invites" && id === undefined) return invites(event, deps, tenant, access.user, collection, body)
   if (first === "members" && id === undefined) return members(event, deps, tenant, access.user, collection, body)
+  if (first === "exports" && collection === undefined) return exportsOfSite(event, deps, tenant)
   if (first === "domains" && action === undefined)
     return domains(event, deps, tenant, access.user, [collection, id], body)
   if (first === "collections" && id === undefined)
@@ -854,9 +887,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 
 /**
  * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the media library, the redirects, the members, the invites,
- * the domains and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
- * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. Every write passes
- * `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
+ * the domains, the exports and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
+ * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. A signed link
+ * of an export needs no session. Every write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown; a
+ * suspended site takes none.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const refusal = refuseWrite(event)

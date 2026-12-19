@@ -26,7 +26,7 @@ import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/
 import { collectPrerenderRoutes, markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { createImageEndpoint } from "../../../image/src/server/endpoint.ts"
-import { isHamurError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
+import { createError, isHamurError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import { readEntry } from "./admin/entries.ts"
@@ -478,6 +478,20 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await send(uploadURL, PNG, "image/png"))[0]).toBe(204)
       expect((await api(`/${id}/complete`, { json: {} })).status).toBe(200)
       expect(await send(uploadURL, OTHER, "image/png")).toEqual(INVALID)
+    })
+
+    test("bytes that end after the site was suspended are refused and not kept", async () => {
+      const { id, uploadURL } = (await reserve("image/png", PNG.length)).body
+      const refuse = async () => {
+        expect(await blobs()).toHaveLength(1)
+        throw createError({ status: 403, message: "read-only" })
+      }
+      const headers = { "content-type": "image/png" }
+      const sent = eventOf(uploadURL, { method: "PUT", body: PNG as Uint8Array<ArrayBuffer>, headers })
+      expect(await outcome(files.receive(sent, refuse))).toEqual([403, "read-only"])
+      expect(await blobs()).toEqual([])
+      expect((await send(uploadURL, PNG, "image/png"))[0]).toBe(204)
+      expect((await api(`/${id}/complete`, { json: {} })).status).toBe(200)
     })
 
     test("a presigned URL is bound to the path, the type and the size, and bytes sent after complete are never served", async () => {
