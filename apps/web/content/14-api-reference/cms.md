@@ -66,7 +66,7 @@ interface CmsOptions {
   > // { free: {} }
   extensions?: string[] // []
   themes?: string[] // []
-  retentionDays?: number // 30
+  retentionDays?: number // 30: how long the revisions of an entry deleted for good are kept
 }
 ```
 
@@ -326,7 +326,7 @@ An entry is in one status, and moves only as the table says:
 | `published` | yes, until `unpublish_at` | `draft`, `archived`                 |
 | `archived`  | no                        | `draft`                             |
 
-The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions`. A delete that a restore beats answers 409 and writes no audit row. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it.
+The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions` for [`cms.retentionDays` days](#how-long-a-deleted-entry-is-kept). A delete that a restore beats answers 409 and writes no audit row. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it, and is at version 1 once none is.
 
 Every write of an entry (a create, a save, a review, a publish or schedule, a move of its dates, an unpublish, an archive, a trash, a restore) is one `db.batch`, atomic on every connector, D1 included: an `UPDATE` of the row that requires the version the editor loaded and stamps the write's own id, then the revision and the `cms_audit` row, both selected by that id. A write that lost to another one changes nothing and answers 409 with the version it had and the version now:
 
@@ -729,7 +729,26 @@ A restore of a revision asks `Cms::update` and is a save: it writes the path, th
 
 The trash lists the entries of every collection that the member may `Cms::readDrafts`. A restore asks `Cms::restore`, brings the entry back in the status it had and counts against the [plan](#plans-and-usage); "Delete for good" asks `Cms::delete`.
 
-An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list, and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list for [`cms.retentionDays` days](#how-long-a-deleted-entry-is-kept), and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+
+#### How long a deleted entry is kept
+
+A delete for good takes the entry from `cms_entries` at once. The text of its versions stays in `cms_revisions` for `cms.retentionDays` days, 30 by default, counted from that delete and not from the day the entry went to the trash. After that the task `cms:purge`, every night at `30 3 * * *` (UTC) with or without `cms.tenancy`, removes them, on a suspended site too. In between the admin shows them no more, but an [export](#suspend-export-and-delete-a-site) of the site holds them. An edit of a file entry that was dropped is such a delete, whose versions the editor still lists until they go. An entry in the trash keeps its versions however long it is there, and an entry made again under the id of a deleted one keeps its own.
+
+The row of the delete stays in `cms_audit`. It names the collection, the id, the version, the user and the time, and holds no field of the entry.
+
+A run reads the audit log 500 rows at a time and deletes at most 100 versions a batch. It keeps its place in the `data` storage mount, so one that fails or is cut short, as the first on a large table may be, is gone on with the next night; a run that reached the end starts over. A site that fails is logged, `cms: the revisions of the deleted entries of site "a" could not be removed; a later cms:purge removes them`, and holds back no other. The versions of a delete that `cms:announce` has not told yet wait for it. The task runs under `withLock("cms:purge")`, so it needs the `data` storage mount `cms:due` needs. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
+
+To remove the text at once, for a request to erase it, delete the entry for good and then its versions on the `cms.connection` database. The tenant of an app without `cms.tenancy` is `base`:
+
+```sql
+delete from cms_revisions
+where tenant_id = 'base' and collection = 'posts' and entry_id = 'a'
+  and not exists (select 1 from cms_entries where tenant_id = 'base' and collection = 'posts' and id = 'a')
+  and not exists (select 1 from cms_deletes where tenant_id = 'base' and collection = 'posts' and entry_id = 'a');
+```
+
+It removes nothing while the entry exists, in the trash too, or while its delete is not announced, which takes a minute at most where `cms:due` runs: run it again then. A backup of the database and an export made before still hold the text. The next export of the site takes the place of the last one.
 
 #### The audit log
 
@@ -1071,7 +1090,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 The first three are counted in `cms_usage` by the batch that writes, and the statement that adds the row asks for the room, so writes at the same moment do not pass a limit, on any connector. A trash and a delete make room at once. An entry of the app's files counts once the site has edited it, and a hidden one does not. At the limit a restore is refused as a create is, and an entry that is there can still be saved. A change to a plan that allows less deletes nothing: the next write that adds is refused.
 
-Every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
+With `cms.tenancy`, every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
 
 **Requests** are counted only when a plan sets `requests`, for every site made at run time. A page from the app's page cache counts, as do the API and the files of the library. These do not:
 
