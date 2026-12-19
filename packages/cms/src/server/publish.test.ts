@@ -2535,9 +2535,10 @@ function suite(
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
+        expect(options.batches).toEqual([3, 3])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([3, 3, 3, 3, 3])
+        expect(options.batches).toEqual([3, 3, 3, 3])
       })
   })
 }
