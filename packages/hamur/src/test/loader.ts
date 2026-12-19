@@ -25,7 +25,7 @@ import { queryGuard } from "../build/query.ts"
 import { dropCss } from "../build/server.ts"
 import { defines, plugins } from "../build/shared.ts"
 import { matches, scriptLoader } from "../build/transform-chain.ts"
-import { virtualFileName, virtualId } from "../build/vfs.ts"
+import { VIRTUAL_NAMESPACE, virtualFileName } from "../build/vfs.ts"
 import { createDevAssets } from "../dev/assets.ts"
 import { ssrBuildConfig } from "../dev/ssr.ts"
 import { TEST_BUILD_ENV } from "./build-env.ts"
@@ -276,10 +276,7 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   const config = buildConfig(hamur, target)
   const scope = createScope(hamur)
   // `hamur build --debug` writes the virtual modules to their paths; a test never loads one of those files
-  const testKey = (path: string) => {
-    const id = virtualId(path)!
-    return join(options.buildDir, "test", "virtual", target, virtualFileName(id, vfs.loader(id)))
-  }
+  const testKey = (id: string) => join(options.buildDir, "test", "virtual", target, virtualFileName(id, vfs.loader(id)))
   const starts: OnStartCallback[] = []
   const resolvers: Hook<OnResolveCallback>[] = []
   const loads: Hook<OnLoadCallback>[] = []
@@ -297,8 +294,12 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     namespace: string,
     kind: ImportKind,
   ): Promise<OnResolveResult | undefined> => {
-    const virtual = virtualId(importer) !== undefined
-    const resolveDir = namespace === "file" ? dirname(importer) : options.rootDir
+    const virtual = namespace === VIRTUAL_NAMESPACE
+    const resolveDir = virtual
+      ? dirname(vfs.path(importer, target))
+      : namespace === "file"
+        ? dirname(importer)
+        : options.rootDir
     for (const { constraints, callback } of resolvers) {
       if (
         !matches(constraints.filter, specifier) ||
@@ -308,7 +309,7 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
       const result = await callback({ path: specifier, importer, namespace, resolveDir, kind })
       if (result) return result
     }
-    if ((namespace === "file" && !virtual) || SCHEME.test(specifier)) return undefined
+    if (namespace === "file" || SCHEME.test(specifier)) return undefined
     if (virtual && /^\.\.?\//.test(specifier)) {
       try {
         return { path: Bun.resolveSync(specifier, resolveDir) }
@@ -334,9 +335,9 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   const specifierOf = (result: OnResolveResult): string | undefined => {
     if (result.external) return undefined
     const namespace = result.namespace ?? "file"
-    if (virtualId(result.path)) {
+    if (namespace === VIRTUAL_NAMESPACE) {
       const key = testKey(result.path)
-      serve(key, "file", result.path)
+      serve(key, namespace, result.path)
       return key
     }
     if (namespace === "file" && (!isAbsolute(result.path) || existsSync(result.path))) return result.path
@@ -388,6 +389,7 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
   }
 
   const loadModule = async (namespace: string, path: string): Promise<OnLoadResult> => {
+    if (namespace === VIRTUAL_NAMESPACE && vfs.loader(path) === "css") return { contents: "", loader: "js" }
     for (const { constraints, callback } of loads) {
       if (!inNamespace(constraints, namespace) || !matches(constraints.filter, path)) continue
       const result = await callback({ path, namespace, loader: scriptLoader(path) ?? "js", defer: async () => {} })
@@ -490,9 +492,8 @@ async function register(rootDir: string, target: LoaderTarget): Promise<TestLoad
     hamur,
     async load(specifier) {
       if (!specifier.startsWith("#hamur/")) return import(specifier)
-      const path = vfs.path(specifier, target)
-      const key = testKey(path)
-      serve(key, "file", path)
+      const key = testKey(specifier)
+      serve(key, VIRTUAL_NAMESPACE, specifier)
       return import(key)
     },
     async serveFile(file) {

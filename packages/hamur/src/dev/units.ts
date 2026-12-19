@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
 import { realPath } from "../build/paths.ts"
 import { runBuild } from "../build/shared.ts"
-import { VIRTUAL_NAMESPACE, virtualName } from "../build/vfs.ts"
+import { VIRTUAL_NAMESPACE } from "../build/vfs.ts"
 import { buildLogger } from "../log/index.ts"
 import { decodeInlineMap, splitInlineMap } from "../shared/sourcemap.ts"
 
@@ -306,16 +306,19 @@ export function createUnitStore(
     return byWritten.get(`${kind}\0${specifier}`) ?? byWritten.get(specifier)
   }
 
-  const keyOfImporter = (importer: string): string | undefined =>
-    virtualName(importer) ?? (isAbsolute(importer) ? importer : undefined)
+  /** An importer's key in the graph and the folder its imports resolve from; `undefined` for a module of another namespace. */
+  const importerOf = ({ importer, namespace, resolveDir }: Bun.OnResolveArgs) => {
+    if (namespace === VIRTUAL_NAMESPACE) return { key: `${VIRTUAL}${importer}`, dir: resolveDir }
+    return isAbsolute(importer) ? { key: importer, dir: dirname(importer) } : undefined
+  }
   const specifierOf = (key: string) => (key.startsWith(VIRTUAL) ? key.slice(VIRTUAL.length) : key)
 
   /** The module of the graph an import the graph does not list leads to, such as one a package's unused export names. */
-  function unlisted(graph: Inputs, specifier: string, importer: string): string | undefined {
+  function unlisted(graph: Inputs, specifier: string, dir: string | undefined): string | undefined {
     if (`${VIRTUAL}${specifier}` in graph) return `${VIRTUAL}${specifier}`
-    if (!isAbsolute(importer)) return undefined
+    if (!dir) return undefined
     try {
-      const target = Bun.resolveSync(specifier, dirname(importer))
+      const target = Bun.resolveSync(specifier, dir)
       return target in graph ? target : undefined
     } catch {
       return undefined
@@ -337,11 +340,11 @@ export function createUnitStore(
       setup(build) {
         build.onResolve({ filter: /.*/ }, (args) => {
           if (args.kind === "entry-point-build" || args.kind === "entry-point-run") return undefined
-          const from = keyOfImporter(args.importer)
-          const found = from === undefined ? undefined : importOf(graph, from, args.path, args.kind)
+          const from = importerOf(args)
+          const found = from && importOf(graph, from.key, args.path, args.kind)
           // Bun's metafile names an import that tree shaking dropped as external; a unit keeps every export, so it needs the import.
           if (!found || (found.external && found.entryPoint === undefined))
-            return linked(unlisted(graph, args.path, args.importer))
+            return linked(unlisted(graph, args.path, from?.dir))
           return linked(targetOf(found), !!found.with)
         })
       },

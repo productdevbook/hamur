@@ -5,6 +5,8 @@ import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { decodeInlineMap, splitInlineMap, type SourceMapV3 } from "../shared/sourcemap.ts"
 import { runBuild } from "./shared.ts"
+import { withChain, type ChainStep } from "./transform-chain.ts"
+import { createVfs } from "./vfs.ts"
 import { runWorkerBuild } from "./workers.ts"
 
 const dirs: string[] = []
@@ -77,6 +79,43 @@ test("a production server map holds the file a plugin compiled, not what it comp
 
 test("a production client map holds only the lines of that file that are in the compiled code", async () => {
   expect(await contentOf("client", false)).toBe(PUBLISHED)
+})
+
+test("a transform's map of a virtual module names the module and holds the text it was given", async () => {
+  const root = await app()
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
+  const text = "globalThis.marker = 1;\n"
+  vfs.set("#hamur/marked", text)
+  await writeFile(join(root, "entry.ts"), `import "#hamur/marked";\n`)
+  const outdir = join(root, "out")
+  const steps: ChainStep[] = [
+    {
+      name: "line-above",
+      files: /.*/,
+      sees: (_path: string, namespace: string) => namespace === "hamur-virtual",
+      transform: (code: string) => ({
+        code: `// added\n${code}`,
+        map: { version: 3, sources: ["marked"], names: [], mappings: ";AAAA" },
+      }),
+    },
+  ]
+  for (const label of ["client", "server"] as const) {
+    await runBuild(
+      {
+        entrypoints: [join(root, "entry.ts")],
+        root,
+        outdir,
+        target: label === "server" ? "bun" : "browser",
+        sourcemap: "linked",
+        plugins: withChain(steps, [vfs.plugin(label)], { target: label, dev: false, rootDir: root }),
+      },
+      label,
+      { options: { dev: false, build: { drop: {} } } } as unknown as HamurContext,
+    )
+    const map = JSON.parse(await readFile(join(outdir, "entry.js.map"), "utf8")) as SourceMapV3
+    const at = map.sources.indexOf("hamur-virtual:#hamur/marked")
+    expect({ label, content: map.sourcesContent?.[at] }).toEqual({ label, content: text })
+  }
 })
 
 test("an inline client map, and a worker's map, hold no more", async () => {

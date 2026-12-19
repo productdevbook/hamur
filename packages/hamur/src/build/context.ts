@@ -113,7 +113,7 @@ import { slashPath } from "../shared/slash-path.ts"
 
 export interface Template {
   filename: string
-  /** `module` is where the text loads; write a file's specifier as `module.importPath(file)`. */
+  /** `module` is where the text's imports resolve from; write a file's specifier as `module.importPath(file)`. */
   getContents(hamur: HamurContext, module: VirtualModule): string | Promise<string>
   /** `#hamur/<filename>` is for server code only; the client build's import guard refuses it. */
   server?: boolean

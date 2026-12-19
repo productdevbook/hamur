@@ -273,7 +273,7 @@ test("the entry of the component chunks waits until every other module is parsed
     LISTED,
     lateLoad(() => Bun.sleep(200)),
   )
-  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks.ts", "page.ts"])
+  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks", "page.ts"])
   expect(code).toContain('__hamur_import("#hamur-chunk/component/alert")')
   expect(code).toContain('__hamur_import("#hamur-chunk/component/badge")')
   expect(css).toContain(".page")
@@ -286,7 +286,7 @@ test("a build that does not load the list gets no component chunk", async () => 
     { ...LISTED, "late.ts": "export default {};\n" },
     lateLoad(() => Bun.sleep(200)),
   )
-  expect(entries).toEqual(["component-chunks.ts", "page.ts"])
+  expect(entries).toEqual(["component-chunks", "page.ts"])
 })
 
 test("a list that another waiting module imports still reaches every component", async () => {
@@ -294,7 +294,7 @@ test("a list that another waiting module imports still reaches every component",
     LISTED,
     lateLoad((args) => args.defer()),
   )
-  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks.ts", "page.ts"])
+  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks", "page.ts"])
 })
 
 test("the adapter of an island library gets the empty list, every other importer the app's", async () => {
@@ -312,6 +312,7 @@ test("the adapter of an island library gets the empty list, every other importer
   expect(documentListFor(hosting, list, importer(packages.vue))).toBe("#hamur/no-markdown-components")
   expect(documentListFor(hosting, list, importer(packages.react))).toBe(list)
   expect(documentListFor(hosting, list, join(root, "app/pages/index.tsx"))).toBe(list)
+  expect(documentListFor(hosting, list, "#hamur/routes")).toBe(list)
   expect(documentListFor(hosting, "#hamur/markdown-prose", importer(packages.vue))).toBe("#hamur/markdown-prose")
 })
 

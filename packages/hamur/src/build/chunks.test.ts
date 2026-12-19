@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, relative, resolve, basename } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createSourceMapper, shiftMappings, type RawSourceMap } from "../shared/sourcemap.ts"
-import { createVfs, virtualMetafile } from "./vfs.ts"
+import { createVfs } from "./vfs.ts"
 import {
   applyEdits,
   chunkGraph,
@@ -965,19 +965,24 @@ describe("stableChunks", () => {
   }, 60_000)
 })
 
-test("a virtual module's chunk key is computed from hamur-virtual:<id>, from any directory it loads at", () => {
-  const keys = ["/a/app", "/b/second/app"].map((root) => {
-    const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
-    vfs.set("#hamur/routes", "export default [];")
-    const path = vfs.path("#hamur/routes", "client")
-    const metafile = virtualMetafile({
-      inputs: { [relative(process.cwd(), path)]: { bytes: 1, imports: [] } },
-      outputs: {},
-    } as Bun.BuildMetafile)
-    return chunkKey(Object.keys(metafile.inputs), root)
-  })
-  expect(keys[0]).toBe(chunkKey(["hamur-virtual:#hamur/routes"], "/a/app"))
-  expect(keys[1]).toBe(keys[0])
+test("a virtual module's chunk key is computed from hamur-virtual:<id>, in any build directory", async () => {
+  const keys = await Promise.all(
+    ["a", "second"].map(async (name) => {
+      const root = join(await mkdtemp(join(tmpdir(), "hamur-chunk-key-")), name)
+      dirs.push(dirname(root))
+      await mkdir(root)
+      const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
+      vfs.set("#hamur/routes", "export default [];")
+      const { metafile } = await Bun.build({
+        entrypoints: ["#hamur/routes"],
+        root,
+        metafile: true,
+        plugins: [vfs.plugin("client")],
+      })
+      return chunkKey(Object.keys(metafile!.inputs), root)
+    }),
+  )
+  expect(keys).toEqual(keys.map(() => chunkKey(["hamur-virtual:#hamur/routes"], "/a/app")))
 })
 
 test("a chunk's key is the same for a file that is not on disk, whether its path goes through the root's symlink or not", async () => {
