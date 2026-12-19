@@ -704,7 +704,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1421](/errors/HAMUR_E1421) | An import has a query and a type attribute |  |
 | [HAMUR_E1422](/errors/HAMUR_E1422) | The adapter has no svgComponent |  |
 | [HAMUR_E1423](/errors/HAMUR_E1423) | An import has a query Hamur does not know |  |
-| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types |  |
+| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types in hamur dev |  |
 | [HAMUR_E1425](/errors/HAMUR_E1425) | Bun.Image could not decode a file |  |
 | [HAMUR_E1426](/errors/HAMUR_E1426) | A stylesheet needs the css module |  |
 | [HAMUR_E1427](/errors/HAMUR_E1427) | A file has no loader |  |
@@ -2058,7 +2058,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6603](/errors/HAMUR_E6603) | A Vite plugin asks for the file name of an asset that was not emitted |  |
 | [HAMUR_W6604](/errors/HAMUR_W6604) | A Vite plugin's config() returns a key Hamur does not read |  |
 | [HAMUR_W6605](/errors/HAMUR_W6605) | A Vite plugin has a hook that @hamur/vite-compat does not run |  |
-| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import |  |
+| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import | retired |
 
 ## @hamur/mail (6701 – 6800)
 

@@ -7,10 +7,10 @@ import {
   compileSolid,
   refreshTransform,
   serverPortal,
-  shimImports,
   solidDevBuild,
   solidDevFiles,
   solidPlugin,
+  solidShim,
 } from "./plugin.ts"
 
 const PAGE = `import { createSignal, createStore } from "solid-js";
@@ -69,19 +69,34 @@ test("appModuleId writes a Windows app file with / and names no package, build f
   expect(id("D:\\a\\hamur\\packages\\adapter-solid\\src\\index.ts")).toBeUndefined()
 })
 
-describe("shimImports", () => {
-  test("points solid-js at the dev shim and leaves @solidjs/web and solid-js/internal alone", () => {
-    const runtime = join(import.meta.dir, "runtime").replaceAll("\\", "/")
-    const source = `import { createSignal, onSettled } from "solid-js";\nimport type { Accessor } from 'solid-js';\nimport {\n  createStore,\n} from "solid-js";\nimport { render } from "@solidjs/web";\nimport { sharedConfig } from "solid-js/internal";\nexport * from "solid-js";\n`
-    expect(shimImports(source)).toBe(
-      `import { createSignal, onSettled } from "${runtime}/hmr-solid.ts";\nimport type { Accessor } from '${runtime}/hmr-solid.ts';\nimport {\n  createStore,\n} from "${runtime}/hmr-solid.ts";\nimport { render } from "@solidjs/web";\nimport { sharedConfig } from "solid-js/internal";\nexport * from "${runtime}/hmr-solid.ts";\n`,
-    )
-  })
-
-  test("leaves solid-js inside strings and comments alone", () => {
-    const source = `const s = 'see: import "solid-js" in docs';\n// import { createSignal } from "solid-js";\nconst t = \`from "solid-js"\`;\n`
-    expect(shimImports(source)).toBe(source)
-  })
+test("solidShim resolves solid-js to the dev shim for the modules refreshTransform wraps, and for no other", () => {
+  const rootDir = import.meta.dir
+  const solid = solidDevFiles(rootDir)["solid-js"]!
+  const shim = join(rootDir, "runtime/hmr-solid.ts")
+  let filter = /(?!)/
+  let resolveImport: Bun.OnResolveCallback = () => undefined
+  const build = {
+    onResolve(constraints: Bun.PluginConstraints, callback: Bun.OnResolveCallback) {
+      filter = constraints.filter
+      resolveImport = callback
+    },
+  } as unknown as Bun.PluginBuilder
+  void solidShim({ rootDir, buildDir: join(rootDir, ".hamur") }).setup(build)
+  expect(filter.test(solid)).toBe(true)
+  for (const path of ["solid-js", `${solid}.map`, solidDevFiles(rootDir)["@solidjs/web"]!])
+    expect(filter.test(path)).toBe(false)
+  const from = (importer: string) =>
+    (resolveImport({ path: solid, importer } as Bun.OnResolveArgs) as Bun.OnResolveResult | undefined)?.path
+  expect(from(join(rootDir, "app/pages/index.tsx"))).toBe(shim)
+  expect(from(join(rootDir, "app/components/card.jsx"))).toBe(shim)
+  expect(from(join(rootDir, "../layer/app/pages/docs.tsx"))).toBe(shim)
+  for (const path of [
+    "app/label.ts",
+    "node_modules/kit/pages/a.tsx",
+    ".hamur/dev/virtual/a.tsx",
+    "runtime/hmr-solid.ts",
+  ])
+    expect(from(join(rootDir, path))).toBeUndefined()
 })
 
 function setup(rootDir: string, hmr = true) {
@@ -105,7 +120,7 @@ describe("solidPlugin", () => {
       expect(entry.filter.id.test(path)).toBe(false)
   })
 
-  test("hmr false emits no refresh runtime, hot module or shim import", async () => {
+  test("hmr false emits no refresh runtime or hot module", async () => {
     const dir = await mkdtemp(join(tmpdir(), "hamur-solid-nohmr-"))
     try {
       await mkdir(join(dir, "app/pages"), { recursive: true })
@@ -117,10 +132,8 @@ describe("solidPlugin", () => {
       const contents = (hmr: boolean) => setup(dir, hmr).contents(page)
       const on = await contents(true)
       expect(on).toContain("__hamurMod")
-      expect(on).toContain("hmr-solid.ts")
       const off = await contents(false)
-      for (const marker of ["__hamurMod", "__hamurHot", "hmr-solid.ts", "import.meta.hot"])
-        expect(off).not.toContain(marker)
+      for (const marker of ["__hamurMod", "__hamurHot", "import.meta.hot"]) expect(off).not.toContain(marker)
       expect(off).toContain("solid-js")
     } finally {
       await rm(dir, { recursive: true, force: true })

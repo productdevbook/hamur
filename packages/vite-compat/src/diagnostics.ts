@@ -37,7 +37,8 @@ export const DIAGNOSTICS = {
     message:
       "vite plugin {plugin} resolves every import, so each edit reloads the page. A resolveId hook filter avoids it",
     cause:
-      "A Vite plugin's `resolveId` hook sees every import. On a hot update Bun's dev bundler then runs the imports of an edited module again, a second copy of the UI library among them, so `hamur dev` reloads the page instead.",
-    fix: "Add a filter to the `resolveId` hook.",
+      "A Vite plugin's `resolveId` hook sees every import. On a hot update Bun's dev bundler then ran the imports of an edited module again, a second copy of the UI library among them, so `hamur dev` reloaded the page instead.",
+    fix: "Update Hamur, or add a filter to the `resolveId` hook.",
+    retired: true,
   },
 } as const satisfies Record<string, DiagnosticRow>
