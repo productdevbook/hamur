@@ -115,6 +115,17 @@ main {
   margin-block: 0.75rem;
 }
 
+.cms-field[hidden],
+.cms-review:empty {
+  display: none;
+}
+
+.cms-review,
+.cms-when {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .cms-group {
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   border-radius: 0.5rem;
