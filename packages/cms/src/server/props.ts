@@ -107,7 +107,7 @@ const canonical = (value: unknown): string =>
   )
 
 /** What a component must have in common with a stored one to be kept: its tag, props and slots; `undefined` when its props are past every bound. */
-const keptKey = (node: MdElement): string | undefined =>
+export const keptKey = (node: MdElement): string | undefined =>
   outgrows(node[1], VALUE_DEPTH_MAX) ? undefined : canonical([node[0], node[1], slotNames(node)])
 
 /** The issues of a component node at a save, and the first as the message names it. */
@@ -170,7 +170,7 @@ export async function refuseDocuments(
 
   let kept: Promise<Set<string | undefined>> | undefined
   const isKept = async (node: MdElement) => {
-    kept ??= stored().then((now) => new Set(storedComponents([now?.body, now?.data]).map(keptKey)))
+    kept ??= stored().then((now) => new Set(storedElements([now?.body, now?.data]).map(keptKey)))
     const key = keptKey(node)
     return key !== undefined && (await kept).has(key)
   }
@@ -214,14 +214,14 @@ export async function refuseDocuments(
   return elements(data, () => [])
 }
 
-/** Every component node in `value`, in its documents too. */
-function storedComponents(value: unknown): MdElement[] {
+/** Every element in `value`, in its documents too. */
+export function storedElements(value: unknown): MdElement[] {
   const found: MdElement[] = []
   const left: unknown[] = [value]
   while (left.length) {
     const one = left.pop()
     if (typeof one !== "object" || one === null) continue
-    if (isElement(one) && isComponent(one[0])) found.push(one)
+    if (isElement(one)) found.push(one)
     for (const item of Object.values(one)) left.push(item)
   }
   return found

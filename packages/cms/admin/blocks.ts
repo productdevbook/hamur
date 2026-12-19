@@ -1,5 +1,13 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
-import { allowedBlock, componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
+import {
+  allowedBlock,
+  componentName,
+  documentProblem,
+  IMAGE_SCHEMES,
+  isComponent,
+  placeText,
+  safeUrl,
+} from "../src/body.ts"
 import type { Issue } from "./api.ts"
 import type { DocumentControl } from "./form.ts"
 import { el } from "./dom.ts"
@@ -49,7 +57,7 @@ import {
   withBreaks,
   type Mark,
 } from "./inline.ts"
-import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl, withoutInline } from "./paste.ts"
+import { inlineOf, pastedBlocks, pastedText, withoutInline } from "./paste.ts"
 import { emptyOf, takesProps, type JsonSchema } from "./schema.ts"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"
@@ -208,6 +216,8 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   let step: { key: string; at: number } | undefined
   let elements = new Map<Block, HTMLElement>()
   const forms = new Map<number, { control: Control; last: string }>()
+  /** The document the editor was given last, and the blocks it was read into. */
+  let given = { root: first, value: opened }
   let sent = first
   let refused: Array<Control["refuse"]> = []
 
@@ -1128,11 +1138,17 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       at: textAt,
       put: putText,
       focus: (index) => focusOn({ id: holderOf(root, ["children", index]).id, at: "end" }),
+      replace: (document) => {
+        readForms()
+        const value = document && (openedNode(document, known) as MdRoot)
+        given = { root: rootOf(value, new Set(known.keys())), value }
+        apply({ root: given.root })
+      },
     },
     value: () => {
       readForms()
       sent = root
-      if (root === first && opened) return opened
+      if (root === given.root && given.value) return given.value
       const ast = astOf(root)
       return ast.length > 2 ? ast : undefined
     },

@@ -1,6 +1,6 @@
 /// <reference path="../../env.d.ts" />
 import { blocks, schemas as blockSchemas } from "#hamur/cms/blocks"
-import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
+import { admin, connection, loadMail, loadUsers, localePath, login, markdown, maxRows, schemas } from "#hamur/cms/admin"
 import { admin as adminURL, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
@@ -29,6 +29,12 @@ export const deps: AdminDeps = {
   site: inviteSite,
   ...(loadMail ? { mail: async (message, options) => (await loadMail!()).sendMail(message, options) } : {}),
   ...(loadUsers ? { users: async (ids) => (await loadUsers!()).default(ids) } : {}),
+  ...(markdown
+    ? {
+        markdown: async (source, stored) =>
+          (await markdown!.load()).readMarkdown(source, { syntax: markdown!.syntax, blocks, stored }),
+      }
+    : {}),
   login,
   searchIndex: searchIndexes.problems,
   mixed: { ...appFiles, maxRows },

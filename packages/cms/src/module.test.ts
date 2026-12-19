@@ -952,6 +952,18 @@ test(
 )
 
 test(
+  "a build that runs on Bun reads Markdown in the admin, any other does not",
+  async () => {
+    const app = await appOf(Object.values(CALLS))
+    const read = async (preset: string) =>
+      (await createContext({ rootDir: app.root, overrides: { preset } })).vfs.source("#hamur/cms/admin", "server")
+    expect(await read("bun")).toMatch(/^export const markdown = \{ syntax: .*admin\/markdown\.ts"\) \};$/m)
+    expect(await read("node")).toContain("export const markdown = undefined;")
+  },
+  TIMEOUT,
+)
+
+test(
   "two image blob stores whose prefixes overlap are refused, and so is a path or a prefix of another form",
   async () => {
     const add = (args: string) => `defineModule({ meta: { name: "own" }, setup: () => addImageBlobStore(${args}) })()`

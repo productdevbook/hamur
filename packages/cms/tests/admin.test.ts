@@ -133,6 +133,7 @@ import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/u
 export default defineConfig(() => ({
   framework: "html",
   preset: "bun",
+  markdown: { latexMath: true, underline: true },
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
@@ -248,6 +249,15 @@ describe("the admin as served", () => {
       403,
       { message: "Forbidden" },
     ])
+  })
+
+  test("the source of a document is read by the bundle, whose markdown options make no node a save refuses", async () => {
+    const read = await call("a.test", "/admin/api/markdown", {
+      method: "POST",
+      user: "ada",
+      json: { collection: "posts", markdown: "$x$ and _y_" },
+    })
+    expect(await answer(read)).toEqual([200, { body: ["root", {}, ["p", {}, "$x$ and ", ["em", {}, "y"]]] }])
   })
 
   test("useMenu and useTenant in the app's server code: a menu's entry follows its slug change, whose old path redirects", async () => {

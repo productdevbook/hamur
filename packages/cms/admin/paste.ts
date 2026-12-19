@@ -1,17 +1,9 @@
 import type { MdElement, MdNode } from "hamur/markdown"
-import { NODES_MAX } from "../src/body.ts"
+import { IMAGE_SCHEMES, NODES_MAX, safeUrl } from "../src/body.ts"
 import { marked, normalized, type Mark } from "./inline.ts"
 
 /** How deep the lists and quotes of a paste nest; what is deeper is read as its text. */
 const DEPTH_MAX = 12
-const LINK_SCHEMES = ["http", "https", "mailto", "tel", "sms"]
-export const IMAGE_SCHEMES = ["http", "https"]
-
-/** Whether `url` is a path or has one of `schemes`, as a browser reads it: without line breaks and the spaces around it. */
-export function safeUrl(url: string, schemes: readonly string[] = LINK_SCHEMES): boolean {
-  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(url.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+/, ""))?.[1]
-  return scheme === undefined || schemes.includes(scheme.toLowerCase())
-}
 
 /** A whole `style` element, or the tag of any other. */
 const TAG = /(<style(?=[\s/>])(?:"[^"]*"|'[^']*'|[^"'>])*>[\s\S]*?<\/style\s*>)|<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi
