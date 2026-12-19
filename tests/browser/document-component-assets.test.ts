@@ -60,6 +60,33 @@ export default function Viewer({ open }: { open: boolean }) {
   "app/pages/viewer-open.tsx": viewerPage("Open", "/viewer-closed", true),
   "app/pages/viewer-closed.tsx": viewerPage("Closed", "/viewer-open", false),
   "app/pages/viewer-other.tsx": viewerPage("Other", "/viewer-closed", true),
+  "app/layouts/laid.css": ".laid { color: rgb(1, 2, 3) }\n",
+  "app/layouts/laid.tsx": `import type { ReactNode } from "react"
+import "./laid.css"
+
+export default function Laid({ children }: { children?: ReactNode }) {
+  return <div className="laid">{children}</div>
+}
+`,
+  "app/pages/viewer-laid.tsx": `import { Island } from "@hamur/adapter-react"
+import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+import Counter from "../islands/Counter.tsx"
+
+export const meta = { hydrate: "islands", layout: "laid" }
+
+export default function Page() {
+  return (
+    <main>
+      <h1>Laid</h1>
+      <nav data-hamur-swap="">
+        <a href="/viewer-none">Back</a>
+      </nav>
+      <MarkdownRenderer value={${DOCUMENT}} />
+      <Island component={Counter} props={{ start: 0 }} on="load" />
+    </main>
+  )
+}
+`,
   "app/pages/viewer-none.tsx": `import { Island } from "@hamur/adapter-react"
 import Counter from "../islands/Counter.tsx"
 
@@ -71,7 +98,7 @@ export default function Page() {
       <h1>None</h1>
       <nav data-hamur-swap="">
         <a href="/viewer-open">Open viewer</a> <a href="/viewer-closed">Closed viewer</a>{" "}
-        <a href="/viewer-other">Other viewer</a>
+        <a href="/viewer-other">Other viewer</a> <a href="/viewer-laid">Laid viewer</a>
       </nav>
       <Island component={Counter} props={{ start: 0 }} on="load" />
     </main>
@@ -212,6 +239,23 @@ browserDescribe("the stylesheet and the chunk of a document's component", () => 
     await release()
     await heading(page, "Other")
     expect(await padding(page)).toBe("13px")
+    expect(page.documents).toHaveLength(1)
+  })
+
+  browserTest("a swap back to a page gives its stylesheets the order its document has", target, async (page) => {
+    const sheets = () =>
+      page.evaluate<string[]>(
+        `[...document.head.querySelectorAll('link[rel="stylesheet"]')].map((link) => new URL(link.href).pathname)`,
+      )
+    await page.gotoScriptFree("/viewer-laid")
+    await press(page, "k70-counter", "K70 counter [1-9]")
+    const loaded = await sheets()
+    expect(loaded.length).toBeGreaterThan(1)
+    await page.click("Back")
+    await heading(page, "None")
+    await page.click("Laid viewer")
+    await heading(page, "Laid")
+    expect(await sheets()).toEqual(loaded)
     expect(page.documents).toHaveLength(1)
   })
 
