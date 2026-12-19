@@ -15,7 +15,7 @@ import { SCRIPT_EXTENSIONS } from "./query.ts"
 import { basePublicPath, publicPath, runBuild } from "./shared.ts"
 import { applyEdits, closing, findCalls, mask, members, type Edit } from "./source-scan.ts"
 import { chainPlugin, type ChainStep } from "./transform-chain.ts"
-import { withIgnoreList } from "../shared/sourcemap.ts"
+import { throughInlineMaps, withIgnoreList, type SourceMapV3 } from "../shared/sourcemap.ts"
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 const COMPILED = /\.(?:[cm]?[jt]sx?|vue|svelte|mdx)$/
@@ -270,7 +270,9 @@ export async function runWorkerBuild(
   }
   const entry = output.outputs.find((artifact) => artifact.kind === "entry-point")
   if (!entry) throw new Error(`The worker build of ${shown(file)} wrote no output.`)
-  const map = output.outputs.find((artifact) => artifact.kind === "sourcemap")
+  const external = output.outputs.find((artifact) => artifact.kind === "sourcemap")
+  const written = external && (JSON.parse(await external.text()) as SourceMapV3)
+  const map = written && !hamur.options.dev ? throughInlineMaps(written) : written
   const assets = await Promise.all(
     output.outputs
       .filter((artifact) => artifact.kind === "asset")
@@ -280,10 +282,7 @@ export async function runWorkerBuild(
     code: withoutTrailer(await entry.text()),
     ...(map
       ? {
-          map:
-            hamur.options.build.sourcemapIgnoreList === false
-              ? await map.text()
-              : JSON.stringify(withIgnoreList(JSON.parse(await map.text()))),
+          map: JSON.stringify(hamur.options.build.sourcemapIgnoreList === false ? map : withIgnoreList(map)),
         }
       : {}),
     inputs,

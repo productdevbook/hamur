@@ -30,7 +30,7 @@ The module, as `defineModule({ meta: { name: "css" } })`. Its setup checks its o
       |          ^
   ```
 
-- **No source map.** Bun ignores a source map from a plugin and writes none for CSS, so the compiled CSS does not map back to the `.scss` file; the error position above is how a mistake is found.
+- **No source map.** The compiler's map is not passed on, so the compiled CSS does not map back to the `.scss` file; the error position above is how a mistake is found.
 - **`hamur dev`.** An edit of a partial reaches the open page without a restart. The module keeps each result with the hash of the file, of every file the compiler read and of `additionalData`, so an edit of an unrelated file does not compile the stylesheet again.
 
 Without the module, importing a Sass file fails the build with `app/main.scss: Sass needs the @hamur/css module: install @hamur/css and sass and add css() to use in hamur.config.ts`.
