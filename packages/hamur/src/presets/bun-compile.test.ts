@@ -274,7 +274,8 @@ describe("build.bytecode", () => {
   test('a failed compile with "aot" names bytecode as the way out, without a retry', async () => {
     const real = Bun.build.bind(Bun)
     let compiles = 0
-    const refusal = { level: "error", message: "TS100057: too large", position: null }
+    const message = "TS100057: too large"
+    const refusal = { level: "error", message, position: null, toString: () => `BuildMessage: ${message}` }
     const spy = spyOn(Bun, "build").mockImplementation((config: Bun.BuildConfig) => {
       if (!config.compile) return real(config)
       compiles++

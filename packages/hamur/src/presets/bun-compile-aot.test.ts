@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test"
 import { copyFile, mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createApp, freePort, type FakeApp } from "../../../../tests/utils/app.ts"
-import { track } from "../../../../tests/utils/processes.ts"
+import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import { answer, startExecutable, type Executable } from "../../../../tests/utils/executable.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { executableName } from "./bun-compile-output.ts"
@@ -35,91 +35,13 @@ export async function render(ctx) {
 const APP = executableName({})
 const STARTS = 5
 
-interface Server {
-  origin: string
-  startMs: number
-  rssMb: number | undefined
-  output(): string
-  stop(): Promise<void>
-}
-
-async function residentMb(pid: number): Promise<number | undefined> {
-  if (process.platform === "win32") return undefined
-  const ps = Bun.spawn(["ps", "-o", "rss=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" })
-  return Number((await new Response(ps.stdout).text()).trim()) / 1024
-}
-
-async function start(directory: string): Promise<Server> {
-  const port = freePort()
-  const origin = `http://127.0.0.1:${port}`
-  const started = performance.now()
-  const child = track(
-    Bun.spawn([join(directory, APP)], {
-      cwd: directory,
-      env: { ...process.env, PORT: String(port), HOST: "127.0.0.1" },
-      stdout: "pipe",
-      stderr: "pipe",
-    }),
-  )
-  let text = ""
-  const read = async (stream: ReadableStream<Uint8Array>) => {
-    const decoder = new TextDecoder()
-    for await (const chunk of stream) text += decoder.decode(chunk, { stream: true })
-  }
-  const ended = Promise.all([read(child.stdout), read(child.stderr)])
-  const stop = async () => {
-    child.kill()
-    await child.exited
-  }
-  for (;;) {
-    const answered = await fetch(origin).then(
-      async (response) => {
-        await response.arrayBuffer()
-        return true
-      },
-      () => false,
-    )
-    if (answered) break
-    if (child.exitCode !== null || child.signalCode !== null) {
-      await ended
-      throw new Error(`the executable exited with ${child.exitCode ?? child.signalCode}:\n${text}`)
-    }
-    if (performance.now() - started > 30_000) {
-      await stop()
-      throw new Error(`the executable did not answer within 30 s:\n${text}`)
-    }
-    await Bun.sleep(1)
-  }
-  const startMs = performance.now() - started
-  return { origin, startMs, rssMb: await residentMb(child.pid), output: () => text, stop }
-}
-
-interface Answer {
-  status: number
-  type: string | null
-  etag: string | null
-  body: string
-}
-
-async function answer(server: Server, path: string, init?: RequestInit): Promise<Answer> {
-  const response = await fetch(new URL(path, server.origin), init)
-  const body = await response.text()
-  if (response.status >= 500) throw new Error(`${path} answered ${response.status}: ${body}\n${server.output()}`)
-  return {
-    status: response.status,
-    type: response.headers.get("content-type"),
-    etag: response.headers.get("etag"),
-    body,
-  }
-}
-
 const median = (values: number[]): number => values.toSorted((a, b) => a - b)[values.length >> 1]!
 
 describe('build.bytecode "aot"', () => {
   const MODES = ["aot", true] as const
   let app: FakeApp
-  let compiled: Server
-  let reference: Server
+  let compiled: Executable
+  let reference: Executable
   let warnings: string[]
   const directories: string[] = []
 
@@ -145,7 +67,7 @@ describe('build.bytecode "aot"', () => {
     }
     for (let round = 0; round < STARTS; round++) {
       for (const [at, row] of rows.entries()) {
-        const server = await start(directories[at]!)
+        const server = await startExecutable(join(directories[at]!, APP))
         await server.stop()
         row.starts.push(server.startMs)
         if (server.rssMb !== undefined) row.rss.push(server.rssMb)
@@ -155,8 +77,8 @@ describe('build.bytecode "aot"', () => {
       console.log(
         `bun-compile ${mode}: ${mb.toFixed(1)} MB, start to first response ${median(starts).toFixed(0)} ms, RSS after it ${rss.length ? `${median(rss).toFixed(1)} MiB` : "not read"} (medians of ${STARTS}), built in ${(buildMs / 1000).toFixed(1)} s (information only)`,
       )
-    compiled = await start(directories[0]!)
-    reference = await start(directories[1]!)
+    compiled = await startExecutable(join(directories[0]!, APP))
+    reference = await startExecutable(join(directories[1]!, APP))
   }, 240_000)
 
   afterAll(async () => {
@@ -172,7 +94,6 @@ describe('build.bytecode "aot"', () => {
     for (const path of [
       "/",
       "/items/7",
-      "/prehydrate",
       "/missing",
       "/robots.txt",
       "/img/a.txt",
@@ -216,11 +137,30 @@ describe('build.bytecode "aot"', () => {
     expect((await answer(compiled, "/api/generated")).body).toBe("3")
   })
 
-  test("a function written into the page as a script keeps its source", async () => {
-    const { body } = await answer(compiled, "/prehydrate")
-    expect(body).toContain('<section data-hamur-p="p0">marked</section>')
-    expect(body).toContain("document.documentElement.dataset.seen")
-    expect(body).not.toContain("[native code]")
+  test("a function written into the page as a script does what it does with bytecode", async () => {
+    // Bun's compiler prints a function's source without the spaces the JIT keeps, so the script is run instead of compared.
+    const [mine, theirs] = await Promise.all([answer(compiled, "/prehydrate"), answer(reference, "/prehydrate")])
+    const split = (body: string) => {
+      const [, before, script, after] = body.match(
+        /^([\s\S]*<section data-hamur-p="p0">marked<\/section>)<script>([\s\S]*?)<\/script>([\s\S]*)$/,
+      )!
+      return { rest: before! + after!, script: script! }
+    }
+    expect({ ...mine, body: split(mine.body).rest }).toEqual({ ...theirs, body: split(theirs.body).rest })
+    for (const { body } of [mine, theirs]) {
+      const calls: string[] = []
+      const page = {
+        currentScript: { remove: () => calls.push("script removed") },
+        querySelector: (selector: string) => ({
+          tagName: selector,
+          removeAttribute: (name: string) => calls.push(`${name} removed`),
+        }),
+        documentElement: { dataset: {} as Record<string, string> },
+      }
+      new Function("document", split(body).script)(page)
+      expect(calls).toEqual(["data-hamur-p removed", "script removed"])
+      expect(page.documentElement.dataset).toEqual({ seen: "[data-hamur-p=p0]" })
+    }
   })
 
   test("the build prints no warning about Hamur's own server code", () => {
