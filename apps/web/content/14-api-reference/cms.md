@@ -216,7 +216,7 @@ The same paths take writes, from a server with an [access token](/api-reference/
 
 `data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
 
-No read shows an entry in the trash, so keep the `version` the `DELETE` answered: the restore takes it. A published entry is public again at once, and a scheduled one whose time has passed is published by the next sweep. The delete of a file entry in a [collection of files and rows](#collections-of-files-and-rows) hides it and puts nothing in the trash, so its restore answers 409 `docs/a is not in the trash`. It comes back once its row is deleted from `cms_entries`, which no route of this API does.
+No read shows an entry in the trash, so keep the `version` the `DELETE` answered: the restore takes it. A published entry is public again at once while its dates allow it: one whose `unpublish_at` passed in the trash stays hidden. A scheduled one whose time has passed is published by the next sweep. The delete of a file entry in a [collection of files and rows](#collections-of-files-and-rows) hides it and puts nothing in the trash, so its restore answers 409 `docs/a is not in the trash`. It comes back once its row is deleted from `cms_entries`, which no route of this API does.
 
 @include samples/cms/write-api.sh
 
@@ -811,7 +811,7 @@ interface CmsEntryWriter {
 
 What `cmsEntry` returns, and the fields of an entry it takes. `restore` takes the `version` that `delete` resolved.
 
-Once a call has resolved, the next read of the same process sees the write, in the same request too; other processes see it with its [announce](#publishing). An invalid `Date` anywhere in the argument throws a `TypeError` with its place before anything is written: `cmsEntry: until is an invalid Date`, or `data.startsAt` for a field. `until: null` stays "no end".
+Once a call has resolved, the next read of the same process sees the write, in the same request too; other processes see it with its [announce](#publishing). When the cache tag of the collection could not be expired, the write stands, the error is logged, and a cached read may show the entry as it was until the announce expires the tag; `cms:due` repeats an announce that failed. An invalid `Date` anywhere in the argument throws a `TypeError` with its place before anything is written: `cmsEntry: until is an invalid Date`, or `data.startsAt` for a field. `until: null` stays "no end".
 
 ### `CmsUser`, `CmsUsers`
 
