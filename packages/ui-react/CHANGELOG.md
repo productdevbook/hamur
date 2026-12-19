@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 (2026-12-19)
+
+Bottom Navigation arrives: the bar at the bottom of a phone-sized screen.
+
+### New components
+
+- **BottomNavigation**: a bar of three to five links to an app's main pages, with icons, labels and badges. It can collapse as the page scrolls, marks itself while the on-screen keyboard is open so your CSS can hide it, and publishes its height, safe area included, as `--bottom-navigation-height`.
+
 ## 0.6.0 (2026-12-17)
 
 Treegrid arrives, and five more controls save to a server on their own.

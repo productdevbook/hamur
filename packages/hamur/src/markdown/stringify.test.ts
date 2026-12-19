@@ -314,3 +314,18 @@ test("pipes in table cells are escaped once", async () => {
   ] as MdRoot
   await roundTrips(ast)
 })
+
+test("unwritten: text writes a u as its children and a math as its source, escaped as text; without it both throw", () => {
+  const ast: MdRoot = [
+    "root",
+    {},
+    ["p", {}, "Let ", ["u", {}, ["strong", {}, "x"]], " = ", ["math", {}, "a*b"]],
+    ["math", {}, "# c"],
+    ["ul", {}, ["li", {}, ["u", {}, "d"]]],
+  ]
+  expect(stringifyMarkdown(ast, { unwritten: "text" })).toBe("Let **x** = a\\*b\n\n\\# c\n\n- d\n")
+  expect(() => stringifyMarkdown(ast)).toThrow('stringifyMarkdown: unknown node type "u" at children[0].children[1]')
+  expect(() => stringifyMarkdown(["root", {}, ["p", {}, ["a b", {}]]], { unwritten: "text" })).toThrow(
+    'stringifyMarkdown: unknown node type "a b" at children[0].children[0]',
+  )
+})

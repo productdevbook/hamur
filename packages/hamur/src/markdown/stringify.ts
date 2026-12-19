@@ -52,26 +52,51 @@ interface Context {
   afterOpen: boolean
 }
 
-/** The Markdown of an AST: what `parseMarkdown` reads back to the same AST, with `options.frontmatter` as a YAML block first. */
-export function stringifyMarkdown(ast: MdRoot, options: { frontmatter?: Record<string, unknown> } = {}): string {
-  const children = childrenOf(ast)
-  check(children, "")
+/**
+ * The Markdown of an AST: what `parseMarkdown` reads back to the same AST, with `options.frontmatter` as a YAML block first. Markdown has
+ * no syntax for `u` and `math`: they throw, or with `unwritten: "text"` are written as the children of a `u` and the source of a `math`.
+ */
+export function stringifyMarkdown(
+  ast: MdRoot,
+  options: { frontmatter?: Record<string, unknown>; unwritten?: "text" } = {},
+): string {
+  const asText = options.unwritten === "text"
+  check(childrenOf(ast), "", asText)
+  const children = asText ? written(childrenOf(ast)) : childrenOf(ast)
   const yaml = options.frontmatter ? stringifyYaml(options.frontmatter) : ""
   const body = blocks(children, { depth: 0, inner: false, separator: "\n\n", item: false, afterOpen: yaml === "" })
   const head = yaml === "" ? "" : `---\n${yaml}---\n`
   return head + (head !== "" && body !== "" ? "\n" : "") + (body === "" ? "" : `${body}\n`)
 }
 
-function check(nodes: MdNode[], path: string): void {
+/** `nodes` with each `u` as its children and each `math` as its source, one string with the text beside it. */
+function written(nodes: MdNode[]): MdNode[] {
+  const out: MdNode[] = []
+  const add = (node: MdNode): void => {
+    const last = out.at(-1)
+    if (typeof node === "string" && typeof last === "string") out[out.length - 1] = last + node
+    else out.push(node)
+  }
+  for (const node of nodes) {
+    if (typeof node === "string") add(node)
+    else if (node[0] === "u") written(childrenOf(node)).forEach(add)
+    else if (node[0] === "math") add(textOf(node))
+    else add([node[0], node[1], ...written(childrenOf(node))])
+  }
+  return out
+}
+
+function check(nodes: MdNode[], path: string, asText: boolean): void {
   nodes.forEach((node, index) => {
     if (typeof node === "string") return
     const at = `${path}children[${index}]`
     const tag: unknown = Array.isArray(node) ? node[0] : undefined
-    if (typeof tag !== "string" || NOT_NODES.has(tag) || !(KNOWN.has(tag) || COMPONENT.test(tag))) {
+    const isText = asText && (tag === "u" || tag === "math")
+    if (typeof tag !== "string" || (NOT_NODES.has(tag) && !isText) || !(KNOWN.has(tag) || COMPONENT.test(tag))) {
       const type = typeof tag === "string" ? tag : node === null ? "null" : Array.isArray(node) ? "array" : typeof node
       throw new Error(`stringifyMarkdown: unknown node type ${JSON.stringify(type)} at ${at}`)
     }
-    check(childrenOf(node), `${at}.`)
+    check(childrenOf(node), `${at}.`, asText)
   })
 }
 

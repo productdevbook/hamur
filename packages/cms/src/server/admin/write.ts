@@ -19,6 +19,12 @@ function sameOrigin(event: HamurEvent): boolean {
   return origin === null || sameRequestOrigin(event, origin)
 }
 
+/** The 415 of a write whose body is not `application/json`. */
+export function refuseType({ request }: HamurEvent): Response | undefined {
+  const type = request.headers.get("content-type")?.split(";")[0]!.trim().toLowerCase()
+  return type === "application/json" ? undefined : answerMessage(415, "CMS writes take application/json")
+}
+
 /**
  * The refusal of a CMS write that breaks its rules, read before its body and its session: the origin check against the site's own
  * origin, so another tenant's host is refused too, then `application/json` only, which no HTML form can send. `undefined` lets it
@@ -27,7 +33,5 @@ function sameOrigin(event: HamurEvent): boolean {
 export function refuseWrite(event: HamurEvent): Response | undefined {
   if (!WRITES.has(event.request.method)) return undefined
   if (!sameOrigin(event)) return answerMessage(403, "Cross-origin request blocked")
-  const type = event.request.headers.get("content-type")?.split(";")[0]!.trim().toLowerCase()
-  if (type !== "application/json") return answerMessage(415, "CMS writes take application/json")
-  return undefined
+  return refuseType(event)
 }

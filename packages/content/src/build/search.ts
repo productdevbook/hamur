@@ -4,6 +4,7 @@ import {
   addImportHook,
   addTemplate,
   createResolver,
+  useLogger,
   type HamurContext,
   type ImportHook,
 } from "hamur/kit"
@@ -12,6 +13,7 @@ import type { ContentConfig, ContentEntry, ContentOptions } from "../types.ts"
 import { chunkFile, publicIn } from "./access.ts"
 import { dataModule } from "./data-module.ts"
 import { DEV_ROUTE } from "./dev-route.ts"
+import { leftOut } from "./left-out.ts"
 import { HAMUR_E5323 } from "../diagnostics/HAMUR_E5323.ts"
 import { HAMUR_E5324 } from "../diagnostics/HAMUR_E5324.ts"
 import { HAMUR_E5325 } from "../diagnostics/HAMUR_E5325.ts"
@@ -103,7 +105,12 @@ export function setupSearch(
     const index = async () => {
       const isPublic = publicIn(hamur)
       const held = rows ? [] : (await entries())[name]!
-      return searchIndexOf(held.filter((entry) => isPublic(entry, chunkFile(hamur))))
+      const warn = (entry: ContentEntry, error: unknown) =>
+        useLogger("content").warn(leftOut(entry, `the search index of ${JSON.stringify(name)}`, error))
+      return searchIndexOf(
+        held.filter((entry) => isPublic(entry, chunkFile(hamur))),
+        config.collections[name]!.store === "db" ? warn : undefined,
+      )
     }
     addTemplate({
       filename: `content/search-index/${name}.json`,
