@@ -141,7 +141,7 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E5221: {
     title: "A blob function got an invalid argument (presign contentType is signed on a PUT only: a GET sends no body)",
-    message: "presign contentType is signed on a PUT only: a GET sends no body",
+    message: "presign {option} is signed on a PUT only: a GET sends no body",
     cause:
       "A call on the blob store (`put`, `list`, `presign`, `ensureBlob`, `handleMultipartUpload`) got a value it does not accept. The message names the call, the argument and what it expects.",
     fix: "Pass the value the message asks for.",

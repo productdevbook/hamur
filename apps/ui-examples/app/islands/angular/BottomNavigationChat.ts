@@ -19,7 +19,13 @@ import { BottomNavigation } from '@hamur/ui-angular/bottom-navigation'
         </div>
       </div>
       <form class="bottom-navigation-composer" (submit)="send($event)">
-        <input class="input" name="message" aria-label="Message" autocomplete="off" />
+        <input
+          class="input"
+          name="message"
+          aria-label="Message"
+          placeholder="Message"
+          autocomplete="off"
+        />
         <button type="submit" class="button">Send</button>
       </form>
       <nav

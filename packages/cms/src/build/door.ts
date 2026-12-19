@@ -1,8 +1,18 @@
 import { join } from "node:path"
 import { addServer, addTemplate, createResolver, importPath, type HamurContext } from "hamur/kit"
 
-/** The app path of the route that answers the entries of a site's collections. */
-const ENTRIES_API = "/api/_cms"
+/** The handlers of `/api/_cms/**`, which `server/content-routes.ts` exports. */
+const CONTENT_HANDLERS = [
+  "cmsEntries",
+  "cmsEntryRead",
+  "cmsEntryCreate",
+  "cmsEntryUpdate",
+  "cmsEntryDelete",
+  "cmsEntryPublish",
+  "cmsEntryUnpublish",
+  "cmsEntryRestore",
+  "cmsEntryOther",
+]
 const FILE = "cms/server/door.ts"
 const ADMIN_FILE = "cms/server/admin.ts"
 
@@ -29,17 +39,16 @@ const adminHandler = (name: string, route: string, method: string, call: string)
  * `.hamur/cms/server/admin.ts`: the handlers of the admin mounted at `path`, its pages and its API, and of `/api/_cms/**`, which the
  * door re-exports, and the plugin that adds the admin's policy.
  */
-export function cmsAdminHandlers(answers: string, path: string, entries: string): string {
+export function cmsAdminHandlers(answers: string, path: string, content: string): string {
   return [
     `import { defineHandler } from "hamur/server";`,
     `import { adminApi, adminPage } from ${JSON.stringify(answers)};`,
-    `import { entriesApi } from ${JSON.stringify(entries)};`,
     `export { adminFrames } from ${JSON.stringify(answers)};`,
+    `export { ${CONTENT_HANDLERS.join(", ")} } from ${JSON.stringify(content)};`,
     "",
     adminHandler("cmsAdmin", path, "GET", "adminPage"),
     adminHandler("cmsAdminPages", `${path}/**:page`, "GET", "adminPage"),
     adminHandler("cmsAdminApi", `${path}/api/**:path`, "*", "adminApi"),
-    adminHandler("cmsEntries", `${ENTRIES_API}/**:path`, "GET", "entriesApi"),
     "",
   ].join("\n")
 }
@@ -85,7 +94,9 @@ export function cmsDoor(
   return [
     ...imports,
     "",
-    ...(admin ? ['export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries } from "./admin.ts";', ""] : []),
+    ...(admin
+      ? [`export { cmsAdmin, cmsAdminApi, cmsAdminPages, ${CONTENT_HANDLERS.join(", ")} } from "./admin.ts";`, ""]
+      : []),
     `export default defineServer({ plugins: [${plugins.join(", ")}], middleware: [${middleware.join(", ")}] });`,
     "",
   ].join("\n")
@@ -112,7 +123,7 @@ export function setupDoor(
         cmsAdminHandlers(
           importPath(file, resolve("../server/admin/handlers.ts")),
           admin,
-          importPath(file, resolve("../server/site-api.ts")),
+          importPath(file, resolve("../server/content-routes.ts")),
         ),
     })
   }

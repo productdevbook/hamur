@@ -29,6 +29,7 @@
     "./kit": "./src/kit/index.ts",
     "./storage": "./src/storage/index.ts",
     "./markdown": "./src/markdown/index.ts",
+    "./markdown/internal": "./src/markdown/internal.ts",
     "./markdown/highlight": "./src/markdown/highlight/index.ts",
     "./adapter": "./src/adapter/index.ts",
     "./adapter/dev": "./src/adapter/dev.ts",

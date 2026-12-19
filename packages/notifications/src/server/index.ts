@@ -51,7 +51,11 @@ export function notify<N extends NotificationName>(
   to: Recipient | readonly Recipient[],
   name: N,
   input: NotificationInput<N>,
-  options?: { queue?: boolean },
+  options?: {
+    queue?: boolean
+    /** Names the fact the call tells. A call with the same `id` repeats it: each delivery has the id it had before. */
+    id?: string
+  },
 ): Promise<void> {
   return send(to, name, input, options)
 }
