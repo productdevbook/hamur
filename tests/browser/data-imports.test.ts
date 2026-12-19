@@ -83,11 +83,20 @@ browserDescribe("Bun's data-file loaders in both bundles", () => {
           await page.waitForText("Yaml title: alpha, beta")
           for (const [id, value] of Object.entries(VALUES)) expect(await fromDom(page, id)).toBe(value)
 
+          await page.evaluate("window.__beforeEdit = true")
           await editFileAtomically(server!.root, "app/data/data.yaml", (source) =>
             source.replace("Yaml title", "Yaml edited"),
           )
           await page.waitForText("Yaml edited: alpha, beta")
           expect(fromServer(await served(server!.origin), "yaml")).toBe("Yaml edited: alpha, beta")
+          // The hot update shows the edit first; the server rebuild of a data file then reloads the page.
+          await page.waitFor(
+            () => page.evaluate<boolean>("window.__beforeEdit === undefined"),
+            Boolean,
+            "the document after the reload",
+          )
+          await page.settle()
+          expect(await fromDom(page, "yaml")).toBe("Yaml edited: alpha, beta")
           expect(await fromDom(page, "toml")).toBe(VALUES.toml!)
           expect(page.problems()).toEqual([])
         },
