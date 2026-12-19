@@ -290,6 +290,22 @@ for (const origin of [undefined, "https://example.com"])
       expect(await tagsOf("public, s-maxage=60", "")).toBeNull()
     })
 
+    test("the header the host's CDN reads first decides whether an answer has the tenant's tag", async () => {
+      const tagsOf = async (name: string, headers: Record<string, string>) => {
+        const { get } = serve({ origin, runtime: { name }, cdnTagHeader: "x-tags", rule: { headers } })
+        return (await get("http://a.com/")).tags
+      }
+      const kept = "s-maxage=86400"
+      expect(await tagsOf("vercel", { "cache-control": "private", "vercel-cdn-cache-control": kept })).toBe(
+        "hamur:tenant:a",
+      )
+      expect(await tagsOf("netlify", { "cache-control": "private", "netlify-cdn-cache-control": kept })).toBe(
+        "hamur:tenant:a",
+      )
+      expect(await tagsOf("vercel", { "cdn-cache-control": kept, "vercel-cdn-cache-control": "private" })).toBeNull()
+      expect(await tagsOf("vercel", { "cache-control": "private", "netlify-cdn-cache-control": kept })).toBeNull()
+    })
+
     test("more tags than the host takes leave the tenant's in, and revalidateTag of it purges the CDN and no entry", async () => {
       const tags = Array.from({ length: 130 }, (_, i) => `t${i}`)
       const rule = { cache: { maxAge: 60, tags } }

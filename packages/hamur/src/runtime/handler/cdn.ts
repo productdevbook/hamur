@@ -18,6 +18,7 @@ import { cdnMixesHosts, requestTenant } from "../../server/utils.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
+import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { cacheOptions } from "./cache.ts"
 
 /** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
@@ -110,11 +111,11 @@ export function cdnCacheControl(
 
 const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
 
-/** Whether the CDN may keep `response`, by the most specific cache header it has (RFC 9213 §2.2). */
-function keptByCdn({ cdnCacheHeader }: CdnContext, response: Response): boolean {
+/** Whether the CDN may keep `response`, by the most specific cache header it has (RFC 9213 §2.2): the host's own, then those every CDN reads. */
+function keptByCdn({ runtime, cdnCacheHeader }: CdnContext, response: Response): boolean {
   const { headers } = response
-  const control =
-    (cdnCacheHeader && headers.get(cdnCacheHeader)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control")
+  const own = cdnCacheHeader ?? CDN_CACHE_HEADERS.find((name) => name.startsWith(`${runtime.name}-`))
+  const control = (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control")
   return !!control && !PRIVATE.test(control) && /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i.test(control)
 }
 

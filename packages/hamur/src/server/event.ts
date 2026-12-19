@@ -175,6 +175,8 @@ export interface EventInternals {
   admittedHost?: string
   /** The origin `ownRequestURL` gives an in-process request of an app with tenants: that of the request it was made in. */
   ownOrigin?: string
+  /** What `unownedRequestHost` says of the request this in-process call or cache fork was made in. */
+  unownedHost?: boolean
   /** The tenants of the app whose handler serves the request, shared with its cache forks. */
   tenantResolver?: TenantResolver
 }

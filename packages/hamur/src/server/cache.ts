@@ -57,7 +57,7 @@ import {
 } from "./cache-key.ts"
 import { watchForkReads } from "./static-guard.ts"
 import { cacheSite } from "./utils.ts"
-import { resolveKeyTenant, runningAppTenants, type TenantResolver } from "./tenant-source.ts"
+import { resolveKeyTenant, runningAppTenants, unownedRequestHost, type TenantResolver } from "./tenant-source.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
@@ -1879,6 +1879,7 @@ export function cacheFork(
     tenant: state.tenant,
     admittedHost: state.admittedHost,
     ownOrigin: state.ownOrigin,
+    unownedHost: unownedRequestHost(event),
     tenantResolver: state.tenantResolver,
     cacheFork: true,
     cacheFill: fill,

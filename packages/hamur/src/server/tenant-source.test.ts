@@ -19,6 +19,7 @@ import { createHooks } from "../hooks/index.ts"
 import { defineCachedFunction } from "./cache.ts"
 import { useSiteConfig } from "./config.ts"
 import { $fetch, createFetch } from "./fetch.ts"
+import { getRouteRules } from "./route-rules.ts"
 import type { ServerHooks } from "./plugin.ts"
 import {
   createTenantResolver,
@@ -278,7 +279,11 @@ describe("a tenant source", () => {
     const read = (tenant: string, origin: string, unowned = false) => ({ tenant, origin, unowned })
 
     /** An app behind a proxy that sends every host to `http://internal`; `a.com` is in `site.tenants`. */
-    function behindProxy(table: Record<string, Answer | Error>, call: Call = (fetch) => fetch("/api/site")) {
+    function behindProxy(
+      table: Record<string, Answer | Error>,
+      call: Call = (fetch) => fetch("/api/site"),
+      routeRules: Record<string, unknown> = {},
+    ) {
       const { source, asked } = sourceOf(table)
       const hooks = createHooks<ServerHooks>()
       const asks = (path: string, run: (event: HamurEvent) => unknown) => ({
@@ -286,8 +291,9 @@ describe("a tenant source", () => {
         path,
         handler: async () => ({ default: run }),
       })
+      const app = crypto.randomUUID()
       const cachedRead = defineCachedFunction((_origin: string) => $fetch("/api/site"), {
-        name: `read-${crypto.randomUUID()}`,
+        getKey: (origin) => `${app}|${origin}`,
         maxAge: 60,
       })
       const handler = createAppHandler({
@@ -307,6 +313,7 @@ describe("a tenant source", () => {
         siteEnv: {},
         tenantSource: source,
         server: { trustProxy: true, allowedHosts: ["example.com", "a.com"], logLevel: "silent" },
+        routeRules,
         hooks,
         serverRoutes: rawRoutes([
           asks("/api/site", (event) => ({
@@ -315,6 +322,7 @@ describe("a tenant source", () => {
             unowned: unownedRequestHost(event),
           })),
           asks("/api/bound", (event) => call(createFetch({ local: () => handler.fetch, event }))),
+          asks("/api/rule", (event) => getRouteRules(event).headers?.["x-rule"] ?? "none"),
           asks("/api/bare", () => call($fetch)),
           asks("/api/deep", () => $fetch("/api/bare")),
           asks("/api/cached", (event) => cachedRead(getRequestURL(event).origin)),
@@ -393,6 +401,49 @@ describe("a tenant source", () => {
       await get("/api/site", "a.com")
       expect(await $fetch("/api/site")).toEqual(read("base", "http://localhost"))
       expect(asked).toEqual([])
+    })
+
+    test("made by no request is so through a rewrite and a cache, at any depth, and a `localhost` from outside is not", async () => {
+      const rules = { "/api/moved": { rewrite: "/api/site" }, "/api/far": { rewrite: "/api/cached" } }
+      const paths = ["/api/bare", "/api/deep", "/api/cached", "/api/moved", "/api/far"]
+      const inside = behindProxy({}, undefined, rules)
+      await inside.get("/api/site", "a.com")
+      for (const path of paths) expect([path, await $fetch(path)]).toEqual([path, read("base", "http://localhost")])
+      const outside = behindProxy({}, undefined, rules)
+      for (const path of paths)
+        expect([path, await outside.get(path, undefined, "localhost")]).toEqual([
+          path,
+          read("base", "http://localhost", true),
+        ])
+    })
+
+    const onHost = (name: string) => ({
+      when: { has: [{ type: "host", value: `${name}\\.com` }] },
+      headers: { "x-rule": name },
+    })
+    const hostRules = { "/api/rule": [onHost("a"), onHost("c"), onHost("d")] }
+    const asRuled: Call = async (fetch) => {
+      const { data, response } = await fetch.raw("/api/rule", { headers: { "x-forwarded-host": "a.com" } })
+      return [data, response.headers.get("x-rule")]
+    }
+
+    test.each(DOORS.slice(0, 4))("from %s has the route rules of the host of its request", async (door) => {
+      const { get } = behindProxy({ "c.com": C, "d.com": D }, asRuled, hostRules)
+      expect(await get(door, "c.com")).toEqual(["c", "c"])
+      expect(await get(door, undefined, "d.com")).toEqual(["d", "d"])
+      expect(await get(door, "example.com")).toEqual(["none", null])
+    })
+
+    test("a request whose forwarded host the source answers has the route rules of that host", async () => {
+      const { handler } = behindProxy({ "c.com": C }, undefined, hostRules)
+      const ask = async (host: string) => {
+        const response = await handler.fetch(
+          new Request("http://a.com/api/rule", { headers: { "x-forwarded-host": host } }),
+        )
+        return [await response.text(), response.headers.get("x-rule")]
+      }
+      expect(await ask("c.com")).toEqual(["c", "c"])
+      expect(await ask("evil.test")).toEqual(["a", "a"])
     })
 
     test("made while its request answers a failed lookup is a 503", async () => {

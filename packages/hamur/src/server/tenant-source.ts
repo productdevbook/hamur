@@ -372,10 +372,9 @@ export function linkTenant(request: Request, caller: HamurEvent | undefined): vo
 
 /** Whether the app handler matched the request to no tenant while its own host is not the base site's: a host nobody owns. False for an app without tenants, a prerender request and a request no app handler resolved. */
 export function unownedRequestHost(event: HamurEvent): boolean {
-  const { tenantResolver, tenant } = eventInternals(event)
+  const { tenantResolver, tenant, unownedHost } = eventInternals(event)
   if (!tenantResolver?.active || tenant !== null) return false
-  const caller = callers.get(event.request)
-  if (caller !== undefined) return caller !== null && unownedRequestHost(caller)
+  if (unownedHost !== undefined) return unownedHost
   const host = tenantRequestHost(event)
   return host !== undefined && !tenantResolver.baseHost(host)
 }
@@ -396,6 +395,7 @@ export async function resolveRequestTenant(resolver: TenantResolver | undefined,
     const from = caller && eventInternals(caller)
     state.tenant = (from?.tenantResolver === resolver && from.tenant) || null
     state.ownOrigin = caller ? ownRequestURL(caller).origin : event.url.origin
+    state.unownedHost = caller !== null && unownedRequestHost(caller)
     if (state.tenant === resolver.failed) throw createError({ status: 503 })
     return
   }

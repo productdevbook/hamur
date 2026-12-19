@@ -314,7 +314,6 @@ async function serve(
     fallingThrough,
     matchContext,
     serverFunctionContext,
-    rules,
     errorsContext,
     sent,
     targetRules,
@@ -380,20 +379,10 @@ async function serve(
   const requestURL = new URL(request.url)
   const { pathname } = requestURL
   const path = stripBase(pathname, baseURL)
-  const matched =
-    path === undefined
-      ? { rule: {}, matches: [] }
-      : rules.match(
-          path,
-          ruleRequest(request, requestURL, () => ownRequestURL(event).hostname),
-        )
-  eventInternals(event).routeRule = matched.rule
-  if (dev && cachesAnswers(matched.rule))
-    eventInternals(event).cachePattern = matched.matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
-  const state = { negotiated: false }
+  const state: AnswerState = { negotiated: false, matched: matchRules(context, request, event) }
   let routed: Response
   try {
-    routed = await handle(context, request, event, matched, state)
+    routed = await handle(context, request, event, state.matched, state)
   } catch (error) {
     if (error === FALL_THROUGH) {
       counted?.cancel()
@@ -402,6 +391,7 @@ async function serve(
     }
     throw error
   }
+  const { matched } = state
   const settled = await withPrincipal(event, await withSessionsWritten(errorsContext, routed, request, event, state))
   const written = withoutBodyForHead(request, settled)
   const handled = dev ? await prettyJson(written, request) : written
@@ -485,6 +475,35 @@ async function serve(
   return response
 }
 
+/** What the answer of a request is made with beside its event; `matched` is the request's own rule, not a rewrite target's. */
+interface AnswerState {
+  negotiated: boolean
+  matched: RouteRuleMatch
+}
+
+/** The route rule of the request by its host as `ownRequestURL` gives it, which the tenant step may change. */
+function matchRules(context: DispatchContext, request: Request, event: HamurEvent): RouteRuleMatch {
+  const { rules, baseURL, dev } = context
+  const url = new URL(request.url)
+  const path = stripBase(url.pathname, baseURL)
+  const matched =
+    path === undefined
+      ? { rule: {}, matches: [] }
+      : rules.match(
+          path,
+          ruleRequest(request, url, () => ownRequestURL(event).hostname),
+        )
+  Object.assign(eventInternals(event), {
+    routeRule: matched.rule,
+    frozenRouteRule: undefined,
+    cachePattern:
+      dev && cachesAnswers(matched.rule)
+        ? matched.matches.findLast((entry) => cachesAnswers(entry.rule))?.pattern
+        : undefined,
+  })
+  return matched
+}
+
 /** Fills a target's leading `{env:NAME}` from the value `app/env.ts` read at start, for the key whose rule set it. */
 const envTarget =
   (matched: RouteRuleMatch, kind: "redirect" | "proxy") =>
@@ -522,7 +541,7 @@ async function handle(
   request: Request,
   event: HamurEvent,
   matched: RouteRuleMatch,
-  state: { negotiated: boolean },
+  state: AnswerState,
   pass?: TargetPass,
 ): Promise<Response> {
   const {
@@ -581,7 +600,7 @@ async function handle(
     trailingSlash,
   } = context
   const url = new URL(request.url)
-  const { rule } = matched
+  let { rule } = matched
   const entered = pass?.entered ?? new Set<object>()
   const bodyLimit = pass?.bodyLimit ?? eventInternals(event).maxBodySize
   let api = false
@@ -623,7 +642,16 @@ async function handle(
   try {
     at(event, "request")
     await ready(setupContext)
-    if (!pass) await resolveRequestTenant(setupContext.tenants, event)
+    if (!pass)
+      try {
+        await resolveRequestTenant(setupContext.tenants, event)
+      } finally {
+        const { admittedHost, ownOrigin } = eventInternals(event)
+        if (admittedHost !== undefined || ownOrigin !== undefined) {
+          matched = state.matched = matchRules(context, request, event)
+          rule = matched.rule
+        }
+      }
     if (!pass && !isPrerender(request)) {
       const gated = await setupContext.tenantSource?.gate?.(event)
       if (gated) return gated
