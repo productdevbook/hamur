@@ -25,6 +25,13 @@ export interface LivePageContext {
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+/** The element that holds the whole text of a field: the marked one, or the one inside it, as in `<h1><em>Title</em></h1>`. */
+function textHolder(marked: Element): Element | undefined {
+  let one = marked
+  while (one.childElementCount === 1 && one.firstElementChild!.textContent!.trim() === one.textContent!.trim())
+    one = one.firstElementChild!
+  return one.childElementCount || one.matches(NO_TEXT) ? undefined : one
+}
 const blocksIn = (root: MdRoot | undefined) => (root?.slice(2) ?? []) as MdNode[]
 
 /** `value` with `field` set in each copy of the entry it holds; the same value when it holds none. */
@@ -60,9 +67,10 @@ function drawn(doc: Document, views: readonly MdView[]): Array<Node | string> {
 /**
  * The page in the frame of the live preview. An edit of the form is put into the data the page was rendered with, and the UI library
  * renders it as any other change; where no app runs, or none holds the entry, the marked elements are changed themselves. A click on a
- * marked element of the open entry tells the admin its field. A save loads the page again, which then shows what a reader gets.
+ * marked element of the open entry tells the admin its field. A save loads the page again, which then shows what a reader gets. Returns
+ * what to call when the app of the page runs later than this, so it gets what the form holds too.
  */
-export function livePage({ view, admin, page, reload }: LivePageContext): void {
+export function livePage({ view, admin, page, reload }: LivePageContext): () => void {
   const doc = view.document
   let entry: string | undefined
   let body: MdRoot | undefined
@@ -71,6 +79,7 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
   const held = new Map<string, unknown>()
   let isPressed = false
   let isWaiting = false
+  let placing: (() => void) | undefined
 
   const say = (message: PageMessage) => admin.postMessage(message, view.location.origin)
   const marked = (field: string) =>
@@ -111,9 +120,10 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
     for (const one of doc.querySelectorAll<HTMLElement>(`[${MARK}]`)) {
       const mark = one.getAttribute(MARK)!
       const [own, ...path] = mark.startsWith(start) ? mark.slice(start.length).split(".") : []
-      if (own !== field || one.childElementCount) continue
+      const holder = own === field ? textHolder(one) : undefined
+      if (!holder) continue
       const shown = path.reduce<unknown>((at, key) => (isObject(at) ? at[key] : undefined), value)
-      if (!isObject(shown)) one.textContent = String(shown ?? "")
+      if (!isObject(shown)) holder.textContent = String(shown ?? "")
     }
   }
 
@@ -257,13 +267,24 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
         applyHeld()
       }
       if (message.type === "hamur-cms:start") {
+        placing = undefined
         placed?.end()
         applyHeld()
         entry = message.entry
         body = message.body
       } else if (message.entry !== entry) return
-      else if (message.type === "hamur-cms:place") place(message.field, message.value)
-      else if (message.type === "hamur-cms:saved") reload()
+      else if (message.type === "hamur-cms:place") {
+        placing = undefined
+        placed?.end()
+        const run = () => place(message.field, message.value)
+        if (isPressed || !held.size) return run()
+        // What was typed into the text before shows first, and the library may draw the next one again for it.
+        applyHeld()
+        placing = run
+        view.setTimeout(() => {
+          if (placing === run) run()
+        })
+      } else if (message.type === "hamur-cms:saved") reload()
       else if (placed || isWaiting) held.set(message.field, message.value)
       else edit(message.field, message.value)
     },
@@ -290,6 +311,13 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
   )
 
   const ready = () => say({ type: "hamur-cms:ready" })
-  page()?.app.hooks.hook("page:finish", ready)
-  ready()
+  let isHooked = false
+  const join = () => {
+    const hooks = page()?.app.hooks
+    if (hooks && !isHooked) hooks.hook("page:finish", ready)
+    isHooked ||= hooks !== undefined
+    ready()
+  }
+  join()
+  return join
 }

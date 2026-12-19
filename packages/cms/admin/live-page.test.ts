@@ -17,7 +17,17 @@ function framed(html: string, page?: DraftPage) {
   const sent: Array<[message: unknown, origin: string]> = []
   const admin = { postMessage: (message: unknown, origin: string) => void sent.push([message, origin]) }
   let reloads = 0
-  livePage({ view: window as never, admin: admin as never, page: () => page, reload: () => void reloads++ })
+  let shown = page
+  const join = livePage({
+    view: window as never,
+    admin: admin as never,
+    page: () => shown,
+    reload: () => void reloads++,
+  })
+  const run = (late: DraftPage) => {
+    shown = late
+    join()
+  }
   const tell = (data: unknown, { origin = ORIGIN, source = admin as unknown } = {}) =>
     window.dispatchEvent(Object.assign(new window.Event("message"), { data, origin, source }))
   const edit = (field: string, value: unknown) => tell({ type: "hamur-cms:edit", entry: ENTRY, field, value })
@@ -27,7 +37,7 @@ function framed(html: string, page?: DraftPage) {
     target.dispatchEvent(
       Object.assign(new window.Event(name, { bubbles: true, cancelable: true }), more) as unknown as Event,
     )
-  return { window, admin, sent, tell, edit, start, one, fire, reloads: () => reloads }
+  return { window, admin, sent, tell, edit, start, one, fire, run, reloads: () => reloads }
 }
 
 const TITLE = `<h1 data-hamur-edit="posts/a#title">Old</h1>`
@@ -80,7 +90,7 @@ test("an entry a mounted component reads is changed in the app's data, and its e
 
 test("without an app the marked elements are changed: a nested field, and each block of the body that is another", () => {
   const { start, edit, one, window } = framed(
-    `<p id="seo" data-hamur-edit="posts/a#seo.title">Old</p><h1 data-hamur-edit="posts/a#title"><em>kept</em></h1>
+    `<p id="seo" data-hamur-edit="posts/a#seo.title">Old</p><h1 data-hamur-edit="posts/a#title"> <em>Old</em></h1><h3 data-hamur-edit="posts/a#title">Old <em>kept</em></h3>
      <div data-hamur-edit="posts/a#body"><p data-hamur-edit="posts/a#body.children[0]">One</p><aside data-hamur-edit="posts/a#body.children[1]">Callout</aside></div>`,
   )
   const callout: MdNode = ["callout", {}, "x"]
@@ -88,7 +98,11 @@ test("without an app the marked elements are changed: a nested field, and each b
   const aside = one("aside")
   edit("seo", { title: "Found" })
   edit("title", "New")
-  expect([one("#seo").textContent, one("h1").innerHTML]).toEqual(["Found", "<em>kept</em>"])
+  expect([one("#seo").textContent, one("h1").innerHTML, one("h3").innerHTML]).toEqual([
+    "Found",
+    " <em>New</em>",
+    "Old <em>kept</em>",
+  ])
   edit("body", [
     "root",
     {},
@@ -194,6 +208,34 @@ test("a click on the next text right after typing finds it in its place: what wa
   expect(sent.at(-1)![0]).toEqual({ type: "hamur-cms:select", entry: ENTRY, field: "body.children[1]" })
   await settle()
   expect([one("p").textContent, one("h2").textContent]).toEqual(["One typed", "Two"])
+})
+
+test("the next text is edited with what was typed into the one before on the page, though the form answers after the click", async () => {
+  const mark = (index: number) => `data-hamur-edit="${ENTRY}#body.children[${index}]"`
+  const { start, tell, edit, one, fire } = framed(
+    `<div data-hamur-edit="posts/a#body"><p ${mark(0)}>One</p><h2 ${mark(1)}>Two</h2></div>`,
+  )
+  start(["p", {}, "One"], ["h2", {}, "Two"])
+  const place = (index: number, text: string) =>
+    tell({ type: "hamur-cms:place", entry: ENTRY, field: `body.children[${index}]`, value: [text] })
+  place(0, "One")
+  fire(one("p"), "focusout")
+  edit("body", ["root", {}, ["p", {}, "One typed"], ["h2", {}, "Two"]])
+  place(1, "Two")
+  await settle()
+  expect([one("p").textContent, one("p").hasAttribute("contenteditable")]).toEqual(["One typed", false])
+  expect(one("h2").getAttribute("contenteditable")).toBe("true")
+})
+
+test("an app that runs later than the page is loaded gets what the form holds, and says when it painted another page", async () => {
+  const { sent, run } = framed(TITLE)
+  const app = createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
+  const ready = [{ type: "hamur-cms:ready" }, ORIGIN]
+  expect(sent).toEqual([ready])
+  run({ app, data: () => ({}), show: () => {} })
+  expect(sent).toEqual([ready, ready])
+  await app.hooks.callHook("page:finish", { name: "a" } as never)
+  expect(sent).toHaveLength(3)
 })
 
 test("an element that holds no text says so when it is clicked", () => {

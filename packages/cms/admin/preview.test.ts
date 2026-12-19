@@ -32,9 +32,12 @@ async function opened(status = 200) {
   const calls: Array<[string, string, unknown]> = []
   let version = 1
   let path = "/a"
+  const server: { status: number; wait?: Promise<void> } = { status }
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.method) calls.push([init.method, url, JSON.parse(String(init.body))])
-    if (url.endsWith("/preview")) return Response.json(status === 200 ? { url: path } : { message: "No" }, { status })
+    await server.wait
+    if (url.endsWith("/preview"))
+      return Response.json(server.status === 200 ? { url: path } : { message: "No" }, { status: server.status })
     if (init.method === "PATCH") path = JSON.parse(String(init.body)).path
     if (init.method) return Response.json({ version: ++version })
     const entry = {
@@ -66,7 +69,7 @@ async function opened(status = 200) {
     field(name).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
     await settle()
   }
-  return { calls, frame, sent: () => sent.splice(0), tell, say, type }
+  return { calls, editor, frame, sent: () => sent.splice(0), server, tell, say, type }
 }
 const edit = (name: string, value: unknown) => [
   { type: "hamur-cms:edit", entry: "posts/a", field: name, value },
@@ -142,6 +145,48 @@ test("a save that moves the entry opens its page at the new address", async () =
   expect(sent()).toEqual([])
 })
 
+test("the address that was sent decides whether the entry moved, not what is typed while it is saved", async () => {
+  const { calls, server } = await opened()
+  const path = doc.getElementById("cms-entry-path") as HTMLInputElement
+  path.value = "/b"
+  let go = () => {}
+  server.wait = new Promise((resolve) => void (go = resolve))
+  button("Save").click()
+  await settle()
+  path.value = "/a"
+  go()
+  await settle()
+  await settle()
+  expect(calls.slice(1).map(([method]) => method)).toEqual(["PATCH", "POST"])
+  expect([doc.querySelector("iframe")!.src, path.value]).toEqual([`${ORIGIN}/b`, "/a"])
+})
+
+test("Close preview ends an open still on its way, and one that is refused says why and leaves the button", async () => {
+  const { calls, server } = await opened()
+  server.status = 503
+  button("Close preview").click()
+  await settle()
+  expect([doc.querySelector(".cms-notice")!.textContent, doc.querySelectorAll("iframe").length]).toEqual(["No", 1])
+  server.status = 200
+  let go = () => {}
+  server.wait = new Promise((resolve) => void (go = resolve))
+  button("Live preview").click()
+  button("Close preview").click()
+  await settle()
+  expect(calls.slice(1).map(([method]) => method)).toEqual(["DELETE", "POST"])
+  go()
+  await settle()
+  expect(calls.at(-1)![0]).toBe("DELETE")
+  expect(doc.querySelector("iframe")).toBeNull()
+})
+
+test("an editor that is left follows its frame no more", async () => {
+  const { editor, sent, say } = await opened()
+  editor.leave()
+  await say("ready")
+  expect([sent(), doc.querySelector("iframe")]).toEqual([[], null])
+})
+
 test("a message of another origin or window is dropped, and one of another entry too", async () => {
   const { sent, tell, say } = await opened()
   await tell({ type: "hamur-cms:ready" }, { origin: "https://evil.example" })
@@ -193,8 +238,9 @@ test("with Edit in place a text is edited on the page, and its value goes into t
   await say("edited", { field: "title", value: "On the page" })
   expect([field("title").value, sent()]).toEqual(["On the page", [edit("title", "On the page")]])
 
+  void say("edited", { field: "title", value: "Then" })
   await say("select", { field: "body.children[0]" })
-  expect(sent()).toEqual([placed("body.children[0]", ["One"])])
+  expect(sent()).toEqual([edit("title", "Then"), placed("body.children[0]", ["One"])])
   const inline = ["One ", ["strong", {}, "bold"]]
   await say("edited", { field: "body.children[0]", value: inline })
   expect(sent()).toEqual([edit("body", ["root", {}, ["p", {}, ...inline], BODY[1]])])
@@ -207,7 +253,7 @@ test("with Edit in place a text is edited on the page, and its value goes into t
   await settle()
   expect(calls.at(-1)![2]).toMatchObject({
     version: 1,
-    data: { title: "On the page" },
+    data: { title: "Then" },
     body: ["root", {}, ["p", {}, ...inline], BODY[1]],
   })
 })

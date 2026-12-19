@@ -46,9 +46,9 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
  * One entry: its form from the collection's schema, its path and the blocks of its body, and save, publish, unpublish and trash, each
  * with the version it was opened at; "Live preview" opens the page that shows the entry beside the form, and "Share preview" makes a link
  * to it, which shows the entry as it is saved.
- * A new entry holds the defaults of the schema, and its first save creates it.
+ * A new entry holds the defaults of the schema, and its first save creates it. `leave` is for when another page takes its place.
  */
-export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void> } {
+export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void>; leave(): void } {
   const { doc, api, collection } = ctx
   const list = `c/${segment(collection.name)}`
   let id = ctx.id
@@ -58,6 +58,8 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const state = el(doc, "p", { class: "cms-state" })
   const show = (text: string) => void (state.textContent = text)
+  let leavePreview: (() => void) | undefined
+  const leave = () => leavePreview?.()
 
   const mount = (opened: AdminEntry | undefined) => {
     const schema = collection.schema as JsonSchema
@@ -132,6 +134,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
           isBusy: () => isBusy,
           failed: (answer) => failed(answer, "preview"),
         })
+    leavePreview = preview?.leave
     /** Runs one write at a time, since each needs the version the one before it answers; a save asked for meanwhile follows when there is more to store. */
     const once = (run: () => Promise<void>) => async () => {
       if (isBusy) {
@@ -210,12 +213,13 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       const sent = written()
       const sentBody = bodyText()
       const fields = preview?.fields()
+      const sentPath = path?.value
       const isSaved = await write(
         () =>
           api.send("PATCH", target(), {
             version,
             data: form.value(),
-            ...(path ? { path: path.value === "" ? null : path.value } : {}),
+            ...(sentPath === undefined ? {} : { path: sentPath === "" ? null : sentPath }),
             ...(sentBody === savedBody ? {} : { body: JSON.parse(sentBody) }),
           }),
         "Saved",
@@ -225,7 +229,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         stored = sent
         savedBody = sentBody
       }
-      const isMoved = path?.value !== saved
+      const isMoved = sentPath !== saved
       if (isMoved) await readPage()
       if (isSaved && fields) preview?.saved(fields, isMoved)
     }
@@ -296,11 +300,11 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
 
   if (id === undefined) {
     mount(undefined)
-    return { element, loaded: Promise.resolve() }
+    return { element, loaded: Promise.resolve(), leave }
   }
   const loaded = api.get<AdminEntry>(target()).then((answer) => {
     if (answer.ok) mount(answer.data)
     else element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
   })
-  return { element, loaded }
+  return { element, loaded, leave }
 }

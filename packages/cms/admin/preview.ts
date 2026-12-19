@@ -37,6 +37,8 @@ export interface LivePreview {
   sync(): void
   /** `fields` are stored now; with `isMoved` the entry has another path than before, so the panel opens its page again. */
   saved(fields: Fields, isMoved?: boolean): void
+  /** Stops following the frame as the editor is left; draft mode stays on. */
+  leave(): void
 }
 
 const EMPTY: MdRoot = ["root", {}]
@@ -67,6 +69,8 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   let close: (() => void) | undefined
   let post: ((message: AdminMessage) => void) | undefined
   let isAsked = false
+  let opens = 0
+  let opening: Promise<unknown> | undefined
   let placed: { field: string; block?: number } | undefined
 
   const entryName = () => {
@@ -133,6 +137,7 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     const text = index === undefined ? undefined : body?.texts?.at(Number(index))
     const value: PlacedValue | undefined = text?.inline ?? textInput(field)?.value
     if (value === undefined) return false
+    sync()
     placed = text ? { field, block: text.id } : { field }
     post!({ type: "hamur-cms:place", entry: entryName(), field, value })
     return true
@@ -160,7 +165,11 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
 
   const open = async () => {
     const { collection, id } = ctx.entry()
-    const answer = await api.send<{ url: string }>("POST", "preview", { collection, id, ...ctx.page() })
+    const own = ++opens
+    const asked = api.send<{ url: string }>("POST", "preview", { collection, id, ...ctx.page() })
+    opening = asked
+    const answer = await asked
+    if (own !== opens) return
     if (!answer.ok) return ctx.failed(answer)
     close?.()
     const frame = el(doc, "iframe", { title: `Live preview of ${id}` }) as HTMLIFrameElement
@@ -177,9 +186,14 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
       },
       { "aria-pressed": "false" },
     )
-    const end = button(doc, "Close preview", () => {
-      close?.()
-      void api.send("DELETE", "preview", {})
+    const end = button(doc, "Close preview", async () => {
+      const own = close
+      opens++
+      // The answer of an open still on its way turns draft mode on.
+      await opening
+      const answer = await api.send("DELETE", "preview", {})
+      if (!answer.ok) return ctx.failed(answer)
+      if (close === own) own?.()
     })
     const panel = el(doc, "aside", { class: "cms-preview", "aria-label": "Live preview" }, [
       el(doc, "div", { class: "cms-actions" }, [inPlace.element, end.element, status]),
@@ -237,6 +251,10 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
       if (isMoved) void open()
       else if (shown) reload()
       else isBehind = true
+    },
+    leave() {
+      opens++
+      close?.()
     },
   }
 }

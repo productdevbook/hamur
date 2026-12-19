@@ -10,10 +10,14 @@ const page = () => (globalThis as Record<symbol, unknown>)[DRAFT_PAGE] as DraftP
 
 if (window.parent !== window) {
   const hasApp = () => [...document.scripts].some((one) => one.type === "module" && one.src !== import.meta.url)
+  const isStarting = () => (page() ? page()!.app.asyncData.hydrating : hasApp())
+  // The waits grow, as a page may have a script of its own and no app.
+  const follow = (join: () => void, wait: number) =>
+    void setTimeout(() => (isStarting() ? follow(join, wait * 2) : join()), wait)
   const start = (left: number) => {
-    const isStarting = page() ? page()!.app.asyncData.hydrating : hasApp()
-    if (isStarting && left > 0) setTimeout(() => start(left - APP_STEP), APP_STEP)
-    else livePage({ view: window, admin: window.parent, page, reload: () => location.reload() })
+    if (isStarting() && left > 0) return void setTimeout(() => start(left - APP_STEP), APP_STEP)
+    const join = livePage({ view: window, admin: window.parent, page, reload: () => location.reload() })
+    if (isStarting()) follow(join, APP_WAIT)
   }
   if (document.readyState === "complete") start(APP_WAIT)
   else addEventListener("load", () => start(APP_WAIT), { once: true })
