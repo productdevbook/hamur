@@ -44,6 +44,7 @@
 @import './styles/ImageCompare.css';
 @import './styles/ImageCropper.css';
 @import './styles/InfiniteScroll.css';
+@import './styles/Input.css';
 @import './styles/JsonTreeView.css';
 @import './styles/Lightbox.css';
 @import './styles/Listbox.css';
@@ -105,6 +106,7 @@
 @import './styles/TimeRangePicker.css';
 @import './styles/Timer.css';
 @import './styles/Toast.css';
+@import './styles/Toggle.css';
 @import './styles/ToggleGroup.css';
 @import './styles/Toolbar.css';
 @import './styles/Tooltip.css';

@@ -8,7 +8,8 @@ import { runHandler } from "../../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../../hamur/src/server/storage/drivers/memory.ts"
 import { createConsoleSink, createLogger } from "../../../../hamur/src/log/index.ts"
 import { mountStorage, unmountStorage, useStorage } from "../../../../hamur/src/server/storage/index.ts"
-import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
+import { createTenantResolver, setTenantResolver } from "../../../../hamur/src/server/tenant-source.ts"
+import { resolveSite, siteBase, type SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../../db/src/connectors/bun-sqlite.ts"
 import openD1 from "../../../../db/src/connectors/d1.ts"
@@ -272,6 +273,7 @@ function suite(
           "ada\n",
           "a".repeat(64),
           7,
+          { toString: null },
         ]
         for (const [index, slug] of slugs.entries()) {
           const [status, { message }] = await signup(slug, `s${index}`)
@@ -423,6 +425,39 @@ function suite(
         expect((await check(host, init))[0]).toBe(200)
       }
 
+      /** What the instance keeps of the tenant source, as requests read it. */
+      const instance = () => {
+        const resolver = createTenantResolver({
+          site: resolveSite(siteBase({ url: "https://example.com", name: "Example" }, "production"), {}, "bun"),
+          tenants: new Map(),
+          source: { lookup },
+          baseHosts: () => ["example.com"],
+          warn() {},
+          error() {},
+        })
+        setTenantResolver(resolver)
+        return async (host: string) => (await resolver.answered(host))?.url
+      }
+      /** The database, whose reads after the next batch fail, or whose answer to that batch is lost. */
+      const failing = (what: "read" | "answer"): AdminDeps => {
+        let committed = false
+        const broken = new Proxy(db, {
+          get: (target, key) => {
+            if (key === "batch")
+              return async (statements: Parameters<Database["batch"]>[0]) => {
+                const answer = await target.batch(statements)
+                committed = true
+                if (what === "answer") throw new Error("connection lost")
+                return answer
+              }
+            if (key === "sql" && committed && what === "read") return () => Promise.reject(new Error("connection lost"))
+            return Reflect.get(target, key)
+          },
+        })
+        return { ...deps, db: () => broken }
+      }
+      afterEach(() => setTenantResolver(undefined))
+
       const HELD =
         "shop.com is the domain of another site, whose TXT record is still at _hamur.shop.com; remove that record from the DNS, then check again"
       const primaries = async () =>
@@ -494,11 +529,17 @@ function suite(
         const [, two] = await add("two.com")
         publish(two, two.record.value)
         expect((await check("two.com"))[0]).toBe(200)
+        const [, three] = await add("three.com")
+        publish(three, `"\\104\\amur${three.record.value.slice(5)}"`)
+        expect((await check("three.com"))[0]).toBe(200)
       })
 
       test("a resolver that fails is a 502 and verifies nothing", async () => {
         await add("www.shop.com")
+        const own = { name: "_hamur.www.shop.com.", type: 16 }
         for (const answer of [
+          Response.json({ Status: 0, TC: "yes", Answer: [] }),
+          Response.json({ Status: 0, Answer: [own] }),
           new Response("down", { status: 500 }),
           new Response("<html>"),
           Response.json({ Status: 2 }),
@@ -621,7 +662,7 @@ function suite(
           await unmountStorage("data")
         })
 
-        test("another primary domain, a lost and a removed one purge their site's, at once and once by cms:due after 30 seconds", async () => {
+        test("another primary domain, a lost and a removed one purge their site's, at once and once by cms:due 30 seconds after each", async () => {
           for (const host of ["shop.com", "www.shop.com"]) await verified(host)
           expect(purges).toEqual([])
           setSystemTime(new Date(at))
@@ -634,11 +675,14 @@ function suite(
           expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
           setSystemTime(new Date(at + 49_000))
           await runDue(db)
-          expect(purges).toEqual([])
+          await runDue(db)
+          expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+          expect(await useStorage("data").getKeys("cms:cdn:")).not.toEqual([])
           setSystemTime(new Date(at + 50_000))
           await runDue(db)
           await runDue(db)
           expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+          expect(await useStorage("data").getKeys("cms:cdn:")).toEqual([])
           records = {}
           publish((await add("shop.com", grace))[1])
           expect((await check("shop.com", grace))[0]).toBe(200)
@@ -664,10 +708,54 @@ function suite(
           setSystemTime(new Date(at))
           expect((await domains("/shop.com", primary))[0]).toBe(200)
           expect(await primaries()).toContain("shop.com")
-          failure = undefined
           setSystemTime(new Date(at + 30_000))
           await runDue(db)
-          expect(purges).toEqual([["hamur:tenant:a"], ["hamur:tenant:a"]])
+          expect(await useStorage("data").getKeys("cms:cdn:")).not.toEqual([])
+          failure = undefined
+          await runDue(db)
+          await runDue(db)
+          expect(purges).toEqual([["hamur:tenant:a"], ["hamur:tenant:a"], ["hamur:tenant:a"]])
+          expect(await useStorage("data").getKeys("cms:cdn:")).toEqual([])
+        })
+
+        test("a purge noted while cms:due purges the site stays for the next", async () => {
+          await verified("shop.com")
+          setSystemTime(new Date(at))
+          expect((await domains("/shop.com", primary))[0]).toBe(200)
+          setSystemTime(new Date(at + 30_000))
+          let changed: Promise<unknown> | undefined
+          setCdnPurge(
+            async () => void (await (changed ??= domains("/a.sites.example.com", primary))),
+            () => state,
+          )
+          await runDue(db)
+          const left = await useStorage("data").getKeys("cms:cdn:")
+          expect(left).not.toEqual([])
+          expect(left.every((key) => key.startsWith("cms:cdn:a:"))).toBe(true)
+        })
+
+        test("a change the database does not tell of after its batch purges its site at once and by cms:due", async () => {
+          for (const host of ["shop.com", "www.shop.com", "old.shop.com"]) await verified(host)
+          records = {}
+          publish((await add("shop.com", grace))[1])
+          const urlOf = instance()
+          let now = at
+          for (const [act, host] of [
+            [() => domains("/shop.com", { ...primary, using: failing("read") }), "shop.com"],
+            [() => check("shop.com", { ...grace, using: failing("read") }), "a.sites.example.com"],
+            [() => domains("/www.shop.com", { ...primary, using: failing("answer") }), "www.shop.com"],
+            [() => domains("/old.shop.com", { method: "DELETE", using: failing("read") }), "www.shop.com"],
+          ] as const) {
+            setSystemTime(new Date((now += 60_000)))
+            await urlOf("a.sites.example.com")
+            await act().catch(() => {})
+            expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+            expect(await urlOf("a.sites.example.com")).toBe(`https://${host}`)
+            setSystemTime(new Date((now += 30_000)))
+            await runDue(db)
+            expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
+            expect(await useStorage("data").getKeys("cms:cdn:")).toEqual([])
+          }
         })
       })
 
@@ -676,7 +764,22 @@ function suite(
         records = {}
         publish((await add("shop.com", grace))[1])
         const before = await db.sql`select * from cms_domains order by tenant_id, host`
+        const own = { name: "_hamur.shop.com.", type: 16 }
+        const proof = {
+          ...own,
+          data: records["_hamur.shop.com"] instanceof Response ? "" : records["_hamur.shop.com"]![0],
+        }
+        const broken = [
+          null,
+          own,
+          { ...own, data: 5 },
+          { ...own, data: '"hamur-verify=cut' },
+          { ...own, data: 'hamur-verify="cut"' },
+          { ...own, name: undefined, data: "x" },
+          { ...own, type: "TXT", data: "x" },
+        ]
         const answers = [
+          ...broken.map((record) => () => Response.json({ Status: 0, Answer: [proof, record] })),
           () => new Response("down", { status: 503 }),
           () => Response.json({ Status: 2 }),
           () => Response.json({ Status: 0, TC: true, Answer: [] }),
@@ -685,6 +788,7 @@ function suite(
           },
         ]
         for (const second of answers) {
+          mountStorage("ratelimit", memoryDriver())
           let questions = 0
           const using: AdminDeps = {
             ...deps,
@@ -704,6 +808,57 @@ function suite(
         const questions = asked.length
         expect((await check("shop.com", grace))[0]).toBe(200)
         expect(asked).toHaveLength(questions + 1)
+      })
+
+      test("an answer read before the holder lost the domain and verified it again takes nothing from it", async () => {
+        await signup("c", "cleo")
+        const cleo = { user: "cleo", tenant: "c" }
+        const mine = (await add("shop.com"))[1]
+        publish(mine)
+        expect((await check("shop.com"))[0]).toBe(200)
+        records = {}
+        publish((await add("shop.com", grace))[1])
+        const using: AdminDeps = {
+          ...deps,
+          fetch: async (url, init) => {
+            const answer = await deps.fetch!(url, init)
+            await Bun.sleep(5)
+            records = {}
+            publish((await add("shop.com", cleo))[1])
+            expect((await check("shop.com", cleo))[0]).toBe(200)
+            records = {}
+            publish(mine)
+            expect((await check("shop.com"))[0]).toBe(200)
+            return answer
+          },
+        }
+        expect(await check("shop.com", { ...grace, using })).toEqual([409, { message: HELD }])
+        expect(await lookup("shop.com")).toMatchObject({ id: "a" })
+        expect(await primaries()).toEqual(["a.sites.example.com", "b.sites.example.com", "c.sites.example.com"])
+        const notes = await db.sql<{ tenant_id: string; detail: unknown }>`
+          select tenant_id, detail from cms_audit where action = 'domain'`
+        const lost = notes.filter(({ detail }) => settingsOf(detail).change === "lost")
+        expect(lost.map(({ tenant_id }) => tenant_id).sort()).toEqual(["a", "c"])
+      })
+
+      test("a site that loses its primary domain has its new url at each domain at once, one verified meanwhile too", async () => {
+        for (const host of ["shop.com", "old.com"]) await verified(host)
+        expect((await domains("/shop.com", { method: "PATCH", json: { primary: true } }))[0]).toBe(200)
+        records = {}
+        publish((await add("shop.com", grace))[1])
+        const urlOf = instance()
+        const using: AdminDeps = {
+          ...deps,
+          fetch: async (url, init) => {
+            const answer = await deps.fetch!(url, init)
+            await verified("new.com")
+            for (const host of ["old.com", "new.com"]) expect(await urlOf(host)).toBe("https://shop.com")
+            return answer
+          },
+        }
+        expect((await check("shop.com", { ...grace, using }))[0]).toBe(200)
+        expect(await urlOf("shop.com")).toBe("https://b.sites.example.com")
+        for (const host of ["old.com", "new.com"]) expect(await urlOf(host)).toBe("https://a.sites.example.com")
       })
 
       test("of two claimants of a domain whose holder's record is gone one has it, and every site keeps one primary", async () => {
@@ -780,7 +935,12 @@ function suite(
             return answer
           },
         }
-        expect((await check("shop.com", { using }))[1]).toMatchObject({ host: "shop.com", verified: false })
+        expect(await check("shop.com", { using })).toEqual([
+          409,
+          {
+            message: "shop.com was added to this site again during the check; add its new TXT record, then check again",
+          },
+        ])
         expect(await lookup("shop.com")).toBeUndefined()
       })
 

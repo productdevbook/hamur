@@ -2688,6 +2688,7 @@ describe("transitionName", () => {
   })
 })
 
+import type { MdNode } from "hamur/markdown"
 import { MarkdownRenderer } from "./index.ts"
 import {
   COMPONENT_AST,
@@ -2719,6 +2720,17 @@ describe("MarkdownRenderer", () => {
         ).body,
       ),
     ).toContain('<hamur-html style="display:contents"><b>raw</b></hamur-html>')
+  })
+
+  test("an image with a size and loading hints renders them, and an empty html node renders nothing", async () => {
+    const image = { src: "/a.png", alt: "A cat", width: 8, height: 4, loading: "lazy", decoding: "async" }
+    const value: MdNode = ["root", {}, ["p", {}, ["img", image]], ["p", {}, ["html", {}]]]
+    const html = await text(
+      (await render(context([{ id: "p", component: () => createElement(MarkdownRenderer, { value }) }]))).body,
+    )
+    const img = /<p>(<img[^>]*>)<\/p>/.exec(html)![1]
+    for (const [name, given] of Object.entries(image)) expect(img).toContain(` ${name}="${given}"`)
+    expect(html).toContain("<p></p>")
   })
 
   test("a component node renders its component with props as written, children and a prop per named slot", async () => {

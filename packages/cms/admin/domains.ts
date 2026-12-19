@@ -80,7 +80,7 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
             ),
           ]
         : []),
-      ...(domain.primary
+      ...(domain.primary || !domain.record
         ? []
         : [
             act("Remove", () => {

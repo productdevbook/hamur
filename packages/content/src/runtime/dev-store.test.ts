@@ -14,7 +14,7 @@ afterEach(() => rm(dir, { recursive: true, force: true }))
 const write = async (file: string, ids: string[]): Promise<void> => {
   await writeFile(
     `${file}.tmp`,
-    JSON.stringify(ids.map((id) => ({ collection: "blog", id, stem: id, extension: "md" }))),
+    JSON.stringify({ default: ids.map((id) => ({ collection: "blog", id, stem: id, extension: "md" })) }),
   )
   await rename(`${file}.tmp`, file)
 }

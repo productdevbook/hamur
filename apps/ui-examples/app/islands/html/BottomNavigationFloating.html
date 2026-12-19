@@ -1,0 +1,82 @@
+<div class="bottom-navigation-phone bottom-navigation-floating">
+  <div class="bottom-navigation-page" role="region" aria-label="Photos" tabindex="0">
+    <h3 class="bottom-navigation-title">Photos</h3>
+    <p class="bottom-navigation-card">Golden hour over the harbour.</p>
+    <p class="bottom-navigation-card">The market opens at seven.</p>
+    <p class="bottom-navigation-card">A quiet street after the rain.</p>
+    <p class="bottom-navigation-card">Fresh bread from the corner bakery.</p>
+    <p class="bottom-navigation-card">The ferry leaves at noon.</p>
+    <p class="bottom-navigation-card">Lanterns along the river path.</p>
+    <p class="bottom-navigation-card">A window seat with a long view.</p>
+    <p class="bottom-navigation-card">Low tide and a clear sky.</p>
+  </div>
+  <hamur-bottom-navigation class="bottom-navigation" aria-label="Main" collapse-on-scroll="down">
+    <hamur-bottom-navigation-list class="bottom-navigation-list">
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link active>
+          <a class="bottom-navigation-link" href="#home">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.5 7 8 2.5 13.5 7v6.5h-4v-4h-3v4h-4z" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Home</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#search">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM10.8 10.8 14 14" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Search</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#inbox">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2 9.5h3.5l1 2h3l1-2H14M2 9.5 4 3h8l2 6.5V13H2z" />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Inbox</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+      <hamur-bottom-navigation-item class="bottom-navigation-item">
+        <hamur-bottom-navigation-link>
+          <a class="bottom-navigation-link" href="#profile">
+            <hamur-bottom-navigation-icon class="bottom-navigation-icon">
+              <svg class="bottom-navigation-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM2.5 13.5c.5-2.5 2.5-4 5.5-4s5 1.5 5.5 4"
+                />
+              </svg>
+            </hamur-bottom-navigation-icon>
+            <hamur-bottom-navigation-label class="bottom-navigation-label"
+              >Profile</hamur-bottom-navigation-label
+            >
+          </a>
+        </hamur-bottom-navigation-link>
+      </hamur-bottom-navigation-item>
+    </hamur-bottom-navigation-list>
+  </hamur-bottom-navigation>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/bottom-navigation'
+
+  document.querySelector('hamur-bottom-navigation').scrollContainer = () =>
+    document.querySelector('.bottom-navigation-page')
+</script>

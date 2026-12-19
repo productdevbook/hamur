@@ -1,4 +1,3 @@
-
 .color-swatch-picker-label {
   font-size: 14px;
   font-weight: 500;
@@ -34,4 +33,9 @@
 }
 .color-swatch-picker[data-readonly] .color-swatch-picker-item {
   cursor: default;
+}
+.color-swatch-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 32px);
+  gap: 8px;
 }

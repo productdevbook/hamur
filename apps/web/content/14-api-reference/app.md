@@ -1047,7 +1047,7 @@ function useResponseHeader(
 
 ### `prerenderRoutes`
 
-Queues paths for the prerender from the server render of a prerender request: call it in a page, a `load`, route middleware or an app plugin. The paths are followed as links on the page being written, so `app.baseURL`, `prerender.ignore` and `prerender: false` apply, and they are written even with `prerender.crawl` off. In the browser, and on the server outside a prerender, it does nothing. It finds the request through the request context, so `server.asyncContext` must stay `true` (the default); during a prerender without it the call throws `prerenderRoutes() needs the request context; set server.asyncContext: true in hamur.config.ts`. The server version is [`prerenderRoutes(event, ...paths)`](/api-reference/server#prerenderroutes).
+Queues paths for the prerender from the server render of a prerender request: call it in a page, a `load`, route middleware or an app plugin. The paths are followed as links on the page being written, so `app.baseURL`, `prerender.ignore` and `prerender: false` apply, and they are written even with `prerender.crawl` off. A handed path may be below `app.buildAssetsDir`, where a crawled link is not followed; a file the build wrote there stays. In the browser, and on the server outside a prerender, it does nothing. It finds the request through the request context, so `server.asyncContext` must stay `true` (the default); during a prerender without it the call throws `prerenderRoutes() needs the request context; set server.asyncContext: true in hamur.config.ts`. The server version is [`prerenderRoutes(event, ...paths)`](/api-reference/server#prerenderroutes).
 
 ```ts
 function prerenderRoutes(...paths: string[]): void

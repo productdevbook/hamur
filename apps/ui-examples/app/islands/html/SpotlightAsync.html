@@ -1,0 +1,150 @@
+<hamur-spotlight id="palette">
+  <div class="stack">
+    <div class="row">
+      <hamur-spotlight-trigger>
+        <button type="button" class="button">Search pages</button>
+      </hamur-spotlight-trigger>
+    </div>
+    <p class="muted" id="opened">Opened: none</p>
+  </div>
+  <hamur-spotlight-portal>
+    <hamur-spotlight-backdrop class="backdrop"></hamur-spotlight-backdrop>
+    <hamur-spotlight-popup class="dialog">
+      <hamur-spotlight-title class="dialog-title">Search pages</hamur-spotlight-title>
+      <hamur-spotlight-description class="muted">
+        Results come from a server, so they arrive a moment after you stop typing.
+      </hamur-spotlight-description>
+      <label class="field">
+        <span class="select-label">Search pages</span>
+        <hamur-spotlight-input>
+          <input class="input" placeholder="Type a page name" />
+        </hamur-spotlight-input>
+      </label>
+      <div class="spotlight-searching" id="searching" role="status"></div>
+      <hamur-spotlight-empty>
+        <div class="combobox-empty">No pages match your search.</div>
+      </hamur-spotlight-empty>
+      <hamur-spotlight-list class="select-list">
+        <hamur-spotlight-item class="select-item plain" value="Getting started"
+          >Getting started</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Installation"
+          >Installation</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Theming"
+          >Theming</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Dialog">Dialog</hamur-spotlight-item>
+        <hamur-spotlight-item class="select-item plain" value="Popover"
+          >Popover</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Accessibility"
+          >Accessibility</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Keyboard shortcuts"
+          >Keyboard shortcuts</hamur-spotlight-item
+        >
+        <hamur-spotlight-item class="select-item plain" value="Server rendering"
+          >Server rendering</hamur-spotlight-item
+        >
+      </hamur-spotlight-list>
+      <hamur-spotlight-status delay="600">
+        <div class="combobox-status">8 results</div>
+      </hamur-spotlight-status>
+      <div class="actions">
+        <hamur-spotlight-close>
+          <button type="button" class="button">Close</button>
+        </hamur-spotlight-close>
+      </div>
+    </hamur-spotlight-popup>
+  </hamur-spotlight-portal>
+</hamur-spotlight>
+
+<style>
+  hamur-spotlight-popup,
+  hamur-spotlight-title,
+  hamur-spotlight-description,
+  hamur-spotlight-list,
+  hamur-spotlight-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/spotlight'
+
+  const pages = [
+    'Getting started',
+    'Installation',
+    'Theming',
+    'Dialog',
+    'Popover',
+    'Accessibility',
+    'Keyboard shortcuts',
+    'Server rendering',
+  ]
+
+  // The search runs on a server: it answers after a pause and is dropped when the query moves on.
+  const searchPages = (query, signal) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => resolve(pages.filter((page) => page.toLowerCase().includes(query))),
+        400,
+      )
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer)
+        reject(signal.reason)
+      })
+    })
+
+  const palette = document.querySelector('#palette')
+  palette.items = pages
+  palette.filteredItems = pages
+  palette.filter = null
+
+  let results = pages
+  let searching = false
+  let pending = null
+
+  // The Empty and the Status are the example's text: they are written where they mount.
+  const write = (selector, text) => {
+    const element = document.querySelector(selector)
+    if (element && element.textContent !== text) element.textContent = text
+  }
+  const show = () => {
+    write('#searching', searching ? 'Searching…' : '')
+    write('.combobox-empty', searching ? '' : 'No pages match your search.')
+    write('.combobox-status', results.length === 1 ? '1 result' : results.length + ' results')
+  }
+
+  palette.addEventListener('valuechange', (event) => {
+    pending?.abort()
+    const needle = event.detail.value.trim().toLowerCase()
+    if (!needle) {
+      results = pages
+      searching = false
+      palette.filteredItems = results
+      show()
+      return
+    }
+    const controller = new AbortController()
+    pending = controller
+    searching = true
+    show()
+    searchPages(needle, controller.signal).then(
+      (found) => {
+        results = found
+        searching = false
+        palette.filteredItems = results
+        show()
+      },
+      () => {},
+    )
+  })
+
+  document.addEventListener('click', (event) => {
+    const item = event.target.closest('hamur-spotlight-item')
+    if (item) document.querySelector('#opened').textContent = 'Opened: ' + item.textContent.trim()
+  })
+  new MutationObserver(show).observe(document.body, { childList: true, subtree: true })
+</script>

@@ -52,6 +52,7 @@ The keys inside the grid are the [YearCalendar](year-calendar)'s.
 | Example | How                                                                                                           |
 | ------- | ------------------------------------------------------------------------------------------------------------- |
 | `hero`  | A model year in a Field with `min` and `max`: the popup opens on the page that ends at 2027; Close and Clear. |
+| `pages` | `yearsPerPage={6}` and `columns={3}`: a page of two rows of three years, with Next years moving by six.       |
 
 ## Coming from @base-ui/react
 

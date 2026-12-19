@@ -130,10 +130,14 @@ export function withCdnTags(context: CdnContext, response: Response, event: Hamu
   const control = cdnControl(context, response)
   const barred = PRIVATE.test(control)
   const own = tenant !== undefined && !barred && SHARED.test(control) ? [tenantCdnTag(tenant)] : []
-  const tags = barred ? [] : (answerTags(event) ?? [])
+  let tags = barred ? [] : [...(answerTags(event) ?? [])]
   if (!tags.length) {
-    const set = response.headers.get(cdnTagHeader)
-    return own.length ? withHeaders(response, [[cdnTagHeader, [...own, ...(set ? [set] : [])].join(",")]]) : response
+    if (!own.length) return response
+    const set = response.headers.get(cdnTagHeader) ?? ""
+    tags = set
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean)
   }
   const { value, cut, limit } = cdnTagValue([...own, ...tags], runtime.name)
   if (cut) {

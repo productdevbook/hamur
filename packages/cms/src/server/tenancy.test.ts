@@ -37,10 +37,9 @@ import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import { makePrimary } from "./admin/domains.ts"
 import type { AdminDeps } from "./admin/types.ts"
-import { DOMAIN_CHECK } from "./domain-check.ts"
 import { tenantBlobPath, tenantMailFrom, tenantTopic } from "./keys.ts"
 import { createOutputs } from "./outputs.ts"
-import { createGate, createRequestStep, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
+import { createGate, createRequestStep, DOMAIN_CHECK, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
 import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
 mockAuthTemplates()

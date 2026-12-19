@@ -102,12 +102,9 @@ export function createImage(env: ImageEnvironment): ImageApi {
 
   const blobKept = (name: string, source: string): boolean => {
     const kept = options.blobUntransformed
-    return (
-      kept !== undefined &&
-      kept.providers.includes(name) &&
-      !REMOTE.test(source) &&
-      `/${localPath(source, options.baseURL)}`.startsWith(kept.prefix)
-    )
+    if (kept === undefined || !kept.providers.includes(name) || REMOTE.test(source)) return false
+    const path = `/${localPath(source, options.baseURL)}`
+    return kept.prefixes.some((prefix) => path.startsWith(prefix))
   }
 
   /** A remote `src` that `image.domains` does not allow is its own URL, logged once per host. */

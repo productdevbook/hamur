@@ -1,3 +1,7 @@
+.error {
+  color: var(--demo-error);
+  font-size: 13px;
+}
 
 .output {
   margin: 0;
@@ -7,7 +11,7 @@
   font: 12px/1.5 var(--demo-mono);
   white-space: pre-wrap;
   word-break: break-all;
-}/*
+} /*
  * DateField, TimeField and DateTimeField. Each editable segment is a real input of at least 32 px
  * high and 2ch + padding wide (WCAG 2.5.8 asks for 24 by 24) at 16 px, so iOS Safari does not zoom
  * on focus. Every state has a cue that is not only a colour: the focused segment is filled and
@@ -126,7 +130,7 @@
 }
 .date-field-clear[data-empty] {
   visibility: hidden;
-}/* Editable: the preview has the input's box with a transparent border, so starting an edit moves
+} /* Editable: the preview has the input's box with a transparent border, so starting an edit moves
 no text; hover shows the border, focus rings it, and an empty preview keeps a 24px target. */
 .editable {
   display: flex;

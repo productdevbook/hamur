@@ -49,9 +49,10 @@ The keys of the segments are the [MonthField](month-field)'s and those of the gr
 
 ## Examples
 
-| Example | How                                                                                                                      |
-| ------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `hero`  | A reporting period with the presets "This quarter" and "Last 6 months", resolved against today's month, beside the grid. |
+| Example  | How                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A reporting period with the presets "This quarter" and "Last 6 months", resolved against today's month, beside the grid.          |
+| `limits` | `min` and `max` limit the range to February to October 2026: the grid disables the months outside it and both navigation buttons. |
 
 ## Coming from @base-ui/react
 

@@ -4,7 +4,7 @@ import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
 import type { AdminTenancy, CmsTenant } from "../../types.ts"
 import { bindAs, bindJson, iso, statement } from "../publish.ts"
 import { revalidateTenant } from "../tenants.ts"
-import { addressChanged, lockSite, unlocked } from "./domains.ts"
+import { changeAddress, lockSite, unlocked } from "./domains.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
 
@@ -161,19 +161,24 @@ export async function changeTenant(
       return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail) SELECT ${columns.join(", ")} FROM cms_tenants WHERE id = ${bind(id)} AND plan = ${bind(from.plan)} AND status = ${bind(from.status)}`
     })
   const states = { from: { plan: from.plan, status: from.status }, to }
-  const [, , , written] = await unlocked(() =>
-    db.batch([
-      db.run`${lockSite(id)}`,
-      db.run`${note(id, null, states)}`,
-      db.run`${note(BASE_TENANT, user, { site: id, ...states })}`,
-      db.run`UPDATE cms_tenants SET plan = ${to.plan}, status = ${to.status} WHERE id = ${id} AND plan = ${from.plan} AND status = ${from.status}`,
-    ]),
-  )
-  if (written.changes === 0)
+  const write = async () => {
+    const [, , , { changes }] = await unlocked(() =>
+      db.batch([
+        db.run`${lockSite(id)}`,
+        db.run`${note(id, null, states)}`,
+        db.run`${note(BASE_TENANT, user, { site: id, ...states })}`,
+        db.run`UPDATE cms_tenants SET plan = ${to.plan}, status = ${to.status} WHERE id = ${id} AND plan = ${from.plan} AND status = ${from.status}`,
+      ]),
+    )
+    if (changes > 0) await revalidateTenant(id, `${to.status} on plan ${JSON.stringify(to.plan)}`)
+    return changes
+  }
+  const { written, ...noticed }: { written: number; notice?: string } =
+    to.status === from.status ? { written: await write() } : await changeAddress(event, db, id, write)
+  if (written === 0)
     throw createError({
       status: 409,
       message: `Site ${JSON.stringify(id)} changed meanwhile. Reload to see the change.`,
     })
-  await revalidateTenant(id, `${to.status} on plan ${JSON.stringify(to.plan)}`)
-  return { id, ...to, ...(to.status === from.status ? {} : await addressChanged(event, db, id)) }
+  return { id, ...to, ...noticed }
 }

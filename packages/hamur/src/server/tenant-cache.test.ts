@@ -7,7 +7,8 @@ import { createAppHandler } from "../runtime/handler.ts"
 import { siteKey } from "../runtime/handler/cache.ts"
 import { resolveSite, siteBase, tenantSites, type SiteTenant } from "../shared/site.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
-import { cachedHandler, cacheFork, invalidateRouteCache, revalidateTag, setCdnPurge } from "./cache.ts"
+import { cachedHandler, cacheFork, invalidateRouteCache, purgeCdn, revalidateTag, setCdnPurge } from "./cache.ts"
+import { cacheTagProblem } from "./cache-tag.ts"
 import { useSiteConfig } from "./config.ts"
 import { createEvent, type CreateEventOptions } from "./event.ts"
 import { eventHandler, runHandler } from "./handler.ts"
@@ -117,6 +118,29 @@ describe("the key of a request's cache entry", () => {
     expect(useSiteConfig(fork)).toMatchObject({ url: "https://c.com", name: "C", tenant: "c" })
     expect(siteKey(fork)).toMatch(/^c:[0-9a-f]{16}\|c\.com\/p$/)
   })
+})
+
+test("a tenant's CDN tag is reserved: a cache cannot set it and revalidateTag takes it", () => {
+  expect(cacheTagProblem("hamur:tenant:a", false)).toContain(
+    'cache tag "hamur:tenant:a" uses the reserved prefix "hamur:tenant:"; revalidateTag("hamur:tenant:a") reaches it',
+  )
+  expect(cacheTagProblem("hamur:tenant:a", true)).toBeUndefined()
+})
+
+test("purgeCdn tells whether the whole purge worked, and is false where nothing purges", async () => {
+  const calls: unknown[] = []
+  try {
+    expect(await purgeCdn(["a"], "expire")).toBe(false)
+    setCdnPurge(async (tags, mode) => void calls.push([tags, mode]))
+    expect(await purgeCdn(["a", "b"], "stale")).toBe(true)
+    setCdnPurge(async (_tags, _mode, fail) => fail(new Error("Vercel answered 500")))
+    expect(await purgeCdn(["a"], "expire")).toBe(false)
+    setCdnPurge(() => Promise.reject(new Error("no token")))
+    expect(await purgeCdn(["a"], "expire")).toBe(false)
+  } finally {
+    setCdnPurge(undefined)
+  }
+  expect(calls).toEqual([[["a", "b"], "stale"]])
 })
 
 const typedLoad = <T>(load: Loader<T>) => load
@@ -338,6 +362,17 @@ for (const origin of [undefined, "https://example.com"])
       }
       expect(purged).toEqual([["hamur:tenant:a"]])
       expect((await get("http://a.com/")).text).toBe(first.text)
+    })
+
+    test("tags the app set itself follow the tenant's, cut to what the host takes", async () => {
+      const tagsOf = async (set: string) => {
+        const headers = { "cache-control": "public, s-maxage=60", "x-tags": set }
+        const { get } = serve({ origin, runtime: { name: "vercel" }, cdnTagHeader: "x-tags", rule: { headers } })
+        return (await get("http://a.com/")).tags!.split(",")
+      }
+      const tags = Array.from({ length: 128 }, (_, i) => `t${i}`)
+      expect(await tagsOf("posts, author")).toEqual(["hamur:tenant:a", "posts", "author"])
+      expect(await tagsOf(tags.join(","))).toEqual(["hamur:tenant:a", ...tags.slice(0, 127)])
     })
 
     test("a host the source moves to another tenant gets a new entry", async () => {
