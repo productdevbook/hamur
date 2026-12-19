@@ -3,6 +3,7 @@ import type { PlatformState } from "../src/server/admin/shell.ts"
 import { createApi, segment, type Fetcher } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { allSitesLink } from "./sites.ts"
+import { usageLines } from "./usage.ts"
 
 /** The platform page of the base host: the sites, 50 at a time, with plan, status, usage and domains, and nothing of what they hold. */
 export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: Fetcher): void {
@@ -112,9 +113,9 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
       el(doc, "td", {}, [changes ? select : tenant.plan]),
       el(doc, "td", {}, [state]),
       el(doc, "td", {}, [
-        Object.entries(usage)
-          .map(([metric, value]) => `${metric}: ${value}`)
-          .join(", "),
+        usageLines(usage)
+          .map((line) => line.join(": "))
+          .join("; "),
       ]),
       el(doc, "td", {}, [
         ...(changes ? [act(label, move), act("Delete", remove)] : []),

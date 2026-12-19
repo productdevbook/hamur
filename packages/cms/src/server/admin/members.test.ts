@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { createError, type HamurEvent } from "hamur/server"
+import { defineListener, setAppEvents } from "../../../../hamur/src/server/app-events.ts"
 import { createEvent } from "../../../../hamur/src/server/event.ts"
 import { memoryDriver } from "../../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../../../hamur/src/server/storage/index.ts"
@@ -17,6 +18,7 @@ import type { Database, Dialect } from "../../../../db/src/types.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
+import cmsEvents from "../../events.ts"
 import type { CmsUser } from "../../types.ts"
 import { settingsOf } from "../tenants.ts"
 import { NOT_A_MEMBER } from "./access.ts"
@@ -28,6 +30,19 @@ import type { AdminDeps } from "./types.ts"
 
 let db: Database
 let asked: string[][] = []
+
+const told: unknown[] = []
+setAppEvents({
+  events: [async () => ({ default: cmsEvents })],
+  listeners: [
+    {
+      name: "cms-usage",
+      on: "cms.usage",
+      queue: false,
+      load: async () => ({ default: defineListener({ on: "cms.usage", run: (payload) => void told.push(payload) }) }),
+    },
+  ],
+})
 
 const USERS: CmsUser[] = [
   { id: "ada", name: "Ada", email: "ada@example.com", emailVerified: true },
@@ -278,6 +293,52 @@ function suite(
         expect(await audit()).toEqual([["a", "ada", "remove", { user: "cy", role: "author" }]])
       })
 
+      test("an accept past the users of the plan is 403 and keeps its invite; a member's is not, and a removal makes room", async () => {
+        const newcomers = ["n0", "n1", "n2", "n3", "n4"]
+        const full: [number, unknown] = [
+          403,
+          { message: "This site's plan allows 4 users. Delete some or change the plan." },
+        ]
+        const mailed: unknown[] = []
+        const using: AdminDeps = {
+          ...deps,
+          limits: { free: { users: 4 } },
+          site: () => ({ name: "Example", origin: "https://a.test" }),
+          mail: async (message) => void mailed.push(message),
+          users: (ids) => ids.map((id) => ({ id, email: `${id}@example.com`, emailVerified: true })),
+        }
+        for (const id of [...newcomers, "cy"])
+          await db.run`insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values ('a', ${new Bun.CryptoHasher("sha256").update(id).digest("hex")}, ${`${id}@example.com`}, 'author', 'ada', ${new Date(Date.now() + 3_600_000)})`
+        await db.run`insert into cms_usage (tenant_id, metric, value) values ('a', 'users', 3)`
+        const accept = (id: string) => call("invites/accept", { method: "POST", user: id, json: { token: id }, using })
+        const counted = async () => {
+          const row = await db.first<{
+            value: number | string
+          }>`select value from cms_usage where tenant_id = 'a' and metric = 'users'`
+          expect(Number(row!.value)).toBe(Object.keys(await roles()).length)
+          return Number(row!.value)
+        }
+        told.length = 0
+
+        const answers = await Promise.all(newcomers.map(accept))
+        expect(answers.filter(([status]) => status === 200)).toHaveLength(1)
+        expect(answers.filter(([status]) => status !== 200)).toEqual([full, full, full, full])
+        expect(await counted()).toBe(4)
+        expect(told).toEqual([{ tenant: "a", metric: "users", value: 4, limit: 4 }])
+        const [joined] = newcomers.filter((_, index) => answers[index]![0] === 200)
+        const [waiting] = newcomers.filter((id) => id !== joined)
+
+        expect(await accept("cy")).toEqual([200, { role: "author" }])
+        expect(await accept(waiting!)).toEqual(full)
+        const invite = () =>
+          call("invites", { method: "POST", json: { email: "late@example.com", role: "author" }, using })
+        expect([await invite(), mailed]).toEqual([full, []])
+        expect((await remove(joined!, { using }))[0]).toBe(200)
+        expect(await counted()).toBe(3)
+        expect(await accept(waiting!)).toEqual([200, { role: "author" }])
+        expect(await counted()).toBe(4)
+      })
+
       test("of two admins who take the role of each other at once one stays", async () => {
         for (let round = 0; round < 5; round++) {
           await db.run`update cms_memberships set role = 'admin' where tenant_id = 'a' and user_id in ('ada', 'bob')`
@@ -431,11 +492,18 @@ function suite(
         expect(await call("platform", pia)).toEqual([
           200,
           {
-            items: [{ ...of("a"), usage: { entries: 3, users: 2 } }, of("b")],
+            items: [{ ...of("a"), usage: { entries: { value: 3 }, users: { value: 2 } } }, of("b")],
             nextCursor: null,
             plans: ["free", "pro"],
           },
         ])
+        const using: AdminDeps = { ...deps, limits: { free: { entries: 500 }, pro: { users: 5 } } }
+        const [, { items }] = await call("platform", { ...pia, using })
+        expect(items.map(({ usage }: { usage: unknown }) => usage)).toEqual([
+          { entries: { value: 3, limit: 500 }, users: { value: 2 } },
+          { entries: { value: 0, limit: 500 } },
+        ])
+        expect((await call("settings", { using }))[1].usage).toEqual(items[0].usage)
       })
 
       test("a list pages 50 sites", async () => {

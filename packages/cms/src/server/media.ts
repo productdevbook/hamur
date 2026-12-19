@@ -19,6 +19,7 @@ import {
 } from "./media-writes.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
+import { countedBatch } from "./usage.ts"
 
 /** What an upload URL is signed for. */
 export interface StagedUpload {
@@ -445,13 +446,11 @@ export async function reserveUpload(
         `INSERT INTO cms_media_uploads (tenant_id, id, ${column(dialect)}, user_id, expires_at) SELECT tenant_id, id, ${column(dialect)}, ${bindAs(bind, dialect, site.user ?? null, "text")}, ${bindAs(bind, dialect, new Date(now.getTime() + RESERVED_FOR), "timestamptz")} FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)}`,
     )
     // Judged by the second insert: a client with CLIENT_FOUND_ROWS counts the row a conflict on MySQL leaves as it is.
-    const [, , recorded] = await db.batch([
-      db.run`${lockUsage(tenant)}`,
-      db.run`${insert}`,
-      db.run`${signed}`,
-      db.run`${countUsage(tenant)}`,
+    const { results } = await countedBatch(db, { tenant, metric: "media_bytes", limit, count: countUsage(tenant) }, [
+      insert,
+      signed,
     ])
-    if (recorded.changes > 0) break
+    if (results[1]!.changes > 0) break
     const taken =
       await db.first`SELECT id FROM cms_media WHERE tenant_id = ${tenant} AND folder = ${folder} AND name = ${free}`
     if (!taken && limit !== undefined) throw overPlan(limit)

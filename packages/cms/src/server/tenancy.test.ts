@@ -95,6 +95,7 @@ beforeEach(async () => {
     "cms_redirects",
     "cms_entries",
     "cms_collections",
+    "cms_usage",
   ])
     await db.exec(`delete from ${table}`)
   outputs = siteOutputs()

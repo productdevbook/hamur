@@ -22,7 +22,7 @@ import type { ContentEntry } from "@hamur/content"
 import type { HamurEvent } from "hamur/server"
 import { defineListener, setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import cmsEvents, { type CmsEntryEvent } from "../events.ts"
+import cmsEvents, { type CmsEntryEvent, type CmsUsageEvent } from "../events.ts"
 import { createEntryStore } from "./entries.ts"
 import { FILE_CHANGED, FILE_HASH, fileHash, mixedState } from "./mixed.ts"
 import {
@@ -89,22 +89,34 @@ let listen: (event: CmsEntryEvent) => void | Promise<void> = () => {}
 const refuse = () => {
   throw new Error("the listener failed")
 }
+const told: CmsUsageEvent[] = []
+let tell: (event: CmsUsageEvent) => void = (event) => void told.push(event)
 setAppEvents({
   events: [async () => ({ default: cmsEvents })],
-  listeners: (["cms.published", "cms.unpublished"] as const).map((on) => ({
-    name: on.replace(".", "-"),
-    on,
-    queue: false,
-    load: async () => ({
-      default: defineListener({
-        on,
-        run: async (payload) => {
-          await listen(payload as CmsEntryEvent)
-          emitted.push([on, payload as CmsEntryEvent])
-        },
+  listeners: [
+    ...(["cms.published", "cms.unpublished"] as const).map((on) => ({
+      name: on.replace(".", "-"),
+      on,
+      queue: false,
+      load: async () => ({
+        default: defineListener({
+          on,
+          run: async (payload) => {
+            await listen(payload as CmsEntryEvent)
+            emitted.push([on, payload as CmsEntryEvent])
+          },
+        }),
       }),
-    }),
-  })),
+    })),
+    {
+      name: "cms-usage",
+      on: "cms.usage",
+      queue: false,
+      load: async () => ({
+        default: defineListener({ on: "cms.usage", run: (payload) => tell(payload as CmsUsageEvent) }),
+      }),
+    },
+  ],
 })
 
 async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
@@ -2585,16 +2597,151 @@ function suite(
       })
     })
 
+    describe("the entries of the plan", () => {
+      const full = (limit: number) => ({
+        status: 403,
+        message: `This site's plan allows ${limit} entries. Delete some or change the plan.`,
+      })
+      const site = (plan: string) =>
+        db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (${tenant}, ${tenant}, ${tenant}, ${plan}, 'active', '{}', ${new Date()})`
+      const by = (entries?: number): Writer => ({
+        ...mixedWriter(),
+        limits: { small: entries === undefined ? {} : { entries }, big: {} },
+      })
+      const counted = async () =>
+        Number(
+          (await db.first<{
+            value: number | string
+          }>`select value from cms_usage where tenant_id = ${tenant} and metric = 'entries'`)!.value,
+        )
+      /** The counter, once it is what the rows say. */
+      const checked = async () => {
+        const { n } = (await db.first<{
+          n: number | string
+        }>`select count(*) as n from cms_entries where tenant_id = ${tenant} and trashed_at is null and hidden = 0`)!
+        expect(await counted()).toBe(Number(n))
+        return Number(n)
+      }
+
+      beforeEach(() => {
+        told.length = 0
+        tell = (event) => void told.push(event)
+      })
+
+      test("50 creates at once at a limit of 10 leave 10 rows, and 80 and 100 % are told once each", async () => {
+        await site("small")
+        const refused = await Promise.all(
+          Array.from({ length: 50 }, (_, index) => failure(createEntry(by(10), "posts", post(`e${index}`)))),
+        )
+        expect(refused.filter(Boolean)).toEqual(Array.from({ length: 40 }, () => full(10)))
+        expect(await checked()).toBe(10)
+        expect(told.toSorted((a, b) => a.value - b.value)).toEqual([
+          { tenant, metric: "entries", value: 8, limit: 10 },
+          { tenant, metric: "entries", value: 10, limit: 10 },
+        ])
+      })
+
+      test("a threshold is told by the write that reaches it, and again when the count comes back to it", async () => {
+        await site("small")
+        const values = () => told.map(({ value }) => value)
+        for (let index = 1; index <= 7; index++) await createEntry(by(10), "posts", post(`e${index}`))
+        expect(values()).toEqual([])
+        await createEntry(by(10), "posts", post("e8"))
+        expect(values()).toEqual([8])
+        await createEntry(by(10), "posts", post("e9"))
+        expect(values()).toEqual([8])
+        await createEntry(by(10), "posts", post("e10"))
+        expect(values()).toEqual([8, 10])
+        await trashEntry(by(10), "posts", "e10", { version: 1 })
+        await updateEntry(by(10), "posts", "e9", { version: 1, data: { title: "nine" } })
+        expect(values()).toEqual([8, 10])
+        await restoreEntry(by(10), "posts", "e10", { version: 2 })
+        expect(values()).toEqual([8, 10, 10])
+      })
+
+      test("a write that reaches both thresholds is told once, and a listener that fails does not fail the write", async () => {
+        await site("small")
+        tell = (event) => {
+          told.push(event)
+          throw new Error("the listener failed")
+        }
+        expect(await createEntry(by(1), "posts", post("a"))).toEqual({ id: "a", version: 1 })
+        expect(told).toEqual([{ tenant, metric: "entries", value: 1, limit: 1 }])
+        expect(await checked()).toBe(1)
+      })
+
+      test("the count follows every write: the trash, a restore, a delete, a file entry edited and hidden, and none that is refused or breaks", async () => {
+        await site("big")
+        for (const id of ["a", "b"]) await createEntry(by(), "posts", post(id))
+        expect(await checked()).toBe(2)
+        expect((await failure(createEntry(by(), "posts", post("a"))))!.status).toBe(409)
+        expect((await failure(createEntry(by(), "posts", { ...post("c"), path: "/a" })))!.status).toBe(409)
+        const broken: Database = {
+          ...db,
+          batch: ((queries: Parameters<Database["batch"]>[0]) =>
+            db.batch([...queries, db.run`insert into cms_none (id) values (1)`])) as Database["batch"],
+        }
+        await expect(createEntry({ ...by(), db: broken }, "posts", post("c"))).rejects.toThrow()
+        expect(await checked()).toBe(2)
+
+        await trashEntry(by(), "posts", "a", { version: 1 })
+        expect(await checked()).toBe(1)
+        expect((await failure(trashEntry(by(), "posts", "a", { version: 2 })))!.status).toBe(409)
+        expect(await checked()).toBe(1)
+        await restoreEntry(by(), "posts", "a", { version: 2 })
+        expect(await checked()).toBe(2)
+        expect((await failure(restoreEntry(by(), "posts", "a", { version: 3 })))!.status).toBe(409)
+        await trashEntry(by(), "posts", "a", { version: 3 })
+        await deleteEntry(by(), "posts", "a", { version: 4 })
+        expect(await checked()).toBe(1)
+
+        await updateEntry(by(), "docs", "intro", { version: 0, data: { title: "Start here" } })
+        expect(await checked()).toBe(2)
+        await updateEntry(by(), "docs", "intro", { version: 1, data: { title: "Start" } })
+        expect(await checked()).toBe(2)
+        await trashEntry(by(), "docs", "intro", { version: 2 })
+        expect(await checked()).toBe(1)
+        await trashEntry(by(), "docs", "intro", { version: 3 })
+        await trashEntry(by(), "docs", "setup", { version: 0 })
+        expect(await checked()).toBe(1)
+      })
+
+      test("at the limit a restore and the first edit of a file entry are 403 too, and what adds no entry is not", async () => {
+        await site("small")
+        await createEntry(by(2), "posts", post("a"))
+        await trashEntry(by(2), "posts", "a", { version: 1 })
+        for (const id of ["b", "c"]) await createEntry(by(2), "posts", post(id))
+        expect(await failure(restoreEntry(by(2), "posts", "a", { version: 2 }))).toEqual(full(2))
+        expect(await failure(updateEntry(by(2), "docs", "intro", { version: 0, data: { title: "x" } }))).toEqual(
+          full(2),
+        )
+        expect(await failure(createEntry(by(2), "posts", post("b")))).toEqual({
+          status: 409,
+          message: "posts/b exists already",
+        })
+        expect(await failure(createEntry(by(2), "posts", { ...post("d"), path: "/b" }))).toEqual({
+          status: 409,
+          message: "/b is the path of another entry",
+        })
+        await updateEntry(by(2), "posts", "b", { version: 1, data: { title: "two" } })
+        await trashEntry(by(2), "docs", "setup", { version: 0 })
+        expect(await checked()).toBe(2)
+        await db.run`update cms_tenants set plan = 'big' where id = ${tenant}`
+        await restoreEntry(by(2), "posts", "a", { version: 2 })
+        expect(await checked()).toBe(3)
+      })
+    })
+
     if (options.batches)
-      test("every write is one batch: the row, its revision and audit, and its media usage where the content changes", async () => {
+      test("every write is one batch: the row, its revision and audit, its media usage where the content changes, and the count of the entries where it moves", async () => {
         options.batches!.length = 0
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
-        expect(options.batches).toEqual([4, 4])
+        expect(options.batches).toEqual([6, 4])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([4, 4, 3, 4])
+        expect(options.batches).toEqual([6, 4, 5, 4])
       })
   })
 }

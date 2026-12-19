@@ -1,5 +1,6 @@
 import type { SqlFragment } from "hamur/server"
 import { statement, type Bind, type Dialect } from "./publish.ts"
+import { lockCounter } from "./usage.ts"
 
 const MEDIA_ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g
 
@@ -21,11 +22,7 @@ export function listed(bind: Bind, dialect: Dialect, values: readonly string[]):
 export const METRIC = "'media_bytes'"
 
 /** The site's counter row, locked until the batch ends, so every media write of one site runs after the other. */
-export const lockUsage = (tenant: string): SqlFragment =>
-  statement(
-    (bind, dialect) =>
-      `INSERT INTO cms_usage (tenant_id, metric, value) VALUES (${bind(tenant)}, ${METRIC}, 0) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE value = cms_usage.value" : "ON CONFLICT (tenant_id, metric) DO UPDATE SET value = cms_usage.value"}`,
-  )
+export const lockUsage = (tenant: string): SqlFragment => lockCounter(tenant, "media_bytes")
 
 /**
  * The statements of an entry's write that make `cms_media_usage` name the files of `content`, its fields and body, for the row

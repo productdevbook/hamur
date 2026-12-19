@@ -6,6 +6,7 @@ import { askExport, exportSince } from "../export.ts"
 import { CLAIMED, graceEnd, removalBegan, removalOf } from "../grace.ts"
 import { bindAs, bindJson, iso, statement, timeOf, type Bind } from "../publish.ts"
 import { revalidateTenant } from "../tenants.ts"
+import { shownUsage, type ShownUsage } from "../usage.ts"
 import { changeAddress, lockSite, unlocked } from "./domains.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
@@ -32,8 +33,8 @@ export interface PlatformTenant {
   exportFailed?: true
   /** The primary domain first. */
   domains: Array<{ host: string; verified: boolean; primary: boolean }>
-  /** The counts of `cms_usage` by metric. */
-  usage: Record<string, number>
+  /** What the site uses by metric, with the limit of its plan; `requests` are those of today. */
+  usage: Record<string, ShownUsage>
 }
 
 /** What `GET platform` answers; `plans` are those a site can be given. */
@@ -99,24 +100,19 @@ export async function listTenants(deps: AdminDeps, after: string = ""): Promise<
       }),
     )
   if (tenants.size) {
-    const of = (text: string, order = "") =>
-      statement(
-        (bind) => `${text} WHERE tenant_id IN (${[...tenants.keys()].map((id) => bind(id)).join(", ")})${order}`,
-      )
+    const listed = statement(
+      (bind) =>
+        `SELECT tenant_id, host, verified_at, is_primary FROM cms_domains WHERE tenant_id IN (${[...tenants.keys()].map((id) => bind(id)).join(", ")}) ORDER BY is_primary DESC, host`,
+    )
     const domains = await db.sql<{
       tenant_id: string
       host: string
       verified_at: unknown
       is_primary: number | string
-    }>`${of("SELECT tenant_id, host, verified_at, is_primary FROM cms_domains", " ORDER BY is_primary DESC, host")}`
+    }>`${listed}`
     for (const { tenant_id, host, verified_at, is_primary } of domains)
       tenants.get(tenant_id)!.domains.push({ host, verified: verified_at !== null, primary: Number(is_primary) === 1 })
-    const usage = await db.sql<{
-      tenant_id: string
-      metric: string
-      value: number | string
-    }>`${of("SELECT tenant_id, metric, value FROM cms_usage", " ORDER BY metric")}`
-    for (const { tenant_id, metric, value } of usage) tenants.get(tenant_id)!.usage[metric] = Number(value)
+    for (const [id, usage] of await shownUsage(db, [...tenants.values()], deps.limits)) tenants.get(id)!.usage = usage
   }
   return {
     items: [...tenants.values()],

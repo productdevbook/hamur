@@ -4,6 +4,7 @@ import { settingsTag } from "../cache-tags.ts"
 import type { Feed } from "../feeds.ts"
 import { bindAs, bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
+import type { ShownUsage } from "../usage.ts"
 import { shownWebhooks, webhooksOf, type ShownWebhook, type Webhook } from "../webhooks.ts"
 
 /** The settings of a site the admin edits. */
@@ -14,20 +15,29 @@ export interface AdminSettings {
   feeds: unknown[]
   /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
   webhooks?: ShownWebhook[]
+  /** What the site uses by metric, with the limit of its plan; left out of the answer of a save and while nothing is counted. */
+  usage?: Record<string, ShownUsage>
 }
 
-/** The stored settings of `tenant` and their version, read together. */
+/** The stored settings of `tenant`, their version and the site's plan, read together. */
 export interface StoredSettings {
   version: number
+  /** Unset for a site without a `cms_tenants` row. */
+  plan?: string
   settings: Record<string, unknown>
 }
 
 export async function storedSettings(db: Database, tenant: string): Promise<StoredSettings> {
   const row = await db.first<{
+    plan: string
     settings: unknown
     settings_version: number | string
-  }>`SELECT settings, settings_version FROM cms_tenants WHERE id = ${tenant}`
-  return { version: Number(row?.settings_version ?? 0), settings: settingsOf(row?.settings) }
+  }>`SELECT plan, settings, settings_version FROM cms_tenants WHERE id = ${tenant}`
+  return {
+    version: Number(row?.settings_version ?? 0),
+    ...(row ? { plan: row.plan } : {}),
+    settings: settingsOf(row?.settings),
+  }
 }
 
 /** Stored settings as the admin answers them; `webhooks` when the member may change them. */

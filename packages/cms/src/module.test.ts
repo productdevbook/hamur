@@ -200,6 +200,7 @@ test(
         "cms:0012_domain_claims.sql",
         "cms:0013_media_uploads.sql",
         "cms:0014_removed_tenants.sql",
+        "cms:0015_usage_counts.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -222,6 +223,7 @@ test(
         "cms:0012",
         "cms:0013",
         "cms:0014",
+        "cms:0015",
       ])
     } finally {
       await db.close()
@@ -569,6 +571,7 @@ test(
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain(
       'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","plans":{"free":"rows"},"isolation":"rows","graceDays":30};',
     )
+    expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const limits = {"free":{}};')
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
     const plainDoor = await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()

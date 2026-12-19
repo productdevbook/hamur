@@ -59,6 +59,16 @@ main {
   text-align: start;
 }
 
+.cms-usage {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.cms-usage dd {
+  margin: 0;
+}
+
 .cms-list tr[data-failed] .cms-row-message,
 .cms-error {
   color: #b42318;

@@ -118,6 +118,8 @@ declare module "#hamur/cms/tenancy" {
   export const admin: string
   /** `cms.tenancy`, or `undefined` when it is `false`. */
   export const tenancy: import("./types.ts").AdminTenancy | undefined
+  /** The limits of `cms.plans`, by plan. */
+  export const limits: import("./server/usage.ts").PlanLimits
 }
 
 interface ImportMeta {

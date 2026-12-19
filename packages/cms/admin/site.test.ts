@@ -535,7 +535,7 @@ test("the platform page shows plan, status, usage and domains of each site, chan
       { host: "a.test", verified: true, primary: true },
       { host: "b.test", verified: false, primary: false },
     ],
-    usage: { entries: 3, users: 2 },
+    usage: { entries: { value: 1250, limit: 5000 }, media_bytes: { value: 2_500_000 }, requests: { value: 7 } },
   }
   const made = { ...site, id: "p", name: "Pi", status: "provisioning", domains: [], usage: {} }
   mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
@@ -563,7 +563,7 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     "Alpha (a)",
     "a.test, b.test (not verified)",
     "active",
-    "entries: 3, users: 2",
+    "Entries: 1,250 of 5,000; Media: 2.5 MB; Requests today: 7",
   ])
   expect([...cell(0, 1).querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.rel])).toEqual([
     ["https://a.test", "noreferrer"],

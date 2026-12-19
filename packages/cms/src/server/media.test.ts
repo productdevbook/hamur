@@ -17,6 +17,7 @@ import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
+import { defineListener, setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { answerTags, cachedHandler } from "../../../hamur/src/server/cache.ts"
 import { createEvent, eventInternals } from "../../../hamur/src/server/event.ts"
@@ -28,6 +29,7 @@ import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { createImageEndpoint } from "../../../image/src/server/endpoint.ts"
 import { isHamurError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
+import cmsEvents from "../events.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import { readEntry } from "./admin/entries.ts"
 import type { AdminMediaFile } from "./admin/media.ts"
@@ -41,6 +43,19 @@ import { createMediaUrls } from "./media-url.ts"
 import { sweepUploads, type AdminMedia } from "./media.ts"
 import { announceMedia, type MediaAnnouncement } from "./media-writes.ts"
 import { createEntry, deleteEntry, statement, sweepDue, trashEntry, updateEntry, type Writer } from "./publish.ts"
+
+const told: unknown[] = []
+setAppEvents({
+  events: [async () => ({ default: cmsEvents })],
+  listeners: [
+    {
+      name: "cms-usage",
+      on: "cms.usage",
+      queue: false,
+      load: async () => ({ default: defineListener({ on: "cms.usage", run: (payload) => void told.push(payload) }) }),
+    },
+  ],
+})
 
 const SITE = "https://a.test"
 const silent = { dev: false, warn: () => {} }
@@ -327,6 +342,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect([await held(), await blobs(), await rows()]).toEqual([0, [], 0])
       expect((await api(`/${id}/complete`, { json: {} })).status).toBe(404)
       expect(await held()).toBe(0)
+    })
+
+    test("an upload that reaches 80 or 100 % of the plan's bytes is told once", async () => {
+      await settings("a", "small")
+      told.length = 0
+      for (const bytes of [239, 1, 59, 1]) expect((await reserve("image/png", bytes)).status).toBe(201)
+      expect((await reserve("image/png", 1)).status).toBe(413)
+      const crossed = { tenant: "a", metric: "media_bytes", limit: 300 }
+      expect(told).toEqual([
+        { ...crossed, value: 240 },
+        { ...crossed, value: 300 },
+      ])
     })
 
     test("the plan is judged when an upload is reserved and again when it completes", async () => {

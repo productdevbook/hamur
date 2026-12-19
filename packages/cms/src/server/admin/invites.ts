@@ -4,6 +4,7 @@ import { escapeXml, sha256Hex, toBase64Url } from "hamur/server/internal"
 import type { CmsUser } from "../../types.ts"
 import { tenantMailFrom } from "../keys.ts"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
+import { countedBatch, hasRoom, limitOf, overPlan } from "../usage.ts"
 import { allows, mayInvite } from "./access.ts"
 import { urlOf } from "./shell.ts"
 import type { AdminDeps, AdminRole } from "./types.ts"
@@ -123,7 +124,7 @@ function mailBody(site: string, url: string, expiresAt: Date): string {
 /**
  * Invites `email` to the request's site: a row with the SHA-256 of a token, its audit row, and the mail that alone holds the token.
  * It replaces the older ones to the address whose role `user` may invite; a mail that could not be sent leaves no invite, and neither
- * does one that a newer invite, sent at the same moment, replaces: that is a 409.
+ * does one that a newer invite, sent at the same moment, replaces: that is a 409. A site that has the members its plan allows is a 403.
  */
 export async function sendInvite(
   event: HamurEvent,
@@ -135,6 +136,13 @@ export async function sendInvite(
   if (missing !== undefined) throw createError({ status: 501, message: missing })
   const db = deps.db()
   const tenant = deps.tenant(event)
+  const limit = await limitOf(db, tenant, deps.limits, "users")
+  if (limit !== undefined) {
+    const members = await db.first<{
+      value: number | string
+    }>`SELECT value FROM cms_usage WHERE tenant_id = ${tenant} AND metric = 'users'`
+    if (Number(members?.value ?? 0) >= limit) throw overPlan(limit, "users")
+  }
   const site = deps.site(event)
   const token = toBase64Url(crypto.getRandomValues(new Uint8Array(32)))
   const hash = await sha256Hex(token)
@@ -246,9 +254,17 @@ async function useUp(
   return (written.at(-1) as { changes: number }).changes > 0
 }
 
+/** The statement that counts the members of a site. */
+export const countMembers = (tenant: string): SqlFragment =>
+  statement(
+    (bind) =>
+      `UPDATE cms_usage SET value = (SELECT COUNT(*) FROM cms_memberships WHERE tenant_id = ${bind(tenant)}) WHERE tenant_id = ${bind(tenant)} AND metric = 'users'`,
+  )
+
 /**
  * Makes `user` a member of the request's site with the role of the invite and deletes the invite; a user who is one already keeps the
- * role. Every check of `inviteFor` is made again. The role the user has then.
+ * role. Every check of `inviteFor` is made again. On a site that has the members its plan allows it is a 403, and the invite stays. The
+ * role the user has then.
  */
 export async function acceptInvite(
   event: HamurEvent,
@@ -262,20 +278,33 @@ export async function acceptInvite(
   const tenant = deps.tenant(event)
   const now = new Date()
   const invite = standing(tenant, checked.invite.id, now)
+  const limit = await limitOf(db, tenant, deps.limits, "users")
+  const isMember = (bind: Bind) =>
+    `EXISTS (SELECT 1 FROM cms_memberships WHERE tenant_id = ${bind(tenant)} AND user_id = ${bind(user)})`
   const member = statement((bind, dialect) => {
     const columns = `tenant_id, ${bindAs(bind, dialect, user, "text")}, role, ${bindAs(bind, dialect, now, "timestamptz")}`
     const kept =
       dialect === "mysql"
         ? "ON DUPLICATE KEY UPDATE role = cms_memberships.role"
         : "ON CONFLICT (tenant_id, user_id) DO NOTHING"
-    return `INSERT INTO cms_memberships (tenant_id, user_id, role, created_at) SELECT ${columns} FROM cms_invites WHERE ${invite.open(bind)} ${kept}`
+    return `INSERT INTO cms_memberships (tenant_id, user_id, role, created_at) SELECT ${columns} FROM cms_invites WHERE ${invite.open(bind)}${limit === undefined ? "" : ` AND ${hasRoom(bind, tenant, "users", limit)}`} ${kept}`
   })
   const audit = statement((bind, dialect) => {
     const id = bindAs(bind, dialect, crypto.randomUUID(), "text")
     const at = bindAs(bind, dialect, now, "timestamptz")
-    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action) SELECT tenant_id, ${id}, ${at}, ${bindAs(bind, dialect, user, "text")}, 'join' FROM cms_invites WHERE ${invite.open(bind)}`
+    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action) SELECT tenant_id, ${id}, ${at}, ${bindAs(bind, dialect, user, "text")}, 'join' FROM cms_invites WHERE ${invite.open(bind)} AND ${isMember(bind)}`
   })
-  if (!(await useUp(db, invite, [member, audit]))) throw bad(CLOSED_INVITE)
+  const used = statement((bind) => `DELETE FROM cms_invites WHERE ${invite.open(bind)} AND ${isMember(bind)}`)
+  const steps = [...(db.dialect === "sqlite" ? [] : [invite.lock]), member, audit, used]
+  const { results, isFull } = await countedBatch(
+    db,
+    { tenant, metric: "users", limit, count: countMembers(tenant) },
+    steps,
+  )
+  if (results.at(-1)!.changes === 0)
+    throw isFull && (await standingInvite(db, tenant, checked.invite.id))
+      ? overPlan(limit!, "users")
+      : bad(CLOSED_INVITE)
   const row = await db.first<{
     role: AdminRole
   }>`SELECT role FROM cms_memberships WHERE tenant_id = ${tenant} AND user_id = ${user}`
