@@ -25,7 +25,7 @@ import { createCollectionReader } from "./collections.ts"
 import { createBlockCheck, type AppBlocks } from "./props.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
-const COLUMNS = { id: "id", collection: "collection", path: "path", locale: "locale", body: "body" } as const
+export const COLUMNS = { id: "id", collection: "collection", path: "path", locale: "locale", body: "body" } as const
 
 /** Columns of publishing and of the row itself, never fields of an entry: the request's gates read them. */
 const INTERNAL = new Set([
@@ -135,7 +135,7 @@ const fieldsOf = (where: readonly QueryClause[] = []): string[] =>
   where.flatMap((clause) => ("where" in clause ? fieldsOf(clause.where) : [clause.field]))
 
 /** Refuses a query that names a column of publishing as a field, in `where`, `order` or `select`. */
-function refuseInternal(name: string, query: CollectionQuery): void {
+export function refuseInternal(name: string, query: CollectionQuery): void {
   const named = [...fieldsOf(query.where), ...(query.order ?? []).map(([field]) => field), ...(query.select ?? [])]
   const internal = named.map((field) => field.split(".")[0]!).find((head) => INTERNAL.has(head))
   if (internal !== undefined)
@@ -180,7 +180,7 @@ export function entryGates(
 const json = (dialect: Database["dialect"], value: unknown): unknown =>
   dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
-function entryOf(dialect: Database["dialect"], collection: string, row: Record<string, unknown>): ContentEntry {
+export function entryOf(dialect: Database["dialect"], collection: string, row: Record<string, unknown>): ContentEntry {
   const entry: Record<string, unknown> = {
     ...ownFields(json(dialect, row.data) as Record<string, unknown>),
     id: row.id,

@@ -45,6 +45,8 @@ declare module "#hamur/cms/admin" {
   export const connection: string
   /** `auth.redirect.login`: the app path of the app's sign-in page. */
   export const login: string
+  /** Whether the app has `auth.accessTokens`. */
+  export const takesTokens: boolean
   /** `cms.mixed.maxRows`: the rows one tenant may hold in a collection of files and rows. */
   export const maxRows: number
   /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
