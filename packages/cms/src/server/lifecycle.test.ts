@@ -35,6 +35,7 @@ import { UNOWNED } from "./request.ts"
 import { SITE_TABLES } from "./site-tables.ts"
 import { READ_ONLY, whileActive } from "./site-writes.ts"
 import { createTenantReader } from "./tenants.ts"
+import type { EntryWebhook } from "./webhooks.ts"
 
 const NOW = new Date("2026-12-18T10:00:00.000Z")
 const DAY = 86_400_000
@@ -415,9 +416,14 @@ function suite(
       })
 
       test.each([["suspended"], ["deleting"]])(
-        "a site that is %s after the sweep read its scheduled entry gets no publish, revision or audit row",
+        "a site that is %s after the sweep read its scheduled entry gets no publish, revision, audit row or event until it is active again",
         async (status) => {
-          await db.run`UPDATE cms_entries SET status = 'scheduled'`
+          await db.run`UPDATE cms_entries SET status = 'scheduled', announced_version = version`
+          const events: unknown[][] = []
+          const webhooks = {
+            send: async ({ type, site, version }: EntryWebhook) => void events.push([site, type, version]),
+            again: async () => {},
+          }
           const before = await rowsOf("a")
           const racing: Database = {
             ...db,
@@ -426,11 +432,15 @@ function suite(
               return db.batch(queries)
             }) as Database["batch"],
           }
-          await runDue(racing)
+          await runDue(racing, undefined, undefined, { webhooks })
           const after = await rowsOf("a")
           for (const table of ["cms_entries", "cms_revisions", "cms_audit"])
             expect([table, after[table]]).toEqual([table, before[table]])
           expect(await db.sql`SELECT status FROM cms_entries WHERE tenant_id = 'b'`).toEqual([{ status: "published" }])
+          expect(events.splice(0)).toEqual([["b", "cms.published", 2]])
+          await db.run`UPDATE cms_tenants SET status = 'active' WHERE id = 'a'`
+          await runDue(db, undefined, undefined, { webhooks })
+          expect(events).toEqual([["a", "cms.published", 2]])
         },
       )
 
