@@ -107,6 +107,60 @@ test("each recipient and channel is one queued delivery, a recipient listed twic
   expect([mails, posts]).toEqual([[], []])
 })
 
+test("calls with one id give each recipient and channel the id it had, with the queue and without", async () => {
+  const notify = createNotify(depsOf())
+  const idsOf = async (id?: string, name = "invoice-paid", to: Recipient[] = [ada, acme]) => {
+    queued.length = 0
+    await notify(to, name, { invoiceId: "1" }, id === undefined ? {} : { id })
+    return queued.map((delivery) => delivery.id)
+  }
+  const first = await idsOf("invoice-paid:1")
+  expect(new Set(first).size).toBe(4)
+  for (const id of first) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  expect(await idsOf("invoice-paid:1")).toEqual(first)
+  expect(await idsOf("invoice-paid:1", "invoice-paid", [acme, ada])).toEqual([...first.slice(2), ...first.slice(0, 2)])
+  await notify([ada, acme], "invoice-paid", { invoiceId: "1" }, { id: "invoice-paid:1", queue: false })
+  expect(sends.map(({ id }) => id)).toEqual([first[0]!, first[2]!])
+  expect(posts.map(({ id }) => id)).toEqual([first[1]!, first[3]!])
+  const others = [
+    ...(await idsOf("invoice-paid:2")),
+    ...(await idsOf("invoice-paid:1", "invoice-sent")),
+    ...(await idsOf("invoice-paid:1", "invoice-paid", [{ ...ada, type: "Admin" }])),
+    ...(await idsOf()),
+    ...(await idsOf()),
+  ]
+  expect(new Set([...first, ...others]).size).toBe(first.length + others.length)
+})
+
+test("an id that is empty or no string rejects word for word before anything is queued", async () => {
+  const notify = createNotify(depsOf())
+  const circular: Record<string, unknown> = {}
+  circular.self = circular
+  const revoked = Proxy.revocable({}, {})
+  revoked.revoke()
+  const wrong: Array<[id: unknown, shown: string]> = [
+    ["", '""'],
+    [5, "5"],
+    [null, "null"],
+    [5n, "5n"],
+    [circular, "[object Object]"],
+    [() => "x", "[object Function]"],
+    [revoked.proxy, "[unprintable value]"],
+  ]
+  for (const [id, shown] of wrong) {
+    const call = notify(ada, "invoice-paid", { invoiceId: "1" }, { id: id as string })
+    const error = await call.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    )
+    expect(error).toMatchObject({
+      code: "HAMUR_E6829",
+      text: `notify("invoice-paid"): options.id must be a non-empty string (got ${shown})`,
+    })
+  }
+  expect(queued).toEqual([])
+})
+
 test("without the queue every delivery runs, then the call rejects word for word", async () => {
   const deps = depsOf(invoicePaid, {
     async postWebhook(target, id, body) {
