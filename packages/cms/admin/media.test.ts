@@ -31,7 +31,10 @@ const CAT: AdminMediaFile = {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 
-function setup(answer: (call: Call) => [number, unknown] | undefined = () => undefined) {
+type Given = [number, unknown] | undefined
+type Answering = (call: Call) => Given | Promise<Given>
+
+function setup(answer: Answering = () => undefined) {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
     url: "https://a.test/admin/media",
   })
@@ -46,7 +49,7 @@ function setup(answer: (call: Call) => [number, unknown] | undefined = () => und
     }
     calls.push(call)
     const path = url.replace("/admin/api/", "")
-    const given = answer(call)
+    const given = await answer(call)
     const [status, json] =
       given ??
       (path === "media/folders"
@@ -76,7 +79,7 @@ function setup(answer: (call: Call) => [number, unknown] | undefined = () => und
 
 const PICTURE = new File(["0123456789"], "dog.png", { type: "image/png" })
 
-async function page(answer?: (call: Call) => [number, unknown] | undefined) {
+async function page(answer?: Answering) {
   const made = setup(answer)
   mountAdmin(made.doc, { base: "/admin", user: "ada", can: ["Cms::media"], collections: [] }, made.fetcher)
   await settle()
@@ -193,6 +196,62 @@ test("the library is searched by name, folder and trash", async () => {
     "media?text=c+a&folder=pets",
     "media?text=c+a&folder=pets&trash=true",
   ])
+})
+
+test("a new search takes Load more away until its first files are there, so no old page joins them", async () => {
+  const slow = Promise.withResolvers<Given>()
+  const { doc, button, click, calls, view } = await page(({ url }) =>
+    url.endsWith("text=c")
+      ? slow.promise
+      : url.endsWith("/media")
+        ? [200, { items: [CAT], nextCursor: "old" }]
+        : undefined,
+  )
+  expect(button("Load more")).toBeDefined()
+  const search = doc.querySelector<HTMLInputElement>('[aria-label="Search files"]')!
+  search.value = "c"
+  search.dispatchEvent(new view.Event("input") as unknown as Event)
+  await settle()
+  expect(button("Load more")).toBeUndefined()
+  slow.resolve([200, { items: [{ ...CAT, name: "c.png" }], nextCursor: "new" }])
+  await settle()
+  expect([...doc.querySelectorAll(".cms-media li")].map((item) => item.textContent)).toEqual(["c.png"])
+  await click("Load more")
+  expect(calls.at(-1)!.url).toBe("/admin/api/media?text=c&cursor=new")
+})
+
+test("a folder chosen while the list is read again after an upload stays chosen", async () => {
+  const slow = Promise.withResolvers<Given>()
+  let asked = 0
+  const { doc, calls, choose, view } = await page(({ url }) =>
+    url.endsWith("/media/folders") && ++asked > 1 ? slow.promise : undefined,
+  )
+  await choose("Upload files", PICTURE)
+  const folder = doc.querySelector<HTMLSelectElement>('[aria-label="Folder"]')!
+  folder.value = "/pets"
+  folder.dispatchEvent(new view.Event("change") as unknown as Event)
+  slow.resolve([200, { folders: ["pets"] }])
+  await settle()
+  expect([asked, folder.value, calls.at(-1)!.url]).toEqual([2, "/pets", "/admin/api/media?folder=pets"])
+})
+
+test("a write that ends once another file is open leaves what is typed there", async () => {
+  const DOG = { ...CAT, id: "m2", name: "dog.png" }
+  const slow = Promise.withResolvers<Given>()
+  const { doc, click } = await page(({ method, url }) => {
+    if (method === "PATCH") return slow.promise
+    if (url.endsWith("/media/m2")) return [200, DOG]
+    return url.endsWith("/media") ? [200, { items: [CAT, DOG], nextCursor: null }] : undefined
+  })
+  await click("cat.png")
+  await click("Save")
+  await click("dog.png")
+  const alt = () => doc.querySelector<HTMLInputElement>("#cms-media-alt")!
+  alt().value = "A dog"
+  slow.resolve([200, CAT])
+  await settle()
+  expect([doc.querySelector(".cms-media-detail h2")!.textContent, alt().value]).toEqual(["dog.png", "A dog"])
+  expect(doc.querySelector(".cms-notice")!.textContent).toBe("Saved")
 })
 
 test("a media field names its file, and chooses another from the library or none", async () => {

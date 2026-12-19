@@ -344,9 +344,10 @@ export function createEntryStore({
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
+  const plain = new WeakSet<object>()
   /** After `check`, whose `propsSchema` is of a file's id, not of its URL. */
   const shown = async <T extends object>(entries: T[], event: HamurEvent | undefined): Promise<T[]> =>
-    media ? withMedia(entries, media(event)) : entries
+    media ? withMedia(entries, media(event), plain) : entries
   const collections = createCollectionReader(database, Object.keys(app))
   const appCollection = (name: string) => (Object.hasOwn(app, name) ? app[name] : undefined)
   const pagesOf = (collection: Pick<QueriedCollection, "type"> | undefined) =>
@@ -385,7 +386,7 @@ export function createEntryStore({
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
           : await mixedOf(database(), name, asked)
-      return mergedEntries(name, files, await shown(rows, event), pagesOf(appCollection(name)))
+      return shown(mergedEntries(name, files, rows, pagesOf(appCollection(name))), event)
     },
     async query(name, query, given) {
       refuseInternal(name, query)

@@ -3,6 +3,7 @@ import type { MdNode } from "hamur/markdown"
 import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
 import type { CmsMedia } from "../types.ts"
 import { withMedia, type EntryMedia } from "./entry-media.ts"
+import { mediaIdOf } from "./media-url.ts"
 
 const CAT = "0b6f2f5e-31a0-4d52-9d5b-1c1e6c1a0001"
 const CLIP = "0b6f2f5e-31a0-4d52-9d5b-1c1e6c1a0002"
@@ -98,6 +99,44 @@ test("a prop its block's schema marks holds the file's URL, at any depth, and no
   }
   expect(entry).toEqual({ body: ["root", {}, ["gallery", filled, ["other", { cover: CAT }]]] })
   expect(asked.map((ids) => ids.toSorted())).toEqual([[CAT, CLIP, GONE]])
+})
+
+test("a prop is found where the schema names it by an anchor, by a place in a list or in a branch", async () => {
+  const properties = { cover: { type: "string", "x-hamur-cms": "media" } }
+  const body = ["root", {}, ["hero", { cover: CAT }]]
+  for (const schema of [
+    { $ref: "#props", $defs: { p: { $anchor: "props", properties } } },
+    { $ref: "#/$defs/list/oneOf/1", $defs: { list: { oneOf: [{}, { properties }] } } },
+    { if: {}, then: { properties } },
+    { if: {}, else: { properties } },
+  ]) {
+    const [[entry]] = await shown([{ body }], { schemaOf: () => schema })
+    expect([schema, entry]).toEqual([schema, { body: ["root", {}, ["hero", { cover: CAT_URL }]] }])
+  }
+})
+
+test("a URL of a file is told below a base path that looks like the library's own", () => {
+  const base = `${ROUTE}site/`
+  for (const src of [`${ROUTE}${CAT}`, `${ROUTE}site${ROUTE}${CAT}.1.png`]) expect(mediaIdOf(src, base)).toBe(CAT)
+})
+
+test("an entry that names no file is walked once", async () => {
+  let walks = 0
+  const plain = {
+    get body() {
+      walks++
+      return ["root", {}, "text"]
+    },
+  }
+  const media: EntryMedia = { baseURL: "/", read: async () => FILES }
+  const known = new WeakSet<object>()
+  const named = { body: ["root", {}, image(`${ROUTE}${CAT}`)] }
+  for (let n = 0; n < 2; n++) {
+    const [first, second] = await withMedia<{ body: unknown }>([plain, named], media, known)
+    expect(first).toBe(plain)
+    expect(second!.body).toMatchObject(["root", {}, ["img", { src: CAT_URL }]])
+  }
+  expect(walks).toBe(1)
 })
 
 test("a page writes the picture, and nothing for one no visitor may read", async () => {

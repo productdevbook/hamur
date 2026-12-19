@@ -57,11 +57,7 @@ const UNDER_THE_LIBRARY =
 
 /** Whether a request below `media` is none the library answers, so it was meant for a collection of that name. */
 const asksCollection = ({ url }: HamurEvent, reads: boolean, [, id, action]: readonly (string | undefined)[]) =>
-  reads
-    ? id === undefined
-      ? !url.searchParams.has("id")
-      : url.searchParams.has("drafts")
-    : id !== undefined && !UPLOAD_ACTIONS.includes(action ?? "")
+  reads ? id !== undefined || !url.searchParams.has("id") : id !== undefined && !UPLOAD_ACTIONS.includes(action ?? "")
 
 /**
  * `/api/_cms/**`. A `GET` answers everyone what a visitor reads. `?drafts=1` and the writes act as the access token's user, or without one as

@@ -1,6 +1,6 @@
 import type { Database } from "@hamur/db"
 import { enqueue, revalidateTag, useLogger, type SqlFragment, type TaskName } from "hamur/server"
-import { mediaTag } from "./cache-tags.ts"
+import { mediaTag, missingMediaTag } from "./cache-tags.ts"
 import { bindAs, statement, type Bind, type Dialect } from "./publish.ts"
 import type { AskRebuild } from "./rebuild.ts"
 
@@ -55,6 +55,17 @@ export async function announced(
         error,
         `cms: media file ${id} of site ${tenant} was changed but not announced; the next sweep announces it`,
       )
+  }
+}
+
+/** Drops the cached answers that asked for a file the library did not have, now that the upload `id` is one. */
+export async function announceUpload(tenant: string, id: string): Promise<void> {
+  try {
+    await revalidateTag(missingMediaTag(tenant), { mode: "expire" })
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(error, `cms: the cached pages of site ${tenant} that miss media file ${id} could not be dropped`)
   }
 }
 

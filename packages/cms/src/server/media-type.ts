@@ -98,7 +98,7 @@ export const showsInline = (type: string): boolean =>
 /** The extensions of the files a browser could run as a page of the site where their host sends no header: SVG, and types the sniffer never names. */
 export const RUNS_AS_PAGE: readonly string[] = [EXTENSIONS[SVG]!, "bin"]
 
-/** Whether a PNG or a WebP moves, which a resized copy would not. */
+/** Whether a PNG or a WebP moves, which a resized copy would not; so may a PNG whose `head` ends before its pixels. */
 export function isAnimated(head: Uint8Array, type: string): boolean {
   if (type === "image/webp") return ascii(head, 12, 16) === "VP8X" && (head[20]! & 0x02) !== 0
   if (type !== "image/png") return false
@@ -108,5 +108,5 @@ export function isAnimated(head: Uint8Array, type: string): boolean {
     if (chunk === "IDAT") return false
     at += 12 + new DataView(head.buffer, head.byteOffset + at, 4).getUint32(0)
   }
-  return false
+  return true
 }

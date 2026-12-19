@@ -36,7 +36,7 @@ import { createEntryStore } from "./entries.ts"
 import { createMediaFiles } from "./media-files.ts"
 import { createMediaApi } from "./media-api.ts"
 import { createMediaReader } from "./media-reader.ts"
-import { sniffMedia } from "./media-type.ts"
+import { isAnimated, sniffMedia } from "./media-type.ts"
 import { createMediaUrls } from "./media-url.ts"
 import { sweepUploads, type AdminMedia } from "./media.ts"
 import { announceMedia, type MediaAnnouncement } from "./media-writes.ts"
@@ -383,14 +383,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await send(`/_hamur/cms/media/${id}`, PNG, "image/png")).toEqual(INVALID)
       expect((await send(uploadURL, PNG, "text/html"))[0]).toBe(415)
       expect((await send(uploadURL, Buffer.concat([PNG, PNG]), "image/png"))[0]).toBe(400)
-      const chunked = files.receive(
-        eventOf(uploadURL, {
-          method: "PUT",
-          body: new Blob([PNG as Uint8Array<ArrayBuffer>, PNG as Uint8Array<ArrayBuffer>]).stream(),
-          headers: { "content-type": "image/png" },
-        }),
-      )
-      expect((await outcome(chunked))[0]).toBe(413)
+      const chunked = (...parts: Uint8Array[]) =>
+        outcome(
+          files.receive(
+            eventOf(uploadURL, {
+              method: "PUT",
+              body: new Blob(parts as BlobPart[]).stream(),
+              headers: { "content-type": "image/png" },
+            }),
+          ),
+        )
+      expect((await chunked(PNG, PNG))[0]).toBe(413)
+      expect(await chunked(PNG.subarray(1))).toEqual([400, `This upload takes ${PNG.length} bytes`])
+      expect(await chunked()).toEqual([400, `This upload takes ${PNG.length} bytes`])
       expect(await blobs()).toEqual([])
       expect((await send(uploadURL, PNG, "image/png"))[0]).toBe(204)
       expect((await api(`/${id}/complete`, { json: {} })).status).toBe(200)
@@ -463,6 +468,16 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await sweepIn(7300 + DAY)
       expect([(await blobs()).length, await signed(), await held()]).toEqual([1, 0, OTHER.length])
       expect((await get(`/_hamur/cms/media/${kept.id}.2.png`)).status).toBe(200)
+    })
+
+    test("an upload whose URL cannot be signed reserves nothing", async () => {
+      const unsigned = async () => {
+        throw new Error("no key")
+      }
+      const failing: AdminDeps = { ...deps, media: () => ({ ...deps.media!(), uploadURL: unsigned }) }
+      const json = { name: "photo.png", type: "image/png", bytes: 250 }
+      await expect(api("", { json }, failing)).rejects.toThrow("no key")
+      expect([await held(), await rows(), await signed()]).toEqual([0, 0, 0])
     })
 
     test("the one who reserved an upload cancels it, once, and no file or other's upload", async () => {
@@ -1479,6 +1494,37 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       }
     })
 
+    test("a page cached before an upload ended shows the file after it, and a page that misses none is not made again", async () => {
+      mountStorage("cache", memoryDriver())
+      try {
+        const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) })
+        const kept = await upload()
+        const renders: string[] = []
+        const page = cachedHandler(
+          async (event) => {
+            const id = event.url.pathname.split("/").at(-1)!
+            renders.push(id)
+            return JSON.stringify(await reader.one(event, id))
+          },
+          { maxAge: 60 },
+        )
+        const shown = async (id: string) =>
+          JSON.parse(await (await runHandler(page, atSite(createEvent(new Request(`${SITE}/page/${id}`))))).text()) as {
+            url: string
+          } | null
+        const { id, uploadURL } = (await reserve("image/png", PNG.length, { name: "late.png" })).body
+        expect([(await shown(kept.id))?.url, await shown(id), await shown(id)]).toEqual([kept.url, null, null])
+        expect(renders).toEqual([kept.id, id])
+        await send(uploadURL, PNG, "image/png")
+        expect((await api(`/${id}/complete`, { json: {} })).status).toBe(200)
+        expect((await shown(id))?.url).toBe(`/_hamur/cms/media/${id}.1.png`)
+        await shown(kept.id)
+        expect(renders).toEqual([kept.id, id, id])
+      } finally {
+        await unmountStorage("cache")
+      }
+    })
+
     test("a cached page shows the current file of an entry's body, and the edit drops the library's tag alone", async () => {
       mountStorage("cache", memoryDriver())
       try {
@@ -1594,6 +1640,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
   })
 }
+
+test("a PNG whose pixels start past the bytes read may move, so it is served as it is", () => {
+  const head = new Uint8Array(PNG.subarray(0, 41))
+  expect(isAnimated(PNG, "image/png")).toBe(false)
+  head.set([0, 1, 0, 0, ...new TextEncoder().encode("iCCP")], 33)
+  expect(isAnimated(head, "image/png")).toBe(true)
+})
 
 test("an SVG is told by its root element, not by one inside a page", () => {
   const typeOf = (text: string) => sniffMedia(new TextEncoder().encode(text))

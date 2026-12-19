@@ -1,5 +1,6 @@
 import type { CmsMedia } from "../types.ts"
 import { isMediaId, MEDIA_ROUTE, mediaIdOf } from "./media-url.ts"
+import { referred } from "./schema-ref.ts"
 
 type Json = Record<string, unknown>
 
@@ -34,16 +35,7 @@ function mapped(value: unknown[] | Json, change: (item: unknown, key: string) =>
 
 const BRANCHES = ["allOf", "anyOf", "oneOf"] as const
 
-/** The schema a local `$ref` of `root` names. */
-const referred = (root: unknown, ref: string): unknown =>
-  ref
-    .slice(1)
-    .split("/")
-    .slice(1)
-    .map((part) => decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~"))
-    .reduce<unknown>((at, part) => (isRecord(at) ? at[part] : undefined), root)
-
-/** `props` with each string its schema marks `"media"`, in `properties` and `items` at any depth, changed by `change`. */
+/** `props` with each string its schema marks `"media"`, in `properties` and `items` at any depth and in each branch it may take, changed by `change`. */
 function markedProps(root: unknown, props: Json, change: (text: string) => string): Json {
   const visit = (schema: unknown, value: unknown, seen: Set<unknown>): unknown => {
     if (!isRecord(schema) || seen.has(schema)) return value
@@ -52,6 +44,7 @@ function markedProps(root: unknown, props: Json, change: (text: string) => strin
     let result = value
     for (const key of BRANCHES)
       if (Array.isArray(schema[key])) for (const branch of schema[key]) result = visit(branch, result, seen)
+    for (const branch of [schema.then, schema.else]) result = visit(branch, result, seen)
     if (typeof schema.$ref === "string" && schema.$ref.startsWith("#"))
       result = visit(referred(root, schema.$ref), result, seen)
     const { properties, items } = schema
@@ -97,14 +90,29 @@ function showing(look: Lookup, { baseURL, schemaOf }: Pick<EntryMedia, "baseURL"
 /**
  * `entries` as a visitor reads them: an image of the text that names a file of the library has its URL, size and, without an `alt` of its
  * own, its alternative text, and a block's prop that holds a file has its URL. A picture no visitor may read becomes a node that renders
- * nothing. All files are read in one call, none when no entry names one; an entry nothing changes in is the same object.
+ * nothing. All files are read in one call, none when no entry names one; an entry nothing changes in is the same object. `plain` keeps the
+ * entries that name none, which later calls do not walk again.
  */
-export async function withMedia<T extends object>(entries: readonly T[], media: EntryMedia): Promise<T[]> {
+export async function withMedia<T extends object>(
+  entries: readonly T[],
+  media: EntryMedia,
+  plain: WeakSet<object> = new WeakSet(),
+): Promise<T[]> {
   const ids = new Set<string>()
-  const collect = showing((id) => void ids.add(id), media)
-  for (const entry of entries) collect(entry)
+  let names = false
+  const collect = showing((id) => {
+    ids.add(id)
+    names = true
+    return undefined
+  }, media)
+  for (const entry of entries) {
+    if (plain.has(entry)) continue
+    names = false
+    collect(entry)
+    if (!names) plain.add(entry)
+  }
   if (!ids.size) return [...entries]
   const files = await media.read([...ids])
   const show = showing((id) => files.get(id) ?? null, media)
-  return entries.map((entry) => show(entry) as T)
+  return entries.map((entry) => (plain.has(entry) ? entry : (show(entry) as T)))
 }

@@ -55,6 +55,10 @@ export function mediaBrowser({ doc, media, open, images = false, trash = false }
 
   async function load(after: string | null): Promise<void> {
     const own = ++loads
+    if (after === null) {
+      cursor = null
+      more.element.hidden = true
+    }
     const answer = await media.list({
       text: search.value.trim(),
       ...(folder.value === "*" || folder.value === "" ? {} : { folder: folder.value.slice(1) }),
@@ -75,8 +79,8 @@ export function mediaBrowser({ doc, media, open, images = false, trash = false }
   }
 
   async function reload(): Promise<void> {
-    const chosen = folder.value || "*"
     const folders = await media.folders()
+    const chosen = folder.value || "*"
     folder.replaceChildren(
       el(doc, "option", { value: "*" }, ["All folders"]),
       ...folders.map((name) => el(doc, "option", { value: `/${name}` }, [name])),

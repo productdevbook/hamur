@@ -8,7 +8,14 @@ import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
 import { listed, lockUsage, METRIC } from "./media-usage.ts"
-import { announced, differs, unannounced, type MediaAnnouncement, type MediaChange } from "./media-writes.ts"
+import {
+  announced,
+  announceUpload,
+  differs,
+  unannounced,
+  type MediaAnnouncement,
+  type MediaChange,
+} from "./media-writes.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
 
@@ -404,6 +411,7 @@ export async function reserveUpload(
   if (limit !== undefined && bytes > limit) throw overPlan(limit)
   const id = crypto.randomUUID()
   const key = tenantBlobPath(tenant, FOLDER, id)
+  const uploadURL = await site.uploadURL({ tenant, id, key, type, bytes })
   const now = site.now ?? new Date()
   for (let attempt = 1; ; attempt++) {
     const free = await freeName(site, folder, name)
@@ -444,7 +452,7 @@ export async function reserveUpload(
     if (!taken && limit !== undefined) throw overPlan(limit)
     if (attempt === NAME_TRIES) throw createError({ status: 409, message: `${name} was just added; try again` })
   }
-  return { id, uploadURL: await site.uploadURL({ tenant, id, key, type, bytes }) }
+  return { id, uploadURL }
 }
 
 /** Deletes the blobs `keys` of the file `id`, all it has without them, once its row is gone; one that cannot be deleted is logged and left to the sweep. */
@@ -648,6 +656,7 @@ export async function completeUpload(site: MediaSite, id: string): Promise<Admin
     await discard(site, id)
     throw limit === undefined ? noFile(id) : overPlan(limit)
   }
+  await announceUpload(tenant, id)
   await dropBlobs(site, id, [row.key])
   return readMedia(site, id)
 }

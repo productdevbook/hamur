@@ -21,6 +21,8 @@ const IMMUTABLE = "public, max-age=31536000, immutable"
 
 const notFound = () => createError({ status: 404, message: "Blob not found" })
 
+const wrongSize = (bytes: number) => createError({ status: 400, message: `This upload takes ${bytes} bytes` })
+
 const purposeOf = ({ tenant, id, key, type, bytes }: StagedUpload) =>
   `cms-upload:${JSON.stringify([tenant, id, key, type, bytes])}`
 
@@ -31,6 +33,20 @@ const askedBy = (event: HamurEvent) => mediaFileName(event.url.pathname.split("/
 function attachment(name: string): string {
   const encoded = encodeURIComponent(name).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16)}`)
   return `attachment; filename="${name.replace(/[^\x20-\x7e]|["\\%]/g, "_")}"; filename*=UTF-8''${encoded}`
+}
+
+/** Fails an upload that ends before its `bytes`, which no `content-length` announced. */
+function whole(bytes: number): TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>> {
+  let sent = 0
+  return new TransformStream({
+    transform(chunk, controller) {
+      sent += chunk.length
+      controller.enqueue(chunk)
+    },
+    flush() {
+      if (sent < bytes) throw wrongSize(bytes)
+    },
+  })
 }
 
 /** What answers the bytes of the media library: the route of its files, the uploads of a driver that signs none, and the image endpoint's store. */
@@ -78,9 +94,9 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       if (headers.get("content-type")?.toLowerCase() !== upload.type)
         throw createError({ status: 415, message: `This upload takes ${upload.type}` })
       const length = headers.get("content-length")
-      if (length !== null && Number(length) !== upload.bytes)
-        throw createError({ status: 400, message: `This upload takes ${upload.bytes} bytes` })
-      await store().put(upload.key, readBodyStream(event, { maxBodySize: upload.bytes }), { contentType: upload.type })
+      if (length !== null && Number(length) !== upload.bytes) throw wrongSize(upload.bytes)
+      const body = readBodyStream(event, { maxBodySize: upload.bytes }).pipeThrough(whole(upload.bytes))
+      await store().put(upload.key, body, { contentType: upload.type })
       if (!(await stagedUpload(db(), site, upload.id))) await store().delete(upload.key)
       return new Response(null, { status: 204, headers: { "cache-control": "no-store" } })
     },

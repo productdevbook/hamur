@@ -939,6 +939,7 @@ when { resource.id == "closed" || resource.id == "three" || principal.role == "c
         ["", "GET"],
         ["?drafts=1", "GET"],
         ["/a?drafts=1", "GET"],
+        ["/a", "GET"],
         ["", "POST", { data: { title: "A" } }],
         ["/a", "PATCH", { version: 1, data: {} }],
         ["/a", "DELETE", { version: 1 }],

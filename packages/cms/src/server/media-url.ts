@@ -58,7 +58,7 @@ export function mediaFileName(name: string): { id: string; version?: number; ext
 export function mediaIdOf(src: unknown, baseURL: string): string | undefined {
   if (typeof src !== "string") return undefined
   const base = baseURL.replace(/\/+$/, "")
-  const route = [MEDIA_ROUTE, `${base}${MEDIA_ROUTE}`].find((start) => src.startsWith(start))
+  const route = [`${base}${MEDIA_ROUTE}`, MEDIA_ROUTE].find((start) => src.startsWith(start))
   return route === undefined ? undefined : mediaFileName(src.slice(route.length))?.id
 }
 

@@ -632,7 +632,7 @@ A file has one URL on every preset, `/_hamur/cms/media/<id>.<version>.<ext>` bel
 - A file is served as it was uploaded. The location a phone writes into a photo is not removed, so anyone who opens the file can read it.
 - Where the driver signs no upload URL, the platform's own limit on a request's size may be lower than `server.maxRequestBodySize`.
 
-The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when it has no `alt` of its own, the library's. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.
+The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when its `alt` is missing or empty, the library's: a picture meant as decoration needs a file without one. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.
 
 A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build, which [`cms.rebuildHook`](#the-admin-of-a-static-site) starts for a file that an entry names. An SVG file, or one of a type the server does not know, could run as a page of the site there:
 

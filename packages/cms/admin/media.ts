@@ -19,7 +19,16 @@ const percent = (value: number) => String(Math.round(value * 100))
 export function mediaPage({ doc, media, base, open }: MediaContext): { element: HTMLElement; loaded: Promise<void> } {
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const detail = el(doc, "div", { class: "cms-media-detail" })
-  const browser = mediaBrowser({ doc, media, trash: true, open: (file) => void choose(file.id) })
+  let opened = 0
+  const browser = mediaBrowser({
+    doc,
+    media,
+    trash: true,
+    open: (file) => {
+      opened++
+      void choose(file.id)
+    },
+  })
   let choices = 0
 
   async function choose(id: string): Promise<void> {
@@ -30,13 +39,17 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
     detail.replaceChildren(...(answer.ok ? [detailOf(answer.data)] : []))
   }
 
-  /** Shows what a write answered, then the file and the list as they are now. */
-  async function after(answer: Answer<unknown>, done: string, id?: string): Promise<void> {
+  /** Shows what a write answers, then the list and, unless another file was opened meanwhile, the file as they are now. */
+  async function write(run: () => Promise<Answer<unknown>>, done: string, id?: string): Promise<void> {
+    const own = opened
+    const answer = await run()
     if (answer.ok) {
-      if (id === undefined) {
-        choices++
-        detail.replaceChildren()
-      } else await choose(id)
+      if (own === opened) {
+        if (id === undefined) {
+          choices++
+          detail.replaceChildren()
+        } else await choose(id)
+      }
       await browser.reload()
     }
     notice.textContent = answer.ok ? done : answer.message
@@ -81,25 +94,28 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
           ? null
           : { x: Number(x.native.value) / 100, y: Number(y.native.value) / 100 }
       const changes = { name: name.native.value, folder: folder.native.value, alt: alt.native.value || null, focal }
-      await after(await media.edit(file.id, changes), "Saved", file.id)
+      await write(() => media.edit(file.id, changes), "Saved", file.id)
     }
     const replace = el(doc, "input", { type: "file", "aria-label": `Replace ${file.name}` }) as HTMLInputElement
     replace.addEventListener("change", async () => {
       const [next] = replace.files ?? []
       if (!next) return
       replace.disabled = true
-      const answer = await media.replace(file, next)
-      replace.disabled = false
-      replace.value = ""
-      await after(answer, "Replaced", file.id)
+      const run = async () => {
+        const answer = await media.replace(file, next)
+        replace.disabled = false
+        replace.value = ""
+        return answer
+      }
+      await write(run, "Replaced", file.id)
     })
     const trash = async () => {
       if (!asked(file, `Move ${file.name} to the trash?`)) return
-      await after(await media.trash(file.id, file.uses > 0), `${file.name} is in the trash`, file.id)
+      await write(() => media.trash(file.id, file.uses > 0), `${file.name} is in the trash`, file.id)
     }
     const remove = async () => {
       if (!asked(file, `Delete ${file.name} for good? ${CACHED}`)) return
-      await after(await media.remove(file.id, file.uses > 0), `Deleted ${file.name}`)
+      await write(() => media.remove(file.id, file.uses > 0), `Deleted ${file.name}`)
     }
     const hidden = file.uses - file.usedBy.length
     const uses = file.usedBy.map(({ collection, id }) => {
@@ -129,7 +145,7 @@ export function mediaPage({ doc, media, base, open }: MediaContext): { element: 
         { class: "cms-actions" },
         file.trashed
           ? [
-              button(doc, "Restore", async () => after(await media.restore(file.id), "Restored", file.id)).element,
+              button(doc, "Restore", () => void write(() => media.restore(file.id), "Restored", file.id)).element,
               button(doc, "Delete", () => void remove()).element,
             ]
           : [

@@ -3,7 +3,7 @@ import type { Database } from "@hamur/db"
 import { cacheTag, createError, prerenderRoutes, useSiteConfig, type HamurEvent } from "hamur/server"
 import { isCacheFork, isPrerender } from "hamur/server/internal"
 import type { CmsMedia } from "../types.ts"
-import { mediaTag } from "./cache-tags.ts"
+import { mediaTag, missingMediaTag } from "./cache-tags.ts"
 import { isMediaId, type MediaUrls } from "./media-url.ts"
 import { mediaOf } from "./media.ts"
 
@@ -18,8 +18,10 @@ export interface MediaReader {
 
 /**
  * The library as pages read it. The calls of one request made before the query starts, at the next macrotask, share it, and nothing is
- * remembered after it. In a cache fork the answer is tagged `cms:<tenant>:media` first, also when it has no file. A static build hands each
- * URL it gives out to the prerender, which writes the file; a prerendered page of any other preset is refused, since it never shows a change.
+ * remembered after it. In a cache fork the answer is tagged `cms:<tenant>:media` first, also when it has no file, and
+ * `cms:<tenant>:media-missing` when a file is not there, which is then asked for again, since its upload may have ended meanwhile. A static
+ * build hands each URL it gives out to the prerender, which writes the file; a prerendered page of any other preset is refused, since it
+ * never shows a change.
  */
 export function createMediaReader({
   database,
@@ -42,8 +44,15 @@ export function createMediaReader({
     await new Promise((resolve) => setTimeout(resolve, 0))
     open.delete(event)
     const { tenant } = useSiteConfig(event)
-    if (isCacheFork(event)) await cacheTag(event, mediaTag(tenant))
-    const files = await mediaOf({ db: database(), tenant, urls: urls() }, [...ids])
+    const isCached = isCacheFork(event)
+    if (isCached) await cacheTag(event, mediaTag(tenant))
+    const library = { db: database(), tenant, urls: urls() }
+    let files = await mediaOf(library, [...ids])
+    const missing = [...ids].filter((id) => !files.has(id))
+    if (isCached && missing.length) {
+      await cacheTag(event, missingMediaTag(tenant))
+      files = new Map([...files, ...(await mediaOf(library, missing))])
+    }
     if (isStatic) prerenderRoutes(event, ...[...files.values()].map(({ url }) => url))
     return files
   }
