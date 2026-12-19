@@ -1,3 +1,5 @@
+import { isMdElement } from "./nodes.ts"
+
 /** The Markdown AST: compact, JSON-serialisable arrays. A string is text, never escaped. */
 export type MdNode = string | MdElement
 export type MdElement = [tag: string, props: MdProps, ...children: MdNode[]]
@@ -48,7 +50,7 @@ export function childrenOf(node: MdElement): MdNode[] {
 /** The text of a node and its descendants, with nothing between them; an `html` node with a `text` prop stands for that text. */
 export function textOf(node: MdNode): string {
   if (typeof node === "string") return node
-  if (!Array.isArray(node)) return ""
+  if (!isMdElement(node)) return ""
   if (node[0] === "html" && typeof node[1].text === "string") return node[1].text
   return childrenOf(node).map(textOf).join("")
 }

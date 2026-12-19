@@ -191,6 +191,24 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
   }))
 }
 
+/** `rows` read through `check`, which takes an entry with its fields beside its `body`. */
+async function checkedRows(
+  check: EntryCheck,
+  tenant: string,
+  collection: string,
+  rows: readonly MixedRow[],
+): Promise<MixedRow[]> {
+  const entries = await check(
+    tenant,
+    collection,
+    rows.map(({ id, data, body }) => ({ ...data, id, ...(body === undefined ? {} : { body }) })),
+  )
+  return rows.map((row, index) => {
+    const { id: _, body, ...data } = entries[index]!
+    return { ...row, data, ...(body === undefined ? {} : { body }) }
+  })
+}
+
 /** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order; with `files`, those of a mixed collection, its rows merged over them. */
 export async function publishedEntries(
   db: Database,
@@ -198,7 +216,8 @@ export async function publishedEntries(
   files?: readonly ContentEntry[],
 ): Promise<ContentEntry[]> {
   const asked: EntryRequest = { tenant, drafts: false, now }
-  if (files) return mergeRows(files, await check(tenant, collection, await mixedRows(db, collection, asked)))
+  if (files)
+    return mergeRows(files, await checkedRows(check, tenant, collection, await mixedRows(db, collection, asked)))
   const rows = await db.sql<
     Record<string, unknown>
   >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
@@ -262,7 +281,7 @@ export function createEntryStore({
   blocksFingerprint = "",
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
-    check(asked.tenant, collection, await mixedRows(db, collection, asked))
+    checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
   const collections = createCollectionReader(database, app)
   const made = async (tenant: string, name: string) =>
     app.includes(name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)

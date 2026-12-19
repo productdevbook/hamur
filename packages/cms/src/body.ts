@@ -294,15 +294,15 @@ export function allowedBlock(node: MdElement, declared: readonly string[]): Allo
   }
 }
 
-/** Each component node of a checked document, in document order; its place is made when it is asked for. */
-export function* componentsOf(
+/** Each element of a checked document, in document order; its place is made when it is asked for. */
+export function* documentElements(
   node: MdNode,
   at: () => Place,
 ): Generator<{ node: MdElement; at: () => Place }, void, undefined> {
   if (typeof node === "string") return
-  if (isComponent(node[0])) yield { node, at }
+  yield { node, at }
   for (let index = 2; index < node.length; index++)
-    yield* componentsOf(node[index] as MdNode, () => [...at(), "children", index - 2])
+    yield* documentElements(node[index] as MdNode, () => [...at(), "children", index - 2])
 }
 
 /**

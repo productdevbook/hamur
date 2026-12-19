@@ -86,6 +86,12 @@ test("a slot is the direct child of a component as it was written: none reaches 
 
 test("a prose key in the value is its content, and what is no node is left out", () => {
   const A = () => null
+  const code = ["pre", {}, ["code", {}, ["html", null], ["html"], "let a"]]
+  expect(markdownProse(code as never, { ProsePre: A }).value).toEqual([
+    "root",
+    {},
+    ["prose:pre", { code: "let a" }, ["code", {}, "let a"]],
+  ])
   const value = [
     "root",
     {},

@@ -373,6 +373,7 @@ describe("what a renderer takes is checked as a document", () => {
     ["a document object", { ast: ["root", {}, bad] }, "other.ast.children[0]"],
     ["one node", bad, "other"],
     ["a node in an element", [["p", {}, bad]], "other[0][2]"],
+    ["a node in a prop of an element", root(["p", { title: [bad] }, "x"]), "other.children[0].props.title[0]"],
     ["a node in a prop", root(["callout", { type: "tip", title: [bad] }]), "other.children[0].props.title[0]"],
   ])("%s in a field of the data", async (_, other, place) => {
     expect(await message({ data: { other } })).toEqual([422, `block "Callout" at ${place}: "children" ${refused}`])
@@ -385,6 +386,11 @@ describe("what a renderer takes is checked as a document", () => {
       422,
       expect.stringContaining("posts/a: body: Expected"),
     ])
+    for (const excerpt of [5, true, false, { a: 1 }])
+      expect(await message({ data: { excerpt } })).toEqual([
+        422,
+        `posts/a: excerpt: Expected a Markdown AST, ["root", {}, ...children] (got ${JSON.stringify(excerpt)})`,
+      ])
     expect(await message({ data: { excerpt: "plain" } })).toEqual([201, undefined])
   })
 
@@ -485,6 +491,8 @@ describe("a read", () => {
     await create("a", {})
     await db.run`update cms_entries set body = ${body === undefined ? null : JSON.stringify(body)}, data = ${JSON.stringify(data)}, status = 'published', published_at = ${new Date(0)} where id = 'a'`
   }
+  /** Empties the cached rows of mixed collections. */
+  const dropCachedRows = () => void mountStorage("cache", memoryDriver())
   const first = async () => ((await readOf().query("posts", {})) as Array<Record<string, unknown>>)[0]!
 
   test("leaves out of a stored block what it may not carry, with a line for each, so no renderer gets it", async () => {
@@ -529,12 +537,36 @@ describe("a read", () => {
     await put(root(p("a"), ...odd, p("b")), { excerpt: { ast: ["root", [], bad] } })
     const entry = await first()
     expect(entry.body).toEqual(root(p("a"), ...odd.map(() => ["html", {}]), p("b")))
-    expect(entry.excerpt).toEqual({ ast: root() })
+    expect(entry).not.toHaveProperty("excerpt")
     expect(lines).toEqual([
       'cms: entry "posts/a" holds a node that is no Markdown element or component; it is left out',
     ])
     await put(["root", [], bad])
     expect((await first()).body).toEqual(root())
+  })
+
+  test("a key named body or excerpt deeper in the data is ordinary data, and an excerpt that is no document is left out", async () => {
+    const data = { body: { a: 1 }, excerpt: [1, 2], data: { body: true, excerpt: 5 } }
+    const merged = async () => {
+      const event = createEvent(new Request("http://a.test/"))
+      return (await readOf().merge("posts", [], event))[0] as unknown as Record<string, unknown>
+    }
+    await put(root(p("x")), { data, other: data, excerpt: "E" })
+    expect(await first()).toMatchObject({ data, other: data, excerpt: "E", body: root(p("x")) })
+    dropCachedRows()
+    expect(await merged()).toMatchObject({ data, other: data, excerpt: "E", body: root(p("x")) })
+    expect(lines).toEqual([])
+    for (const excerpt of [5, true, false, { a: 1 }, [1, 2], ["root", [], "x"]]) {
+      await put(root(p("x")), { excerpt, title: "T" })
+      const entry = await first()
+      expect(entry).toMatchObject({ title: "T", body: root(p("x")) })
+      expect(entry).not.toHaveProperty("excerpt")
+      expect(lines).toEqual([
+        'cms: entry "posts/a" holds a node that is no Markdown element or component; it is left out',
+      ])
+      dropCachedRows()
+      expect(await merged()).not.toHaveProperty("excerpt")
+    }
   })
 
   test("a row past the bounds of a save is read without its lists and objects, at once", async () => {

@@ -292,6 +292,14 @@ describe("jsonSchema", () => {
     expect(await schema.validate({ field: Array(500_000).fill([]) })).toEqual({ issues: over })
   })
 
+  test("a document no field marks is one value too, and is checked as one before the schema reads it", async () => {
+    const text = ["root", {}, ...Array(100).fill("x")]
+    expect(await issuesOf({ type: "array" }, Array(1000).fill(text))).toEqual([])
+    expect(await issuesOf({ type: "array", uniqueItems: true }, [["root", {}, nested(50_000)]])).toEqual([
+      expect.stringContaining("Expected text or [tag, props, ...children]"),
+    ])
+  })
+
   test("data no entry can hold is a 413 before it is checked", async () => {
     const value = ["x".repeat(2_000_000), 1]
     await expect(issuesOf({ type: "array", uniqueItems: true }, value)).rejects.toMatchObject({ status: 413 })

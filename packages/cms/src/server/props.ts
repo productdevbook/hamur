@@ -4,9 +4,9 @@ import { useLogger, type StandardSchemaV1 } from "hamur/server"
 import {
   allowedBlock,
   componentName,
-  componentsOf,
   dataProblem,
   DEPTH_MAX,
+  documentElements,
   elementsOf,
   entryNameIn,
   isComponent,
@@ -82,7 +82,7 @@ function blockOf(
   }
 }
 
-/** What a save sends as a document: the body, the rich text fields and an `excerpt`, which is rendered as the body is. */
+/** What a save sends as a document: the body, the rich text fields and an `excerpt` that is no text, which is rendered as the body is. */
 function savedTexts(form: unknown, data: Record<string, unknown> | undefined, body: unknown): RichText[] {
   const marked = [...richTexts(form, data, [])]
   const excerpt = data?.excerpt
@@ -90,7 +90,7 @@ function savedTexts(form: unknown, data: Record<string, unknown> | undefined, bo
   return [
     ...(body === undefined || body === null ? [] : [{ value: body, at: ["body"], required: false }]),
     ...marked,
-    ...(typeof excerpt === "object" && excerpt !== null && !isMarked
+    ...(excerpt !== undefined && excerpt !== null && typeof excerpt !== "string" && !isMarked
       ? [{ value: excerpt, at: ["excerpt"], required: false }]
       : []),
   ]
@@ -184,10 +184,10 @@ export async function refuseDocuments(
   const document = async (text: RichText, at: () => Place): Promise<Refusal | undefined> => {
     const problem = richTextProblem({ ...text, at: [] })
     if (problem) return refusal({ ...problem, path: [...at(), ...problem.path] })
-    for (const component of componentsOf(text.value as MdNode, at)) {
+    for (const { node, at: place } of documentElements(text.value as MdNode, at)) {
       const refused =
-        (await block(component.node, component.at)) ??
-        (await elements(component.node[1], () => [...component.at(), "props"]))
+        (isComponent(node[0]) ? await block(node, place) : undefined) ??
+        (await elements(node[1], () => [...place(), "props"]))
       if (refused) return refused
     }
     return undefined
@@ -275,7 +275,7 @@ function reader(blocks: AppBlocks, refused: Refused) {
     return changed ? [allowed[0], props, ...children] : value
   }
 
-  /** What a renderer takes as a body: a node, a list of nodes, or an object with its `ast`. An empty document for any other value. */
+  /** What a renderer takes as a body: a node, a list of nodes, or an object with its `ast`. `undefined` for any other value. */
   async function body(value: unknown): Promise<unknown> {
     if (value === undefined || value === null || typeof value === "string") return value
     if (isElement(value)) return node(value)
@@ -287,10 +287,10 @@ function reader(blocks: AppBlocks, refused: Refused) {
     const { ast } = value as { ast?: unknown }
     if (!Array.isArray(value) && Array.isArray(ast)) {
       const checked = await body(ast)
-      return checked === ast ? value : { ast: checked }
+      return checked === ast ? value : checked && { ast: checked }
     }
     refused(NOT_A_NODE)
-    return ["root", {}]
+    return undefined
   }
 
   /** Any JSON within the bounds, with each element in it checked as a block and each document as one. */
@@ -314,11 +314,11 @@ function reader(blocks: AppBlocks, refused: Refused) {
     return Array.isArray(held) ? entries.map(([, item]) => item) : Object.fromEntries(entries)
   }
 
-  /** The fields of an entry, or of a row with its own under `data`. */
-  async function fields<T extends object>(value: T, isRow = false): Promise<T> {
+  /** The fields of an entry: its `body` and `excerpt` are documents by their names, which no key deeper in it is. */
+  async function fields<T extends object>(value: T): Promise<T> {
     const entries = Object.entries(value)
     const isText = (one: unknown) => isRoot(one)
-    const isOwn = (name: string) => BODIES.includes(name) || (!isRow && name === "data")
+    const isOwn = (name: string) => BODIES.includes(name)
     const isLarge = dataProblem(Object.fromEntries(entries.filter(([name]) => !isOwn(name))), isText) !== undefined
     if (isLarge) refused(TOO_LARGE)
     let changed = false
@@ -328,13 +328,10 @@ function reader(blocks: AppBlocks, refused: Refused) {
         changed = true
         continue
       }
-      const next = BODIES.includes(name)
-        ? await body(field)
-        : isOwn(name) && typeof field === "object" && field !== null && !Array.isArray(field)
-          ? await fields(field, true)
-          : await anything(field)
+      const next = isOwn(name) ? await body(field) : await anything(field)
       changed ||= next !== field
-      checked.push([name, next])
+      if (next !== undefined) checked.push([name, next])
+      else if (name === "body") checked.push([name, ["root", {}]])
     }
     return changed ? (Object.fromEntries(checked) as T) : value
   }
@@ -356,7 +353,7 @@ export interface ReadEntry {
 }
 
 /**
- * Checks the blocks of a stored value again as it is read, since a row can be older than the component's `propsSchema` or written past the
+ * Checks the blocks of a stored entry again as it is read, since a row can be older than the component's `propsSchema` or written past the
  * admin: a prop or slot a block may not carry is left out, a block whose props fail and a value that is no node become a node that renders
  * nothing, the lists and objects of data past the bounds of a save are left out, and a line names each once per entry version.
  */

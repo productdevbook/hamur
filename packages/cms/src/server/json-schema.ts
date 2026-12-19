@@ -1,5 +1,15 @@
 import type { StandardSchemaV1 } from "hamur/server"
-import { dataProblem, outgrows, richTextProblem, richTexts, VALUE_DEPTH_MAX, VALUES_MAX } from "../body.ts"
+import {
+  dataProblem,
+  documentProblem,
+  elementsOf,
+  isRoot,
+  outgrows,
+  richTextProblem,
+  richTexts,
+  VALUE_DEPTH_MAX,
+  VALUES_MAX,
+} from "../body.ts"
 import { assertEntryFits } from "./entry-size.ts"
 
 export type JsonSchema = Record<string, unknown>
@@ -296,7 +306,7 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
 /**
  * A stored schema as the Standard Schema a save's `data` must pass; it changes no value. Data that nests or holds more than `VALUE_DEPTH_MAX` and
  * `VALUES_MAX` allow is an issue, and data no entry can hold throws the 413 of `assertEntryFits`, both before anything is checked against the schema.
- * A rich text field is checked before them, as the Markdown AST it holds.
+ * A rich text field is checked before them, as the Markdown AST it holds; any other document counts as one value and is checked after them.
  */
 export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
   "~standard": {
@@ -310,8 +320,12 @@ export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
         if (problem) return { issues: [problem] }
         texts.add(text.value)
       }
-      const over = dataProblem(value, (one) => texts.has(one))
+      const over = dataProblem(value, (one) => texts.has(one) || isRoot(one))
       if (over) return { issues: [over] }
+      for (const { node, at } of elementsOf(value, (one) => texts.has(one))) {
+        const problem = isRoot(node) ? documentProblem(node, at()) : undefined
+        if (problem) return { issues: [problem] }
+      }
       assertEntryFits({ data: value })
       const issues: Issue[] = []
       check(schema, value, [], issues, new Contents())
