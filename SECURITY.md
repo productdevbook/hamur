@@ -22,7 +22,7 @@ Until 1.0 only the latest `0.x` release gets fixes. Every package is released wi
 
 | Runtime or platform              | Status                                      |
 | -------------------------------- | ------------------------------------------- |
-| Bun ≥ 1.4.5                      | Dev, build, run                             |
+| Bun ≥ 1.5.0                      | Dev, build, run                             |
 | Node ≥ 24                        | Run (a Node LTS is dropped only in a major) |
 | Cloudflare Workers, static hosts | Run                                         |
 | Linux, macOS                     | Supported, required in CI                   |

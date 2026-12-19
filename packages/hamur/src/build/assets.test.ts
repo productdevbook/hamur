@@ -283,7 +283,7 @@ test("two importers giving one file different types fail the build", async () =>
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   await expect(buildClient(hamur)).rejects.toThrow(
-    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; Bun 1.4.4 loads a file once per build`,
+    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; a file takes one type per build`,
   )
 })
 
@@ -352,7 +352,7 @@ test("a file imported with type text and as a URL fails the build naming both ty
   apps.push(app)
   const hamur = await createContext({ rootDir: app.root })
   await expect(buildClient(hamur)).rejects.toThrow(
-    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; Bun 1.4.4 loads a file once per build`,
+    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; a file takes one type per build`,
   )
 })
 

@@ -260,7 +260,7 @@ The build reads the file and keeps only what is safe to put in a page: SVG 2's e
 
 ## Importing data files
 
-Bun 1.4.4 reads these file types itself, and Hamur adds nothing to them: the build parses the file and inlines the value, so the server HTML, the browser and `hamur dev` get the same value. The source is the loader list of Bun 1.4.4 (`docs/bundler/loaders.mdx` of `bun-types`).
+Bun reads these file types itself, and Hamur adds nothing to them: the build parses the file and inlines the value, so the server HTML, the browser and `hamur dev` get the same value. The source is [the loader list of Bun](https://bun.com/docs/bundler/loaders).
 
 | Extension         | Bun loader      | What the import gives                                                                                                                                                                                           |
 | ----------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -281,7 +281,7 @@ A `.md` import is Hamur's parsed Markdown document: `import post, { frontmatter,
 
 `with { type: "<loader>" }` picks the loader whatever the extension is, and Hamur leaves the attribute to Bun. `import source from "./intro.md" with { type: "text" }` gives the Markdown itself at run time, but TypeScript types it as the `.md` document, so use `./intro.md?raw` for a typed string, and `import settings from "./settings.data" with { type: "toml" }` parses a file with any name as TOML.
 
-`with { type: "sqlite" }` gives a `Database`, but only when the build's target is `bun`. Bun 1.4.4 bundles such an import for the browser without an error, so Hamur fails the client build at the import, with the file, line and column:
+`with { type: "sqlite" }` gives a `Database`, but only when the build's target is `bun`, so Hamur fails the client build at the import, with the file, line and column:
 
 ```text
 app/pages/index.ts:1:1: "../my.db" cannot be imported with { type: "sqlite" } in code the client bundle reaches; the "sqlite" loader needs target "bun", so open the database in server code
@@ -291,7 +291,7 @@ Open the database in server code only, such as a handler.
 
 ### Files with no loader
 
-Bun 1.4.4 has no `.jsonl` loader (`Bun.JSONL` is a run-time API), so `import rows from "./rows.jsonl"` fails in both builds with the message of [Assets](#assets): `app/pages/x.ts: "./rows.jsonl" has no loader; add "jsonl" to build.assetsInclude for its URL, or import it with ?raw or ?url`. Import it with `?raw` and parse the lines yourself:
+Bun has no `.jsonl` loader (`Bun.JSONL` is a run-time API), so `import rows from "./rows.jsonl"` fails in both builds with the message of [Assets](#assets): `app/pages/x.ts: "./rows.jsonl" has no loader; add "jsonl" to build.assetsInclude for its URL, or import it with ?raw or ?url`. Import it with `?raw` and parse the lines yourself:
 
 @include samples/typed/app/data-files-forms.ts
 
