@@ -211,4 +211,32 @@ export const DIAGNOSTICS = {
       "The site refused the request, its export failed, the archive was not there after an hour, or `--site` is a plain `http:` URL of another machine, to which no token is sent. The message says which.",
     fix: "Use the `https:` URL of the site, and check that the token is of an admin of the site whose token may be used there. For a failed export read the log of the site's server.",
   },
+  HAMUR_E7132: {
+    title: "hamur cms import wxr lacks an option",
+    message:
+      "hamur cms import needs wxr <file>, --to <site URL> and --token <access token>; with --dry-run the file alone",
+    cause:
+      "`hamur cms import` was run without the format `wxr`, without a file, or without `--to` or `--token`, or `--to` is not an `http:` or `https:` URL.",
+    fix: "Name the export of WordPress, the URL of the site and an access token of a user who may publish there. Add `--dry-run` to see what would be imported first.",
+  },
+  HAMUR_E7133: {
+    title: "hamur cms import cannot read the file",
+    message: "hamur cms import: {file} {problem}",
+    cause:
+      "The file is not there, is not the export WordPress writes (WXR), is cut off, or holds what an export does not: a document type declaration, or elements nested without end. The message says which. Nothing was sent to the site.",
+    fix: "Export the site again in WordPress under Tools, Export, All content, and give the `.xml` file. An export in several files is imported one file at a time.",
+  },
+  HAMUR_E7134: {
+    title: "hamur cms import was stopped by the site",
+    message: "hamur cms import: {site} {problem}",
+    cause:
+      "The site refused the token, has no collection for a type of the export, did not answer, or `--to` is a plain `http:` URL of another machine, to which no token is sent. The message says which.",
+    fix: "Correct what the message names and run the same command again: what is on the site already is passed over, and an entry that was left half written is finished.",
+  },
+  HAMUR_E7135: {
+    title: "An option of hamur cms import has another form",
+    message: "hamur cms import --{option} takes {form} (got {value})",
+    cause: "`--map` or `--path` of `hamur cms import` got a value that is no pair of the two names it connects.",
+    fix: "Write `--map <type>=<collection>` or `--path <collection>=<path>`; repeat the option for another pair.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

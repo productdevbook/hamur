@@ -167,11 +167,12 @@ const audited = (
 /**
  * A hand-made redirect, over any row of the path; its paths are stored as a browser asks for them, without a slash at their end. One from the path of a live entry or an output is refused with 409, and so is
  * one that leads back to its own path: the rows walked are the site's `cms_redirect_sets` version, which the batch takes, so a save
- * that another one beat writes nothing and walks again.
+ * that another one beat writes nothing and walks again. With `keep` a row that is there stays, the answer has its status, and one that leads elsewhere is a 409.
  */
 export async function saveRedirect(
   site: RedirectSite,
   input: { from: unknown; to: unknown; status?: unknown },
+  { keep = false }: { keep?: boolean } = {},
 ): Promise<{ from: string; to: string; status: number }> {
   const { db, tenant, now = new Date() } = site
   const from = fromPath(input.from)
@@ -185,18 +186,30 @@ export async function saveRedirect(
       status: 409,
       message: `${from} is the path of ${holder.output ?? "a live entry"}; a redirect cannot hide it`,
     })
+  /** The status of the row that is there when it leads to `to`; throws the 409 of another. */
+  const statusThere = async (): Promise<number | undefined> => {
+    const row = await db.first<{
+      to_path: string | null
+      status: number | string
+    }>`SELECT to_path, status FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${from}`
+    if (!row) return undefined
+    if (row.to_path === to) return Number(row.status)
+    throw createError({ status: 409, message: `${from} has a redirect already, which stays as it is` })
+  }
   for (let attempt = 0; attempt < SAVE_TRIES; attempt++) {
     const set = await db.first<{
       version: number | string
     }>`SELECT version FROM cms_redirect_sets WHERE tenant_id = ${tenant}`
     const version = Number(set?.version ?? 0)
+    const there = keep ? await statusThere() : undefined
+    if (there !== undefined) return { from, to, status: there }
     if (await loops(db, tenant, from, to))
       throw createError({ status: 409, message: `a redirect from ${from} to ${input.to as string} would loop` })
     const writeId = crypto.randomUUID()
     const row = statement((bind, dialect) => {
       const text = (value: string) => bindAs(bind, dialect, value, "text")
       const selected = `${text(from)}, ${text(to)}, ${status}, 'manual', NULL, NULL, ${bindAs(bind, dialect, now, "timestamptz")}`
-      const columns = ["to_path", "status", "source", "collection", "entry_id", "created_at"]
+      const columns = keep ? ["from_path"] : ["to_path", "status", "source", "collection", "entry_id", "created_at"]
       const conflict =
         dialect === "mysql"
           ? `ON DUPLICATE KEY UPDATE ${columns.map((name) => `${name} = VALUES(${name})`).join(", ")}`
@@ -212,9 +225,12 @@ export async function saveRedirect(
       db.run`${first}`,
       db.run`UPDATE cms_redirect_sets SET version = version + 1, write_id = ${writeId} WHERE tenant_id = ${tenant} AND version = ${version}`,
       db.run`${row}`,
-      db.run`${audited(site, { from, change: "save" }, "cms_redirect_sets", (bind) => `write_id = ${bind(writeId)}`)}`,
+      db.run`${audited(site, { from, change: "save" }, "cms_redirect_sets", (bind) => `write_id = ${bind(writeId)}${keep ? ` AND EXISTS (SELECT 1 FROM cms_redirects r WHERE r.tenant_id = ${bind(tenant)} AND r.from_path = ${bind(from)} AND r.source = 'manual')` : ""}`)}`,
     ])
-    if (taken.changes > 0) return { from, to, status }
+    if (taken.changes > 0) {
+      // A slug change writes its row without the set's version, so one may have come between the two reads.
+      return { from, to, status: (keep ? await statusThere() : undefined) ?? status }
+    }
   }
   throw createError({
     status: 409,

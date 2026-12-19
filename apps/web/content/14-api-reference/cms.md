@@ -258,7 +258,7 @@ The same paths take writes, from a server with an [access token](/api-reference/
 | `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                                          | 200 `{ version }`: it is in the trash                                       |
 | `POST …/<id>/restore`                      | `{ version }`                                          | 200 `{ version, status }`: it is out of the trash, in the status it had     |
 | `DELETE …/<id>?purge=1`                    | `{ version }`                                          | 200 `{ id }`: an entry that is in the trash already is gone                 |
-| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, replaces? }`            | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                    |
+| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, alt?, replaces? }`      | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                    |
 | `POST /api/_cms/media/<id>/complete`       | none                                                   | 200 the file of the library                                                 |
 | `POST /api/_cms/media/<id>/cancel`         | none                                                   | 200 `{ id }`, for the user who reserved the upload                          |
 
@@ -293,7 +293,7 @@ Every route is in the document of [`server.openapi`](/server#turn-on-the-documen
 
 #### Drafts
 
-`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
+`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version, publishedAt? }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. `publishedAt` is when it was published or is to be; an unpublish keeps it, and an entry that never was has none. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
 
 It needs the token or the session a write needs, with the same 401 and 403. `Cms::readDrafts` is asked on each entry: a list leaves out those it forbids, so a member who may read none gets `[]`, and a single one answers 403 `{"message":"Forbidden"}`. A request for drafts is never answered with published content in their place, and any other value is a 400: `drafts must be 1 (got "yes")`. Every answer, a refusal too, carries `cache-control: private, no-store`, and no cache of a route rule keeps it.
 
@@ -678,7 +678,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST redirects`                            | `{ from, to, status? }`                                               | 201 `{ from, to, status }`                                                                                                                                                                                             |
 | `DELETE redirects`                          | `{ from }`                                                            | `{ from }`                                                                                                                                                                                                             |
 | `GET media`                                 | — (`text`, `folder`, `kind`, `trash`, `cursor`)                       | `{ items, nextCursor }`, the [media library](#the-media-library)                                                                                                                                                       |
-| `POST media`                                | `{ name, type, bytes, folder?, replaces? }`                           | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
+| `POST media`                                | `{ name, type, bytes, folder?, alt?, replaces? }`                     | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
 | `GET media/folders`                         | —                                                                     | `{ folders }`                                                                                                                                                                                                          |
 | `GET media/<id>`                            | —                                                                     | the file, with `usedBy`                                                                                                                                                                                                |
 | `PATCH media/<id>`                          | `{ name?, folder?, alt?, focal? }`                                    | the file                                                                                                                                                                                                               |
@@ -817,7 +817,7 @@ A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant
 
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
-1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. `alt` is the alternative text of the new file. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
 2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
 3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names, [without its metadata](#what-is-removed-from-a-file), and puts the file in the library with its real type, width and height. Its `bytes` are those of the copy, which may be fewer than were sent.
 
@@ -921,7 +921,7 @@ A collection that only admins see takes two policies, one on its entries and one
 
 The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. `expose: false` keeps it out of the content API only; a page collection keeps its pages, their `<path>.md` and its lines in the sitemap. [Keep a collection private](/cms/rights#keep-a-collection-private) shows what closes all of them.
 
-Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives one scope a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
+Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives two scopes a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, and without `cms:import` it asks nothing of the admin that [an import](#import-from-wordpress) needs, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 
 @include samples/cms/server/policies/tokens.cedar
 
@@ -1169,6 +1169,42 @@ The page lists the sites made at run time, 50 a page by id, and shows nothing of
 | the site does not exist                                             | 404    | `no site "a"`                                                                                        |
 
 A change writes two audit rows with the action `platform`: the base site's names the user, and the site's own names nobody.
+
+### Import from WordPress
+
+[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections` and `GET media`, and add a redirect with `POST redirects`, which for a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. Without it they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
+
+@include samples/cms/import-wordpress.sh
+
+The posts go to the collection `posts` and the pages to `pages`; `--map <type>=<collection>` names another, also for a type of a plugin, such as `product`. The collections must be there, of the type `page` and [kept in the database](#collections-read-from-rows). Nothing is written when one is missing.
+
+| In WordPress                                                           | In the CMS                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a published post or page                                               | published, with its date                                                                                                                                                                       |
+| a scheduled one                                                        | [scheduled](#publishing) for the same moment; one whose time has passed is published                                                                                                           |
+| a draft, one that waits for review, a private one, one with a password | a draft                                                                                                                                                                                        |
+| one in the trash                                                       | in the trash                                                                                                                                                                                   |
+| its address                                                            | `/posts/<slug>`, and `/<parent>/<slug>` for a page; `--path posts=/blog` sets what the paths of a collection start with                                                                        |
+| title, excerpt, date, author, categories, tags, featured image         | the fields `title`, `description`, `date`, `author`, `categories`, `tags` and `image`, or the first media field of the schema; one that a closed schema does not have is left out and reported |
+| the text, of blocks or of the classic editor                           | the [document](#writes) of the entry                                                                                                                                                           |
+| images and files of the old site                                       | the [media library](#the-media-library), in the folder `wordpress/<host>/<year>/<month>`, with their alternative text                                                                          |
+| links to what is imported                                              | links to its new address, those such as `/?p=12` too                                                                                                                                           |
+
+`date` is in UTC, or for a field of `format: "date"` the day the old site showed. An export that leaves the UTC date of an entry out has the local one, which is read with the time difference of the entry nearest to it. An author is the name in the field `author`: no account is made and no mail is sent.
+
+**Old addresses.** A live entry whose address changes gets a [redirect](#redirects-and-slug-changes) from the old one. An address with a query, such as `/?p=12`, gets none, since a redirect answers a path; the report counts them. Nor does one the new site answers already, with a page of the app, a public file, an entry or another redirect: before it adds one, the import asks the site for the old path as a visitor does, without the token, and goes on only after a 404 or a 410. It names each one it left out, `no redirect from /pricing: the site answers it already (200)`. A site that answers every path, with a sign-in page for one, gets no redirect this way.
+
+**What has no counterpart.** A shortcode stays in the text as it is written, `[contact-form id="1"]`, and a block that the server of WordPress draws becomes a paragraph that names it, `[acme/form title="Write to us"]`. Captions, galleries, embeds, players and saved blocks are converted. Scripts, style sheets, event handlers, unsafe links and form controls are taken out, and a frame becomes a link to its address. Comments, menus, custom fields and revisions are not imported. A link to an address that is not in the file stays as it is. An entry of more than 8 MB or 50 000 nodes, or whose saved blocks or galleries make it longer, is refused and named. The report names each of these with its count and the first entry that has it.
+
+**Run it again.** An entry and a file keep the same id or mark from run to run, so a second run passes over what is there, what you edited, emptied or put in the trash too, and one that was stopped goes on where it ended. It publishes a draft of the run before only while it holds what that run wrote and nobody has saved it since: one that was edited, unpublished or in a [review](#review) is left to you. An entry whose files could not be fetched gets them in a later run, while its text is still the one the import wrote; its featured image only when nothing was saved in it since, the files of an earlier run among that. A file is known by the mark at the end of its name, so one you rename in the library is uploaded again beside it. Only an entry you deleted for good comes back. Start one import of a site at a time: two at once write no entry twice, but may upload a file twice. The last line sums it up:
+
+```
+imported 412 posts, 23 pages, 1 210 media; skipped 3 (exists); 7 shortcodes left as text
+```
+
+An entry the site refuses, over the [plan](#plans-and-usage) of the site for one, is named with the answer, `not imported: "Hello" (post 12): …`, and the others go on; so is a file that cannot be fetched, whose old address then stays in the text, and an entry of an earlier run that the site does not let its missing files into. The exit code is 1 after any of them. A link to an entry that was refused has its new address already, which answers once a later run writes it.
+
+**The file is not trusted.** It is read as a stream, as UTF-8, and refused with a document type declaration, so no entity of it names another file or grows. Files are fetched over `http` and `https` only, from no address of the machine or its network, after each redirect too, with at most 500 MB and 10 minutes for one; a busy answer and a broken line are tried 4 times. They are kept only when their bytes are a picture, a video, audio or a PDF. What the command prints has the control characters of the file written out, such as `\u009b`. The limits of the site's own [media library](#the-media-library) count as well.
 
 ### Suspend, export and delete a site
 
@@ -1459,17 +1495,22 @@ The entry has no exports, and an app imports nothing from it. The browser code o
 ```ts
 function runCmsCommand(
   args: {
-    command: "init" | "migrate" | "pull" | "export"
+    command: "init" | "migrate" | "pull" | "export" | "import"
     to?: string
     site?: string
     token?: string
+    format?: string
+    file?: string
+    map?: string[]
+    path?: string[]
+    dryRun?: boolean
     out(line: string): void
   },
   hamur: HamurContext,
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`; `import` writes the [WordPress export](#import-from-wordpress) `file`, whose `format` is `wxr`, to the site at `to`, with `map` and `path` as the options of the command give them. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

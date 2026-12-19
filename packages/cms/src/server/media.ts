@@ -391,7 +391,7 @@ async function freeName({ db, tenant }: MediaSite, folder: string, name: string,
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/
 
 /**
- * An upload of `{ name, type, bytes, folder?, replaces? }`, `replaces` the id of the file whose place it is to take: its row with `bytes`
+ * An upload of `{ name, type, bytes, folder?, alt?, replaces? }`, `alt` its alternative text and `replaces` the id of the file whose place it is to take: its row with `bytes`
  * reserved against the plan, and the URL its bytes are sent to with one `PUT` of exactly that type and size. The id and the blob path are
  * the server's own; a taken name gets a number.
  */
@@ -400,9 +400,9 @@ export async function reserveUpload(
   body: Record<string, unknown>,
 ): Promise<{ id: string; uploadURL: string }> {
   const { db, tenant } = site
-  const other = Object.keys(body).find((key) => !["name", "type", "bytes", "folder", "replaces"].includes(key))
+  const other = Object.keys(body).find((key) => !["name", "type", "bytes", "folder", "alt", "replaces"].includes(key))
   if (other !== undefined)
-    throw bad(`an upload has no key ${shown(other)}; it takes name, type, bytes, folder and replaces`)
+    throw bad(`an upload has no key ${shown(other)}; it takes name, type, bytes, folder, alt and replaces`)
   const name = nameOf(body.name)
   const folder = folderOf(body.folder)
   const type = typeof body.type === "string" ? body.type.toLowerCase() : ""
@@ -419,6 +419,8 @@ export async function reserveUpload(
   const replaces = body.replaces === undefined ? null : body.replaces
   if (replaces !== null && typeof replaces !== "string")
     throw bad(`replaces must be the id of a file (got ${shown(replaces)})`)
+  const alt = altOf(body.alt)
+  if (replaces !== null && alt !== null) throw bad("alt is for a new file; one that is replaced keeps its own")
   if (replaces !== null) await liveRow(site, replaces)
   const { limit, types } = await rulesOf(site)
   if (!takesType(type, types)) throw notTaken(type)
@@ -438,6 +440,7 @@ export async function reserveUpload(
         "'uploading'",
         bindAs(bind, dialect, now, "timestamptz"),
         bindAs(bind, dialect, replaces, "text"),
+        bindAs(bind, dialect, alt, "text"),
       ]
       const from = `FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC}`
       const added = { file: replaces ?? id, bytes }
@@ -447,7 +450,7 @@ export async function reserveUpload(
           : ` AND ${heldBytes(bind, dialect, tenant, { added })} <= ${whole(bind, dialect, limit)}`
       const conflict =
         dialect === "mysql" ? "ON DUPLICATE KEY UPDATE cms_media.id = cms_media.id" : "ON CONFLICT DO NOTHING"
-      return `INSERT INTO cms_media (tenant_id, id, ${column(dialect)}, name, folder, type, bytes, reserved_bytes, status, created_at, replaces) SELECT ${values.join(", ")} ${from}${room} ${conflict}`
+      return `INSERT INTO cms_media (tenant_id, id, ${column(dialect)}, name, folder, type, bytes, reserved_bytes, status, created_at, replaces, alt) SELECT ${values.join(", ")} ${from}${room} ${conflict}`
     })
     const signed = statement(
       (bind, dialect) =>
@@ -779,6 +782,11 @@ async function liveRow(site: MediaSite, id: string): Promise<Row> {
 export const readMedia = async (site: MediaSite, id: string): Promise<AdminMedia> =>
   adminMedia(site, await storedRow(site, id))
 
+function altOf(alt: unknown = null): string | null {
+  if (alt === null || (typeof alt === "string" && alt.length <= ALT_MAX)) return alt
+  throw bad(`alt must be null or a text of at most ${ALT_MAX} characters`)
+}
+
 const numberIn = (value: unknown) => typeof value === "number" && value >= 0 && value <= 1
 
 /** Changes those of the name, the folder, the alternative text and the focal point of a file that `body` holds; the others and its URL stay. */
@@ -787,9 +795,7 @@ export async function editMedia(site: MediaSite, id: string, body: Record<string
   if (other !== undefined)
     throw bad(`a file has no key ${shown(other)} to change; it takes name, folder, alt and focal`)
   const row = await liveRow(site, id)
-  const { alt = null } = body
-  if (alt !== null && (typeof alt !== "string" || alt.length > ALT_MAX))
-    throw bad(`alt must be null or a text of at most ${ALT_MAX} characters`)
+  const alt = altOf(body.alt)
   const focal = (body.focal ?? { x: null, y: null }) as { x?: unknown; y?: unknown }
   if (body.focal !== undefined && body.focal !== null && !(numberIn(focal.x) && numberIn(focal.y)))
     throw bad(`focal must be null or { x, y }, each from 0 to 1 (got ${shown(body.focal)})`)

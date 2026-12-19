@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom"
 import { stringifyMarkdown } from "hamur/markdown"
 import type { MdNode } from "hamur/markdown"
 import { documentProblem, safeUrl } from "../src/body.ts"
-import { pastedBlocks, pastedText, withoutInline } from "./paste.ts"
+import { pastedBlocks, pastedText, withoutInline } from "../src/paste.ts"
 
 const { window } = new JSDOM("")
 const paste = (html: string) => {

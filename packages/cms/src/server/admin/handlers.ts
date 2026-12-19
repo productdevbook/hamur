@@ -25,8 +25,9 @@ import { siteExports } from "../site-exports.ts"
 import { tellReview, webhooks } from "../site-outgoing.ts"
 import { searchIndexes } from "../site-search.ts"
 import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
+import { usesToken } from "../request.ts"
 import { refuseSuspended } from "../site-writes.ts"
-import { answerAdminApi, answerRefusal, asksExports } from "./api.ts"
+import { answerAdminApi, answerRefusal, tokenScope } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { requestUser, sessionUser } from "./session-user.ts"
 import { answerAdminPage } from "./shell.ts"
@@ -70,9 +71,9 @@ export const deps: AdminDeps = {
 
 export const adminPage = (event: HamurEvent): Promise<Response> => answerAdminPage(event, deps)
 
-/** The admin's API takes a session, and an access token for the exports of the site, which `hamur cms export` asks for. */
+/** The admin's API takes a session, and an access token for what `hamur cms export` and `hamur cms import` ask of it. */
 export const adminApi = (event: HamurEvent): Promise<Response> =>
-  takesTokens && event.request.headers.has("authorization") && asksExports(event, deps)
+  takesTokens && usesToken(event) && tokenScope(event, deps) !== undefined
     ? asToken(event, () => answerAdminApi(event, { ...deps, user: requestUser })).catch(answerRefusal)
     : answerAdminApi(event, deps)
 
