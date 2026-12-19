@@ -6,11 +6,13 @@ import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
+import { runWrangler, serveWrangler, WRANGLER } from "../../../tests/utils/wrangler.ts"
 import { parse } from "../../hamur/src/shared/serialize.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const TIMEOUT = 240_000
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
+const ORIGIN = "https://base.test"
 const NOW = "2026-12-18T00:00:00.000Z"
 
 /** One site of the deployment: its host, the words only its data holds and the user who administers it. */
@@ -36,11 +38,17 @@ const site = (id: string, host: string, mark: string, user: string): Site => ({
   hash: "",
 })
 
-/** A is on the config list, S is a row of the CMS's own tables as a signup writes it, and BASE is the site no tenant owns. */
-const A = site("a", "a.test", "alphamark", "ada")
-const S = site("s", "s.test", "sigmamark", "sam")
-const BASE = site("base", "base.test", "basemark", "bea")
-const SITES = [A, S, BASE]
+/** The tables a request of the admin may write, read back by the app's own route. */
+const TABLES = [
+  "cms_entries",
+  "cms_collections",
+  "cms_menus",
+  "cms_redirects",
+  "cms_invites",
+  "cms_memberships",
+  "cms_tenants",
+  "cms_domains",
+]
 
 /** What no answer of a site's host may hold of another site: its words, its ids and its collection. */
 const secretsOf = (site: Site) => [site.mark, "only-" + site.id, "events" + site.id, site.hash].filter(Boolean)
@@ -66,6 +74,8 @@ interface Ask {
  * A route and what it answers. Each item that adds a route adds its rows here, and nothing else: the suite sends every row to every host,
  * twice (the second time the caches hold the first answer), and fails on an answer that holds a word, id or host of another site.
  */
+type Runtime = "bun" | "cloudflare"
+
 interface Row {
   route: string
   /** The request that names the owner's data. A row that is shared names none, so every host gets the same one. */
@@ -81,6 +91,8 @@ interface Row {
   shows?: (site: Site) => string
   /** The answer holds addresses, so another site's host is a secret too. */
   hosts?: boolean
+  /** A runtime where the row cannot hold, with the reason; it is listed as skipped under that name, never dropped. */
+  skipped?: Partial<Record<Runtime, string>>
   /** A write that must be refused: the database is the same after it, and the owner's own answer is not asked. */
   refused?: boolean
 }
@@ -338,12 +350,13 @@ const CONTENT_CONFIG = lines(
 
 const SERVER_FILES: Record<string, string> = {
   "server/index.ts": lines(
-    'export { login, me, token, whoami } from "./session.ts"',
+    'export { login, me, rows, token, whoami } from "./session.ts"',
     'export { cached, menu, posts, swr, view } from "./content.ts"',
   ),
   "server/session.ts": lines(
     'import { requireAccessToken } from "@hamur/auth/middleware"',
     'import { createAccessToken, getUserSession, setUserSession } from "@hamur/auth/server"',
+    'import { useDatabase } from "@hamur/db/server"',
     'import { defineHandler } from "hamur/server"',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
@@ -351,6 +364,15 @@ const SERVER_FILES: Record<string, string> = {
     "  return { user }",
     "} })",
     'export const me = defineHandler({ route: "/test/me", method: "GET", handler: async (_, { event }) => (await getUserSession(event)).user ?? null })',
+    'export const rows = defineHandler({ route: "/test/rows", method: "GET", handler: async () => {',
+    "  const db = useDatabase()",
+    "  const found = []",
+    "  for (const table of " + JSON.stringify(TABLES) + ") {",
+    '    const text = "select * from " + table + " order by 1, 2, 3"',
+    "    found.push(await db.sql(Object.assign([text], { raw: [text] })))",
+    "  }",
+    "  return found",
+    "} })",
     'export const token = defineHandler({ route: "/test/token", method: "POST", raw: true, handler: (_, { event }) => createAccessToken(event, { name: "suite", scopes: ["read"] }) })',
     'export const whoami = defineHandler({ route: "/test/whoami", method: "GET", middleware: [requireAccessToken], handler: (_, { context }) => ({ user: context.user.id }) })',
   ),
@@ -380,21 +402,25 @@ const SERVER_FILES: Record<string, string> = {
   ),
 }
 
-const CONFIG = (database: string) =>
+const CONFIG = (runtime: Runtime, database: string) =>
   lines(
     ...["content", "db", "auth", "blob", "seo", "cms"].map(
       (name) => "import " + name + " from " + JSON.stringify(join(PACKAGES, name, "src/index.ts")),
     ),
+    "import { dbStorage } from " + JSON.stringify(join(PACKAGES, "db/src/storage/define.ts")),
     "import { defineConfig } from " + JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts")),
     "export default defineConfig(() => ({",
     '  framework: "html",',
-    '  preset: "bun",',
+    "  preset: " + JSON.stringify(runtime) + ",",
     '  site: { url: "https://base.test", name: "Base", description: "The base site", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test", name: "Alpha" }] },',
     "  server: { graphql: true },",
     '  routeRules: { "/test/swr": { swr: 60 } },',
+    ...(runtime === "cloudflare" ? ['  storage: { "cache:tags": dbStorage({}), data: dbStorage({}) },'] : []),
     "  use: [",
     '    content({ api: { rest: true, graphql: true }, raw: true, llms: { title: "Base", description: "All of it", sections: [{ title: "Posts", collection: "posts" }] } }),',
-    '    db({ connections: { default: { connector: "bun-sqlite", path: ' + JSON.stringify(database) + " } } }),",
+    runtime === "cloudflare"
+      ? '    db({ connections: { default: { connector: "d1", binding: "DB" } } }),'
+      : '    db({ connections: { default: { connector: "bun-sqlite", path: ' + JSON.stringify(database) + " } } }),",
     '    auth({ redirect: { login: "/enter" }, accessTokens: { user: "server/token-user.ts" } }),',
     "    blob(),",
     "    seo(),",
@@ -403,201 +429,36 @@ const CONFIG = (database: string) =>
     "}))",
   )
 
-let app: FakeApp
-let server: ServedOutput
-let database: string
-const cookies = new Map<string, string>()
+const WRANGLER_JSON = JSON.stringify({
+  d1_databases: [{ binding: "DB", database_name: "suite", database_id: "00000000-0000-0000-0000-000000000000" }],
+  r2_buckets: [{ binding: "BLOB", bucket_name: "suite" }],
+})
 
-/** A request as the browser of site "host" sends it, with the credentials "ask" names; a redirect is answered, not followed. */
-async function send(owner: Site, host: Site, ask: Ask): Promise<{ status: number; text: string }> {
-  const headers: Record<string, string> = { host: host.host, ...(ask.html ? { accept: "text/html" } : {}) }
-  const mode = ask.session ?? (ask.path.startsWith("/admin/") ? "host" : "none")
-  if (mode === "owner") headers.cookie = cookies.get(owner.user + "@" + owner.host)!
-  if (mode === "host") headers.cookie = cookies.get(host.user + "@" + host.host)!
-  if (mode === "user") headers.cookie = cookies.get((ask.as ?? owner.user) + "@" + host.host)!
-  if (ask.bearer) headers.authorization = "Bearer " + owner.token
-  if (ask.json !== undefined) {
-    headers["content-type"] = "application/json"
-    headers.origin = "https://" + (ask.origin === "owner" ? owner.host : host.host)
-  }
-  const response = await fetch(server.origin + ask.path, {
-    method: ask.method ?? "GET",
-    redirect: "manual",
-    headers,
-    ...(ask.json === undefined ? {} : { body: JSON.stringify(ask.json) }),
-  })
-  const header = [...response.headers].map(([name, value]) => name + ": " + value)
-  return { status: response.status, text: header.join("\n") + "\n\n" + (await response.text()) }
-}
+const quoted = (value: string) => "'" + value.replaceAll("'", "''") + "'"
 
-const call = (host: Site, path: string, init: { method?: string; json?: unknown } = {}) =>
-  send(host, host, { path, session: "host", ...init })
-
-const jsonOf = (answer: { text: string }) =>
-  JSON.parse(answer.text.slice(answer.text.indexOf("\n\n") + 2)) as Record<string, any>
-
-async function signIn(user: string, host: string): Promise<void> {
-  const response = await fetch(server.origin + "/test/login", {
-    method: "POST",
-    headers: { host, "content-type": "application/json" },
-    body: JSON.stringify({ user }),
-  })
-  expect(response.status).toBe(200)
-  cookies.set(
-    user + "@" + host,
-    response.headers
-      .getSetCookie()
-      .map((cookie) => cookie.split(";")[0])
-      .join("; "),
-  )
-}
-
-/** A write of the site's own admin that must succeed. */
-async function write(
-  site: Site,
-  method: string,
-  path: string,
-  json: unknown,
-  status: number,
-): Promise<Record<string, any>> {
-  const answer = await call(site, admin(path), { method, json })
-  expect([site.id, method, path, answer.status, answer.status === status ? "" : answer.text]).toEqual([
-    site.id,
-    method,
-    path,
-    status,
-    "",
-  ])
-  return jsonOf(answer)
-}
-
-const md = (words: string) => ["root", {}, ["p", {}, words]]
-
-async function seed(site: Site): Promise<void> {
-  const entries: Array<[id: string, title: string, published: boolean]> = [
-    ["hello", "Hello " + site.mark, true],
-    [only(site), "Only " + site.mark, true],
-    ["draft", "Draft " + site.mark, false],
-  ]
-  for (const [id, title, published] of entries) {
-    await write(site, "POST", "c/posts", { id, path: "/" + id, data: { title }, body: md("Words " + site.mark) }, 201)
-    if (published) await write(site, "POST", "c/posts/" + id + "/publish", { version: 1 }, 200)
-  }
-  const events = "events" + site.id
-  const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
-  await write(site, "POST", "collections", { name: events, type: "page", schema }, 201)
-  await write(
-    site,
-    "POST",
-    "c/" + events,
-    { id: "hello", path: "/" + events + "/hello", data: { title: "Event " + site.mark } },
-    201,
-  )
-  await write(site, "POST", "c/" + events + "/hello/publish", { version: 1 }, 200)
-  await write(
-    site,
-    "POST",
-    "menus",
-    { name: "main", items: [{ label: "Menu " + site.mark, url: "https://x.test" }] },
-    201,
-  )
-  await write(site, "POST", "redirects", { from: "/old-" + site.id, to: "/" + only(site), status: 301 }, 201)
-  await write(
-    site,
-    "PATCH",
-    "settings",
-    { feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }] },
-    200,
-  )
-  const link = new URL(
-    (await write(site, "POST", "c/posts/draft/preview", { path: "/test/view" }, 200)).url,
-    "https://x.test",
-  )
-  site.preview = link.pathname + link.search
-  const made = await call(site, "/test/token", { method: "POST", json: {} })
-  expect(made.status).toBe(200)
-  site.token = jsonOf(made).token
-}
-
-/** The hash of the site's search index once the task that builds it has run. */
-async function searchHash(site: Site): Promise<string> {
-  const until = Date.now() + 60_000
-  for (;;) {
-    const html = await (await fetch(server.origin + "/", { headers: { host: site.host, accept: "text/html" } })).text()
-    const payload = /id="__hamur_payload"[^>]*>(.*?)<\/script>/s.exec(html)
-    const hash = payload
-      ? (parse(payload[1]!) as { modules: { cms: { search: { posts: string | null } } } }).modules.cms.search.posts
-      : null
-    if (hash) {
-      const file = await fetch(server.origin + "/_hamur/cms/search/posts." + hash + ".json", {
-        headers: { host: site.host },
-      })
-      if (file.status === 200 && ((await file.json()) as { terms: string[] }).terms.includes(site.mark)) return hash
-    }
-    if (Date.now() > until) throw new Error("the search index of " + site.id + " was not built")
-    await Bun.sleep(250)
-  }
-}
-
-const TABLES = [
-  "cms_entries",
-  "cms_collections",
-  "cms_menus",
-  "cms_redirects",
-  "cms_invites",
-  "cms_memberships",
-  "cms_tenants",
-  "cms_domains",
-]
-
-/** Every row of the tables a request of the admin may write. */
-function stored(): unknown[] {
-  const sqlite = new Database(database, { readonly: true })
-  try {
-    return TABLES.map((table) => sqlite.query("select * from " + table + " order by 1, 2, 3").all())
-  } finally {
-    sqlite.close()
-  }
-}
-
-beforeAll(async () => {
-  app = await createApp({
-    "app/pages/index.ts": lines(
-      'import { useSearchCollection } from "@hamur/content/html"',
-      'export default () => "home " + useSearchCollection("posts").status',
-    ),
-    "app/pages/[...slug].ts": 'export default () => "app page"',
-    "content.config.ts": CONTENT_CONFIG,
-    ...SERVER_FILES,
-  })
-  database = join(app.root, ".data/site.sqlite")
-  await app.write("hamur.config.ts", CONFIG(database))
-  await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-  for (const name of ["adapter-html", "auth", "content", "cms"])
-    await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
-  await mkdir(join(app.root, ".data"), { recursive: true })
-  const migrating = await createContext({ rootDir: app.root })
-  expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
-  await migrating.hooks.callHook("close")
-  const sqlite = new Database(database)
-  const tenant = sqlite.prepare(
-    "insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (?, ?, ?, 'free', ?, '{}', ?)",
-  )
+/** The rows no admin request writes: the sites of the CMS's own tables, the members, and one invite for each site. */
+function seedSql(sites: Site[]): string {
+  const rows: string[] = []
   for (const [id, name, status] of [
     ["a", "Alpha", "active"],
     ["s", "Sigma", "active"],
     ["base", "Base", "active"],
     ["z", "Zeta", "suspended"],
   ])
-    tenant.run(id!, id!, name!, status!, NOW)
-  const domain = sqlite.prepare(
-    "insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary) values (?, ?, 'token', ?, 1)",
-  )
-  domain.run("s.test", "s", NOW)
-  domain.run("z.test", "z", NOW)
-  const member = sqlite.prepare(
-    "insert into cms_memberships (tenant_id, user_id, role, created_at) values (?, ?, ?, ?)",
-  )
+    rows.push(
+      "insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (" +
+        [id, id, name, "free", status, "{}", NOW].map(quoted).join(", ") +
+        ");",
+    )
+  for (const [host, id] of [
+    ["s.test", "s"],
+    ["z.test", "z"],
+  ])
+    rows.push(
+      "insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary) values (" +
+        [host, id, "token", NOW].map(quoted).join(", ") +
+        ", 1);",
+    )
   for (const [id, user, role] of [
     ["a", "ada", "admin"],
     ["s", "sam", "admin"],
@@ -605,114 +466,338 @@ beforeAll(async () => {
     ["a", "gus", "editor"],
     ["s", "gus", "author"],
   ])
-    member.run(id!, user!, role!, NOW)
-  const invite = sqlite.prepare(
-    "insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values (?, ?, ?, 'editor', ?, ?)",
-  )
-  for (const site of SITES) {
-    site.invite = (site.id + "-").padEnd(43, "t")
+    rows.push(
+      "insert into cms_memberships (tenant_id, user_id, role, created_at) values (" +
+        [id, user, role, NOW].map(quoted).join(", ") +
+        ");",
+    )
+  for (const site of sites) {
     const hash = new Bun.CryptoHasher("sha256").update(site.invite).digest("hex")
-    invite.run(site.id, hash, site.mark + "@x.test", site.user, new Date(Date.now() + 3_600_000).toISOString())
+    rows.push(
+      "insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values (" +
+        [site.id, hash, site.mark + "@x.test", "editor", site.user, new Date(Date.now() + 3_600_000).toISOString()]
+          .map(quoted)
+          .join(", ") +
+        ");",
+    )
   }
-  sqlite.close()
-  await build(await createContext({ rootDir: app.root }))
-  server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY, HAMUR_ORIGIN: "https://base.test" })
-  for (const site of SITES) for (const host of SITES) await signIn(site.user, host.host)
-  for (const site of SITES) await signIn("gus", site.host)
-  for (const site of SITES) await seed(site)
-  const hashes = await Promise.all(SITES.map(searchHash))
-  SITES.forEach((site, index) => (site.hash = hashes[index]!))
-}, TIMEOUT)
-
-afterAll(async () => {
-  await server?.stop()
-  await app?.cleanup()
-})
-
-/** The words, ids and hosts of the sites other than "host" that its answer holds, but for those the request itself names. */
-function crossed(host: Site, row: Row, ask: Ask, text: string): string[] {
-  const named = ask.path + JSON.stringify(ask.json ?? "")
-  return SITES.filter((site) => site !== host)
-    .flatMap((site) => [...secretsOf(site), ...(row.hosts ? [site.host] : [])])
-    .filter((secret) => !named.includes(secret) && text.includes(secret))
+  return rows.join("\n") + "\n"
 }
 
-describe("every route, on every host", () => {
-  for (const row of ROWS) {
-    test(row.route, async () => {
-      const before = row.refused ? stored() : undefined
-      for (const round of [1, 2])
-        for (const owner of row.shared ? [A] : SITES)
-          for (const host of SITES) {
-            const ask = row.ask(owner)
-            const mine = row.shared || host === owner
-            if (mine && row.refused) continue
-            const answer = await send(owner, host, ask)
-            const label = [round, row.route, "request of " + owner.id + " to " + host.id, answer.status]
-            const wanted = mine ? (row.own ?? 200) : (row.other ?? row.own ?? 200)
-            expect(answer.status, label.join(" ")).toBe(wanted)
-            if (!mine && row.says) expect(answer.text, label.join(" ")).toContain(row.says)
-            if (mine && row.shows) expect(answer.text, label.join(" ")).toContain(row.shows(host))
-            expect(crossed(host, row, ask, answer.text), label.join(" ")).toEqual([])
-          }
-      if (before) expect(stored()).toEqual(before)
+const RUNTIMES: Runtime[] = ["bun"]
+if (WRANGLER) RUNTIMES.push("cloudflare")
+else if (process.env.HAMUR_TEST_WRANGLER_REQUIRED === "1")
+  throw new Error("HAMUR_TEST_WRANGLER is not set, and HAMUR_TEST_WRANGLER_REQUIRED=1 requires it")
+
+for (const runtime of RUNTIMES) {
+  describe(runtime, () => {
+    /** A is on the config list, S is a row of the CMS's own tables as a signup writes it, and BASE is the site no tenant owns. */
+    const A = site("a", "a.test", "alphamark", "ada")
+    const S = site("s", "s.test", "sigmamark", "sam")
+    const BASE = site("base", "base.test", "basemark", "bea")
+    const SITES = [A, S, BASE]
+    for (const site of SITES) site.invite = (site.id + "-").padEnd(43, "t")
+
+    let app: FakeApp
+    let server: Pick<ServedOutput, "origin" | "stop">
+    let database: string
+    const cookies = new Map<string, string>()
+
+    /** A request as the browser of site "host" sends it, with the credentials "ask" names; a redirect is answered, not followed. */
+    async function send(owner: Site, host: Site, ask: Ask): Promise<{ status: number; text: string }> {
+      const headers: Record<string, string> = { host: host.host, ...(ask.html ? { accept: "text/html" } : {}) }
+      const mode = ask.session ?? (ask.path.startsWith("/admin/") ? "host" : "none")
+      if (mode === "owner") headers.cookie = cookies.get(owner.user + "@" + owner.host)!
+      if (mode === "host") headers.cookie = cookies.get(host.user + "@" + host.host)!
+      if (mode === "user") headers.cookie = cookies.get((ask.as ?? owner.user) + "@" + host.host)!
+      if (ask.bearer) headers.authorization = "Bearer " + owner.token
+      if (ask.json !== undefined) {
+        headers["content-type"] = "application/json"
+        headers.origin = "https://" + (ask.origin === "owner" ? owner.host : host.host)
+      }
+      const response = await fetch(server.origin + ask.path, {
+        method: ask.method ?? "GET",
+        redirect: "manual",
+        headers,
+        ...(ask.json === undefined ? {} : { body: JSON.stringify(ask.json) }),
+      })
+      const header = [...response.headers].map(([name, value]) => name + ": " + value)
+      return { status: response.status, text: header.join("\n") + "\n\n" + (await response.text()) }
+    }
+
+    const call = (host: Site, path: string, init: { method?: string; json?: unknown } = {}) =>
+      send(host, host, { path, session: "host", ...init })
+
+    const jsonOf = (answer: { text: string }) =>
+      JSON.parse(answer.text.slice(answer.text.indexOf("\n\n") + 2)) as Record<string, any>
+
+    async function signIn(user: string, host: string): Promise<void> {
+      const response = await fetch(server.origin + "/test/login", {
+        method: "POST",
+        headers: { host, "content-type": "application/json" },
+        body: JSON.stringify({ user }),
+      })
+      expect(response.status).toBe(200)
+      cookies.set(
+        user + "@" + host,
+        response.headers
+          .getSetCookie()
+          .map((cookie) => cookie.split(";")[0])
+          .join("; "),
+      )
+    }
+
+    /** A write of the site's own admin that must succeed. */
+    async function write(
+      site: Site,
+      method: string,
+      path: string,
+      json: unknown,
+      status: number,
+    ): Promise<Record<string, any>> {
+      const answer = await call(site, admin(path), { method, json })
+      expect([site.id, method, path, answer.status, answer.status === status ? "" : answer.text]).toEqual([
+        site.id,
+        method,
+        path,
+        status,
+        "",
+      ])
+      return jsonOf(answer)
+    }
+
+    const md = (words: string) => ["root", {}, ["p", {}, words]]
+
+    async function seed(site: Site): Promise<void> {
+      const entries: Array<[id: string, title: string, published: boolean]> = [
+        ["hello", "Hello " + site.mark, true],
+        [only(site), "Only " + site.mark, true],
+        ["draft", "Draft " + site.mark, false],
+      ]
+      for (const [id, title, published] of entries) {
+        await write(
+          site,
+          "POST",
+          "c/posts",
+          { id, path: "/" + id, data: { title }, body: md("Words " + site.mark) },
+          201,
+        )
+        if (published) await write(site, "POST", "c/posts/" + id + "/publish", { version: 1 }, 200)
+      }
+      const events = "events" + site.id
+      const schema = { type: "object", properties: { title: { type: "string" } }, required: ["title"] }
+      await write(site, "POST", "collections", { name: events, type: "page", schema }, 201)
+      await write(
+        site,
+        "POST",
+        "c/" + events,
+        { id: "hello", path: "/" + events + "/hello", data: { title: "Event " + site.mark } },
+        201,
+      )
+      await write(site, "POST", "c/" + events + "/hello/publish", { version: 1 }, 200)
+      await write(
+        site,
+        "POST",
+        "menus",
+        { name: "main", items: [{ label: "Menu " + site.mark, url: "https://x.test" }] },
+        201,
+      )
+      await write(site, "POST", "redirects", { from: "/old-" + site.id, to: "/" + only(site), status: 301 }, 201)
+      await write(
+        site,
+        "PATCH",
+        "settings",
+        { feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }] },
+        200,
+      )
+      const link = new URL(
+        (await write(site, "POST", "c/posts/draft/preview", { path: "/test/view" }, 200)).url,
+        "https://x.test",
+      )
+      site.preview = link.pathname + link.search
+      const made = await call(site, "/test/token", { method: "POST", json: {} })
+      expect(made.status).toBe(200)
+      site.token = jsonOf(made).token
+    }
+
+    /** The hash of the site's search index once the task that builds it has run. */
+    async function searchHash(site: Site): Promise<string> {
+      const until = Date.now() + 60_000
+      for (;;) {
+        const html = await (
+          await fetch(server.origin + "/", { headers: { host: site.host, accept: "text/html" } })
+        ).text()
+        const payload = /id="__hamur_payload"[^>]*>(.*?)<\/script>/s.exec(html)
+        const hash = payload
+          ? (parse(payload[1]!) as { modules: { cms: { search: { posts: string | null } } } }).modules.cms.search.posts
+          : null
+        if (hash) {
+          const file = await fetch(server.origin + "/_hamur/cms/search/posts." + hash + ".json", {
+            headers: { host: site.host },
+          })
+          if (file.status === 200 && ((await file.json()) as { terms: string[] }).terms.includes(site.mark)) return hash
+        }
+        if (Date.now() > until) throw new Error("the search index of " + site.id + " was not built")
+        await Bun.sleep(250)
+      }
+    }
+
+    /** Every row of the tables a request of the admin may write, read by the app's own route. */
+    async function stored(): Promise<unknown> {
+      return (await fetch(server.origin + "/test/rows", { headers: { host: BASE.host } })).json()
+    }
+
+    /** The built app, its database migrated and seeded, and the server of the runtime. */
+    async function start(): Promise<void> {
+      app = await createApp({
+        "app/pages/index.ts": lines(
+          'import { useSearchCollection } from "@hamur/content/html"',
+          'export default () => "home " + useSearchCollection("posts").status',
+        ),
+        "app/pages/[...slug].ts": 'export default () => "app page"',
+        "content.config.ts": CONTENT_CONFIG,
+        ...SERVER_FILES,
+        ...(runtime === "cloudflare" ? { "wrangler.json": WRANGLER_JSON } : {}),
+      })
+      database = join(app.root, ".data/site.sqlite")
+      await app.write("hamur.config.ts", CONFIG(runtime, database))
+      await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
+      for (const name of ["adapter-html", "auth", "content", "cms", "db"])
+        await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
+      if (runtime === "bun") {
+        await mkdir(join(app.root, ".data"), { recursive: true })
+        const migrating = await createContext({ rootDir: app.root })
+        expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
+        await migrating.hooks.callHook("close")
+        const sqlite = new Database(database)
+        sqlite.exec(seedSql(SITES))
+        sqlite.close()
+        await build(await createContext({ rootDir: app.root }))
+        server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY, HAMUR_ORIGIN: ORIGIN })
+      } else {
+        await build(await createContext({ rootDir: app.root }))
+        const config = [".output/wrangler.json"].flatMap((path) => ["--config", path])
+        await runWrangler(app.root, ["d1", "migrations", "apply", "DB", "--local", ...config])
+        await app.write("seed.sql", seedSql(SITES))
+        await runWrangler(app.root, ["d1", "execute", "DB", "--local", "--file", "seed.sql", ...config])
+        const vars = "HAMUR_KEY=" + KEY + "\nHAMUR_ORIGIN=" + ORIGIN + "\n"
+        await app.write(".output/.dev.vars", vars)
+        await app.write(".dev.vars", vars)
+        server = await serveWrangler(app.root, "cloudflare")
+      }
+      for (const site of SITES) for (const host of SITES) await signIn(site.user, host.host)
+      for (const site of SITES) await signIn("gus", site.host)
+      for (const site of SITES) await seed(site)
+      expect(((await stored()) as unknown[][])[0]!.length).toBeGreaterThan(0)
+      const hashes = await Promise.all(SITES.map(searchHash))
+      SITES.forEach((site, index) => (site.hash = hashes[index]!))
+    }
+
+    beforeAll(start, TIMEOUT)
+
+    afterAll(async () => {
+      await server?.stop()
+      await app?.cleanup()
     })
-  }
-})
 
-describe("a host no site owns, and a site that is suspended", () => {
-  const ask = (host: string, path: string) =>
-    fetch(server.origin + path, { headers: { host, accept: "text/html" }, redirect: "manual" })
-
-  test("an unowned host is 404 on every path, with none of the base site's content", async () => {
-    for (const path of [
-      "/",
-      "/hello.md",
-      "/llms.txt",
-      "/sitemap.xml",
-      "/api/_cms/posts",
-      "/api/_content/posts",
-      "/admin/api/dashboard",
-    ]) {
-      const answer = await ask("nobody.test", path)
-      expect([path, answer.status, answer.headers.get("cache-control")]).toEqual([path, 404, "no-store"])
-      expect(await answer.text()).toBe("No site answers at this address.")
+    /** The words, ids and hosts of the sites other than "host" that its answer holds, but for those the request itself names. */
+    function crossed(host: Site, row: Row, ask: Ask, text: string): string[] {
+      const named = ask.path + JSON.stringify(ask.json ?? "")
+      return SITES.filter((site) => site !== host)
+        .flatMap((site) => [...secretsOf(site), ...(row.hosts ? [site.host] : [])])
+        .filter((secret) => !named.includes(secret) && text.includes(secret))
     }
-  })
 
-  test("a suspended site is 503 on every path, and a site beside it is not", async () => {
-    for (const path of ["/", "/hello.md", "/llms.txt", "/sitemap.xml", "/api/_cms/posts", "/api/_content/posts"]) {
-      const answer = await ask("z.test", path)
-      expect([path, answer.status, answer.headers.get("retry-after")]).toEqual([path, 503, "3600"])
-      expect(await answer.text()).toBe("This site is suspended.")
-    }
-    expect((await ask("a.test", "/hello.md")).status).toBe(200)
-  })
-})
+    describe("every route, on every host", () => {
+      for (const row of ROWS) {
+        const reason = row.skipped?.[runtime]
+        const it = reason ? test.skip : test
+        it(reason ? row.route + " (" + runtime + ": " + reason + ")" : row.route, async () => {
+          const before = row.refused ? await stored() : undefined
+          for (const round of [1, 2])
+            for (const owner of row.shared ? [A] : SITES)
+              for (const host of SITES) {
+                const ask = row.ask(owner)
+                const mine = row.shared || host === owner
+                if (mine && row.refused) continue
+                const answer = await send(owner, host, ask)
+                const label = [round, row.route, "request of " + owner.id + " to " + host.id, answer.status]
+                const wanted = mine ? (row.own ?? 200) : (row.other ?? row.own ?? 200)
+                expect(answer.status, label.join(" ")).toBe(wanted)
+                if (!mine && row.says) expect(answer.text, label.join(" ")).toContain(row.says)
+                if (mine && row.shows) expect(answer.text, label.join(" ")).toContain(row.shows(host))
+                expect(crossed(host, row, ask, answer.text), label.join(" ")).toEqual([])
+              }
+          if (before) expect(await stored()).toEqual(before)
+        })
+      }
+    })
 
-describe("a session copied to another site", () => {
-  test("is a 401 and a set-cookie that clears it, and the owner's host still takes it", async () => {
-    const copied = await send(A, S, { path: "/test/me", session: "owner" })
-    expect(copied.status).toBe(401)
-    expect(copied.text.toLowerCase()).toMatch(/set-cookie: [^\n]*max-age=0/)
-    expect((await send(A, A, { path: "/test/me", session: "owner" })).status).toBe(200)
-  })
-})
+    describe("a host no site owns, and a site that is suspended", () => {
+      const ask = (host: string, path: string) =>
+        fetch(server.origin + path, { headers: { host, accept: "text/html" }, redirect: "manual" })
 
-describe("one user, two sites", () => {
-  test("gus is an editor of A and an author of S: he edits an entry of another user on A and not on S", async () => {
-    const as = (host: Site, method: string, path: string, json?: unknown) =>
-      send(A, host, { path: admin(path), method, ...(json === undefined ? {} : { json }), session: "user", as: "gus" })
-    for (const host of [A, S]) {
-      const created = await as(host, "POST", "c/posts", { id: "by-gus", path: "/by-gus", data: { title: "By gus" } })
-      expect([host.id, created.status]).toEqual([host.id, 201])
-    }
-    const edit = (host: Site) =>
-      as(host, "PATCH", "c/posts/hello", { version: 2, data: { title: "Hello " + host.mark } })
-    expect((await edit(A)).status).toBe(200)
-    const refused = await edit(S)
-    expect([refused.status, jsonOf(refused)]).toEqual([403, { message: "Forbidden" }])
-    const outside = await as(BASE, "GET", "dashboard")
-    expect([outside.status, jsonOf(outside)]).toEqual([403, { message: "You are not a member of this site." }])
+      test("an unowned host is 404 on every path, with none of the base site's content", async () => {
+        for (const path of [
+          "/",
+          "/hello.md",
+          "/llms.txt",
+          "/sitemap.xml",
+          "/api/_cms/posts",
+          "/api/_content/posts",
+          "/admin/api/dashboard",
+        ]) {
+          const answer = await ask("nobody.test", path)
+          expect([path, answer.status, answer.headers.get("cache-control")]).toEqual([path, 404, "no-store"])
+          expect(await answer.text()).toBe("No site answers at this address.")
+        }
+      })
+
+      test("a suspended site is 503 on every path, and a site beside it is not", async () => {
+        for (const path of ["/", "/hello.md", "/llms.txt", "/sitemap.xml", "/api/_cms/posts", "/api/_content/posts"]) {
+          const answer = await ask("z.test", path)
+          expect([path, answer.status, answer.headers.get("retry-after")]).toEqual([path, 503, "3600"])
+          expect(await answer.text()).toBe("This site is suspended.")
+        }
+        expect((await ask("a.test", "/hello.md")).status).toBe(200)
+      })
+    })
+
+    describe("a session copied to another site", () => {
+      test("is a 401 and a set-cookie that clears it, and the owner's host still takes it", async () => {
+        const copied = await send(A, S, { path: "/test/me", session: "owner" })
+        expect(copied.status).toBe(401)
+        expect(copied.text.toLowerCase()).toMatch(/set-cookie: [^\n]*max-age=0/)
+        expect((await send(A, A, { path: "/test/me", session: "owner" })).status).toBe(200)
+      })
+    })
+
+    describe("one user, two sites", () => {
+      test("gus is an editor of A and an author of S: he edits an entry of another user on A and not on S", async () => {
+        const as = (host: Site, method: string, path: string, json?: unknown) =>
+          send(A, host, {
+            path: admin(path),
+            method,
+            ...(json === undefined ? {} : { json }),
+            session: "user",
+            as: "gus",
+          })
+        for (const host of [A, S]) {
+          const created = await as(host, "POST", "c/posts", {
+            id: "by-gus",
+            path: "/by-gus",
+            data: { title: "By gus" },
+          })
+          expect([host.id, created.status]).toEqual([host.id, 201])
+        }
+        const edit = (host: Site) =>
+          as(host, "PATCH", "c/posts/hello", { version: 2, data: { title: "Hello " + host.mark } })
+        expect((await edit(A)).status).toBe(200)
+        const refused = await edit(S)
+        expect([refused.status, jsonOf(refused)]).toEqual([403, { message: "Forbidden" }])
+        const outside = await as(BASE, "GET", "dashboard")
+        expect([outside.status, jsonOf(outside)]).toEqual([403, { message: "You are not a member of this site." }])
+      })
+    })
   })
-})
+}
