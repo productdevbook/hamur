@@ -2679,7 +2679,7 @@ function suite(
         const broken: Database = {
           ...db,
           batch: ((queries: Parameters<Database["batch"]>[0]) =>
-            db.batch([...queries, db.run`insert into cms_none (id) values (1)`])) as Database["batch"],
+            db.batch([...queries, db.run`insert into cms_none (id) values (1)`])) as unknown as Database["batch"],
         }
         await expect(createEntry({ ...by(), db: broken }, "posts", post("c"))).rejects.toThrow()
         expect(await checked()).toBe(2)
