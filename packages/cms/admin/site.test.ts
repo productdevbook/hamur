@@ -450,6 +450,14 @@ test("the settings page lists the domains of a site that has them, with the reco
   expect(lost.doc.querySelector(".cms-domains")!.textContent).toContain(
     "This site lost shop.com on 2026-12-18: its DNS record was gone and another site showed its own. The site is at a.sites.example.com.",
   )
+  items = [
+    { host: "shop.com", verified: true, primary: true, record },
+    { host: "a.sites.example.com", verified: true, primary: false },
+  ]
+  const first = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  expect([...first.doc.querySelectorAll(".cms-domains button")].map((button) => button.textContent)).toEqual([
+    "Make primary",
+  ])
   noResolver = "No resolver"
   const without = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
   expect(without.doc.querySelector("main")!.textContent).toContain("No resolver")
@@ -465,10 +473,11 @@ test("the settings page lists the domains of a site that has them, with the reco
 
 test("a domain change whose CDN copies could not be purged says so on the settings page", async () => {
   const notice = "The CDN could not be purged"
+  const record = { name: "_hamur", type: "TXT", value: "hamur-verify=t" }
   let items: unknown[] = [
-    { host: "a.com", verified: true, primary: true },
-    { host: "b.com", verified: true, primary: false },
-    { host: "c.com", verified: false, primary: false },
+    { host: "a.com", verified: true, primary: true, record },
+    { host: "b.com", verified: true, primary: false, record },
+    { host: "c.com", verified: false, primary: false, record },
   ]
   const answer = ({ method, url }: Call): [number, unknown] => {
     if (url.endsWith("/settings")) return [200, { feeds: [] }]

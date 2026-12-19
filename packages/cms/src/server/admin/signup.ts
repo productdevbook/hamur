@@ -41,8 +41,8 @@ function newSite({ slug, name }: Record<string, unknown>, baseDomain: string): N
       status: 400,
       message: `name must be a string of 1 to ${NAME_MAX} characters (got ${shown(name)})`,
     })
-  const host = `${String(slug)}.${baseDomain}`
-  if (typeof slug !== "string" || !SLUG.test(slug) || host.length > 253)
+  const host = typeof slug === "string" && SLUG.test(slug) ? `${slug}.${baseDomain}` : undefined
+  if (typeof slug !== "string" || host === undefined || host.length > 253)
     throw createError({
       status: 422,
       message: `slug must be 1 to 63 of a-z, 0-9 and "-", with no "-" at either end and no "--" as its third and fourth characters (got ${shown(slug)})`,

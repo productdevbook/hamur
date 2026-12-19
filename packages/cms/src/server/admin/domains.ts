@@ -2,10 +2,9 @@ import type { Database } from "@hamur/db"
 import { createError, rateLimit, useLogger, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, configuredHost, forgetTenantHosts, listedTenantId, toBase64Url } from "hamur/server/internal"
 import type { AdminTenancy } from "../../types.ts"
-import { purgeSite } from "../cdn.ts"
-import { txtRecords } from "../dns.ts"
-import { domainOf, privateLabel } from "../domain-check.ts"
-import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
+import { notePurge, purgeSite } from "../cdn.ts"
+import { domainOf, privateLabel, txtRecords } from "../dns.ts"
+import { bindAs, bindJson, iso, statement, type Bind, type Dialect } from "../publish.ts"
 import type { AdminDeps } from "./types.ts"
 
 export const NO_RESOLVER = "Custom domains need cms.tenancy.dnsResolver in the app's config"
@@ -64,6 +63,9 @@ export async function listDomains(db: Database, tenancy: AdminTenancy, tenant: s
   return (await domainRows(db, tenant)).map((row) => domainOfRow(row, tenancy))
 }
 
+const verifiedHosts = async (db: Database, tenant: string) =>
+  (await domainRows(db, tenant)).filter(isVerified).map(({ host }) => host)
+
 const readDomain = async (db: Database, tenant: string, host: string) => (await domainRows(db, tenant, host))[0]
 
 async function ownDomain(db: Database, tenant: string, host: string): Promise<Row> {
@@ -73,7 +75,13 @@ async function ownDomain(db: Database, tenant: string, host: string): Promise<Ro
 }
 
 /** The audit row of a change of the domain `host`, written while `where` holds for its row; `user` is `null` when no member of the site made it. */
-const note = (tenant: string, host: string, user: string | null, change: string, where: (bind: Bind) => string) =>
+const note = (
+  tenant: string,
+  host: string,
+  user: string | null,
+  change: string,
+  where: (bind: Bind, dialect: Dialect) => string,
+) =>
   statement((bind, dialect) => {
     const columns = [
       "tenant_id",
@@ -83,7 +91,7 @@ const note = (tenant: string, host: string, user: string | null, change: string,
       "'domain'",
       bindJson(bind, dialect, { host, change }),
     ]
-    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail) SELECT ${columns.join(", ")} FROM cms_domains WHERE tenant_id = ${bind(tenant)} AND host = ${bind(host)} AND ${where(bind)}`
+    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail) SELECT ${columns.join(", ")} FROM cms_domains WHERE tenant_id = ${bind(tenant)} AND host = ${bind(host)} AND ${where(bind, dialect)}`
   })
 
 /** Whether `host` is `name` or below it. */
@@ -158,13 +166,18 @@ async function recordsAt(name: string, { tenancy, fetch: fetcher }: AdminDeps): 
   }
 }
 
-/** The site that has a domain verified, the token of its row, its other verified hosts and which of them is primary without the domain. */
+/** The site that has a domain verified, the token of its row and when it was verified, its other verified hosts and which of them is primary without the domain. */
 interface Holder {
   tenant: string
   token: string
+  /** `VERIFIED_AT` of the row. */
+  verifiedAt: string
   hosts: string[]
   fallback: string | undefined
 }
+
+/** `verified_at` as text, which compares whole on every database; a `Date` would drop the microseconds of one Postgres wrote. */
+const VERIFIED_AT = (dialect: Dialect) => `CAST(verified_at AS ${dialect === "mysql" ? "CHAR" : "TEXT"})`
 
 async function holderOf(
   db: Database,
@@ -175,13 +188,15 @@ async function holderOf(
   const row = await db.first<{
     tenant_id: string
     verify_token: string
-  }>`SELECT tenant_id, verify_token FROM cms_domains WHERE host = ${host} AND verified_at IS NOT NULL AND tenant_id <> ${tenant}`
+    at: string
+  }>`${statement(
+    (bind, dialect) =>
+      `SELECT tenant_id, verify_token, ${VERIFIED_AT(dialect)} AS at FROM cms_domains WHERE host = ${bind(host)} AND verified_at IS NOT NULL AND tenant_id <> ${bind(tenant)}`,
+  )}`
   if (!row) return undefined
-  const hosts = (await domainRows(db, row.tenant_id))
-    .filter((other) => other.host !== host && isVerified(other))
-    .map((other) => other.host)
+  const hosts = (await verifiedHosts(db, row.tenant_id)).filter((other) => other !== host)
   const fallback = hosts.find((other) => under(other, baseDomain)) ?? hosts[0]
-  return { tenant: row.tenant_id, token: row.verify_token, hosts, fallback }
+  return { tenant: row.tenant_id, token: row.verify_token, verifiedAt: row.at, hosts, fallback }
 }
 
 const RETRIES = 4
@@ -208,7 +223,8 @@ const some = (where: string) => `EXISTS (SELECT 1 FROM (SELECT DISTINCT host FRO
 /**
  * Gives `host` to the row of `tenant` with `token` as one batch, after taking it from `holder`, whose record is gone: that site's row
  * is no longer verified, and a site without a primary domain then gets its fallback. Each statement asks again what was read before
- * the batch, so a row that changed meanwhile, or another site that has the domain now, leaves everything as it is.
+ * the batch, so a row that changed meanwhile, the holder's when it lost the domain and verified it again included, or another site
+ * that has the domain now, leaves everything as it is.
  */
 async function giveDomain(
   db: Database,
@@ -220,6 +236,8 @@ async function giveDomain(
   const claimed = (bind: Bind) => some(row(bind, { tenant, token }, false))
   const free = (bind: Bind) => `NOT ${some(`host = ${bind(host)} AND verified_at IS NOT NULL`)}`
   const ofToken = (bind: Bind, value: string) => `verify_token = ${bind(value)}`
+  const judged = (bind: Bind, dialect: Dialect, { verifiedAt }: Holder) =>
+    `${VERIFIED_AT(dialect)} = ${bindAs(bind, dialect, verifiedAt, "text")}`
   const now = new Date()
   const taken = holder
     ? [
@@ -228,11 +246,11 @@ async function giveDomain(
           host,
           null,
           "lost",
-          (bind) => `${ofToken(bind, holder.token)} AND verified_at IS NOT NULL AND ${claimed(bind)}`,
+          (bind, dialect) => `${ofToken(bind, holder.token)} AND ${judged(bind, dialect, holder)} AND ${claimed(bind)}`,
         ),
         statement(
-          (bind) =>
-            `UPDATE cms_domains SET verified_at = NULL, lost_at = ${bind(now)}, is_primary = 0 WHERE ${row(bind, holder, true)} AND ${claimed(bind)}`,
+          (bind, dialect) =>
+            `UPDATE cms_domains SET verified_at = NULL, lost_at = ${bind(now)}, is_primary = 0 WHERE ${row(bind, holder, true)} AND ${judged(bind, dialect, holder)} AND ${claimed(bind)}`,
         ),
         ...(holder.fallback === undefined
           ? []
@@ -257,27 +275,58 @@ async function giveDomain(
   await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
 }
 
-/** Drops what this instance keeps of a host that was verified, and what the CDN keeps of the site that lost it. */
-async function domainMoved(event: HamurEvent, host: string, holder: Holder | undefined): Promise<string | undefined> {
-  forgetTenantHosts([host, ...(holder?.hosts ?? [])])
+/** Drops what this instance keeps of the verified domains `tenant` has now. The change is committed, so a read that fails is logged. */
+async function forgetSite(event: HamurEvent, db: Database, tenant: string): Promise<void> {
+  try {
+    forgetTenantHosts(await verifiedHosts(db, tenant))
+  } catch (error) {
+    useLogger(event)
+      .child({ name: "cms" })
+      .error(
+        error,
+        `cms: the domains of site ${JSON.stringify(tenant)} could not be read after a change of its address`,
+      )
+  }
+}
+
+/** Drops what this instance and the CDN keep of `holder`, which lost `host`. */
+async function domainMoved(
+  event: HamurEvent,
+  db: Database,
+  host: string,
+  holder: Holder | undefined,
+): Promise<string | undefined> {
   if (!holder) return undefined
   if (holder.fallback === undefined)
     useLogger()
       .child({ name: "cms" })
       .error(`cms: site ${JSON.stringify(holder.tenant)} lost ${host}, its last verified domain, and has no address`)
+  await forgetSite(event, db, holder.tenant)
   return purgeSite(event, holder.tenant)
 }
 
-/** Drops what this instance and the CDN keep of `tenant`, whose primary domain changed or which removed `removed`. */
-async function addressChanged(
+/**
+ * Runs `write`, a batch that changes the primary domain, the domains or the status of `tenant`, and drops what this instance and the
+ * CDN keep of the site. A `write` that rejects may have been committed, so it is dropped then too.
+ */
+export async function changeAddress<T>(
   event: HamurEvent,
   db: Database,
   tenant: string,
-  removed: string[] = [],
-): Promise<{ notice?: string }> {
-  const hosts = (await domainRows(db, tenant)).filter(isVerified).map(({ host }) => host)
-  forgetTenantHosts([...hosts, ...removed])
-  return noticed(await purgeSite(event, tenant))
+  write: () => Promise<T>,
+): Promise<{ written: T; notice?: string }> {
+  const before = await verifiedHosts(db, tenant)
+  await notePurge(event, tenant)
+  let written: T
+  let notice: string | undefined
+  try {
+    written = await write()
+  } finally {
+    forgetTenantHosts(before)
+    await forgetSite(event, db, tenant)
+    notice = await purgeSite(event, tenant)
+  }
+  return { written, ...noticed(notice) }
 }
 
 const noticed = (notice: string | undefined) => (notice === undefined ? {} : { notice })
@@ -285,8 +334,8 @@ const noticed = (notice: string | undefined) => (notice === undefined ? {} : { n
 /**
  * Verifies `host` when its TXT records hold the token of this site's row. A domain another site has verified is taken from it when its
  * record is gone from the same answer, and is a 409 while it stands. The holder is read before the resolver is asked: an answer judges
- * no site that verified the domain after it. The rows are changed by the tokens judged, so one removed and added again meanwhile
- * stays unverified.
+ * no site that verified the domain after it, again or for the first time. The rows are changed by the tokens judged, so one removed
+ * and added again meanwhile stays unverified.
  */
 export async function checkDomain(
   event: HamurEvent,
@@ -316,20 +365,31 @@ export async function checkDomain(
       message: `${host} is the domain of another site, whose TXT record is still at ${name}; remove that record from the DNS, then check again`,
     })
   if (holder && found.includes(recordOf(host, holder.token).value)) throw held()
+  if (holder) await notePurge(event, holder.tenant)
   let failed: { error: unknown } | undefined
   try {
     await giveDomain(db, { host, tenant, token, user }, holder)
   } catch (error) {
     failed = { error }
   }
-  const now = await ownDomain(db, tenant, host)
-  if (isVerified(now)) return { ...domainOfRow(now, tenancy), ...noticed(await domainMoved(event, host, holder)) }
+  forgetTenantHosts([host, ...(holder?.hosts ?? [])])
+  let now: Row
+  try {
+    now = await ownDomain(db, tenant, host)
+  } catch (error) {
+    if (holder) await purgeSite(event, holder.tenant)
+    throw error
+  }
+  if (isVerified(now)) return { ...domainOfRow(now, tenancy), ...noticed(await domainMoved(event, db, host, holder)) }
   if (now.verify_token === token) {
     const other = await holderOf(db, tenancy, tenant, host)
     if (failed && (!other || other.token === holder?.token)) throw failed.error
     throw held()
   }
-  return domainOfRow(now, tenancy)
+  throw createError({
+    status: 409,
+    message: `${host} was added to this site again during the check; add its new TXT record, then check again`,
+  })
 }
 
 /** Makes the verified domain `host` the primary one, the origin of the site's `url`. */
@@ -352,16 +412,17 @@ export async function makePrimary(
     (bind) =>
       `UPDATE cms_domains SET is_primary = 0 WHERE tenant_id = ${bind(tenant)} AND ${some(`tenant_id = ${bind(tenant)} AND host = ${bind(host)} AND verified_at IS NOT NULL`)}`,
   )
-  await unlocked(() =>
-    db.batch([
-      db.run`${lockSite(tenant)}`,
-      db.run`${clear}`,
-      db.run`UPDATE cms_domains SET is_primary = 1 WHERE tenant_id = ${tenant} AND host = ${host} AND verified_at IS NOT NULL`,
-      db.run`${note(tenant, host, user, "primary", () => "is_primary = 1")}`,
-    ]),
+  const { notice } = await changeAddress(event, db, tenant, () =>
+    unlocked(() =>
+      db.batch([
+        db.run`${lockSite(tenant)}`,
+        db.run`${clear}`,
+        db.run`UPDATE cms_domains SET is_primary = 1 WHERE tenant_id = ${tenant} AND host = ${host} AND verified_at IS NOT NULL`,
+        db.run`${note(tenant, host, user, "primary", () => "is_primary = 1")}`,
+      ]),
+    ),
   )
-  const now = await verifiedRow()
-  return { ...domainOfRow(now, tenancy), ...(await addressChanged(event, db, tenant)) }
+  return { ...domainOfRow(await verifiedRow(), tenancy), ...noticed(notice) }
 }
 
 /** Removes `host` from `tenant`; the primary domain and the site's first address stay. Added again, it has a new token. */
@@ -380,13 +441,18 @@ export async function removeDomain(
   refuse(await ownDomain(db, tenant, host))
   if (under(host, baseDomain))
     throw createError({ status: 409, message: `${host} is the first address of this site and stays` })
-  const [, , removed] = await unlocked(() =>
-    db.batch([
-      db.run`${lockSite(tenant)}`,
-      db.run`${note(tenant, host, user, "remove", () => "is_primary = 0")}`,
-      db.run`DELETE FROM cms_domains WHERE tenant_id = ${tenant} AND host = ${host} AND is_primary = 0`,
-    ]),
+  const {
+    written: [, , removed],
+    notice,
+  } = await changeAddress(event, db, tenant, () =>
+    unlocked(() =>
+      db.batch([
+        db.run`${lockSite(tenant)}`,
+        db.run`${note(tenant, host, user, "remove", () => "is_primary = 0")}`,
+        db.run`DELETE FROM cms_domains WHERE tenant_id = ${tenant} AND host = ${host} AND is_primary = 0`,
+      ]),
+    ),
   )
   if (removed.changes === 0) refuse(await ownDomain(db, tenant, host))
-  return { host, ...(await addressChanged(event, db, tenant, [host])) }
+  return { host, ...noticed(notice) }
 }

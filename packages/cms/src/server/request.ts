@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
-import { isPrerender, unownedRequestHost } from "hamur/server/internal"
-import { answerDomainCheck, DOMAIN_CHECK } from "./domain-check.ts"
+import { isPrerender, sourceAnswers, unownedRequestHost } from "hamur/server/internal"
+import { domainOf } from "./dns.ts"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
 import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
@@ -77,6 +77,22 @@ export function servedPaths(adminPath: string, login: string, buildAssetsDir: st
 /** Whether the admin deployment answers `path`, the path of a request below `app.baseURL`: whole segments, nothing decoded. */
 export const servesPath = (path: string | undefined, { roots, signIn }: ServedPaths): boolean =>
   path !== undefined && (path === signIn || roots.some((root) => inAdmin(path, root)))
+
+/** Below `app.baseURL`: what a TLS terminator asks before it requests a certificate for a host. */
+export const DOMAIN_CHECK = "/_hamur/cms/domains/check"
+
+const answer = (status: 200 | 404) => new Response(null, { status, headers: { "cache-control": "no-store" } })
+
+/**
+ * `GET /_hamur/cms/domains/check?domain=<host>`: 200 for a verified domain of a site, else 404, with no body and no reason. The
+ * tenant source is asked, whose answers and misses are kept, bounded and shared as those of requests are.
+ */
+export async function answerDomainCheck(event: HamurEvent): Promise<Response> {
+  const { method } = event.request
+  const host = domainOf(event.url.searchParams.get("domain"))
+  if ((method !== "GET" && method !== "HEAD") || host === undefined) return answer(404)
+  return answer((await sourceAnswers(host).catch(() => false)) ? 200 : 404)
+}
 
 /**
  * The tenant source's gate, which answers before every stage of the request: the domain check of a TLS terminator on any host, since

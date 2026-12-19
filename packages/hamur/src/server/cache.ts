@@ -776,15 +776,29 @@ async function revalidateTags(
   )
   if (!call) return
   await broadcast(call[0], call[1], () => inMemory(providerMount("cache:tags")))
-  const purge = cdnPurge
-  if (!purge) return
+  if (!cdnPurge) return
   const event = requestStore()?.event
-  const fail = failOf(event)
-  const sent = Promise.resolve()
-    .then(() => purge(list, mode, fail))
-    .catch(fail)
+  const sent = purgeCdn(list, mode)
   if (event) event.waitUntil(sent)
   else await sent
+}
+
+/** Purges `tags` from the CDN alone, where no cache entry holds them, and resolves whether all of it worked; a failure is logged. */
+export async function purgeCdn(tags: string[], mode: "expire" | "stale"): Promise<boolean> {
+  const purge = cdnPurge
+  if (!purge) return false
+  const report = failOf(requestStore()?.event)
+  let purged = true
+  const fail = (error: unknown) => {
+    purged = false
+    report(error)
+  }
+  try {
+    await purge(tags, mode, fail)
+  } catch (error) {
+    fail(error)
+  }
+  return purged
 }
 
 /** Sends `tags` to the host's purge API; `fail` reports a call that failed, which never fails the revalidation. */

@@ -1,12 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { cacheTagProblem, cdnTagValue, implicitTags } from "./cache-tag.ts"
-
-test("a tenant's CDN tag is reserved: a cache cannot set it and revalidateTag takes it", () => {
-  expect(cacheTagProblem("hamur:tenant:a", false)).toContain(
-    'cache tag "hamur:tenant:a" uses the reserved prefix "hamur:tenant:"; revalidateTag("hamur:tenant:a") reaches it',
-  )
-  expect(cacheTagProblem("hamur:tenant:a", true)).toBeUndefined()
-})
+import { cdnTagValue, implicitTags } from "./cache-tag.ts"
 
 describe("cdnTagValue", () => {
   test("explicit tags come first, then path:, route: and the layout: tags from the deepest, comma-separated", () => {
