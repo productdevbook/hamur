@@ -155,7 +155,7 @@ test('where status = "draft" is refused on every route with the same message', a
 })
 
 test("a query by the collection compares the column", async () => {
-  const of = (value: string): Parameters<typeof queryStore>[2] => ({
+  const of = (value: string) => ({
     where: [{ join: "AND", field: "collection", operator: "=", value }],
   })
   expect(idsOf(await queryStore(store, "posts", of("posts"), visitor))).toEqual(["pub"])
