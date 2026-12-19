@@ -198,9 +198,9 @@ function loadAll(list: DocumentFiles, named: string[], missing: string[], value:
   let load = loads.get(key)
   if (!load || missing.some((name) => !load!.names.has(name))) {
     const documents = new Set<string>()
-    const own = { documents, names: new Set(missing) } as DocumentLoad
-    const forget = () => void (loads.get(key) === own && loads.delete(key))
-    own.loading = Promise.all(
+    const names = new Set(missing)
+    const forget = () => void (loads.get(key)?.names === names && loads.delete(key))
+    const loading = Promise.all(
       missing.map((name) => {
         const file = loadFile(list, name)
         return inBrowser()
@@ -214,8 +214,8 @@ function loadAll(list: DocumentFiles, named: string[], missing: string[], value:
       forget()
       throw error
     })
-    own.loading.catch(() => {})
-    loads.set(key, (load = own))
+    loading.catch(() => {})
+    loads.set(key, (load = { loading, names, documents }))
   }
   if (inBrowser()) load.documents.add(documentKey(value))
   return load.loading
