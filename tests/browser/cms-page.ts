@@ -233,7 +233,11 @@ export const STATE = 'document.querySelector(".cms-state").textContent'
 export async function open(page: Page, path: string, ready = ".cms-editor"): Promise<void> {
   const url = new URL(path, page.origin)
   await page.evaluate("window.__left = true")
-  const { errorText } = await page.session.send("Page.navigate", { url: url.href })
+  // The editor asks before it is left with an edit that is not saved.
+  const stop = page.session.on("Page.javascriptDialogOpening", ({ type }) => {
+    if (type === "beforeunload") void page.session.send("Page.handleJavaScriptDialog", { accept: true })
+  })
+  const { errorText } = await page.session.send("Page.navigate", { url: url.href }).finally(stop)
   if (errorText) throw new Error(`Page.navigate ${path}: ${errorText}`)
   await page.waitFor(
     () =>

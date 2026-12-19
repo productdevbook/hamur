@@ -48,6 +48,15 @@ const UNWRITTEN = new Set(["u", "math"])
 const COMPONENT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const PROP = /^[A-Za-z_][\w-]*$/
 
+const LINK_SCHEMES = ["http", "https", "mailto", "tel", "sms"]
+export const IMAGE_SCHEMES = ["http", "https"]
+
+/** Whether `url` is a path or has one of `schemes`, as a browser reads it: without line breaks and the spaces around it. */
+export function safeUrl(url: string, schemes: readonly string[] = LINK_SCHEMES): boolean {
+  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(url.replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+/, ""))?.[1]
+  return scheme === undefined || schemes.includes(scheme.toLowerCase())
+}
+
 export type Place = Array<string | number>
 export interface Problem {
   message: string

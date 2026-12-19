@@ -183,8 +183,12 @@ test("externalLinks false leaves links as written", async () => {
 
 test("Markdown nested deeper than the AST can be read is an error that names the file, not a stack overflow", async () => {
   await expect(parseMarkdown(`${"- ".repeat(3000)}a`, { file: "post.md" })).rejects.toThrow(
-    "post.md: HAMUR_E1300 Markdown nests more than 1000 elements deep; see https://server.hamur.dev/errors/HAMUR_E1300",
+    "post.md:1: HAMUR_E1300 Markdown nests more than 1000 elements deep; see https://server.hamur.dev/errors/HAMUR_E1300",
   )
   await expect(parseMarkdown(`${"> ".repeat(1001)}a`)).rejects.toThrow("Markdown nests more than 1000 elements deep")
+  await expect(parseMarkdown(`a\n\n${"- > ".repeat(400)}a`, { file: "post.md" })).rejects.toThrow(
+    "post.md:3: HAMUR_E1300",
+  )
   expect((await parseMarkdown(`${"> ".repeat(400)}a`)).ast.length).toBe(3)
+  expect((await parseMarkdown(`${"- ".repeat(3000)}-`)).ast).toEqual(["root", {}, ["hr", {}]])
 })

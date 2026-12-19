@@ -166,6 +166,39 @@ browserDescribe("the live preview of the CMS", () => {
       )
 
       adminTest(
+        "the Markdown of a body is edited, the page follows it, and a source that does not parse is not saved",
+        target,
+        "ada",
+        async (page) => {
+          const callout = ["callout", { type: "tip", title: "Note" }, ["p", {}, "Inside"]]
+          await openEntry(page, "sourced", [["p", {}, "Hello"], callout])
+          await openPreview(page)
+          await click(page, button("Markdown"))
+          const area = 'document.querySelector(".cms-source")'
+          await shows(page, `${area}?.value`, 'Hello\n\n::callout{type="tip" title="Note"}\nInside\n::\n')
+          const typeAfter = async (word: string, added: string) => {
+            await click(page, area)
+            await page.evaluate(
+              `((area, at) => area.setSelectionRange(at, at))(${area}, ${area}.value.indexOf(${JSON.stringify(word)}) + ${word.length})`,
+            )
+            await type(page, added)
+          }
+          await typeAfter("Hello", " *there*")
+          await shows(page, `${shown("main p")}.innerHTML`, "Hello <em>there</em>")
+          await typeAfter("Inside", " :nope{}")
+          await click(page, button("Save"))
+          await shows(page, `${NOTICE}.startsWith("Not saved. Body: Line 4: Nope is no block of this site")`, true)
+          await page.evaluate(
+            `((area) => { area.value = area.value.replace(" :nope{}", ""); area.dispatchEvent(new Event("input", { bubbles: true })) })(${area})`,
+          )
+          expect(await saved(page)).toEqual([["p", {}, "Hello ", ["em", {}, "there"]], callout])
+          await click(page, button("Markdown"))
+          await shows(page, `${text("Hello there")} !== undefined`, true)
+        },
+        422,
+      )
+
+      adminTest(
         "an edit in place of an entry that was saved elsewhere meanwhile is refused, and stays in the form",
         target,
         "ada",

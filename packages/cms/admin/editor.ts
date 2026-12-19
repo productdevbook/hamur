@@ -1,5 +1,6 @@
 import type { AdminBlock, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
+import type { MdRoot } from "hamur/markdown"
 import type { CursorPage } from "hamur/server"
 import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
 import { button, el } from "./dom.ts"
@@ -20,6 +21,8 @@ export interface EditorContext {
   blocks?: readonly AdminBlock[]
   /** The admin deployment of a static site, which renders no page to share. */
   separate?: boolean
+  /** Whether the server parses Markdown, so the source of a document is edited. */
+  markdown?: boolean
   /** The media library, for a user who may use it. */
   media?: MediaClient | undefined
   open(path: string): void
@@ -46,9 +49,15 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
  * One entry: its form from the collection's schema, its path and the blocks of its body, and save, publish, unpublish and trash, each
  * with the version it was opened at; "Live preview" opens the page that shows the entry beside the form, and "Share preview" makes a link
  * to it, which shows the entry as it is saved.
- * A new entry holds the defaults of the schema, and its first save creates it. `leave` is for when another page takes its place.
+ * A new entry holds the defaults of the schema, and its first save creates it. `leave` is for when another page takes its place, and
+ * `isDirty` whether something here is not saved then.
  */
-export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void>; leave(): void } {
+export function editorPage(ctx: EditorContext): {
+  element: HTMLElement
+  loaded: Promise<void>
+  leave(): void
+  isDirty(): boolean
+} {
   const { doc, api, collection } = ctx
   const list = `c/${segment(collection.name)}`
   let id = ctx.id
@@ -60,6 +69,8 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
   const show = (text: string) => void (state.textContent = text)
   let leavePreview: (() => void) | undefined
   const leave = () => leavePreview?.()
+  let hasUnsaved: (() => boolean) | undefined
+  const isDirty = () => hasUnsaved?.() ?? false
 
   const mount = (opened: AdminEntry | undefined) => {
     const schema = collection.schema as JsonSchema
@@ -85,7 +96,24 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
     showState()
-    const forms: FormContext = { doc, references: referencesOf(api), blocks: ctx.blocks ?? [], media: ctx.media }
+    const sources: NonNullable<FormContext["sources"]> = new Set()
+    const isRead = () => [...sources].every((source) => source.isRead())
+    const readSources = () => Promise.all([...sources].map((source) => source.read()))
+    const forms: FormContext = {
+      doc,
+      references: referencesOf(api),
+      blocks: ctx.blocks ?? [],
+      media: ctx.media,
+      sources,
+      readMarkdown: ctx.markdown
+        ? (markdown) =>
+            api.send<{ body: MdRoot }>("POST", "markdown", {
+              collection: collection.name,
+              ...(id === undefined ? {} : { id }),
+              markdown,
+            })
+        : undefined,
+    }
     const isRecord = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value)
     const empty = emptyOf(schema)
     const form = entryForm(
@@ -120,6 +148,10 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     let isSaveAsked = false
     let stored: string | undefined
     const written = () => JSON.stringify([form.value(), bodyText(), path?.value])
+    let clean = written()
+    let isGone = false
+    hasUnsaved = () =>
+      !isGone && (isBusy || element.querySelector("[data-cms-refused]") !== null || !isRead() || written() !== clean)
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -146,6 +178,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         await run()
         while (isSaveAsked) {
           isSaveAsked = false
+          if (!isRead()) await readSources()
           if (written() !== stored) await save()
         }
       } finally {
@@ -192,7 +225,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       if (!answer.ok) return failed(answer, "save")
       id = answer.data.id
       version = answer.data.version
-      stored = sent
+      stored = clean = sent
       savedBody = sentBody
       if (fields) preview?.saved(fields)
       heading.textContent = id
@@ -204,6 +237,8 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       await readPage()
     }
     const save = async () => {
+      // The save takes the form as it is now, unless a source has text that is not read.
+      if (!isRead()) await readSources()
       const refused = element.querySelector<HTMLElement>("[data-cms-refused]")
       if (refused) {
         notice.replaceChildren(`Not saved. ${refused.dataset.cmsRefused}`)
@@ -226,7 +261,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         "save",
       )
       if (isSaved) {
-        stored = sent
+        stored = clean = sent
         savedBody = sentBody
       }
       const isMoved = sentPath !== saved
@@ -251,6 +286,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       const result = await api.send<{ version: number }>("DELETE", target(), { version })
       if (!result.ok) return failed(result, "trash")
       isSaveAsked = false
+      isGone = true
       ctx.open(`/${list}`)
     }
     const share = async () => {
@@ -300,11 +336,11 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
 
   if (id === undefined) {
     mount(undefined)
-    return { element, loaded: Promise.resolve(), leave }
+    return { element, loaded: Promise.resolve(), leave, isDirty }
   }
   const loaded = api.get<AdminEntry>(target()).then((answer) => {
     if (answer.ok) mount(answer.data)
     else element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
   })
-  return { element, loaded, leave }
+  return { element, loaded, leave, isDirty }
 }

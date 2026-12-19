@@ -1,5 +1,13 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
-import { allowedBlock, componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
+import {
+  allowedBlock,
+  componentName,
+  documentProblem,
+  IMAGE_SCHEMES,
+  isComponent,
+  placeText,
+  safeUrl,
+} from "../src/body.ts"
 import type { Issue } from "./api.ts"
 import type { DocumentControl } from "./form.ts"
 import { el } from "./dom.ts"
@@ -49,7 +57,7 @@ import {
   withBreaks,
   type Mark,
 } from "./inline.ts"
-import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl, withoutInline } from "./paste.ts"
+import { inlineOf, pastedBlocks, pastedText, withoutInline } from "./paste.ts"
 import { emptyOf, takesProps, type JsonSchema } from "./schema.ts"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"
@@ -207,7 +215,10 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   let redone: typeof undone = []
   let step: { key: string; at: number } | undefined
   let elements = new Map<Block, HTMLElement>()
-  const forms = new Map<number, { control: Control; last: string }>()
+  /** The form of each component, the props it was made from or gave last, as JSON, and its value then. */
+  const forms = new Map<number, { control: Control; props: string; last: string }>()
+  /** The document the editor was given last, and the blocks it was read into. */
+  let given = { root: first, value: opened }
   let sent = first
   let refused: Array<Control["refuse"]> = []
 
@@ -278,7 +289,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       const props = form.control.value() as MdProps
       const text = JSON.stringify(props)
       if (text === form.last) continue
-      form.last = text
+      form.last = form.props = text
       amend(id, (one) => ({ ...one, props }), `form:${id}`)
       found = true
     }
@@ -387,7 +398,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     legend: string,
     at: Caret,
     fields: HTMLElement[],
-    done: () => string | undefined,
+    done: () => string | undefined | Promise<string | undefined>,
     removed?: () => string | undefined,
   ) => {
     const error = el(doc, "p", { class: "cms-error", role: "alert" })
@@ -395,10 +406,14 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       closePanel()
       select(at)
     }
-    const finish = (run: () => string | undefined) => () => {
+    const finish = (run: typeof done) => () => {
+      const end = (refused: string | undefined) => {
+        if (refused === undefined) closePanel()
+        else error.textContent = refused
+      }
       const refused = run()
-      if (refused === undefined) closePanel()
-      else error.textContent = refused
+      if (refused instanceof Promise) void refused.then((late) => error.isConnected && end(late))
+      else end(refused)
     }
     const take = finish(done)
     panel.replaceChildren(
@@ -509,15 +524,21 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
         () => put([]),
       )
     }
-    const form = entryForm(ctx, known.get(tag)!.schema as JsonSchema, props)
+    const sources: NonNullable<FormContext["sources"]> = new Set()
+    const form = entryForm({ ...ctx, sources }, known.get(tag)!.schema as JsonSchema, props)
+    const take = (): string | undefined => {
+      const refused = form.element.querySelector<HTMLElement>("[data-cms-refused]")
+      if (refused) return refused.dataset.cmsRefused
+      return form.element.isConnected ? put([[tag, form.value() as MdProps, ...children]]) : undefined
+    }
     openPanel(
       componentName(tag),
       at,
       [form.element],
-      () => {
-        put([[tag, form.value() as MdProps, ...children]])
-        return undefined
-      },
+      () =>
+        [...sources].every((source) => source.isRead())
+          ? take()
+          : Promise.all([...sources].map((source) => source.read())).then(take),
       () => put(textIn(children)),
     )
   }
@@ -648,8 +669,15 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
         ...inside,
       ])
     if (isComponent(tag)) {
-      const control = entryForm(ctx, known.get(tag)!.schema as JsonSchema, props)
-      forms.set(id, { control, last: JSON.stringify(control.value()) })
+      const given = JSON.stringify(props)
+      // An edit in its content makes the block anew; its form stays, with a text in it that is not taken yet.
+      let form = forms.get(id)
+      if (form?.props !== given) {
+        const control = entryForm(ctx, known.get(tag)!.schema as JsonSchema, props)
+        form = { control, props: given, last: JSON.stringify(control.value()) }
+        forms.set(id, form)
+      }
+      const { control } = form
       return el(doc, "fieldset", { class: "cms-group cms-component" }, [
         el(doc, "legend", {}, [componentName(tag)]),
         control.element,
@@ -1128,11 +1156,17 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       at: textAt,
       put: putText,
       focus: (index) => focusOn({ id: holderOf(root, ["children", index]).id, at: "end" }),
+      replace: (document) => {
+        readForms()
+        const value = document && (openedNode(document, known) as MdRoot)
+        given = { root: rootOf(value, new Set(known.keys())), value }
+        apply({ root: given.root })
+      },
     },
     value: () => {
       readForms()
       sent = root
-      if (root === first && opened) return opened
+      if (root === given.root && given.value) return given.value
       const ast = astOf(root)
       return ast.length > 2 ? ast : undefined
     },
