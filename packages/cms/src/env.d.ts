@@ -15,7 +15,16 @@ declare module "#hamur/cms/publish" {
 
 declare module "#hamur/cms/webhooks" {
   /** `@hamur/notifications/server`; `undefined` without the module. */
-  export const loadNotify: undefined | (() => Promise<{ notify: import("./server/webhooks.ts").Notify }>)
+  export const loadNotify:
+    | undefined
+    | (() => Promise<{
+        notify: import("./server/webhooks.ts").Notify & import("./server/review-notice.ts").NotifyReview
+      }>)
+}
+
+declare module "#hamur/cms/reviews" {
+  /** Whether `@hamur/notifications` has `cms:review`: the module's, which mails it, or a file of the app. */
+  export const tellsReviews: boolean
 }
 
 declare module "#hamur/cms/media" {

@@ -9,6 +9,7 @@ import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { AppBlocks } from "../props.ts"
 import type { Announcement } from "../publish.ts"
+import type { TellReview } from "../review-notice.ts"
 import type { PlanLimits } from "../usage.ts"
 import type { DnsFetch } from "../dns.ts"
 import type { AdminTenancy, CmsUsers } from "../../types.ts"
@@ -87,6 +88,8 @@ export interface AdminDeps {
   markdown?(markdown: string, stored: () => Promise<{ data: unknown; body: unknown } | undefined>): Promise<MdRoot>
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
+  /** Tells members of the reviews of an entry; unset in an app without the notification `cms:review`. */
+  tellReview?: TellReview
   /** The media library's store, limits and URLs. */
   media?(): Pick<MediaSite, "store" | "limits" | "urls" | "uploadURL">
   /** The limits of the plans of `cms.plans`; no write is refused for one without them. */

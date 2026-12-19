@@ -14,6 +14,7 @@ const object = (properties: Json, required: string[] = Object.keys(properties)):
 const listOf = (items: Json): Json => ({ type: "array", items })
 
 const STATUS = { enum: ["draft", "scheduled", "published", "archived"] }
+const REVIEW = { enum: ["requested", "changes"] }
 const ENTRY = {
   ...object({ id: STRING, path: STRING, locale: STRING, body: { description: "The Markdown AST" } }, ["id"]),
   additionalProperties: true,
@@ -238,6 +239,45 @@ export const cmsEntryUnpublish = defineHandler({
     operationId: "unpublishCmsEntry",
     requestBody: body(WRITTEN),
     responses: { 200: { description: "A draft again", ...content(MOVED) }, ...WRITE.responses },
+  },
+  handler: answer,
+})
+
+export const cmsEntrySchedule = defineHandler({
+  route: "/api/_cms/:collection/:id/schedule",
+  method: "POST",
+  raw: true,
+  input: parameters(IDS),
+  meta: {
+    ...WRITE,
+    summary: "Move the dates of a scheduled or published entry",
+    description: `\`at\` moves while the publish time is ahead; \`until\` is the end, \`null\` for none. One left out stays. ${WRITE_AS}`,
+    operationId: "scheduleCmsEntry",
+    requestBody: body(
+      object({ version: VERSION, at: DATE, until: { ...DATE, type: ["string", "null"] } }, ["version"]),
+    ),
+    responses: { 200: { description: "Moved", ...content(MOVED) }, ...WRITE.responses },
+  },
+  handler: answer,
+})
+
+export const cmsEntryReview = defineHandler({
+  route: "/api/_cms/:collection/:id/review",
+  method: "POST",
+  raw: true,
+  input: parameters(IDS),
+  meta: {
+    ...WRITE,
+    summary: "Ask for the review of a draft, or send it back",
+    description: `\`changes\` sends a draft that waits back and needs a \`note\`; a publish approves it. ${WRITE_AS}`,
+    operationId: "reviewCmsEntry",
+    requestBody: body(
+      object({ version: VERSION, review: REVIEW, note: { ...STRING, maxLength: 2000 } }, ["version", "review"]),
+    ),
+    responses: {
+      200: { description: "Asked or sent back", ...content(object({ version: VERSION, review: REVIEW })) },
+      ...WRITE.responses,
+    },
   },
   handler: answer,
 })
