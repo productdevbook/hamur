@@ -374,6 +374,10 @@ jobs:
         env:
           HAMUR_TEST_WRANGLER_REQUIRED: 1
         run: bun scripts/published.ts bun test --timeout 240000 packages/cms/tests/tenants.test.ts -t cloudflare
+      - name: the cms starter on Workers with local D1
+        env:
+          HAMUR_TEST_WRANGLER_REQUIRED: 1
+        run: bun scripts/published.ts bun test --timeout 240000 tests/starters/cms.test.ts -t cloudflare
       - name: app.baseURL on Workers and Pages in Chrome
         env:
           CHROME_PATH: /usr/bin/google-chrome
