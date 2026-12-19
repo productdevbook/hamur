@@ -205,16 +205,22 @@ const unannounced = (db: Database, tenant: string, writeId: string) =>
     return `INSERT INTO cms_menu_writes (tenant_id, write_id) VALUES (${bind(tenant)}, ${bind(writeId)}) ${conflict}`
   })}`
 
-/** Drops what read a menu of the tenant, then the write's row, unless a later write has taken it. */
+/**
+ * Drops what read a menu of the tenant, then the write's row, unless a later write has taken it. A rebuild is asked for while the row is
+ * there, so a write another announce was through with, or a later one took over, asks for none.
+ */
 export async function announceMenus(
   db: Database,
   { tenant, menus }: MenuAnnouncement,
   rebuild?: AskRebuild,
 ): Promise<void> {
   await revalidateTag(menusTag(tenant), { mode: "expire" })
-  await rebuild?.ask()
+  const pending =
+    rebuild &&
+    (await db.first`SELECT write_id FROM cms_menu_writes WHERE tenant_id = ${tenant} AND write_id = ${menus}`)
+  if (pending) await rebuild?.ask()
   await db.run`DELETE FROM cms_menu_writes WHERE tenant_id = ${tenant} AND write_id = ${menus}`
-  await rebuild?.post?.()
+  if (pending) await rebuild?.post?.()
 }
 
 /** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */

@@ -33,7 +33,6 @@ import type { AskRebuild, Rebuild } from "./rebuild.ts"
 import {
   claimRetry,
   dropOldWebhooks,
-  dropRetry,
   dueRetries,
   insertRetry,
   keepRetry,
@@ -815,7 +814,7 @@ export async function deleteEntry(
 type Revision = { version: number; entry: Record<string, unknown>; at: number }
 
 /** A time as a dialect reads it back, from a column or from the JSON of a revision. */
-function timeOf(value: unknown): number {
+export function timeOf(value: unknown): number {
   if (value instanceof Date) return value.getTime()
   const text = String(value)
   // MySQL writes a datetime into JSON as `YYYY-MM-DD hh:mm:ss.ffffff`, without a zone; it is stored in UTC.
@@ -1004,7 +1003,7 @@ const hasEnded = ({ status, trashed_at, unpublish_at }: Life) =>
 async function unannounced(
   db: Database,
   { tenant, collection, id, version }: Announcement,
-  expired: boolean,
+  { expired, late }: { expired: boolean; late: boolean },
 ): Promise<Unannounced | undefined> {
   const row = await db.first<
     Life & { version: number | string; announced_version: number | string }
@@ -1017,7 +1016,7 @@ async function unannounced(
     announced_version: number | string
   }>`SELECT version, announced_version FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version <= ${to} ORDER BY version`
   const announced = row && versionOf(row.announced_version)
-  if (!deletes.length && !ended && announced !== undefined && announced >= to) return undefined
+  if (!deletes.length && !ended && !late && announced !== undefined && announced >= to) return undefined
   return {
     version: to,
     expired: ended,
@@ -1042,6 +1041,29 @@ async function bodiesOf(
   if (announced !== undefined)
     told.push(...(await eventsOf(db, entry, { from: announced, to: version, expired, file })))
   return told
+}
+
+/** The events of the passed `unpublish_at` of the revisions `versions`. */
+async function expiriesOf(
+  db: Database,
+  entry: EntryKey,
+  versions: readonly number[],
+  file: boolean,
+): Promise<EntryWebhook[]> {
+  const told: EntryWebhook[] = []
+  for (const version of versions)
+    told.push(...(await eventsOf(db, entry, { from: version, to: version, expired: true, file })))
+  return told
+}
+
+/** Whether a write of the entry after `version` has an event, which the listeners got or will get. */
+async function hasLaterEvent(db: Database, entry: EntryKey, version: number, file: boolean): Promise<boolean> {
+  const { tenant, collection, id } = entry
+  const last = await db.first<{
+    version: number | string | null
+  }>`SELECT MAX(version) AS version FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id}`
+  const to = versionOf(last?.version ?? version)
+  return (await eventsOf(db, entry, { from: version, to, expired: false, file })).length > 0
 }
 
 /** An event that was kept; `row`, as its first try claimed it, for the announce that made the row and emits it. */
@@ -1069,7 +1091,11 @@ async function keepAndMark(
   const ofDelete = (bind: Bind, at: number) =>
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND version = ${bind(at)}`
   const entryAt = (bind: Bind, at: number | undefined) =>
-    at === undefined ? [] : [`EXISTS (SELECT 1 FROM cms_entries WHERE ${ofEntry(bind, at)})`]
+    at === undefined
+      ? [
+          `NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)})`,
+        ]
+      : [`EXISTS (SELECT 1 FROM cms_entries WHERE ${ofEntry(bind, at)})`]
   const pending = (bind: Bind) =>
     deletes.map((one) => `EXISTS (SELECT 1 FROM cms_deletes WHERE ${ofDelete(bind, one.version)})`)
   const textKept = (bind: Bind) =>
@@ -1078,7 +1104,7 @@ async function keepAndMark(
       : [
           `EXISTS (SELECT 1 FROM cms_retries WHERE tenant_id = ${bind(key.tenant)} AND id = ${bind(key.id)} AND body = ${bind(text)})`,
         ]
-  const asRead = (bind: Bind) => [...entryAt(bind, announced), ...pending(bind)].join(" AND ") || "1 = 1"
+  const asRead = (bind: Bind) => [...entryAt(bind, announced), ...pending(bind)].join(" AND ")
 
   const locks =
     db.dialect === "sqlite"
@@ -1136,33 +1162,40 @@ async function keepAndMark(
  * keeps the newest of them for the app's listeners, marks the version, posts the rebuild hook and emits it. A deleted entry has no row to
  * mark: its row in `cms_deletes` keeps the `announced_version` the row had, is announced the same way from it, and goes, as does one an
  * announce of a later version covers. `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is
- * announced.
+ * announced; `late` are the versions whose passed `unpublish_at` an announce that failed did not tell, which the webhooks get, and the
+ * listeners where no later write has an event.
  *
  * Only the tags and the database fail an announce. A search ask, a webhook, a rebuild and a listener that fail are kept before the
  * version is marked, in `cms_search_asks`, `cms_retries` and the storage key `cms:rebuild`, and the sweep tries each of them alone.
  * An announce another one overtook starts over from what that one left, so no event follows a later one of its entry.
- * `files` gives the file entries a row may be over. `marked` runs before the first listener, which may never settle.
+ * `files` gives the file entries a row may be over. `marked` runs before the first listener, which may never settle; `listeners` runs
+ * them.
  */
 export async function announceEntry(
   db: Database,
   announcement: Announcement,
   {
     expired = false,
+    late = [],
     files,
     search,
     webhooks,
     rebuild,
+    listeners = (emit) => emit(),
     log,
     marked,
-  }: { expired?: boolean; log?: Sweep["log"]; marked?: (() => Promise<void>) | undefined } & Pick<
-    Sweep,
-    "files" | "search" | "webhooks" | "rebuild"
-  > = {},
+  }: {
+    expired?: boolean
+    late?: readonly number[]
+    log?: Sweep["log"]
+    marked?: (() => Promise<void>) | undefined
+  } & Pick<Sweep, "files" | "search" | "webhooks" | "rebuild" | "listeners"> = {},
 ): Promise<void> {
   const logger = () => log ?? useLogger().child({ name: "cms" })
   const { tenant, collection, id } = announcement
   const entry = { tenant, collection, id }
-  let owed = await unannounced(db, announcement, expired)
+  const as = { expired, late: late.length > 0 }
+  let owed = await unannounced(db, announcement, as)
   if (!owed) return
   const settings = (await isSingleton(db, tenant, collection)) ? [settingsTag(tenant)] : []
   await revalidateTag([...entryTags(tenant, collection, id), ...settings], { mode: "expire" })
@@ -1177,7 +1210,8 @@ export async function announceEntry(
   let asked = false
   let kept: Kept | undefined
   while (owed && !kept) {
-    const told = await bodiesOf(db, entry, owed, file)
+    const past = await expiriesOf(db, entry, late, file)
+    const told = [...(await bodiesOf(db, entry, owed, file)), ...past].toSorted((a, b) => a.version - b.version)
     for (const body of told) {
       const text = JSON.stringify(body)
       if (!sent.has(text)) await webhooks?.(body)
@@ -1188,14 +1222,20 @@ export async function announceEntry(
       await rebuild?.ask()
       asked = true
     }
-    kept = await keepAndMark(db, entry, owed, events.at(-1))
-    if (!kept) owed = await unannounced(db, announcement, expired)
+    const newest = events.at(-1)
+    const overtaken =
+      newest !== undefined && past.includes(newest) && (await hasLaterEvent(db, entry, newest.version, file))
+    kept = await keepAndMark(db, entry, owed, overtaken ? undefined : newest)
+    if (!kept) owed = await unannounced(db, announcement, as)
   }
   if (asked) await rebuild?.post?.()
   if (!kept?.row) return
   await marked?.()
-  const failure = await emitKept(db, kept.row)
-  if (failure) logger().error(failure.error, listenerFailed(failure, waitOf(failure.row)))
+  const { row } = kept
+  await listeners(async () => {
+    const failure = await emitKept(db, row)
+    if (failure) logger().error(failure.error, listenerFailed(failure, waitOf(failure.row)))
+  })
 }
 
 /**
@@ -1214,7 +1254,14 @@ export interface Sweep {
   /** Whether the lock's lease still holds; the sweep stops before the first step after it does not. */
   holds?(): boolean
   /** Default `announceEntry` on `db`. */
-  announce?(announcement: Announcement, expired: boolean, marked?: () => Promise<void>): Promise<void>
+  announce?(
+    announcement: Announcement,
+    expired: boolean,
+    marked?: () => Promise<void>,
+    late?: readonly number[],
+  ): Promise<void>
+  /** Runs the listeners of an event the default `announce` kept; default: until they are done. */
+  listeners?: RunListeners | undefined
   /** Keeps where the next sweep resumes, before the listeners of an expired entry run. */
   keepCursor?: ((cursor: SweepCursor) => Promise<void>) | undefined
   /** Which file entries the default `announce` finds under the rows of a mixed collection. */
@@ -1232,8 +1279,10 @@ type Log = NonNullable<Sweep["log"]>
 
 const announcer = (db: Database, sweep: Sweep, log: Log): NonNullable<Sweep["announce"]> =>
   sweep.announce ??
-  ((announcement, expired, marked) =>
+  ((announcement, expired, marked, late) =>
     announceEntry(db, announcement, {
+      ...(late ? { late } : {}),
+      listeners: sweep.listeners,
       expired,
       files: sweep.files,
       search: sweep.search,
@@ -1247,6 +1296,61 @@ const notAnnounced = ({ tenant, collection, id }: EntryKey, wait: string) =>
   `cms: ${collection}/${id} of site ${tenant} could not be announced; cms:due tries again in ${wait}`
 
 type Due = { tenant_id: string; id: string; collection: string; version: number | string }
+
+/** Runs `emit`, the emission of a kept event, or leaves the event in its row for a later sweep. */
+type RunListeners = (emit: () => Promise<void>) => Promise<void>
+
+/**
+ * Waits for the listeners of one part of a sweep, at most `wait` ms for an event and not past `until`. One that is not done by then goes
+ * on apart from the sweep, with its event in the row, and the events after it are left to a later sweep: their listeners may be as slow.
+ */
+function listenersWithin(until: number, wait: number): RunListeners {
+  let held = false
+  return async (emit) => {
+    if (held) return
+    const { promise: over, resolve } = Promise.withResolvers<boolean>()
+    const timer = setTimeout(() => resolve(true), Math.max(0, Math.min(wait, until - Date.now())))
+    const done = emit().then(() => false)
+    try {
+      held = await Promise.race([done, over])
+    } finally {
+      clearTimeout(timer)
+    }
+    // after the wait nobody else sees its rejection; the row is still there
+    if (held) done.catch(() => {})
+  }
+}
+
+/** The `body` of a row that keeps a failed announce; `expired`, the versions whose passed `unpublish_at` it did not tell. */
+interface OwedAnnounce {
+  collection: string
+  id: string
+  expired?: number[]
+}
+
+/** Keeps that the announce of an entry failed, and with `expired` that the passed `unpublish_at` of that version is not told. */
+async function keepAnnounce(
+  db: Database,
+  { tenant, collection, id, version }: Announcement,
+  expired: boolean,
+): Promise<void> {
+  const key = { tenant, id: await retryId("announce", collection, id) }
+  await keepRetry(
+    db,
+    key,
+    "announce",
+    JSON.stringify({ collection, id, ...(expired ? { expired: [version] } : {}) } satisfies OwedAnnounce),
+  )
+  while (expired) {
+    const row = await keptRow(db, key)
+    const owed = row && (JSON.parse(row.body) as OwedAnnounce)
+    if (!owed || owed.expired?.includes(version)) return
+    const next = JSON.stringify({ ...owed, expired: [...(owed.expired ?? []), version] } satisfies OwedAnnounce)
+    const { changes } =
+      await db.run`UPDATE cms_retries SET body = ${next} WHERE tenant_id = ${tenant} AND id = ${key.id} AND body = ${row.body}`
+    if (changes) return
+  }
+}
 
 /** The entries past their `unpublish_at` at `now` and after `since`, in the order of the cursor. */
 const pastUnpublish = (now: Date, since: SweepCursor | undefined) =>
@@ -1312,13 +1416,10 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const step = async (row: Due, isExpired: boolean, marked?: () => Promise<void>): Promise<boolean> => {
     const announcement = announcementOf(row)
     const { tenant, collection, id } = announcement
-    if (waiting.has(nameOf(announcement))) return true
-    try {
-      await announce(announcement, isExpired, marked)
-    } catch (error) {
+    const keep = async (): Promise<boolean> => {
       try {
-        const key = { tenant, id: await retryId("announce", collection, id) }
-        await keepRetry(db, key, "announce", JSON.stringify({ collection, id }))
+        await keepAnnounce(db, announcement, isExpired)
+        return true
       } catch (lost) {
         log.error(
           lost,
@@ -1326,6 +1427,12 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
         )
         return false
       }
+    }
+    if (waiting.has(nameOf(announcement))) return !isExpired || keep()
+    try {
+      await announce(announcement, isExpired, marked)
+    } catch (error) {
+      if (!(await keep())) return false
       waiting.add(nameOf(announcement))
       log.error(error, notAnnounced(announcement, retryWait(1).text))
     }
@@ -1405,8 +1512,12 @@ async function retryAnnounce(
       (await db.first<{
         version: number | string
       }>`SELECT version FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} ORDER BY version DESC LIMIT 1`)
-    if (last) await announce({ ...entry, version: versionOf(last.version) }, now !== undefined && hasEnded(now))
-    await dropRetry(db, { tenant, id: row.id })
+    const { expired = [] } = JSON.parse(row.body) as OwedAnnounce
+    const ended = now !== undefined && hasEnded(now)
+    const version = last ? versionOf(last.version) : Math.max(...expired)
+    const late = expired.filter((one) => !ended || one !== version)
+    if (last || late.length) await announce({ ...entry, version }, ended, undefined, late)
+    await dropKept(db, row)
   } catch (error) {
     log.error(error, notAnnounced(entry, waitOf(claimed)))
   }
@@ -1415,14 +1526,19 @@ async function retryAnnounce(
 /** Tries again what entries owe: the events a listener did not take and the announces that failed, until the time `until`. */
 async function retryEntries(
   db: Database,
-  { until, announce, log }: { until: number; announce: NonNullable<Sweep["announce"]>; log: Log },
+  {
+    until,
+    announce,
+    listeners,
+    log,
+  }: { until: number; announce: NonNullable<Sweep["announce"]>; listeners: RunListeners; log: Log },
 ): Promise<void> {
   if (Date.now() >= until) return
   for (const row of await dueRetries(db, "entries")) {
     if (Date.now() >= until) return
     const { collection, id } = JSON.parse(row.body) as Omit<EntryKey, "tenant">
     const entry = { tenant: row.tenant_id, collection, id }
-    if (row.what === "listeners") await retryListeners(db, row, log)
+    if (row.what === "listeners") await listeners(() => retryListeners(db, row, log))
     else await retryAnnounce(db, row, entry, announce, log)
   }
 }
@@ -1434,6 +1550,8 @@ const SWEEP_MARGIN = 10_000
 const REBUILD_SHARE = 10_000
 const WEBHOOK_SHARE = 5000
 const ENTRY_SHARE = 5000
+/** How long a sweep waits for the listeners of one event, in ms. */
+const LISTENER_WAIT = 3000
 const SEARCH_SHARE = 10_000
 /** The end of that share the asks of `cms_search_asks` leave to the sweep of the indexes. */
 const REPAIR_SHARE = 5000
@@ -1466,7 +1584,13 @@ export async function runDue(
     files,
     webhooks,
     rebuild,
-  }: { files?: MixedCollections["files"]; webhooks?: Webhooks | undefined; rebuild?: Rebuild | undefined } = {},
+    listenerWait = LISTENER_WAIT,
+  }: {
+    files?: MixedCollections["files"]
+    webhooks?: Webhooks | undefined
+    rebuild?: Rebuild | undefined
+    listenerWait?: number
+  } = {},
 ): Promise<boolean> {
   const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
   const outcome = await withLock(
@@ -1491,13 +1615,16 @@ export async function runDue(
         webhooks: webhooks?.send,
         ...(rebuild ? { rebuild: { ask: rebuild.ask } } : {}),
         keepCursor,
+        listeners: listenersWithin(entriesStop, listenerWait),
       }
       const next = await sweepDue(db, sweep)
       if (next) await keepCursor(next)
       if (Date.now() < stop) await rebuild?.post()
       await dropOldWebhooks(db, { until: entriesStart, log: ownLog })
       await webhooks?.again({ until: entriesStart })
-      await retryEntries(db, { until: searchStart, announce: announcer(db, sweep, ownLog), log: ownLog })
+      const listeners = listenersWithin(searchStart, listenerWait)
+      const announce = announcer(db, { ...sweep, listeners }, ownLog)
+      await retryEntries(db, { until: searchStart, announce, listeners, log: ownLog })
       if (search) {
         await askAgain(db, search.ask, stop - REPAIR_SHARE, ownLog)
         await search.sweep({ until: stop, log: ownLog })

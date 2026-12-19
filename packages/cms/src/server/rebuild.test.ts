@@ -44,9 +44,9 @@ function rebuildTo(send: () => Promise<Response>, url = HOOK) {
       storage: () => storage as never,
       log: () => ({
         warn: (message) => void lines.push(message),
-        error: (error, message) => {
-          errors.push(Bun.inspect(error))
-          lines.push(message)
+        error: (...args: unknown[]) => {
+          if (args.length > 1) errors.push(Bun.inspect(args[0]))
+          lines.push(String(args.at(-1)))
         },
       }),
       send: async () => {
@@ -176,7 +176,7 @@ test("storage that does not keep the mark is logged, and the publish still posts
   const rebuild = createRebuild({
     url: () => HOOK,
     storage: () => ({ getItem: down, setItem: down, increment: down }) as never,
-    log: () => ({ warn: () => {}, error: (_error, message) => void lines.push(message) }),
+    log: () => ({ warn: () => {}, error: (...args: unknown[]) => void lines.push(String(args.at(-1))) }),
     send: async () => (posts++, new Response()),
   })
   await rebuild.ask()
@@ -263,4 +263,16 @@ test("a newer mark whose post failed is posted again when the older post ends af
     expect(hook.posts).toBe(3)
     setSystemTime(START)
   }
+})
+
+test("a mark that failed and is due again past its 24 hours is given up without a post, and a new publish posts at once", async () => {
+  const { rebuild, publish, hook, lines } = rebuildTo(answered(500))
+  await publish()
+  setSystemTime(START + (24 * 60 + 30) * MINUTE)
+  await rebuild.post()
+  await rebuild.post()
+  const gaveUp = "cms: gave up on the rebuild hook after 24 hours; the next publish posts it again"
+  expect([hook.posts, lines]).toEqual([1, [failed("1 minute"), gaveUp]])
+  await publish()
+  expect(hook.posts).toBe(2)
 })

@@ -45,7 +45,11 @@ export interface RebuildOptions {
   /** The URL of `cms.rebuildHook`, read when it is posted. */
   url(): string
   storage(): Pick<Storage, "getItem" | "setItem" | "increment">
-  log(): { warn(message: string): void; error(error: unknown, message: string): void }
+  log(): {
+    warn(message: string): void
+    error(message: string): void
+    error(error: unknown, message: string): void
+  }
   send?(url: string, init: RequestInit): Promise<Response>
 }
 
@@ -58,6 +62,7 @@ function reasonOf(error: unknown): string {
   return typeof reason === "string" ? `the request failed (${reason})` : "the request failed"
 }
 
+const GAVE_UP = "cms: gave up on the rebuild hook after 24 hours; the next publish posts it again"
 const notAsked = "cms: the rebuild of the static site could not be asked for"
 
 export function createRebuild({ url, storage, log, send = fetch }: RebuildOptions): Rebuild {
@@ -97,6 +102,11 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
   const attempt = async (mark: Mark) => {
     const before = await triesOf(mark)
     if (before.done) return
+    if (before.failed && Date.now() >= mark.since + RETRY_FOR) {
+      await keepTries(mark, { ...before, done: true })
+      log().error(GAVE_UP)
+      return
+    }
     const wait = retryWait(before.failed + 1)
     if ((await storage().increment(waitKey(mark), 1, { ttl: wait.ms / 1000 })) !== 1) return
     if ((await triesOf(mark)).done) return
@@ -109,7 +119,7 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
         log().error(error, `cms: the rebuild hook failed; cms:due posts it again in ${wait.text}`)
         return
       }
-      log().error(error, "cms: gave up on the rebuild hook after 24 hours; the next publish posts it again")
+      log().error(error, GAVE_UP)
     }
     await keepTries(mark, { failed: before.failed + 1, done: true })
   }

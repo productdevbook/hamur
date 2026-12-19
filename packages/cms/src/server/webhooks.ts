@@ -1,7 +1,8 @@
 import type { Database } from "@hamur/db"
 import { createError } from "hamur/server"
 import { sealFor, unsealFor, urlProblem } from "hamur/server/internal"
-import { claimRetry, dropRetry, dueRetries, keepRetry, retryId, retryWait } from "./retries.ts"
+import { claimRetry, dropRetry, dueRetries, keepRetry, retryId, retryWait, RETRY_FOR } from "./retries.ts"
+import { timeOf } from "./publish.ts"
 import { settingsOf } from "./tenants.ts"
 
 const EVENTS = ["published", "unpublished", "deleted"] as const
@@ -217,6 +218,9 @@ export function createWebhooks({
         if (Date.now() >= until) return
         const body = JSON.parse(row.body) as EntryWebhook
         const webhook = (await listening(body)).find(({ id }) => id === row.what)
+        if (Date.now() >= until) return
+        // the next sweep drops it, with the line that says so
+        if (Date.now() - timeOf(row.created_at) >= RETRY_FOR) continue
         try {
           if (webhook) await queue(webhook, body)
         } catch {
