@@ -38,7 +38,7 @@ A plan limits what a site may hold:
 
 @include samples/cms/plans-config.ts
 
-A new site gets the first plan. You give it another on the platform page. A site at a limit keeps what it has and can still edit it; only adding more is refused. Nothing is charged: payment is your app's work. The event `cms.usage` tells you at 80 % and at 100 %:
+A new site gets the first plan. You give it another on the platform page. A site at a limit keeps what it has and can still edit it; only adding more is refused. The limit `requests` is different: past it the public site answers 429 until the next day in UTC, and the admin stays open. Nothing is charged: payment is your app's work. The event `cms.usage` tells you at 80 % and at 100 %:
 
 @include samples/cms/usage-mail.ts
 

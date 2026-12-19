@@ -21,7 +21,7 @@ A member who may not publish, such as a contributor, has "Ask for review" in the
 
 What is approved is what is published: when the author saves again after the ask, the editor has to look again.
 
-With [`@hamur/notifications`](/notifications) and [`@hamur/mail`](/mail) in `use`, the members are told by mail. Without them reviews work the same and tell no one ([Review](/api-reference/cms#review)).
+With [`@hamur/notifications`](/notifications) and [`@hamur/mail`](/mail) in `use`, and the addresses of your accounts in [`cms.users`](/cms/rights#invite-someone), the members are told by mail. Without them reviews work the same and tell no one ([Review](/api-reference/cms#review)).
 
 ## Caching
 
@@ -41,6 +41,8 @@ Which storage works where is in [The tag index and `isr`](/api-reference/cms#the
 The [app events](/events) `cms.published` and `cms.unpublished` tell your own code. This listener drops pages that show an entry without reading its collection:
 
 @include samples/cms/revalidate-moved.ts
+
+An entry that leaves the site emits `cms.unpublished` instead. Add a second listener with the same `run` for it.
 
 ## Tell other services
 

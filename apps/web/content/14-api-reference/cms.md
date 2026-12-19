@@ -863,7 +863,7 @@ An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Te
 
 A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
 
-To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor:
+To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor, and so does a change to one that is published, since a save of a published entry is live at once:
 
 @include samples/cms/server/policies/posts.cedar
 
@@ -871,7 +871,7 @@ A collection that only admins see takes two policies, one on its entries and one
 
 @include samples/cms/server/policies/hr.cedar
 
-The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
+The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. `expose: false` keeps it out of the content API only; a page collection keeps its pages, their `<path>.md` and its lines in the sitemap. [Keep a collection private](/cms/rights#keep-a-collection-private) shows what closes all of them.
 
 Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives one scope a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 
@@ -1269,7 +1269,7 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 
 | Line                                                                                                     | Healed by            |
 | -------------------------------------------------------------------------------------------------------- | -------------------- |
-| `cms: entry posts/a of a was written but not announced; the next sweep announces it`                     | `cms:due`            |
+| `cms: entry a of a was written but not announced; the next sweep announces it`                           | `cms:due`            |
 | `cms: a menu of a was written but not announced; the next sweep announces it`                            | `cms:due`            |
 | `cms: media file <id> of site a was changed but not announced; the next sweep announces it`              | `cms:due`            |
 | `cms: the settings of a were saved but not announced; cached answers that read them change within 600 s` | the age of the entry |

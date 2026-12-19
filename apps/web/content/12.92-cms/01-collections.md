@@ -16,7 +16,7 @@ Restart `hamur dev` after a change of `content.config.ts`.
 
 A page reads every kind in the same way, with `useContentPage` for the entry at the page's address and `queryCollection` for a list. So you can move a collection from files to the database and keep its pages:
 
-@include samples/cms/page.ts
+@include samples/cms/post-page.ts
 
 More on queries and rendering is in [Content](/content).
 

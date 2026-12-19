@@ -18,7 +18,7 @@ The body is made of blocks: paragraphs, headings, lists, quotes, code, tables, i
 - **Trash** takes a file off the site at once. The admin says how many entries use it first.
 - The place a photo was taken and the camera's serial number are [removed on upload](/api-reference/cms#what-is-removed-from-a-file).
 
-SVG files are refused until you allow them, since an SVG can hold a script.
+SVG files are refused, since an SVG can hold a script. The admin has no switch for it: a site takes them once `mediaTypes` in `settings` of its `cms_tenants` row lists `image/svg+xml`, which you write with SQL ([The media library](/api-reference/cms#the-media-library)).
 
 In code, `useMedia` gives the URL, size and alternative text of a file that an entry names:
 
