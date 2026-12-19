@@ -46,7 +46,7 @@ import { keptBody, listenersId } from "./listeners.ts"
 import { createRebuild } from "./rebuild.ts"
 import { dropOldWebhooks, keepRetry } from "./retries.ts"
 import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Webhook } from "./webhooks.ts"
-import { announceMedia } from "./media.ts"
+import { announceMedia } from "./media-writes.ts"
 import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
@@ -1395,16 +1395,24 @@ function suite(
         expect(hooks).toEqual([POST, POST])
       })
 
-      test("a changed media file posts the rebuild hook once, by its announce or, when the queue lost that, by the sweep", async () => {
-        await rebuild.ask()
-        await announceMedia(rebuild)
+      test("a change of a media file posts the rebuild hook once, by its announce or by the sweep that finds its row, and one that owes no rebuild posts nothing", async () => {
+        const change = (id: string, owes: number) =>
+          db.run`insert into cms_media_writes (tenant_id, write_id, rebuild) values (${tenant}, ${id}, ${owes})`
+        await change("m1", 1)
+        await announceMedia(db, { tenant, media: "other" }, rebuild)
+        expect(hooks).toEqual([])
+        await announceMedia(db, { tenant, media: "m1" }, rebuild)
+        await announceMedia(db, { tenant, media: "m1" }, rebuild)
         await runDue(db, log, undefined, { rebuild })
         expect(hooks).toEqual([POST])
-        await rebuild.ask()
+        await change("m2", 1)
+        await runDue(db, log, undefined, { rebuild })
+        await announceMedia(db, { tenant, media: "m2" }, rebuild)
+        expect(hooks).toEqual([POST, POST])
+        await change("m3", 0)
         await runDue(db, log, undefined, { rebuild })
         expect(hooks).toEqual([POST, POST])
-        await announceMedia(undefined)
-        expect(hooks).toEqual([POST, POST])
+        expect(await db.sql`select write_id from cms_media_writes where tenant_id = ${tenant}`).toEqual([])
       })
 
       test("a rebuild hook that answers 500 holds back no event and no mark, and a sweep posts it once its wait is over", async () => {

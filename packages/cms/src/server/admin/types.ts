@@ -1,7 +1,8 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Answered } from "../feeds.ts"
-import type { MediaAnnouncement, MediaSite } from "../media.ts"
+import type { MediaSite } from "../media.ts"
+import type { MediaAnnouncement } from "../media-writes.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { Announcement } from "../publish.ts"
@@ -69,8 +70,8 @@ export interface AdminDeps {
   feedsSaved?(tenant: string): void
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
-  /** The media library's store, plans and URLs, and the rebuild of a static site. */
-  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL" | "rebuild">
+  /** The media library's store, plans and URLs. */
+  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

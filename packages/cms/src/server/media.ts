@@ -1,23 +1,14 @@
 import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
-import {
-  createError,
-  enqueue,
-  revalidateTag,
-  useLogger,
-  type HamurEvent,
-  type SqlFragment,
-  type TaskName,
-} from "hamur/server"
+import { createError, useLogger, type HamurEvent, type SqlFragment } from "hamur/server"
 import { fromBase64Url, readImageMeta, toBase64Url } from "hamur/server/internal"
 import type { CmsMedia } from "../types.ts"
-import { mediaTag } from "./cache-tags.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
 import { listed } from "./media-usage.ts"
-import type { AskRebuild } from "./rebuild.ts"
+import { announced, differs, unannounced, type MediaAnnouncement, type MediaChange } from "./media-writes.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
 
@@ -31,13 +22,6 @@ export interface StagedUpload {
   bytes: number
 }
 
-/** A change of a file that entries show, for `cms:announce`. */
-export interface MediaAnnouncement {
-  tenant: string
-  /** The id of the file. */
-  media: string
-}
-
 /** The media library of one site, and who writes to it. */
 export interface MediaSite {
   db: Database
@@ -49,14 +33,12 @@ export interface MediaSite {
   plans: Readonly<Record<string, number>>
   urls: MediaUrls
   uploadURL(upload: StagedUpload): Promise<string>
-  /** Set on the admin deployment of a static site that has `cms.rebuildHook`. */
-  rebuild?: Pick<AskRebuild, "ask"> | undefined
-  /** How a change is announced for the rebuild; default `enqueue("cms:announce", …)`. */
+  /** How a committed change is announced; default `enqueue("cms:announce", …)`. */
   announce?(announcement: MediaAnnouncement): Promise<void>
 }
 
 /** What a write of one row needs of its site. */
-type Writing = Pick<MediaSite, "db" | "tenant" | "user" | "now" | "store">
+type Writing = Pick<MediaSite, "db" | "tenant" | "user" | "now" | "store" | "announce">
 
 /** A file of the library as the admin's API answers it. */
 export interface AdminMedia {
@@ -301,11 +283,13 @@ interface MediaWrite {
   /** What the write requires of the row beside its tenant and id. */
   where(bind: Bind, dialect: Dialect): string
   run(bind: Bind, dialect: Dialect): string
+  /** Set for a change of a file pages may show, which leaves a row until it is announced. */
+  change?: MediaChange
 }
 
 /**
  * One write of the row `id` as one `db.batch`: the counter's lock, the audit row of what the write is about to change, the write, then
- * the count. `false` when no row met `where`, and then nothing was written.
+ * the count; then the announce of a `change`. `false` when no row met `where`, and then nothing was written.
  */
 async function writeRow(site: Writing, id: string, write: MediaWrite, also: SqlFragment[] = []): Promise<boolean> {
   const { db, tenant } = site
@@ -316,15 +300,22 @@ async function writeRow(site: Writing, id: string, write: MediaWrite, also: SqlF
     return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, entry_id, version) SELECT tenant_id, ${text(crypto.randomUUID())}, ${bindAs(bind, dialect, site.now ?? new Date(), "timestamptz")}, ${text(site.user ?? null)}, ${text(write.action)}, id, version FROM cms_media WHERE ${guard(bind, dialect)}`
   })
   const change = statement((bind, dialect) => `${write.run(bind, dialect)} WHERE ${guard(bind, dialect)}`)
+  const writeId = crypto.randomUUID()
   const [, written] = await db.batch([
     db.run`${lockUsage(tenant)}`,
     db.run`${audit}`,
+    ...(write.change ? [db.run`${unannounced(writeId, write.change, guard)}`] : []),
     db.run`${change}`,
     ...also.map((fragment) => db.run`${fragment}`),
     db.run`${countUsage(tenant)}`,
   ])
-  return written.changes > 0
+  if (written.changes === 0) return false
+  if (write.change) await announced(site, id, writeId)
+  return true
 }
+
+/** A change that shows on every page with the file. */
+const VISIBLE: MediaChange = { shows: () => "1 = 1" }
 
 const CONTROL = /[\x00-\x1f\x7f]/
 
@@ -701,6 +692,7 @@ export async function replaceMedia(
         return `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${waiting(bind)} IS NOT NULL AND ${unswept(bind, tenant, copy)}${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
       },
       run: (bind, dialect) => `UPDATE cms_media SET ${kept(bind, dialect, judged)}, version = version + 1`,
+      change: VISIBLE,
     },
     [ended, recorded],
   )
@@ -712,7 +704,7 @@ export async function replaceMedia(
     throw overPlan(limit ?? 0)
   }
   await dropBlobs(site, id, [row.key, before.key])
-  return changedMedia(site, id)
+  return readMedia(site, id)
 }
 
 const changedFile = (name: string, from: number, now: number) =>
@@ -772,11 +764,19 @@ export async function editMedia(site: MediaSite, id: string, body: Record<string
     where: () => "status = 'ready' AND trashed_at IS NULL",
     run: (bind) =>
       `UPDATE cms_media SET name = ${bind(name)}, folder = ${bind(folder)}, alt = ${bind(alt)}, focal_x = ${bind(focal.x as number | null)}, focal_y = ${bind(focal.y as number | null)}`,
+    change: {
+      shows: (bind, dialect) =>
+        [
+          differs(bind, dialect, "alt", alt),
+          differs(bind, dialect, "focal_x", focal.x as number | null),
+          differs(bind, dialect, "focal_y", focal.y as number | null),
+        ].join(" OR "),
+    },
   }).catch(async (error: unknown) => {
     throw (await taken()) ?? error
   })
   if (!done) await liveRow(site, id)
-  return changedMedia(site, id, alt !== row.alt || focal.x !== row.focal_x || focal.y !== row.focal_y)
+  return readMedia(site, id)
 }
 
 /** An entry that names a file. */
@@ -791,53 +791,6 @@ export const mediaUses = async ({ db, tenant }: Pick<MediaSite, "db" | "tenant">
     (bind) =>
       `SELECT collection, entry_id AS id FROM cms_media_usage WHERE tenant_id = ${bind(tenant)} AND media_id = ${bind(id)} ORDER BY collection, entry_id LIMIT ${MEDIA_PAGE}`,
   )}`
-
-/** Drops every cached answer that read the library. The write is committed: a storage that does not answer is logged. */
-async function dropPages(tenant: string, id: string): Promise<void> {
-  try {
-    await revalidateTag(mediaTag(tenant), { mode: "expire" })
-  } catch (error) {
-    useLogger()
-      .child({ name: "cms" })
-      .error(
-        error,
-        `cms: media file ${id} of site ${tenant} was changed, but the pages that show it were not dropped from the cache`,
-      )
-  }
-}
-
-/**
- * Asks for the rebuild of a static site whose entries name the file. The ask is kept before the task that posts it is queued, so a queue
- * that refuses it is logged and `cms:due` posts it.
- */
-async function askRebuild({ tenant, rebuild, announce }: MediaSite, id: string): Promise<void> {
-  if (!rebuild) return
-  await rebuild.ask()
-  try {
-    await (announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never)))({ tenant, media: id })
-  } catch (error) {
-    useLogger()
-      .child({ name: "cms" })
-      .error(
-        error,
-        `cms: media file ${id} of site ${tenant} was changed but not announced; cms:due posts the rebuild hook`,
-      )
-  }
-}
-
-/** The file after a write: the cached answers that read the library are dropped, and `shows` says whether a page may look different. */
-async function changedMedia(site: MediaSite, id: string, shows = true): Promise<AdminMedia> {
-  await dropPages(site.tenant, id)
-  const file = await readMedia(site, id)
-  if (shows && file.uses > 0) await askRebuild(site, id)
-  return file
-}
-
-/** What `cms:announce` does for a changed file: the rebuild of the static site, as after a save of a menu. */
-export async function announceMedia(rebuild?: AskRebuild): Promise<void> {
-  await rebuild?.ask()
-  await rebuild?.post?.()
-}
 
 /** The 409 of a file that entries name, until the request says `confirm`. */
 function confirmed(row: Row, confirm: boolean, what: string): void {
@@ -856,9 +809,10 @@ export async function trashMedia(site: MediaSite, id: string, confirm: boolean):
     action: "media:trash",
     where: () => "status = 'ready' AND trashed_at IS NULL",
     run: (bind) => `UPDATE cms_media SET trashed_at = ${bind(site.now ?? new Date())}`,
+    change: VISIBLE,
   })
   if (!done) await liveRow(site, id)
-  return changedMedia(site, id)
+  return readMedia(site, id)
 }
 
 const notInTrash = (name: string) => createError({ status: 409, message: `${name} is not in the trash` })
@@ -870,9 +824,10 @@ export async function restoreMedia(site: MediaSite, id: string): Promise<AdminMe
     action: "media:restore",
     where: () => "status = 'ready' AND trashed_at IS NOT NULL",
     run: () => "UPDATE cms_media SET trashed_at = NULL",
+    change: VISIBLE,
   })
   if (!done) throw notInTrash(row.name)
-  return changedMedia(site, id)
+  return readMedia(site, id)
 }
 
 /** Deletes a file from the trash: its row and its usage in one batch, then its bytes. */

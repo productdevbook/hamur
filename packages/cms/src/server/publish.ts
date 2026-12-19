@@ -35,6 +35,7 @@ import {
   type EntryKey,
 } from "./listeners.ts"
 import { dropUsage, usageOf } from "./media-usage.ts"
+import { announceMedia } from "./media-writes.ts"
 import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
@@ -1468,10 +1469,10 @@ const pastUnpublish = (now: Date, since: SweepCursor | undefined) =>
  * The body of `cms:due`, over every tenant: each `scheduled` entry whose `published_at` has come to `published` through the write
  * batch, so an edit at the same time wins or loses as a whole; an announce of each entry whose `unpublish_at` passed after `since`,
  * which the read gate already hides; then `cms:announce` for every entry whose `announced_version` is behind its `version`, for
- * every delete in `cms_deletes` and for every menu write in `cms_menu_writes`. Each query and each step waits for `holds`. An announce
- * that fails is kept in `cms_retries` for `retryEntries` and stops no other; until it succeeds the sweep leaves its entry out. Resolves
- * the `since` of the next sweep: `{ at: now }` once every expired entry is announced or kept, else the last one before the cutoff or
- * before a failure the database did not keep, which ends the sweep.
+ * every delete in `cms_deletes`, for every menu write in `cms_menu_writes` and for every media change in `cms_media_writes`. Each query
+ * and each step waits for `holds`. An announce that fails is kept in `cms_retries` for `retryEntries` and stops no other; until it
+ * succeeds the sweep leaves its entry out. Resolves the `since` of the next sweep: `{ at: now }` once every expired entry is
+ * announced or kept, else the last one before the cutoff or before a failure the database did not keep, which ends the sweep.
  */
 export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCursor | undefined> {
   const now = sweep.now ?? new Date()
@@ -1572,6 +1573,19 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
       await announceMenus(db, { tenant: row.tenant_id, menus: row.write_id }, sweep.rebuild)
     } catch (error) {
       log.error(error, `cms: the menus of ${row.tenant_id} could not be announced`)
+    }
+  }
+  if (!holds()) return next
+  const media = await db.sql<{
+    tenant_id: string
+    write_id: string
+  }>`SELECT tenant_id, write_id FROM cms_media_writes`
+  for (const row of media) {
+    if (!holds()) return next
+    try {
+      await announceMedia(db, { tenant: row.tenant_id, media: row.write_id }, sweep.rebuild)
+    } catch (error) {
+      log.error(error, `cms: the media library of ${row.tenant_id} could not be announced`)
     }
   }
   return next

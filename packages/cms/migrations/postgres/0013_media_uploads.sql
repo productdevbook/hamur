@@ -13,3 +13,10 @@ create table cms_media_uploads (
 );
 
 create index cms_media_uploads_due on cms_media_uploads (expires_at);
+
+create table cms_media_writes (
+  tenant_id text not null,
+  write_id text not null,
+  rebuild smallint not null default 0,
+  primary key (tenant_id)
+);

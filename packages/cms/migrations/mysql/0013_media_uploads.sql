@@ -13,3 +13,10 @@ create table cms_media_uploads (
 ) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;
 
 create index cms_media_uploads_due on cms_media_uploads (expires_at);
+
+create table cms_media_writes (
+  tenant_id varchar(64) not null,
+  write_id varchar(64) not null,
+  rebuild tinyint not null default 0,
+  primary key (tenant_id)
+) engine = InnoDB default charset = utf8mb4 collate = utf8mb4_bin;

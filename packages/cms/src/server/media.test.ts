@@ -38,7 +38,8 @@ import { createMediaApi } from "./media-api.ts"
 import { createMediaReader } from "./media-reader.ts"
 import { createMediaUrls } from "./media-url.ts"
 import { sweepUploads, type AdminMedia } from "./media.ts"
-import { createEntry, deleteEntry, statement, trashEntry, updateEntry, type Writer } from "./publish.ts"
+import { announceMedia, type MediaAnnouncement } from "./media-writes.ts"
+import { createEntry, deleteEntry, statement, sweepDue, trashEntry, updateEntry, type Writer } from "./publish.ts"
 
 const SITE = "https://a.test"
 const silent = { dev: false, warn: () => {} }
@@ -86,7 +87,9 @@ const deps: AdminDeps = {
   tenant,
   site: () => ({ name: "A" }),
   login: "/login",
-  announce: async () => {},
+  announce: async (announcement) => {
+    if ("media" in announcement) await announceMedia(db, announcement)
+  },
   media: () => ({ store, plans: { small: 300 }, urls: createMediaUrls("/", images), uploadURL: files.uploadURL }),
 }
 
@@ -249,8 +252,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         "cms_media",
         "cms_media_uploads",
         "cms_media_usage",
+        "cms_media_writes",
         "cms_usage",
         "cms_entries",
+        "cms_deletes",
         "cms_revisions",
         "cms_audit",
         "cms_tenants",
@@ -1039,54 +1044,152 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await sweptOf(stuck)).toBe(1)
     })
 
-    test("on the admin of a static site a change visitors see of a file in use asks for the rebuild, and nothing else does", async () => {
+    const owed = async (site = "a") =>
+      (
+        await db.sql<{
+          write_id: string
+          rebuild: number | string
+        }>`SELECT write_id, rebuild FROM cms_media_writes WHERE tenant_id = ${site}`
+      ).map((row) => ({ id: row.write_id, rebuild: Number(row.rebuild) }))
+    /** A process that stops once the batch of a change is committed: nothing reaches the queue. */
+    const stopped: AdminDeps = { ...deps, announce: async () => {} }
+    const staged = async (bytes: Uint8Array, json: Record<string, unknown> = {}) => {
+      const { status, body } = await api<{ id: string }>("", {
+        json: { name: "new.png", type: "image/png", bytes: bytes.length, ...json },
+      })
+      expect(status).toBe(201)
+      await store.put(`a/.media/${body.id}`, bytes)
+      return body.id
+    }
+    const used = (id: string) =>
+      db.run`INSERT INTO cms_media_usage (tenant_id, media_id, collection, entry_id) VALUES ('a', ${id}, 'posts', 'p')`
+    /** The rebuild of a static site, and what was asked of it. */
+    const rebuildOf = () => {
       const steps: string[] = []
-      let refused = false
-      const site: AdminDeps = {
+      return {
+        steps,
+        rebuild: { ask: async () => void steps.push("ask"), post: async () => void steps.push("post") },
+      }
+    }
+
+    test("a change whose process stopped before the queue is announced by the sweep: the pages are dropped, and the rebuild is asked for once when an entry names the file", async () => {
+      mountStorage("cache", memoryDriver())
+      try {
+        const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) })
+        const { steps, rebuild } = rebuildOf()
+        const file = await upload()
+        let renders = 0
+        const page = cachedHandler(
+          async (event) => {
+            renders++
+            return JSON.stringify(await reader.one(event, file.id))
+          },
+          { maxAge: 60 },
+        )
+        const rendered = async () => {
+          await (await runHandler(page, pageOf())).text()
+          return renders
+        }
+        const changes = async (version: number): Promise<Array<[path: string, init: Init]>> => [
+          ["", { method: "PATCH", json: { alt: `A cat ${version}` } }],
+          ["", { method: "PATCH", json: { focal: { x: 0.25, y: version / 4 } } }],
+          ["/replace", { json: { upload: await staged(OTHER, { replaces: file.id }), version } }],
+          ["", { method: "DELETE", json: { confirm: true } }],
+          ["/restore", { json: {} }],
+        ]
+        const lost = async (path: string, init: Init, shows: number) => {
+          const before = await rendered()
+          expect((await api(`/${file.id}${path}`, init, stopped)).status).toBe(200)
+          expect(await rendered()).toBe(before)
+          expect((await owed()).map((row) => row.rebuild)).toEqual([shows])
+          steps.length = 0
+          await sweepDue(db, { rebuild })
+          await sweepDue(db, { rebuild })
+          expect(steps).toEqual(shows ? ["ask", "post"] : [])
+          expect(await owed()).toEqual([])
+          expect(await rendered()).toBe(before + 1)
+        }
+        for (const [path, init] of await changes(1)) await lost(path, init, 0)
+        await used(file.id)
+        for (const [path, init] of await changes(2)) await lost(path, init, 1)
+        await lost("", { method: "PATCH", json: { name: "cat.png", folder: "cats" } }, 0)
+        await lost("", { method: "PATCH", json: { alt: "A cat 2", focal: { x: 0.25, y: 0.5 } } }, 0)
+        await lost("", { method: "PATCH", json: { alt: null } }, 1)
+        await lost("", { method: "PATCH", json: { focal: null } }, 1)
+      } finally {
+        await unmountStorage("cache")
+      }
+    })
+
+    test("a later change takes the row over and keeps the rebuild an earlier one owes, and a row announced twice asks once", async () => {
+      const { steps, rebuild } = rebuildOf()
+      const written: MediaAnnouncement[] = []
+      const queued: AdminDeps = {
         ...deps,
-        media: () => ({ ...deps.media!(), rebuild: { ask: async () => void steps.push("ask") } }),
         announce: async (announcement) => {
-          steps.push(JSON.stringify(announcement))
-          if (refused) throw new Error("the queue said no")
+          if ("media" in announcement) written.push(announcement)
         },
       }
-      const next = async (replaces: string) => {
-        const { body } = await api<{ id: string }>(
-          "",
-          { json: { name: "new.png", type: "image/png", bytes: OTHER.length, replaces } },
-          site,
-        )
-        await store.put(`a/.media/${body.id}`, OTHER)
-        return body.id
-      }
       const file = await upload()
-      const asked = async (path: string, init: Init) => {
-        steps.length = 0
-        expect((await api(`/${file.id}${path}`, init, site)).status).toBe(200)
-        return [...steps]
-      }
-      const changes = async (version: number): Promise<Array<[path: string, init: Init]>> => [
-        ["", { method: "PATCH", json: { alt: `A cat ${version}` } }],
-        ["", { method: "PATCH", json: { focal: { x: 0.25, y: version / 4 } } }],
-        ["/replace", { json: { upload: await next(file.id), version } }],
-        ["", { method: "DELETE", json: { confirm: true } }],
-        ["/restore", { json: {} }],
-      ]
-      for (const [path, init] of await changes(1)) expect(await asked(path, init)).toEqual([])
-
-      await db.run`insert into cms_media_usage (tenant_id, media_id, collection, entry_id) values ('a', ${file.id}, 'posts', 'p')`
-      const rebuilds = ["ask", JSON.stringify({ tenant: "a", media: file.id })]
-      for (const [path, init] of await changes(2)) expect(await asked(path, init)).toEqual(rebuilds)
-      expect(await asked("", { method: "PATCH", json: { name: "cat.png", folder: "cats" } })).toEqual([])
-      expect(await asked("", { method: "PATCH", json: { alt: "A cat 2", focal: { x: 0.25, y: 0.5 } } })).toEqual([])
-      steps.length = 0
-      const { id } = (await reserve("image/png", PNG.length)).body
-      await store.put(`a/.media/${id}`, PNG)
-      expect((await api(`/${id}/complete`, { json: {} }, site)).status).toBe(200)
+      await used(file.id)
+      await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } }, queued)
+      await api(`/${file.id}`, { method: "PATCH", json: { name: "cat.png" } }, queued)
+      const [first, second] = written as [MediaAnnouncement, MediaAnnouncement]
+      expect(await owed()).toEqual([{ id: second.media, rebuild: 1 }])
+      await announceMedia(db, first, rebuild)
       expect(steps).toEqual([])
+      expect(await owed()).toEqual([{ id: second.media, rebuild: 1 }])
+      await announceMedia(db, { tenant: "b", media: second.media }, rebuild)
+      expect(await owed()).toHaveLength(1)
+      await announceMedia(db, second, rebuild)
+      await announceMedia(db, second, rebuild)
+      await sweepDue(db, { rebuild })
+      expect(steps).toEqual(["ask", "post"])
+      expect(await owed()).toEqual([])
+    })
 
-      refused = true
-      expect(await asked("", { method: "PATCH", json: { alt: "Another" } })).toEqual(rebuilds)
+    test("an alt text another request changed meanwhile owes the rebuild by what the row holds at the write", async () => {
+      const file = await upload()
+      await used(file.id)
+      await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } })
+      beforeBatch(() => api(`/${file.id}`, { method: "PATCH", json: { alt: "A dog" } }))
+      expect((await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } }, stopped)).body.alt).toBe("A cat")
+      expect((await owed()).map((row) => row.rebuild)).toEqual([1])
+    })
+
+    test("a refused change, an upload, a cancel and a delete leave nothing to announce", async () => {
+      const file = await upload()
+      await used(file.id)
+      const taken = await staged(OTHER, { replaces: file.id })
+      const refused: Array<[path: string, init: Init, status: number]> = [
+        ["/replace", { json: { upload: taken, version: 9 } }, 409],
+        ["", { method: "DELETE", json: {} }, 409],
+        ["/restore", { json: {} }, 409],
+        ["", { method: "PATCH", json: { focal: { x: 2, y: 0 } } }, 400],
+      ]
+      for (const [path, init, status] of refused)
+        expect((await api(`/${file.id}${path}`, init, stopped)).status).toBe(status)
+      beforeBatch(() => api(`/${file.id}`, { method: "DELETE", json: { confirm: true } }))
+      expect((await api(`/${file.id}`, { method: "PATCH", json: { alt: "Late" } }, stopped)).status).toBe(409)
+      expect((await api(`/${await staged(PNG)}/complete`, { json: {} }, stopped)).status).toBe(200)
+      expect((await api(`/${await staged(PNG)}/cancel`, { json: {} }, stopped)).status).toBe(200)
+      expect((await api(`/${file.id}/delete`, { json: { confirm: true } }, stopped)).status).toBe(200)
+      expect(await owed()).toEqual([])
+    })
+
+    test("a queue that refuses the announce leaves the change and its row", async () => {
+      const file = await upload()
+      const refusing: AdminDeps = {
+        ...deps,
+        announce: async () => {
+          throw new Error("the queue is down")
+        },
+      }
+      const changed = await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } }, refusing)
+      expect([changed.status, changed.body.alt]).toEqual([200, "A cat"])
+      expect(await owed()).toHaveLength(1)
+      await sweepDue(db)
+      expect(await owed()).toEqual([])
     })
 
     test("a sweep takes no ended upload once its time is over", async () => {
