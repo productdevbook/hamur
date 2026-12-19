@@ -35,6 +35,7 @@ import {
 import { codeControl, entryForm, issuesAt, refusalLine, type Control, type FormContext } from "./form.ts"
 import {
   linkAt,
+  MARKS as MARK_TAGS,
   marked,
   marksAt,
   replaceNode,
@@ -47,7 +48,7 @@ import {
   type Mark,
 } from "./inline.ts"
 import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl, withoutInline } from "./paste.ts"
-import { emptyOf, type JsonSchema } from "./schema.ts"
+import { emptyOf, takesProps, type JsonSchema } from "./schema.ts"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"
 
@@ -119,6 +120,25 @@ function textIn(nodes: readonly MdNode[]): MdNode[] {
   }
   return out
 }
+
+/** Whether `nodes` hold an image or a component, which the browser copies as the label it is drawn with. */
+const holdsAtom = (nodes: readonly MdNode[]): boolean =>
+  nodes.some(
+    (node) =>
+      typeof node !== "string" && (MARK_TAGS.has(node[0]) ? holdsAtom(node.slice(2) as MdNode[]) : node[0] !== "br"),
+  )
+
+/** `nodes` for a text that takes no line break, a heading or a cell. */
+const onOneLine = (nodes: readonly MdNode[]): MdNode[] =>
+  nodes.map((node): MdNode => {
+    if (typeof node === "string") return node
+    if (node[0] === "br") return " "
+    return MARK_TAGS.has(node[0]) ? [node[0], node[1], ...onOneLine(node.slice(2) as MdNode[])] : node
+  })
+
+/** The clipboard type of a copy with an image or a component: the key of `copied`, so nodes come from an editor of this page and no other site. */
+const COPIED_TYPE = "application/x-hamur-cms"
+let copied: { key: string; nodes: string } | undefined
 
 type Components = ReadonlyMap<string, AdminBlock & { props: string[] }>
 
@@ -714,13 +734,14 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   const undoButton = button("Undo", undo, { "aria-keyshortcuts": "Control+Z" })
   const redoButton = button("Redo", redo, { "aria-keyshortcuts": "Control+Shift+Z" })
 
+  const insertable = components.filter(({ schema }) => takesProps(schema as JsonSchema))
   const kinds: Array<[string, string, () => Block]> = [
     ["text", "Paragraph", () => paragraph()],
     ["pre", "Code", () => block("pre", {}, { code: "" })],
     ["table", "Table", newTable],
     ["img", "Image", () => block("img", { src: "", alt: "" })],
     ["hr", "Thematic break", () => block("hr")],
-    ...components.map(({ name }): [string, string, () => Block] => [
+    ...insertable.map(({ name }): [string, string, () => Block] => [
       `component:${name}`,
       componentName(name),
       () => block(name, newProps(name), { blocks: [] }),
@@ -932,12 +953,36 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   surface.addEventListener("drop", (event) => {
     if (hostAt(event.target)) event.preventDefault()
   })
+  for (const name of ["copy", "cut"] as const)
+    surface.addEventListener(name, (event) => {
+      const text = hostAt(event.target) && selected()
+      if (!text || text.start === text.end || !event.clipboardData) return
+      const nodes = slice(text.inline, text.start, text.end)
+      if (!holdsAtom(nodes)) return
+      event.preventDefault()
+      const selection = view.getSelection()!
+      const shown = el(doc, "div", {}, [selection.getRangeAt(0).cloneContents()])
+      copied = { key: String(Math.random()), nodes: JSON.stringify(nodes) }
+      event.clipboardData.setData(COPIED_TYPE, copied.key)
+      event.clipboardData.setData("text/html", shown.innerHTML)
+      event.clipboardData.setData("text/plain", selection.toString())
+      if (name === "cut") apply(insertInline(root, text.id, text.start, text.end, []))
+    })
   surface.addEventListener("paste", (event) => {
     if (!hostAt(event.target)) return
     event.preventDefault()
     const text = selected()
     if (!text || !event.clipboardData) return
     const { id, start, end } = text
+    const put = (next: Change) => {
+      const problem = documentProblem(astOf(next.root), [])
+      status.textContent = problem ? `Not pasted. ${problem.message}` : ""
+      if (!problem) apply(next)
+    }
+    if (copied && event.clipboardData.getData(COPIED_TYPE) === copied.key) {
+      const own = JSON.parse(copied.nodes) as MdNode[]
+      return put(insertInline(root, id, start, end, isBreaking(text.one) ? own : onOneLine(own)))
+    }
     const plain = event.clipboardData.getData("text/plain")
     let nodes: MdNode[]
     try {
@@ -948,11 +993,6 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     }
     const [only] = nodes
     if (only === undefined) return
-    const put = (next: Change) => {
-      const problem = documentProblem(astOf(next.root), [])
-      status.textContent = problem ? `Not pasted. ${problem.message}` : ""
-      if (!problem) apply(next)
-    }
     if (nodes.length === 1 && (only as MdElement)[0] === "p")
       return put(insertInline(root, id, start, end, isCell(text.one) ? inlineOf(nodes) : (only.slice(2) as MdNode[])))
     if (text.one.tag !== "p") return put(insertInline(root, id, start, end, inlineOf(nodes)))

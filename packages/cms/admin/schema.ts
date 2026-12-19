@@ -72,6 +72,26 @@ export function fieldOf(schema: JsonSchema): Field {
   }
 }
 
+/** Whether a form of `schema` can give a value the schema takes: a field it shows as JSON starts with its `default` or with nothing. */
+function isFillable(schema: JsonSchema): boolean {
+  const field = fieldOf(schema)
+  if (field.kind === "code") return "default" in schema
+  if (field.kind === "group") return isGroupFillable(field)
+  return field.kind !== "repeater" || !((schema.minItems as number) > 0) || isFillable(field.item)
+}
+
+const isGroupFillable = ({ properties, required }: Extract<Field, { kind: "group" }>): boolean => {
+  const schemas = new Map(properties)
+  return required.every((key) => schemas.has(key) && isFillable(schemas.get(key)!))
+}
+
+/** Whether the form of a component's `schema` can give every prop the component requires. */
+export function takesProps(schema: JsonSchema): boolean {
+  const field = fieldOf(schema)
+  if (field.kind === "group") return isGroupFillable(field)
+  return !UNRENDERED.some((key) => key in schema) && !(Array.isArray(schema.required) && schema.required.length)
+}
+
 /** The value a new field of `schema` starts with: its `default`, else an empty one of its kind. */
 export function emptyOf(schema: JsonSchema): unknown {
   if ("default" in schema) return structuredClone(schema.default)

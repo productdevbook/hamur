@@ -194,6 +194,30 @@ describe("a save", () => {
   })
 })
 
+describe("a save from a version another save replaced", () => {
+  const changed = (from: number, now: number) =>
+    `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`
+  const note = root(["note", { x: 1 }, p("n")])
+
+  test("is 409 before its blocks are checked against an entry that no longer has them", async () => {
+    await create("a", { body: root() })
+    await db.run`update cms_entries set body = ${JSON.stringify(note)} where id = 'a'`
+    expect((await send("PATCH", "c/posts/a", { version: 1, body: root(p("new")) }))[0]).toBe(200)
+    const [status, answer] = await send("PATCH", "c/posts/a", { version: 1, body: note })
+    expect([status, answer.message]).toEqual([409, changed(1, 2)])
+  })
+
+  test("is 409 for an entry of a file too", async () => {
+    const files = async () => [{ collection: "posts", id: "f", body: note }] as unknown as ContentEntry[]
+    const writer = { db, tenant: "a", user: "ada", announce: async () => {}, blocks, mixed: { maxRows: 9, files } }
+    await updateEntry(writer, "posts", "f", { version: 0, data: {}, body: root(p("new")) })
+    await expect(updateEntry(writer, "posts", "f", { version: 0, data: {}, body: note })).rejects.toMatchObject({
+      status: 409,
+      message: changed(0, 1),
+    })
+  })
+})
+
 describe("a block carries only what its propsSchema declares", () => {
   const evil = "<img src=x onerror=alert(1)>"
   const at = async (node: MdNode) =>
@@ -483,6 +507,31 @@ describe("a read", () => {
     await db.run`update cms_entries set version = version + 1 where id = 'a'`
     await read()
     expect(refused()).toHaveLength(2)
+  })
+
+  test("asks for the versions of all entries with a refused block at once, and answers without them", async () => {
+    lines.length = 0
+    let asked = 0
+    const check = createEntryCheck(() => {
+      asked++
+      return db
+    }, blocks)
+    const body = root(["callout", { type: "note" }])
+    const rows = Array.from({ length: 60 }, (_, index) => ({ id: `e${index}`, body }))
+    for (const { id } of rows) await create(id, {})
+    const checked = await check("a", "posts", rows)
+    expect(checked).toEqual(rows.map(({ id }) => ({ id, body: root(["html", {}]) })))
+    expect([asked, refused().length]).toEqual([1, 60])
+    await db.run`update cms_entries set version = version + 1 where id = 'e1'`
+    await check("a", "posts", rows.slice(0, 3))
+    expect([asked, refused().length]).toEqual([2, 61])
+    expect(refused().at(-1)).toContain('"posts/e1"')
+
+    const failing = createEntryCheck(() => {
+      throw new Error("down")
+    }, blocks)
+    expect(await failing("a", "posts", rows.slice(0, 1))).toEqual([{ id: "e0", body: root(["html", {}]) }])
+    expect(refused()).toHaveLength(62)
   })
 
   const readOf = (check = createEntryCheck(() => db, blocks), blocksFingerprint = "one") =>

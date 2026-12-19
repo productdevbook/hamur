@@ -63,6 +63,23 @@ export type EntryCheck = <T extends { id: string; body?: unknown }>(
   rows: readonly T[],
 ) => Promise<T[]>
 
+/** The ids one lookup of versions names: D1 binds at most 100 values. Of more entries it reads the versions of the whole collection. */
+const NAMED_MAX = 50
+
+/** The versions of the entries `ids`, as one statement however many they are. */
+const versionsOf = (tenant: string, collection: string, ids: readonly string[]) =>
+  createSqlFragment((dialect, first) => {
+    const values: string[] = []
+    const bound = (value: string) => {
+      values.push(value)
+      const index = first + values.length - 1
+      return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
+    }
+    const terms = [`tenant_id = ${bound(tenant)}`, `collection = ${bound(collection)}`]
+    if (ids.length <= NAMED_MAX) terms.push(`id IN (${ids.map(bound).join(", ")})`)
+    return { text: `SELECT id, version FROM cms_entries WHERE ${terms.join(" AND ")}`, values }
+  })
+
 /**
  * The check every answer made from rows reads them through: pages, the search index, the raw Markdown, `/llms.txt` and feeds. A block its
  * `propsSchema` refuses, and a prop it does not declare, gives none of them anything; one check for all of them logs it once.
@@ -70,21 +87,13 @@ export type EntryCheck = <T extends { id: string; body?: unknown }>(
 export function createEntryCheck(database: () => Database, blocks: AppBlocks): EntryCheck {
   const checkBlocks = createBlockCheck(blocks)
   return (tenant, collection, rows) =>
-    Promise.all(
-      rows.map((row) =>
-        checkBlocks(row, {
-          tenant,
-          collection,
-          id: row.id,
-          version: async () => {
-            const found = await database().first<{
-              version: number | string
-            }>`select version from cms_entries where tenant_id = ${tenant} and collection = ${collection} and id = ${row.id}`
-            return Number(found?.version ?? 0)
-          },
-        }),
-      ),
-    )
+    checkBlocks(tenant, collection, rows, async (ids) => {
+      const found = await database().sql<{
+        id: string
+        version: number | string
+      }>`${versionsOf(tenant, collection, ids)}`
+      return new Map(found.map(({ id, version }) => [String(id), Number(version)]))
+    })
 }
 
 export interface EntryStoreOptions {

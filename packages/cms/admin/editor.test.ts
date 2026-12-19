@@ -154,8 +154,11 @@ type Event = InstanceType<typeof window.Event>
 
 /** A block editor of `nodes`, and what a person does in it; jsdom edits no text, so `type` changes it as a browser does. */
 function editing(...nodes: MdNode[]) {
+  return editingWith([CALLOUT, { name: "wild", schema: {}, props: null }], ...nodes)
+}
+function editingWith(blocks: AdminBlock[], ...nodes: MdNode[]) {
   const editor = blockEditor(
-    { doc, references: async () => [], blocks: [CALLOUT, { name: "wild", schema: {}, props: null }] },
+    { doc, references: async () => [], blocks },
     "Body",
     nodes.length ? ["root", {}, ...nodes] : undefined,
   )
@@ -221,6 +224,14 @@ function editing(...nodes: MdNode[]) {
     Object.assign(event, { clipboardData: { getData: (kind: string) => data[kind] ?? "" } })
     fire(event)
   }
+  /** What a copy or a cut puts on the clipboard; nothing when it is left to the browser. */
+  const take = (name: "copy" | "cut") => {
+    const data: Record<string, string> = {}
+    const event = new window.Event(name, { bubbles: true, cancelable: true })
+    Object.assign(event, { clipboardData: { setData: (kind: string, text: string) => void (data[kind] = text) } })
+    fire(event)
+    return data
+  }
   const value = () => editor.value() as MdNode[] | undefined
   return {
     editor,
@@ -234,6 +245,7 @@ function editing(...nodes: MdNode[]) {
     choose,
     fill,
     paste,
+    take,
     nodes: () => value()?.slice(2) ?? [],
   }
 }
@@ -508,6 +520,73 @@ describe("the block editor", () => {
     expect(all(".cms-blocks script, .cms-blocks img, .cms-blocks i")).toEqual([])
   })
 
+  test("an image and a component of a text that is cut or copied are pasted whole, from this page alone", () => {
+    const img: MdNode = ["img", { src: "/a.png", alt: "A" }]
+    const callout: MdNode = ["callout", { type: "tip", title: "T" }, "in"]
+    const { all, host, select, take, paste, nodes } = editing(p("ab ", img, callout, " c"), p("x"), ["h2", {}, "h"])
+    const text = all<HTMLElement>("[data-text]")[0]!
+    select(text, 1, text.textContent!.length)
+    const cut = take("cut")
+    expect(nodes()[0]).toEqual(p("a"))
+    select(host("x"), 1)
+    paste(cut)
+    expect(nodes()[1]).toEqual(p("xb ", img, callout, " c"))
+    select(host("h"), 1)
+    paste({ "application/x-hamur-cms": "another page's", "text/plain": "!" })
+    expect(nodes()[2]).toEqual(["h2", {}, "h!"])
+    select(host("a"), 0, 1)
+    expect(take("copy")).toEqual({})
+  })
+
+  test("a line break copied with an image is a space in a heading", () => {
+    const img: MdNode = ["img", { src: "/a.png", alt: "A" }]
+    const { all, host, select, take, paste, nodes } = editing(p("a", ["br", {}], img, " c"), ["h2", {}, "h"])
+    const text = all<HTMLElement>("[data-text]")[0]!
+    select(text, 0, text.textContent!.length)
+    const copy = take("copy")
+    select(host("h"), 1)
+    paste(copy)
+    expect(nodes()).toEqual([p("a", ["br", {}], img, " c"), ["h2", {}, "ha ", img, " c"]])
+  })
+
+  test("a component that requires a prop its form cannot render is not offered, and a stored one is still edited", () => {
+    const tags = { type: "array", items: { type: "string" } }
+    const named = (name: string, schema: Record<string, unknown>): AdminBlock => ({ name, schema, props: ["tags"] })
+    const of = (schema: Record<string, unknown>, required: string[] = []) => ({
+      type: "object",
+      properties: { tags: schema },
+      required,
+    })
+    const { all } = editingWith(
+      [
+        CALLOUT,
+        named("needed", of(tags, ["tags"])),
+        named("grouped", of(of(tags, ["tags"]), ["tags"])),
+        named("either", { anyOf: [of(tags), of({ type: "string" })] }),
+        named("loose", of(tags)),
+        named("filled", of({ ...tags, default: [] }, ["tags"])),
+      ],
+      ["needed", { tags: ["a"] }],
+    )
+    const offered = all("option").map((one) => one.textContent)
+    expect(
+      ["Callout", "Needed", "Grouped", "Either", "Loose", "Filled"].filter((name) => offered.includes(name)),
+    ).toEqual(["Callout", "Loose", "Filled"])
+    expect(all(".cms-component")).toHaveLength(1)
+  })
+
+  test("a component is inserted without the optional group nobody filled in", () => {
+    const link = { type: "object", properties: { href: { type: "string" } }, required: ["href"] }
+    const card: AdminBlock = { name: "card", schema: { type: "object", properties: { link } }, props: ["link"] }
+    const { all, select, choose, press, fill, nodes } = editingWith([card], p("a"))
+    select(all<HTMLElement>("[data-text]")[0]!, 1)
+    choose("Block to insert", "component:card")
+    press("Insert block")
+    expect(nodes()[1]).toEqual(["card", {}])
+    fill(all<HTMLInputElement>(".cms-component input")[0]!, "/b")
+    expect(nodes()[1]).toEqual(["card", { link: { href: "/b" } }])
+  })
+
   test("two paragraphs pasted into a later paragraph of an item stand in it", () => {
     const { host, select, paste, nodes } = editing(["ul", {}, ["li", {}, p("one"), p("two")]])
     select(host("two"), 3)
@@ -705,6 +784,57 @@ test("a refused save shows each issue at its block, a prop's beside its field, u
   }
   await save(200, { version: 3 })
   expect([doc.body.querySelector(".cms-notice")!.textContent, errors()]).toEqual(["Saved", []])
+})
+
+test("a Save pressed while a write runs stores what was edited meanwhile, once that write has ended", async () => {
+  const sent: Array<[string, unknown]> = []
+  const waiting: Array<() => void> = []
+  const api = createApi("/admin", async (url, init = {}) => {
+    if (init.method) {
+      sent.push([url.slice("/admin/api/c/posts/".length), JSON.parse(String(init.body))])
+      const version = sent.length + 1
+      await new Promise<void>((resolve) => waiting.push(resolve))
+      return Response.json({ version })
+    }
+    const entry = { id: "hello", collection: "posts", locale: "", path: null, data: { title: "A" }, body: null }
+    return Response.json({ entry, status: "draft", version: 1, trashed: false, page: null })
+  })
+  const collection = {
+    name: "posts",
+    type: "data" as const,
+    schema: { type: "object", properties: { title: { type: "string" } } },
+  }
+  const page = editorPage({ doc, api, base: "/admin", collection, id: "hello", open: () => {} })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  const title = [...doc.body.querySelectorAll("input")].find((input) => input.value === "A")!
+  const answered = async () => {
+    waiting.shift()!()
+    for (let i = 0; i < 10; i++) await settle()
+  }
+  title.value = "B"
+  byText("Save").click()
+  title.value = "C"
+  byText("Save").click()
+  await settle()
+  expect(sent).toEqual([["hello", { version: 1, data: { title: "B" } }]])
+  await answered()
+  expect(sent.slice(1)).toEqual([["hello", { version: 2, data: { title: "C" } }]])
+  byText("Save").click()
+  await answered()
+  expect(sent).toHaveLength(2)
+  expect(doc.body.querySelector(".cms-notice")!.textContent).toBe("Saved")
+
+  byText("Publish").click()
+  title.value = "D"
+  byText("Save").click()
+  await settle()
+  await answered()
+  expect(sent.slice(2)).toEqual([
+    ["hello/publish", { version: 3 }],
+    ["hello", { version: 4, data: { title: "D" } }],
+  ])
+  await answered()
 })
 
 test("an image with an address it refuses stops Save, which names it, until the address is one it takes", async () => {

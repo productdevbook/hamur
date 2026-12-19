@@ -317,6 +317,18 @@ export function editorField(ctx: FormContext, label: string, schema: JsonSchema,
   return { element, value: control.value, refuse: control.refuse }
 }
 
+/** `control` of a group the entry does not have, whose key is left out while its fields hold what they started with. */
+function optional(control: Control): Control {
+  const first = control.value()
+  return {
+    ...control,
+    value: () => {
+      const now = control.value()
+      return same(now, first) ? undefined : now
+    },
+  }
+}
+
 /** The control of one field of `schema`, holding `value`. */
 export function fieldControl(
   ctx: FormContext,
@@ -328,10 +340,11 @@ export function fieldControl(
   const field = fieldOf(schema)
   const id = nextId()
   switch (field.kind) {
-    case "group":
-      return isObject(value)
-        ? groupControl(ctx, field, value, label)
-        : unchanged(groupControl(ctx, field, value, label), value)
+    case "group": {
+      const control = groupControl(ctx, field, value, label)
+      if (value === undefined) return required ? control : optional(control)
+      return isObject(value) ? control : unchanged(control, value)
+    }
     case "repeater":
       return Array.isArray(value)
         ? repeaterControl(ctx, label, field.item, value)

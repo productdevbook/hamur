@@ -154,8 +154,8 @@ test("no stored tree, saved or written straight to the row, renders a handler, a
       saved++
       expectSafe({ [field]: text }, round)
     }
-    const id = { tenant: "a", collection: "posts", id: "a", version: async () => round }
-    expectSafe(await check(row, id), round)
+    const [checked] = await check("a", "posts", [{ ...row, id: "a" }], async () => new Map([["a", round]]))
+    expectSafe(checked!, round)
   }
   expect(saved).toBeGreaterThan(500)
   expect(lines.size).toBeGreaterThan(5)

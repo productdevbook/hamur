@@ -110,14 +110,25 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const page = el(doc, "input", { id: "cms-entry-page", type: "text", value: own }) as HTMLInputElement
 
     let isBusy = false
-    /** Runs one write at a time, since each needs the version the one before it answers. */
+    let isSaveAsked = false
+    let stored: string | undefined
+    const written = () => JSON.stringify([form.value(), bodyText(), path?.value])
+    /** Runs one write at a time, since each needs the version the one before it answers; a save asked for meanwhile follows when there is more to store. */
     const once = (run: () => Promise<void>) => async () => {
-      if (isBusy) return
+      if (isBusy) {
+        isSaveAsked ||= run === save
+        return
+      }
       isBusy = true
       try {
         await run()
+        while (isSaveAsked) {
+          isSaveAsked = false
+          if (written() !== stored) await save()
+        }
       } finally {
         isBusy = false
+        isSaveAsked = false
       }
     }
     const write = async (
@@ -147,6 +158,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       own = again.data.page ?? ""
     }
     const create = async () => {
+      const sent = written()
       const sentBody = bodyText()
       const answer = await api.send<{ id: string; version: number }>("POST", list, {
         data: form.value(),
@@ -156,6 +168,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       if (!answer.ok) return failed(answer, "save")
       id = answer.data.id
       version = answer.data.version
+      stored = sent
       savedBody = sentBody
       heading.textContent = id
       for (const native of later) native.disabled = false
@@ -172,6 +185,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         return refused.focus()
       }
       if (id === undefined) return create()
+      const sent = written()
       const sentBody = bodyText()
       const isSaved = await write(
         () =>
@@ -184,7 +198,10 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         "Saved",
         "save",
       )
-      if (isSaved) savedBody = sentBody
+      if (isSaved) {
+        stored = sent
+        savedBody = sentBody
+      }
       if (path?.value !== saved) await readPage()
     }
     const publish = async () => {
@@ -204,6 +221,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const trash = async () => {
       const result = await api.send<{ version: number }>("DELETE", target(), { version })
       if (!result.ok) return failed(result, "trash")
+      isSaveAsked = false
       ctx.open(`/${list}`)
     }
     const share = async () => {

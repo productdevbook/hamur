@@ -58,9 +58,7 @@ export function declaredProps(schema: Record<string, unknown>): string[] | null 
   return [...names].sort()
 }
 
-const COMPONENT = /^ {2}("(?:[^"\\]|\\.)*"): \(\) => import\(("(?:[^"\\]|\\.)*")\),$/gm
 const SCRIPT = /\.[cm]?[jt]sx?$/
-const PROPS_FILE = /\.props\.[jt]s$/
 
 /** The file with the `propsSchema` of the component `file`: its `<Name>.props.ts`, else a script that exports one itself. */
 async function schemaFile(file: string): Promise<string | undefined> {
@@ -75,15 +73,12 @@ async function schemaFile(file: string): Promise<string | undefined> {
 }
 
 /**
- * The components that are blocks, by name, from the list the core writes of the components directory of the app and its layers. The
+ * The components that are blocks, by name, of those a document names in the components directory of the app and its layers. The
  * build imports the file with the `propsSchema`, so a `.vue` or `.svelte` component is a block through its `<Name>.props.ts`.
  */
 export async function readBlocks(hamur: HamurContext): Promise<Block[]> {
-  const listed = await hamur.vfs.source("#hamur/markdown-components", "server")
   const blocks: Block[] = []
-  for (const [, name, path] of listed.matchAll(COMPONENT)) {
-    const component = JSON.parse(path!) as string
-    if (PROPS_FILE.test(component)) continue
+  for (const { name, file: component } of hamur.documentComponents ?? []) {
     const file = await schemaFile(component)
     if (!file) continue
     const loaded = (await import(`${pathToFileURL(file).href}?t=${statSync(file).mtimeMs}`)) as {
@@ -93,7 +88,7 @@ export async function readBlocks(hamur: HamurContext): Promise<Block[]> {
     if (typeof propsSchema?.["~standard"]?.validate !== "function") throw new DiagnosticError(HAMUR_E7127, { file })
     const schema = inputSchema(propsSchema)
     blocks.push({
-      name: JSON.parse(name!) as string,
+      name,
       schema,
       props: declaredProps(schema),
       file,

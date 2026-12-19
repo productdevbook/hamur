@@ -576,6 +576,8 @@ async function editFileEntry(
     await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
+  const now = stored ? versionOf(stored.version) : 0
+  if (now !== edit.version) throw changed(edit.version, now)
   const entry = current ? mergeRows(collection, [file], [current])[0]! : file
   await checkDocuments(writer, collection, id, edit, { data: entry, body: (entry as { body?: unknown }).body })
   // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
@@ -592,7 +594,6 @@ async function editFileEntry(
   assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
   const state = async () => (await mixedState(file, { id, ...row }))!
   if (!stored) {
-    if (edit.version !== 0) throw changed(edit.version, 0)
     await checkMixedRows(db, tenant, collection, id, maxRows)
     const version = await insertRow(
       writer,
@@ -636,11 +637,14 @@ export async function updateEntry(
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
   const stored = await db.first<{
+    version: number | string
     data: unknown
     body: unknown
     path: string | null
     locale: string
-  }>`SELECT data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  }>`SELECT version, data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const now = stored ? versionOf(stored.version) : edit.version
+  if (now !== edit.version) throw changed(edit.version, now)
   await checkDocuments(
     writer,
     collection,

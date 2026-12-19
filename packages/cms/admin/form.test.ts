@@ -347,3 +347,15 @@ test("the entry form is the schema's fields, labelled by title or key, each with
   type(title, "")
   expect(form.value()).toEqual({ extra: true, title: "", views: 3, tags: [] })
 })
+
+test("an optional group the entry does not have is left out until one of its fields is changed", () => {
+  const link = { type: "object", properties: { href: { type: "string" } }, required: ["href"] }
+  const optional = render(link, undefined)
+  expect(optional.value()).toBeUndefined()
+  type(one("input"), "/a")
+  expect(optional.value()).toEqual({ href: "/a" })
+  type(one("input"), "")
+  expect(optional.value()).toBeUndefined()
+  expect(render(link, undefined, ctx(), true).value()).toEqual({ href: "" })
+  expect(render(link, { href: "" }).value()).toEqual({ href: "" })
+})

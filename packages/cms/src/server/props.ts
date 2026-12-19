@@ -366,42 +366,49 @@ const BODIES: readonly string[] = ["body", "excerpt"]
 /** The lines logged, so that one stands once per entry version; emptied when it grows past this. */
 const LOGGED_MAX = 10_000
 
-/** An entry a query reads, as the log names it; `version` is read when a block of it is refused. */
-export interface ReadEntry {
-  tenant: string
-  collection: string
-  id: string
-  version(): Promise<number>
-}
-
 /**
- * Checks the blocks of a stored entry again as it is read, since a row can be older than the component's `propsSchema` or written past the
+ * Checks the blocks of stored entries again as they are read, since a row can be older than the component's `propsSchema` or written past the
  * admin: a prop or slot a block may not carry is left out, a block whose props fail and a value that is no node become a node that renders
- * nothing, the lists and objects of data past the bounds of a save are left out, and a line names each once per entry version.
+ * nothing, the lists and objects of data past the bounds of a save are left out, and a line names each once per entry version,
+ * which `versionsOf` gives for the entries with a line, asked once a read; a failure of it fails no read.
  */
 export function createBlockCheck(
   blocks: AppBlocks,
   warn: (line: string, tenant: string) => void = (line, tenant) =>
     useLogger().child({ name: "cms", tenant }).warn(line),
-): <T extends object>(value: T, entry: ReadEntry) => Promise<T> {
+): <T extends { id: string }>(
+  tenant: string,
+  collection: string,
+  rows: readonly T[],
+  versionsOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, number>>,
+) => Promise<T[]> {
   const logged = new Set<string>()
-  return async (value, { tenant, collection, id, version }) => {
-    const lines = new Set<string>()
-    const entry = `entry ${JSON.stringify(`${collection}/${id}`)}`
-    const refused: Refused = (what, tag) =>
-      void lines.add(
-        `cms: ${tag === undefined ? entry : `block ${JSON.stringify(componentName(tag))} of ${entry}`} ${what}`,
-      )
-    const checked = await reader(blocks, refused)(value)
-    if (!lines.size) return checked
-    const at = await version()
-    for (const line of lines) {
-      const key = JSON.stringify([tenant, at, line])
-      if (logged.has(key)) continue
-      if (logged.size >= LOGGED_MAX) logged.clear()
-      logged.add(key)
-      warn(line, tenant)
-    }
+  return async (tenant, collection, rows, versionsOf) => {
+    const linesOf = new Map<string, Set<string>>()
+    const checked = await Promise.all(
+      rows.map((row) => {
+        const { id } = row
+        const entry = `entry ${JSON.stringify(`${collection}/${id}`)}`
+        const refused: Refused = (what, tag) => {
+          const lines = linesOf.get(id) ?? new Set()
+          linesOf.set(id, lines)
+          lines.add(
+            `cms: ${tag === undefined ? entry : `block ${JSON.stringify(componentName(tag))} of ${entry}`} ${what}`,
+          )
+        }
+        return reader(blocks, refused)(row)
+      }),
+    )
+    if (!linesOf.size) return checked
+    const versions = await versionsOf([...linesOf.keys()]).catch(() => new Map<string, number>())
+    for (const [id, lines] of linesOf)
+      for (const line of lines) {
+        const key = JSON.stringify([tenant, versions.get(id) ?? 0, line])
+        if (logged.has(key)) continue
+        if (logged.size >= LOGGED_MAX) logged.clear()
+        logged.add(key)
+        warn(line, tenant)
+      }
     return checked
   }
 }
