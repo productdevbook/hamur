@@ -2125,6 +2125,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6826](/errors/HAMUR_E6826) | addNotification got a name no notification can have |  |
 | [HAMUR_E6827](/errors/HAMUR_E6827) | addNotification without @hamur/notifications |  |
 | [HAMUR_E6828](/errors/HAMUR_E6828) | Two modules add one notification name |  |
+| [HAMUR_E6829](/errors/HAMUR_E6829) | The id of a notification is empty or no string |  |
 
 ## @hamur/tailwind (7001 – 7100)
 

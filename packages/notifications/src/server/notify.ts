@@ -4,6 +4,7 @@ import { CHANNELS, type Delivery, type Recipient } from "../types.ts"
 import type { QueuedDelivery } from "./queue.ts"
 import { deliver, shownDelivery, type DeliverDeps } from "./deliver.ts"
 import { HAMUR_E6811 } from "../diagnostics/HAMUR_E6811.ts"
+import { HAMUR_E6829 } from "../diagnostics/HAMUR_E6829.ts"
 
 export interface NotifyDeps extends DeliverDeps {
   /** `notifications.queue`. */
@@ -31,6 +32,16 @@ function uuidV7(): string {
   return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`
 }
 
+/** The UUID v8 of a delivery of the fact `fact`: the same for the same notification, channel and recipient, and no other. */
+async function factId(fact: string, name: string, channel: string, { type, id }: Recipient): Promise<string> {
+  const text = new TextEncoder().encode(JSON.stringify([fact, name, channel, type, id]))
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", text)).subarray(0, 16)
+  bytes[6] = (bytes[6]! & 0x0f) | 0x80
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")
+}
+
 /** Every queued run, before the first is handed off: one the queue cannot take rejects the call with nothing queued. */
 async function prepareAll(
   deps: NotifyDeps,
@@ -53,9 +64,12 @@ export function createNotify(deps: NotifyDeps) {
     to: Recipient | readonly Recipient[],
     name: string,
     input: unknown,
-    options: { queue?: boolean } = {},
+    options: { queue?: boolean; id?: string } = {},
   ): Promise<void> {
     const label = `notify(${JSON.stringify(name)})`
+    const { id: fact } = options
+    if (fact !== undefined && (typeof fact !== "string" || fact === ""))
+      throw new DiagnosticError(HAMUR_E6829, { label, got: JSON.stringify(fact) })
     const site = deps.site()
     const definition = await deps.load(name)
     const result = await definition.input["~standard"].validate(input)
@@ -71,7 +85,7 @@ export function createNotify(deps: NotifyDeps) {
       const recipient = recipientOf(given)
       for (const channel of definition.via?.(recipient, result.value) ?? defined) {
         const delivery: Delivery = {
-          id: uuidV7(),
+          id: fact === undefined ? uuidV7() : await factId(fact, name, channel, recipient),
           name,
           channel,
           to: recipient,
