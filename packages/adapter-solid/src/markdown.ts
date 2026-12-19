@@ -1,6 +1,6 @@
 import { createComponent, createMemo, createSignal, NotReadyError, untrack, useContext, type Component } from "solid-js"
 import { isServer, type JSX } from "@solidjs/web"
-import { documentComponents, documentFiles } from "hamur/adapter"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
 import { AppContext } from "./context.ts"
 import { renderAgainAfter } from "./island-html.ts"

@@ -1,4 +1,4 @@
-import { documentComponents, documentFiles } from "hamur/adapter"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
 import { currentState, keepDocument, paintCount, repaintWithData } from "./context.ts"
 import { renderAgainAfter } from "./island-html.ts"

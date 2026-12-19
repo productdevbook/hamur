@@ -1,5 +1,5 @@
 import type { JSXOutput } from "@qwik.dev/core"
-import { documentComponents, documentFiles } from "hamur/adapter"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.tsx"
 import { useApp } from "./request.tsx"

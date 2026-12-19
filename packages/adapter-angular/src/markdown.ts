@@ -1,5 +1,5 @@
 import { Component, PendingTasks, inject, signal, type Type } from "@angular/core"
-import { documentComponents, documentFiles } from "hamur/adapter"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
 import { MarkdownTree, type MarkdownTreeProps, type ShownDocument } from "./markdown-tree.ts"
 

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  import { documentComponents, documentFiles } from "hamur/adapter"
+  import { documentComponents, documentFiles } from "hamur/adapter/documents"
   import list from "#hamur/markdown-components"
 
   const files = /* @__PURE__ */ documentFiles(list)
