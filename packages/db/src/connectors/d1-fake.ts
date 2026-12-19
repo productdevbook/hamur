@@ -19,11 +19,14 @@ function bindable(value: unknown): SQLQueryBindings {
 function checkPatterns(text: string, values: readonly SQLQueryBindings[]): void {
   let next = 0
   let pattern = false
-  for (const [token, number] of text.matchAll(/'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\?(\d+)?|\w+|\S/g)) {
+  for (const [token, number] of text.matchAll(
+    /'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|\?(\d+)?|\w+|\S/g,
+  )) {
+    if (/^(?:--|\/\*)/.test(token) || (pattern && token === "(")) continue
     let value: unknown
     if (token.startsWith("?")) {
       const index = number ? Number(number) - 1 : next
-      next = index + 1
+      next = Math.max(next, index + 1)
       value = values[index]
     } else if (token.startsWith("'")) value = token.slice(1, -1).replaceAll("''", "'")
     if (pattern && typeof value === "string" && Buffer.byteLength(value) > 50)
@@ -98,6 +101,7 @@ export function fakeD1(path = ":memory:") {
       const lines = text.trim().split("\n")
       for (const [index, line] of lines.entries()) {
         try {
+          checkPatterns(line, [])
           db.run(line)
         } catch (error) {
           throw new Error(`D1_EXEC_ERROR: Error in line ${index + 1}: ${line}: ${(error as Error).message}`)

@@ -33,7 +33,7 @@ const shown = (value: unknown): string => (typeof value === "string" ? JSON.stri
 export function addImageBlobStore(path: string, prefix: string): void {
   if (typeof path !== "string" || !isAbsolute(path) || !/\.(?:ts|m?js)$/.test(path))
     throw new DiagnosticError(HAMUR_E6046, { shown: shown(path) })
-  if (typeof prefix !== "string" || !/^\/(?:.*\/)?$/.test(prefix))
+  if (typeof prefix !== "string" || !/^\/(?!_https?\/)(?:.*\/)?$/.test(prefix))
     throw new DiagnosticError(HAMUR_E6047, { shown: shown(prefix) })
   const hamur = useHamur()
   added.set(hamur, [...blobStoresOf(hamur), { prefix, file: path }])
