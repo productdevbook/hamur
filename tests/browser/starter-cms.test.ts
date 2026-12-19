@@ -7,7 +7,7 @@ const OWN = ["app/plugins/account.client.ts", "app/pages/login.ts", "app/pages/s
 const FILES = {
   "hamur.config.ts": `import { defineConfig } from "hamur"
 
-export default defineConfig({ framework: "html", app: { baseURL: "/cms/" } })
+export default defineConfig(() => ({ framework: "html", app: { baseURL: "/cms/" } }))
 `,
   "app/pages/admin/index.ts": 'export default () => "<h1>Admin</h1>"\n',
   "app/pages/admin/posts.ts": 'export default () => "<h1>Posts</h1>"\n',
