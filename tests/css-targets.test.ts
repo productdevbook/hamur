@@ -3,7 +3,6 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
-import { atLeast } from "../packages/hamur/src/shared/runtimes.ts"
 import { createApp, linkPackages } from "./utils/app.ts"
 import { devFixture, outputText } from "./utils/vite-compat.ts"
 
@@ -37,8 +36,8 @@ test("hamur build writes a stylesheet and ?inline for the browsers of CSS_TARGET
   for (const name of ["page", "text"]) expectOlder(text, name)
   expect(text).toContain(".scheme{color:#333}")
   expect(text).toMatch(/@supports ?\(color: ?light-dark\(/)
-  // Bun 1.5 leaves `light-dark()` as written for every target.
-  expect(text.includes(".scheme{color:light-dark(#333,#eee)}")).toBe(atLeast(Bun.version, "1.5.0"))
+  // Bun leaves `light-dark()` as written for every target.
+  expect(text).toContain(".scheme{color:light-dark(#333,#eee)}")
 }, 60_000)
 
 test("hamur dev writes a stylesheet for the same browsers", async () => {

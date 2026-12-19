@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { join } from "node:path"
-import { atLeast } from "../../packages/hamur/src/shared/runtimes.ts"
 import {
   browserDescribe,
   browserTest,
@@ -198,7 +197,6 @@ browserDescribe("qwik · dev", () => {
 })
 
 browserDescribe("Bun on its own, a module that imports itself (oven-sh/bun#40248)", () => {
-  const fixed = atLeast(Bun.version, "1.5.0")
   let child: Bun.Subprocess<"ignore", "pipe", "inherit"> | undefined
   let origin = ""
   beforeAll(async () => {
@@ -225,26 +223,16 @@ browserDescribe("Bun on its own, a module that imports itself (oven-sh/bun#40248
   })
 
   browserTest(
-    fixed ? "reads its own export in the dev bundler" : "gets a null namespace from the dev bundler before Bun 1.5.0",
+    "reads its own export in the dev bundler",
     { label: "bun-self-import", origin: () => origin },
     async (page) => {
       await page.gotoScriptFree("/")
-      if (fixed) {
-        await page.waitFor(
-          () => page.evaluate<string | null>("document.body.dataset.answer ?? null"),
-          (answer) => answer === "42",
-          "the module's answer",
-        )
-        expect(page.problems()).toEqual([])
-        return
-      }
-      const reported = await page.waitFor(
-        async () => page.problems().join("\n"),
-        (text) => text.includes("TypeError"),
-        "the module's TypeError",
+      await page.waitFor(
+        () => page.evaluate<string | null>("document.body.dataset.answer ?? null"),
+        (answer) => answer === "42",
+        "the module's answer",
       )
-      expect(reported).toContain("TypeError: Cannot read properties of null (reading 'answer')")
-      expect(await page.evaluate<string | null>("document.body.dataset.answer ?? null")).toBeNull()
+      expect(page.problems()).toEqual([])
     },
   )
 })

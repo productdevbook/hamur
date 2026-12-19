@@ -150,7 +150,7 @@ export function svgModules(hamur: HamurContext) {
 /**
  * Loads a script import of an asset file as `export default "<url>"`, or, for the `hamur-asset` modules `hamur-query` resolves, as the `ImageMeta` of the file for `?meta`;
  * `url` names the file and may emit it. `?placeholder` loads the ThumbHash data URL of `Bun.Image#placeholder()`. A CSS
- * `url()` (kind `url-token`, `internal` before Bun 1.5) keeps Bun's own handling unless `cssUrl` answers a URL for the file; `@import` is never touched.
+ * `url()` (kind `url-token`) keeps Bun's own handling unless `cssUrl` answers a URL for the file; `@import` is never touched.
  * An import with `with { type: "<t>" }`, `<t>` other than `"file"`, is Bun's: Bun 1.4.4 passes no attributes to `onResolve`,
  * so the importer's source says.
  */
@@ -174,7 +174,7 @@ export function assetPlugin(
       build.onResolve(
         { filter: extensionFilter([...ASSET_EXTENSIONS, ...hamur.options.build.assetsInclude]) },
         async ({ path, resolveDir, kind, importer, namespace }) => {
-          if (kind === "url-token" || kind === "internal") {
+          if (kind === "url-token") {
             if (CSS_ROOT.test(path)) {
               const url = publicCssUrl(hamur, path, importer, resolveDir)
               if (url !== undefined) return { path: url, external: true }

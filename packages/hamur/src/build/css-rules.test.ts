@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { atLeast } from "../shared/runtimes.ts"
 import { cssRulesStep, keepCssRules } from "./css-rules.ts"
 import { CSS_TARGET } from "./css-targets.ts"
 import { withChain } from "./transform-chain.ts"
@@ -101,7 +100,7 @@ describe("a strict media range does not match at its bound", () => {
 })
 
 test("the step covers a file no plugin loads, an @import and the CSS a plugin returns for a style block or a Sass file", async () => {
-  const css = (name: string) => `.d{--${name}1:1}.x{color:red}.d{--${name}2:1}`
+  const css = (name: string) => `.d{--${name}1:1}.${name}x{color:red}.d{--${name}2:1}`
   const loads: Bun.BunPlugin = {
     name: "loads",
     setup(build) {
@@ -126,18 +125,12 @@ test("the step covers a file no plugin loads, an @import and the CSS a plugin re
   }
 })
 
-describe("Bun on its own needs keepCssRules before 1.5.0 (oven-sh/bun#47025)", () => {
-  const fixed = atLeast(Bun.version, "1.5.0")
+describe("Bun on its own, without keepCssRules (oven-sh/bun#47025)", () => {
   for (const [name, css] of LOST)
-    test(`${name}: ${fixed ? "every declaration is built" : "a rule is dropped"}`, async () => {
-      const built = new Set(declarations(await bundle(css)))
-      const written = new Set(declarations(css))
-      if (fixed) expect(built).toEqual(written)
-      else expect(built.size).toBeLessThan(written.size)
+    test(`${name}: every declaration is built`, async () => {
+      expect(new Set(declarations(await bundle(css)))).toEqual(new Set(declarations(css)))
     })
-  test(`width < 1280px ${fixed ? "does not match" : "matches"} at 1280px`, async () => {
-    expect(await bundle("@media (width < 1280px){.a{color:red}}")).toStartWith(
-      `@media (max-width:${fixed ? "1279.98px" : "1280px"})`,
-    )
+  test("width < 1280px does not match at 1280px", async () => {
+    expect(await bundle("@media (width < 1280px){.a{color:red}}")).toStartWith("@media (max-width:1279.98px)")
   })
 })

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { atLeast } from "../shared/runtimes.ts"
 import { protectCssDir, restoreCssDir } from "./css-dir.ts"
 import { CSS_TARGET } from "./css-targets.ts"
 
@@ -65,10 +64,9 @@ const KEPT = [
   "transition-property:border-start-start-radius",
 ]
 
-/** Bun 1.5 keeps `:dir()`; it still lowers the logical properties for a browser without them. */
-const keeps = (css: string) => atLeast(Bun.version, "1.5.0") && css.includes(":dir(")
+const keeps = (css: string) => css.includes(":dir(")
 
-describe("Bun on its own lowers these forms to :lang(), up to 1.5.0 also :dir() (oven-sh/bun#40361)", () => {
+describe("Bun on its own lowers the logical forms to :lang() and keeps :dir() (oven-sh/bun#40361)", () => {
   for (const css of LOWERED)
     test(`${css} is ${keeps(css) ? "kept" : "lowered"}`, async () => {
       expect((await bundle(css)).includes(":lang(")).toBe(!keeps(css))

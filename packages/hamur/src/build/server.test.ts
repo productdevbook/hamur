@@ -552,7 +552,8 @@ test(
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "node", node: { requestTimeout: 31000, headersTimeout: 11000, maxConnections: 7 } }));`,
     )
     const text = await Bun.file(join(app.root, ".output/server/index.mjs")).text()
-    expect(text).toMatch(/node:\s*\{\s*requestTimeout:\s*31000,\s*headersTimeout:\s*11000,\s*maxConnections:\s*7\s*\}/)
+    const node = /\bnode:\s*(\{\s*"?requestTimeout"?:[^{}]*\})/.exec(text)?.[1]
+    expect((0, eval)(`(${node})`)).toEqual({ requestTimeout: 31000, headersTimeout: 11000, maxConnections: 7 })
   },
   LOAD_TIMEOUT,
 )
