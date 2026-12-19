@@ -1,7 +1,7 @@
 import { defineMiddleware, getRequestIP, rateLimit } from "hamur/server"
 import { emailOf } from "./utils/email.ts"
 
-/** What one address may ask of the password hash, sign-ups and logins together. */
+/** What one address may ask of the password hash; each handler it stands on counts apart. */
 export const addressLimit = defineMiddleware({ server: rateLimit({ limit: 20, window: 60 }) })
 
 /** One address's guesses at one account, which lock nobody else out of it. */

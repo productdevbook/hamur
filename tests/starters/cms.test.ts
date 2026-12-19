@@ -327,17 +327,19 @@ for (const runtime of RUNTIMES) {
         )
 
         test(
-          "one address signs up and logs in twenty times a minute, whatever the emails",
+          "one address signs up twenty times a minute and logs in twenty times, whatever the emails",
           async () => {
             await newWindow()
             const from = "203.0.113.20"
-            const answers = await Promise.all(
-              Array.from({ length: 21 }, (_, index) =>
-                new Browser(() => server).ask("/auth/signup", { from, json: account("User" + index) }),
-              ),
+            const each = (ask: (name: string) => Promise<number>) =>
+              Promise.all(Array.from({ length: 21 }, (_, index) => ask("User" + index)))
+            const signups = await each(
+              async (name) =>
+                (await new Browser(() => server).ask("/auth/signup", { from, json: account(name) })).status,
             )
-            expect(answers.map(({ status }) => status).sort()).toEqual([...Array<number>(20).fill(200), 429])
-            expect(await login(from, "nobody@example.com", "a guess")).toBe(429)
+            expect(signups.sort()).toEqual([...Array<number>(20).fill(200), 429])
+            const logins = await each((name) => login(from, name + "@nowhere.example", "a guess"))
+            expect(logins.sort()).toEqual([...Array<number>(20).fill(401), 429])
           },
           TIMEOUT,
         )
