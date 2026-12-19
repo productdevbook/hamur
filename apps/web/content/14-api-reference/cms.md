@@ -103,6 +103,21 @@ interface CmsEntry {
 
 An entry of a collection made in the admin, as `queryCollection(event, name)` returns it; `hamur cms pull` gives each collection its own type in its place. The columns of publishing (status, dates, version) are not fields of it.
 
+### `CmsEntryEvent`
+
+```ts
+interface CmsEntryEvent {
+  tenant: string
+  collection: string
+  id: string
+  version: number
+  path: string | null // null for an entry without a page
+  previousPaths: string[]
+}
+```
+
+The payload of the app events `cms.published` and `cms.unpublished`: see [Publishing](#publishing).
+
 ### `CmsMenuItem`
 
 ```ts
@@ -249,7 +264,24 @@ A collection made in the admin as a singleton ("One entry" at `/collections`) ho
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are told. Each step is safe to repeat, and only the tags and the database can fail an announce. What else fails is kept on its own and holds back nothing: a [search index](#search-at-run-time) that cannot be asked for as a row in `cms_search_asks`, which each sweep asks again until one succeeds; a [webhook](#webhooks) no queue took and an event a listener refused as rows in `cms_retries`; and the rebuild of [a static site](#the-admin-of-a-static-site) as the key `cms:rebuild` of the `data` storage.
 
-An announce tells the [webhooks](#webhooks) an event for each write after `announced_version` up to the version, in order, and emits the newest of them as an [app event](/events). An event is decided by the revision of that write's version and the one before it at the moment of that write, so an announce that runs late emits what each write did. `cms.published` with `{ tenant, collection, id, version, path }` when visitors read the entry the write left: a publish, the sweep's move of a scheduled entry, a save or a restore of a published one. `cms.unpublished` with the same payload when the write took from visitors an entry they read: an unpublish, an archive or the trash. An entry whose `unpublish_at` passed is told as `cms.unpublished` too, once, also when it was public only between two sweeps, and not when it never was, with the version it had then and the time of its `unpublish_at`: by the sweep, or by the announce of an unpublish, an edit, an archive or the trash that came before the sweep and has no event of its own. In a mixed collection visitors read a file entry wherever they do not read the row over it: the unpublish or archive of a published edit of a file entry, or the sweep's announce of one past its `unpublish_at`, emits `cms.published`, since visitors read the file entry again, with the path of the file, also when the edit had moved the entry; the trash of a file entry writes its hidden row, so it emits `cms.unpublished`: the file entry stops being public. A write that leaves what visitors read as it was emits nothing, unless they read its row: a draft saved or trashed, a publish scheduled, a scheduled entry unpublished before its time, a second unpublish, a draft edit of a file entry. A synchronous listener gets the newest event of an entry and never an older one after it: it may miss a `cms.published` that an unpublish followed at once, and never the state the entry ended in. An `unpublish_at` that passed counts as later than the write whose version it has, and the sweep reads an entry past its `unpublish_at` again before it announces it. The app event comes last: the announce keeps it and marks the version as one write, posts the rebuild hook and then emits it, so a listener that throws or is slow holds back no webhook, search index, rebuild or other entry.
+An announce tells the [webhooks](#webhooks) an event for each write after `announced_version` up to the version, in order, and emits the newest of them as an [app event](/events). An event is decided by the revision of that write's version and the one before it at the moment of that write, so an announce that runs late emits what each write did. `cms.published` with `{ tenant, collection, id, version, path, previousPaths }` when visitors read the entry the write left: a publish, the sweep's move of a scheduled entry, a save or a restore of a published one. `cms.unpublished` with the same payload when the write took from visitors an entry they read: an unpublish, an archive or the trash. An entry whose `unpublish_at` passed is told as `cms.unpublished` too, once, also when it was public only between two sweeps, and not when it never was, with the version it had then and the time of its `unpublish_at`: by the sweep, or by the announce of an unpublish, an edit, an archive or the trash that came before the sweep and has no event of its own. In a mixed collection visitors read a file entry wherever they do not read the row over it: the unpublish or archive of a published edit of a file entry, or the sweep's announce of one past its `unpublish_at`, emits `cms.published`, since visitors read the file entry again; the trash of a file entry writes its hidden row, so it emits `cms.unpublished`: the file entry stops being public. A write that leaves what visitors read as it was emits nothing, unless they read its row: a draft saved or trashed, a publish scheduled, a scheduled entry unpublished before its time, a second unpublish, a draft edit of a file entry. A synchronous listener gets the newest event of an entry and never an older one after it: it may miss a `cms.published` that an unpublish followed at once, and never the state the entry ended in. An `unpublish_at` that passed counts as later than the write whose version it has, and the sweep reads an entry past its `unpublish_at` again before it announces it. The app event comes last: the announce keeps it and marks the version as one write, posts the rebuild hook and then emits it, so a listener that throws or is slow holds back no webhook, search index, rebuild or other entry.
+
+`path` is the address visitors read the entry at, in `cms.unpublished` the last one they read it at, and `null` for an entry without a page. `previousPaths` lists the other addresses they read it at between the write before and this one, oldest first: each now answers a redirect, a 404 or another entry. It is `[]` when no address changed, so `[path, ...previousPaths]` is every address the event changes:
+
+| Visitors read the entry at `/b` (in the last row: at `/a`); its file, where it has one, is at `/a` | Event             | `path` | `previousPaths` |
+| -------------------------------------------------------------------------------------------------- | ----------------- | ------ | --------------- |
+| a save that leaves the path as it is                                                               | `cms.published`   | `/b`   | `[]`            |
+| a save with the path `/c`                                                                          | `cms.published`   | `/c`   | `["/b"]`        |
+| a save that takes the path away, with no file                                                      | `cms.published`   | `null` | `["/b"]`        |
+| an unpublish, an archive or an `unpublish_at` that passed, over the file                           | `cms.published`   | `/a`   | `["/b"]`        |
+| the trash over the file, or any of these ends with no file                                         | `cms.unpublished` | `/b`   | `[]`            |
+| the first publish of an edit that moves the file to `/b`, also a scheduled one                     | `cms.published`   | `/b`   | `["/a"]`        |
+
+A draft or an entry in the trash that gets a new path emits nothing. A listener gets only the newest event, so its `previousPaths` also lists the addresses of the events that one stands for: those of the same announce, and one a listener refused before. A deploy that changes the path of a file emits nothing. A webhook kept by a build before `previousPaths` existed is sent again with `previousPaths: []` and the `path` it had, so for such an event of a move the list misses the address left: revalidate more widely once while upgrading.
+
+A listener that drops every page a `cms.published` changes; an unpublish, an archive or the trash emits `cms.unpublished`, so an entry that stops being public needs a second listener of that event with the same `run`:
+
+@include samples/cms/revalidate-moved.ts
 
 A synchronous listener that throws is logged, `cms: a listener of cms.published failed for posts/a of site a; cms:due emits it again in 1 minute`, and `cms:due` emits the event again after 1, 2, 4 minutes and so on, at most an hour apart. A later event of that entry takes its place, with waits of its own, and is emitted once the listeners are done with the one before, or after a minute by `cms:due`; the older one is not emitted again. Each try runs every synchronous listener of the event again, also those that had taken it, so give `queue: true` to a listener that takes long, and let every listener take an event twice: when one queued listener is taken and another is not, the event is emitted again and queues both. An event that fails for 24 hours is given up: `cms: gave up on the listeners for posts/a of site a after 24 hours; cms.published of version 8 was not emitted`. A queued listener runs later, with the retries of the queue where it has them, and no announce emits its event again. A queue keeps no order, so a listener with `queue: true` may get an older event after a newer one: compare `version`, or read the entry.
 
@@ -506,11 +538,14 @@ Each webhook that lists the event gets a `POST` with this body:
   "id": "hello",
   "version": 8,
   "path": "/posts/hello",
+  "previousPaths": [],
   "at": "2026-12-18T10:00:00.000Z"
 }
 ```
 
-`path` is `null` for an entry without a page, and the path of the file when visitors read the file entry of a mixed collection again. `at` is the time of the write, or the `unpublish_at` for an entry whose time passed. A webhook that is sent twice has the same body byte for byte, so that is how a receiver tells a repeat: the header `webhook-id` is the same when the queue repeats a delivery, and another one when two announces at once tell the same event. `id` and `version` do not: a trash and the delete after it have the same version. Webhooks may arrive in another order than their events; `at` and `version` give it back.
+`path` and `previousPaths` are those of the [app event](#publishing), for the one write the webhook tells; `cms.deleted` has the path the entry had in the trash and `previousPaths: []`. `at` is the time of the write, or the `unpublish_at` for an entry whose time passed.
+
+A webhook may arrive twice. The same event to the same webhook has the same body and the same `webhook-id` header, whether the queue or an announce repeated it, so a receiver drops a repeat by `webhook-id`. `id` and `version` do not name an event: a publish and the `unpublish_at` that ends it have the same version. Webhooks may also arrive in another order than their events. `version` gives it back, then `at`; a trash and the delete after it share the version and can share `at` too, and there `type` tells them apart: `cms.deleted` is always the later.
 
 The request is signed as [Standard Webhooks](https://www.standardwebhooks.com) says, and the [webhook channel](/api-reference/notifications#webhooks) sends it. Each webhook is one delivery in your [queue](/tasks#queues-and-enqueue), whatever `notifications.queue` says, and that queue decides what happens to one that fails, because the receiver is down or answers anything but 2xx:
 
@@ -525,7 +560,7 @@ Without `tasks.queue` a webhook is sent once: a receiver that is down at that mo
 
 A webhook the queue does not take at all, because it is down or refuses the message, is kept without its URL and secret and logged: `cms: webhook <id> of site a could not be queued; cms:due tries again in 1 minute`. `cms:due` hands it to the queue again after 1, 2, 4 minutes and so on, at most an hour apart, with the URL and the secret the webhook has then; one you removed meanwhile is dropped. After 24 hours it is given up: `cms: gave up on webhook <id> of site a after 24 hours; events not sent: 3`.
 
-An app sends something else by its own file `server/notifications/cms/entry.ts`, which is used in place of the module's.
+An app sends something else by its own file `server/notifications/cms/entry.ts`, which is used in place of the module's. Its input is the body above, so a schema that refuses unknown fields has to allow `previousPaths`. The `id` of the delivery holds for its other channels too: a repeated event adds no second row to an inbox.
 
 A tenant sets the URL, so the server does not trust it:
 
