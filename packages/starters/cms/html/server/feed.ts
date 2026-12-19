@@ -11,7 +11,9 @@ export const feed = defineHandler({
     const items = (await listPosts()).map(({ title, description, path, date }) => {
       const url = escapeHtml(origin + path)
       const at = new Date(date)
-      const published = Number.isNaN(at.getTime()) ? "" : "<pubDate>" + at.toUTCString() + "</pubDate>"
+      // Date reads February 30 as March 2
+      const isDay = !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date)
+      const published = isDay ? "<pubDate>" + at.toUTCString() + "</pubDate>" : ""
       return (
         "<item><title>" +
         escapeHtml(title) +

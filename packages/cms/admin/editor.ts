@@ -4,6 +4,7 @@ import type { MdRoot } from "hamur/markdown"
 import type { CursorPage } from "hamur/server"
 import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
 import { differencesBetween } from "./differences.ts"
+import { momentField, shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
@@ -26,6 +27,8 @@ export interface EditorContext {
   markdown?: boolean
   /** The media library, for a user who may use it. */
   media?: MediaClient | undefined
+  /** The site's time zone, in which its dates are shown and picked; UTC without one. */
+  timeZone?: string | undefined
   open(path: string): void
   /** Told the path of a new entry once it is created; the page stays. */
   created?(path: string): void
@@ -46,9 +49,16 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
   return { path: url && url.origin === new URL(here).origin ? `${url.pathname}${url.search}` : value }
 }
 
+const reviewText = ({ state, by, note }: NonNullable<AdminEntry["review"]>) => {
+  const who = by && (by.name ?? by.id)
+  return state === "requested"
+    ? `Waits for review${who ? `, asked by ${who}` : ""}`
+    : `Sent back${who ? ` by ${who}` : ""}${note === undefined ? "" : `: ${note}`}`
+}
+
 /**
- * One entry: its form from the collection's schema, its path and the blocks of its body, and save, publish, unpublish and trash, each
- * with the version it was opened at; "Live preview" opens the page that shows the entry beside the form, and "Share preview" makes a link
+ * One entry: its form from the collection's schema, its path and the blocks of its body, and save, publish, unpublish, trash, a review and
+ * new dates, each with the version it was opened at; "Live preview" opens the page that shows the entry beside the form, and "Share preview" makes a link
  * to it, which shows the entry as it is saved.
  * A new entry holds the defaults of the schema, and its first save creates it. `leave` is for when another page takes its place, and
  * `isDirty` whether something here is not saved then.
@@ -78,6 +88,36 @@ export function editorPage(ctx: EditorContext): {
     let status: string = opened?.status ?? "draft"
     let version = opened?.version ?? 0
     let origin = stateText(opened?.state)
+    let review = opened?.review
+    let may = opened?.may
+    const hasDates = () => (status === "scheduled" || status === "published") && origin !== "file"
+    const publishes = button(doc, "Publish", () => void once(publish)())
+    const moves = button(doc, "Save dates", () => void once(saveDates)())
+    const asks = button(doc, "Ask for review", () => void once(askReview)())
+    const reviewed = el(doc, "p", { class: "cms-review" })
+    const note = el(doc, "textarea", { id: "cms-entry-note", rows: "3", maxlength: "2000" }) as HTMLTextAreaElement
+    const answers = el(doc, "div", { class: "cms-field" }, [
+      el(doc, "label", { for: "cms-entry-note" }, ["What to change"]),
+      note,
+      button(doc, "Send back", () => void once(sendBack)()).element,
+    ])
+    /** What the status, the review and the policies leave to do; the server refuses the rest as well. */
+    const showReview = () => {
+      const isDraft = status === "draft" && id !== undefined
+      const isAsked = isDraft && review?.state === "requested"
+      reviewed.textContent = isDraft && review ? reviewText(review) : ""
+      publishes.element.hidden = hasDates() || (may?.publish === false && !may.schedule)
+      moves.element.hidden = !hasDates() || may?.schedule === false
+      asks.element.hidden = !isDraft || isAsked || may?.publish !== false
+      answers.hidden = !isAsked || may?.publish === false
+      at.disable(status === "published")
+    }
+    const zone = shownZone(ctx.timeZone)
+    const at = momentField(doc, "cms-entry-at", "Publish at", zone)
+    const until = momentField(doc, "cms-entry-until", "Unpublish at", zone)
+    const storedDate = (value: string | null | undefined) => (value && hasDates() ? new Date(value) : null)
+    at.set(storedDate(opened?.publishedAt))
+    until.set(storedDate(opened?.unpublishAt))
     const showState = () => {
       show(
         id === undefined
@@ -87,6 +127,7 @@ export function editorPage(ctx: EditorContext): {
       history.hidden = id === undefined
       fileEdit.hidden = !origin?.startsWith("file, edited")
       difference.replaceChildren()
+      showReview()
     }
     const difference = el(doc, "div")
     const fileEdit = el(doc, "span", {}, [
@@ -159,7 +200,6 @@ export function editorPage(ctx: EditorContext): {
     }
     const bodyText = () => JSON.stringify(body?.value() ?? null)
     let savedBody = bodyText()
-    const at = el(doc, "input", { id: "cms-entry-at", type: "datetime-local" }) as HTMLInputElement
     let own = opened?.page ?? ""
     const page = el(doc, "input", { id: "cms-entry-page", type: "text", value: own }) as HTMLInputElement
 
@@ -170,7 +210,14 @@ export function editorPage(ctx: EditorContext): {
     let clean = written()
     let isGone = false
     hasUnsaved = () =>
-      !isGone && (isBusy || element.querySelector("[data-cms-refused]") !== null || !isRead() || written() !== clean)
+      !isGone &&
+      (isBusy ||
+        element.querySelector("[data-cms-refused]") !== null ||
+        !isRead() ||
+        written() !== clean ||
+        at.isChanged() ||
+        until.isChanged() ||
+        (!answers.hidden && note.value.trim() !== ""))
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -224,11 +271,24 @@ export function editorPage(ctx: EditorContext): {
       notice.replaceChildren(done)
       return true
     }
+    /** A write that sends the dates or the note, which cannot change until it is answered, as the answer sets them. */
+    const held = async (answer: Promise<boolean>) => {
+      const controls = [at.element, until.element, note]
+      for (const control of controls) control.setAttribute("inert", "")
+      try {
+        return await answer
+      } finally {
+        for (const control of controls) control.removeAttribute("inert")
+      }
+    }
     let saved = path?.value
     const readPage = async () => {
       const again = await api.get<AdminEntry>(target())
       if (!again.ok) return
       saved = again.data.entry.path ?? ""
+      review = again.data.review
+      may = again.data.may
+      showReview()
       if (page.value === own) page.value = again.data.page ?? ""
       own = again.data.page ?? ""
     }
@@ -287,19 +347,74 @@ export function editorPage(ctx: EditorContext): {
       if (isMoved) await readPage()
       if (isSaved && fields) preview?.saved(fields, isMoved)
     }
+    /** The dates picked; `undefined` when one is no time, which its field says. */
+    const datesPicked = () => {
+      const picked = { at: at.read(), until: until.read() }
+      const wrong = picked.at === undefined ? at : picked.until === undefined ? until : undefined
+      if (!wrong) return picked as { at: Date | null; until: Date | null }
+      notice.replaceChildren("Not sent. A date cannot be read")
+      wrong.native.focus()
+      return undefined
+    }
     const publish = async () => {
-      await write(
-        () =>
-          api.send("POST", `${target()}/publish`, {
-            version,
-            ...(at.value ? { at: new Date(at.value).toISOString() } : {}),
-          }),
-        at.value ? "Scheduled" : "Published",
-        at.value ? "schedule" : "publish",
-      )
+      const picked = datesPicked()
+      if (!picked) return
+      const isLater = picked.at !== null && picked.at.getTime() > Date.now()
+      const send = () =>
+        api.send<{ version: number }>("POST", `${target()}/publish`, {
+          version,
+          ...(picked.at ? { at: picked.at.toISOString() } : {}),
+          ...(picked.until ? { until: picked.until.toISOString() } : {}),
+        })
+      const isPublished = await held(write(send, isLater ? "Scheduled" : "Published", isLater ? "schedule" : "publish"))
+      if (!isPublished) return
+      review = null
+      at.set(picked.at ?? new Date())
+      until.set(picked.until)
+      showReview()
     }
     const unpublish = async () => {
-      await write(() => api.send("POST", `${target()}/unpublish`, { version }), "Unpublished", "unpublish")
+      const send = () => api.send<{ version: number }>("POST", `${target()}/unpublish`, { version })
+      if (!(await held(write(send, "Unpublished", "unpublish")))) return
+      at.set(null)
+      until.set(null)
+    }
+    const saveDates = async () => {
+      const picked = datesPicked()
+      if (!picked) return
+      const moved = {
+        ...(status === "scheduled" && at.isChanged() && picked.at ? { at: picked.at.toISOString() } : {}),
+        ...(until.isChanged() ? { until: picked.until?.toISOString() ?? null } : {}),
+      }
+      if (status === "scheduled" && !picked.at)
+        return notice.replaceChildren("A scheduled entry needs a publish time; Unpublish makes it a draft")
+      if (!Object.keys(moved).length) return notice.replaceChildren("No date has changed")
+      const send = () => api.send<{ version: number }>("POST", `${target()}/schedule`, { version, ...moved })
+      const isMoved = await held(write(send, "Dates saved", "schedule"))
+      if (!isMoved) return
+      at.set(picked.at)
+      until.set(picked.until)
+    }
+    const askReview = async () => {
+      const ask = () => api.send<{ version: number }>("POST", `${target()}/review`, { version, review: "requested" })
+      if (!(await write(ask, "Asked for review", "ask for a review of"))) return
+      review = { state: "requested", by: null, at: null }
+      showReview()
+      await readPage()
+    }
+    const sendBack = async () => {
+      const text = note.value.trim()
+      if (text === "") {
+        notice.replaceChildren("Write what to change first")
+        return note.focus()
+      }
+      const send = () =>
+        api.send<{ version: number }>("POST", `${target()}/review`, { version, review: "changes", note: text })
+      if (!(await held(write(send, "Sent back", "review")))) return
+      review = { state: "changes", by: null, at: null, note: text }
+      showReview()
+      note.value = ""
+      await readPage()
     }
     const trash = async () => {
       const result = await api.send<{ version: number }>("DELETE", target(), { version })
@@ -329,7 +444,9 @@ export function editorPage(ctx: EditorContext): {
       notice.replaceChildren("Preview link, open to anyone who has it for 24 hours: ", el(doc, "a", { href }, [href]))
     }
     const actions = [
-      button(doc, "Publish", once(publish)),
+      publishes,
+      moves,
+      asks,
       button(doc, "Unpublish", once(unpublish)),
       ...(preview
         ? [button(doc, "Live preview", () => void preview.open()), button(doc, "Share preview", () => void share())]
@@ -340,15 +457,15 @@ export function editorPage(ctx: EditorContext): {
     for (const native of later) native.disabled = id === undefined
     element.append(
       state,
+      reviewed,
       history,
       difference,
       ...fields,
       form.element,
       ...(body ? [body.element] : []),
-      el(doc, "div", { class: "cms-field" }, [
-        el(doc, "label", { for: "cms-entry-at" }, ["Publish at"]),
-        el(doc, "hamur-input", {}, [at]),
-      ]),
+      at.element,
+      until.element,
+      answers,
       ...(ctx.separate
         ? []
         : [

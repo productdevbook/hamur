@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, revalidateTag, useLogger } from "hamur/server"
 import { settingsTag } from "../cache-tags.ts"
+import { isTimeZone } from "../../time-zone.ts"
 import type { Feed } from "../feeds.ts"
 import { bindAs, bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
@@ -13,6 +14,8 @@ export interface AdminSettings {
   version: number
   /** `settings.feeds` as it is stored, `[]` when the site has none. */
   feeds: unknown[]
+  /** The IANA name of the zone the admin reads and shows dates in; left out for a site that chose none, which has UTC. */
+  timeZone?: string
   /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
   webhooks?: ShownWebhook[]
   /** What the site uses by metric, with the limit of its plan; left out of the answer of a save and while nothing is counted. */
@@ -40,6 +43,20 @@ export async function storedSettings(db: Database, tenant: string): Promise<Stor
   }
 }
 
+/** The `settings.timeZone` of a site, `undefined` without one this server knows. */
+export const timeZoneOf = ({ timeZone }: Record<string, unknown>): string | undefined =>
+  isTimeZone(timeZone) ? timeZone : undefined
+
+/** A `timeZone` as a save sends it, or the 422. */
+export function checkTimeZone(value: unknown): string {
+  if (!isTimeZone(value))
+    throw createError({
+      status: 422,
+      message: `settings.timeZone must be the IANA name of a time zone, such as "Europe/Istanbul" (got ${JSON.stringify(value)})`,
+    })
+  return value
+}
+
 /** Stored settings as the admin answers them; `webhooks` when the member may change them. */
 export const shownSettings = (
   { version, settings }: StoredSettings,
@@ -47,6 +64,7 @@ export const shownSettings = (
 ): AdminSettings => ({
   version,
   feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
+  ...(timeZoneOf(settings) === undefined ? {} : { timeZone: timeZoneOf(settings)! }),
   ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
 })
 
@@ -60,6 +78,7 @@ export const settingsChanged = (from: number, now: number) =>
 /** The keys of `settings` one save writes. */
 export interface SettingsChange {
   feeds?: Feed[]
+  timeZone?: string
   webhooks?: Webhook[]
 }
 
@@ -80,7 +99,7 @@ export async function saveSettings(
   const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
     let settings = "settings"
-    for (const key of ["feeds", "webhooks"] as const) {
+    for (const key of ["feeds", "timeZone", "webhooks"] as const) {
       if (change[key] === undefined) continue
       const value = bindJson(bind, dialect, change[key])
       settings =

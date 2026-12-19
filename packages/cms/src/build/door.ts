@@ -12,6 +12,8 @@ const CONTENT_HANDLERS = [
   "cmsEntryDelete",
   "cmsEntryPublish",
   "cmsEntryUnpublish",
+  "cmsEntrySchedule",
+  "cmsEntryReview",
   "cmsEntryRestore",
   "cmsMediaRead",
   "cmsMediaCreate",

@@ -462,7 +462,7 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
 })
 
 const CONTENT_HANDLERS =
-  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsEntryOther"
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsEntryOther"
 
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
@@ -649,6 +649,8 @@ test(
       "POST /api/_cms/:collection",
       "POST /api/_cms/:collection/:id/publish",
       "POST /api/_cms/:collection/:id/restore",
+      "POST /api/_cms/:collection/:id/review",
+      "POST /api/_cms/:collection/:id/schedule",
       "POST /api/_cms/:collection/:id/unpublish",
       "POST /api/_cms/media",
       "POST /api/_cms/media/:id/cancel",
@@ -711,6 +713,34 @@ test(
     const [sender, config] = await webhooks([...calls, "notifications()"])
     expect(sender).toMatch(/loadNotify = \(\) => import\(".*notifications\/src\/server\/index\.ts"\)/)
     expect(config).toMatch(/"cms:entry": \(\) => import\(".*server\/notifications\/entry\.ts"\)/)
+  },
+  TIMEOUT,
+)
+
+test(
+  "reviews are told by the module's mail with mail() and cms.users, or by a file of the app, and not without either",
+  async () => {
+    const told = async (calls: string[], cms: string, files: Record<string, string> = {}) => {
+      const hamur = await createContext({ rootDir: (await appOf(calls, cms, files)).root })
+      const config = await hamur.vfs.source("#hamur/notifications/config", "server")
+      return [await hamur.vfs.source("#hamur/cms/reviews", "server"), /"cms:review": .*"(.*)"/.exec(config)?.[1]]
+    }
+    const users = 'cms({ users: "server/cms-users.ts" })'
+    const USERS = { "server/cms-users.ts": "export default async () => [];" }
+    const [no, yes] = ["export const tellsReviews = false;\n", "export const tellsReviews = true;\n"]
+    const calls = [...Object.values(CALLS), "notifications()"]
+    const mail = 'mail({ from: "a@a.test", transport: { type: "outbox" } })'
+    expect(await told(calls, users, USERS)).toEqual([no, undefined])
+    expect(await told([...calls, mail], "cms()")).toEqual([no, undefined])
+    expect(await told([...calls, mail], users, USERS)).toEqual([
+      yes,
+      expect.stringMatching(/server\/notifications\/review\.ts$/),
+    ])
+    const own = {
+      "server/notifications/cms/review.ts":
+        'import { defineNotification } from "@hamur/notifications/server"\nexport default defineNotification({ webhook: () => ({}) })',
+    }
+    expect(await told(calls, "cms()", own)).toEqual([yes, expect.stringMatching(/notifications\/cms\/review\.ts$/)])
   },
   TIMEOUT,
 )

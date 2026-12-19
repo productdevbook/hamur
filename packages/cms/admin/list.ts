@@ -2,7 +2,9 @@ import type { CursorPage } from "hamur/server"
 import { collectionLabel } from "../src/label.ts"
 import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminRow } from "../src/server/admin/entries.ts"
+import { zonedText } from "../src/time-zone.ts"
 import { segment, type AdminApi } from "./api.ts"
+import { shownZone } from "./dates.ts"
 import { button, checkedOf, el } from "./dom.ts"
 
 /** What a list page reads. */
@@ -12,6 +14,8 @@ export interface ListContext {
   /** The URL path of the admin. */
   base: string
   collection: AdminCollection
+  /** The site's time zone; UTC without one. */
+  timeZone?: string | undefined
   /** Opens a page of the admin, by its path below `base`. */
   open(path: string): void
 }
@@ -45,9 +49,24 @@ const DONE: Record<BulkAction, string> = { publish: "Published", unpublish: "Unp
 export const stateText = (state: AdminRow["state"]): string | undefined =>
   state && "note" in state && state.note !== undefined ? `${state.state} (${state.note})` : state?.state
 
+const REVIEW = { requested: "waits for review", changes: "sent back" } as const
+
+/** What the status alone does not say: when a scheduled entry comes, when one goes, and where the review of a draft is. */
+export function datesText(
+  row: Pick<AdminRow, "status" | "publishedAt" | "unpublishAt" | "review">,
+  zone: string,
+): string {
+  if (row.status === "draft") return row.review ? REVIEW[row.review] : ""
+  const at = row.status === "scheduled" && row.publishedAt ? [`at ${zonedText(row.publishedAt, zone)}`] : []
+  const isVisible = row.status === "scheduled" || row.status === "published"
+  const until = isVisible && row.unpublishAt ? [`until ${zonedText(row.unpublishAt, zone)}`] : []
+  return [...at, ...until].join(", ")
+}
+
 /** The entries of a collection, 50 a page: filters by status, author, locale and title, two sorts, and the same change to many. */
 export function listPage(ctx: ListContext): ListPage {
   const { doc, api, collection } = ctx
+  const zone = shownZone(ctx.timeZone)
   const path = `c/${segment(collection.name)}`
   const control = (tag: string, name: string, label: string, attributes: Record<string, string> = {}) => {
     const input = el(doc, tag, { name, "aria-label": label, ...attributes }) as HTMLInputElement | HTMLSelectElement
@@ -98,7 +117,8 @@ export function listPage(ctx: ListContext): ListPage {
       el(doc, "hamur-checkbox-indicator"),
     ])
     const message = el(doc, "td", { class: "cms-row-message" })
-    const statusCell = el(doc, "td", { class: "cms-status" }, [row.status])
+    const when = el(doc, "small", { class: "cms-when" }, [datesText(row, zone)])
+    const statusCell = el(doc, "td", {}, [el(doc, "span", { class: "cms-status" }, [row.status]), " ", when])
     const origin = stateText(row.state)
     const link = el(doc, "a", { href: `${ctx.base}/${path}/${segment(row.id)}` }, [row.title])
     link.addEventListener("click", (event) => {
@@ -185,8 +205,10 @@ export function listPage(ctx: ListContext): ListPage {
         version: answer.data.version,
         status: answer.data.status ?? line.row.status,
         trashed: action === "trash",
+        ...(action === "trash" ? {} : { unpublishAt: null, review: null }),
       }
       line.element.querySelector(".cms-status")!.textContent = line.row.status
+      line.element.querySelector(".cms-when")!.textContent = datesText(line.row, zone)
       line.message.textContent = DONE[action]
       line.selected = false
       setChecked(line.box, false)

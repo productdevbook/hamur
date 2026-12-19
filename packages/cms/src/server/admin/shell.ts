@@ -8,6 +8,7 @@ import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import { isPlatform, onBaseHost, PLATFORM_ONLY } from "./platform.ts"
 import { ADMINS_SET_UP, setupFor, tellCode } from "./setup.ts"
 import { NO_DATABASES, offersSignup } from "./signup.ts"
+import { storedSettings, timeZoneOf } from "./settings.ts"
 import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
@@ -21,6 +22,8 @@ export interface AdminState {
   collections: AdminCollection[]
   /** The components the editor inserts as blocks. */
   blocks: readonly AdminBlock[]
+  /** `settings.timeZone` of the site; without one the admin reads and shows dates in UTC. */
+  timeZone?: string
   /** Set where the server runs on Bun, which parses Markdown: the source of a document is edited, and only shown elsewhere. */
   markdown?: true
   /** On the admin deployment of a static site, where no preview link opens a page. */
@@ -218,6 +221,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const missing = noInvites(event, deps)
   const allSites = await allSitesURL(event, deps, base, atBase)
+  const timeZone = timeZoneOf((await storedSettings(db, tenant)).settings)
   return shell({
     base,
     user: access.user,
@@ -225,6 +229,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
     blocks: deps.blocks?.list ?? [],
+    ...(timeZone === undefined ? {} : { timeZone }),
     ...(hasDomains(event, deps) ? { domains: true as const } : {}),
     ...(deps.exports ? { exports: true as const } : {}),
     ...(allSites === undefined ? {} : { allSites }),

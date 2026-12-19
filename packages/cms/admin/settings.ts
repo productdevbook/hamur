@@ -3,10 +3,11 @@ import type { AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminSettings } from "../src/server/admin/settings.ts"
 import type { ShownWebhook } from "../src/server/webhooks.ts"
 import type { AdminApi } from "./api.ts"
+import { DEFAULT_TIME_ZONE } from "../src/time-zone.ts"
 import { button, el } from "./dom.ts"
 import { domainsSection } from "./domains.ts"
 import { exportsSection } from "./exports.ts"
-import { fieldControl, type Control } from "./form.ts"
+import { fieldControl, refusalLine, type Control } from "./form.ts"
 import type { JsonSchema } from "./schema.ts"
 import { usageLines } from "./usage.ts"
 
@@ -20,6 +21,8 @@ export interface SettingsContext {
   domains?: boolean
   /** Whether the site can be exported, which a user who may save does. */
   exports?: boolean
+  /** Told the time zone of the site once a save has stored it. */
+  zoned?(timeZone: string | undefined): void
 }
 
 /** A list of rows, each with a button that removes it. */
@@ -80,7 +83,7 @@ const webhookSchema = (saved: boolean): JsonSchema => ({
 /** A Standard Webhooks secret of 32 random bytes. */
 const newSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))}`
 
-/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal shows beside the field it names. What it uses of its plan stands first, its domains follow. */
+/** The site's settings: its time zone, its feeds and its webhooks, one row each, saved together; a refusal shows beside the field it names. What it uses of its plan stands first, its domains follow. */
 export function settingsPage(ctx: SettingsContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api } = ctx
   const pages = ctx.collections.filter(({ type }) => type === "page").map(({ name }) => name)
@@ -102,10 +105,31 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   }
   const feeds = repeater(doc)
   const webhooks = repeater(doc)
+  const zones = el(
+    doc,
+    "datalist",
+    { id: "cms-time-zones" },
+    ["UTC", ...Intl.supportedValuesOf("timeZone")].map((value) => el(doc, "option", { value })),
+  )
+  const zone = el(doc, "input", {
+    id: "cms-time-zone",
+    type: "text",
+    list: "cms-time-zones",
+    placeholder: DEFAULT_TIME_ZONE,
+  }) as HTMLInputElement
+  const zoneField = el(doc, "div", { class: "cms-field" }, [
+    el(doc, "label", { for: "cms-time-zone" }, ["Time zone"]),
+    el(doc, "hamur-input", {}, [zone]),
+    el(doc, "p", { class: "cms-hint" }, ["Dates are picked and shown in it. A change moves no date already picked."]),
+    zones,
+  ])
+  const refuseZone = refusalLine(doc, zoneField, zone)
+  let savedZone = ""
   let version = 0
   const save = async (hasWebhooks: boolean) => {
     if (element.hasAttribute("inert")) return
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
+    const zoneSent = zone.value.trim()
     const valuesOf = (rows: readonly Control[]) => rows.map((row) => row.value())
     // what is typed while the save runs would be replaced by its answer
     element.setAttribute("inert", "")
@@ -113,16 +137,21 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       .send<AdminSettings>("PATCH", "settings", {
         version,
         feeds: valuesOf(sent.feeds),
+        ...(zoneSent === savedZone ? {} : { timeZone: zoneSent || DEFAULT_TIME_ZONE }),
         ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
       })
       .finally(() => element.removeAttribute("inert"))
     for (const row of [...feeds.rows(), ...webhooks.rows()]) row.refuse([])
+    refuseZone([])
     notice.textContent = answer.ok ? "Saved" : answer.message
     if (answer.ok) {
       version = answer.data.version
+      if (zoneSent !== savedZone) ctx.zoned?.(zoneSent || DEFAULT_TIME_ZONE)
+      savedZone = zoneSent
       if (answer.data.webhooks) webhooks.set(answer.data.webhooks.map(webhookRow))
       return
     }
+    if (answer.message.startsWith("settings.timeZone")) return refuseZone([{ message: answer.message, path: [] }])
     const [, key, index, field] = /^settings\.(feeds|webhooks)\[(\d+)\](?:\.(\w+))?/.exec(answer.message) ?? []
     const row = key === undefined ? undefined : sent[key as keyof typeof sent][Number(index)]
     row?.refuse([{ message: answer.message, path: field === undefined ? [] : [field] }])
@@ -146,6 +175,10 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
           ),
         ]),
       )
+    zone.value = savedZone = answer.data.timeZone ?? ""
+    ctx.zoned?.(answer.data.timeZone)
+    zone.disabled = !ctx.editable
+    element.append(zoneField)
     feeds.set(answer.data.feeds.map(feedRow))
     const feedSection = el(doc, "section", {}, [el(doc, "h2", {}, ["Feeds"]), feeds.list])
     element.append(feedSection)

@@ -73,6 +73,8 @@ export function cmsEntry(event: HamurEvent, collection: string): CmsEntryWriter 
     update: async (id, change) => (await writer()).update(id, change),
     publish: async (id, options) => (await writer()).publish(id, options),
     unpublish: async (id, options) => (await writer()).unpublish(id, options),
+    schedule: async (id, options) => (await writer()).schedule(id, options),
+    review: async (id, options) => (await writer()).review(id, options),
     delete: async (id: string, options: any): Promise<any> => (await writer()).delete(id, options),
     restore: async (id, options) => (await writer()).restore(id, options),
   }

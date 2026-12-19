@@ -273,10 +273,19 @@ for (const runtime of RUNTIMES) {
         expect(feed.text).toContain("<title>Callouts</title>")
         expect(feed.text).toContain("<pubDate>Tue, 01 Dec 2026 00:00:00 GMT</pubDate>")
 
-        const undated = { id: "undated", path: "/posts/undated", data: { title: "Undated", date: "2026-99-99" } }
-        await editor.publish("posts", { ...undated, body: markdown("No such day.") })
+        for (const [id, date] of [
+          ["no-month", "2026-99-99"],
+          ["no-day", "2026-02-30"],
+        ] as const)
+          await editor.publish("posts", {
+            id,
+            path: "/posts/" + id,
+            data: { title: id, date },
+            body: markdown("Undated."),
+          })
         const next = (await visitor.ask("/feed.xml")).text
-        expect([next.includes("<title>Undated</title>"), next.match(/<pubDate>/g)?.length]).toEqual([true, 1])
+        for (const id of ["no-month", "no-day"]) expect(next).toContain("<title>" + id + "</title>")
+        expect(next.match(/<pubDate>/g)).toHaveLength(1)
       })
 
       test("an edit reaches a page another instance has cached", async () => {

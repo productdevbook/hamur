@@ -5,8 +5,14 @@ import type { ContentEntry } from "@hamur/content"
 import { ownFields } from "../../body.ts"
 import { D1_MAX_VALUES } from "../d1.ts"
 import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
-import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
+import { iso, readJson, statement, type Dialect, type EntryReview, type EntryStatus } from "../publish.ts"
 import { contains } from "../text-match.ts"
+import type { AdminReview } from "./review.ts"
+import type { AdminDeps } from "./types.ts"
+
+/** The file entries of a collection of files and rows, `undefined` for any other. */
+export const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
+  mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
 
 /** The rows one page of a list holds. */
 export const PAGE_SIZE = 50
@@ -43,8 +49,9 @@ export interface AdminRow {
   version: number
   updatedAt: string | null
   publishedAt: string | null
+  unpublishAt: string | null
   trashed: boolean
-  review: "requested" | "changes" | null
+  review: EntryReview | null
   /** Set in a collection of files and rows. */
   state?: MixedState
 }
@@ -68,7 +75,13 @@ export interface AdminEntry {
   state?: MixedState
   /** The address of the entry's own page, which a preview link opens by default; `null` without a `path`. */
   page: string | null
+  review: AdminReview | null
+  /** What the policies let the member do with the entry beside a save; the API asks them again. */
+  may: { publish: boolean; schedule: boolean }
 }
+
+/** An entry as it is stored. */
+export type StoredEntry = Omit<AdminEntry, "page" | "review" | "may">
 
 export interface Dashboard {
   recent: AdminRow[]
@@ -89,13 +102,14 @@ type StoredRow = {
   version: number | string
   updated_at: unknown
   published_at: unknown
+  unpublish_at: unknown
   trashed_at: unknown
   review: AdminRow["review"]
   created_at: unknown
 }
 
 const COLUMNS =
-  "collection, id, locale, path, status, data, author, version, updated_at, published_at, trashed_at, review, created_at"
+  "collection, id, locale, path, status, data, author, version, updated_at, published_at, unpublish_at, trashed_at, review, created_at"
 
 const bad = (message: string) => createError({ status: 400, message })
 
@@ -121,6 +135,7 @@ function rowOf(dialect: Dialect, row: StoredRow): AdminRow {
     version: Number(row.version),
     updatedAt: iso(row.updated_at)!,
     publishedAt: iso(row.published_at),
+    unpublishAt: iso(row.unpublish_at),
     trashed: row.trashed_at !== null && row.trashed_at !== undefined,
     review: row.review ?? null,
   }
@@ -273,6 +288,7 @@ export async function listMixedEntries(
       version: 0,
       updatedAt: null,
       publishedAt: null,
+      unpublishAt: null,
       trashed: false,
       review: null,
       state: { state: "file" },
@@ -457,7 +473,7 @@ export async function readEntry(
   collection: string,
   id: string,
   files?: readonly ContentEntry[],
-): Promise<Omit<AdminEntry, "page"> | undefined> {
+): Promise<StoredEntry | undefined> {
   const file = files?.find((entry) => entry.id === id)
   const row = await db.first<{
     id: string
