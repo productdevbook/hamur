@@ -173,11 +173,20 @@ test("a page script with no default export runs its top-level code alone", async
   expect(calls).toEqual(["top"])
 })
 
+const MADE = {
+  version: 3,
+  sources: ["made.coffee"],
+  sourcesContent: ['export made = "made"\n'],
+  names: [],
+  mappings: "AAAA",
+}
+
 test.each(["linked", "external", "none"])("build.sourcemap %s of the client is the page script's", async (client) => {
   const { app, hamur } = await scriptApp(
     {
-      "app/copy.ts": `import { title } from "./lib/title.ts";\ndocument.title = title;\n`,
+      "app/copy.ts": `import { title } from "./lib/title.ts";\nimport { made } from "./lib/made.js";\ndocument.title = title + made;\n`,
       "app/lib/title.ts": `export const title: string = "copied";\n`,
+      "app/lib/made.js": `export const made = "made";\n//# sourceMappingURL=data:application/json;base64,${btoa(JSON.stringify(MADE))}\n`,
     },
     { build: { sourcemap: { client } } },
   )
@@ -191,6 +200,7 @@ test.each(["linked", "external", "none"])("build.sourcemap %s of the client is t
   const named = map.sources.map((source) => resolve(assets(app), source))
   expect(named).toContain(join(app.root, "app/copy.ts"))
   expect(named).toContain(join(app.root, "app/lib/title.ts"))
+  expect(named).toContain(join(app.root, "app/lib/made.coffee"))
 })
 
 test('build.clientBundle "inline" makes the page script a data: URI and writes no file', async () => {

@@ -242,9 +242,10 @@ export function hasInlineMap(content: string): boolean {
 }
 
 /**
- * Bun ignores the `//# sourceMappingURL` a plugin puts at the end of its `contents` and keeps the plugin
- * output as the `content` of the position it maps to. When `content` ends with an inline map, maps the position once
- * more through it, to the original line, column and source text; any other position comes back as it was.
+ * Bun's dev bundler ignores the `//# sourceMappingURL` a plugin puts at the end of its `contents`, as `Bun.build` does
+ * without `inputSourcemaps`, and keeps the plugin output as the `content` of the position it maps to. When `content`
+ * ends with an inline map, maps the position once more through it, to the original line, column and source text; any
+ * other position comes back as it was.
  */
 export function throughInlineMap(position: OriginalPosition): OriginalPosition {
   const encoded = position.content?.match(INLINE_MAP)?.[1]

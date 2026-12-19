@@ -2,7 +2,7 @@ import type { BunPlugin } from "bun"
 import { compileScript, compileStyleAsync, compileTemplate, parse, type SFCStyleBlock } from "vue/compiler-sfc"
 import { readFile } from "node:fs/promises"
 import { realpathSync } from "node:fs"
-import { dirname, extname, join, posix, relative, resolve, win32 } from "node:path"
+import { basename, dirname, extname, join, posix, resolve, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, importPath, slashPath } from "hamur/kit"
 import { HAMUR_E4101 } from "./diagnostics/HAMUR_E4101.ts"
@@ -388,7 +388,7 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         if (pieces.length > 0) {
           const inline = {
             version: 3,
-            sources: [slashPath(relative(ctx.rootDir, path))],
+            sources: [basename(path)],
             sourcesContent: [source],
             names: [],
             mappings: mergeMappings(pieces),

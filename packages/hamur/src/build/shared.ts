@@ -209,9 +209,12 @@ async function bundle(
       ...(config.optimizeImports ?? []),
     ]),
   ]
+  const writesMaps = !!config.sourcemap && config.sourcemap !== "none"
   const result = await around(() =>
     Bun.build({
       ...((config.target ?? "browser") === "browser" ? { cssTarget: CSS_TARGET } : {}),
+      // Not in dev, where the error overlay follows the inline map of a module itself.
+      ...(hamur && !hamur.options.dev && writesMaps ? { inputSourcemaps: true } : {}),
       ...config,
       ...(hamur && config.plugins ? { plugins: bindPlugins(hamur, config.plugins) } : {}),
       ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),

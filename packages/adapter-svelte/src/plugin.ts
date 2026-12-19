@@ -1,6 +1,6 @@
 import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
-import { join, posix, relative, win32 } from "node:path"
+import { basename, join, posix, relative, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, slashPath } from "hamur/kit"
 import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
@@ -173,18 +173,15 @@ interface RawMap {
   names: string[]
 }
 
-/** `code` ends with its map, pointing at `written` (the file as authored) under its path relative to `rootDir`; `shift` empty lines were put above the compiled code. */
-export function withInlineMap(
-  code: string,
-  map: RawMap | null,
-  path: string,
-  written: string,
-  rootDir: string,
-  shift = 0,
-): string {
+/** `code` ends with its map, pointing at `written` (the file as authored), named from its own folder as a map's sources are; `shift` empty lines were put above the compiled code. */
+export function withInlineMap(code: string, map: RawMap | null, path: string, written: string, shift = 0): string {
   if (!map) return code
-  const file = slashPath(relative(rootDir, path))
-  const inline = { ...map, sources: [file], sourcesContent: [written], mappings: ";".repeat(shift) + map.mappings }
+  const inline = {
+    ...map,
+    sources: [basename(path)],
+    sourcesContent: [written],
+    mappings: ";".repeat(shift) + map.mappings,
+  }
   return `${code}\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(inline)).toString("base64")}`
 }
 
@@ -502,10 +499,9 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
           css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
           hot === marked ? "" : styleGuard(!!css),
         ].join("")
-        if (head === "")
-          return { contents: withInlineMap(code, compiled.map, path, written, ctx.rootDir), loader: "js" }
+        if (head === "") return { contents: withInlineMap(code, compiled.map, path, written), loader: "js" }
         return {
-          contents: `${head}\n${withInlineMap(code, compiled.map, path, written, ctx.rootDir, 1)}`,
+          contents: `${head}\n${withInlineMap(code, compiled.map, path, written, 1)}`,
           loader: "js",
         }
       })
