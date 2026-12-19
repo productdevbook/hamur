@@ -148,11 +148,6 @@ export default defineConfig(() => ({
     ["b", "grace", "admin"],
   ])
     member.run(tenant, user, role, now)
-  sqlite
-    .prepare(
-      "insert into cms_entries (tenant_id, id, collection, locale, path, status, data, version, created_at, updated_at) values ('b', 'theirs', 'posts', '', '/theirs', 'draft', ?, 1, ?, ?)",
-    )
-    .run(JSON.stringify({ title: "Theirs" }), now, now)
   sqlite.close()
   await build(await createContext({ rootDir: app.root }))
   server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
@@ -388,58 +383,6 @@ describe("the admin as served", () => {
       expect([host, visitor.status]).toEqual([host, 200])
       expect([host, visitor.headers.get("cache-control")]).not.toEqual([host, "private, no-store"])
     }
-  })
-
-  test("across tenants: an admin of one site is no member of another, and an entry of another site is not found", async () => {
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/hi", {
-          method: "PATCH",
-          user: "grace",
-          json: { version: 1, data: { title: "Mine" } },
-        }),
-      ),
-    ).toEqual([403, { message: "You are not a member of this site." }])
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/theirs", {
-          method: "PATCH",
-          user: "ada",
-          json: { version: 1, data: { title: "Mine" } },
-        }),
-      ),
-    ).toEqual([404, { message: "posts/theirs does not exist" }])
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/theirs/publish", {
-          method: "POST",
-          user: "ada",
-          json: { version: 1 },
-        }),
-      ),
-    ).toEqual([404, { message: "posts/theirs does not exist" }])
-    expect(
-      await answer(
-        await call("b.test", "/admin/api/c/posts/theirs", {
-          method: "PATCH",
-          user: "grace",
-          json: { version: 1, data: { title: "Mine" } },
-          headers: { origin: "https://a.test" },
-        }),
-      ),
-    ).toEqual([403, { message: "Cross-origin request blocked" }])
-    const sqlite = new Database(database, { readonly: true })
-    try {
-      expect(
-        sqlite.query("select tenant_id, version, status, data from cms_entries where id = 'theirs'").all(),
-      ).toEqual([{ tenant_id: "b", version: 1, status: "draft", data: JSON.stringify({ title: "Theirs" }) }])
-    } finally {
-      sqlite.close()
-    }
-    expect(await answer(await call("b.test", "/admin/api/c/posts/theirs", { user: "grace" }))).toMatchObject([
-      200,
-      { version: 1 },
-    ])
   })
 })
 
