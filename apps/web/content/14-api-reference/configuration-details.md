@@ -6,8 +6,9 @@ Every rule behind the [Configuration](/configuration) guide, and the keys that n
 
 - Read `runtimeConfig` on the server with `useRuntimeConfig(event)` from `hamur/server`, or without the event (also at module scope, and as `server.runtimeConfig` in a server plugin). It returns the whole object, private keys and `public`.
 - A `load` gets the client part as `ctx.runtimeConfig`.
-- In app code (a page, a layout, a component, a plugin) call `useRuntimeConfig()` from the adapter, with no event. It returns `{ public, app }` on the server and in the browser: `public` is the public part, and `app` is `{ baseURL, buildAssetsDir }`.
+- In a page, a layout or a component call `useRuntimeConfig()` from the adapter, with no event. It returns `{ public, app }` on the server and in the browser: `public` is the public part, and `app` is `{ baseURL, buildAssetsDir }`.
 - The private keys are never in it.
+- An app plugin runs outside a component, where `useRuntimeConfig()` throws. Read the same values from the plugin's argument: `app.config.public`, and `app.config.runtimeApp?.baseURL` for the base URL.
 - The server writes the public part into the page once, and the browser starts with the same values the server rendered.
 - After `hamur typegen`, the keys of `runtimeConfig.public` are typed on `useRuntimeConfig().public`.
 - The object that `useRuntimeConfig(event)` returns is shared by every request: do not change it.

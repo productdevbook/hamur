@@ -1,4 +1,3 @@
-import { useRuntimeConfig } from "@hamur/adapter-html"
 import { $fetch, definePlugin, withBase } from "hamur/app"
 
 /** The URL of the app path the sign-in was asked for, or of the admin; never another site. */
@@ -10,7 +9,7 @@ function destination(baseURL: string): string {
 }
 
 export default definePlugin((app) => {
-  const { baseURL } = useRuntimeConfig().app
+  const baseURL = app.config.runtimeApp?.baseURL ?? "/"
   app.hooks.hookOnce("app:mounted", () => {
     document.addEventListener("submit", (event) => {
       const form = (event.target as Element).closest<HTMLFormElement>("[data-account-form]")
