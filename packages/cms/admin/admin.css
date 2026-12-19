@@ -99,6 +99,12 @@ hamur-button[hidden] {
   background: color-mix(in srgb, #dc2626 18%, transparent);
 }
 
+.cms-message {
+  margin: 0 0 0.5rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .cms-usage {
   display: grid;
   grid-template-columns: max-content 1fr;
