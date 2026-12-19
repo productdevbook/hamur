@@ -7,12 +7,12 @@ test("a document whose files load shows what the paint before showed in its plac
   paint()
   expect(keepDocument("page", "first")).toBe("first")
   paint()
-  expect(keepDocument("page", undefined)).toBe("first")
+  expect(keepDocument<string>("page", undefined)).toBe("first")
   paint()
-  expect(keepDocument("page", undefined)).toBe("first")
+  expect(keepDocument<string>("page", undefined)).toBe("first")
   paint()
   paint()
-  expect(keepDocument("page", undefined)).toBeUndefined()
+  expect(keepDocument<string>("page", undefined)).toBeUndefined()
 })
 
 test("the second document of an entry keeps its own", () => {
@@ -20,5 +20,5 @@ test("the second document of an entry keeps its own", () => {
   keepDocument("page", "one")
   keepDocument("page", "two")
   paint()
-  expect([keepDocument("page", undefined), keepDocument("page", undefined)]).toEqual(["one", "two"])
+  expect([keepDocument<string>("page", undefined), keepDocument<string>("page", undefined)]).toEqual(["one", "two"])
 })
