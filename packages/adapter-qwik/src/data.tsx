@@ -135,7 +135,7 @@ function cachedOf(app: AppContext, key: string): unknown {
 
 const bindings = new WeakMap<object, { key: string; stop: () => void }>()
 
-/** Writes entry `key` into `result` now and on each change, leaving the key it followed before. */
+/** Writes entry `key` into `result` now and on each change, and has `router.refresh()` run it, leaving the key it followed before. */
 function bind(app: AppContext, key: string, result: Result): void {
   const bound = bindings.get(result)
   if (bound?.key === key) return
@@ -144,7 +144,8 @@ function bind(app: AppContext, key: string, result: Result): void {
     const entry = app.asyncData.get(key)
     if (entry) Object.assign(result, snapshotOf(app, entry))
   }
-  bindings.set(result, { key, stop: app.asyncData.subscribe(key, write) })
+  const stops = [app.asyncData.subscribe(key, write), app.asyncData.onRefresh(key, async () => result.refresh?.())]
+  bindings.set(result, { key, stop: () => stops.forEach((stop) => stop()) })
   write()
 }
 
