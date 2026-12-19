@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import Callout, { propsSchema } from "../../../../apps/web/samples/cms/callout.ts"
+import Callout, { propsSchema } from "../../../../apps/web/samples/cms/app/components/content/Callout.ts"
 import Alert from "../../../../apps/web/samples/content/app/components/content/Alert.ts"
 import Greeting from "../../../../apps/web/samples/testing/html/app/components/Greeting.ts"
 import { declaredProps, fingerprintOf, type Block } from "./blocks.ts"

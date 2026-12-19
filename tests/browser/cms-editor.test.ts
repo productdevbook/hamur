@@ -67,10 +67,11 @@ export const login = defineHandler({
 `,
   "app/pages/index.ts": 'export default () => "<h1>Site</h1>"\n',
   "app/pages/[...slug].ts": `import { ContentRenderer, useContentPage } from "@hamur/content/html"
+import Callout from "../components/content/Callout.ts"
 
 export default function Post(): string {
   const post = useContentPage("posts")
-  return "<main>" + (post ? ContentRenderer({ value: post }) : "Nothing here") + "</main>"
+  return "<main>" + (post ? ContentRenderer({ value: post, components: { callout: Callout } }) : "Nothing here") + "</main>"
 }
 `,
   "app/components/content/Callout.ts": `const json = {

@@ -31,6 +31,6 @@ export const propsSchema: StandardSchemaV1<unknown, Props> & { "~standard": { js
 const escape = (value: unknown) => String(value).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** `children` is HTML already; a prop is text someone typed. */
-export default function Callout({ type, title = "", children = "" }: Props & { children?: string }): string {
-  return `<aside class="callout-${type}"><strong>${escape(title)}</strong>${children}</aside>`
+export default function Callout({ type, title = "", children = "" }: Record<string, unknown>): string {
+  return `<aside class="callout-${escape(type)}"><strong>${escape(title)}</strong>${children}</aside>`
 }

@@ -353,9 +353,13 @@ The body of an entry of a `page` collection and every rich text field are edited
 
 A save the server refuses shows each of its issues beside the field it names: an input of the form, a prop in the form of its block, or the block itself.
 
-A component is a block by its schema, with no second list to keep. The form of its props is built from the JSON Schema of `propsSchema`, with the fields of the table above, and its content is edited inside it. An export that is no [Standard Schema](https://standardschema.dev) fails the build with `HAMUR_E7127`. A `.vue` or `.svelte` component keeps the schema in a sibling `Callout.props.ts`:
+A component is a block of the editor by its schema. The form of its props is built from the JSON Schema of `propsSchema`, with the fields of the table above, and its content is edited inside it. An export that is no [Standard Schema](https://standardschema.dev) fails the build with `HAMUR_E7127`. A `.vue` or `.svelte` component keeps the schema in a sibling `Callout.props.ts`:
 
-@include samples/cms/callout.ts
+@include samples/cms/app/components/content/Callout.ts
+
+The page that shows the entry passes each block to `ContentRenderer` under its name in kebab case (`callout`, `my-card` for `MyCard`), as for [every document rendered at run time](/markdown#markdown-components): the editor finds a block by its file, a page does not. A block the page does not pass shows its content without the component, and the server logs `[markdown] no component for "callout"` once:
+
+@include samples/cms/page.ts
 
 A block carries what its `propsSchema` declares and no more, whatever the schema does with other keys: the names in the `properties` of its JSON Schema, those of `allOf`, `anyOf`, `oneOf`, `then` and `else` and of a local `$ref` too. `children` is the default slot, never a prop. A named slot has a kebab-case name that is no declared prop, nor `children`, `style`, `key`, `ref`, a name that starts with `on` or an attribute that holds a URL (`href`, `src`, `srcset`, `action` and the like), since a renderer gives a component its slots beside its props. A prop is text someone typed: a component of the html adapter escapes it, as the sample does.
 
