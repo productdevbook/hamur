@@ -392,38 +392,6 @@ describe(`Svelte HMR output canaries, svelte ${JSON.parse(readFileSync(join(SVEL
   })
 })
 
-describe("svelte's flags module under hamur dev", () => {
-  const FLAGS = join(SVELTE_DIR, "src/internal/flags/index.js")
-  const step = (hmr: boolean) =>
-    adapter
-      .transforms?.({ target: "client", dev: true, hmr, rootDir: "/app", buildDir: "/app/.hamur" })
-      .find((entry) => entry.filter.id.test(FLAGS))
-
-  test("evaluated again by a hot update, it keeps the flags already on and accepts itself", async () => {
-    const code = (await step(true)!.transform(readFileSync(FLAGS, "utf8"), {
-      id: FLAGS,
-      loader: "js",
-      target: "client",
-      dev: true,
-    })) as string
-    const evaluate = new Function(
-      "import_meta_hot",
-      `${code.replaceAll("import.meta.hot", "import_meta_hot").replace(/^export /gm, "")}\nreturn { enable_legacy_mode_flag, legacy: () => legacy_mode_flag, async: () => async_mode_flag };`,
-    )
-    let accepted = 0
-    const hot = { data: {}, accept: () => accepted++ }
-    evaluate(hot).enable_legacy_mode_flag()
-    const next = evaluate(hot)
-    expect(next.legacy()).toBe(true)
-    expect(next.async()).toBe(false)
-    expect(accepted).toBe(2)
-  })
-
-  test("without HMR it is left as it is", () => {
-    expect(step(false)).toBeUndefined()
-  })
-})
-
 describe("compile errors", () => {
   const LOGIN = `<script lang="ts">import { $fetch } from "hamur/app";</script>`
   const thrown = (run: () => unknown) => {

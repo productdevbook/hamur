@@ -39,8 +39,9 @@ function realAncestor(path: string, at: typeof posix): string {
   }
 }
 
-/** The absolute path of a path Bun reports in a metafile (an input, an output's `entryPoint`), which is relative to the working directory or absolute. */
-export const metafilePath = (path: string, cwd = process.cwd()): string => resolve(cwd, path)
+/** The absolute path of a path Bun reports in a metafile (an input, an output's `entryPoint`), which is relative to the working directory or absolute, on Windows from its drive. */
+export const metafilePath = (path: string, cwd = process.cwd()): string =>
+  WINDOWS.test(path) ? win32.resolve(path) : resolve(cwd, path)
 
 /** The real path of `path`, through its nearest existing ancestor when it does not exist yet. */
 export function realPathOf(path: string): string {

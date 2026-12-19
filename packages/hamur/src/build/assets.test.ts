@@ -282,7 +282,7 @@ test("a dynamic import with type text is Bun's too", async () => {
 })
 
 test("a file imported with type text and as a URL is both, from two importers and from one", async () => {
-  for (const files of [
+  const apps: Record<string, string>[] = [
     {
       "app/pages/index.ts": `import raw from "../a.svg" with { type: "text" };\nexport default () => raw;`,
       "app/pages/about.ts": `import url from "../a.svg" with { type: "file" };\nexport default () => url;`,
@@ -290,7 +290,8 @@ test("a file imported with type text and as a URL is both, from two importers an
     {
       "app/pages/index.ts": `import raw from "../a.svg" with { type: "text" };\nimport url from "../a.svg";\nexport default () => raw + url;`,
     },
-  ]) {
+  ]
+  for (const files of apps) {
     const { client, server } = await buildAll(files)
     for (const bundle of [client, server]) {
       expect(bundle).toContain("<circle r=")
