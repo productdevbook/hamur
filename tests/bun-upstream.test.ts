@@ -171,13 +171,14 @@ try {
   })
   console.log(answer.status)
 } catch (error) {
-  console.log((error as Error).name)
+  const { name, message } = error as Error
+  console.log(name + ": " + message)
 }
 process.exit(0)
 `
-  async function whileDraining(reusePort: boolean): Promise<string> {
+  async function whileDraining(reusePort: boolean): Promise<Record<"before" | "reached" | "during" | "slow", string>> {
     const root = await folder({ "client.ts": CLIENT })
-    const started = Promise.withResolvers<void>()
+    const started = Promise.withResolvers<string>()
     const release = Promise.withResolvers<void>()
     const server = Bun.serve({
       port: 0,
@@ -188,35 +189,57 @@ process.exit(0)
       idleTimeout: 60,
       async fetch(request) {
         if (new URL(request.url).pathname === "/slow") {
-          started.resolve()
+          started.resolve("yes")
           await release.promise
         }
         return new Response("ok")
       },
     })
-    cleanups.push(() => server.stop(true))
+    cleanups.push(() => Promise.race([server.stop(true), Bun.sleep(2_000)]))
     // A process each: a fetch of the same one takes the open connection.
-    const ask = async (path: string, ms: number) =>
-      (await run(root, "client.ts", `https://127.0.0.1:${server.port}${path}`, String(ms))).text.trim()
-    expect(await ask("/", 10_000)).toBe("200")
-    const slow = ask("/slow", 30_000)
-    await started.promise
-    const stopped = server.stop()
-    const answer = await ask("/", 4_000)
+    const ask = async (path: string, ms: number) => {
+      const client = Bun.spawn([process.execPath, "client.ts", `https://127.0.0.1:${server.port}${path}`, String(ms)], {
+        cwd: root,
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        timeout: ms + 2_000,
+        killSignal: "SIGKILL",
+      })
+      const [out, err] = await Promise.all([client.stdout.text(), client.stderr.text(), client.exited])
+      const text = (out + err).trim()
+      return client.signalCode ? `no end after ${ms + 2_000} ms, killed: ${text}` : text
+    }
+    const before = await ask("/", 8_000)
+    const slow = ask("/slow", 20_000)
+    const reached = await Promise.race([started.promise, Bun.sleep(8_000).then(() => "no")])
+    // Not awaited: it waits for the connections of the clients that left, too.
+    void server.stop()
+    const during = await ask("/", 4_000)
     release.resolve()
-    expect(await slow).toBe("200")
-    await stopped
-    return answer
+    return { before, reached, during, slow: await slow }
   }
 
-  test("is answered before the client gives up", async () => {
-    expect(await whileDraining(false)).not.toBe("TimeoutError")
+  test("is answered or refused before the client gives up", async () => {
+    const steps = await whileDraining(false)
+    expect(steps).toEqual({
+      before: "200",
+      reached: "yes",
+      during: expect.not.stringMatching(/TimeoutError|killed/),
+      slow: "200",
+    })
   }, 60_000)
 
   test.skipIf(process.platform !== "linux")(
     "still gets no answer with reusePort",
     async () => {
-      expect(await whileDraining(true)).toBe("TimeoutError")
+      const steps = await whileDraining(true)
+      expect(steps).toEqual({
+        before: "200",
+        reached: "yes",
+        during: expect.stringMatching(/TimeoutError/),
+        slow: "200",
+      })
     },
     60_000,
   )
@@ -328,17 +351,38 @@ describe("what Bun still does wrong: when one fails, Bun has fixed it and our wo
   })
 
   // oven-sh/bun#50632
-  test("a CSS output has no source map", async () => {
-    const root = await folder({ "entry.ts": 'import "./a.css"\nconsole.log(1)\n', "a.css": ".a {\n  color: red;\n}\n" })
+  test("the source map a plugin's onLoad returns with CSS is ignored", async () => {
+    const original = "$c: blue;\n.fancy { color: $c; }\n"
+    const compiled = ".fancy {\n  color: blue;\n}\n"
+    const root = await folder({ "entry.ts": 'import "./a.scss"\nconsole.log(1)\n', "a.scss": original })
+    const map = {
+      version: 3,
+      sources: [join(root, "a.scss")],
+      sourcesContent: [original],
+      names: [],
+      mappings: "AACA;EACE",
+    }
     const { outputs } = await Bun.build({
       entrypoints: [join(root, "entry.ts")],
       outdir: join(root, "out"),
       sourcemap: "linked",
+      plugins: [
+        {
+          name: "compiled-scss",
+          setup(build) {
+            build.onLoad({ filter: /\.scss$/ }, () => ({
+              contents: `${compiled}/*# sourceMappingURL=data:application/json;base64,${btoa(JSON.stringify(map))} */\n`,
+              loader: "css",
+            }))
+          },
+        },
+      ],
     })
     const css = outputs.find(({ path }) => path.endsWith(".css"))!
-    expect(outputs.find(({ path }) => path.endsWith(".js"))!.sourcemap).not.toBeNull()
-    expect(css.sourcemap).toBeNull()
-    expect(await css.text()).not.toContain("sourceMappingURL")
+    expect(await css.text()).toContain("color:")
+    const { sourcesContent } = (await css.sourcemap!.json()) as { sourcesContent: string[] }
+    // The text of a.scss here means that the map is used.
+    expect(sourcesContent).toEqual([expect.stringMatching(/^\.fancy \{\n/)])
   })
 
   // oven-sh/bun#50697
