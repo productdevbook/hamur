@@ -28,20 +28,34 @@ const VALUE_OPTIONS = new Set([
   "--to",
   "--site",
   "--token",
+  "--map",
+  "--path",
 ])
 /** Options whose value is never a flag, so a following flag means the value is missing. */
-const FLAG_FREE = new Set(["--host", "--mode", "--config", "--set", "--log-level", "--to", "--site", "--token"])
+const FLAG_FREE = new Set([
+  "--host",
+  "--mode",
+  "--config",
+  "--set",
+  "--log-level",
+  "--to",
+  "--site",
+  "--token",
+  "--map",
+  "--path",
+])
 
-/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
+/** The positionals before the root: `hamur db <command> [root]`, `hamur db new <name> [root]`, `hamur i18n extract [root]`, `hamur cms <command> [root]`, `hamur cms import wxr <file> [root]`, `hamur task list [root]`, `hamur task run <name> [root]`. */
 function leading(command: string, first: string | undefined): number {
   if (command === "task") return first === "run" ? 2 : 1
+  if (command === "cms" && first === "import") return 3
   if (command === "i18n" || command === "cms") return 1
   if (command !== "db") return 0
   return first === "new" ? 2 : 1
 }
 
 interface RootArgs {
-  /** The arguments with the root replaced by `.`, and `--dotenv` and `--to` made absolute. */
+  /** The arguments with the root replaced by `.`, and `--dotenv`, the file of `--to` and the one an import reads made absolute. */
   argv: string[]
   root: string
 }
@@ -52,10 +66,12 @@ function rootArgs(argv: string[]): RootArgs {
   let rootAt = -1
   const paths: Array<{ at: number; name: string; prefix: string }> = []
   const positionals: string[] = []
+  const isImport = () => argv[0] === "cms" && positionals[0] === "import"
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i]!
     if (!arg.startsWith("-")) {
       positionals.push(arg)
+      if (isImport() && positionals.length === 3) result[i] = resolve(arg)
       if (positionals.length <= leading(argv[0] ?? "", positionals[0])) continue
       if (rootAt < 0) {
         root = arg
@@ -81,7 +97,7 @@ function rootArgs(argv: string[]): RootArgs {
   for (const { at, name, prefix } of paths) {
     const value = prefix ? argv[at]!.slice(prefix.length) : argv[at]!
     if (name === "--dotenv") result[at] = `${prefix}${resolve(root, value)}`
-    else if (value) result[at] = `${prefix}${resolve(value)}`
+    else if (value && !isImport()) result[at] = `${prefix}${resolve(value)}`
   }
   if (rootAt >= 0) result[rootAt] = "."
   return { argv: result, root }

@@ -1,5 +1,5 @@
 import type { MdElement, MdNode } from "hamur/markdown"
-import { IMAGE_SCHEMES, NODES_MAX, safeUrl } from "../src/body.ts"
+import { IMAGE_SCHEMES, NODES_MAX, safeUrl } from "./body.ts"
 import { marked, normalized, type Mark } from "./inline.ts"
 
 /** How deep the lists and quotes of a paste nest; what is deeper is read as its text. */
@@ -50,21 +50,38 @@ const DROPPED = new Set([
   "BUTTON",
   "INPUT",
 ])
-const BLOCK =
+/** The elements that stand on their own between paragraphs. */
+export const BLOCK =
   "address,article,aside,blockquote,dd,div,dl,dt,fieldset,figcaption,figure,footer,form,h1,h2,h3,h4,h5,h6,header,hr,li,main,nav,ol,p,pre,section,table,ul"
 
-const elementsOf = (parent: Element, ...tags: string[]) =>
+/** What is read of a node: one of a browser's document, or of `parseHtml`. */
+export interface HtmlNode {
+  readonly nodeType: number
+  readonly textContent: string | null
+}
+
+export interface HtmlElement extends HtmlNode {
+  readonly tagName: string
+  readonly children: Iterable<HtmlElement>
+  readonly childNodes: Iterable<HtmlNode>
+  getAttribute(name: string): string | null
+  /** `selector` names tags alone, with commas between them. */
+  querySelector(selector: string): unknown
+  matches(selector: string): boolean
+}
+
+const elementsOf = (parent: HtmlElement, ...tags: string[]) =>
   [...parent.children].filter((child) => tags.includes(child.tagName))
 
 /**
  * The blocks of pasted HTML: the elements a document has, each with the attributes named here and no other, and of every other element its
- * text. `body` belongs to a document of its own, in which no script runs and no image loads.
+ * text. `body` belongs to a document of its own, in which no script runs and no image loads. What comes after `most` nodes is left out.
  */
-export function pastedBlocks(body: Element): MdNode[] {
-  let left = NODES_MAX
+export function pastedBlocks(body: HtmlElement, most: number = NODES_MAX): MdNode[] {
+  let left = most
 
   /** The blocks of `nodes`; inline content between them is a paragraph. */
-  const collect = (nodes: Iterable<Node>, depth: number): MdElement[] => {
+  const collect = (nodes: Iterable<HtmlNode>, depth: number): MdElement[] => {
     const blocks: MdElement[] = []
     let line: MdNode[] = []
     const add = (nodes: MdNode[]) => void line.push(...nodes)
@@ -73,14 +90,16 @@ export function pastedBlocks(body: Element): MdNode[] {
       line = []
       if (text.length) blocks.push([tag, {}, ...text])
     }
-    const visit = (node: Node, marks: Mark[]): void => {
+    const visit = (node: HtmlNode, marks: Mark[]): void => {
       if (left-- <= 0) return
       if (node.nodeType === 3) return add(marked((node.textContent ?? "").replace(/[\s\u00a0]+/g, " "), marks))
       if (node.nodeType !== 1) return
-      const element = node as Element
+      const element = node as HtmlElement
       const tag = element.tagName.toUpperCase()
       if (DROPPED.has(tag)) return
-      const inside = (next = marks) => element.childNodes.forEach((child) => visit(child, next))
+      const inside = (next = marks) => {
+        for (const child of element.childNodes) visit(child, next)
+      }
       if (tag === "BR") return add([["br", {}]])
       if (tag === "IMG") {
         const src = element.getAttribute("src") ?? ""
@@ -138,7 +157,7 @@ export function pastedBlocks(body: Element): MdNode[] {
     return blocks
   }
 
-  const listOf = (element: Element, depth: number): MdElement | undefined => {
+  const listOf = (element: HtmlElement, depth: number): MdElement | undefined => {
     const items: MdElement[] = []
     for (const child of element.children) {
       if (left <= 0) break
@@ -161,7 +180,7 @@ export function pastedBlocks(body: Element): MdNode[] {
   }
 
   /** The table, its rows as wide as the widest; a paragraph for each row when that is more nodes than a document holds. */
-  const tableOf = (element: Element, depth: number): MdElement[] => {
+  const tableOf = (element: HtmlElement, depth: number): MdElement[] => {
     const rows = [element, ...elementsOf(element, "THEAD", "TBODY", "TFOOT")]
       .flatMap((part) => elementsOf(part, "TR"))
       .map((row) => elementsOf(row, "TH", "TD").map((cell) => inlineOf(collect(cell.childNodes, depth + 1))))
@@ -193,7 +212,7 @@ export function pastedBlocks(body: Element): MdNode[] {
   return collect(body.childNodes, 0)
 }
 
-function titleOf(element: Element): { title?: string } {
+function titleOf(element: HtmlElement): { title?: string } {
   const title = element.getAttribute("title")
   return title ? { title } : {}
 }

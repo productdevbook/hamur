@@ -56,8 +56,8 @@ import {
   widthOfNodes,
   withBreaks,
   type Mark,
-} from "./inline.ts"
-import { inlineOf, pastedBlocks, pastedText, withoutInline } from "./paste.ts"
+} from "../src/inline.ts"
+import { inlineOf, pastedBlocks, pastedText, withoutInline } from "../src/paste.ts"
 import { emptyOf, takesProps, type JsonSchema } from "./schema.ts"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"

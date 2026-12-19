@@ -1,6 +1,6 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
 import { ELEMENTS, isComponent } from "../src/body.ts"
-import { normalized, replaceRange, slice, widthOfNodes } from "./inline.ts"
+import { normalized, replaceRange, slice, widthOfNodes } from "../src/inline.ts"
 
 /**
  * A block of the document the editor holds. Each has an id, so its place can change while a control of it is open: text has `inline`, code

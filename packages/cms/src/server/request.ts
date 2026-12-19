@@ -15,6 +15,10 @@ export const UNOWNED = "No site answers at this address."
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([301, 302, 307, 308])
 
+/** Whether a request is an access token's, whatever session is beside it. */
+export const usesToken = ({ request }: HamurEvent): boolean =>
+  /^bearer(?: |$)/i.test(request.headers.get("authorization")?.trim() ?? "")
+
 export interface GateOptions {
   /** `app.baseURL`. */
   baseURL: string
