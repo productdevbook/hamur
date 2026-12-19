@@ -133,7 +133,7 @@ test("an unknown #hamur id fails the build with its name", async () => {
   expect(result.logs.map(String).join("\n")).toContain("#hamur/nothing")
 })
 
-test("debug writes every loaded virtual module to its path under .hamur/virtual/<target>", async () => {
+test("debug writes every loaded virtual module to a file under .hamur/virtual/<target>", async () => {
   const { root } = await app()
   const hamur = await createContext({ rootDir: root, debug: true })
   await bundle(

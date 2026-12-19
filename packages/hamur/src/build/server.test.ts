@@ -8,7 +8,6 @@ import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp }
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { buildServer } from "./server.ts"
-import { virtualName } from "./vfs.ts"
 import { cliEnv } from "../../../../tests/utils/cli-env.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
@@ -666,7 +665,7 @@ test(
 
 const NOT_A_PATH = /^[a-z][a-z0-9+.-]*:/i
 
-/** Each `sources` entry of each map below `.output/server`, resolved against the map's folder, that names neither a file nor a virtual module. */
+/** Each `sources` entry of each map below `.output/server`, resolved against the map's folder, that names no file; a module of a namespace names none. */
 async function unresolvedSources(root: string): Promise<string[]> {
   const dir = join(root, ".output/server")
   const missing: string[] = []
@@ -676,7 +675,7 @@ async function unresolvedSources(root: string): Promise<string[]> {
     for (const source of map.sources) {
       if (NOT_A_PATH.test(source) && !/^[a-z]:[\\/]/i.test(source)) continue
       const path = resolve(dirname(join(dir, file)), source)
-      if (virtualName(path) === undefined && !(await Bun.file(path).exists())) missing.push(`${file}: ${source}`)
+      if (!(await Bun.file(path).exists())) missing.push(`${file}: ${source}`)
     }
   }
   return missing
@@ -718,10 +717,10 @@ test(
       sources: string[]
       sourcesContent: Array<string | null>
     }
-    const at = map.sources.findIndex((source) => /(^|\/)virtual\/server\/manifest\.[jt]s$/.test(source))
+    const at = map.sources.indexOf("hamur-virtual:#hamur/manifest")
     expect(at).toBeGreaterThanOrEqual(0)
     expect(map.sourcesContent[at]).toBeNull()
-    const routes = map.sources.findIndex((source) => /(^|\/)virtual\/server\/routes\.[jt]s$/.test(source))
+    const routes = map.sources.indexOf("hamur-virtual:#hamur/routes")
     expect(map.sourcesContent[routes]).toContain("about")
   },
   LOAD_TIMEOUT,

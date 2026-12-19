@@ -38,7 +38,7 @@ export function collectionTypes(collections: readonly SiteCollection[]): string 
     "  interface HamurRunTimeCollections {",
     ...collections.map(
       ({ name, schema }) =>
-        `    ${name}: { id: string; path?: string; locale?: string; body?: unknown } & (${typeOfSchema(schema)})`,
+        `    ${name}: { id: string; collection: ${JSON.stringify(name)}; path?: string; locale?: string; body?: unknown } & (${typeOfSchema(schema)})`,
     ),
     "  }",
     "}",

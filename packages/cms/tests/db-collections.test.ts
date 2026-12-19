@@ -211,7 +211,7 @@ async function seed(root: string): Promise<void> {
     ["other", "c", "published"],
   ] as const) {
     const path = `/docs/${id}`
-    const data = JSON.stringify({ collection: "docs", id, stem: id, extension: "", path, title: `Doc ${id}` })
+    const data = JSON.stringify({ title: `Doc ${id}` })
     insert.run(tenant, id, path, status, data, body, status === "published" ? now : null, now, now)
   }
   db.close()

@@ -30,7 +30,13 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { saveSettings, storedSettings, type SettingsChange } from "./admin/settings.ts"
 import { settingsTag } from "./cache-tags.ts"
-import { createCollection, deleteCollection, updateCollection } from "./collections.ts"
+import {
+  collectionInput,
+  createCollection,
+  deleteCollection,
+  listCollections,
+  updateCollection,
+} from "./collections.ts"
 import { createEntryStore } from "./entries.ts"
 import {
   announceMenus,
@@ -894,6 +900,15 @@ function suite(
         expect(await createEntry({ ...writer(), db: early, app }, "events", { data: {}, id: "main" })).toMatchObject({
           id: "main",
         })
+      })
+
+      test("a collection an earlier CMS stored with a rich text field of type object can be saved", async () => {
+        const schema = (type: string) => ({ type: "object", properties: { text: { type, "x-hamur-cms": "markdown" } } })
+        await createCollection(editor(), "events", { ...page, schema: schema("object") })
+        const [events] = await listCollections(db, tenant)
+        expect(events!.schema).toEqual(schema("array"))
+        const input = collectionInput({ schema: { ...events!.schema, title: "Events" } }, "version", events)
+        expect(await updateCollection(editor(), events!, 1, input)).toEqual({ name: "events", version: 2 })
       })
 
       test("a collection made again goes on from the last version, so an editor of the old one is refused", async () => {

@@ -292,7 +292,7 @@ export const COMPONENT_CHUNKS = "#hamur/component-chunks"
 
 /** The files are components of the app's library, which the renderer of an island library cannot render. */
 export function documentListFor(hamur: HamurContext, id: string, importer: string): string {
-  if (id !== DOCUMENT_LIST || !hamur.islandLibraries?.length) return id
+  if (id !== DOCUMENT_LIST || importer.startsWith("#hamur/") || !hamur.islandLibraries?.length) return id
   const { framework, of } = fileLibraries(hamur)
   return (of(importer) ?? framework) === framework ? id : NO_DOCUMENT_LIST
 }

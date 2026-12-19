@@ -1,6 +1,6 @@
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { existsSync, readFileSync, statSync } from "node:fs"
-import { dirname, join, relative, resolve } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { isPlainObject } from "../shared/merge.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { importHook, withImportHooks } from "./import-hooks.ts"
@@ -173,7 +173,11 @@ function lineOf(file: string, specifier: string): number | undefined {
 
 /** The build error of a `~/` or `@/` specifier, with the importing file and line. */
 export function removedAliasError(specifier: string, importer: string | undefined, rootDir: string): Error {
-  const shown = importer ? (rootDir ? relative(rootDir, importer).replaceAll("\\", "/") : importer) : undefined
+  const shown = importer
+    ? rootDir && isAbsolute(importer)
+      ? relative(rootDir, importer).replaceAll("\\", "/")
+      : importer
+    : undefined
   const line = importer ? lineOf(importer, specifier) : undefined
   const at = shown ? `${shown}${line === undefined ? "" : `:${line}`} imports` : "Import of"
   return new Error(`${at} ${JSON.stringify(specifier)}; ${removedAlias(specifier)}`)
@@ -207,29 +211,33 @@ export function importsPlugin(rootDir: string): Bun.BunPlugin {
       })
       build.onResolve({ filter: /^~[^/]/ }, ({ path, importer, kind }) => {
         if (kind !== "import-rule") return undefined
-        const from = rootDir && importer ? slashPath(relative(rootDir, importer)) : importer
+        const from = rootDir && isAbsolute(importer) ? slashPath(relative(rootDir, importer)) : importer
         throw new DiagnosticError("HAMUR_E1388", diagnostic("HAMUR_E1388", { specifier: path }), { at: from })
       })
-      build.onResolve({ filter: /^#/ }, ({ path, importer, kind }) => {
+      build.onResolve({ filter: /^#/ }, ({ path, importer, resolveDir, kind }) => {
         if (kind !== "import-rule" || !importer) return undefined
-        const target = mapImport(path, dirname(importer))
+        const dir = resolveDir || dirname(importer)
+        const target = mapImport(path, dir)
         if (target === path) return undefined
         try {
-          return { path: Bun.resolveSync(target, dirname(importer)) }
+          return { path: Bun.resolveSync(target, dir) }
         } catch {
           return existsSync(target) ? { path: target } : undefined
         }
       })
-      build.onResolve({ filter: /^(?![./~#]|[a-zA-Z][a-zA-Z0-9+.-]*:).*\.css$/ }, ({ path, importer, kind }) => {
-        if (kind !== "import-rule" || !importer) return undefined
-        const dir = dirname(importer)
-        if (existsSync(join(dir, path))) return undefined
-        try {
-          return { path: Bun.resolveSync(path, dir) }
-        } catch {
-          return undefined
-        }
-      })
+      build.onResolve(
+        { filter: /^(?![./~#]|[a-zA-Z][a-zA-Z0-9+.-]*:).*\.css$/ },
+        ({ path, importer, resolveDir, kind }) => {
+          if (kind !== "import-rule" || !importer) return undefined
+          const dir = resolveDir || dirname(importer)
+          if (existsSync(join(dir, path))) return undefined
+          try {
+            return { path: Bun.resolveSync(path, dir) }
+          } catch {
+            return undefined
+          }
+        },
+      )
     },
   }
 }

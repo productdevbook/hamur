@@ -1,5 +1,12 @@
-/** An answer of the admin's API: its JSON, or the `message` of a refusal, with status 0 for a request that got no answer. */
-export type Answer<T> = { ok: true; status: number; data: T } | { ok: false; status: number; message: string }
+/** Why a write was refused, at `path` of what was sent. */
+export interface Issue {
+  message: string
+  path: Array<string | number>
+}
+
+/** An answer of the admin's API: its JSON, or the `message` of a refusal and its `issues`, with status 0 for a request that got no answer. */
+export type Answer<T> =
+  { ok: true; status: number; data: T } | { ok: false; status: number; message: string; issues?: Issue[] }
 
 /** `fetch`, as the admin calls it. */
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>
@@ -32,8 +39,13 @@ export function createApi(base: string, fetcher: Fetcher): AdminApi {
       data = undefined
     }
     if (response.ok) return { ok: true, status: response.status, data: data as T }
-    const message = (data as { message?: unknown } | undefined)?.message
-    return { ok: false, status: response.status, message: typeof message === "string" ? message : response.statusText }
+    const { message, issues } = (data ?? {}) as { message?: unknown; issues?: Issue[] }
+    return {
+      ok: false,
+      status: response.status,
+      message: typeof message === "string" ? message : response.statusText,
+      ...(issues ? { issues } : {}),
+    }
   }
   return {
     get: (path, query) =>

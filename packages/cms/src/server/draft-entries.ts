@@ -46,7 +46,7 @@ async function rowsOf(
     ...(maxValues === undefined ? {} : { maxValues }),
   })}`
   return rows.map((row) => ({
-    entry: entryOf(db.dialect, row),
+    entry: entryOf(db.dialect, collection, row),
     status: row.status as EntryStatus,
     version: Number(row.version),
   }))
@@ -82,7 +82,10 @@ async function merged(
       hidden: out,
     }
   })
-  return { entries: mergeRows(id === undefined ? files : files.filter((file) => file.id === id), rows), edited }
+  return {
+    entries: mergeRows(collection, id === undefined ? files : files.filter((file) => file.id === id), rows),
+    edited,
+  }
 }
 
 const UNCHANGED = { status: "published", version: 0 } as const

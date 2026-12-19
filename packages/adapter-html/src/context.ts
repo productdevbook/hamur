@@ -144,15 +144,15 @@ export function repaintPage(): void {
   repaint?.()
 }
 
-/** Paints again once `loading` settled, unless another paint came since; what that paint throws shows the app error page. */
-function repaintAfter(loading: Promise<unknown>, app: AppContext): void {
+/** Paints again with `again` once `loading` settled, unless another paint came since; what that paint throws shows the app error page. */
+export function repaintAfter(loading: Promise<unknown>, app: AppContext | undefined, again = repaintPage): void {
   const count = paints
   void loading.then(() => {
     if (count !== paints) return
     try {
-      repaint?.()
+      again()
     } catch (error) {
-      app.error?.show(error)
+      app?.error?.show(error)
     }
   })
 }
@@ -171,6 +171,16 @@ export function repaintWithData(count: number): void {
     keepingData = false
   }
 }
+
+let hasRenderer = false
+
+/** Marks that a loaded module renders documents, so `hydrate` keeps those of the first page. */
+export function keepingDocuments<T>(files: T): T {
+  hasRenderer = true
+  return files
+}
+
+export const keepsDocuments = (): boolean => hasRenderer
 
 /** The documents the paint in progress and the one before it showed, by the entry and the order they render in. */
 let documents = { paint: 0, shown: new Map<string, unknown>(), before: new Map<string, unknown>() }

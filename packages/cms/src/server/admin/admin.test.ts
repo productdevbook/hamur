@@ -310,6 +310,48 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         }
       })
 
+      test("its entries have the editor's checks: the shape of a rich text field, the body and each block, for every role", async () => {
+        const rich = { type: "object", properties: { text: { type: "array", "x-hamur-cms": "markdown" } } }
+        await create({ ...events, schema: rich })
+        const props: StandardSchemaV1 = {
+          "~standard": {
+            version: 1,
+            vendor: "test",
+            validate: (value) =>
+              (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+          },
+        }
+        const blocks = { list: [{ name: "callout", schema: {}, props: ["type"] }], schemas: { callout: props } }
+        const write = async (method: string, path: string, body: unknown, user = "ada") =>
+          json(
+            await answerAdminApi(request(`/admin/api/c/events${path}`, { user, method, json: body }), {
+              ...deps,
+              blocks,
+            }),
+          )
+        const root = (...nodes: unknown[]) => ["root", {}, ...nodes]
+        const bad = root(["callout", { type: "note" }])
+        const good = root(["callout", { type: "tip" }, "x"])
+        for (const [fields, message] of [
+          [{ data: { text: bad } }, 'block "Callout" at text.children[0]: Expected "tip"'],
+          [{ data: {}, body: bad }, 'block "Callout" at body.children[0]: Expected "tip"'],
+          [{ data: { more: [["callout", { type: "note" }]] } }, 'block "Callout" at more[0]: Expected "tip"'],
+          [{ data: { text: root(["Script", {}]) } }, expect.stringContaining("is not a Markdown element")],
+        ] as const)
+          expect(await write("POST", "", { id: "fair", ...fields }, "dee")).toEqual([
+            422,
+            { message, issues: [expect.anything()] },
+          ])
+        expect(await write("POST", "", { id: "fair", data: { text: good }, body: good }, "dee")).toEqual([
+          201,
+          { id: "fair", version: 1 },
+        ])
+        for (const fields of [{ body: bad }, { data: { text: bad } }])
+          expect((await write("PATCH", "/fair", { version: 1, ...fields }, "dee"))[0]).toBe(422)
+        expect((await write("PATCH", "/fair", { version: 1, body: bad }, "cy"))[0]).toBe(403)
+        expect((await write("PATCH", "/fair", { version: 1, body: root("y") }, "dee"))[0]).toBe(200)
+      })
+
       test("its name never changes; its label is the title of its schema", async () => {
         await create(events)
         const patch = async (body: Record<string, unknown>) =>
@@ -891,7 +933,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       test("a member gets the shell: the prebuilt script with the request's nonce, its styles and its state", async () => {
         const event = request("/admin/c/posts", { user: "ada" })
         event.context.nonce = "bm9uY2Utbm9uY2Utbm9uY2Utbm9uY2U="
-        const page = await answerAdminPage(event, deps)
+        const page = await answerAdminPage(event, {
+          ...deps,
+          blocks: { list: [{ name: "callout", schema: {}, props: [] }], schemas: {} },
+        })
         expect(page.status).toBe(200)
         expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
         expect(page.headers.get("cache-control")).toBe("private, no-store")
@@ -909,13 +954,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           can: [...SITE_ACTIONS],
           collections: admin.collections,
           noInvites: expect.stringContaining("set cms.users in hamur.config.ts"),
+          blocks: [{ name: "callout", schema: {}, props: [] }],
         })
       })
 
       test("the shell's state cannot close its script, and without admin-dist it has no script", () => {
         const html = adminShell(
           { ...admin, assets: { styles: [] } },
-          { base: "/admin", user: "</script><script>alert(1)</script>", can: [], collections: [] },
+          { base: "/admin", user: "</script><script>alert(1)</script>", can: [], collections: [], blocks: [] },
         )
         expect(html).not.toContain("</script><script>alert(1)")
         expect(html).toContain("\\u003c/script>")

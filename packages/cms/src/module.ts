@@ -3,6 +3,7 @@ import { requireModules } from "./build/modules.ts"
 import { checkSearchCollections, setupSearch } from "./build/search.ts"
 import { setupMigrations } from "./build/migrations.ts"
 import { setupEntries } from "./build/entries.ts"
+import { setupBlocks } from "./build/blocks.ts"
 import { setupDoor } from "./build/door.ts"
 import { isSeparate, setupAdmin } from "./build/admin.ts"
 import { setupOpenAPI } from "./build/openapi.ts"
@@ -25,6 +26,7 @@ export default defineModule<CmsOptions>({
     requireModules()
     setupMigrations(options, hamur)
     const entries = setupEntries(options, hamur)
+    setupBlocks()
     setupTagIndex(hamur)
     setupTenancy(options, hamur)
     setupDoor(

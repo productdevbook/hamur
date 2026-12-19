@@ -212,6 +212,30 @@ describe("render", () => {
       expect(rest).toContain("<p>slow done</p>")
     })
 
+    test("the components of a document that streams are named before the answer starts, behind async data too, and a file that fails rejects the render", async () => {
+      const run = Bun.spawn(
+        [
+          "bun",
+          "--preload",
+          join(import.meta.dir, "../../../tests/utils/vue-sfc.ts"),
+          join(import.meta.dir, "test/document-stream.ts"),
+        ],
+        { stdout: "pipe", stderr: "pipe" },
+      )
+      const [out, err, code] = await Promise.all([
+        new Response(run.stdout).text(),
+        new Response(run.stderr).text(),
+        run.exited,
+      ])
+      expect(err).toBe("")
+      expect(code).toBe(0)
+      expect(JSON.parse(out)).toEqual({
+        direct: { names: ["alert"], html: "<main><h1>shell</h1><aside>alert</aside></main>" },
+        behindData: { names: ["badge"], html: "<main><h1>shell</h1><i>badge</i></main>" },
+        failed: "no such file",
+      })
+    })
+
     test("a throw in the shell rejects the render", async () => {
       const Bad = (): never => {
         throw new Error("shell failed")

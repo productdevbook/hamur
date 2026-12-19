@@ -25,11 +25,13 @@ export function membersSection({
   let loads = 0
   async function load(after: string | null): Promise<void> {
     const own = ++loads
+    more.native.disabled = true
     const answer = await api.get<ListedMembers>(
       "members",
       after === null ? undefined : new URLSearchParams({ cursor: after }),
     )
     if (own !== loads) return
+    more.native.disabled = false
     if (!answer.ok) {
       notice.textContent = answer.message
       return
@@ -42,10 +44,11 @@ export function membersSection({
     more.element.hidden = cursor === null
   }
 
-  async function run(write: Promise<Answer<unknown>>, done: string): Promise<void> {
+  async function run(write: Promise<Answer<unknown>>, done: string): Promise<boolean> {
     const answer = await write
     await Promise.all([load(null), changed()])
     notice.textContent = answer.ok ? done : answer.message
+    return answer.ok
   }
 
   function lineOf(member: AdminMember, roles: readonly string[]): HTMLElement {
@@ -59,9 +62,14 @@ export function membersSection({
       { "aria-label": `Role of ${name}` },
       roles.map((value) => el(doc, "option", { value, ...(value === role ? { selected: "" } : {}) }, [value])),
     ) as HTMLSelectElement
-    select.addEventListener("change", () => {
+    let saved: string = role
+    select.addEventListener("change", async () => {
+      const to = select.value
       select.disabled = true
-      void run(api.send("PATCH", path, { role: select.value }), `${name} is now ${select.value}`)
+      if (await run(api.send("PATCH", path, { role: to }), `${name} is now ${to}`)) saved = to
+      // the line stays when the list could not be read again
+      select.value = saved
+      select.disabled = false
     })
     const remove = () => {
       if (doc.defaultView!.confirm(`Remove ${name} from this site?`))

@@ -316,7 +316,7 @@ export function watchFiles(
         probeSeen = undefined
       }
     } finally {
-      await Promise.all([...written].map((dir) => rm(join(dir, PROBE_FILE), { force: true })))
+      await Promise.all([...written].map((dir) => rm(join(dir, PROBE_FILE), { force: true }).catch(() => {})))
     }
   }
 

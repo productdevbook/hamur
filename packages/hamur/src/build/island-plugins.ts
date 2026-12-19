@@ -7,6 +7,7 @@ import { slashPath } from "../shared/slash-path.ts"
 import type { HamurContext } from "./context.ts"
 import { realPath } from "./paths.ts"
 import type { ChainStep } from "./transform-chain.ts"
+import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 
 const JSX_FILE = /\.[jt]sx$/
 const SVELTE_MODULE = /\.svelte\.[jt]s$/
@@ -230,7 +231,10 @@ function scoped(plugin: Bun.BunPlugin, libraries: FileLibraries, adapter: Adapte
           if (key === "onResolve") {
             return (constraints: Bun.PluginConstraints, callback: Bun.OnResolveCallback) =>
               target.onResolve(constraints, (args) =>
-                args.path.startsWith(styleIds) || libraries.sees(adapter.name, args.importer, args.namespace)
+                args.path.startsWith(styleIds) ||
+                (args.namespace === VIRTUAL_NAMESPACE
+                  ? adapter.name === libraries.framework
+                  : libraries.sees(adapter.name, args.importer, args.namespace))
                   ? callback(args)
                   : undefined,
               )

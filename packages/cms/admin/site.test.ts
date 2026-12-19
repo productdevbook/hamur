@@ -16,7 +16,7 @@ const NO_MEMBERS = { items: [], roles: [], nextCursor: null }
 /** The admin mounted at `path`, its API answering from `answer`. */
 async function mount(
   path: string,
-  answer: (call: Call) => [number, unknown],
+  answer: (call: Call) => [number, unknown] | Promise<[number, unknown]>,
   can: AdminState["can"] = [],
   state: Partial<AdminState> = {},
 ) {
@@ -30,7 +30,7 @@ async function mount(
       ...(init.body === undefined ? {} : { body: JSON.parse(String(init.body)) }),
     }
     calls.push(call)
-    const [status, body] = answer(call)
+    const [status, body] = await answer(call)
     return Response.json(body, { status })
   }
   mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [], ...state }, fetcher)
@@ -401,6 +401,54 @@ test("the users page lists the members, gives one another role and removes one, 
   ])
 })
 
+test("the members list is read again before Load more works, and a line whose list is not read again keeps the saved role", async () => {
+  const joinedAt = "2026-01-01T00:00:00.000Z"
+  const member = (id: string) => ({ id, role: "author", joinedAt })
+  const roles = ["author", "contributor"]
+  let items = [member("u1"), member("u2")]
+  let wait = Promise.resolve()
+  let reads = 200
+  let refuse = false
+  const { doc, calls, click } = await mount("/admin/users", async ({ method, url }) => {
+    if (url.includes("/invites")) return [200, { items: [] }]
+    if (method === "PATCH") return refuse ? [409, { message: "Refused" }] : [200, {}]
+    if (method === "DELETE") {
+      items = items.slice(0, 1)
+      return [200, {}]
+    }
+    if (url.includes("?cursor=")) return [200, { items: [member("u3")], roles, nextCursor: null }]
+    await wait
+    return reads === 200 ? [200, { items, roles, nextCursor: "u2" }] : [reads, { message: "Down" }]
+  })
+  const rows = () => [...doc.querySelectorAll(".cms-members tbody tr")]
+  doc.defaultView!.confirm = () => true
+  const { promise, resolve } = Promise.withResolvers<void>()
+  wait = promise
+  await click("Remove", rows()[1]!)
+  await click("Load more")
+  resolve()
+  await settle()
+  expect(rows().map((row) => row.firstElementChild!.textContent)).toEqual(["u1"])
+  expect(calls.filter(({ url }) => url.includes("?cursor="))).toEqual([])
+  await click("Load more")
+  expect(rows()).toHaveLength(2)
+
+  reads = 500
+  const select = rows()[0]!.querySelector("select")!
+  const choose = async (value: string) => {
+    select.value = value
+    select.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).Event("change"))
+    await settle()
+    return [doc.querySelector("[role=status]")!.textContent, select.value, select.disabled]
+  }
+  refuse = true
+  expect(await choose("contributor")).toEqual(["Refused", "author", false])
+  refuse = false
+  expect(await choose("contributor")).toEqual(["u1 is now contributor", "contributor", false])
+  refuse = true
+  expect(await choose("author")).toEqual(["Refused", "contributor", false])
+})
+
 test("the account menu is one link to the page of the user's sites, where the state has one", async () => {
   const href = "https://base.test/admin/sites"
   const { doc, calls } = await mount("/admin/none", () => [200, {}], [], { allSites: href })
@@ -534,6 +582,49 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     ["PATCH", "/admin/api/platform/a", { plan: "pro" }],
     ["PATCH", "/admin/api/platform/a", { status: "suspended" }],
   ])
+})
+
+test("the platform page takes one press of Load more and one change of a site at a time", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://base.test/admin/platform",
+  })
+  const doc = window.document as unknown as Document
+  const calls: string[] = []
+  const site = (id: string) => ({ id, name: id, plan: "free", status: "active", createdAt: "", domains: [], usage: {} })
+  let reads = 200
+  mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
+    const method = init.method ?? "GET"
+    calls.push(`${method} ${url}`)
+    if (method === "PATCH") return Response.json({ plan: "pro", status: "active" })
+    if (!url.includes("?cursor=")) return Response.json({ items: [site("a")], plans: ["free", "pro"], nextCursor: "a" })
+    return reads === 200
+      ? Response.json({ items: [site("b")], plans: ["free", "pro"], nextCursor: null })
+      : Response.json({ message: "Down" }, { status: reads })
+  })
+  await settle()
+  const press = (label: string) =>
+    [...doc.querySelectorAll("button")].find(({ textContent }) => textContent === label)!.click()
+  reads = 500
+  press("Load more")
+  await settle()
+  reads = 200
+  calls.length = 0
+  press("Load more")
+  press("Load more")
+  await settle()
+  expect(calls).toEqual(["GET /admin/api/platform?cursor=a"])
+  expect(doc.querySelectorAll("tbody tr")).toHaveLength(2)
+
+  calls.length = 0
+  window.confirm = () => true
+  const select = doc.querySelector("tbody select") as HTMLSelectElement
+  select.value = "pro"
+  select.dispatchEvent(new window.Event("change") as unknown as Event)
+  press("Suspend")
+  await settle()
+  expect(calls).toEqual(["PATCH /admin/api/platform/a"])
+  const line = doc.querySelector("tbody tr")!
+  expect([line.querySelector("select")!.value, line.querySelector("button")!.disabled]).toEqual(["pro", false])
 })
 
 test("the page of an invite joins by its button alone, then opens the admin; a refusal is shown", async () => {

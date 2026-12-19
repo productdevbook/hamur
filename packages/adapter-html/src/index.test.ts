@@ -1075,6 +1075,21 @@ describe("useAsyncData", () => {
     })
   })
 
+  test("a navigation keeps the first page's document, which names no component, until the next one's files load, and a component that throws then shows the error page", async () => {
+    const run = Bun.spawn(["bun", join(import.meta.dir, "test/document-client.ts")], { stdout: "pipe", stderr: "pipe" })
+    const [out, err, code] = await Promise.all([
+      new Response(run.stdout).text(),
+      new Response(run.stderr).text(),
+      run.exited,
+    ])
+    expect(err).toBe("")
+    expect(code).toBe(0)
+    expect(JSON.parse(out)).toEqual({
+      seen: ["server markup", "<main><p>old</p></main>", "<main><aside>alert</aside></main>"],
+      errors: ["broken"],
+    })
+  })
+
   test("the server waits for a lazy entry and dumps it", async () => {
     const asyncData = createAsyncData({ ssr: true })
     const Page = () => {

@@ -18,28 +18,22 @@ export interface SettingsContext {
   domains?: boolean
 }
 
-interface Row {
-  control: Control
-  error: HTMLElement
-}
-
 /** A list of rows, each with a button that removes it. */
 function repeater(doc: Document) {
   const list = el(doc, "ol", { class: "cms-repeater" })
-  let rows: Row[] = []
-  const set = (next: Row[]) => {
+  let rows: Control[] = []
+  const set = (next: Control[]) => {
     rows = next
     list.replaceChildren(
       ...rows.map((row) =>
         el(doc, "li", {}, [
-          row.control.element,
-          row.error,
+          row.element,
           button(doc, "Remove", () => set(rows.filter((other) => other !== row))).element,
         ]),
       ),
     )
   }
-  return { list, rows: () => rows, set, add: (row: Row) => set([...rows, row]) }
+  return { list, rows: () => rows, set, add: (row: Control) => set([...rows, row]) }
 }
 
 /** The fields of one feed; a collection it lists that the site no longer has stays an option, so a save names it. */
@@ -82,28 +76,25 @@ const webhookSchema = (saved: boolean): JsonSchema => ({
 /** A Standard Webhooks secret of 32 random bytes. */
 const newSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))}`
 
-/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal that names one shows on its row. Its domains follow. */
+/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal shows beside the field it names. Its domains follow. */
 export function settingsPage(ctx: SettingsContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api } = ctx
   const pages = ctx.collections.filter(({ type }) => type === "page").map(({ name }) => name)
   const element = el(doc, "section", { class: "cms-page" }, [el(doc, "h1", {}, ["Settings"])])
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const labels = new Map(ctx.collections.map((collection) => [collection.name, collectionLabel(collection)]))
-  const feedRow = (feed: unknown): Row => {
+  const feedRow = (feed: unknown): Control => {
     const control = fieldControl({ doc, references: async () => [] }, feedSchema(pages, feed), feed, "Feed")
     for (const option of control.element.querySelectorAll("select[multiple] option"))
       option.textContent = labels.get(option.textContent!) ?? option.textContent
-    return { control, error: el(doc, "p", { class: "cms-error", role: "alert" }) }
+    return control
   }
-  const webhookRow = (webhook?: ShownWebhook): Row => {
+  const webhookRow = (webhook?: ShownWebhook): Control => {
     const schema = webhookSchema(webhook !== undefined)
-    const { element: fields, value } = fieldControl({ doc, references: async () => [] }, schema, webhook, "Webhook")
-    const secret = fields.querySelectorAll("input")[Object.keys(schema.properties!).indexOf("secret")]!
+    const control = fieldControl({ doc, references: async () => [] }, schema, webhook, "Webhook")
+    const secret = control.element.querySelectorAll("input")[Object.keys(schema.properties!).indexOf("secret")]!
     const generate = button(doc, "Generate", () => void (secret.value = newSecret())).element
-    return {
-      control: { element: el(doc, "div", {}, [fields, generate]), value },
-      error: el(doc, "p", { class: "cms-error", role: "alert" }),
-    }
+    return { ...control, element: el(doc, "div", {}, [control.element, generate]) }
   }
   const feeds = repeater(doc)
   const webhooks = repeater(doc)
@@ -111,7 +102,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   const save = async (hasWebhooks: boolean) => {
     if (element.hasAttribute("inert")) return
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
-    const valuesOf = (rows: readonly Row[]) => rows.map(({ control }) => control.value())
+    const valuesOf = (rows: readonly Control[]) => rows.map((row) => row.value())
     // what is typed while the save runs would be replaced by its answer
     element.setAttribute("inert", "")
     const answer = await api
@@ -121,16 +112,16 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
         ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
       })
       .finally(() => element.removeAttribute("inert"))
-    for (const { error } of [...feeds.rows(), ...webhooks.rows()]) error.textContent = ""
-    notice.textContent = answer.ok ? "Saved" : ""
+    for (const row of [...feeds.rows(), ...webhooks.rows()]) row.refuse([])
+    notice.textContent = answer.ok ? "Saved" : answer.message
     if (answer.ok) {
       version = answer.data.version
       if (answer.data.webhooks) webhooks.set(answer.data.webhooks.map(webhookRow))
       return
     }
-    const [, key, index] = /^settings\.(feeds|webhooks)\[(\d+)\]/.exec(answer.message) ?? []
+    const [, key, index, field] = /^settings\.(feeds|webhooks)\[(\d+)\](?:\.(\w+))?/.exec(answer.message) ?? []
     const row = key === undefined ? undefined : sent[key as keyof typeof sent][Number(index)]
-    ;(row?.error ?? notice).textContent = answer.message
+    row?.refuse([{ message: answer.message, path: field === undefined ? [] : [field] }])
   }
   const feedsLoaded = api.get<AdminSettings>("settings").then((answer) => {
     if (!answer.ok) {
