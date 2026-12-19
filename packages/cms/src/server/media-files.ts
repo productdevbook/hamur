@@ -64,7 +64,7 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
     },
 
     /**
-     * `GET /_hamur/cms/media/<id>.<version>.<ext>`: the file as it was uploaded, kept for good since a replace has another version.
+     * `GET /_hamur/cms/media/<id>.<version>.<ext>`: the file as it is stored, kept for good since a replace has another version.
      * An earlier version and the `<id>` alone send to the current one. The extension is the type's own or `raw`, each for every file,
      * since a limit of the image endpoint may change. Anything a visitor of the site may not read is the 404 of a missing blob.
      */

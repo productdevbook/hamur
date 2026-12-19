@@ -175,6 +175,24 @@ export function imageSize(bytes: Uint8Array, extension: string, shown: string): 
   throw new DiagnosticError(HAMUR_E1463, { extension }, { at: shown })
 }
 
+/** The `Orientation` (1 to 8) of an EXIF block, which is a TIFF file, `undefined` when it has none. */
+export function exifOrientation(tiff: Uint8Array): number | undefined {
+  const little = tiff[0] === 0x49
+  const u16 = (at: number) => (little ? u16le(tiff, at) : u16be(tiff, at))
+  const u32 = (at: number) => (little ? u32le(tiff, at) : u32be(tiff, at))
+  const directory = u32(4)
+  const count = u16(directory)
+  for (let entry = 0; entry < count; entry++) {
+    const at = directory + 2 + entry * 12
+    if (at + 12 > tiff.length) return undefined
+    if (u16(at) === 0x0112) {
+      const value = u16(at + 8)
+      return value >= 1 && value <= 8 ? value : undefined
+    }
+  }
+  return undefined
+}
+
 /** The EXIF `Orientation` (1 to 8) of a JPEG's `APP1` segment, `undefined` when there is none. */
 export function jpegOrientation(bytes: Uint8Array): number | undefined {
   if (bytes[0] !== 0xff || bytes[1] !== 0xd8) return undefined
@@ -193,21 +211,7 @@ export function jpegOrientation(bytes: Uint8Array): number | undefined {
     if (marker === 0xd9 || marker === 0xda) return undefined
     const length = u16be(bytes, i + 2)
     if (marker === 0xe1 && ascii(bytes, i + 4, i + 10) === "Exif\0\0") {
-      const tiff = i + 10
-      const little = bytes[tiff] === 0x49
-      const u16 = (at: number) => (little ? u16le(bytes, at) : u16be(bytes, at))
-      const u32 = (at: number) => (little ? u32le(bytes, at) : u32be(bytes, at))
-      const directory = tiff + u32(tiff + 4)
-      const count = u16(directory)
-      for (let entry = 0; entry < count; entry++) {
-        const at = directory + 2 + entry * 12
-        if (at + 12 > bytes.length) return undefined
-        if (u16(at) === 0x0112) {
-          const value = u16(at + 8)
-          return value >= 1 && value <= 8 ? value : undefined
-        }
-      }
-      return undefined
+      return exifOrientation(bytes.subarray(i + 10))
     }
     i += 2 + length
   }
