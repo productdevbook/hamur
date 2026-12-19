@@ -33,24 +33,26 @@ bun run migrate
 bun run preview
 ```
 
-`bun .output/server/index.mjs` starts it too, with `HAMUR_KEY` in its environment. The database is `.data/db.sqlite` and the files are in `.data/blob/`, below the folder it is started in: keep both. Behind a proxy set `HAMUR_ORIGIN` to the address visitors use, such as `https://example.com`.
+`bun .output/server/index.mjs` starts it too, with `HAMUR_KEY` in its environment. The database is `.data/db.sqlite` and the files are in `.data/blob/`, below the folder it is started in: keep both. Behind a proxy set `HAMUR_ORIGIN` to the address visitors use, such as `https://example.com`, and add `server: { requestIP: { xForwardedFor: true } }` to `hamur.config.ts`. Without it every visitor has the proxy's address, and the limits on sign-up and login, which count by address, hold everyone at once.
 
 Open `/admin` on the new site and create an account. The page asks for a setup code, since anyone could reach it before you: the server writes the code to its log when the page is opened.
 
 ## Run it on Cloudflare
 
+Accounts with a password need the **Workers Paid** plan. One sign-up or login hashes the password for about 0.6 s of CPU time, and Workers Free stops a request after 10 ms, so there nobody could create the first account.
+
 Make the database and the bucket, and write the id the first command prints into `wrangler.json`:
 
 ```sh
-bunx wrangler d1 create {{name}}
-bunx wrangler r2 bucket create {{name}}
+bunx wrangler d1 create {{name:resource}}
+bunx wrangler r2 bucket create {{name:resource}}
 ```
 
 Then build, apply the migrations and deploy. `bunx hamur create-key` prints a key to paste as the secret:
 
 ```sh
 bun run build --preset cloudflare
-bunx wrangler d1 migrations apply {{name}} --remote --config .output/wrangler.json
+bunx wrangler d1 migrations apply {{name:resource}} --remote --config .output/wrangler.json
 bunx wrangler deploy --config .output/wrangler.json
 bunx wrangler secret put HAMUR_KEY --config .output/wrangler.json
 ```

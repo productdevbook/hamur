@@ -14,6 +14,7 @@ import {
   isArchiveSpec,
   type ArchiveSource,
 } from "../../shared/archive-fetch.ts"
+import { resourceName } from "../../shared/platform-name.ts"
 import { writeAgents } from "../agents.ts"
 import { FIRST_PARTY_MODULES, findFirstPartyModule } from "../modules.ts"
 import { confirm, multiselect, PromptCancel, select } from "../prompt.ts"
@@ -219,11 +220,11 @@ async function assertWritable(dir: string, paths: string[]): Promise<void> {
 
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
 
-/** `{{name}}` becomes the package name in every file that holds no NUL byte and is UTF-8. */
+/** `{{name}}` becomes the package name, and `{{name:resource}}` the name of a Worker or a bucket, in every file that holds no NUL byte and is UTF-8. */
 function named(bytes: Uint8Array, name: string): Uint8Array | string {
   if (bytes.includes(0)) return bytes
   try {
-    return utf8.decode(bytes).replaceAll("{{name}}", name)
+    return utf8.decode(bytes).replaceAll("{{name}}", name).replaceAll("{{name:resource}}", resourceName(name))
   } catch {
     return bytes
   }
