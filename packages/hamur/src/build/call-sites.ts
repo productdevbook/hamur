@@ -251,9 +251,15 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
   const wrongSide = target === "client" ? "serverOnly" : "clientOnly"
   const edits: Edit[] = []
   const dropped = new Set<string>()
-  const calls = findCalls(masked, callees)
+  const callsIn = (from: number, to: number): CallSite[] =>
+    findCalls(masked.slice(from, to), callees).flatMap((call) => {
+      const [start, open, close] = [call.start + from, call.open + from, call.close + from]
+      return [{ ...call, start, open, close }, ...callsIn(open + 1, close)]
+    })
+  const calls = callsIn(0, masked.length)
   if (target === "client") assertMiddlewareCalled(source, masked, found, calls, file)
   for (const call of calls) {
+    if (call.start < (edits.at(-1)?.end ?? 0)) continue
     const callee = source
       .slice(call.start, call.open)
       .replace(/<[\s\S]*$/, "")
@@ -280,7 +286,9 @@ function rewriteHelpers(source: string, target: BuildTarget, jsx: boolean, file:
       for (const name of identifiers(source.slice(call.start, call.close + 1))) dropped.add(name)
   }
   if (!edits.length) return undefined
-  return dropUnusedImports(applyEdits(source, edits), dropped, jsx)
+  const rewritten = dropUnusedImports(applyEdits(source, edits), dropped, jsx)
+  // The part an edit kept can hold calls of its own.
+  return rewriteHelpers(rewritten, target, jsx, file) ?? rewritten
 }
 
 /**

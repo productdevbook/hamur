@@ -3,7 +3,7 @@ import { blocks, schemas as blockSchemas } from "#hamur/cms/blocks"
 import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { admin as adminURL, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
-import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
+import { definePlugin, siteOfTenant, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
 import { handoffURL } from "../handoff.ts"
 import { appCollections } from "../site-api.ts"
@@ -37,6 +37,7 @@ export const deps: AdminDeps = {
   webhooks: webhooks !== undefined,
   ...(localePath ? { localePath } : {}),
   ...(tenancy ? { tenancy } : {}),
+  siteOf: siteOfTenant,
   handoff: (event, tenant) => handoffURL(event, tenant, adminURL),
 }
 

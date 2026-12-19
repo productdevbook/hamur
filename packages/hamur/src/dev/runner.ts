@@ -333,6 +333,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       resolve(dirs.srcDir, hamur.options.dir.layouts),
       join(dirs.srcDir, "documents"),
       join(dirs.srcDir, "plugins"),
+      join(dirs.srcDir, "components", "content"),
       join(dirs.serverDir, "index.ts"),
       join(dirs.serverDir, "utils"),
       join(dirs.serverDir, "graphql"),
@@ -905,6 +906,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         hostname,
         reusePort: false,
         development: {
+          allowedHosts: hosts.allowedHosts,
           hmr: devServer.hmr,
           console: false,
           chromeDevToolsAutomaticWorkspaceFolders: devServer.chromeWorkspace,

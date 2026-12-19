@@ -28,6 +28,10 @@ nav a {
   text-decoration: none;
 }
 
+#admin > main:only-child {
+  grid-column: 1 / -1;
+}
+
 main {
   padding: 1.5rem 2rem;
   min-width: 0;

@@ -82,6 +82,8 @@ export interface AdminTenancy {
   signup: boolean
   /** The first plan of `cms.plans`, the one of a new site; `free` when there is none. */
   plan: string
+  /** The isolation of each plan of `cms.plans`, `free` alone when there is none. */
+  plans: Record<string, CmsIsolation>
   /** Where a new site's rows are: the isolation of its plan, else `cms.tenancy.isolation`. */
   isolation: CmsIsolation
   dnsResolver?: string
@@ -94,7 +96,7 @@ export interface CmsUser {
   email?: string
   /** Whether the app has made sure that the email is the user's: a mailed link or code, or a provider that says so. */
   emailVerified?: boolean
-  /** The platform role. */
+  /** The platform role: on the base host the user manages the sites at `<admin.path>/platform`. It is no right on a site. */
   platform?: boolean
 }
 

@@ -26,6 +26,8 @@
       "@hamur/fumadocs": ["../packages/fumadocs/src/index.tsx"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
+      "@hamur/adapter-react/markdown": ["../packages/adapter-react/src/markdown.ts"],
+      "@hamur/adapter-react/markdown-tree": ["../packages/adapter-react/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
       "react": ["../packages/adapter-react/node_modules/@types/react"],
       "react/*": ["../packages/adapter-react/node_modules/@types/react/*"],

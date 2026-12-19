@@ -81,6 +81,7 @@ const RULES: Rule[] = [
       "packages/cms/src/build/blocks.test.ts",
       "packages/cms/src/module.test.ts",
       "packages/cms/src/server/admin/admin.test.ts",
+      "packages/cms/src/server/admin/members.test.ts",
       "packages/cms/src/server/content-api.test.ts",
       "packages/cms/src/server/preview.test.ts",
       "packages/content/src/build/search.test.ts",

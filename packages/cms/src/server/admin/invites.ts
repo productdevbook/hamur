@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, useLogger, type HamurEvent, type SqlFragment } from "hamur/server"
 import { escapeXml, sha256Hex, toBase64Url } from "hamur/server/internal"
+import type { CmsUser } from "../../types.ts"
 import { tenantMailFrom } from "../keys.ts"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
 import { allows, mayInvite } from "./access.ts"
@@ -42,15 +43,27 @@ const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
  * An address as `cms_invites` stores and compares it, ASCII letters in lower case: every other letter keeps its form, since Unicode
  * folds letters of different mailboxes together, such as the Kelvin sign and "k".
  */
-const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
+export const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
 
 /** The `email`, as it is stored, and `role` of an invite. */
 export function inviteOf({ email, role }: Record<string, unknown>): { email: string; role: AdminRole } {
   if (typeof email !== "string" || email.length > 254 || !email.isWellFormed() || !ADDRESS.test(email))
     throw bad(`email must be one address, such as "ada@example.com" (got ${shown(email)})`)
+  return { email: addressOf(email), role: roleOf(role) }
+}
+
+/** A `role` as a body sends it, or the 400. */
+export function roleOf(role: unknown): AdminRole {
   if (!ROLES.includes(role as AdminRole))
     throw bad(`role must be "admin", "editor", "author" or "contributor" (got ${shown(role)})`)
-  return { email: addressOf(email), role: role as AdminRole }
+  return role as AdminRole
+}
+
+/** What the file of `cms.users` says now of `ids`, by id; a user it does not know is left out. */
+export async function knownUsers({ users }: AdminDeps, ids: readonly string[]): Promise<Map<string, CmsUser>> {
+  if (!users || !ids.length) return new Map()
+  const asked = new Set(ids)
+  return new Map([...(await users(ids))].filter(({ id }) => asked.has(id)).map((user) => [user.id, user]))
 }
 
 /** Why no one can be invited to the request's site, if so. */
@@ -204,7 +217,7 @@ export async function inviteFor(event: HamurEvent, deps: AdminDeps, token: strin
   const open = await openInvite(event, deps, token)
   if (!("invite" in open)) return open
   const { email } = open.invite
-  const known = [...((await deps.users?.([user])) ?? [])].find(({ id }) => id === user)
+  const known = (await knownUsers(deps, [user])).get(user)
   if (known?.email === undefined || addressOf(known.email) !== email)
     return {
       status: 403,

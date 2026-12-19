@@ -980,7 +980,7 @@ test("a handler that returns the Markdown AST gives the caller the AST's own typ
     await Bun.write(
       join(root, "app/markdown-ast.tsx"),
       [
-        `import { MarkdownRenderer } from "@hamur/adapter-react";`,
+        `import { MarkdownRenderer } from "@hamur/adapter-react/markdown";`,
         `import type { MdRoot } from "hamur/markdown";`,
         `import { getAst, getDocument, getParsed } from "#server";`,
         `type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;`,

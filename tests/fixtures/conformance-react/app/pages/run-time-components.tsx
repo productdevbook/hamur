@@ -1,0 +1,42 @@
+import type { ReactNode } from "react"
+import { Link, useRoute } from "@hamur/adapter-react"
+import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+import { ContentRenderer } from "@hamur/content/react"
+import type { MdRoot } from "hamur/markdown"
+import "../assets/run-time-components.css"
+
+const documents: Record<string, MdRoot> = {
+  none: ["root", {}],
+  next: ["root", {}, ["p", {}, "Next ", ["badge", { color: "green" }, "New"], " document."]],
+  first: [
+    "root",
+    {},
+    [
+      "alert",
+      { type: "info" },
+      ["template", { slot: "title" }, ["p", {}, "Heads up"]],
+      ["p", {}, "Count ", ["tally", { label: "Tally" }], " here."],
+    ],
+    ["p", {}, "Unknown ", ["gone", {}, "kept text"], "."],
+  ],
+}
+const own: MdRoot = ["root", {}, ["p", {}, "Own ", ["badge", { color: "red" }, "Mine"], " badge."]]
+
+function OwnBadge({ children }: { children?: ReactNode }) {
+  return <em data-own="">{children}</em>
+}
+
+export default function Page() {
+  const route = useRoute()
+  const value = documents[String(route.query.doc ?? "first")]!
+  return (
+    <main>
+      <h1>Run-time components</h1>
+      <ContentRenderer value={value} />
+      <MarkdownRenderer value={own} components={{ badge: OwnBadge }} />
+      <Link to="/run-time-components">First document</Link>
+      <Link to="/run-time-components?doc=next">Next document</Link>
+      <Link to="/about">Runtime about</Link>
+    </main>
+  )
+}

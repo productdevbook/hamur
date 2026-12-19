@@ -251,6 +251,8 @@ export interface ClientOptions {
   webmcp?: (app: AppContext) => (() => void) | void
   /** The server-island element, imported only when the build has a server island; `ready` settles once the first page painted. */
   serverIslands?: (app: AppContext, ready: Promise<unknown>) => void
+  /** Loads the components the page's documents took from files; only when the build has a component a document may name. */
+  documents?: (payload: Payload) => Promise<void>
   /** `app.offlineRetry`: navigations, prefetches and async data wait out a network error. */
   offlineRetry?: boolean
   /** The features the entry imported because the config turns them on; the navigator loads the others when a page asks. */
@@ -600,6 +602,7 @@ async function startApp(
     routeSegments = [],
     clicks,
     serverIslands,
+    documents,
     resumes = false,
   }: ClientOptions,
   painted: Promise<void>,
@@ -1006,6 +1009,7 @@ async function startApp(
   }
 
   if (payload.error) {
+    await documents?.(payload).catch(logError)
     if (errorPage !== undefined || (resumed && loadErrorPage)) await renderError(payload.error as ErrorPageProps)
     return
   }
@@ -1401,6 +1405,7 @@ async function startApp(
         )
       }
     }
+    await documents?.(payload)
   } catch (raw) {
     if (isChunkError(raw)) {
       const error = await chunkFailed(raw)

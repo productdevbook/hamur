@@ -1347,6 +1347,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3077](/errors/HAMUR_E3077) | An island entry reads IslandContext.app although its adapter sets islandApp: false |  |
 | [HAMUR_E3078](/errors/HAMUR_E3078) | The default export of a page script is not a function |  |
 | [HAMUR_E3079](/errors/HAMUR_E3079) | A location is none of the three forms |  |
+| [HAMUR_E3080](/errors/HAMUR_E3080) | A Markdown component has no default export |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 

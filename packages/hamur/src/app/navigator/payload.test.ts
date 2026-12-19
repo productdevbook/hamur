@@ -716,6 +716,40 @@ describe("the islands a payload file names", () => {
     expect(dom.find("/demo.css").as).toBe("style")
   })
 
+  test("a navigation loads the component files its payload file names with their stylesheets, before the page shows", async () => {
+    setBuildId("b1")
+    const steps: unknown[] = []
+    g.__hamur_documents = {
+      load: async (...args: unknown[]) => {
+        await Bun.sleep(0)
+        steps.push(args)
+      },
+    }
+    try {
+      const { navigator } = setup(
+        async (input) =>
+          new URL(input, "http://localhost").pathname === "/_payloads.json"
+            ? listAnswer(["/blog/a"])
+            : jsonResponse({
+                route: "post",
+                data: { post: {} },
+                state: {},
+                buildId: "b1",
+                documentComponents: ["alert"],
+              }),
+        {
+          routes: [page("index", "/"), page("post", "/blog/:slug", true)],
+          paths: { ...emptyClientPaths(), payloads: true },
+          adapter: { update: () => void steps.push("shown") },
+        },
+      )
+      await navigator.navigate("/blog/a")
+      expect(steps).toEqual([[["alert"], false, true], "shown"])
+    } finally {
+      delete g.__hamur_documents
+    }
+  })
+
   test("a visible prefetch of a dynamicParams = false route requests no params file; a hover requests it once, and the click none", async () => {
     const realFetch = globalThis.fetch
     const asked: string[] = []

@@ -2689,7 +2689,8 @@ describe("transitionName", () => {
 })
 
 import type { MdNode } from "hamur/markdown"
-import { MarkdownRenderer } from "./index.ts"
+import { lazyModules, renderAgainAfter } from "./lazy-hydration.ts"
+import { MarkdownTree } from "./markdown-tree.ts"
 import {
   COMPONENT_AST,
   MARKDOWN_AST,
@@ -2699,20 +2700,32 @@ import {
   expectPropertyHtml,
 } from "../../../tests/utils/markdown-renderer.ts"
 
-describe("MarkdownRenderer", () => {
+test("a render waits for the files of its own page's documents, not for another request's", async () => {
+  const [first, second] = [{}, {}]
+  const { promise, resolve } = Promise.withResolvers<void>()
+  renderAgainAfter(first, promise)
+  expect(lazyModules(second)).toBeUndefined()
+  const wait = lazyModules(first)
+  expect(wait).toBeInstanceOf(Promise)
+  resolve()
+  await wait
+  expect(lazyModules(first)).toBeUndefined()
+})
+
+describe("MarkdownTree", () => {
   test("renders the Markdown AST on the server, an internal link through Link", async () => {
-    const Page = () => createElement(MarkdownRenderer, { value: MARKDOWN_AST })
+    const Page = () => createElement(MarkdownTree, { value: MARKDOWN_AST })
     expectMarkdownHtml(await text((await render(context([{ id: "p", component: Page }]))).body))
   })
 
   test("never sets a DOM property, style, key or ref from a prop; html nodes only with html", async () => {
     const page = (component: () => ReactNode) => render(context([{ id: "p", component }]))
-    expectPropertyHtml(await text((await page(() => createElement(MarkdownRenderer, { value: PROPERTY_AST }))).body))
+    expectPropertyHtml(await text((await page(() => createElement(MarkdownTree, { value: PROPERTY_AST }))).body))
     expect(
       await text(
         (
           await page(() =>
-            createElement(MarkdownRenderer, {
+            createElement(MarkdownTree, {
               value: ["root", {}, ["html", {}, "<b>raw</b>"]],
               raw: (raw: string) => raw,
             }),
@@ -2726,7 +2739,7 @@ describe("MarkdownRenderer", () => {
     const image = { src: "/a.png", alt: "A cat", width: 8, height: 4, loading: "lazy", decoding: "async" }
     const value: MdNode = ["root", {}, ["p", {}, ["img", image]], ["p", {}, ["html", {}]]]
     const html = await text(
-      (await render(context([{ id: "p", component: () => createElement(MarkdownRenderer, { value }) }]))).body,
+      (await render(context([{ id: "p", component: () => createElement(MarkdownTree, { value }) }]))).body,
     )
     const img = /<p>(<img[^>]*>)<\/p>/.exec(html)![1]
     for (const [name, given] of Object.entries(image)) expect(img).toContain(` ${name}="${given}"`)
@@ -2743,8 +2756,7 @@ describe("MarkdownRenderer", () => {
       )
     const Badge = ({ color, children }: { color: string; children?: ReactNode }) =>
       createElement("span", { "data-color": color }, children)
-    const Page = () =>
-      createElement(MarkdownRenderer, { value: COMPONENT_AST, components: { alert: Alert, badge: Badge } })
+    const Page = () => createElement(MarkdownTree, { value: COMPONENT_AST, components: { alert: Alert, badge: Badge } })
     expectComponentHtml(await text((await render(context([{ id: "p", component: Page }]))).body))
   })
 })

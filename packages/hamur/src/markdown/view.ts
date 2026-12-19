@@ -54,11 +54,20 @@ const encoder = new TextEncoder()
 export interface MarkdownViewOptions {
   /** Keep `html` nodes as raw HTML; without it they are left out, so an AST read at run time cannot write markup. */
   html?: boolean
-  /** The components the renderer resolves by name; a component node whose name it lacks logs `[markdown] no component for "<name>"` once per name. */
+  /** The components the renderer resolves by name; a component node whose name it lacks logs `[markdown] no component for "<name>"` once per name, but in a production browser. */
   components?: Readonly<Record<string, unknown>>
 }
 
 const unresolved = new Set<string>()
+
+/** Says once per name that no component renders it, until the list of files changes; never in a visitor's browser. */
+export function warnUnresolved(name: string, advice = ""): void {
+  if ((import.meta.dev === false && typeof document !== "undefined") || unresolved.has(name)) return
+  unresolved.add(name)
+  logClient("warn", `[markdown] no component for "${name}"${advice}`)
+}
+
+export const forgetUnresolved = (): void => unresolved.clear()
 
 /** The key a prose component has in the `components` a renderer reads; a colon keeps it clear of every Markdown component name. */
 export const proseKey = (tag: string): string => `prose:${tag}`
@@ -137,10 +146,7 @@ function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
   }
   if (MARKDOWN_TAGS.has(tag)) return [{ tag, attrs: attributes(props), children: children() }]
   const isResolved = isMarkdownComponent(tag) || isProseKey(tag)
-  if (options.components && !(isResolved && Object.hasOwn(options.components, tag)) && !unresolved.has(tag)) {
-    unresolved.add(tag)
-    logClient("warn", `[markdown] no component for "${tag}"`)
-  }
+  if (options.components && !(isResolved && Object.hasOwn(options.components, tag))) warnUnresolved(tag)
   const content: MdView[] = []
   const slots: Record<string, MdView[]> = Object.create(null)
   for (const child of childrenOf(node)) {
