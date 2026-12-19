@@ -1,7 +1,7 @@
 import { setUserSession } from "@hamur/auth/server"
 import { createError, defineHandler, hashPassword, std } from "hamur/server"
 import { attempts } from "./attempts.ts"
-import { create, newHandle } from "./users.ts"
+import { create, newHandle, normalizeEmail } from "./users.ts"
 
 const signUp = std.object({
   name: std.string({ min: 1, max: 64 }),
@@ -20,7 +20,7 @@ export const register = defineHandler({
     const account = {
       id: crypto.randomUUID(),
       name,
-      email: email.toLowerCase(),
+      email: normalizeEmail(email),
       handle: newHandle(),
       passwordHash: await hashPassword(password),
     }

@@ -29,8 +29,11 @@ async function all(): Promise<Account[]> {
   return [...accounts.values()]
 }
 
+/** The one spelling an address is stored, looked up and limited by. */
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
+
 export const findByEmail = async (email: string) =>
-  (await all()).find((account) => account.email === email.trim().toLowerCase())
+  (await all()).find((account) => account.email === normalizeEmail(email))
 export const findByName = async (name: string) => (await all()).find((account) => account.name === name)
 export const findById = async (id: string) => (await all()).find((account) => account.id === id)
 export const findByHandle = async (handle: string) => (await all()).find((account) => account.handle === handle)
