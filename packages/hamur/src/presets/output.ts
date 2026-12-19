@@ -2,7 +2,6 @@ import { existsSync } from "node:fs"
 import { cp, rename } from "node:fs/promises"
 import { join } from "node:path"
 import type { HamurContext } from "../build/context.ts"
-import { platformName } from "../shared/platform-name.ts"
 import { runtimeName } from "./index.ts"
 
 /** Workers compatibility date written to `wrangler.json`; raised by hand when the runtime needs a newer one. */
@@ -14,7 +13,13 @@ export async function projectName(hamur: HamurContext): Promise<string> {
     .json()
     .catch(() => ({}))
   const raw = typeof pkg?.name === "string" ? pkg.name : ""
-  return platformName(raw.replace(/^@[^/]*\//, "")) || "hamur-app"
+  const name = raw
+    .replace(/^@[^/]*\//, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 63)
+  return name || "hamur-app"
 }
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
