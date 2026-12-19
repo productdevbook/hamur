@@ -12,7 +12,8 @@ import { ENTRY, MARKDOWN_AST, WITHOUT_EXCERPT } from "./test/support.ts"
 const ADAPTER = resolve(import.meta.dir, "../../../adapter-angular")
 const PACKAGE = resolve(import.meta.dir, "../..")
 
-mock.module("#hamur/markdown-components", () => ({ prose: {}, default: {} }))
+mock.module("#hamur/markdown-prose", () => ({ prose: {} }))
+mock.module("#hamur/markdown-components", () => ({ default: {} }))
 const PAGE = { ...ENTRY, title: "About", description: "About us", seo: {}, path: "/blog/a" }
 setPageSource({
   query: () => ({ path: () => ({ first: async () => PAGE }) }) as never,
