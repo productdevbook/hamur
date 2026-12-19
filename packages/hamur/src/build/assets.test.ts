@@ -340,8 +340,14 @@ test("in hamur dev a second type of a file fails with both named, and passes onc
   await load("index.ts", text)
   await load("index.ts", text)
   await expect(load("about.ts", toml)).rejects.toThrow(message)
+  await load("second.ts", text)
+  await Bun.write(join(app.root, "app/pages/second.ts"), `export default () => "second";\n`)
+  await expect(load("about.ts", toml)).rejects.toThrow(message)
   await Bun.write(join(app.root, "app/pages/index.ts"), `export default () => "home";\n`)
   await load("about.ts", toml)
+  const unused = `import raw from "../settings.data" with { type: "text" };`
+  await load("notes.ts", `// ${unused}\nexport const example = '${unused}';\n`)
+  await load("notes.vue", `<script setup lang="ts">\n// ${unused}\n</script>\n<template><p>It's here</p></template>\n`)
   await load(
     "logo.ts",
     `import raw from "../logo.svg" with { type: "text" };\nimport url from "../logo.svg";\nexport default () => raw + url;\n`,

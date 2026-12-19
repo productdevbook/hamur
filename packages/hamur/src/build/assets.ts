@@ -347,7 +347,7 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
     sees: (path, namespace) => namespace === "file" && SOURCE.test(path) && !path.includes("/node_modules/"),
     code: /["']sqlite["']/,
     transform(_code, { path, source }) {
-      for (const [specifier, uses] of importUses(source!)) {
+      for (const [specifier, uses] of importUses(source!, path)) {
         const use = uses.find((entry) => entry.type === "sqlite")
         if (use)
           throw new DiagnosticError(
@@ -367,9 +367,9 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
  */
 export function oneTypeStep(hamur: HamurContext): ChainStep {
   const { rootDir } = hamur.options
-  const typedBy = new Map<string, Map<string, string>>()
+  const typedBy = new Map<string, Map<string, Set<string>>>()
   const typedIn = (path: string, source: string) =>
-    [...importUses(source)].flatMap(([specifier, uses]) => {
+    [...importUses(source, path)].flatMap(([specifier, uses]) => {
       const typed = uses.filter(({ type }) => type !== "file" && type !== "macro")
       const file = typed.length ? resolveAsset(hamur, specifier, dirname(path)) : undefined
       return file ? typed.map((use) => ({ ...use, file })) : []
@@ -390,19 +390,21 @@ export function oneTypeStep(hamur: HamurContext): ChainStep {
     code: /\b(?:with|assert)\s*[:{]/,
     async transform(_code, { path, source }) {
       for (const { file, type, line, column } of typedIn(path, source!)) {
-        const types = typedBy.get(file) ?? new Map<string, string>()
+        const types = typedBy.get(file) ?? new Map<string, Set<string>>()
         typedBy.set(file, types)
-        for (const [other, importer] of types) {
+        for (const [other, importers] of types) {
           if (other === type) continue
-          if (await still(importer, file, other))
-            throw new DiagnosticError(
-              "HAMUR_E1424",
-              diagnostic("HAMUR_E1424", { shown: shownPath(rootDir, file), first: other, second: type }),
-              { at: `${shownPath(rootDir, path)}:${line}:${column}` },
-            )
-          types.delete(other)
+          for (const importer of importers) {
+            if (await still(importer, file, other))
+              throw new DiagnosticError(
+                "HAMUR_E1424",
+                diagnostic("HAMUR_E1424", { shown: shownPath(rootDir, file), first: other, second: type }),
+                { at: `${shownPath(rootDir, path)}:${line}:${column}` },
+              )
+            importers.delete(importer)
+          }
         }
-        types.set(type, path)
+        types.set(type, (types.get(type) ?? new Set()).add(path))
       }
       return undefined
     },

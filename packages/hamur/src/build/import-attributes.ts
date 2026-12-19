@@ -1,3 +1,5 @@
+import { jsxOf, mask, scriptBlocks } from "./source-scan.ts"
+
 const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1(?:\s*,\s*\{\s*with\s*:\s*\{\s*type\s*:\s*(["'])([\w-]+)\3|\s*(?:with|assert)\s*\{\s*type\s*:\s*(["'])([\w-]+)\5)?/g
 
@@ -15,10 +17,24 @@ function statementStart(source: string, at: number): number {
   return start
 }
 
-/** Per string-literal specifier of an import, `export … from` or dynamic `import()` in `source`: every use of it. */
-export function importUses(source: string): Map<string, ImportUse[]> {
+/** Tells whether an offset of `source` is in no comment and no string of a script; the markup of a `.vue` or `.svelte` file counts as code. */
+function codeOf(source: string, path: string): (at: number) => boolean {
+  const scripts = /\.(?:vue|svelte)$/.test(path)
+    ? scriptBlocks(source).map(({ start, end, lang }) => ({ start, end, jsx: lang.endsWith("x") }))
+    : [{ start: 0, end: source.length, jsx: jsxOf(path) }]
+  const masked = scripts.map(({ start, end, jsx }) => ({ start, end, text: mask(source.slice(start, end), { jsx }) }))
+  return (at) => {
+    const script = masked.find(({ start, end }) => at >= start && at < end)
+    return !script || script.text[at - script.start] !== " "
+  }
+}
+
+/** Per string-literal specifier of an import, `export … from` or dynamic `import()` in `source`, the text of `path`: every use of it. */
+export function importUses(source: string, path: string): Map<string, ImportUse[]> {
   const uses = new Map<string, ImportUse[]>()
+  const isCode = codeOf(source, path)
   for (const found of source.matchAll(IMPORT_SPECIFIER)) {
+    if (!isCode(found.index)) continue
     const start = found[0].startsWith("import") ? found.index : statementStart(source, found.index)
     const before = source.slice(0, start)
     const line = before.split("\n").length

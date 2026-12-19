@@ -252,7 +252,7 @@ export function queryPlugin(
             const source = await Bun.file(importer)
               .text()
               .catch(() => "")
-            const use = importUses(source)
+            const use = importUses(source, importer)
               .get(path)
               ?.find(({ type }) => type === attributes!.type)
             throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", { name }), {

@@ -244,6 +244,10 @@ class Ids {
     return path
   }
 
+  has(path: string): boolean {
+    return this.ids.has(path)
+  }
+
   of(path: string): string {
     return this.ids.get(path) ?? `\0${slashPath(path)}`
   }
@@ -386,8 +390,12 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
         // Relative imports only in the dev client: Bun.resolveSync picks a package's server build, a second copy beside the browser build Bun picks for the app.
         const filter = !ssr && runtime.hamur.options.dev ? /^\.{1,2}\// : resolveFilter(/.*/)
         build.onResolve({ filter, namespace: NAMESPACE }, (args) => {
+          // Every `fromVite` module has this namespace.
+          if (!ids.has(args.importer)) return undefined
           const first = [...ids.importersOf(args.importer)][0]
           const from = [args.path.startsWith(".") && first ? dirname(first) : root]
+          if (args.path.startsWith(".") && isAbsolute(args.importer))
+            from.unshift(dirname(args.importer.split("?")[0]!))
           const adapter = runtime.hamur.adapter?.serverEntry
           if (adapter && !args.path.startsWith(".")) {
             try {

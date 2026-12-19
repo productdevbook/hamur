@@ -719,6 +719,49 @@ test("in hamur dev the client leaves a vite-namespace module's packages to Bun, 
   expect(hamur.options.devServer.hmr).toBe(true)
 })
 
+test("a relative import of a vite-namespace module made from a file resolves beside that file, not beside the page that imports it", async () => {
+  for (const dev of [true, false]) {
+    const { app, hamur } = await context(
+      {
+        name: "files",
+        resolveId: (source: string) => (source.startsWith("card:") ? `${source.slice(5)}?card` : null),
+        load: () => null,
+      },
+      { dev, files: { "app/parts/dep.ts": "export default 1;", "app/pages/dep.ts": "export default 2;" } },
+    )
+    const client = capture(bunPlugin(hamur, "files"))
+    const card = join(app.root, "app/parts/card.txt")
+    const made = await resolveWith(client, `card:${card}`, join(app.root, "app/pages/index.ts"))
+    expect(made).toEqual({ path: `${card.replaceAll("\\", "/")}?card`, namespace: "vite" })
+    expect(await resolveWith(client, "./dep.ts", made!.path, "vite")).toEqual({
+      path: join(app.root, "app/parts/dep.ts"),
+    })
+  }
+})
+
+test("a fromVite module leaves the imports of another one's modules to it", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/dep.ts": "export default 1;",
+    "dep.ts": "export default 2;",
+  })
+  apps.push(app)
+  const made = (name: string) =>
+    fromVite({
+      name,
+      resolveId: (source: string) => (source === `virtual:${name}` ? `\0${name}` : null),
+      load: () => null,
+    })
+  const hamur = await createContext({ rootDir: app.root, dev: true, overrides: { use: [made("one"), made("two")] } })
+  const [one, two] = ["one", "two"].map((name) => capture(bunPlugin(hamur, name)))
+  expect(await resolveWith(two!, "virtual:two", join(app.root, "app/pages/index.ts"))).toEqual({
+    path: "two",
+    namespace: "vite",
+  })
+  expect(await resolveWith(one!, "./dep.ts", "two", "vite")).toBeUndefined()
+  expect(await resolveWith(two!, "./dep.ts", "two", "vite")).toEqual({ path: join(app.root, "app/pages/dep.ts") })
+})
+
 test("an onResolve that would match every import skips react-refresh, which Bun's dev bundler injects and resolves itself", async () => {
   const { hamur } = await context({ name: "all", resolveId: () => null, load: () => null })
   const client = capture(bunPlugin(hamur, "all"))
