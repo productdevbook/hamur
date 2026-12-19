@@ -1880,6 +1880,7 @@ export function cacheFork(
     admittedHost: state.admittedHost,
     ownOrigin: state.ownOrigin,
     unownedHost: unownedRequestHost(event),
+    client: state.client === undefined ? event : state.client,
     tenantResolver: state.tenantResolver,
     cacheFork: true,
     cacheFill: fill,

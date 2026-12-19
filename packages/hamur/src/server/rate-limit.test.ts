@@ -211,6 +211,23 @@ describe("rateLimit", () => {
   })
 })
 
+test("the step counts a call by the request it was made for, and one made by no request only under a function key", async () => {
+  const called = (client: HamurEvent | null) => {
+    const event = eventFrom()
+    eventInternals(event).client = client
+    return event
+  }
+  const visitor = (address: string) => called(eventFrom({ address }))
+  const { step } = limited({ limit: 1, window: 60 })
+  expect((await outcome(step, visitor("203.0.113.1"))).status).toBe(200)
+  expect((await outcome(step, visitor("203.0.113.2"))).status).toBe(200)
+  expect((await outcome(step, eventFrom({ address: "203.0.113.1" }))).status).toBe(429)
+  for (let i = 0; i < 3; i++) expect(await outcome(step, called(null))).toEqual({ status: 200, headers: {} })
+  const { step: keyed } = limited({ limit: 1, window: 60, key: () => "all" })
+  expect((await outcome(keyed, called(null))).status).toBe(200)
+  expect((await outcome(keyed, called(null))).status).toBe(429)
+})
+
 describe("rateLimit with tenants", () => {
   const on = (tenant: string | null | undefined) => {
     const event = eventFrom({ address: "203.0.113.1" })

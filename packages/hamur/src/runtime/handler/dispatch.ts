@@ -53,7 +53,7 @@ import { peekRequestId } from "../../server/telemetry/request-id.ts"
 import { startServerTiming, addServerTiming } from "../../server/telemetry/server-timing.ts"
 import { startTrace, isStreamBody, inSpan, type TraceState } from "../../server/telemetry/trace.ts"
 import { ownRequestURL } from "../../server/utils.ts"
-import { resolveRequestTenant } from "../../server/tenant-source.ts"
+import { clientOf, resolveRequestTenant } from "../../server/tenant-source.ts"
 import { upgradeSocket, type WebSocketHooks, type WebSocketOptions } from "../../server/websocket.ts"
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E2111 } from "../../shared/diagnostics/server/HAMUR_E2111.ts"
@@ -374,6 +374,7 @@ async function serve(
   if (platform.disableTimeout) eventInternals(event).disableTimeout = platform.disableTimeout
   if (platform.earlyHints) eventInternals(event).earlyHints = platform.earlyHints
   eventInternals(event).actionCall = () => actionCallOf(matchContext, request)
+  eventInternals(event).client = clientOf(request)
   setFunctionFailure(event, failInProcess(serverFunctionContext, event))
   if (setupContext.serverTiming) startServerTiming(event)
   const requestURL = new URL(request.url)

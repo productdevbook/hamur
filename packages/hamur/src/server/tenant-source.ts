@@ -370,6 +370,14 @@ export function linkTenant(request: Request, caller: HamurEvent | undefined): vo
   callers.set(request, caller ?? null)
 }
 
+/** The `client` of a request: that of the event which called it in process, `undefined` for one from outside. */
+export function clientOf(request: Request): HamurEvent | null | undefined {
+  const caller = callers.get(request)
+  if (!caller) return caller
+  const { client } = eventInternals(caller)
+  return client === undefined ? caller : client
+}
+
 /** Whether the app handler matched the request to no tenant while its own host is not the base site's: a host nobody owns. False for an app without tenants, a prerender request and a request no app handler resolved. */
 export function unownedRequestHost(event: HamurEvent): boolean {
   const { tenantResolver, tenant, unownedHost } = eventInternals(event)

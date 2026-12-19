@@ -110,25 +110,27 @@ export function cdnCacheControl(
 }
 
 const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
+const SHARED = /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i
 
-/** Whether the CDN may keep `response`, by the most specific cache header it has (RFC 9213 §2.2): the host's own, then those every CDN reads. */
-function keptByCdn({ runtime, cdnCacheHeader }: CdnContext, response: Response): boolean {
+/** The most specific cache header the CDN finds on `response` (RFC 9213 §2.2): the host's own, then those every CDN reads. */
+function cdnControl({ runtime, cdnCacheHeader }: CdnContext, response: Response): string {
   const { headers } = response
   const own = cdnCacheHeader ?? CDN_CACHE_HEADERS.find((name) => name.startsWith(`${runtime.name}-`))
-  const control = (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control")
-  return !!control && !PRIVATE.test(control) && /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i.test(control)
+  return (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control") ?? ""
 }
 
 /**
- * The CDN tag header: the tags of the cache entry that answered, unless the answer is `private` or `no-store`, and before them the
+ * The CDN tag header: the tags of the cache entry that answered, unless it is `private` or `no-store` to the CDN, and before them the
  * tenant's own tag on each answer of a tenant the CDN may keep, whoever set its cache headers.
  */
 export function withCdnTags(context: CdnContext, response: Response, event: HamurEvent, request: Request): Response {
   const { runtime, cdnTagHeader, cutTagRoutes, log, withHeaders, routeOf } = context
   if (!cdnTagHeader) return response
   const tenant = requestTenant(event)?.tenant
-  const own = tenant !== undefined && keptByCdn(context, response) ? [tenantCdnTag(tenant)] : []
-  const tags = PRIVATE.test(response.headers.get("cache-control") ?? "") ? [] : (answerTags(event) ?? [])
+  const control = cdnControl(context, response)
+  const barred = PRIVATE.test(control)
+  const own = tenant !== undefined && !barred && SHARED.test(control) ? [tenantCdnTag(tenant)] : []
+  const tags = barred ? [] : (answerTags(event) ?? [])
   if (!tags.length) {
     const set = response.headers.get(cdnTagHeader)
     return own.length ? withHeaders(response, [[cdnTagHeader, [...own, ...(set ? [set] : [])].join(",")]]) : response

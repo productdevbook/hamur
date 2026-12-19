@@ -60,8 +60,11 @@ function ipKey(event: HamurEvent): string {
   return "ip:unknown"
 }
 
-async function namedKey(event: HamurEvent, key: "ip" | "fingerprint"): Promise<string> {
-  return key === "ip" ? ipKey(event) : `fp:${await getRequestFingerprint(event)}`
+/** The key of the client's address; an in-process call has that of the request it was made for, and `undefined`, which is not counted, when no request made it. */
+async function namedKey(event: HamurEvent, key: "ip" | "fingerprint"): Promise<string | undefined> {
+  const { client = event } = eventInternals(event)
+  if (client === null) return undefined
+  return key === "ip" ? ipKey(client) : `fp:${await getRequestFingerprint(client)}`
 }
 
 /** `<tenant>:<key>` in an app with tenants, so one site's traffic never spends another's limit; else `key`. */
@@ -105,7 +108,7 @@ export function rateLimit(options: RateLimitOptions): ServerStep {
     throw new DiagnosticError(HAMUR_E2325, {})
   const scope = `step ${options.limit}/${options.window}`
   return async ({ event, input }) => {
-    let text: string
+    let text: string | undefined
     if (key === "ip" || key === "fingerprint") text = await namedKey(event, key)
     else {
       const given: unknown = await key({ event, input })
@@ -113,6 +116,7 @@ export function rateLimit(options: RateLimitOptions): ServerStep {
         throw new DiagnosticError(HAMUR_E2326, { got: given === null ? "null" : typeof given })
       text = `fn:${given}`
     }
+    if (text === undefined) return
     const call = eventInternals(event).actionCall?.()
     await count(event, options, call ? `${scope} fn ${call.name}` : scope, text)
   }
@@ -124,5 +128,6 @@ export async function limitByRule(
   rule: { limit: number; window: number; key?: "ip" | "fingerprint" },
   pattern: string,
 ): Promise<void> {
-  await count(event, rule, `rule ${pattern}`, await namedKey(event, rule.key ?? "ip"))
+  const key = await namedKey(event, rule.key ?? "ip")
+  if (key !== undefined) await count(event, rule, `rule ${pattern}`, key)
 }

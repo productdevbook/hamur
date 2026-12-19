@@ -83,6 +83,13 @@ async function filled(response: Response, signal: AbortSignal | undefined, tiers
   return { status: response.status, statusText: response.statusText, headers: [...response.headers], body: read }
 }
 
+/** The event of a call made by no request, for its cache fork. */
+function noRequest(url: string): HamurEvent {
+  const event = createEvent(new Request(url))
+  eventInternals(event).client = null
+  return event
+}
+
 /** The `serverCache` of a `$fetch` `GET` or `HEAD` call, keyed `fetch:<sha256(method, URL, varies)>`; an in-process call of an app with tenants has `cacheSite` in front, since the answer is its tenant's. */
 export async function cacheFetch({
   options,
@@ -110,11 +117,7 @@ export async function cacheFetch({
     [key],
     // the in-process request runs below a fork carrying the fill, so the tags of the caches it reads join this entry
     async (signal, fill) =>
-      filled(
-        await run(signal, cacheFork(current ?? createEvent(new Request(url)), [], signal, fill)),
-        signal,
-        entries.tiers(),
-      ),
+      filled(await run(signal, cacheFork(current ?? noRequest(url), [], signal, fill)), signal, entries.tiers()),
     current ? (promise) => current.waitUntil(promise) : () => {},
     (error) => void reportError(current, error, "cache", { handled: false }),
     storable,

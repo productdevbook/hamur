@@ -306,6 +306,23 @@ for (const origin of [undefined, "https://example.com"])
       expect(await tagsOf("vercel", { "cache-control": "private", "netlify-cdn-cache-control": kept })).toBeNull()
     })
 
+    test("an answer kept by a CDN header set by hand keeps the tags of its cache entry", async () => {
+      const entry = "posts,path:/,route:index,layout:/"
+      const kept = "public, s-maxage=86400"
+      for (const [name, headers] of [
+        ["netlify", { "netlify-cdn-cache-control": kept }],
+        ["netlify", { "cdn-cache-control": kept }],
+        ["vercel", { "cache-control": "private", "vercel-cdn-cache-control": kept }],
+      ] as Array<[string, Record<string, string>]>) {
+        const rule = { cache: { maxAge: 60, tags: ["posts"] }, headers }
+        const { get } = serve({ origin, runtime: { name }, cdnTagHeader: "x-tags", rule })
+        for (let round = 0; round < 2; round++) {
+          expect((await get("http://a.com/")).tags).toBe(`hamur:tenant:a,${entry}`)
+          expect((await get("http://example.com/")).tags).toBe(entry)
+        }
+      }
+    })
+
     test("more tags than the host takes leave the tenant's in, and revalidateTag of it purges the CDN and no entry", async () => {
       const tags = Array.from({ length: 130 }, (_, i) => `t${i}`)
       const rule = { cache: { maxAge: 60, tags } }

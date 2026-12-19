@@ -177,6 +177,8 @@ export interface EventInternals {
   ownOrigin?: string
   /** What `unownedRequestHost` says of the request this in-process call or cache fork was made in. */
   unownedHost?: boolean
+  /** The request from outside that this in-process call or cache fork was made for, `null` when no request made it; unset for the request itself. */
+  client?: HamurEvent | null
   /** The tenants of the app whose handler serves the request, shared with its cache forks. */
   tenantResolver?: TenantResolver
 }
