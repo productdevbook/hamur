@@ -39,6 +39,9 @@ const shown = (selector: string) => `${SHOWN}.querySelector(${JSON.stringify(sel
 const TITLE = `${shown("main h1")}?.textContent`
 const BLOCKS = `[...${SHOWN}.querySelectorAll('[data-hamur-edit$="#body"] > *')].map((one) => one.textContent)`
 
+/** The async data of the app of the page in the frame. */
+const DATA = `(({ asyncData }) => asyncData.keys().map((key) => JSON.stringify(asyncData.get(key).data)))(${SHOWN}.defaultView[Symbol.for("hamur.draftPage")].app)`
+
 /** Opens the live preview of the entry on the page, and waits until a click there reaches the form. */
 async function openPreview(page: Page): Promise<void> {
   await click(page, button("Live preview"))
@@ -81,6 +84,8 @@ browserDescribe("the live preview of the CMS", () => {
         await shows(page, BLOCKS, ["First line", "Second", "NoteInside"])
         expect(page.requests.slice(before)).toEqual([])
         expect(await page.evaluate(`${shown("aside.callout-tip strong")}.textContent`)).toBe("Note")
+        if (scripts)
+          expect(await page.evaluate<string>(`${DATA}.join()`), "the data of the page's app").toContain("Second")
 
         expect(await saved(page)).toEqual([
           ["p", {}, "First line"],
@@ -156,7 +161,7 @@ browserDescribe("the live preview of the CMS", () => {
             ["h2", {}, "Head"],
           ])
           await shows(page, TITLE, "placed!")
-          expect(await page.evaluate(`[window.__ran, ${SHOWN}.defaultView.__ran]`)).toEqual([undefined, undefined])
+          expect(await page.evaluate(`"__ran" in window || "__ran" in ${SHOWN}.defaultView`)).toBe(false)
         },
       )
 

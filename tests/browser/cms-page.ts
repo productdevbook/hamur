@@ -271,6 +271,33 @@ export async function saved(page: Page): Promise<unknown[]> {
   return body.slice(2)
 }
 
+/** Records in each window what decides an edit: the messages, the presses and the moves of the focus, and what is taken out of the page. */
+const TRACE = `(() => {
+  const lines = window.__trace = []
+  const name = (node) => node?.nodeType === 1 ? node.localName + "[" + (node.getAttribute("data-hamur-edit") ?? node.id) + "]" : String(node?.nodeName)
+  const add = (line) => void (lines.push(Math.round(performance.now()) + " " + line) > 80 && lines.shift())
+  addEventListener("message", ({ data }) => add("message " + JSON.stringify(data)?.slice(0, 300)), true)
+  for (const type of ["mousedown", "mouseup", "mousemove", "click", "focusin", "focusout", "beforeinput"])
+    addEventListener(type, (event) => add(type + " " + name(event.target) + " buttons " + event.buttons), true)
+  addEventListener("error", ({ message }) => add("error " + message), true)
+  new MutationObserver((records) => {
+    for (const { target, removedNodes } of records)
+      for (const node of removedNodes) if (node.nodeType === 1) add("removed " + name(node) + " from " + name(target))
+  }).observe(document, { childList: true, subtree: true })
+})()`
+/** What `TRACE` recorded in the page and in its frame, what the frame shows, and the async data its app holds. */
+const TRACED = `[window, ...document.querySelectorAll("iframe")].map((one) => {
+  const view = one.contentWindow ?? one
+  const own = one === window ? undefined : view.document
+  const data = view[Symbol.for("hamur.draftPage")]?.app.asyncData
+  return [
+    (own ? "frame " : "page ") + view.location.href,
+    ...(view.__trace ?? ["no trace"]),
+    ...(own ? ["shows " + own.body.innerHTML.slice(0, 3000)] : []),
+    ...(data ? data.keys().map((key) => key + " " + data.get(key).status + (data.refreshHook(key) ? " mounted " : " ") + JSON.stringify(data.get(key).data)) : ["no app"]),
+  ].join("\\n  ")
+}).join("\\n")`
+
 /** A test in a page signed in as `user`, with no violation of a policy and no line of the console but the answer `refused`. */
 export function adminTest(
   name: string,
@@ -282,14 +309,19 @@ export function adminTest(
   browserTest(name, target, async (page) => {
     await page.session.send("Emulation.setFocusEmulationEnabled", { enabled: true })
     await page.session.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: `window.__csp = []; document.addEventListener("securitypolicyviolation", (event) => window.__csp.push(event.violatedDirective + " " + event.blockedURI + " " + event.sample), true);`,
+      source: `${TRACE};window.__csp = []; document.addEventListener("securitypolicyviolation", (event) => window.__csp.push(event.violatedDirective + " " + event.blockedURI + " " + event.sample), true);`,
     })
     await open(page, "/", "h1")
     const status = await page.evaluate(
       `fetch("/test/login", { method: "POST", headers: { "content-type": "application/json" }, body: ${JSON.stringify(JSON.stringify({ user }))} }).then((answer) => answer.status)`,
     )
     expect(status, "POST /test/login").toBe(200)
-    await body(page)
+    try {
+      await body(page)
+    } catch (error) {
+      console.log(await page.evaluate<string>(TRACED).catch((reason) => `no trace: ${reason}`))
+      throw error
+    }
     expect(await page.evaluate("window.__csp")).toEqual([])
     expect(page.problems((entry) => refused !== undefined && entry.text.includes(`status of ${refused} `))).toEqual([])
   })
