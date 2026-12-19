@@ -721,6 +721,43 @@ describe("runs and files", () => {
     expect(KEEP_REPLACED_MS).toBe(3_600_000)
   })
 
+  test.each([false, true])(
+    "a replaced index a sweep deletes, or past its hour, is no page that left: the others stay (over maxBytes: %p)",
+    async (over) => {
+      own({ maxBytes: 2048, tenants: async () => ["a"], collections: ["posts"] })
+      await build("a")
+      const gone = (await stateOf("a"))!.hash!
+      rows.two = "second"
+      await build("a")
+      const recent = (await stateOf("a"))!.hash!
+      later(KEEP_REPLACED_MS - 60_000)
+      rows.two = "other"
+      await build("a")
+      const last = (await stateOf("a"))!.hash!
+      later(60_000)
+      const store = blobWith()()
+      own({
+        maxBytes: 2048,
+        tenants: async () => ["a"],
+        collections: ["posts"],
+        blob: blobWith({
+          delete: async (paths) => {
+            await store.delete(paths)
+            rows.two = over ? Array.from({ length: 400 }, (_, index) => `word${index}`).join(" ") : "newest"
+            await indexes.run({ tenant: "a", collection: "posts" }, { log })
+          },
+        }),
+      })
+      await sweep()
+      expect((await statusOf(urlOf("a.com", "posts", gone)))[0]).toBe(404)
+      expect((await statusOf(urlOf("a.com", "posts", recent)))[0]).toBe(200)
+      expect((await statusOf(urlOf("a.com", "posts", last)))[0]).toBe(200)
+      const { hash } = (await stateOf("a"))!
+      if (over) expect(hash).toBe(last)
+      else expect(hash).not.toBe(last)
+    },
+  )
+
   test("an index whose content comes back is not deleted with the files it replaced before", async () => {
     own({ tenants: async () => ["a"], collections: ["posts"] })
     await build("a")

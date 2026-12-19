@@ -1065,6 +1065,10 @@ test("a menu item is checked, with the place of the wrong one in the message", (
   )
   expect(item({ href: "/b" })).toThrow("items[0].children[0].href is not a field of a menu item")
   expect(item({ label: " " })).toThrow("items[0].children[0].label must be a string that is not empty")
+  expect(item({ label: "😀".repeat(200) })()).toHaveLength(1)
+  expect(item({ label: "😀".repeat(201) })).toThrow(
+    "items[0].children[0].label must be at most 200 characters (got 201)",
+  )
   expect(() => menuItems({})).toThrow("items must be an array of menu items (got {})")
 })
 

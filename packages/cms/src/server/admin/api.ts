@@ -22,9 +22,8 @@ import {
   type SiteCollection,
 } from "../collections.ts"
 import { jsonSchema } from "../json-schema.ts"
-import { createMenu, deleteMenu, entryRef, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
+import { createMenu, deleteMenu, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
-import type { CmsMenuItem } from "../../types.ts"
 import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
@@ -34,6 +33,7 @@ import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
+import { keptItems, shownMenus } from "./hidden-items.ts"
 import {
   saveSettings,
   settingsChanged,
@@ -319,21 +319,6 @@ function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   }
 }
 
-/** The items of a menu write, each `entry` of a collection the admin edits. */
-function itemsOf(body: Body, collections: readonly string[]): CmsMenuItem[] {
-  const items = menuItems(body.items)
-  const check = (list: readonly CmsMenuItem[]): void => {
-    for (const { entry, children } of list) {
-      const collection = entry === undefined ? undefined : entryRef(entry)!.collection
-      if (collection !== undefined && !collections.includes(collection))
-        throw bad(`entry ${shown(entry)}: no collection ${shown(collection)} on this site`)
-      if (children) check(children)
-    }
-  }
-  check(items)
-  return items
-}
-
 /** `menus` and `menus/<name>`. */
 async function menus(
   event: HamurEvent,
@@ -344,14 +329,18 @@ async function menus(
 ): Promise<Response> {
   const { method } = event.request
   if (name === undefined) {
-    if (method === "GET") return answer({ items: await listMenus(site.db, site.tenant) })
+    if (method === "GET")
+      return answer({ items: await shownMenus(event, site.tenant, await listMenus(site.db, site.tenant)) })
     if (method !== "POST") return answerMessage(404, "Not Found")
     if (typeof body.name !== "string" || body.name.trim() === "" || body.name.length > 191)
       throw bad(`name must be a string of 1 to 191 characters (got ${shown(body.name)})`)
-    return answer(await createMenu(site, body.name, itemsOf(body, collections)), 201)
+    return answer(await createMenu(site, body.name, menuItems(body.items, { collections })), 201)
   }
-  if (method === "PATCH")
-    return answer(await updateMenu(site, name, { version: versionOf(body), items: itemsOf(body, collections) }))
+  if (method === "PATCH") {
+    const version = versionOf(body)
+    const kept = await keptItems(site, name, version, body.items)
+    return answer(await updateMenu(site, name, { version, items: menuItems(body.items, { collections, kept }) }))
+  }
   if (method === "DELETE") {
     await deleteMenu(site, name, { version: versionOf(body) })
     return answer({ name })

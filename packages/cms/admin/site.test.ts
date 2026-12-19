@@ -128,6 +128,56 @@ test("the list of a collections page left meanwhile does not change the navigati
   expect(links()[1]!.textContent).toBe("fresh")
 })
 
+test.each(["POST", "DELETE"])(
+  "a list the server read before a %s of the page left behind does not undo it in the navigation",
+  async (method) => {
+    const made = (name: string) => ({ name, type: "page" as const, singleton: false, schema: { type: "object" } })
+    const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+      url: "https://a.test/admin/collections",
+    })
+    const doc = window.document as unknown as Document
+    window.confirm = () => true
+    const asked: Array<{ method: string; answer(body: unknown): Promise<unknown> }> = []
+    mountAdmin(
+      doc,
+      { base: "/admin", user: "ada", can: ["Cms::collections"], collections: [made("old")] },
+      (_url, init) =>
+        new Promise((resolve) =>
+          asked.push({
+            method: init?.method ?? "GET",
+            answer: (body) => (resolve(Response.json(body)), settle()),
+          }),
+        ),
+    )
+    const list = (...names: string[]) => ({ items: names.map((name) => ({ ...made(name), app: false, version: 1 })) })
+    const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")]
+    await asked[0]!.answer(list("old"))
+    if (method === "POST") {
+      doc.querySelector<HTMLInputElement>('[aria-label="Collection name"]')!.value = "events"
+      doc.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+    } else [...doc.querySelectorAll("button")].find((button) => button.textContent === "Delete")!.click()
+    await settle()
+    links()
+      .find((link) => link.textContent === "Collections")!
+      .click()
+    expect(asked.map((call) => call.method)).toEqual(["GET", method, "GET"])
+    await asked[1]!.answer(method === "POST" ? { name: "events", version: 1 } : { name: "old" })
+    await asked[2]!.answer(list("old"))
+    const now = method === "POST" ? ["old", "events"] : []
+    const named = () =>
+      links()
+        .map((link) => link.textContent)
+        .filter((name) => name === "old" || name === "events")
+    expect(named()).toEqual(now)
+    expect(asked).toHaveLength(4)
+    await asked[3]!.answer(list(...now))
+    expect(named()).toEqual(now)
+    expect([...doc.querySelectorAll("[data-collection]")].map((one) => one.getAttribute("data-collection"))).toEqual(
+      now,
+    )
+  },
+)
+
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {
   let saves = 0
   const { doc, calls, click, field } = await mount("/admin/menus", (call) => {
@@ -147,6 +197,23 @@ test("a menu is edited as a tree and saved at its version; a refusal is shown", 
   await click("Save")
   expect(calls[2]!.body).toMatchObject({ version: 5 })
   expect(doc.querySelector("[data-menu] [role=status]")!.textContent).toBe("This menu changed")
+})
+
+test("an item for an entry the member may not read is shown without a name, and its marker is sent back", async () => {
+  const items = [
+    { label: "Home", url: "/" },
+    { hidden: "sealed-1", children: [{ hidden: "sealed-2" }] },
+  ]
+  const { doc, calls, click, field } = await mount("/admin/menus", (call) =>
+    call.method === "GET"
+      ? [200, { items: [{ name: "main", version: 4, items }] }]
+      : [200, { name: "main", version: 5 }],
+  )
+  expect(doc.querySelector("[data-menu]")!.textContent).toContain("An item for an entry you may not read")
+  expect(field("Label")).toHaveLength(1)
+  await click("Down", doc.querySelector("[data-menu] li")!)
+  await click("Save")
+  expect(calls[1]!.body).toEqual({ version: 4, items: [items[1], items[0]] })
 })
 
 test("a redirect is added, listed and deleted; a refusal keeps the form", async () => {
