@@ -31,8 +31,6 @@ export interface Entry {
   entry: Record<string, unknown>
   status: "draft" | "published" | "scheduled" | "archived"
   version: number
-  /** Unset for one that was never published. */
-  publishedAt?: string
 }
 
 const enc = encodeURIComponent

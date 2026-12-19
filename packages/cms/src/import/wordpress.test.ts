@@ -22,8 +22,6 @@ interface Stored {
   status: string
   version: number
   at?: string
-  /** Set for one an editor unpublished. */
-  publishedAt?: string
 }
 interface StoredFile {
   id: string
@@ -146,13 +144,11 @@ function fakeSite() {
     const entry = entries.get(`${collection}/${id}`)
     if (!entry || entry.status === "trash") return refusal(404, "no entry")
     if (init.method === "GET") {
-      const { data, path, body, status, version, at = entry.publishedAt } = entry
-      const publishedAt = at === undefined ? {} : { publishedAt: at }
+      const { data, path, body, status, version } = entry
       return Response.json({
         entry: { ...data, id, collection, path, locale: "", body },
         status,
         version,
-        ...publishedAt,
       })
     }
     if (body.version !== entry.version) return refusal(409, "This entry changed since you opened it")
@@ -405,15 +401,21 @@ test("a second run leaves what an editor changed or emptied as it is", async () 
   expect(stateOf(cleared)).toBe(state)
 })
 
-test("an entry that came back after a delete and was not published is published; one an editor unpublished stays a draft", async () => {
+test("a second run publishes a draft no one wrote since the import, and none that was sent back from a review or unpublished", async () => {
   const site = fakeSite()
   await run(site)
-  const [back, unpublished] = [entryOf(site, 10)!, entryOf(site, 15)!]
-  Object.assign(back, { status: "draft", version: 4 })
-  delete back.at
+  const [stopped, sentBack, unpublished] = [entryOf(site, 10)!, entryOf(site, 11)!, entryOf(site, 15)!]
+  Object.assign(stopped, { status: "draft", version: 1 })
+  delete stopped.at
+  Object.assign(sentBack, { status: "draft", version: 3 })
+  delete sentBack.at
   Object.assign(unpublished, { status: "draft", version: 3 })
   const { lines } = await run(site)
-  expect([back.status, unpublished.status]).toEqual(["published", "draft"])
+  expect([stopped, sentBack, unpublished].map(({ status, version }) => [status, version])).toEqual([
+    ["published", 2],
+    ["draft", 3],
+    ["draft", 3],
+  ])
   expect(lines.at(-1)).toBe("imported 1 posts, 0 pages, 0 media; skipped 10 (exists)")
 })
 

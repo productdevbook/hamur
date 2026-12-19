@@ -295,7 +295,7 @@ async function writeEntries(
    * when that run stopped before it published the entry or put it in the trash, else to `undefined`.
    */
   async function finished(
-    { entry, status, version, publishedAt }: Entry,
+    { entry, status, version }: Entry,
     item: WxrItem,
     place: Place,
     title: string,
@@ -311,11 +311,8 @@ async function writeEntries(
       written !== undefined &&
       isSameText(body as MdNode | undefined, ["root", {}, ...written]) &&
       Object.entries(dataOf(item, form, place, title, losses)).every(([key, value]) => Bun.deepEquals(data[key], value))
-    // One deleted for good comes back at a later version than 1; one an editor unpublished has the date it was published at.
-    const isStopped =
-      status === "draft" &&
-      target.to !== "draft" &&
-      (version === 1 || (isLive(target) && publishedAt === undefined && isOurs))
+    // Every write after the create raises the version, an ask for a review and its answer too: such a draft is an editor's to publish.
+    const isStopped = status === "draft" && target.to !== "draft" && version === 1
     if (!isOurs || target.to === "trash") return isStopped ? version : undefined
     const [, , ...children] = body as [string, MdProps, ...MdNode[]]
     const nodes = await moved(children, losses, { isStored: true })
