@@ -142,8 +142,45 @@ test("a text of more nodes than a document holds is refused, not cut", () => {
   const source = { where: "", savedBlock: () => undefined, gallery: () => [] }
   const tallies = { shortcodes: new Tally(), blocks: new Tally(), dropped: new Tally() }
   expect(textBlocks("<i>a</i>".repeat(30_000), { ...source, ...tallies })).toEqual({
-    problem: "its text has 60001 nodes; a document holds 50000",
+    problem: "its text has more than 50000 nodes, which is what a document holds",
   })
+})
+
+test("saved blocks and galleries that grow a text without end are refused", () => {
+  const tallies = { shortcodes: new Tally(), blocks: new Tally(), dropped: new Tally() }
+  const saved = "a".repeat(1_000_000)
+  let asked = 0
+  const source = {
+    where: "",
+    savedBlock: () => saved,
+    gallery: () => {
+      asked++
+      return Array.from({ length: 1000 }, () => ({ src: "/a.jpg", alt: "" }))
+    },
+    ...tallies,
+  }
+  expect(textBlocks('<!-- wp:block {"ref":1} /-->'.repeat(100), source)).toEqual({
+    problem: "its saved blocks hold more than 8 MB",
+  })
+  expect(textBlocks("[gallery]".repeat(10_000), source)).toEqual({
+    problem: "its galleries show more than 50000 pictures",
+  })
+  expect(asked).toBe(51)
+})
+
+test("the lines of a pre, the caption of a table and text beside its rows or items are kept", () => {
+  expect(
+    read('<!-- wp:verse --><pre class="x">one<br>two<em>\nthree<br/></em>four</pre><!-- /wp:verse -->').body,
+  ).toEqual([["pre", {}, ["code", {}, "one\ntwo\nthree\nfour\n"]]])
+  const { body } = read(
+    "<table><caption>Prices <b>2024</b></caption>loose<tr><td>1</td></tr></table><ul>first<li>second</li></ul>",
+  )
+  expect(body).toEqual([
+    p("Prices ", ["strong", {}, "2024"]),
+    p("loose"),
+    ["table", {}, ["thead", {}, ["tr", {}, ["th", {}, "1"]]]],
+    ["ul", {}, ["li", {}, "first"], ["li", {}, "second"]],
+  ])
 })
 
 test("a title is its text on one line", () => {

@@ -40,8 +40,8 @@ export interface Outline {
   authors: ReadonlyMap<string, string>
   places: ReadonlyMap<string, Place>
   attachments: ReadonlyMap<string, Attachment>
-  /** The attachments of an entry, in the order of the file. */
-  attachedTo(id: string): Attachment[]
+  /** The pictures a gallery shows: those of `ids`, or those attached to the entry `id`, in the order of the file. */
+  gallery(id: string, ids: readonly string[] | undefined): Attachment[]
   savedBlock(id: string): string | undefined
   /** How many items of each type are not imported, and the entries with comments or fields of their own. */
   others: ReadonlyMap<string, number>
@@ -77,9 +77,19 @@ const slugOf = ({ slug, status }: Pick<WxrItem, "slug" | "status">): string =>
 
 const hostOf = ({ hostname }: URL) => hostname.replace(/^www\./, "")
 const pathKey = ({ pathname }: URL) => decodedPath(withoutSlash(pathname))
-/** `/photo-300x200.jpg`, `/photo-scaled.jpg` and `/photo-e1714557600000.jpg` as `/photo.jpg`, which WordPress made them of. */
-const originalOf = (path: string) =>
-  path.replace(/(?:-\d{1,5}x\d{1,5}|-scaled|-rotated|-e\d{10,15}){1,4}(?=\.[a-z0-9]{1,8}$)/i, "")
+/** `/photo-scaled.jpg`, `/photo-rotated.jpg` and `/photo-e1714557600000.jpg` as `/photo.jpg`, which WordPress made them of. */
+const uneditedOf = (path: string) => path.replace(/(?:-scaled|-rotated|-e\d{10,15}){1,4}(?=\.[a-z0-9]{1,8}$)/i, "")
+/** `path`, then what it is a size or an edit of, one ending less each time: `/photo-e1714557600000-300x200.jpg`, `/photo-e1714557600000.jpg`, `/photo.jpg`. */
+function* originalsOf(path: string): Generator<string> {
+  for (let [now, count] = [path, 0]; count < 5; count++) {
+    yield now
+    const next = now.replace(/(?:-\d{1,5}x\d{1,5}|-scaled|-rotated|-e\d{10,15})(?=\.[a-z0-9]{1,8}$)/i, "")
+    if (next === now) return
+    now = next
+  }
+}
+/** What a browser shows as a picture, by the name of the file. */
+const PICTURE = /\.(?:jpe?g|png|gif|webp|avif|bmp|svg|heic|tiff?)$/i
 
 /** The address the image service of Jetpack fetches a picture from, or the URL itself. */
 function ownOf(url: URL): URL {
@@ -202,7 +212,7 @@ export async function outlineOf(
   const files = new Map<string, Attachment>()
   for (const file of attachments.values()) {
     const url = URL.parse(file.url)
-    if (url && !files.has(originalOf(pathKey(url)))) files.set(originalOf(pathKey(url)), file)
+    if (url && !files.has(uneditedOf(pathKey(url)))) files.set(uneditedOf(pathKey(url)), file)
   }
   for (const file of attachments.values()) {
     const url = URL.parse(file.url)
@@ -215,7 +225,10 @@ export async function outlineOf(
     authors,
     places,
     attachments,
-    attachedTo: (id) => attached.get(id) ?? [],
+    gallery: (id, ids) =>
+      (ids ? ids.flatMap((one) => attachments.get(one) ?? []) : (attached.get(id) ?? [])).filter(({ url }) =>
+        PICTURE.test(URL.parse(url)?.pathname ?? ""),
+      ),
     savedBlock: (id) => saved.get(id),
     others,
     comments,
@@ -225,7 +238,8 @@ export async function outlineOf(
     linkOf(href) {
       const url = href.startsWith("#") ? null : URL.parse(href, home)
       if (!url || !/^https?:$/.test(url.protocol) || !hosts.has(hostOf(url))) return undefined
-      const id = url.searchParams.get("p") ?? url.searchParams.get("page_id")
+      // On any other path it is a parameter of something else, such as the page of a forum.
+      const id = pathKey(url) === pathKey(home) ? (url.searchParams.get("p") ?? url.searchParams.get("page_id")) : null
       const place = id === null ? undefined : places.get(id)
       const path = place ? (isLive(place.target) ? place.path : null) : moved.get(pathKey(url))
       return path === null || path === undefined ? undefined : `${encodeURI(path)}${url.hash}`
@@ -234,13 +248,12 @@ export async function outlineOf(
       const given = URL.parse(src, home)
       if (!given || !/^https?:$/.test(given.protocol)) return undefined
       const url = ownOf(given)
-      const key = pathKey(url)
-      const file = files.get(key) ?? files.get(originalOf(key))
+      let file: Attachment | undefined
+      for (const path of originalsOf(pathKey(url))) if ((file ??= files.get(path))) break
       const fileHost = file && URL.parse(file.url)
       if (file && fileHost && (hosts.has(hostOf(url)) || hostOf(fileHost) === hostOf(url)))
         return { url: file.url, alt: file.alt }
       if (!isPicture || !hosts.has(hostOf(url))) return undefined
-      url.search = ""
       url.hash = ""
       return { url: url.href, alt: "" }
     },

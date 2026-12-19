@@ -63,7 +63,8 @@ const TERMS = new Map<string, "categories" | "tags">([
   ["post_tag", "tags"],
   ["tag", "tags"],
 ])
-const SITE_URLS = new Set(["link", "wp:base_site_url", "wp:base_blog_url"])
+/** Not `wp:base_site_url`: in a network it is the main site's, whose pages and files are not in the file. */
+const SITE_URLS = new Set(["link", "wp:base_blog_url"])
 
 const newItem = (): WxrItem => ({
   id: "",

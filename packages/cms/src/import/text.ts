@@ -22,9 +22,10 @@ export interface TextSource {
   dropped: Tally
 }
 
-/** How deep saved blocks name others, and how many one text takes in. */
+/** How deep saved blocks name others, and how many one text takes in, with how many characters. */
 const SAVED_DEPTH = 4
 const SAVED_MAX = 100
+const SAVED_LENGTH = 8_388_608
 const ATTRIBUTE_MAX = 500
 
 /** The element around content of the classic editor, whose paragraphs are blank lines. */
@@ -61,10 +62,11 @@ function blockAttributes(json: string): string {
 
 /**
  * The HTML of a text without the comments that mark its blocks. A block the server of WordPress draws has no HTML in an export: it
- * becomes a paragraph that names it, and one saved to be used again its content. What is outside every block is `CLASSIC`.
+ * becomes a paragraph that names it, and one saved to be used again its content, `undefined` when they hold more than `SAVED_LENGTH`. What is
+ * outside every block is `CLASSIC`.
  */
-function blockHtml(content: string, source: TextSource): string {
-  let saved = 0
+function blockHtml(content: string, source: TextSource): string | undefined {
+  let [saved, characters] = [0, 0]
   const read = (text: string, depth: number): string => {
     const parts: string[] = []
     const open: Array<{ name: string; json: string; isEmpty: boolean }> = []
@@ -81,7 +83,8 @@ function blockHtml(content: string, source: TextSource): string {
         const content = ref === undefined ? undefined : source.savedBlock(ref)
         if (content !== undefined && depth < SAVED_DEPTH && saved < SAVED_MAX) {
           saved++
-          return void parts.push(read(content, depth + 1))
+          characters += content.length
+          return void (characters <= SAVED_LENGTH && parts.push(read(content, depth + 1)))
         }
       }
       if (MAY_BE_EMPTY.has(name) && (isClosed || json === "")) return
@@ -116,7 +119,9 @@ function blockHtml(content: string, source: TextSource): string {
     }
     return parts.join("")
   }
-  return /<!--\s+wp:/.test(content) ? read(content, 0) : `<${CLASSIC}>${content}</${CLASSIC}>`
+  if (!/<!--\s+wp:/.test(content)) return `<${CLASSIC}>${content}</${CLASSIC}>`
+  const html = read(content, 0)
+  return characters > SAVED_LENGTH ? undefined : html
 }
 
 const br = () => new ElementNode("br")
@@ -218,9 +223,47 @@ const linkTo = (url: string) => {
 }
 const isWeb = (url: string) => url !== "" && safeUrl(url, IMAGE_SCHEMES)
 
-/** Takes what a text must not carry out of the tree, with a count of each, and turns the shortcodes that have a counterpart into it. */
-function clean(body: ElementNode, source: TextSource): void {
+/** What a part of a table or a list holds; a browser shows anything else in it all the same. */
+const HOLDS: Readonly<Record<string, readonly string[]>> = {
+  TABLE: ["THEAD", "TBODY", "TFOOT", "TR", "COLGROUP", "COL"],
+  THEAD: ["TR"],
+  TBODY: ["TR"],
+  TFOOT: ["TR"],
+  TR: ["TD", "TH"],
+}
+
+/** Takes out of a table what is in none of its cells, its caption and stray text. */
+function straysOf(element: ElementNode): TreeNode[] {
+  const held = HOLDS[element.tagName]
+  if (!held) return []
+  const strays: TreeNode[] = []
+  element.childNodes = element.childNodes.filter((node) => {
+    if (isBlank(node)) return true
+    if (!isTag(node, ...held)) {
+      strays.push(new ElementNode("div", new Map(), [node]))
+      return false
+    }
+    strays.push(...straysOf(node as ElementNode))
+    return true
+  })
+  return strays
+}
+
+/** `nodes` with a newline for each `<br>`, which the text of a `<pre>` is read without. */
+const withNewlines = (nodes: readonly TreeNode[]): TreeNode[] =>
+  nodes.map((node) => {
+    if (isTag(node, "BR")) return new TextNode("\n")
+    if (node instanceof ElementNode) node.childNodes = withNewlines(node.childNodes)
+    return node
+  })
+
+/**
+ * Takes what a text must not carry out of the tree, with a count of each, and turns the shortcodes that have a counterpart into it. `false`
+ * when its galleries show more pictures than a document has nodes.
+ */
+function clean(body: ElementNode, source: TextSource): boolean {
   let caption: "none" | "open" | "shown" = "none"
+  let pictured = 0
   const drop = (name: string) => source.dropped.add(name, source.where)
 
   const shortcode = (name: string, attributes: ReadonlyMap<string, string>): TreeNode[] | undefined => {
@@ -232,7 +275,10 @@ function clean(body: ElementNode, source: TextSource): void {
     if (name === "embed") return []
     if (name === "gallery") {
       const ids = attributes.get("ids") ?? attributes.get("include")
+      if (pictured > NODES_MAX) return []
       const pictures = source.gallery(ids?.split(",").map((id) => id.trim()))
+      pictured += pictures.length
+      if (pictured > NODES_MAX) return []
       return pictures.length
         ? pictures.map(
             ({ src, alt }) =>
@@ -323,10 +369,16 @@ function clean(body: ElementNode, source: TextSource): void {
       drop("image without an address to load")
       return []
     }
+    if (tag === "PRE") element.childNodes = withNewlines(element.childNodes)
     if (tag === "A" && !safeUrl(element.getAttribute("href") ?? "")) drop("unsafe link")
     if (tag === "A" && element.querySelector("img") && !IMAGE_FILE.test(element.getAttribute("href") ?? ""))
       drop("link around a picture")
     walk(element, inCode || tag === "PRE" || tag === "CODE" || element.attributes.has(DRAWN))
+    if (tag === "UL" || tag === "OL")
+      element.childNodes = element.childNodes.map((node) =>
+        node instanceof TextNode && !isBlank(node) ? new ElementNode("li", new Map(), [node]) : node,
+      )
+    if (tag === "TABLE") return [...straysOf(element), element]
     return [element]
   }
 
@@ -337,6 +389,7 @@ function clean(body: ElementNode, source: TextSource): void {
     })
   }
   walk(body, false)
+  return pictured <= NODES_MAX
 }
 
 /** A paragraph that is an address alone is a link to it: how an export writes an embed. */
@@ -350,9 +403,11 @@ function linked(block: MdNode): MdNode {
 
 /** The content of an entry as the blocks of a document, or why it is none. */
 export function textBlocks(content: string, source: TextSource): { blocks: MdNode[] } | { problem: string } {
-  const { body, nodes } = parseHtml(blockHtml(content, source))
-  if (nodes > NODES_MAX) return { problem: `its text has ${nodes} nodes; a document holds ${NODES_MAX}` }
-  clean(body, source)
+  const html = blockHtml(content, source)
+  if (html === undefined) return { problem: "its saved blocks hold more than 8 MB" }
+  const { body, nodes } = parseHtml(html, NODES_MAX)
+  if (nodes > NODES_MAX) return { problem: `its text has more than ${NODES_MAX} nodes, which is what a document holds` }
+  if (!clean(body, source)) return { problem: `its galleries show more than ${NODES_MAX} pictures` }
   for (const child of body.querySelectorAll(CLASSIC)) asClassic(child)
   // The cells that fill up a table count too; a document with more than these is refused as a whole, so none is cut off.
   return { blocks: pastedBlocks(body, NODES_MAX * 4).map(linked) }

@@ -1,7 +1,6 @@
 import { join } from "node:path"
 import { extensionOf } from "../server/media-type.ts"
 import { decodedPath } from "../server/paths.ts"
-import type { AdminMedia } from "../server/media.ts"
 import { download, type Send } from "./download.ts"
 import type { Site } from "./site.ts"
 
@@ -31,24 +30,24 @@ export interface LibraryOptions {
 export function createLibrary({ site, send, dir, host, left }: LibraryOptions) {
   const counts = { made: 0, there: 0, left: 0 }
   const known = new Map<string, Promise<string | undefined>>()
-  const folders = new Map<string, Promise<Map<string, AdminMedia>>>()
+  const folders = new Map<string, Promise<Map<string, string>>>()
 
   const folderOf = (path: string) => {
     const [, month] = /\/uploads\/(?:sites\/\d+\/)?(\d{4}\/\d{2})\//.exec(path) ?? []
     return ["wordpress", host, ...(month === undefined ? [] : [month])].join("/")
   }
   const marksOf = async (folder: string) => {
-    const marks = new Map<string, AdminMedia>()
-    for (const file of await site!.files({ folder })) {
-      const mark = MARK.exec(file.name)?.[1]
-      if (mark !== undefined) marks.set(mark, file)
+    const marks = new Map<string, string>()
+    for (const { name, id } of await site!.files({ folder })) {
+      const mark = MARK.exec(name)?.[1]
+      if (mark !== undefined) marks.set(mark, id)
     }
     return marks
   }
 
   async function bring(url: URL, alt: string): Promise<string | undefined> {
     const path = decodedPath(url.pathname)
-    const mark = shortHash(`${url.host}${path}`, 12)
+    const mark = shortHash(`${url.host}${path}${url.search}`, 12)
     const refuse = (problem: string) => {
       counts.left++
       left(url.href, problem)
@@ -61,11 +60,10 @@ export function createLibrary({ site, send, dir, host, left }: LibraryOptions) {
     const folder = folderOf(path)
     let marks = folders.get(folder)
     if (!marks) folders.set(folder, (marks = marksOf(folder)))
-    const there = (await marks).get(mark) ?? (await site.files({ text: `-${mark}` }))[0]
-    if (there) {
+    const id = (await marks).get(mark) ?? (await site.files({ text: `-${mark}` }))[0]?.id
+    if (id !== undefined) {
       counts.there++
-      if (there.alt === null && alt !== "") await site.describe(there.id, alt)
-      return there.id
+      return id
     }
     if ((await site.files({ text: `-${mark}`, trash: true })).length) return refuse("is in the trash of the library")
     const got = await download(url.href, join(dir, mark), send)
@@ -85,7 +83,7 @@ export function createLibrary({ site, send, dir, host, left }: LibraryOptions) {
     /** The id of the file at `address` in the library, where it is brought once; `undefined` for one that could not be. */
     idOf(address: string, alt: string): Promise<string | undefined> {
       const url = URL.parse(address)
-      const key = url ? `${url.host}${decodedPath(url.pathname)}` : address
+      const key = url ? `${url.host}${decodedPath(url.pathname)}${url.search}` : address
       let id = known.get(key)
       if (!id) {
         if (url) id = bring(url, alt)

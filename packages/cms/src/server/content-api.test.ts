@@ -760,15 +760,16 @@ function suite(
           await insert("trashed", { trashed_at: OLD })
           const headers = await as("ada")
           const drafts = (path: string) => read(call(`/api/_cms/${path}`, { headers }))
-          const of = (id: string, status: string) => ({
+          const of = (id: string, status: string, publishedAt?: Date) => ({
             entry: { id, collection: "posts", path: `/posts/${id}`, locale: "", title: id },
             status,
             version: 1,
+            ...(publishedAt ? { publishedAt: publishedAt.toISOString() } : {}),
           })
           const all = [
-            of("live", "published"),
+            of("live", "published", OLD),
             of("guide/intro", "draft"),
-            of("due", "scheduled"),
+            of("due", "scheduled", LATER),
             of("draft", "draft"),
           ]
           expect(await drafts("posts?drafts=1")).toEqual([200, all])
@@ -1176,7 +1177,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         <wp:post_id>${id}</wp:post_id><wp:post_date_gmt>2024-05-01 09:00:00</wp:post_date_gmt>
         <wp:post_name>${name}</wp:post_name><wp:status>${status}</wp:status><wp:post_type>post</wp:post_type></item>`
       const text = `<rss><channel><wp:wxr_version>1.2</wp:wxr_version><wp:base_blog_url>https://old.test</wp:base_blog_url>
-        ${item(1, "hello", "publish", '&lt;img src="/wp-content/uploads/2024/05/cat.png" onerror="x()"&gt;')}
+        ${item(1, "hello", "publish", '&lt;img src="/wp-content/uploads/2024/05/cat.png" onerror="x()" alt="A cat"&gt;')}
         ${item(2, "secret", "private")}${item(3, "old", "trash")}</channel></rss>`
       const run = async (scopes: string[]) => {
         const { authorization } = await token("ada", scopes)
@@ -1212,7 +1213,8 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
 
       test("is written by the writes of an editor, once however often it runs", async () => {
         expect(await run(["cms:import"])).toEqual([0, "imported 3 posts, 0 pages, 1 media"])
-        const [file] = await db.sql<{ id: string; name: string }>`select id, name from cms_media`
+        const [file] = await db.sql<{ id: string; name: string; alt: string }>`select id, name, alt from cms_media`
+        expect(file!.alt).toBe("A cat")
         expect(file!.name).toMatch(/^cat-[0-9a-f]{12}\.png$/)
         const rows = async () =>
           (
@@ -1252,10 +1254,18 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           ["GET", "settings"],
           ["PATCH", "settings"],
           ["POST", "invites"],
+          ["PATCH", "media/x"],
           ["DELETE", "media/x"],
           ["GET", "exports"],
         ] as const)
           expect([method, path, await ask(method, path)]).toEqual([method, path, 403])
+        const add = async (to: string) =>
+          (await call("/admin/api/redirects", { method: "POST", headers, json: { from: "/own", to } })).status
+        expect(await add("/landing")).toBe(201)
+        expect(await add("/other")).toBe(409)
+        expect(await db.sql`select to_path from cms_redirects where from_path = '/own'`).toEqual([
+          { to_path: "/landing" },
+        ])
       })
     })
 

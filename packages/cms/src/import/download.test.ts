@@ -72,6 +72,30 @@ test("an address of this machine or its network is asked nothing, at first or af
   }
 })
 
+test("a busy answer and a broken line are tried again, a refusal is not", async () => {
+  const url = "https://old.example.com/a.png"
+  const answers: Array<() => Response> = [
+    () => new Response("", { status: 429, headers: { "retry-after": "7" } }),
+    () => {
+      throw new Error("the line is down")
+    },
+    () => new Response(PICTURE),
+  ]
+  const waits: number[] = []
+  const wait = async (ms: number) => void waits.push(ms)
+  expect(await download(url, file, through({ [url]: () => answers.shift()!() }), { wait })).toMatchObject({
+    type: "image/png",
+  })
+  expect(waits).toEqual([7000, 1000])
+  expect(await download(url, file, through({ [url]: () => new Response("", { status: 503 }) }), { wait })).toEqual({
+    problem: "answered 503",
+  })
+  expect(waits).toHaveLength(5)
+  await download("http://inside.example.com/a.png", file, through({}), { wait })
+  expect(waits).toHaveLength(5)
+  await rm(file, { force: true })
+})
+
 test("a file that is too large, too slow, not there or no media leaves nothing behind", async () => {
   const endless = () =>
     new Response(new ReadableStream({ pull: (controller) => controller.enqueue(new Uint8Array(1000)) }))

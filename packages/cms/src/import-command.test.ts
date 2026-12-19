@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { importSite, type ImportCommand } from "./import-command.ts"
 
@@ -33,6 +35,22 @@ test("says which options it needs, and which have another form", async () => {
       `hamur cms import --path takes <collection>=<path>, such as posts=/blog (got "${path}")`,
     )
   await expect(run({ file: "/nowhere.xml" })).rejects.toThrow("hamur cms import: /nowhere.xml is not there")
+})
+
+test("an error writes the control characters of the file out", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cms-import-"))
+  try {
+    const bad = join(dir, "bad.xml")
+    await Bun.write(bad, "<rss></rss\u009b2J\n>")
+    const message = await run({ file: bad }).then(
+      () => "resolved",
+      (error: Error) => error.message,
+    )
+    expect(message).toContain("</rss\\u009b2J> ends an element that is not open")
+    expect(message).not.toContain("\u009b")
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("sends no token over plain http but to this machine, and stops at a token the site refuses", async () => {

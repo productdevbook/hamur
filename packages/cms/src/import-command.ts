@@ -6,7 +6,7 @@ import { HAMUR_E7134 } from "./diagnostics/HAMUR_E7134.ts"
 import { HAMUR_E7135 } from "./diagnostics/HAMUR_E7135.ts"
 import type { Send } from "./import/download.ts"
 import { createSite } from "./import/site.ts"
-import { importWordPress, TYPES } from "./import/wordpress.ts"
+import { importWordPress, printable, TYPES } from "./import/wordpress.ts"
 import { LOOPBACK, siteOf } from "./site-option.ts"
 
 export interface ImportCommand {
@@ -62,7 +62,8 @@ export async function importSite(
     ),
   )
   const failFile = (problem: string) => new DiagnosticError(HAMUR_E7133, { file, problem })
-  const failSite = (problem: string) => new DiagnosticError(HAMUR_E7134, { site: url?.origin ?? "", problem })
+  const failSite = (problem: string) =>
+    new DiagnosticError(HAMUR_E7134, { site: url?.origin ?? "", problem: printable(problem) })
   const source = Bun.file(file)
   if (!(await source.exists())) throw failFile("is not there")
   if (!dryRun && url!.protocol === "http:" && !LOOPBACK.includes(url!.hostname))

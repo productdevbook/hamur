@@ -16,6 +16,13 @@ const TIME_MAX = 600_000
 const HOPS_MAX = 5
 const HEAD = 65_536
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
+/** Answers that may be others a moment later, how often a request is tried, and the longest wait between two. */
+const BUSY = new Set([429, 502, 503, 504])
+const TRIES = 4
+const WAIT_MAX = 60_000
+
+/** Whether an error is of the line and not a refusal, such as that of a private address, which has a code and stays one. */
+const isOfTheLine = (error: unknown) => typeof (error as { text?: unknown } | undefined)?.text !== "string"
 
 /** What an error says, without the code and the link of one that has them. */
 export const reasonOf = (error: unknown): string => {
@@ -47,9 +54,28 @@ export async function download(
   url: string,
   file: string,
   send: Send,
-  { bytesMax = BYTES_MAX, timeMax = TIME_MAX }: { bytesMax?: number; timeMax?: number } = {},
+  {
+    bytesMax = BYTES_MAX,
+    timeMax = TIME_MAX,
+    wait = Bun.sleep,
+  }: { bytesMax?: number; timeMax?: number; wait?: (ms: number) => Promise<unknown> } = {},
 ): Promise<Downloaded | { problem: string }> {
   const signal = AbortSignal.timeout(timeMax)
+  /** `send`, again while the old site is busy or the line fails; all tries share `timeMax`. */
+  const ask = async (address: string): Promise<Response> => {
+    for (let attempt = 1; ; attempt++) {
+      let asked = Number.NaN
+      try {
+        const response = await send(address, { redirect: "manual", signal, headers: { accept: "*/*" } })
+        if (!BUSY.has(response.status) || attempt === TRIES) return response
+        asked = Number(response.headers.get("retry-after") ?? Number.NaN) * 1000
+        await response.body?.cancel()
+      } catch (error) {
+        if (attempt === TRIES || signal.aborted || !isOfTheLine(error)) throw error
+      }
+      await wait(Math.min(asked > 0 ? asked : 500 * 2 ** (attempt - 1), WAIT_MAX))
+    }
+  }
   const refused = async (problem: string, response?: Response) => {
     await response?.body?.cancel().catch(() => {})
     await rm(file, { force: true })
@@ -61,7 +87,7 @@ export async function download(
       if (!target || !/^https?:$/.test(target.protocol)) return await refused("is no http or https address")
       if (target.username !== "" || target.password !== "") return await refused("has a password in its address")
       target.hash = ""
-      const response = await send(target.href, { redirect: "manual", signal, headers: { accept: "*/*" } })
+      const response = await ask(target.href)
       if (REDIRECTS.has(response.status)) {
         if (hop === HOPS_MAX) return await refused(`redirects more than ${HOPS_MAX} times`, response)
         target = URL.parse(response.headers.get("location") ?? "", target)

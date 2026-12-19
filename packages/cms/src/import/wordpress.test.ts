@@ -22,6 +22,8 @@ interface Stored {
   status: string
   version: number
   at?: string
+  /** Set for one an editor unpublished. */
+  publishedAt?: string
 }
 interface StoredFile {
   id: string
@@ -41,8 +43,11 @@ function fakeSite() {
   const entries = new Map<string, Stored>()
   const redirects = new Map<string, string>()
   const files = new Map<string, StoredFile>()
+  /** What the app answers itself, by path. */
+  const pages = new Map<string, number>()
   const calls: string[] = []
   const site = {
+    pages,
     entries,
     redirects,
     files,
@@ -62,7 +67,7 @@ function fakeSite() {
 
   function media(init: RequestInit, id: string | undefined, action: string | undefined): Response {
     if (id === undefined) {
-      const { name, folder, type, bytes } = JSON.parse(String(init.body)) as StoredFile
+      const { name, folder, type, bytes, alt = null } = JSON.parse(String(init.body)) as StoredFile
       const isTaken = [...files.values()].some((file) => file.name === name && file.folder === folder)
       const made = `file-${files.size + 1}`
       const free = isTaken ? name.replace(/(?=\.\w+$)/, "-2") : name
@@ -72,7 +77,7 @@ function fakeSite() {
         folder,
         type,
         bytes,
-        alt: null,
+        alt,
         isReady: false,
         isTrashed: false,
       } as StoredFile)
@@ -92,7 +97,14 @@ function fakeSite() {
       const bytes = await new Response(init.body).bytes()
       return bytes.length === files.get(second!)!.bytes ? new Response(null, { status: 204 }) : refusal(400, "cut off")
     }
-    expect(new Headers(init.headers).get("authorization")).toBe("Bearer t-1")
+    const isAsked = pathname.startsWith("/api/") || pathname.startsWith("/admin/")
+    expect(new Headers(init.headers).get("authorization")).toBe(isAsked ? "Bearer t-1" : null)
+    if (!isAsked) {
+      const to = redirects.get(decodeURIComponent(pathname))
+      return to === undefined
+        ? new Response("", { status: pages.get(pathname) ?? 404 })
+        : new Response(null, { status: 301, headers: { location: to } })
+    }
     if (pathname === "/admin/api/collections")
       return Response.json({
         items: [
@@ -102,14 +114,12 @@ function fakeSite() {
         ],
       })
     if (pathname === "/admin/api/redirects") {
-      redirects.set(decodeURIComponent(body.from), body.to)
+      const from = decodeURIComponent(body.from)
+      if ((redirects.get(from) ?? body.to) !== body.to) return refusal(409, `${from} has a redirect already`)
+      redirects.set(from, body.to)
       return Response.json(body, { status: 201 })
     }
-    if (pathname.startsWith("/admin/api/media")) {
-      if (init.method === "PATCH") {
-        files.get(id!)!.alt = body.alt
-        return Response.json({})
-      }
+    if (pathname === "/admin/api/media" && init.method === "GET") {
       const items = [...files.values()].filter(
         (file) =>
           file.isReady &&
@@ -135,10 +145,20 @@ function fakeSite() {
     }
     const entry = entries.get(`${collection}/${id}`)
     if (!entry || entry.status === "trash") return refusal(404, "no entry")
-    if (init.method === "GET") return Response.json({ entry: {}, status: entry.status, version: entry.version })
+    if (init.method === "GET") {
+      const { data, path, body, status, version, at = entry.publishedAt } = entry
+      const publishedAt = at === undefined ? {} : { publishedAt: at }
+      return Response.json({
+        entry: { ...data, id, collection, path, locale: "", body },
+        status,
+        version,
+        ...publishedAt,
+      })
+    }
     if (body.version !== entry.version) return refusal(409, "This entry changed since you opened it")
     entry.version++
-    if (init.method === "DELETE") entry.status = "trash"
+    if (init.method === "PATCH") Object.assign(entry, body, { version: entry.version })
+    else if (init.method === "DELETE") entry.status = "trash"
     else {
       entry.status = new Date(body.at) > new Date() ? "scheduled" : "published"
       entry.at = body.at
@@ -349,6 +369,82 @@ test("a file that cannot be fetched is named, and the text keeps its old address
   expect(site.files.size).toBe(0)
 })
 
+const noFiles: Send = async () => new Response("gone", { status: 404 })
+
+test("a second run gives an entry the files the first could not fetch, and an entry that has them all is whole", async () => {
+  const [whole, site] = [fakeSite(), fakeSite()]
+  await run(whole)
+  await run(site, { send: noFiles })
+  const { code, lines } = await run(site)
+  expect(code).toBe(0)
+  expect(lines).toContain("media: 1 entry of an earlier run got the files missing then")
+  expect(entryOf(site, 10)!.version).toBe(3)
+  entryOf(site, 10)!.version = 2
+  expect(stateOf(site)).toBe(stateOf(whole))
+})
+
+test("a second run leaves what an editor changed or emptied as it is", async () => {
+  const site = fakeSite()
+  await run(site, { send: noFiles })
+  const entry = entryOf(site, 10)!
+  const root = entry.body as unknown[]
+  root.push(["p", {}, "A line of the editor"])
+  entry.version = 3
+  const before = structuredClone(entry)
+  await run(site)
+  expect(entryOf(site, 10)).toEqual(before)
+
+  const cleared = fakeSite()
+  await run(cleared)
+  const own = entryOf(cleared, 10)!
+  delete own.data.image
+  own.version = 3
+  cleared.files.get(idOf(cleared, PHOTO))!.alt = null
+  const state = stateOf(cleared)
+  await run(cleared)
+  expect(stateOf(cleared)).toBe(state)
+})
+
+test("an entry that came back after a delete and was not published is published; one an editor unpublished stays a draft", async () => {
+  const site = fakeSite()
+  await run(site)
+  const [back, unpublished] = [entryOf(site, 10)!, entryOf(site, 15)!]
+  Object.assign(back, { status: "draft", version: 4 })
+  delete back.at
+  Object.assign(unpublished, { status: "draft", version: 3 })
+  const { lines } = await run(site)
+  expect([back.status, unpublished.status]).toEqual(["published", "draft"])
+  expect(lines.at(-1)).toBe("imported 1 posts, 0 pages, 0 media; skipped 10 (exists)")
+})
+
+test("no redirect takes the place of another or of a page of the app; each is named", async () => {
+  const site = fakeSite()
+  site.redirects.set("/2024/05/hello", "/landing")
+  site.pages.set("/2024/05/second", 200)
+  const { code, lines } = await run(site)
+  expect(code).toBe(0)
+  expect([...site.redirects]).toEqual([["/2024/05/hello", "/landing"]])
+  expect(lines).toContain("no redirect from /2024/05/hello: the site answers it already (301)")
+  expect(lines).toContain("no redirect from /2024/05/second: the site answers it already (200)")
+  expect(site.calls).not.toContain("POST /admin/api/redirects")
+})
+
+test("pictures whose address differs by its query alone are two files", async () => {
+  const site = fakeSite()
+  const src = (name: string) => `https://old.example.com/thumb.php?src=/${name}.jpg&w=300`
+  const pictures = ["a", "b"].map((name) => `<img src="${src(name)}" alt="${name}">`).join("")
+  const text = (await EXPORT.text()).replace("Again.", () => pictures)
+  const asked: string[] = []
+  const send: Send = async (url) => {
+    asked.push(url)
+    return new Response(PICTURE)
+  }
+  await run(site, { text, send })
+  expect(asked).toContain(src("a"))
+  expect(asked).toContain(src("b"))
+  expect([...site.files.values()].filter(({ name }) => name.startsWith("thumb-"))).toHaveLength(2)
+})
+
 test("a file put in the trash of the library stays there and is not uploaded again", async () => {
   const site = fakeSite()
   await run(site)
@@ -377,6 +473,8 @@ test("types, paths and fields follow the options and the schema of the collectio
     "/blog/hello",
     { title: "Hello & welcome", date: "2024-05-01", photo: idOf(site, COVER) },
   ])
+  // Its moment is still the first of May in UTC; the old site showed the second.
+  expect(entryOf(site, 15)!.data.date).toBe("2024-05-02")
   expect(entryOf(site, 22)!.path).toBe("/blog/boat")
   expect(lines).toContain('left out: posts has no field categories; 1, first in "Hello & welcome"')
   await expect(run(site, { types: new Map([["post", "articles"]]) })).rejects.toThrow(
@@ -402,6 +500,6 @@ test("a title cannot write to the terminal", async () => {
   const text = (await EXPORT.text()).replace("<![CDATA[Secret]]>", "<![CDATA[Se\u009b2J\u007fcret&#27;[2J]]>")
   const { lines } = await run(undefined, { text })
   expect(lines.find((line) => line.startsWith("draft, since"))).toBe(
-    'draft, since it was private: 1 entry, first "Se 2J cret[2J"',
+    'draft, since it was private: 1 entry, first "Se\\u009b2J\\u007fcret[2J"',
   )
 })

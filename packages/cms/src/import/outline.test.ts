@@ -1,0 +1,69 @@
+import { expect, test } from "bun:test"
+import { outlineOf } from "./outline.ts"
+
+const item = (id: number, type: string, link: string, more = "") =>
+  `<item><link>${link}</link><wp:post_id>${id}</wp:post_id><wp:post_type>${type}</wp:post_type><wp:status>publish</wp:status>
+    <wp:post_name>slug-${id}</wp:post_name><wp:post_date_gmt>2024-05-01 09:00:00</wp:post_date_gmt>${more}</item>`
+const UPLOADS = "https://blog.example.com/wp-content/uploads"
+const file = (id: number, name: string, parent = 0) =>
+  item(
+    id,
+    "attachment",
+    "",
+    `<wp:post_parent>${parent}</wp:post_parent><wp:attachment_url>${UPLOADS}/${name}</wp:attachment_url>`,
+  )
+
+const outline = (...items: string[]) =>
+  outlineOf(
+    new Blob([
+      `<rss><channel><link>https://blog.example.com</link><wp:wxr_version>1.2</wp:wxr_version>
+        <wp:base_site_url>https://network.example.com/</wp:base_site_url>
+        <wp:base_blog_url>https://blog.example.com</wp:base_blog_url>${items.join("")}</channel></rss>`,
+    ]).stream(),
+    { types: new Map([["page", "pages"]]), prefixes: new Map(), now: new Date("2026-01-01T00:00:00Z") },
+    (problem) => new Error(problem),
+  )
+
+test("only a link to an entry of the file gets a new address", async () => {
+  const { linkOf, fileOf } = await outline(item(12, "page", "https://blog.example.com/about/"))
+  for (const [href, to] of [
+    ["https://blog.example.com/about/#us", "/slug-12#us"],
+    ["http://www.blog.example.com/about", "/slug-12"],
+    ["/?p=12", "/slug-12"],
+    ["https://blog.example.com/?page_id=12", "/slug-12"],
+    ["https://network.example.com/about/", undefined],
+    ["https://network.example.com/?p=12", undefined],
+    ["https://blog.example.com/forum/viewtopic.php?p=12", undefined],
+    ["https://blog.example.com/other/", undefined],
+    ["/?p=13", undefined],
+    ["#us", undefined],
+  ] as const)
+    expect([href, linkOf(href)]).toEqual([href, to])
+  expect(fileOf("https://network.example.com/logo.png", true)).toBeUndefined()
+})
+
+test("a size of a picture is the nearest upload it was made of", async () => {
+  const { fileOf } = await outline(
+    file(1, "photo.jpg"),
+    file(2, "photo-1024x768.jpg"),
+    file(3, "lake-scaled.jpg"),
+    file(4, "sky-e1714557600000.jpg"),
+  )
+  for (const [src, of] of [
+    ["photo-300x225.jpg", "photo.jpg"],
+    ["photo-1024x768.jpg", "photo-1024x768.jpg"],
+    ["photo-1024x768-300x225.jpg", "photo-1024x768.jpg"],
+    ["photo-300x225.jpg?w=10", "photo.jpg"],
+    ["lake-300x225.jpg", "lake-scaled.jpg"],
+    ["sky-e1714557600000-300x225.jpg", "sky-e1714557600000.jpg"],
+    ["none-300x225.jpg", "none-300x225.jpg"],
+    ["thumb.php?src=/a.jpg#x", "thumb.php?src=/a.jpg"],
+  ] as const)
+    expect([src, fileOf(`${UPLOADS}/${src}`, true)?.url]).toEqual([src, `${UPLOADS}/${of}`])
+})
+
+test("a gallery shows the pictures attached to an entry, and no other file", async () => {
+  const { gallery } = await outline(file(1, "a.jpg", 9), file(2, "list.pdf", 9), file(3, "b.PNG", 9), file(4, "c.jpg"))
+  expect(gallery("9", undefined).map(({ id }) => id)).toEqual(["1", "3"])
+  expect(gallery("9", ["4", "2", "7"]).map(({ id }) => id)).toEqual(["4"])
+})

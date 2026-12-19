@@ -7,7 +7,7 @@ export type XmlEvent =
 /** How deep elements nest, and the characters of one tag. */
 const DEPTH_MAX = 64
 const TAG_MAX = 65_536
-/** The characters XML 1.0 §2.2 forbids. */
+/** The control characters and the two code points that no XML document may hold, written or referred to. */
 const FORBIDDEN = /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g
 const REFERENCE = /&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(lt|gt|amp|quot|apos));/gi
 const ATTRIBUTE = /\s+([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/y

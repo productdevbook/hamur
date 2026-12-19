@@ -1,5 +1,6 @@
 import type { ListedCollection } from "../server/admin/api.ts"
 import type { AdminMedia } from "../server/media.ts"
+import { decodedPath, withoutSlash } from "../server/paths.ts"
 import { reasonOf } from "./download.ts"
 
 /** An answer of the site: its JSON, or why it refused. */
@@ -25,9 +26,13 @@ export interface SiteOptions {
   wait?: (ms: number) => Promise<unknown>
 }
 
-interface Entry {
-  status: "draft" | "published" | "scheduled"
+export interface Entry {
+  /** What is saved: the fields, beside `id`, `collection`, `path`, `locale` and `body`. */
+  entry: Record<string, unknown>
+  status: "draft" | "published" | "scheduled" | "archived"
   version: number
+  /** Unset for one that was never published. */
+  publishedAt?: string
 }
 
 const enc = encodeURIComponent
@@ -39,7 +44,11 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
     await wait(Math.min(Number.isFinite(asked) && asked > 0 ? asked : 500 * 2 ** attempt, WAIT_MAX))
   }
 
-  async function ask(address: string, init: () => RequestInit, timeMax: number = TIME_MAX): Promise<Response> {
+  async function ask(
+    address: string,
+    init: () => RequestInit,
+    { timeMax = TIME_MAX, mayRedirect = false }: { timeMax?: number; mayRedirect?: boolean } = {},
+  ): Promise<Response> {
     for (let attempt = 1; ; attempt++) {
       let response: Response
       try {
@@ -49,7 +58,7 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
         await pause(attempt)
         continue
       }
-      if (response.status >= 300 && response.status < 400)
+      if (!mayRedirect && response.status >= 300 && response.status < 400)
         throw fail(`redirects to ${response.headers.get("location")}; give --to the address it answers at`)
       if (!BUSY.has(response.status) || attempt === TRIES) return response
       await response.body?.cancel()
@@ -77,6 +86,31 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
     return { status, problem }
   }
 
+  /** A path below the address of the site, decoded and without its last slash, to compare with another. */
+  const placeOf = (address: string | URL) => decodedPath(withoutSlash(new URL(address).pathname))
+
+  /** What a visitor gets at the path `from`: `undefined` for nothing, `"to"` for a redirect to the path `to`, else the status. */
+  async function answeredAt(from: string, to: string): Promise<"to" | number | undefined> {
+    for (let [address, count] = [`${url}${from}`, 0]; ; count++) {
+      const response = await ask(address, () => ({ method: "GET", headers: { accept: "*/*" } }), { mayRedirect: true })
+      const { status } = response
+      await response.body?.cancel()
+      if (status === 404 || status === 410) return undefined
+      const location = status >= 300 && status < 400 ? response.headers.get("location") : null
+      const target = location === null ? null : URL.parse(location, address)
+      if (!target || target.origin !== new URL(url).origin) return status
+      if (placeOf(target) === placeOf(`${url}${to}`)) return "to"
+      // `app.trailingSlash` may send every path, also one nothing is at, to its form with or without the slash.
+      if (count > 0 || placeOf(target) !== placeOf(address)) return status
+      address = target.href
+    }
+  }
+
+  async function isCompleted(id: string): Promise<boolean> {
+    const answer = await call<Record<string, unknown>>("GET", `/api/_cms/media?id=${enc(id)}`)
+    return answer.problem === undefined && Boolean(answer.body[id])
+  }
+
   const entries = (collection: string) => `/api/_cms/${enc(collection)}`
   const admin = `${adminPath}/api`
 
@@ -101,7 +135,15 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       }),
     trash: (collection: string, id: string, version: number) =>
       call<{ version: number }>("DELETE", `${entries(collection)}/${enc(id)}`, { version }),
-    redirect: (from: string, to: string) => call("POST", `${admin}/redirects`, { from, to, status: 301 }),
+    update: (collection: string, id: string, change: { version: number; data?: object; body?: unknown }) =>
+      call<{ version: number }>("PATCH", `${entries(collection)}/${enc(id)}`, change),
+    /** Adds a redirect from a path nothing is at; one that the site answers, with a page, a file or another redirect, is left as it is. */
+    async redirect(from: string, to: string): Promise<{ problem?: string | undefined }> {
+      const answered = await answeredAt(from, to)
+      if (answered === "to") return {}
+      if (answered !== undefined) return { problem: `the site answers it already (${answered})` }
+      return call("POST", `${admin}/redirects`, { from, to, status: 301 })
+    },
     /** The files of the library that `query` finds, every page of them. */
     async files(query: { folder?: string; text?: string; trash?: boolean }): Promise<AdminMedia[]> {
       const found: AdminMedia[] = []
@@ -123,31 +165,28 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       } while (cursor !== null)
       return found
     },
-    describe: (id: string, alt: string) => call("PATCH", `${admin}/media/${enc(id)}`, { alt: alt.slice(0, ALT_MAX) }),
-    /** Whether an upload was completed, by a request whose answer was lost. */
-    async isThere(id: string): Promise<boolean> {
-      const answer = await call<Record<string, unknown>>("GET", `/api/_cms/media?id=${enc(id)}`)
-      return answer.problem === undefined && Boolean(answer.body[id])
-    },
     /** Uploads a file to the library: its id there, or why it was refused. */
     async upload(
       path: string,
       file: { name: string; folder: string; type: string; bytes: number; alt: string },
     ): Promise<{ id: string } | { problem: string }> {
-      const { alt, ...asked } = file
-      const reserved = await call<{ id: string; uploadURL: string }>("POST", "/api/_cms/media", asked)
+      const { alt, ...own } = file
+      const reserved = await call<{ id: string; uploadURL: string }>("POST", "/api/_cms/media", {
+        ...own,
+        ...(alt === "" ? {} : { alt: alt.slice(0, ALT_MAX) }),
+      })
       if (reserved.problem !== undefined) return { problem: reserved.problem }
       const { id, uploadURL } = reserved.body
       const put = await ask(
         new URL(uploadURL, url).href,
         () => ({ method: "PUT", headers: { "content-type": file.type }, body: Bun.file(path) }),
-        UPLOAD_TIME_MAX,
+        { timeMax: UPLOAD_TIME_MAX },
       )
       const text = put.ok ? "" : await put.text()
       const done = put.ok ? await call("POST", `/api/_cms/media/${enc(id)}/complete`) : undefined
-      const isThere = done?.status === 409 && (await this.isThere(id))
+      // The complete of an earlier try counts, whose answer was lost.
       const problem = done
-        ? isThere
+        ? done.status === 409 && (await isCompleted(id))
           ? undefined
           : done.problem
         : `the upload was answered ${put.status}${text === "" ? "" : `: ${text.slice(0, 200)}`}`
@@ -155,7 +194,6 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
         await call("POST", `/api/_cms/media/${enc(id)}/cancel`)
         return { problem }
       }
-      if (alt !== "") await this.describe(id, alt)
       return { id }
     },
   }

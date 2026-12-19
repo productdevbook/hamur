@@ -9,7 +9,7 @@ import type { Send } from "./download.ts"
 import { plainText } from "./html.ts"
 import { createLibrary, shortHash, type Library } from "./library.ts"
 import { isLive, outlineOf, type Outline, type Place } from "./outline.ts"
-import type { Site } from "./site.ts"
+import type { Entry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
 import { textBlocks } from "./text.ts"
 import { wxrParts, type WxrItem } from "./wxr.ts"
@@ -35,8 +35,8 @@ type Fields = Pick<ListedCollection, "name"> & {
   takes(field: string): boolean
   /** The field the featured image goes to. */
   picture: string | undefined
-  /** A date as the field takes it. */
-  day(field: string, date: string): string
+  /** A moment as the field takes it: in UTC, and for a day alone the one of `local`, the date the old site showed. */
+  day(field: string, moment: string, local: string): string
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -58,12 +58,40 @@ function fieldsOf(name: string, schema: Record<string, unknown> = {}): Fields {
     picture:
       ["image", "cover", ...Object.keys(properties)].find(isPicture) ??
       (field("image") === undefined && takes("image") ? "image" : undefined),
-    day(key, date) {
+    day(key, moment, local) {
       const form = field(key)
-      return isRecord(form) && form.format === "date" ? date.slice(0, 10) : date
+      if (!isRecord(form) || form.format !== "date") return moment
+      return /^(?!0000)\d{4}-\d\d-\d\d /.test(local) ? local.slice(0, 10) : moment.slice(0, 10)
     },
   }
 }
+
+/** Whether an address is of a file of the library. */
+const isFile = (address: unknown): address is string => typeof address === "string" && address.startsWith(MEDIA_ROUTE)
+
+/** Whether `stored` is `written`, whatever file of the library is where `written` has an address of the old site. */
+function isSameText(stored: MdNode | undefined, written: MdNode): boolean {
+  if (typeof written === "string" || !Array.isArray(stored)) return stored === written
+  const [tag, props, ...children] = written
+  const [storedTag, own, ...storedChildren] = stored
+  if (storedTag !== tag || storedChildren.length !== children.length) return false
+  const address = tag === "img" ? "src" : tag === "a" ? "href" : undefined
+  const expected =
+    address !== undefined && isFile(own[address])
+      ? { ...props, [address]: own[address], ...(tag === "img" ? { alt: own.alt! } : {}) }
+      : props
+  return (
+    Bun.deepEquals(own, expected) &&
+    children.every((child, index) => isSameText(storedChildren[index], child as MdNode))
+  )
+}
+
+/** `text` with its control characters, and those that change the direction of a line, written out: a file that is not trusted changes nothing of the terminal. */
+export const printable = (text: string): string =>
+  text.replace(
+    /[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/g,
+    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  )
 
 const grouped = (count: number) => String(count).replace(/\B(?=(\d{3})+$)/g, " ")
 const plural = (count: number, one: string, many: string = `${one}s`) => `${grouped(count)} ${count === 1 ? one : many}`
@@ -79,9 +107,9 @@ export const TYPES: ReadonlyArray<readonly [string, string]> = [
  * so does a file its name: one that is there is passed over, and one a stopped run left half written is finished. Resolves to the exit code.
  */
 export async function importWordPress(run: ImportRun): Promise<number> {
-  const { types, prefixes, site, send, failFile, failSite, now = new Date() } = run
-  /** A line of a file that is not trusted changes nothing of the terminal. */
-  const say = (line: string) => run.out(line.replace(/[\x00-\x1f\x7f-\x9f]+/g, " "))
+  const { types, prefixes, site, send, failSite, now = new Date() } = run
+  const say = (line: string) => run.out(printable(line))
+  const failFile = (problem: string) => run.failFile(printable(problem))
   const outline = await outlineOf(run.read(), { types, prefixes, now }, failFile)
   const used = new Set([...outline.places.values()].map(({ collection }) => collection))
   const fields = new Map<string, Fields>()
@@ -107,7 +135,7 @@ export async function importWordPress(run: ImportRun): Promise<number> {
       host: outline.host,
       left: (url, problem) => say(`left out: ${url} ${problem}`),
     })
-    const report = await writeEntries(run, outline, library, fields, say)
+    const report = await writeEntries({ ...run, failFile }, outline, library, fields, say)
     tell(outline, library, report, site === undefined, say, types)
     return report.refused || library.counts.left ? 1 : 0
   } finally {
@@ -137,6 +165,8 @@ interface Report extends Losses {
   /** How many of each collection were written, by what became of them. */
   made: Map<string, Tally>
   skipped: number
+  /** Entries of an earlier run that got the files they were left without. */
+  mended: number
   refused: number
   redirects: number
   /** Live entries whose old address has a query, which no redirect can answer. */
@@ -156,6 +186,7 @@ async function writeEntries(
     ...noLosses(),
     made: new Map([...types.values()].map((name) => [name, new Tally()])),
     skipped: 0,
+    mended: 0,
     refused: 0,
     redirects: 0,
     withQuery: 0,
@@ -164,8 +195,15 @@ async function writeEntries(
   }
   const mark = shortHash(outline.address, 8)
 
-  /** `nodes` with the pictures of the old site from the library, and the links to what was imported at its new address. */
-  async function moved(nodes: readonly MdNode[], losses: Losses): Promise<MdNode[]> {
+  /**
+   * `nodes` with the pictures of the old site from the library, by `idOf`, and the links to what was imported at its new address. The text
+   * `isStored` was written by an earlier run, so its links are the new ones.
+   */
+  async function moved(
+    nodes: readonly MdNode[],
+    losses: Losses,
+    { idOf = library.idOf, isStored = false }: { idOf?: Library["idOf"]; isStored?: boolean } = {},
+  ): Promise<MdNode[]> {
     const out: MdNode[] = []
     for (const node of nodes) {
       if (typeof node === "string") {
@@ -174,41 +212,40 @@ async function writeEntries(
       }
       const [tag, props, ...children] = node
       let changed: MdProps = props
-      if (tag === "img" && typeof props.src === "string") {
+      if (tag === "img" && typeof props.src === "string" && !isFile(props.src)) {
         const file = outline.fileOf(props.src, true)
-        const id = file && (await library.idOf(file.url, file.alt))
+        const id = file && (await idOf(file.url, file.alt))
         if (!file) losses.elsewhere++
         else if (id !== undefined)
           changed = { ...props, src: `${MEDIA_ROUTE}${id}`, alt: props.alt === "" ? file.alt : props.alt! }
         else changed = { ...props, src: file.url }
       }
-      if (tag === "a" && typeof props.href === "string") {
-        const to = outline.linkOf(props.href)
+      if (tag === "a" && typeof props.href === "string" && !isFile(props.href)) {
+        const to = isStored ? undefined : outline.linkOf(props.href)
         const file = to === undefined ? outline.fileOf(props.href, false) : undefined
-        const id = file && (await library.idOf(file.url, file.alt))
+        const id = file && (await idOf(file.url, file.alt))
         if (to !== undefined) changed = { ...props, href: to }
         else if (id !== undefined) changed = { ...props, href: `${MEDIA_ROUTE}${id}` }
       }
-      out.push([tag, changed, ...(await moved(children as MdNode[], losses))])
+      out.push([tag, changed, ...(await moved(children as MdNode[], losses, { idOf, isStored }))])
     }
     return out
   }
 
-  async function dataOf(
+  /** The fields of an entry but its featured image. */
+  function dataOf(
     item: WxrItem,
-    { name, takes, day, picture }: Fields,
+    { name, takes, day }: Fields,
     { target }: Place,
     title: string,
     losses: Losses,
-  ): Promise<Record<string, unknown>> {
-    const where = JSON.stringify(title)
-    const author = outline.authors.get(item.creator) ?? item.creator
+  ): Record<string, unknown> {
     const date = isLive(target) || !item.dateGMT.startsWith("0000") ? outline.dateOf(item) : undefined
     const given: Record<string, unknown> = {
       title,
       description: plainText(item.excerpt),
-      date: date && day("date", date.toISOString()),
-      author,
+      date: date && day("date", date.toISOString(), item.date),
+      author: outline.authors.get(item.creator) ?? item.creator,
       categories: item.categories.map(plainText),
       tags: item.tags.map(plainText),
     }
@@ -216,17 +253,86 @@ async function writeEntries(
     for (const [key, value] of Object.entries(given)) {
       if (value === undefined || value === "" || (Array.isArray(value) && !value.length)) continue
       if (takes(key)) data[key] = value
-      else losses.fields.add(`${name} has no field ${key}`, where)
-    }
-    if (data.author !== undefined) report.authors.add(author)
-    const file = outline.attachments.get(item.thumbnail)
-    if (!file) return data
-    if (picture === undefined) losses.fields.add(`${name} has no media field for the featured image`, where)
-    else {
-      const id = await library.idOf(file.url, file.alt)
-      if (id !== undefined) data[picture] = id
+      else losses.fields.add(`${name} has no field ${key}`, JSON.stringify(title))
     }
     return data
+  }
+
+  /** The featured image, in the field it goes to. */
+  async function pictureOf(
+    item: WxrItem,
+    { name, picture }: Fields,
+    title: string,
+    losses: Losses,
+  ): Promise<Record<string, string>> {
+    const file = outline.attachments.get(item.thumbnail)
+    if (!file) return {}
+    if (picture === undefined) {
+      losses.fields.add(`${name} has no media field for the featured image`, JSON.stringify(title))
+      return {}
+    }
+    const id = await library.idOf(file.url, file.alt)
+    return id === undefined ? {} : { [picture]: id }
+  }
+
+  /** The blocks of the text of an entry, or why it has none. */
+  function blocksOf(item: WxrItem, title: string, losses: Losses): { blocks: MdNode[] } | { problem: string } {
+    if (item.isTooLarge) return { problem: "it is longer than 8 MB" }
+    const text = textBlocks(item.content, {
+      where: JSON.stringify(title),
+      savedBlock: outline.savedBlock,
+      gallery: (ids) => outline.gallery(item.id, ids).map(({ url, alt }) => ({ src: url, alt })),
+      ...losses,
+    })
+    if ("problem" in text) return text
+    const problem = documentProblem(["root", {}, ...text.blocks], ["body"])
+    return problem ? { problem: `${placeText(problem.path)}: ${problem.message}` } : text
+  }
+
+  /**
+   * An entry an earlier run wrote, while it holds what that run gave it: the files that were missing then are put in. Resolves to its version
+   * when that run stopped before it published the entry or put it in the trash, else to `undefined`.
+   */
+  async function finished(
+    { entry, status, version, publishedAt }: Entry,
+    item: WxrItem,
+    place: Place,
+    title: string,
+    named: string,
+  ): Promise<number | undefined> {
+    const { collection, target } = place
+    const { id, collection: _, path: __, locale: ___, body, ...data } = entry
+    const form = fields.get(collection)!
+    const losses = noLosses()
+    const text = blocksOf(item, title, losses)
+    const written = "problem" in text ? undefined : await moved(text.blocks, losses, { idOf: async () => undefined })
+    const isOurs =
+      written !== undefined &&
+      isSameText(body as MdNode | undefined, ["root", {}, ...written]) &&
+      Object.entries(dataOf(item, form, place, title, losses)).every(([key, value]) => Bun.deepEquals(data[key], value))
+    // One deleted for good comes back at a later version than 1; one an editor unpublished has the date it was published at.
+    const isStopped =
+      status === "draft" &&
+      target.to !== "draft" &&
+      (version === 1 || (isLive(target) && publishedAt === undefined && isOurs))
+    if (!isOurs || target.to === "trash") return isStopped ? version : undefined
+    const [, , ...children] = body as [string, MdProps, ...MdNode[]]
+    const nodes = await moved(children, losses, { isStored: true })
+    // Only at the version the import left it at is an empty field one that no editor emptied.
+    const isUntouched = version <= (status === "draft" ? 1 : 2)
+    const picture =
+      isUntouched && form.picture !== undefined && data[form.picture] === undefined
+        ? await pictureOf(item, form, title, losses)
+        : {}
+    const change = {
+      ...(Bun.deepEquals(nodes, children) ? {} : { body: ["root", {}, ...nodes] }),
+      ...(Object.keys(picture).length ? { data: { ...data, ...picture } } : {}),
+    }
+    if (!Object.keys(change).length) return isStopped ? version : undefined
+    const answer = await site!.update(collection, String(id), { version, ...change })
+    if (answer.problem === undefined) report.mended++
+    else say(`still without its files: ${named}: ${answer.problem}`)
+    return isStopped ? (answer.problem === undefined ? answer.body.version : version) : undefined
   }
 
   async function write(item: WxrItem, place: Place): Promise<void> {
@@ -239,43 +345,38 @@ async function writeEntries(
     }
     if (!/^\d{1,20}$/.test(item.id)) return refuse("it has no wp:post_id")
     const id = `wp-${mark}-${item.id}`
-    let found = await site?.entry(collection, id)
-    const isUnfinished = (entry: typeof found) =>
-      entry !== undefined && entry.version === 1 && entry.status === "draft" && target.to !== "draft"
-    if (found && !isUnfinished(found)) return void report.skipped++
-    let version = found?.version
+    const found = await site?.entry(collection, id)
+    let version = found && (await finished(found, item, place, title, named))
+    if (found && version === undefined) return void report.skipped++
     if (version === undefined) {
-      if (item.isTooLarge) return refuse("it is longer than 8 MB")
       const losses = noLosses()
-      const text = textBlocks(item.content, {
-        where: JSON.stringify(title),
-        savedBlock: outline.savedBlock,
-        gallery: (ids) =>
-          (ids ? ids.map((one) => outline.attachments.get(one)) : outline.attachedTo(item.id)).flatMap((file) =>
-            file ? [{ src: file.url, alt: file.alt }] : [],
-          ),
-        ...losses,
-      })
+      const text = blocksOf(item, title, losses)
       if ("problem" in text) return refuse(text.problem)
-      const problem = documentProblem(["root", {}, ...text.blocks], ["body"])
-      if (problem) return refuse(`${placeText(problem.path)}: ${problem.message}`)
+      const form = fields.get(collection)!
+      const data = dataOf(item, form, place, title, losses)
+      if (data.author !== undefined) report.authors.add(String(data.author))
       const entry = {
         id,
         path,
-        data: await dataOf(item, fields.get(collection)!, place, title, losses),
+        data: { ...data, ...(await pictureOf(item, form, title, losses)) },
         body: ["root", {}, ...(await moved(text.blocks, losses))],
       }
       if (site) {
         let made = await site.create(collection, entry)
-        const isTaken = made.problem !== undefined && made.status === 409
-        if (isTaken) found = await site.entry(collection, id)
-        if (isTaken && !found && made.problem!.endsWith("exists already")) return void report.skipped++
-        // What visitors never read gives up a path that another entry has.
-        if (isTaken && !found && !isLive(target)) made = await site.create(collection, { ...entry, path: null })
-        if (found && !isUnfinished(found)) return void report.skipped++
-        if (found) version = found.version
-        else if (made.problem !== undefined) return refuse(made.problem)
-        else version = made.body.version
+        if (made.problem !== undefined && made.status === 409) {
+          // An earlier try wrote it, whose answer was lost, or it is in the trash, or another entry has its path.
+          const there = await site.entry(collection, id)
+          if (there) {
+            version = await finished(there, item, place, title, named)
+            if (version === undefined) return void report.skipped++
+          } else if (made.problem.endsWith("exists already")) return void report.skipped++
+          // What visitors never read gives up a path that another entry has.
+          else if (!isLive(target)) made = await site.create(collection, { ...entry, path: null })
+        }
+        if (version === undefined) {
+          if (made.problem !== undefined) return refuse(made.problem)
+          version = made.body.version
+        }
       }
       for (const kind of ["shortcodes", "blocks", "dropped", "fields"] as const) report[kind].addAll(losses[kind])
       report.elsewhere += losses.elsewhere
@@ -350,6 +451,8 @@ function tell(
       `media: ${plural(counts.left, "file")} left out; the texts name ${counts.left === 1 ? "it" : "them"} at the old address`,
     )
   if (report.elsewhere) say(`media: ${plural(report.elsewhere, "picture")} of other sites stay at their address`)
+  if (report.mended)
+    say(`media: ${plural(report.mended, "entry", "entries")} of an earlier run got the files missing then`)
   if (report.redirects) say(`redirects: ${plural(report.redirects, "old address", "old addresses")}`)
   if (report.withQuery)
     say(

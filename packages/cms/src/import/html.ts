@@ -188,9 +188,9 @@ function tagEnd(html: string, at: number): number {
 
 /**
  * The tree of the HTML of an entry, as near to a browser's as a text needs: end tags that may be left out are, one that ends nothing is
- * ignored, and the contents of scripts are text of theirs. It runs and loads nothing. `nodes` counts what is in it.
+ * ignored, and the contents of scripts are text of theirs. It runs and loads nothing. `nodes` counts what is in it; it stops after `most`.
  */
-export function parseHtml(html: string): { body: ElementNode; nodes: number } {
+export function parseHtml(html: string, most: number = Infinity): { body: ElementNode; nodes: number } {
   const body = new ElementNode("body")
   const open = [body]
   let nodes = 0
@@ -220,7 +220,7 @@ export function parseHtml(html: string): { body: ElementNode; nodes: number } {
         return
     }
   }
-  for (let at = 0; at < html.length;) {
+  for (let at = 0; at < html.length && nodes <= most;) {
     const next = html.indexOf("<", at)
     if (next === -1) {
       text(decoded(html.slice(at)))
