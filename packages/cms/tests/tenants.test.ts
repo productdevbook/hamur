@@ -4,6 +4,7 @@ import { mkdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
+import { png } from "../../../tests/utils/png.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { runWrangler, serveWrangler, WRANGLER } from "../../../tests/utils/wrangler.ts"
@@ -14,6 +15,7 @@ const TIMEOUT = 240_000
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const ORIGIN = "https://base.test"
 const NOW = "2026-12-18T00:00:00.000Z"
+const PICTURE = png(8, 4)
 
 /** One site of the deployment: its host, the words only its data holds and the user who administers it. */
 interface Site {
@@ -27,6 +29,11 @@ interface Site {
   hash: string
   /** The id of its webhook. */
   hook: string
+  /** A picture of its media library. */
+  media: string
+  /** An upload that waits for its bytes, and the signed URL they are sent to. */
+  upload: string
+  uploadURL: string
 }
 
 const site = (id: string, host: string, mark: string, user: string): Site => ({
@@ -39,6 +46,9 @@ const site = (id: string, host: string, mark: string, user: string): Site => ({
   preview: "",
   hash: "",
   hook: "",
+  media: "",
+  upload: "",
+  uploadURL: "",
 })
 
 /** The tables a request of the admin may write, read back by the app's own route. */
@@ -53,12 +63,14 @@ const TABLES = [
   "cms_memberships",
   "cms_tenants",
   "cms_domains",
+  "cms_media",
+  "cms_media_uploads",
 ]
 
 const hookHost = (site: Site) => "hook-" + site.id + ".test"
 const hookSecret = (id: string) => "whsec_" + btoa(("key-of-" + id).padEnd(32, "k"))
 
-/** What no answer of a site's host may hold of another site: its words, its ids, its collection, the token of its domains and its webhook. */
+/** What no answer of a site's host may hold of another site: its words, its ids, its collection, its files, the token of its domains and its webhook. */
 const secretsOf = (site: Site) =>
   [
     site.mark,
@@ -66,6 +78,8 @@ const secretsOf = (site: Site) =>
     "events" + site.id,
     "claim-of-" + site.id,
     site.hash,
+    site.media,
+    site.upload,
     hookHost(site),
     site.hook,
   ].filter(Boolean)
@@ -75,6 +89,8 @@ interface Ask {
   path: string
   method?: string
   json?: unknown
+  /** The bytes of a picture, sent in place of "json". */
+  picture?: true
   /** "host" (the default under the admin) is the session of the host asked, "owner" the session of the site the request is made for, copied to another host, "user" the one of the owner's user as signed in on the host asked. */
   session?: "host" | "owner" | "user" | "none"
   /** An access token: the owner's, or with "host" the one of the host asked. */
@@ -122,6 +138,7 @@ const BASE_ONLY = "admin is made on the base host only"
 const FOREIGN_LINK =
   "This link was not opened from your list of sites. Open the site's admin from there, or sign in on this site."
 const only = (site: Site) => "only-" + site.id
+const NO_FILE = "in the media library of this site"
 
 /** The sites signup made, which have domains of their own. */
 const SIGNED_UP = ["s", "mu"]
@@ -151,6 +168,20 @@ const API_WRITES: Array<{ route: string; ask: (owner: Site) => Ask; says: string
     ask: (o: Site): Ask => ({ path: API + "posts/" + only(o) + query, method: "DELETE", json: { version: 2 } }),
     says: "does not exist",
   })),
+  ...["complete", "cancel"].map((action) => ({
+    route: "POST /api/_cms/media/<own upload>/" + action,
+    ask: (o: Site): Ask => ({ path: API + "media/" + o.upload + "/" + action, method: "POST", json: {} }),
+    says: NO_FILE,
+  })),
+  {
+    route: "POST /api/_cms/media for the place of <own>",
+    ask: (o) => ({
+      path: API + "media",
+      method: "POST",
+      json: { name: "taken.png", type: "image/png", bytes: PICTURE.length, replaces: o.media },
+    }),
+    says: NO_FILE,
+  },
 ]
 
 const API_CREATE: (typeof API_WRITES)[number] = {
@@ -417,6 +448,113 @@ const ROWS: Row[] = [
     other: 404,
     says: "no collection",
     refused: true,
+  },
+  {
+    route: "GET admin/api/media",
+    ask: () => ({ path: admin("media") }),
+    shared: true,
+    shows: (s) => s.media,
+  },
+  {
+    route: "GET admin/api/media/<own>",
+    ask: (o) => ({ path: admin("media/" + o.media) }),
+    other: 404,
+    says: NO_FILE,
+    shows: (s) => s.mark + ".png",
+  },
+  {
+    route: "POST admin/api/media for the place of <own>",
+    ask: (o) => ({
+      path: admin("media"),
+      method: "POST",
+      json: { name: "taken.png", type: "image/png", bytes: PICTURE.length, replaces: o.media },
+    }),
+    other: 404,
+    says: NO_FILE,
+    refused: true,
+  },
+  {
+    route: "POST admin/api/media as the owner's user signed in on this host",
+    ask: () => ({
+      path: admin("media"),
+      method: "POST",
+      json: { name: "taken.png", type: "image/png", bytes: PICTURE.length },
+      session: "user",
+    }),
+    other: 403,
+    says: "You are not a member of this site.",
+    refused: true,
+  },
+  {
+    route: "POST admin/api/media/<own upload>/complete",
+    ask: (o) => ({ path: admin("media/" + o.upload + "/complete"), method: "POST", json: {} }),
+    other: 404,
+    says: NO_FILE,
+    refused: true,
+  },
+  {
+    route: "POST admin/api/media/<own upload>/cancel",
+    ask: (o) => ({ path: admin("media/" + o.upload + "/cancel"), method: "POST", json: {} }),
+    other: 404,
+    says: NO_FILE,
+    refused: true,
+  },
+  {
+    route: "PATCH admin/api/media/<own>",
+    ask: (o) => ({ path: admin("media/" + o.media), method: "PATCH", json: { alt: "Taken" } }),
+    other: 404,
+    says: NO_FILE,
+    refused: true,
+  },
+  {
+    route: "DELETE admin/api/media/<own>",
+    ask: (o) => ({ path: admin("media/" + o.media), method: "DELETE", json: { confirm: true } }),
+    other: 404,
+    says: NO_FILE,
+    refused: true,
+  },
+  {
+    route: "PUT /_hamur/cms/media/<own upload> with the owner's signed URL",
+    ask: (o) => ({ path: o.uploadURL, method: "PUT", picture: true }),
+    other: 403,
+    says: "Invalid or expired link",
+    refused: true,
+  },
+  {
+    route: "GET /_hamur/cms/media/<own>",
+    ask: (o) => ({ path: "/_hamur/cms/media/" + o.media }),
+    own: 302,
+    other: 404,
+    says: "Blob not found",
+    shows: (s) => "location: /_hamur/cms/media/" + s.media + ".1.png",
+  },
+  {
+    route: "GET /_hamur/cms/media/<own>.<version>.<ext>",
+    ask: (o) => ({ path: "/_hamur/cms/media/" + o.media + ".1.png" }),
+    other: 404,
+    says: "Blob not found",
+    shows: () => "content-type: image/png",
+  },
+  {
+    route: "GET /_hamur/image/<modifiers>/_hamur/cms/media/<own>.<version>.<ext>",
+    ask: (o) => ({ path: "/_hamur/image/w_256/_hamur/cms/media/" + o.media + ".1.png.webp" }),
+    other: 404,
+    says: "not found",
+    shows: () => "content-type: image/webp",
+    skipped: { cloudflare: "the image endpoint needs Bun.Image" },
+  },
+  {
+    route: "GET /api/_cms/media?id=<own>",
+    ask: (o) => ({ path: "/api/_cms/media?id=" + o.media }),
+    other: 200,
+    says: '":null}',
+    shows: (s) => "/_hamur/cms/media/" + s.media + ".1.png",
+  },
+  {
+    route: "useMedia in a server route",
+    ask: (o) => ({ path: "/test/media?id=" + o.media }),
+    other: 204,
+    shows: (s) => "/_hamur/cms/media/" + s.media + ".1.png",
   },
   {
     route: "POST admin/api/invites/accept",
@@ -751,7 +889,7 @@ const SERVER_FILES: Record<string, string> = {
     'import { defineServer } from "hamur/server"',
     'import { resolver } from "./resolver.ts"',
     'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
-    'export { cached, inner, innerCached, menu, posts, site, swr, view } from "./content.ts"',
+    'export { cached, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
     "export default defineServer({ plugins: [resolver] })",
   ),
@@ -806,7 +944,7 @@ const SERVER_FILES: Record<string, string> = {
   ),
   "server/content.ts": lines(
     'import { queryCollection } from "@hamur/content/server"',
-    'import { useMenu } from "@hamur/cms/server"',
+    'import { useMedia, useMenu } from "@hamur/cms/server"',
     'import { $fetch, defineHandler, useSiteConfig } from "hamur/server"',
     'const titles = async (event) => (await queryCollection(event, "posts").select("title").all()).map((entry) => entry.title).sort()',
     'export const posts = defineHandler({ route: "/test/posts", method: "GET", handler: (_, { event }) => titles(event) })',
@@ -818,6 +956,7 @@ const SERVER_FILES: Record<string, string> = {
     "  return { url, name, indexable }",
     "} })",
     'export const menu = defineHandler({ route: "/test/menu", method: "GET", handler: (_, { event }) => useMenu(event, "main") })',
+    'export const media = defineHandler({ route: "/test/media", method: "GET", handler: (_, { event }) => useMedia(event, event.url.searchParams.get("id")) })',
     'export const swr = defineHandler({ route: "/test/swr", method: "GET", handler: (_, { event }) => titles(event) })',
     'export const view = defineHandler({ route: "/test/view", method: "GET", handler: async (_, { event }) =>',
     '  (await queryCollection(event, "posts").all()).find((entry) => entry.id === "draft")?.title ?? null })',
@@ -857,7 +996,7 @@ const SERVER_FILES: Record<string, string> = {
 
 const CONFIG = (runtime: Runtime, database: string) =>
   lines(
-    ...["content", "db", "auth", "blob", "seo", "notifications", "cms"].map(
+    ...["content", "db", "auth", "blob", "seo", "notifications", "cms", "image"].map(
       (name) => "import " + name + " from " + JSON.stringify(join(PACKAGES, name, "src/index.ts")),
     ),
     "import { dbStorage } from " + JSON.stringify(join(PACKAGES, "db/src/storage/define.ts")),
@@ -881,6 +1020,7 @@ const CONFIG = (runtime: Runtime, database: string) =>
     "    seo(),",
     "    notifications(),",
     '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, tenancy: { baseDomain: "sites.test", dnsResolver: "https://dns.test/query" } }),',
+    ...(runtime === "bun" ? ["    image({ widths: [256] }),"] : []),
     "  ],",
     "}))",
   )
@@ -985,11 +1125,15 @@ for (const runtime of RUNTIMES) {
         headers["content-type"] = "application/json"
         headers.origin = "https://" + (ask.origin === "owner" ? owner.host : host.host)
       }
+      if (ask.picture) {
+        headers["content-type"] = "image/png"
+        headers.origin = "https://" + host.host
+      }
       const response = await fetch(server.origin + ask.path, {
         method: ask.method ?? "GET",
         redirect: "manual",
         headers,
-        ...(ask.json === undefined ? {} : { body: JSON.stringify(ask.json) }),
+        ...(ask.picture ? { body: PICTURE } : ask.json === undefined ? {} : { body: JSON.stringify(ask.json) }),
       })
       const header = [...response.headers].map(([name, value]) => name + ": " + value)
       return { status: response.status, text: header.join("\n") + "\n\n" + (await response.text()) }
@@ -1098,6 +1242,15 @@ for (const runtime of RUNTIMES) {
         201,
       )
       await write(site, "POST", "c/posts/hooked/publish", { version: 1 }, 200)
+      const reserve = (name: string) =>
+        write(site, "POST", "media", { name, type: "image/png", bytes: PICTURE.length }, 201)
+      const picture = await reserve(site.mark + ".png")
+      const sent = await send(site, site, { path: picture.uploadURL, method: "PUT", picture: true })
+      expect([site.id, sent.status, sent.status === 204 ? "" : sent.text]).toEqual([site.id, 204, ""])
+      site.media = (await write(site, "POST", "media/" + picture.id + "/complete", {}, 200)).id
+      const waiting = await reserve("waiting-" + site.mark + ".png")
+      site.upload = waiting.id
+      site.uploadURL = waiting.uploadURL
       const link = new URL(
         (await write(site, "POST", "c/posts/draft/preview", { path: "/test/view" }, 200)).url,
         "https://x.test",
@@ -1159,7 +1312,7 @@ for (const runtime of RUNTIMES) {
       database = join(app.root, ".data/site.sqlite")
       await app.write("hamur.config.ts", CONFIG(runtime, database))
       await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-      for (const name of ["adapter-html", "auth", "content", "cms", "db", "notifications"])
+      for (const name of ["adapter-html", "auth", "blob", "content", "cms", "db", "image", "notifications"])
         await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
       if (runtime === "bun") {
         await mkdir(join(app.root, ".data"), { recursive: true })

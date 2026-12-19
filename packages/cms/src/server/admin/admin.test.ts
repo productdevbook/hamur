@@ -251,6 +251,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           409,
           { message: "pages is a collection of the app; choose another name" },
         ])
+        expect(await json(await create({ ...events, name: "media" }))).toEqual([
+          409,
+          { message: "media is the address of the media library; choose another name" },
+        ])
         expect((await create(events)).status).toBe(201)
         expect(await json(await create(events))).toEqual([409, { message: 'the collection "events" exists already' }])
         expect((await create({ ...events, name: "a/b" })).status).toBe(400)
@@ -1002,6 +1006,11 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await ids("?text=WORLD")).toEqual(["a"])
         expect(await ids("?text=%25")).toEqual(["b"])
         expect(await ids("?sort=published")).toEqual(["b", "c", "a"])
+        await insert("f", { title: "Émile and the fifty-first byte of a title nobody would type by hand" })
+        const searched = (text: string) => ids(`?text=${encodeURIComponent(text)}`)
+        expect(await searched("Émile")).toEqual(["f"])
+        expect(await searched("Émile AND the fifty-first byte of a title nobody would type")).toEqual(["f"])
+        expect(await searched("_")).toEqual([])
         const refused = await api("c/posts?status=gone")
         expect(refused.status).toBe(400)
         expect(await refused.json()).toEqual({
@@ -1928,14 +1937,15 @@ when { resource in principal.tenant && resource.collection == "posts" };
           return (JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(page)![1]!) as { can: string[] }).can
         }
         expect(await can("ada")).toEqual([
+          "Cms::media",
           "Cms::menus",
           "Cms::redirects",
           "Cms::collections",
           "Cms::users",
           "Cms::settings",
         ])
-        expect(await can("bob")).toEqual(["Cms::menus", "Cms::redirects", "Cms::collections"])
-        expect(await can("dee")).toEqual([])
+        expect(await can("bob")).toEqual(["Cms::media", "Cms::menus", "Cms::redirects", "Cms::collections"])
+        expect(await can("dee")).toEqual(["Cms::media"])
       })
     })
 
@@ -2517,7 +2527,7 @@ when { context has role && context.role == "author" };`,
         const items = [
           { label: "Home", url: "/" },
           { label: "Layoffs", entry: "authors/layoffs", children: [{ label: "Post", entry: "posts/a" }] },
-          { label: "More", children: [{ label: "Pay", entry: "authors/pay" }] },
+          { label: "More", children: [{ label: "Pay & hours", entry: "authors/pay" }] },
         ]
         const key = process.env.HAMUR_KEY
         beforeAll(() => void (process.env.HAMUR_KEY = Buffer.alloc(32, 7).toString("base64")))
@@ -2744,6 +2754,16 @@ describe("on D1, which takes 100 values in one statement", () => {
     await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
   })
   afterAll(() => db.close())
+
+  test("the list is searched by a text longer than a LIKE pattern may be", async () => {
+    const title = "A title of well over fifty bytes, which a search may hold whole"
+    await insert("wordy", { title, updated_at: at(1) })
+    const path = `/admin/api/c/posts?text=${encodeURIComponent(title.toUpperCase())}`
+    const response = await answerAdminApi(request(path, { user: "ada" }), deps)
+    const { items } = (await response.json()) as { items: Array<{ id: string }> }
+    expect(items.map(({ id }) => id)).toEqual(["wordy"])
+    await db.run`delete from cms_entries where id = 'wordy'`
+  })
 
   test("the dashboard of 250 collections holds the newest of all, in order", async () => {
     const names = Array.from({ length: 250 }, (_, index) => `c${index}`)

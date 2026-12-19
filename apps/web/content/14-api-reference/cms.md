@@ -114,6 +114,21 @@ interface CmsEntryEvent {
 
 The payload of the app events `cms.published` and `cms.unpublished`: see [Publishing](#publishing).
 
+### `CmsMedia`
+
+```ts
+interface CmsMedia {
+  url: string // for <img src>, Img, <video src> or a link; another one after a replace
+  alt: string // "" without one
+  width?: number // of an image whose size is known, with `height`
+  height?: number
+  type: string // "image/jpeg"
+  position: string // the focal point as a CSS object-position, "50% 50%" without one
+}
+```
+
+A file of the [media library](#the-media-library) as [`useMedia`](#usemedia) gives it.
+
 ### `CmsMenuItem`
 
 ```ts
@@ -142,7 +157,7 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: twelve files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced` and `0012_domain_claims`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0012` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: thirteen files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims` and `0013_media_uploads`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0013` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
 Every table but `cms_tenants`, keyed by `id`, the tenant id, has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. One index has no tenant: several tenants may hold a row of one `host` in `cms_domains`, and `cms_domains_verified`, unique on `host` over the verified rows, gives it to one of them. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
@@ -150,9 +165,9 @@ Every table but `cms_tenants`, keyed by `id`, the tenant id, has `tenant_id`, fi
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `cms_tenants`, `cms_domains`, `cms_memberships`, `cms_invites`               | sites, their hosts, their members and invitations                                            |
 | `cms_collections`, `cms_entries`, `cms_revisions`                            | admin collections, entries (one row each) and copies of earlier versions                     |
-| `cms_media`, `cms_media_usage`, `cms_menus`                                  | files, where an entry uses them, menus                                                       |
+| `cms_media`, `cms_media_uploads`, `cms_media_usage`, `cms_menus`             | files, their signed upload URLs, where an entry uses them, menus                             |
 | `cms_redirects`, `cms_audit`, `cms_usage`, `cms_submissions`, `cms_comments` | redirects, the audit log, counters, form submissions, comments                               |
-| `cms_redirect_sets`, `cms_menu_writes`                                       | the version of a site's redirects; the menu write not announced yet                          |
+| `cms_redirect_sets`, `cms_menu_writes`, `cms_media_writes`                   | the version of a site's redirects; the menu write and the media change not announced yet     |
 | `cms_search_asks`                                                            | the search indexes that could not be asked for yet                                           |
 | `cms_retries`                                                                | the webhooks no queue took, the events a listener did not take and the announces that failed |
 
@@ -168,7 +183,7 @@ A collection of `content.config.ts` with `store: "db"` is rows of `cms_entries` 
 2. `status` published or scheduled, `published_at` past and `unpublish_at` not yet past, unless the request is in draft mode and the policies allow its user `Cms::readDrafts` on the row as a `Cms::Entry`, which the [shipped policies](#roles-and-policies) do for every member of the site; every other row is read as a visitor reads it;
 3. not hidden and not in the trash.
 
-`status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). The other connectors take every query `queryCollection` accepts.
+`status`, `published_at`, `unpublish_at`, `hidden`, `version`, `write_id`, `tenant_id`, `trashed_at`, `announced_version`, `review` and `translation_of` are not fields: a `where`, `order` or `select` that names one is refused with `queryCollection("posts"): "status" is not a field of the collection` (400 from the door and REST). On a `d1` connection a query binds at most 100 values, the most D1 takes in one statement, and one that would bind more is refused before it runs: `queryCollection("posts"): this query is too large for D1 (140 bound values, at most 100); use fewer conditions` (400 from the door and REST). Nor does D1 take a `LIKE` pattern over 50 bytes, refused the same way: `LIKE takes a pattern of at most 50 bytes on D1, where a "!" counts twice (got 62 bytes)`. The other connectors take every query `queryCollection` accepts.
 
 In a cached answer the query first awaits `cacheTag(event, "cms:<tenant>:<collection>")`, and a lookup of one entry (`first()`, `path()`, a `where` on `id` or `path` with `=`) adds `cms:<tenant>:<collection>:<id>` for the entry it finds. Each part of a tag is percent-encoded as `encodeURIComponent` writes it, so the entry `post one` is `cms:<tenant>:posts:post%20one`, and an entry tag past the 256 characters of a tag is left out: the collection's tag, set beside it, reaches the entry. A prerender that reads one fails, through a cached function or an in-process `$fetch` too: `/docs/a was prerendered and read collection "docs", which has store: "db"; a prerendered file never shows a publish; remove prerender from its route rule or use swr`. On the static preset the build reads the base site's published rows through the connection as the prerender opens it, at its first read and after the migrations the build applies before its prerender, and `@hamur/content` writes them as it writes files; `hamur dev` and `hamur db` open nothing for it, and under `hamur dev` the rows are read at run time.
 
@@ -207,17 +222,22 @@ A collection the site does not have, one of another site and one with `expose: f
 
 The same paths take writes, from a server with an [access token](/api-reference/auth#requireaccesstoken) of `@hamur/auth` or from a page of the site with the session of the signed-in user. They make the changes the admin makes, in the same [write batch](#publishing), with the same checks:
 
-| Route                                      | Body                                   | Answer                                                                  |
-| ------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------- |
-| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }` | 201 `{ id, version }`: a draft                                          |
-| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`     | 200 `{ version }`                                                       |
-| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`             | 200 `{ version, status }`; an `at` later than now schedules it          |
-| `POST …/<id>/unpublish`                    | `{ version }`                          | 200 `{ version, status }`                                               |
-| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                          | 200 `{ version }`: it is in the trash                                   |
-| `POST …/<id>/restore`                      | `{ version }`                          | 200 `{ version, status }`: it is out of the trash, in the status it had |
-| `DELETE …/<id>?purge=1`                    | `{ version }`                          | 200 `{ id }`: an entry that is in the trash already is gone             |
+| Route                                      | Body                                        | Answer                                                                  |
+| ------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }`      | 201 `{ id, version }`: a draft                                          |
+| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`          | 200 `{ version }`                                                       |
+| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                  | 200 `{ version, status }`; an `at` later than now schedules it          |
+| `POST …/<id>/unpublish`                    | `{ version }`                               | 200 `{ version, status }`                                               |
+| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                               | 200 `{ version }`: it is in the trash                                   |
+| `POST …/<id>/restore`                      | `{ version }`                               | 200 `{ version, status }`: it is out of the trash, in the status it had |
+| `DELETE …/<id>?purge=1`                    | `{ version }`                               | 200 `{ id }`: an entry that is in the trash already is gone             |
+| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, replaces? }` | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                |
+| `POST /api/_cms/media/<id>/complete`       | none                                        | 200 the file of the library                                             |
+| `POST /api/_cms/media/<id>/cancel`         | none                                        | 200 `{ id }`, for the user who reserved the upload                      |
 
 `data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
+
+A file is uploaded as in [the media library](#the-media-library): reserve it, `PUT` its bytes to `uploadURL`, complete it. These requests need `Cms::media` and answer the refusals listed there. With a session they too carry `content-type: application/json`; with a token the last two need no body and no type. The other changes of a file are made in the admin.
 
 No read shows an entry in the trash, so keep the `version` the `DELETE` answered: the restore takes it. A published entry is public again at once while its dates allow it: one whose `unpublish_at` passed in the trash stays hidden. A scheduled one whose time has passed is published by the next sweep. The delete of a file entry in a [collection of files and rows](#collections-of-files-and-rows) hides it and puts nothing in the trash, so its restore answers 409 `docs/a is not in the trash`. It comes back once its row is deleted from `cms_entries`, which no route of this API does.
 
@@ -249,6 +269,12 @@ Every route is in the document of [`server.openapi`](/server#turn-on-the-documen
 `GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
 
 It needs the token or the session a write needs, with the same 401 and 403. `Cms::readDrafts` is asked on each entry: a list leaves out those it forbids, so a member who may read none gets `[]`, and a single one answers 403 `{"message":"Forbidden"}`. A request for drafts is never answered with published content in their place, and any other value is a 400: `drafts must be 1 (got "yes")`. Every answer, a refusal too, carries `cache-control: private, no-store`, and no cache of a route rule keeps it.
+
+#### `GET /api/_cms/media`
+
+`/api/_cms/media?id=<id>&id=<id>` answers the files of 1 to 100 ids, as [`useMedia`](#usemedia) gives them, in an object by id: `{ "<id>": { "url", "alt", "width", "height", "type", "position" } }`, with `null` for an id that is no file a visitor of the site may read. It lists nothing. Without an `id` or with more than 100 the answer is 400 `{"message":"id must be given 1 to 100 times (got 0)"}`, with another parameter 400 `{"message":"the media library has no parameter \"page\"; it takes id"}`.
+
+So no collection of rows may be named `media`: in `content.config.ts` the load fails with `collection "media" has store: "db", but /api/_cms/media is the media library; give it another name`, and in the admin the answer is 409 `media is the address of the media library; choose another name`. On a site that made such a collection before the library took the name, `queryCollection` and the admin still read it, and a request here for its entries is answered 409 `collection "media" of this site is at the address of the media library; make it again under another name`.
 
 ### Collections of files and rows
 
@@ -332,7 +358,7 @@ A listener that drops every page a `cms.published` changes; an unpublish, an arc
 
 A synchronous listener that throws is logged, `cms: a listener of cms.published failed for posts/a of site a; cms:due emits it again in 1 minute`, and `cms:due` emits the event again after 1, 2, 4 minutes and so on, at most an hour apart. A later event of that entry takes its place, with waits of its own, and is emitted once the listeners are done with the one before, or after a minute by `cms:due`; the older one is not emitted again. Each try runs every synchronous listener of the event again, also those that had taken it, so give `queue: true` to a listener that takes long, and let every listener take an event twice: when one queued listener is taken and another is not, the event is emitted again and queues both. An event that fails for 24 hours is given up: `cms: gave up on the listeners for posts/a of site a after 24 hours; cms.published of version 8 was not emitted`. A queued listener runs later, with the retries of the queue where it has them, and no announce emits its event again. A queue keeps no order, so a listener with `queue: true` may get an older event after a newer one: compare `version`, or read the entry.
 
-The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it activates the sites whose [signup](#signup) was cut short, then moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version, every delete left in `cms_deletes` and every menu write left in `cms_menu_writes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The announces leave time for the steps after them, so a backlog stops none: 10 seconds for the rebuild hook where one is set, 5 for the webhooks with `@hamur/notifications`, 5 for what entries still owe and 10 for the search indexes with `cms.search.collections`. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. It waits at most 3 seconds for the listeners of one event; those go on apart from it, and the events after it in that part of the sweep are emitted by the next ones, so a listener that never ends holds up neither the rest of the sweep nor the next one. An announce that fails stops no other entry or site: the log says `cms: posts/a of site a could not be announced; cms:due tries again in 1 minute`, and the sweep tries that entry again after 1, 2, 4 minutes and so on, at most an hour apart, until it succeeds; the webhook of an `unpublish_at` that passed is then sent with the version and the time of that end, also when the entry was written again meanwhile. When the database cannot keep the failure either, the sweep ends there, `cms: the sweep stopped at posts/a of site a, whose failure could not be kept`, and the next one goes on from that entry. Last, it keeps the [search indexes](#search-at-run-time): it asks for those that are missing or out of date and deletes replaced files. On [the admin deployment of a static site](#the-admin-of-a-static-site) it `POST`s `cms.rebuildHook` once for everything it announced. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
+The module adds the task `cms:due` to `scheduledTasks` at `"* * * * *"`, after the app's own tasks of that expression. Each minute it activates the sites whose [signup](#signup) was cut short, then moves each `scheduled` entry whose `published_at` has come to `published`, through the same batch, so an edit at the same moment wins or loses as a whole; announces each entry whose `unpublish_at` has passed since the last sweep, which stays in its status, hidden by the read gate; then runs `cms:announce` for every entry whose `announced_version` is behind its version, every delete left in `cms_deletes`, every menu write left in `cms_menu_writes` and every change of a media file left in `cms_media_writes`: a queue run lost after the commit is announced within a minute. A page read after `published_at` shows the entry without waiting for the sweep; a cached one shows it at most one sweep late. `cms:due` runs under `withLock("cms:due")` with a 60-second lease, so of several instances one sweeps at a time; a sweep stops taking steps 10 seconds before the lease ends and the next minute's sweep does the rest. The announces leave time for the steps after them, so a backlog stops none: 10 seconds for the rebuild hook where one is set, 5 for the webhooks with `@hamur/notifications`, 5 for what entries still owe and 10 for the search indexes with `cms.search.collections`. The lock needs the `data` storage mount on a driver with an atomic increment, and the sweep keeps there where its announces of expired entries stopped, the time it last finished or the last entry it announced (entries of one `unpublish_at` in the order of tenant, collection and id), and writes it only while the lease holds. It waits at most 3 seconds for the listeners of one event; those go on apart from it, and the events after it in that part of the sweep are emitted by the next ones, so a listener that never ends holds up neither the rest of the sweep nor the next one. An announce that fails stops no other entry or site: the log says `cms: posts/a of site a could not be announced; cms:due tries again in 1 minute`, and the sweep tries that entry again after 1, 2, 4 minutes and so on, at most an hour apart, until it succeeds; the webhook of an `unpublish_at` that passed is then sent with the version and the time of that end, also when the entry was written again meanwhile. When the database cannot keep the failure either, the sweep ends there, `cms: the sweep stopped at posts/a of site a, whose failure could not be kept`, and the next one goes on from that entry. Then it keeps the [search indexes](#search-at-run-time): it asks for those that are missing or out of date and deletes replaced files. Last, in the time that is left, it drops at most 100 ended uploads of the [media library](#the-media-library). On [the admin deployment of a static site](#the-admin-of-a-static-site) it `POST`s `cms.rebuildHook` once for everything it announced. On a preset that runs no scheduled tasks (`runsScheduledTasks` of `hamur/kit`), `cloudflare-pages` and the static presets among them, nothing is scheduled.
 
 ### Preview links
 
@@ -429,26 +455,26 @@ A list shows 50 entries a page, newest first by `updated` or `published` (an ent
 
 The form of an entry is built from the JSON Schema of its collection, as `content.config.ts` gives it (the schema's input, draft 2020-12):
 
-| Field     | JSON Schema                                                                  | Control                                       |
-| --------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
-| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                      |
-| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                    |
-| rich text | `{ "type": "array", "x-hamur-cms": "markdown" }`                             | the block editor                              |
-| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                |
-| boolean   | `{ "type": "boolean" }`                                                      | a switch                                      |
-| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                    |
-| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                   |
-| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | the id of a media file                        |
-| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries          |
-| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added |
-| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                    |
+| Field     | JSON Schema                                                                  | Control                                                      |
+| --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                                     |
+| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                                   |
+| rich text | `{ "type": "array", "x-hamur-cms": "markdown" }`                             | the block editor                                             |
+| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                               |
+| boolean   | `{ "type": "boolean" }`                                                      | a switch                                                     |
+| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                                   |
+| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                                  |
+| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | a file of the [media library](#the-media-library), by its id |
+| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries                         |
+| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added                |
+| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                                   |
 
 A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
 
 The body of an entry of a `page` collection and every rich text field are edited in the block editor, which holds the Markdown AST of `hamur/markdown`. "New entry" opens it on an entry that is not there yet, filled with the defaults of the schema; its first save creates it.
 
 - **Blocks**: paragraph, heading, bulleted, numbered and task list, quote, code, table, image, thematic break, and each Markdown component of `components/content/`, a layer's too, that exports a `propsSchema`. One that requires a prop its form cannot render, such as a list of strings without a `default`, is not offered, and a block of it an entry has already stays.
-- **In a text**: bold, italic, strikethrough, code, links, images and components. A link is a path or an `http`, `https`, `mailto`, `tel` or `sms` URL, an image a path or an `http` or `https` one.
+- **In a text**: bold, italic, strikethrough, code, links, images and components. A link is a path or an `http`, `https`, `mailto`, `tel` or `sms` URL, an image a path or an `http` or `https` one. "Choose from the library" beside the URL of an image lists the pictures of the [media library](#the-media-library), takes a new one too, and fills in `/_hamur/cms/media/<id>`, which follows a replace.
 - **Keys** (Command on a Mac where it says Control): Control+B, I, E and K for bold, italic, code and a link, Control+Shift+X for strikethrough, Control+Z and Control+Shift+Z to undo and redo, Alt+Shift with the up and down arrows to move a block and with the right and left ones to nest an item or take it out. Alt+F10 goes to the toolbar, whose tools act on the text or block you came from, the arrows move in it and Escape goes back. Tab leaves the text.
 - **Pasted HTML** keeps the elements listed here with their `href`, `src`, `alt` and `title`; of any other element its text stays, and a script or a style leaves nothing. An image or a component in a text that is cut or copied in the admin is pasted whole, until the page is loaded again.
 
@@ -526,6 +552,17 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `GET redirects`                             | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below                                                   |
 | `POST redirects`                            | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                                                                      |
 | `DELETE redirects`                          | `{ from }`                                                 | `{ from }`                                                                                                      |
+| `GET media`                                 | — (`text`, `folder`, `kind`, `trash`, `cursor`)            | `{ items, nextCursor }`, the [media library](#the-media-library)                                                |
+| `POST media`                                | `{ name, type, bytes, folder?, replaces? }`                | 201 `{ id, uploadURL }`                                                                                         |
+| `GET media/folders`                         | —                                                          | `{ folders }`                                                                                                   |
+| `GET media/<id>`                            | —                                                          | the file, with `usedBy`                                                                                         |
+| `PATCH media/<id>`                          | `{ name?, folder?, alt?, focal? }`                         | the file                                                                                                        |
+| `DELETE media/<id>`                         | `{ confirm? }`                                             | the file, to the trash                                                                                          |
+| `POST media/<id>/complete`                  | `{}`                                                       | the file                                                                                                        |
+| `POST media/<id>/cancel`                    | `{}`                                                       | `{ id }`                                                                                                        |
+| `POST media/<id>/replace`                   | `{ upload, version }`                                      | the file, at its next version                                                                                   |
+| `POST media/<id>/restore`                   | `{}`                                                       | the file                                                                                                        |
+| `POST media/<id>/delete`                    | `{ confirm? }`                                             | `{ id }`                                                                                                        |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, which for a tenant is the one of its `url`, or the tenant's host the request was sent to, under the scheme of `url`; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
@@ -572,6 +609,55 @@ What a block may not carry answers the same way: `block "Callout" at body.childr
 A component whose props cannot be checked may only be kept, with the same props and slots the entry already has: `block "Note" at body.children[2]: the component exports no propsSchema, so its props cannot be checked`, or `the propsSchema gives no JSON Schema, so the names of its props are not known`.
 
 A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`. It names the `version` it opened: without it the answer is 400 `version must be the version of the settings you opened, an integer (got undefined)`, and when another save came first it is 409 `These settings changed since you opened them (version 1, now 2). Reload to see the changes.` and nothing is written.
+
+### The media library
+
+A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant>/.media/`. Every request reads and writes those of its own site alone, and `image.sources.blob.prefix` of the app, which opens no folder whose name starts with a dot, reaches none of them.
+
+An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
+
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
+2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
+3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names and puts the file in the library with its real type, size, width and height.
+
+| Refused                                                           | Status | Message                                                                    |
+| ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| more bytes than announced; the file is deleted                    | 413    | `This file is 12.0 MB, more than the 10.0 MB announced; it was not kept.`  |
+| over the plan's `mediaBytes`, at the reservation or at `complete` | 413    | `This site's plan allows 1.0 GB of media. Delete some or change the plan.` |
+| more than 5 GB                                                    | 413    | `This file is 6.0 GB; a file holds at most 5.0 GB.`                        |
+| a type the site does not take                                     | 415    | `image/svg+xml files are not accepted; add the type in settings`           |
+| bytes of no type the server knows, sent as one it does            | 415    | `The content of photo.png is not image/png; it was not kept.`              |
+| `complete` before the bytes are there                             | 409    | `photo.png has not been uploaded yet`                                      |
+
+Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. A reservation holds for 2 hours, so a `PUT` that began while its URL held has time to end and be completed; the task `cms:due` then drops an upload that no `complete` followed, with its bytes. `POST media/<id>/cancel` ends it at once, for the user who reserved it, as the admin does when an upload fails. Whatever a bucket takes at a URL after its upload ended is deleted after the same 2 hours, and once more a day later.
+
+A file is `{ id, name, folder, type, bytes, width, height, alt, focal, version, url, thumb, uses, trashed, createdAt }`:
+
+- `folder` is `""` or names with `/` between them; `alt` is the alternative text; `focal` is `null` or `{ x, y }`, each from 0 to 1.
+- `uses` counts the entries whose fields or body name the file, by its id or its URL, and `usedBy` lists those the user may read, at most 50. Files written in the repository that nobody edited in the admin are not counted.
+- `url` is where the file is served, and `thumb` a small picture of it.
+
+`GET media` gives 50 files a page, the newest first: `text` is part of a name, `folder` one folder (`folder=` the top), `kind` is `image`, `video` or `audio`, and `trash=true` lists the trash.
+
+A **replace** puts the bytes of an upload not completed yet (its id as `upload`) in the place of a file: the id, the name and the entries that use it stay, `version` goes up by one, and `url` changes with it. An upload reserved with `replaces` counts against the plan only for what it has more than the file it replaces, and it completes nowhere else: 409 `new.png was uploaded for the place of another file; replace that file with it`. A file that changed since `version` answers 409.
+
+A file in the **trash** answers 404 at every URL at once, and `restore` brings it back. `delete` takes a file of the trash away for good. Either answers 409 for a file that entries use, until the body has `confirm: true`. Copies that browsers and CDNs keep stay until they expire.
+
+#### Media URLs
+
+A file has one URL on every preset, `/_hamur/cms/media/<id>.<version>.<ext>` below `app.baseURL`, with `cache-control: public, max-age=31536000, immutable`. The URL of an earlier version is a 302 to the current one. SVG, PDF and types the server does not know are sent with `content-disposition: attachment`, and every file with a policy that keeps it from running script on the site's origin.
+
+- With `@hamur/image` in `use`, on a preset where its endpoint runs, `Img` and `getImage` make a smaller copy of a JPEG, PNG or WebP from that URL. The CMS adds its library as a store of the endpoint, so `image.sources.blob.prefix` stays free for the app's own blobs. Only a complete file of the request's own site, not in the trash, is answered, and the answer is `public`, as the file itself is.
+- A picture the endpoint does not make (one that moves, or is over `image.maxBytes` or `image.maxPixels`) has `raw` as its `<ext>`, so `Img` shows it as it is. The route answers `raw` for every file.
+- A file is served as it was uploaded. The location a phone writes into a photo is not removed, so anyone who opens the file can read it.
+- Where the driver signs no upload URL, the platform's own limit on a request's size may be lower than `server.maxRequestBodySize`.
+
+The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when its `alt` is missing or empty, the library's: a picture meant as decoration needs a file without one. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.
+
+A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build, which [`cms.rebuildHook`](#the-admin-of-a-static-site) starts for a file that an entry names. An SVG file, or one of a type the server does not know, could run as a page of the site there:
+
+- `vercel-static`, `netlify-static`, `cloudflare-static` and `cloudflare-pages-static` write it, and have the host send every file of the library with `content-disposition: attachment`. Pictures and videos show in a page as before; opened at their own URL they are downloaded.
+- `static`, `github-pages`, `gitlab-pages`, `zeabur-static` and a static preset of your own cannot count on the host reading a header, so the build leaves the file out and warns once with [HAMUR_W7129](/errors/HAMUR_W7129), which names it.
 
 ### Roles and policies
 
@@ -746,7 +832,7 @@ The pages of a static build are files, so its admin is a second deployment of th
 
 A static build with `"same"` fails: `@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin`.
 
-The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read and after a save of a menu. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
+The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read, after a save of a menu, and after a replace, a new alt text or focal point, a trash or a restore of a [media file](#the-media-library) that an entry names. An upload, or a change of a file no entry names, posts nothing. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
 
 | The hook                                 | Then                                                                | Log line                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -785,7 +871,7 @@ With `cms.tenancy` the module adds a tenant source (`addTenantSource` of `hamur/
 With `cms.tenancy`, the source's `gate` answers every request but a prerender's before anything else does: the `request` hook, static and prerendered files, `_payload.json` files, `isr` seeds, route rules, the app's middleware and the cache.
 
 - 404 `No site answers at this address.` (`text/plain`) on a host that is neither a tenant's nor the base site's (the hosts of `site.url` and `app.origin`), so the base site's content, its prerendered pages too, is never served on a host nobody owns; not under `hamur dev`, whose host is the dev server's. A platform that serves prerendered files from its CDN before the server runs serves them on any host it routes to the deployment.
-- 503 `This site is suspended.` (`text/plain`, `Retry-After: 3600`) on a `suspended` tenant's site; its admin, `cms.admin.path` and below, stays reachable. An instance keeps every suspended status its source answered, however many tenants it serves.
+- 503 `This site is suspended.` (`text/plain`, `Retry-After: 3600`) on a `suspended` tenant's site; its admin, `cms.admin.path` and below, stays reachable, and so do the uploads it starts; the pictures of its [library](#the-media-library) answer the 503 too. An instance keeps every suspended status its source answered, however many tenants it serves.
 
 Before any cache, on every request but a prerender's, the module's request step answers a `GET` or `HEAD` of a path that a `cms_redirects` row of the site holds (the path as it is sent, or percent-decoded) and no live entry or output does, with the row's status (301, 302, 307 or 308) to its target (see [Redirects and slug changes](#redirects-and-slug-changes)) below `app.baseURL` and the request's query (before a `#` fragment, and only when no target on the way has a query of its own), with `cache-control: no-store`. The table refuses a row whose `to_path` is not a path on the site: it starts with one `/`, never `//`, `/\` or a scheme. A row stored before that rule, or one with another status, is skipped and logged once per instance: `cms: the cms_redirects row of <tenant> from "<path>" is skipped: <why>`.
 
@@ -873,6 +959,22 @@ A domain is kept in lower case and an IDN as punycode, so `München.de` is `xn--
 Server code of the app.
 
 @include samples/cms/site.ts
+
+### `useMedia`
+
+```ts
+function useMedia(event: HamurEvent, id: string | null | undefined): Promise<CmsMedia | null>
+```
+
+The file an entry's media field holds by its id, as a page shows it. `null` for an empty field, and for a file that is not there, is in the trash or is another site's.
+
+@include samples/cms/covers.ts
+
+`url` goes into `Img` as it is, which makes the sizes a page needs; `position` keeps the focal point in view where CSS crops the picture.
+
+@include samples/image/react/covers.tsx
+
+The calls of one request that do not wait for each other make one query, as under `Promise.all` above; an `await` in a `for` loop makes one query a round. In a cached answer it adds the tag `cms:<tenant>:media`, which a replace, a new alt text or focal point, the trash and a restore revalidate through `cms:announce` as a menu write does, so a cached page is right at the next request after it. A page prerendered by any preset but `static` fails with `/about was prerendered and read the media library; a prerendered file never shows a change; remove prerender from its route rule or use swr`.
 
 ### `handoffURL`
 

@@ -722,10 +722,17 @@ export const BUILD_CONFIG = {
     devDefault: false,
     check: (value, path, problems) => checkBoolean(path, value, problems),
   }),
-  /** Bun bytecode in the `bun-compile` executable: unset is `true` there and `false` on every other preset; `true` on another preset fails, `false` builds without it. */
-  bytecode: /* @__PURE__ */ key<boolean>({
+  /**
+   * What the `bun-compile` executable holds: `true` is JavaScript and Bun bytecode, `false` JavaScript alone and `"aot"` machine code
+   * from Bun's experimental ahead-of-time compiler, for the platform of the build only. Unset is `true` there and `false` on every
+   * other preset, where `true` and `"aot"` fail.
+   */
+  bytecode: /* @__PURE__ */ key<boolean | "aot">({
     optional: true,
-    check: (value, path, problems) => checkBoolean(path, value, problems),
+    check(value, path, problems) {
+      if (value !== undefined && typeof value !== "boolean" && value !== "aot")
+        problems.push(`${path} must be true, false or "aot" (got ${show(value)})`)
+    },
   }),
   /** Write `x_google_ignoreList` into each source map, listing the `node_modules` and Hamur runtime sources; default `true`. */
   sourcemapIgnoreList: /* @__PURE__ */ flag(true),

@@ -4,11 +4,16 @@ import { join, relative } from "node:path"
 import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
+import { addBuildLogSink } from "../../hamur/src/log/index.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
+import { png } from "../../../tests/utils/png.ts"
+import { openFsDriver } from "../../blob/src/drivers/fs.ts"
+import { createBlobStore } from "../../blob/src/runtime/store.ts"
 import { openSqlite } from "../../../tests/utils/sqlite.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { dbStore } from "../../content/src/runtime/server-store.ts"
 import { searchIndexOf } from "../../content/src/runtime/search-index.ts"
+import { HAMUR_W7129 } from "../src/diagnostics/HAMUR_W7129.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const FIXTURE = join(import.meta.dir, "fixtures/db-collections")
@@ -33,6 +38,8 @@ interface Setup {
   content?: string
   cms?: boolean
   config?: string
+  /** The options of `blob()`, with `BLOBS` the path of `.data/blob`. */
+  blob?: string
   files?: Record<string, string>
   /** The `default` connection, with `DATABASE` the path of `.data/site.sqlite` and `DEV` of `.data/dev.sqlite`. */
   connection?: string
@@ -43,6 +50,7 @@ async function appOf({
   content = "",
   cms = true,
   config = "",
+  blob = "",
   files = {},
   connection = '{ connector: "bun-sqlite", path: DATABASE }',
 }: Setup): Promise<FakeApp> {
@@ -53,8 +61,8 @@ async function appOf({
     `content(${content})`,
     `db({ connections: { default: ${connection} } })`,
     "auth()",
-    "blob()",
-    ...(cms ? [`cms(${config.includes('preset: "static"') ? '{ admin: { deployment: "separate" } }' : ""})`] : []),
+    `blob(${blob})`,
+    ...(cms ? [`cms(${/preset: "[^"]*static"/.test(config) ? '{ admin: { deployment: "separate" } }' : ""})`] : []),
   ]
   const app = await createApp({ ...(await fixtureFiles()), ...files })
   apps.push(app)
@@ -63,6 +71,7 @@ async function appOf({
     `${imports}
 import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
 const DATABASE = ${JSON.stringify(join(app.root, ".data/site.sqlite"))}
+const BLOBS = ${JSON.stringify(join(app.root, ".data/blob"))}
 const DEV = ${JSON.stringify(join(app.root, ".data/dev.sqlite"))}
 export default defineConfig(() => ({ framework: "html", ${config} use: [${use.join(", ")}] }))`,
   )
@@ -320,6 +329,83 @@ test(
     expect(llms).not.toContain("/docs/c")
     expect(await Bun.file(join(output, "docs/a.md")).text()).toBe("Written in the admin.\n")
     expect(await Bun.file(join(output, "docs/b.md")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)
+
+test.each([
+  ["static", false],
+  ["netlify-static", true],
+])(
+  "a %s build writes the media files its pages and its collections name, and no other; a file that could run as a page only where the host sends it as a download",
+  async (preset, downloads) => {
+    const server = JSON.stringify(join(PACKAGES, "cms/src/server/index.ts"))
+    const idOf = (n: number) => `0b6f2f5e-31a0-4d52-9d5b-1c1e6c1a000${n}`
+    const [named, shown, unused, drawing, page, paper] = [1, 2, 3, 4, 5, 6].map(idOf)
+    const text = (value: string) => new TextEncoder().encode(value)
+    const stored: Array<[id: string, type: string, extension: string, bytes: Uint8Array]> = [
+      [named!, "image/png", "png", png(1, 1)],
+      [shown!, "image/png", "png", png(2, 1)],
+      [unused!, "image/png", "png", png(3, 1)],
+      [
+        drawing!,
+        "image/svg+xml",
+        "svg",
+        text('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+      ],
+      [page!, "text/html", "bin", text("<script>alert(1)</script>")],
+      [paper!, "application/pdf", "pdf", text("%PDF-1.7")],
+    ]
+    const app = await appOf({
+      content: `{ raw: true, prerender: false, ${LLMS.slice(1, -1)} }`,
+      config: `preset: "${preset}", ${SITE} routeRules: { "/api/cover": { prerender: true } },`,
+      blob: '{ driver: "fs", base: BLOBS }',
+      files: {
+        "GET /api/cover": `import { useMedia } from ${server};\nexport default (event) => useMedia(event, "${shown}");`,
+      },
+    })
+    await mkdir(join(app.root, ".data"), { recursive: true })
+    const dev = await createContext({ rootDir: app.root, dev: true })
+    expect(await runDbCommand({ command: "migrate", out: () => {} }, dev)).toBe(0)
+    await dev.hooks.callHook("close")
+    await seed(app.root)
+    const driver = openFsDriver({ driver: "fs", base: join(app.root, ".data/blob") }, () => undefined)
+    const blobs = createBlobStore(async () => driver)
+    const db = openSqlite(join(app.root, ".data/site.sqlite"))
+    const now = new Date().toISOString()
+    for (const [id, type, , bytes] of stored) {
+      await blobs.put(`base/.media/${id}`, bytes, { contentType: type })
+      db.prepare(
+        "insert into cms_media (tenant_id, id, key, name, type, bytes, width, height, status, created_at) values ('base', ?, ?, ?, ?, 1, 1, 1, 'ready', ?)",
+      ).run(id, `base/.media/${id}`, id, type, now)
+    }
+    const image = (id?: string) => ["img", { src: `/_hamur/cms/media/${id}`, alt: "" }]
+    db.prepare("update cms_entries set body = ? where id = 'a'").run(
+      JSON.stringify(["root", {}, ["p", {}, image(named), image(drawing), image(page), image(paper)]]),
+    )
+    db.close()
+    const lines: string[] = []
+    const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+    try {
+      await build(await createContext({ rootDir: app.root }))
+    } finally {
+      remove()
+    }
+    const output = join(app.root, ".output/public")
+    const cover = (await Bun.file(join(output, "api/cover")).json()) as { url: string }
+    expect(cover.url).toBe(`/_hamur/cms/media/${shown}.1.png`)
+    const written = stored.filter(([id]) => id !== unused && (downloads || (id !== drawing && id !== page)))
+    const media = join(output, "_hamur/cms/media")
+    expect((await readdir(media)).toSorted()).toEqual(written.map(([id, , extension]) => `${id}.1.${extension}`))
+    for (const [id, , extension, bytes] of written)
+      expect(await Bun.file(join(media, `${id}.1.${extension}`)).bytes()).toEqual(new Uint8Array(bytes))
+    const left = diagnostic(HAMUR_W7129, {
+      files: `/_hamur/cms/media/${drawing}.1.svg, /_hamur/cms/media/${page}.1.bin`,
+      preset,
+    })
+    expect(lines.filter((line) => line.includes("HAMUR_W7129"))).toEqual(downloads ? [] : [left])
+    const headers = Bun.file(join(output, "_headers"))
+    if (downloads) expect(await headers.text()).toContain("/_hamur/cms/media/*\n  content-disposition: attachment")
   },
   TIMEOUT,
 )

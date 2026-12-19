@@ -34,6 +34,7 @@ import {
   type Focus,
 } from "./document.ts"
 import { codeControl, entryForm, issuesAt, refusalLine, type Control, type FormContext } from "./form.ts"
+import { imagePicker } from "./media-picker.ts"
 import {
   linkAt,
   MARKS as MARK_TAGS,
@@ -465,11 +466,15 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
 
   const imageFields = (props: MdProps) => {
     const text = (name: string) => (typeof props[name] === "string" ? (props[name] as string) : "")
-    return {
-      src: field(doc, "Image URL", text("src")),
-      alt: field(doc, "Alternative text", text("alt")),
-      title: field(doc, "Title", text("title")),
-    }
+    const src = field(doc, "Image URL", text("src"))
+    if (ctx.media)
+      src.element.append(
+        imagePicker(doc, ctx.media, (reference) => {
+          src.input.value = reference
+          src.input.dispatchEvent(new view.Event("input", { bubbles: true }))
+        }),
+      )
+    return { src, alt: field(doc, "Alternative text", text("alt")), title: field(doc, "Title", text("title")) }
   }
   const IMAGE_REFUSED = "Enter a path, or a URL of http or https"
   const isImage = (src: string) => src !== "" && safeUrl(src, IMAGE_SCHEMES)

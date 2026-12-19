@@ -272,7 +272,7 @@ async function serveOutputOn(
 }
 
 /** Copies `tests/fixtures/<name>` to a temp dir with the packages it needs. */
-async function copyFixture(name: string): Promise<string> {
+export async function copyFixture(name: string): Promise<string> {
   const root = trackDirectory(await mkdtemp(join(tmpdir(), `hamur-fixture-${name}-`)))
   try {
     await cp(join(FIXTURES, name), root, {

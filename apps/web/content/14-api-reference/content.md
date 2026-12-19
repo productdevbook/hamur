@@ -712,11 +712,11 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `toSql`
 
-`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once. With `table.maxValues` a query that would bind more values throws a `QueryError`, `this query is too large for D1 (140 bound values, at most 100); use fewer conditions`, which `@hamur/content` prefixes with `queryCollection("posts"): `.
+`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once. With `table.maxValues` a query that would bind more values throws a `QueryError`, `this query is too large for D1 (140 bound values, at most 100); use fewer conditions`, which `@hamur/content` prefixes with `queryCollection("posts"): `; with `table.maxPattern`, so does a `LIKE` or `NOT LIKE` whose pattern is longer: `LIKE takes a pattern of at most 50 bytes on D1, where a "!" counts twice (got 62 bytes)`.
 
 ### `SqlTable`
 
-`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, and the most values one statement may bind (`@hamur/cms` sets `100` on a `d1` connection).
+`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number; maxPattern?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, the most values one statement may bind and the most bytes of a `LIKE` pattern (`@hamur/cms` sets `100` and `50` on a `d1` connection).
 
 ### `searchIndexOf`
 

@@ -3,6 +3,8 @@ import type { AdminBlock } from "../src/server/admin/types.ts"
 import type { Issue } from "./api.ts"
 import { blockEditor } from "./blocks.ts"
 import { checkedOf, el } from "./dom.ts"
+import type { MediaClient } from "./media-client.ts"
+import { mediaPicker } from "./media-picker.ts"
 import { emptyOf, fieldOf, type Field, type JsonSchema } from "./schema.ts"
 
 /** What a form reads beside its schema. */
@@ -10,6 +12,8 @@ export interface FormContext {
   doc: Document
   /** The entries a reference field may name. */
   references(collection: string): Promise<Array<{ id: string; title: string }>>
+  /** The library a media field chooses from; without it the field is the file's id. */
+  media?: MediaClient | undefined
   /** The components a rich text field offers as blocks. */
   blocks?: readonly AdminBlock[]
 }
@@ -374,8 +378,13 @@ export function fieldControl(
     case "text":
     case "number":
     case "date":
-    case "media":
-      return labelled(ctx, id, label, schema, unchanged(inputControl(ctx, id, field, schema, value, required), value))
+    case "media": {
+      const input =
+        field.kind === "media" && ctx.media
+          ? mediaPicker(ctx.doc, ctx.media, { id, value, required })
+          : inputControl(ctx, id, field, schema, value, required)
+      return labelled(ctx, id, label, schema, unchanged(input, value))
+    }
     default: {
       const control =
         field.kind === "textarea"

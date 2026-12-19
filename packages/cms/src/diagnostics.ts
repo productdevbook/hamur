@@ -182,4 +182,19 @@ export const DIAGNOSTICS = {
       "A component of `components/content/` exports a `propsSchema` without a `~standard.validate` function. The CMS checks the props of the block with it at every save and read.",
     fix: "Export a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType, or rename the export.",
   },
+  HAMUR_E7128: {
+    title: "A collection of rows is named media",
+    message: 'collection "media" has store: "db", but /api/_cms/media is the media library; give it another name',
+    cause:
+      'A collection of `content.config.ts` with `store: "db"` is named `media`. Its entries would answer at `/api/_cms/media`, where the media library answers.',
+    fix: "Rename the collection.",
+  },
+  HAMUR_W7129: {
+    title: "A media file is left out of a static build",
+    message:
+      "@hamur/cms: left out of the output: {files}; a browser could run them as pages of the site, and the {preset} preset cannot have its host send them as downloads",
+    cause:
+      "A page of a static build names an SVG file of the media library, or one of a type the CMS does not know. Either can carry script, so a server sends it with `content-disposition: attachment`. The host of this preset reads no header from the build and would show the file as a page of the site.",
+    fix: "Build with `vercel-static`, `netlify-static`, `cloudflare-static` or `cloudflare-pages-static`, whose hosts read the header, or with a server preset, or name another file in the page.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

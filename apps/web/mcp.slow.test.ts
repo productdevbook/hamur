@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises"
+import { rm } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
+import { copyDocsSite } from "../../tests/utils/docs-site.ts"
 
-const docsSite = import.meta.dir
 const VERSION = "2026-07-28"
 const META = { "io.modelcontextprotocol/protocolVersion": VERSION, "io.modelcontextprotocol/clientCapabilities": {} }
 
@@ -12,24 +12,7 @@ let work = ""
 let app: { fetch(request: Request): Promise<Response> }
 
 beforeAll(async () => {
-  work = await mkdtemp(join(docsSite, "test/mcp-"))
-  await mkdir(work, { recursive: true })
-  for (const name of [
-    "app",
-    "build",
-    "content",
-    "data",
-    "lib",
-    "public",
-    "samples",
-    "server",
-    "hamur.config.ts",
-    "tsconfig.json",
-    "content.config.ts",
-    "package.json",
-  ]) {
-    await cp(join(docsSite, name), join(work, name), { recursive: true })
-  }
+  work = await copyDocsSite("mcp")
   const hamur = await createContext({ rootDir: work, overrides: { preset: "bun" } })
   await build(hamur)
   app = (await import(join(work, ".output/server/index.mjs"))).default

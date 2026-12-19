@@ -75,6 +75,7 @@ import {
   sendInvite,
   standingInvite,
 } from "./invites.ts"
+import { media } from "./media.ts"
 import { changeMember, listMembers, removeMember } from "./members.ts"
 import { changeTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
 import { appPathOf, urlOf } from "./shell.ts"
@@ -793,6 +794,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     return domains(event, deps, tenant, access.user, [collection, id], body)
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
+  if (first === "media")
+    return media(event, deps, { db, tenant, user: access.user }, [collection, id, action, ...more], body)
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
@@ -850,7 +853,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects, the members, the invites,
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the media library, the redirects, the members, the invites,
  * the domains and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
  * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. Every write passes
  * `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.

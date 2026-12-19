@@ -99,7 +99,13 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "status",
       "trashed_at",
       "created_at",
+      "as_is",
+      "replaces",
     ],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_media_uploads: {
+    columns: ["tenant_id", "id", "key", "user_id", "expires_at", "swept"],
     primaryKey: ["tenant_id", "id"],
   },
   cms_media_usage: {
@@ -115,6 +121,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "from_path"],
   },
   cms_redirect_sets: { columns: ["tenant_id", "version", "write_id"], primaryKey: ["tenant_id"] },
+  cms_media_writes: { columns: ["tenant_id", "write_id", "rebuild"], primaryKey: ["tenant_id"] },
   cms_menu_writes: { columns: ["tenant_id", "write_id"], primaryKey: ["tenant_id"] },
   cms_search_asks: { columns: ["tenant_id", "collection", "write_id"], primaryKey: ["tenant_id", "collection"] },
   cms_retries: {
@@ -161,6 +168,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: false, columns: ["tenant_id", "path"] },
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
+  cms_media_uploads: [{ unique: false, columns: ["expires_at"] }],
   cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
   cms_retries: [{ unique: false, columns: ["next_at"] }],
   cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],

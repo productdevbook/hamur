@@ -127,6 +127,59 @@ hamur-checkbox[data-checked] {
   background: #2563eb;
 }
 
+.cms-media {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cms-media button {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 0.5rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cms-media img,
+.cms-media-type {
+  width: 100%;
+  height: 6rem;
+  object-fit: contain;
+}
+
+.cms-media-chosen {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.cms-media-chosen img {
+  width: 3rem;
+  height: 3rem;
+  object-fit: cover;
+}
+
+.cms-media-chosen .cms-media-type {
+  width: auto;
+  height: auto;
+}
+
+.cms-media-picture {
+  max-width: 100%;
+  max-height: 20rem;
+  cursor: crosshair;
+}
+
 .cms-editor {
   display: grid;
   gap: 0.5rem;

@@ -3137,4 +3137,12 @@ export const DIAGNOSTICS = {
       "`bypassCache()` ran on a cache fork, inside a fill (a cached function, a cached page's render, a cached handler) or once the answer was made (`beforeResponse`, `afterResponse`), when the cache had already answered or was being filled. The fill it ran in is not stored.",
     fix: "Call it before the caches: in the tenant source's `gate`, a `request` hook or a request step (`middleware`).",
   },
+  HAMUR_W2487: {
+    title: "Bun's ahead-of-time compiler warns about the server",
+    message:
+      "Bun's ahead-of-time compiler warns about code that may fail when it runs:\n{warnings}\nRequest those routes from the executable before you deploy it, or set build.bytecode to true",
+    cause:
+      'The `bun-compile` build has `build.bytecode: "aot"`, and Bun compiled the server but cannot tell that a line works in the executable, such as an `import()` of a computed path or a change to a built-in object.',
+    fix: "Request the routes that run the named lines from the executable before you deploy it, or set `build.bytecode` to `true`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -5,6 +5,7 @@ import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
+import type { MediaClient } from "./media-client.ts"
 import { livePreview } from "./preview.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
 
@@ -19,6 +20,8 @@ export interface EditorContext {
   blocks?: readonly AdminBlock[]
   /** The admin deployment of a static site, which renders no page to share. */
   separate?: boolean
+  /** The media library, for a user who may use it. */
+  media?: MediaClient | undefined
   open(path: string): void
   /** Told the path of a new entry once it is created; the page stays. */
   created?(path: string): void
@@ -80,7 +83,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
     showState()
-    const forms: FormContext = { doc, references: referencesOf(api), blocks: ctx.blocks ?? [] }
+    const forms: FormContext = { doc, references: referencesOf(api), blocks: ctx.blocks ?? [], media: ctx.media }
     const isRecord = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value)
     const empty = emptyOf(schema)
     const form = entryForm(

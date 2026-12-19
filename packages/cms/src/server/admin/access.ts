@@ -16,7 +16,14 @@ export async function adminAccess(db: Database, tenant: string, user: string | u
 }
 
 /** The actions asked on the site as a whole, which the shell's navigation follows. */
-export const SITE_ACTIONS = ["Cms::menus", "Cms::redirects", "Cms::collections", "Cms::users", "Cms::settings"] as const
+export const SITE_ACTIONS = [
+  "Cms::media",
+  "Cms::menus",
+  "Cms::redirects",
+  "Cms::collections",
+  "Cms::users",
+  "Cms::settings",
+] as const
 
 type SiteAction = (typeof SITE_ACTIONS)[number] | "Cms::read" | "Cms::create"
 
@@ -34,15 +41,22 @@ export type CmsAction =
 
 /**
  * What an action is asked on: an entry with `collection` and `id`, else the site; `collection` alone is the one `Cms::create` adds to,
- * and `role` the role `Cms::users` gives or takes.
+ * `role` the role `Cms::users` gives or takes, and `media` the id of a file `Cms::media` changes.
  */
 export type CmsTarget =
-  { collection?: string; id?: undefined; role?: AdminRole } | { collection: string; id: string; role?: undefined }
+  | { collection?: string; id?: undefined; role?: AdminRole; media?: undefined }
+  | { collection: string; id: string; role?: undefined; media?: undefined }
+  | { media: string; collection?: undefined; id?: undefined; role?: undefined }
 
 const siteRef = (tenant: string): EntityRef<"Cms::Tenant"> => ({ type: "Cms::Tenant", id: tenant })
 
-const resourceOf = (tenant: string, { collection, id }: CmsTarget): EntityRef<"Cms::Tenant" | "Cms::Entry"> =>
-  id === undefined ? siteRef(tenant) : { type: "Cms::Entry", id: `${collection}/${id}` }
+function resourceOf(
+  tenant: string,
+  { collection, id, media }: CmsTarget,
+): EntityRef<"Cms::Tenant" | "Cms::Entry" | "Cms::Media"> {
+  if (media !== undefined) return { type: "Cms::Media", id: media }
+  return id === undefined ? siteRef(tenant) : { type: "Cms::Entry", id: `${collection}/${id}` }
+}
 
 /** The scopes of the request's access token, which every action gets as `context.scopes`; none for a session. */
 export const scopesOf = (event: HamurEvent): { scopes?: string[] } => {
@@ -60,7 +74,7 @@ const optionsOf = ({ collection, id, role }: CmsTarget, event?: HamurEvent) => (
 
 /**
  * The one check of every admin route, asked once the body of a write is read, since a client may hold it back: returns when the policies let the request's user do `action` in `tenant`, the request's site,
- * else throws 401, 403, or 404 for an entry that does not exist.
+ * else throws 401, 403, or 404 for an entry or a file that does not exist.
  */
 export async function allow(
   event: HamurEvent,
@@ -71,6 +85,11 @@ export async function allow(
   try {
     await authorize(event, action, resourceOf(tenant, target), optionsOf(target, event))
   } catch (error) {
+    if (target.media !== undefined && isHamurError(error) && error.status === 404)
+      throw createError({
+        status: 404,
+        message: `no file ${JSON.stringify(target.media)} in the media library of this site`,
+      })
     if (target.id !== undefined && isHamurError(error) && error.status === 404)
       throw createError({ status: 404, message: `${target.collection}/${target.id} does not exist` })
     throw error

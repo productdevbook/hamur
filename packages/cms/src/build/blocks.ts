@@ -5,6 +5,7 @@ import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
 import { HAMUR_E7127 } from "../diagnostics/HAMUR_E7127.ts"
 import type { AdminBlock } from "../server/admin/types.ts"
+import { referred } from "../server/schema-ref.ts"
 import { inputSchema } from "./admin.ts"
 
 const hexOf = (text: string): string => new Bun.CryptoHasher("sha256").update(text).digest("hex")
@@ -26,23 +27,6 @@ export function declaredProps(schema: Record<string, unknown>): string[] | null 
   if (!Object.keys(schema).length) return null
   const names = new Set<string>()
   const seen = new Set<unknown>()
-  const anchored = (value: unknown, name: string): unknown => {
-    if (typeof value !== "object" || value === null) return undefined
-    if ((value as Record<string, unknown>).$anchor === name) return value
-    for (const child of Object.values(value)) {
-      const found = anchored(child, name)
-      if (found !== undefined) return found
-    }
-    return undefined
-  }
-  const referred = (ref: string): unknown =>
-    ref === "#" || ref.startsWith("#/")
-      ? ref
-          .split("/")
-          .slice(1)
-          .map((part) => decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~"))
-          .reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], schema)
-      : anchored(schema, decodeURIComponent(ref.slice(1)))
   const read = (value: unknown): void => {
     if (typeof value !== "object" || value === null || seen.has(value)) return
     seen.add(value)
@@ -51,7 +35,7 @@ export function declaredProps(schema: Record<string, unknown>): string[] | null 
     for (const key of ["allOf", "anyOf", "oneOf"]) if (Array.isArray(one[key])) one[key].forEach(read)
     read(one.then)
     read(one.else)
-    if (typeof one.$ref === "string" && one.$ref.startsWith("#")) read(referred(one.$ref))
+    if (typeof one.$ref === "string" && one.$ref.startsWith("#")) read(referred(schema, one.$ref))
   }
   read(schema)
   names.delete("children")

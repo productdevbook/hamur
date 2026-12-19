@@ -311,9 +311,12 @@ export async function checkPreset(hamur: HamurContext, preset: Preset): Promise<
       )
     }
   }
-  if (hamur.options.build?.bytecode && !checks.bytecode)
+  const bytecode = hamur.options.build?.bytecode
+  if (bytecode && !checks.bytecode)
     problems.push(
-      "build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable",
+      bytecode === "aot"
+        ? 'build.bytecode "aot" needs the bun-compile preset: Bun compiles ahead of time only into an executable'
+        : "build.bytecode needs the bun-compile preset: Bun writes ESM bytecode only into a compiled executable",
     )
   if (serverTarget === "browser") {
     for (const name of hamur.options.build?.external ?? []) {

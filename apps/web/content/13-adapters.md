@@ -164,7 +164,7 @@ Where the other libraries have a component with props, Angular has an element or
 | `Time`                                                                      | `time[hamurTime]`                                                     |
 | `DevOnly`                                                                   | `[hamurDevOnly]`, as `<p *hamurDevOnly>`                              |
 | `LoadingIndicator`, `RouteAnnouncer`, `Announcer`                           | `hamur-loading-indicator`, `hamur-route-announcer`, `hamur-announcer` |
-| `MarkdownRenderer`                                                          | `hamur-markdown`                                                      |
+| `MarkdownRenderer` of `@hamur/adapter-angular/markdown`                     | `hamur-markdown`                                                      |
 | `Island`, `ServerIsland`                                                    | `hamur-island`, `hamur-server-island`                                 |
 | `Img`, `Picture` of `@hamur/image/angular`, `Icon` of `@hamur/icon/angular` | `img[hamurImg]`, `hamur-picture`, `hamur-icon`                        |
 | `AuthState` of `@hamur/auth/angular`                                        | `hamur-auth-state`                                                    |

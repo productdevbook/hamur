@@ -35,11 +35,13 @@ const CALLS: Record<string, string> = {
 
 /** An app on the html adapter whose `use` is the given calls, in order, and `cms(options)` after them. */
 async function appOf(calls: string[], cms = "cms()", files: Record<string, string> = {}): Promise<FakeApp> {
-  const imports = ["content", "db", "auth", "blob", "cms", "seo", "mail", "notifications"]
+  const imports = ["content", "db", "auth", "blob", "cms", "seo", "mail", "notifications", "image"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   const config = `${imports}
 import { defineConfig } from ${JSON.stringify(join(PACKAGES, "hamur/src/config/use.ts"))}
+import { defineModule } from ${JSON.stringify(join(PACKAGES, "hamur/src/kit/index.ts"))}
+import { addImageBlobStore } from ${JSON.stringify(join(PACKAGES, "image/src/index.ts"))}
 export default defineConfig(() => ({ framework: "html", use: [${[...calls, cms].join(", ")}] }))`
   const app = await createApp(
     {
@@ -51,7 +53,8 @@ export default defineConfig(() => ({ framework: "html", use: [${[...calls, cms].
   )
   apps.push(app)
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-  await symlink(join(PACKAGES, "adapter-html"), join(app.root, "node_modules/@hamur/adapter-html"))
+  for (const name of ["adapter-html", "blob", "image"])
+    await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
   return app
 }
 
@@ -177,6 +180,7 @@ test(
         "cms:0010_settings_version.sql",
         "cms:0011_end_announced.sql",
         "cms:0012_domain_claims.sql",
+        "cms:0013_media_uploads.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -197,6 +201,7 @@ test(
         "cms:0010",
         "cms:0011",
         "cms:0012",
+        "cms:0013",
       ])
     } finally {
       await db.close()
@@ -435,7 +440,7 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
 })
 
 const CONTENT_HANDLERS =
-  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryRestore, cmsEntryOther"
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsEntryOther"
 
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
@@ -475,7 +480,9 @@ test(
     expect(files).toMatch(/^export const markdown = \{.*\};$/m)
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const trailingSlash = "ignore";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
-    expect(door).toContain(`export { cmsAdmin, cmsAdminApi, cmsAdminPages, ${CONTENT_HANDLERS} } from "./admin.ts";`)
+    expect(door).toContain(
+      `export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsMedia, cmsMediaUpload, ${CONTENT_HANDLERS} } from "./admin.ts";`,
+    )
     expect(door).toContain('import { adminFrames } from "./admin.ts";')
     expect(door).toContain('plugins: [warnTagIndex, previewHook, installEntries("default"), adminFrames]')
     const handlers = await Bun.file(join(hamur.options.buildDir, "cms/server/admin.ts")).text()
@@ -581,7 +588,7 @@ test(
     const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
     const { cmsAdminHandlers, cmsDoor } = await import("./build/door.ts")
     expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
-      `import { adminApi, adminPage } from "./a.ts";\nexport { adminFrames } from "./a.ts";\nexport { ${CONTENT_HANDLERS} } from "./e.ts";`,
+      `import { adminApi, adminPage, mediaFile, mediaUpload } from "./a.ts";\nexport { adminFrames } from "./a.ts";\nexport { ${CONTENT_HANDLERS} } from "./e.ts";`,
     )
     expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" })).not.toContain(
       "cmsAdmin",
@@ -589,7 +596,13 @@ test(
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
     expect(await fixed.vfs.source("#hamur/cms/admin", "server")).toContain('export const connection = "default";')
-    expect(await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()).not.toContain("cmsAdmin")
+    const door = await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()
+    expect(door).not.toContain("cmsAdmin")
+    expect(door).toContain('export { cmsMedia } from "./media.ts";')
+    const media = await Bun.file(join(fixed.options.buildDir, "cms/server/media.ts")).text()
+    expect(media).toContain('route: "/_hamur/cms/media/:file"')
+    expect(media).not.toContain("mediaUpload")
+    expect(await fixed.vfs.source("#hamur/cms/media", "server")).toContain("export const isStatic = true;")
   },
   TIMEOUT,
 )
@@ -607,11 +620,15 @@ test(
       "GET /api/_cms/**:path",
       "GET /api/_cms/:collection",
       "GET /api/_cms/:collection/:id",
+      "GET /api/_cms/media",
       "PATCH /api/_cms/:collection/:id",
       "POST /api/_cms/:collection",
       "POST /api/_cms/:collection/:id/publish",
       "POST /api/_cms/:collection/:id/restore",
       "POST /api/_cms/:collection/:id/unpublish",
+      "POST /api/_cms/media",
+      "POST /api/_cms/media/:id/cancel",
+      "POST /api/_cms/media/:id/complete",
     ])
     expect(hamur.options.server.openapi).toMatchObject({
       components: { securitySchemes: { accessToken: { type: "http", scheme: "bearer" } } },
@@ -888,6 +905,86 @@ test(
     const without = await plain.vfs.source("#hamur/cms/admin", "server")
     expect(without).toContain("export const loadMail = undefined;")
     expect(without).toContain("export const loadUsers = undefined;")
+  },
+  TIMEOUT,
+)
+
+const IMAGE = 'image({ sources: { blob: { prefix: "/blob/" } } })'
+const LIBRARY = 'export const stores = [{ prefix: "/_hamur/cms/media/", store: () => s0 }];'
+
+test(
+  "with @hamur/image on either side in `use`, its endpoint reads the media library, and the app's own blobs stay under its prefix",
+  async () => {
+    for (const [before, after, own] of [
+      [[...Object.values(CALLS), IMAGE], "cms()", true],
+      [Object.values(CALLS), `cms({ plans: { free: { mediaBytes: 5 }, big: {} } }), ${IMAGE}`, true],
+      [[...Object.values(CALLS), "image()"], "cms()", false],
+    ] as const) {
+      const hamur = await createContext({ rootDir: (await appOf([...before], after)).root })
+      const endpoint = await hamur.vfs.source("#hamur/image/endpoint", "server")
+      expect(endpoint).toMatch(/^import s0 from ".*\/image-store\.ts";$/m)
+      expect(endpoint).toContain(LIBRARY)
+      if (own) expect(endpoint).toMatch(/^export \{ useBlob \} from ".*blob\/src\/server\/index\.ts";$/m)
+      else expect(endpoint).toContain("export const useBlob = undefined;")
+      const media = await hamur.vfs.source("#hamur/cms/media", "server")
+      expect(media).toContain('import endpoint from "#hamur/image/endpoint";')
+      expect(media).toContain("export const isStatic = false;")
+      expect(media).toContain(`export const plans = ${after === "cms()" ? "{}" : '{"free":5}'};`)
+    }
+    const alone = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
+    expect(await alone.vfs.source("#hamur/cms/media", "server")).toContain("export const images = undefined;")
+  },
+  TIMEOUT,
+)
+
+test(
+  "on a preset that transforms at build the pictures of the library keep their own URL",
+  async () => {
+    const app = await appOf([...Object.values(CALLS), "image()"])
+    const node = await createContext({ rootDir: app.root, overrides: { preset: "node" } })
+    expect(await node.vfs.source("#hamur/image/options", "server")).toContain(
+      '"blobUntransformed":{"prefixes":["/_hamur/cms/media/"],"providers":["hamur"]}',
+    )
+    const bun = await createContext({ rootDir: app.root, overrides: { preset: "bun" } })
+    expect(await bun.vfs.source("#hamur/image/options", "server")).not.toContain("blobUntransformed")
+  },
+  TIMEOUT,
+)
+
+test(
+  "two image blob stores whose prefixes overlap are refused, and so is a path or a prefix of another form",
+  async () => {
+    const add = (args: string) => `defineModule({ meta: { name: "own" }, setup: () => addImageBlobStore(${args}) })()`
+    const refusal = async (image: string, own: string) =>
+      failure(createContext({ rootDir: (await appOf([...Object.values(CALLS), image], `cms(), ${own}`)).root }))
+    expect(await refusal("image()", add('"/own/store.ts", "/_hamur/cms/"'))).toContain(
+      'image: "/_hamur/cms/media/" of @hamur/cms and "/_hamur/cms/" of /own/store.ts overlap; give each blob store its own prefix',
+    )
+    expect(await refusal(IMAGE, add('"/own/store.ts", "/blob/own/"'))).toContain(
+      'image: "/blob/own/" of /own/store.ts and "/blob/" of image.sources.blob.prefix overlap; give each blob store its own prefix',
+    )
+    expect(await refusal("image()", add('"store.ts", "/own/"'))).toContain(
+      'addImageBlobStore takes an absolute .ts, .js or .mjs path (got "store.ts")',
+    )
+    expect(await refusal("image()", add('"/own/store.ts", "own"'))).toContain(
+      'addImageBlobStore takes a prefix that starts and ends with "/" and is not below "/_http/" or "/_https/" (got "own")',
+    )
+  },
+  TIMEOUT,
+)
+
+test(
+  "a collection of rows named media is refused, since its API is the media library's",
+  async () => {
+    const collections = (store: string) => ({
+      "content.config.ts": `export default { collections: { media: { type: "data", ${store} } } }`,
+    })
+    const rows = await appOf(Object.values(CALLS), "cms()", collections('store: "db"'))
+    expect(await failure(createContext({ rootDir: rows.root }))).toContain(
+      'collection "media" has store: "db", but /api/_cms/media is the media library; give it another name',
+    )
+    const files = await appOf(Object.values(CALLS), "cms()", collections('source: "media/**/*.json"'))
+    expect(await failure(createContext({ rootDir: files.root }))).toBe("")
   },
   TIMEOUT,
 )
