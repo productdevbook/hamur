@@ -6,6 +6,7 @@ import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
 import { configureAppKey } from "../../packages/hamur/src/server/crypto/app-key.ts"
 import { derivedCode } from "../../packages/hamur/src/server/crypto/derived-code.ts"
+import { resourceName } from "../../packages/hamur/src/shared/platform-name.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../utils/app.ts"
 import { trackDirectory } from "../utils/processes.ts"
 import { removeDirectory } from "../utils/remove.ts"
@@ -15,7 +16,9 @@ const STARTER = join(import.meta.dir, "../../packages/starters/cms/html")
 const HAMUR = join(import.meta.dir, "../../packages/hamur/bin/hamur.ts")
 const TIMEOUT = 240_000
 const KEY = Buffer.from(new Uint8Array(32).fill(5)).toString("base64url")
-const NAME = "my-site"
+/** A folder name that is no name of a Worker, a database or a bucket. */
+const NAME = "my_site.example.com"
+const RESOURCE = resourceName(NAME)
 const silent = { dev: false, warn: () => {} }
 
 type Runtime = "bun" | "cloudflare"
@@ -40,7 +43,8 @@ async function starter(
     if (!entry.isFile()) continue
     const path = join(entry.parentPath, entry.name)
     const text = await Bun.file(path).text()
-    if (text.includes("{{name}}")) await Bun.write(path, text.replaceAll("{{name}}", NAME))
+    const named = text.replaceAll("{{name}}", NAME).replaceAll("{{name:resource}}", RESOURCE)
+    if (named !== text) await Bun.write(path, named)
   }
   for (const [file, text] of Object.entries(files)) await Bun.write(join(root, file), text)
   for (const [file, old, next] of change) {
@@ -54,7 +58,7 @@ async function starter(
   await linkPackages(root)
   await build(await createContext({ rootDir: root, overrides: { preset: runtime } }))
   if (runtime === "cloudflare")
-    await runWrangler(root, ["d1", "migrations", "apply", NAME, "--local", "--config", ".output/wrangler.json"])
+    await runWrangler(root, ["d1", "migrations", "apply", RESOURCE, "--local", "--config", ".output/wrangler.json"])
   else {
     const child = Bun.spawn([process.execPath, HAMUR, "db", "migrate", "--prod"], {
       cwd: root,
@@ -103,13 +107,17 @@ class Browser {
     private readonly host?: string,
   ) {}
 
-  async ask(path: string, { json, ...init }: { method?: string; json?: unknown; referer?: string } = {}) {
+  async ask(
+    path: string,
+    { json, ...init }: { method?: string; json?: unknown; referer?: string; from?: string } = {},
+  ) {
     const { origin } = this.server()
     const url = new URL(path, origin)
     const headers: Record<string, string> = {
       ...(this.host === undefined ? {} : { host: this.host }),
       ...(this.cookies.size ? { cookie: [...this.cookies].map((pair) => pair.join("=")).join("; ") } : {}),
       ...(init.referer === undefined ? {} : { referer: init.referer }),
+      ...(init.from === undefined ? {} : { "x-forwarded-for": init.from }),
       ...(json === undefined
         ? { accept: "text/html" }
         : { "content-type": "application/json", origin: this.host === undefined ? origin : "https://" + this.host }),
@@ -179,7 +187,7 @@ for (const runtime of RUNTIMES) {
             [
               "hamur.config.ts",
               '  framework: "html",',
-              '  framework: "html",\n  server: { cache: { statusHeader: true } },',
+              '  framework: "html",\n  server: { cache: { statusHeader: true }, requestIP: { xForwardedFor: true } },',
             ],
           ],
         )
@@ -266,11 +274,10 @@ for (const runtime of RUNTIMES) {
         for (const until = Date.now() + 20_000; status !== "HIT" && Date.now() < until; status = await cached())
           await Bun.sleep(100)
         expect(status).toBe("HIT")
-        const saved = await editor.api("PATCH", "c/posts/callouts", {
+        await editor.api("PATCH", "c/posts/callouts", {
           version: 2,
           data: { title: "Callouts, again", date: "2026-12-01" },
         })
-        await editor.api("POST", "c/posts/callouts/publish", { version: saved.version })
         expect((await visitor.ask(path)).text).toContain("<h1>Callouts, again</h1>")
       })
 
@@ -288,6 +295,46 @@ for (const runtime of RUNTIMES) {
         const after = (await visitor.ask("/docs/guide")).text
         expect([after.includes("From the admin."), after.includes("From the file.")]).toEqual([true, false])
       })
+
+      // the limits are the app's own code; only here can a request name the address it comes from
+      if (runtime === "bun") {
+        const login = async (from: string, email: string, password: string) =>
+          (await new Browser(() => server).ask("/auth/login", { from, json: { email, password } })).status
+        /** The windows follow the clock, so a test that starts near the end of a minute waits for the next. */
+        const newWindow = async () => {
+          const into = Date.now() % 60_000
+          if (into > 30_000) await Bun.sleep(60_000 - into + 100)
+        }
+
+        test(
+          "guesses at one account are limited however its email is spelled, and lock out nobody at another address",
+          async () => {
+            await newWindow()
+            const { email, password } = account("Ada")
+            for (let spaces = 0; spaces < 5; spaces++)
+              expect(await login("203.0.113.9", email + " ".repeat(spaces), "a guess")).toBe(401)
+            expect(await login("203.0.113.9", " " + email.toUpperCase(), password)).toBe(429)
+            expect(await login("203.0.113.10", email, password)).toBe(200)
+          },
+          TIMEOUT,
+        )
+
+        test(
+          "one address signs up and logs in twenty times a minute, whatever the emails",
+          async () => {
+            await newWindow()
+            const from = "203.0.113.20"
+            const answers = await Promise.all(
+              Array.from({ length: 21 }, (_, index) =>
+                new Browser(() => server).ask("/auth/signup", { from, json: account("User" + index) }),
+              ),
+            )
+            expect(answers.map(({ status }) => status).sort()).toEqual([...Array<number>(20).fill(200), 429])
+            expect(await login(from, "nobody@example.com", "a guess")).toBe(429)
+          },
+          TIMEOUT,
+        )
+      }
     })
 
     describe("two sites on two domains, made by signup while one deployment runs", () => {
