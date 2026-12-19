@@ -1,0 +1,172 @@
+import { beforeAll, expect } from "bun:test"
+import { join } from "node:path"
+import { browserDescribe, browserTest, previewChanged, SERVER_TIMEOUT, type Page } from "./runner.ts"
+
+const MARK = "data-styled-mark"
+const DOCUMENT = '["root", {}, ["styled", {}, "Styled text"]]'
+
+const FILES: Record<string, string> = {
+  "app/components/content/styled.css": ".styled { padding-left: 13px }\n",
+  "app/components/content/Styled.tsx": `import type { ReactNode } from "react"
+import "./styled.css"
+
+export default function Styled({ children }: { children?: ReactNode }) {
+  return (
+    <b className="styled" ${MARK}="">
+      {children}
+    </b>
+  )
+}
+`,
+  "app/pages/styled-static.tsx": `import { Link } from "@hamur/adapter-react"
+import Styled from "../components/content/Styled.tsx"
+
+export default function Page() {
+  return (
+    <main>
+      <h1>Static</h1>
+      <Styled>Static text</Styled>
+      <Link to="/styled-document">To document</Link>
+    </main>
+  )
+}
+`,
+  "app/pages/styled-document.tsx": `import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+
+export default function Page() {
+  return (
+    <main>
+      <h1>Document</h1>
+      <MarkdownRenderer value={${DOCUMENT}} />
+    </main>
+  )
+}
+`,
+  "app/islands/Viewer.tsx": `import { useState } from "react"
+import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+
+export default function Viewer({ open }: { open: boolean }) {
+  const [shown, setShown] = useState(open)
+  return (
+    <section>
+      <button type="button" id="viewer" onClick={() => setShown(true)}>
+        {shown ? "Shown" : "Show"}
+      </button>
+      <MarkdownRenderer value={shown ? ${DOCUMENT} : ["root", {}]} />
+    </section>
+  )
+}
+`,
+  "app/pages/viewer-open.tsx": viewerPage("Open", "/viewer-closed", true),
+  "app/pages/viewer-closed.tsx": viewerPage("Closed", "/viewer-open", false),
+}
+
+function viewerPage(title: string, next: string, open: boolean): string {
+  return `import { Island } from "@hamur/adapter-react"
+import Counter from "../islands/Counter.tsx"
+import Viewer from "../islands/Viewer.tsx"
+
+export const meta = { hydrate: "islands" }
+
+export default function Page() {
+  return (
+    <main>
+      <h1>${title}</h1>
+      <nav data-hamur-swap="">
+        <a href="${next}">Swap</a>
+      </nav>
+      <Island component={Viewer} props={{ open: ${open} }} on="load" />
+      <div style={{ height: "3000px" }} />
+      <Island component={Counter} props={{ start: 0 }} on="visible" />
+    </main>
+  )
+}
+`
+}
+
+const padding = (page: Page) =>
+  page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { const element = document.querySelector(".styled"); return element && getComputedStyle(element).paddingLeft })()`,
+      ),
+    (value) => value !== null,
+    "the component",
+  )
+
+const heading = (page: Page, text: string) =>
+  page.waitFor(
+    () => page.evaluate<string | null>(`document.querySelector("h1")?.textContent ?? null`),
+    (value) => value === text,
+    `the heading "${text}"`,
+  )
+
+/** Clicks the button until its island answers, as it may hydrate after the first click. */
+const press = (page: Page, id: string, done: string) =>
+  page.waitFor(
+    () =>
+      page.evaluate<string | null>(
+        `(() => { const button = document.getElementById("${id}"); button?.scrollIntoView({ block: "center" }); button?.click(); return button?.textContent ?? null })()`,
+      ),
+    (value) => value !== null && new RegExp(done).test(value),
+    `#${id} to read ${done}`,
+    15_000,
+  )
+
+browserDescribe("the stylesheet and the chunk of a document's component", () => {
+  let server: Awaited<ReturnType<typeof previewChanged>>
+  const target = {
+    label: "react-document-component-assets",
+    origin: () => server.origin,
+    output: () => server.output(),
+  }
+  beforeAll(async () => {
+    server = await previewChanged("react", "document-component-assets", async (root) => {
+      for (const [file, source] of Object.entries(FILES)) await Bun.write(join(root, file), source)
+    })
+  }, SERVER_TIMEOUT)
+
+  browserTest(
+    "a navigation from a page that has the stylesheet as its own keeps it for the next page's document",
+    target,
+    async (page) => {
+      await page.goto("/styled-static")
+      await page.click("To document")
+      await heading(page, "Document")
+      expect(await padding(page)).toBe("13px")
+      await page.settle()
+      expect(await padding(page)).toBe("13px")
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+
+  browserTest("a swap keeps the stylesheet for a document an island renders later", target, async (page) => {
+    await page.gotoScriptFree("/viewer-open")
+    expect(await padding(page)).toBe("13px")
+    await press(page, "k70-counter", "K70 counter [1-9]")
+    await page.click("Swap")
+    await heading(page, "Closed")
+    await press(page, "viewer", "Shown")
+    expect(await padding(page)).toBe("13px")
+    expect(page.documents).toHaveLength(1)
+    expect(page.problems()).toEqual([])
+  })
+
+  browserTest(
+    "a component chunk that fails stops no island without a document, before and after a swap",
+    target,
+    async (page) => {
+      const manifest = (await Bun.file(join(server.root, ".output/server/manifest.json")).json()) as {
+        documentComponents: Record<string, { js: string[] }>
+      }
+      await page.failRequests(manifest.documentComponents.styled!.js[0]!)
+      await page.gotoScriptFree("/viewer-open")
+      await press(page, "k70-counter", "K70 counter [1-9]")
+      await page.click("Swap")
+      await heading(page, "Closed")
+      await press(page, "k70-counter", "K70 counter [1-9]")
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+})

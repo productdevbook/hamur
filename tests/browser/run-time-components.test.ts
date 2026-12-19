@@ -17,14 +17,12 @@ const chunkErrors = (page: Page) =>
     `JSON.parse(sessionStorage.getItem("k49") ?? "[]").filter((entry) => entry.stage !== undefined)`,
   )
 
-/** The client chunks with the code of the `Badge` component, by its attribute. */
-async function badgeChunks(library: string): Promise<string[]> {
-  const base = join((await preview(library)).root, ".output/public")
-  const found: string[] = []
-  for await (const file of new Bun.Glob("**/*.js").scan({ cwd: base }))
-    if ((await Bun.file(join(base, file)).text()).includes("data-color")) found.push(`/${file}`)
-  if (!found.length) throw new Error("no client chunk holds the Badge component")
-  return found
+/** The client chunk a document that names the `Badge` component imports. */
+async function badgeChunk(library: string): Promise<string> {
+  const manifest = (await Bun.file(join((await preview(library)).root, ".output/server/manifest.json")).json()) as {
+    documentComponents: Record<string, { js: string[] }>
+  }
+  return manifest.documentComponents.badge!.js[0]!
 }
 
 browserDescribe("components of a document rendered at run time", () => {
@@ -91,7 +89,7 @@ browserDescribe("components of a document rendered at run time", () => {
       "a component chunk that fails after the start leaves the component's text and is one lazy chunk error",
       target,
       async (page) => {
-        for (const chunk of await badgeChunks(library)) await page.failRequests(chunk)
+        await page.failRequests(await badgeChunk(library))
         await page.goto(PATH)
         await page.waitForText(COUNT(0))
         await page.click("Next document")

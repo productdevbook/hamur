@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import type { ConformanceCheck, ModuleLibrary } from "../module-runner.ts"
+import { PAGE_EXTENSIONS, pagePath, type ConformanceCheck, type ModuleLibrary } from "../module-runner.ts"
 
 export const module = "@hamur/content"
 
@@ -43,7 +43,85 @@ export const contentDraft = defineHandler({
 });
 `
 
+type Late = "late" | "later"
+
+/** A component no other page names, so the first render of its page loads it: `Late` in a streamed page, `Later` in a prerendered one. */
+const lateComponent = (library: ModuleLibrary, name: Late): string => {
+  const pascal = name === "late" ? "Late" : "Later"
+  const jsx = (type: string) =>
+    `export default function ${pascal}(props: { children?: ${type} }) {\n  return <b data-${name}="">{props.children}</b>\n}\n`
+  return {
+    react: jsx(`import("react").ReactNode`),
+    preact: jsx(`import("preact").ComponentChildren`),
+    solid: jsx(`import("@solidjs/web").JSX.Element`),
+    vue: `<template>\n  <b data-${name}=""><slot /></b>\n</template>\n`,
+    svelte: `<script lang="ts">\n  import type { Snippet } from "svelte"\n\n  let { children }: { children?: Snippet } = $props()\n</script>\n\n<b data-${name}="">{@render children?.()}</b>\n`,
+    html: `export default function ${pascal}({ children = "" }: { children?: string }): string {\n  return \`<b data-${name}="">\${children}</b>\`\n}\n`,
+    angular: `import { Component } from "@angular/core"\n\n@Component({ template: '<b data-${name}=""><ng-content /></b>' })\nexport default class ${pascal} {}\n`,
+    qwik: `import { Slot, component$ } from "@qwik.dev/core"\n\nexport default component$(() => (\n  <b data-${name}="">\n    <Slot />\n  </b>\n))\n`,
+  }[library]
+}
+
+const LATE_LOAD = (name: Late): string => `import type { MdRoot } from "hamur/markdown"
+
+export const load = () => ({
+  doc: new Promise<MdRoot>((resolve) =>
+    setTimeout(() => resolve(["root", {}, ["${name}", {}, "Arrived"]]), 100),
+  ),
+})
+`
+
+/** A page whose document is a deferred value. The one html prerenders is no loader's, which the render would not wait for. */
+const latePage = (library: ModuleLibrary, name: Late): string => {
+  const adapter = `@hamur/adapter-${library}`
+  const meta = `export const meta = { rules: { ${name === "late" ? "stream" : "prerender"}: true } }`
+  const types = 'import type { MdRoot } from "hamur/markdown"'
+  const imports = (names: string) =>
+    `import { ${names} } from "${adapter}"\nimport { MarkdownRenderer } from "${adapter}/markdown"\n${types}`
+  const jsx = (read: string) =>
+    `${imports("Await, useData")}\n\n${meta}\n\nexport default function Page() {\n  const data = useData<{ doc: Promise<MdRoot> }>()\n  return (\n    <main>\n      <h1>Deferred document</h1>\n      <Await resolve={${read}.doc} fallback={<p>Waiting</p>}>\n        {(value) => <MarkdownRenderer value={value} />}\n      </Await>\n    </main>\n  )\n}\n`
+  return {
+    react: jsx("data"),
+    preact: jsx("data"),
+    solid: jsx("data()"),
+    vue: `<script lang="ts">\n${meta}\n</script>\n\n<script setup lang="ts">\n${imports("Await, useData")}\n\nconst data = useData<{ doc: Promise<MdRoot> }>()\n</script>\n\n<template>\n  <main>\n    <h1>Deferred document</h1>\n    <Await :resolve="data.doc">\n      <template #fallback><p>Waiting</p></template>\n      <template #default="{ value }"><MarkdownRenderer :value="value" /></template>\n    </Await>\n  </main>\n</template>\n`,
+    svelte: `<script module lang="ts">\n  ${meta}\n</script>\n\n<script lang="ts">\n${imports("Await, useData")}\n\n  const data = useData<{ doc: Promise<MdRoot> }>()\n</script>\n\n<main>\n  <h1>Deferred document</h1>\n  <Await resolve={data.value.doc}>\n    {#snippet fallback()}<p>Waiting</p>{/snippet}\n    {#snippet children(value)}<MarkdownRenderer {value} />{/snippet}\n  </Await>\n</main>\n`,
+    html:
+      name === "late"
+        ? `${imports("Await, useData")}\n\n${meta}\n\nexport default function Page(): string {\n  const { doc } = useData<{ doc: Promise<MdRoot> }>()\n  return \`<main><h1>Deferred document</h1>\${Await(doc, { fallback: "<p>Waiting</p>", then: (value) => MarkdownRenderer({ value }) })}</main>\`\n}\n`
+        : `${imports("Await")}\n\n${meta}\n\nexport default function Page(): string {\n  const doc = new Promise<MdRoot>((resolve) => setTimeout(() => resolve(["root", {}, ["later", {}, "Arrived"]]), 50))\n  return \`<main><h1>Deferred document</h1>\${Await(doc, { fallback: "<p>Waiting</p>", then: (value) => MarkdownRenderer({ value }) })}</main>\`\n}\n`,
+    angular: `import { Component } from "@angular/core"\n${imports("injectData, injectDeferred")}\n\n${meta}\n\n@Component({\n  imports: [MarkdownRenderer],\n  template: \`<main><h1>Deferred document</h1>@if (doc.hasValue()) {<hamur-markdown [value]="doc.value()!" />} @else {<p>Waiting</p>}</main>\`,\n})\nexport default class Page {\n  readonly doc = injectDeferred(injectData<{ doc: Promise<MdRoot> }>()().doc)\n}\n`,
+    qwik: `import { component$ } from "@qwik.dev/core"\nimport { Await, useData } from "${adapter}"\n${types}\nimport DeferredDocument from "../components/DeferredDocument.tsx"\n\n${meta}\n\nexport default component$(() => {\n  const data = useData<{ doc: Promise<MdRoot> }>()\n  return (\n    <main>\n      <h1>Deferred document</h1>\n      <Await value={data.value.doc} fallback={<p>Waiting</p>}>\n        <DeferredDocument value={data.value.doc} />\n      </Await>\n    </main>\n  )\n})\n`,
+  }[library]
+}
+
+const QWIK_DOCUMENT = `import { component$ } from "@qwik.dev/core"
+import { useDeferred } from "@hamur/adapter-qwik"
+import { MarkdownRenderer } from "@hamur/adapter-qwik/markdown"
+import type { MdRoot } from "hamur/markdown"
+
+export default component$((props: { value: Promise<MdRoot> }) => {
+  const doc = useDeferred(props.value)
+  return <>{MarkdownRenderer({ value: doc.value })}</>
+})
+`
+
+const lateFiles = (library: ModuleLibrary): Record<string, string> => ({
+  ...Object.fromEntries(
+    (["late", "later"] as const).flatMap((name) => [
+      [
+        `app/components/content/${name === "late" ? "Late" : "Later"}.${PAGE_EXTENSIONS[library]}`,
+        lateComponent(library, name),
+      ],
+      [pagePath(library, `${name}-document`), latePage(library, name)],
+      ...(library === "html" && name === "later" ? [] : [[`app/pages/${name}-document.load.ts`, LATE_LOAD(name)]]),
+    ]),
+  ),
+  ...(library === "qwik" ? { "app/components/DeferredDocument.tsx": QWIK_DOCUMENT } : {}),
+})
+
 export const files = (library: ModuleLibrary): Record<string, string> => ({
+  ...lateFiles(library),
   "content.config.ts": CONFIG,
   "content/notes/1.first.md": "---\ntitle: First note\n---\n\nOne.\n",
   "content/notes/2.second.md": "# Second note\n\nTwo.\n",
@@ -53,7 +131,7 @@ export const files = (library: ModuleLibrary): Record<string, string> => ({
 })
 
 /** The page is `app/pages/content-renderer.<ext>` of each conformance fixture. The libraries differ in hydration comments, `_hk`, whitespace between tags and Solid's space after a class value; the elements, text and attributes that matter are the same. */
-const GAP = String.raw`(?:\s|<!--.*?-->)*`
+const GAP = String.raw`(?:\s|<!--(?:(?!-->).)*-->)*`
 const text = (value: string): string => `>${GAP}${value}${GAP}</`
 const DOCUMENT = new RegExp(
   [
@@ -79,6 +157,8 @@ const FILE_COMPONENTS: ConformanceCheck = {
   ],
   excludes: ["data-color", /<(?:alert|tally|gone|badge)\b/],
 }
+
+const arrived = (name: Late): RegExp => new RegExp(`<b\\b[^>]*\\bdata-${name}\\b[^>]*>[^]*?Arrived[^]*?</b>`)
 
 /** Qwik resumes the document, so its payload names no component. */
 const HYDRATED: readonly ModuleLibrary[] = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
@@ -143,6 +223,19 @@ export const checks: ConformanceCheck[] = [
       '"documentComponents":["badge"]',
       new RegExp(`Next[^]*<span\\b[^>]*\\bdata-color="green"[^>]*>[^]*?New`),
     ],
+  },
+  {
+    name: "the first streamed answer of a page holds the component of a document that arrives with a deferred value",
+    path: "/late-document",
+    // A streamed answer of svelte holds the fallback; the browser renders the value.
+    libraries: ["react", "vue", "preact", "solid", "html", "angular", "qwik"],
+    contains: ["Deferred document", arrived("late")],
+  },
+  {
+    name: "a prerendered page holds the component of a document that arrives with a promise",
+    path: "/later-document",
+    contains: ["Deferred document", '"prerendered":true', arrived("later")],
+    excludes: ["<p>Waiting</p>"],
   },
   {
     name: "an entry renders as the page does without draft mode: no data-hamur-edit",

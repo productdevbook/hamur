@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
 import { buildFixture, writeDoorFiles, type Fixture } from "./utils/app.ts"
-import { staticGraph } from "./utils/static-graph.ts"
+import { staticGraph, type GraphFile } from "./utils/static-graph.ts"
 
 const LIST = "hamur-virtual:#hamur/markdown-components"
 const MARKS = {
@@ -76,6 +76,19 @@ describe("the components of documents an html app renders at run time", () => {
     return Object.entries(MARKS).flatMap(([name, mark]) => (code.includes(mark) ? [name] : []))
   }
 
+  /** The list and the module that reads it, when a file of `graph` holds code of them. */
+  const rendererInputs = (graph: GraphFile[]) => {
+    const inputs = new Map(
+      Object.entries(metafile.outputs).map(([path, output]) => [
+        basename(path),
+        Object.entries(output.inputs).flatMap(([input, { bytesInOutput }]) => (bytesInOutput > 0 ? [input] : [])),
+      ]),
+    )
+    return graph
+      .flatMap(({ url }) => inputs.get(basename(url)) ?? [])
+      .filter((input) => input === LIST || input.endsWith("app/document-components.ts"))
+  }
+
   test("a page requests the chunk of each component its document names and of no other", async () => {
     expect(await marksOf("/document-alert")).toEqual(["alert"])
     expect(await marksOf("/document-badge")).toEqual(["badge"])
@@ -84,11 +97,10 @@ describe("the components of documents an html app renders at run time", () => {
   test("a page without a renderer requests neither the list nor a component", async () => {
     const graph = await staticGraph(app.root, await app.html("/full"))
     expect(graph.length).toBeGreaterThan(0)
-    const inputs = new Map(
-      Object.entries(metafile.outputs).map(([path, output]) => [basename(path), Object.keys(output.inputs)]),
-    )
-    const loaded = graph.flatMap(({ url }) => inputs.get(basename(url)) ?? [])
-    expect(loaded.filter((input) => input === LIST || input.endsWith("app/document-components.ts"))).toEqual([])
+    expect(rendererInputs(graph)).toEqual([])
+    const withRenderer = rendererInputs(await staticGraph(app.root, await app.html("/document-alert")))
+    expect(withRenderer).toContain(LIST)
+    expect(withRenderer.some((input) => input.endsWith("app/document-components.ts"))).toBe(true)
     expect(await marksOf("/full")).toEqual([])
     expect(await app.html("/full")).not.toContain("documentComponents")
   })
@@ -165,6 +177,7 @@ export default function Page() {
     const html = await app.html("/document")
     expect(html).toContain(`${MARKS.alert} function`)
     expect(await linkedSheets(app, html)).toEqual(["alert"])
+    expect(html).not.toContain("documentComponents")
     const code = (await staticGraph(app.root, html)).map((file) => file.code).join("\n")
     expect(code).not.toContain(MARKS.alert)
   } finally {
