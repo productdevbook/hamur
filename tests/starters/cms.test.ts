@@ -210,11 +210,11 @@ for (const runtime of RUNTIMES) {
         expect((await editor.ask("/admin/setup")).status).toBe(200)
 
         const code = await setupCode()
-        if (runtime === "bun") expect(server.output()).toContain("its setup code is " + code)
         await editor.api("POST", "setup", { name: "Ada's notes", code: "0".repeat(32), sample: true }, 403)
         expect(await editor.api("POST", "setup", { name: "Ada's notes", code, sample: true }, 201)).toEqual({
           url: "/admin",
         })
+        if (runtime === "bun") expect(server.output()).toContain("its setup code is " + code)
         expect((await editor.ask("/admin")).status).toBe(200)
         expect((await editor.ask("/admin/setup")).status).toBe(404)
         await editor.api("PATCH", "settings", save)
@@ -260,8 +260,12 @@ for (const runtime of RUNTIMES) {
 
       test("an edit reaches a page another instance has cached", async () => {
         const path = "/posts/callouts"
-        await visitor.ask(path)
-        expect((await visitor.ask(path)).headers.get("x-hamur-cache")).toBe("HIT")
+        // the announce of the publish before runs in the background and drops the page once more
+        const cached = async () => (await visitor.ask(path)).headers.get("x-hamur-cache")
+        let status = await cached()
+        for (const until = Date.now() + 20_000; status !== "HIT" && Date.now() < until; status = await cached())
+          await Bun.sleep(100)
+        expect(status).toBe("HIT")
         const saved = await editor.api("PATCH", "c/posts/callouts", {
           version: 2,
           data: { title: "Callouts, again", date: "2026-12-01" },
