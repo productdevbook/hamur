@@ -196,6 +196,19 @@ test("a page's component nodes resolve to app/components/content/<PascalName>, i
   expect(await markdownComponentsModule(still, "client")).toBe("export default {};\n")
 })
 
+test("a schema file never shares a name with a component, and two components with one name are still an error", async () => {
+  const empty = "export default () => null;\n"
+  const { hamur, root } = await page(
+    "# Hi\n",
+    {},
+    { "app/components/content/Alert.props.tsx": empty, "app/components/content/AlertProps.tsx": empty },
+  )
+  const file = join(root, "app/components/content/AlertProps.tsx")
+  expect(await markdownComponentFiles(hamur)).toEqual([{ name: "alert-props", file }])
+  await writeFile(join(root, "app/components/content/alert-props.tsx"), empty)
+  await expect(markdownComponentFiles(hamur)).rejects.toThrow("AlertProps")
+})
+
 /** The client build of `page.ts` beside `#hamur/component-chunks`, over an app with two styled components. */
 async function componentBuild(files: Record<string, string>, plugin: Bun.BunPlugin) {
   const { root, hamur } = await page(

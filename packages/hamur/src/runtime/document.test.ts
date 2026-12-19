@@ -97,6 +97,22 @@ test("the stylesheets of document components stand between the layout's and the 
   ])
 })
 
+test("a document component's stylesheet that is also a route's does not move in front of the route around it", () => {
+  const tags = assetTags(
+    {
+      ...assets,
+      css: [],
+      routeCss: ["/_hamur/parent.css", "/_hamur/page.css"],
+      layoutCss: 0,
+      componentCss: ["/_hamur/page.css", "/_hamur/alert.css"],
+    },
+    undefined,
+    true,
+  )
+  expect(tags.map((tag) => /href="\/_hamur\/(\w+)\.css"/.exec(tag)![1])).toEqual(["alert", "parent", "page"])
+  expect(tags[2]).toContain(" data-hamur-css data-hamur-component")
+})
+
 test("without a nonce every tag is what it was", () => {
   expect(importMapTag(importMapText(imports))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"}}</script>`,

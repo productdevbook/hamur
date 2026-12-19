@@ -1318,7 +1318,7 @@ async function prerenderRoutes(
       serverRendered,
       omitted = [],
       status,
-      documentComponents,
+      documentComponents = [],
     } = parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
     // the browser runs this page's loads on a direct visit too
     if (!everything && serverRendered === false) return
@@ -1343,6 +1343,8 @@ async function prerenderRoutes(
         if (answered.urlReads && name in answered.urlReads) urlReads[name] = answered.urlReads[name]
       }
       Object.assign(deps, answered.deps)
+      for (const name of answered.documentComponents ?? [])
+        if (!documentComponents.includes(name)) documentComponents.push(name)
     }
     const name = payloadFile(path, query)
     if (
@@ -1359,7 +1361,7 @@ async function prerenderRoutes(
             ...(status === undefined ? {} : { status }),
             ...(buildId === undefined ? {} : { buildId }),
             ...(islandKeys.length ? { islandKeys } : {}),
-            ...(documentComponents ? { documentComponents } : {}),
+            ...(documentComponents.length ? { documentComponents: documentComponents.sort() } : {}),
           },
           "payload",
           undefined,

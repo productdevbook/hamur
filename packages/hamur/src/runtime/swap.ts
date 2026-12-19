@@ -226,14 +226,16 @@ function move(node: Element, marker: Node): void {
   parent.insertBefore(node, marker)
 }
 
-function loaded(link: Element, signal: AbortSignal): Promise<void> {
+function loaded(link: Element): Promise<void> {
   return new Promise((resolve) => {
     const done = () => resolve()
     link.addEventListener("load", done, { once: true })
     link.addEventListener("error", done, { once: true })
-    signal.addEventListener("abort", done, { once: true })
   })
 }
+
+const aborted = (signal: AbortSignal): Promise<void> =>
+  new Promise((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }))
 
 const PLAIN_CLICK: ClickLike = {
   defaultPrevented: false,
@@ -274,6 +276,7 @@ export default function startSwaps(host: SwapHost): void {
   loadScroll(scrolls)
   let key = stateOf(history.state)?.key ?? newKey()
   const owners = new Map<Element, AbortSignal>()
+  const linkLoads = new WeakMap<Element, Promise<void>>()
   const held = createHeldDocuments(
     (url) => fetchDocument(url, new AbortController().signal),
     (next) => sameBuild(document, next, host.assets),
@@ -300,6 +303,8 @@ export default function startSwaps(host: SwapHost): void {
     const current = (controller = new AbortController())
     const { signal } = current
     const added: Element[] = []
+    /** The stylesheets of the page's document components, marked once it shows: a mark before that is of a document on screen, which keeps the sheet. */
+    const components: Element[] = []
     const drop = () => {
       for (const element of added) {
         if (owners.get(element) !== signal) continue
@@ -335,19 +340,28 @@ export default function startSwaps(host: SwapHost): void {
       wanted.add(key)
       const have = present.get(key)
       if (have) {
-        if (owners.has(have)) owners.set(have, signal)
-        if (element.hasAttribute(COMPONENT_SHEET)) have.setAttribute(COMPONENT_SHEET, "")
+        if (owners.has(have)) {
+          owners.set(have, signal)
+          added.push(have)
+        }
+        if (element.hasAttribute(COMPONENT_SHEET)) components.push(have)
         continue
       }
       const copy = imported(element)
-      if (copy.localName === "link")
+      if (copy.hasAttribute(COMPONENT_SHEET)) {
+        copy.removeAttribute(COMPONENT_SHEET)
+        components.push(copy)
+      }
+      if (copy.localName === "link") {
         copy.setAttribute("href", new URL(element.getAttribute("href") ?? "", next.baseURI).href)
+        linkLoads.set(copy, loaded(copy))
+      }
       owners.set(copy, signal)
       added.push(copy)
       document.head.append(copy)
       present.set(key, copy)
     }
-    await Promise.all(added.filter((element) => element.localName === "link").map((link) => loaded(link, signal)))
+    await Promise.race([Promise.all(added.map((element) => linkLoads.get(element))), aborted(signal)])
     if (signal.aborted) {
       drop()
       return SUPERSEDED
@@ -368,6 +382,7 @@ export default function startSwaps(host: SwapHost): void {
         return false
       }
       for (const element of added) owners.delete(element)
+      for (const element of components) element.setAttribute(COMPONENT_SHEET, "")
       void pageScripts.show(listed)
       if (request.scroll !== false) scroll(request)
       announce = host.announce?.()
