@@ -5,6 +5,7 @@ import type { ShownWebhook } from "../src/server/webhooks.ts"
 import type { AdminApi } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { domainsSection } from "./domains.ts"
+import { exportsSection } from "./exports.ts"
 import { fieldControl, type Control } from "./form.ts"
 import type { JsonSchema } from "./schema.ts"
 
@@ -16,6 +17,8 @@ export interface SettingsContext {
   collections: AdminCollection[]
   /** Whether the site has domains of its own, which a user who may save sees. */
   domains?: boolean
+  /** Whether the site can be exported, which a user who may save does. */
+  exports?: boolean
 }
 
 /** A list of rows, each with a button that removes it. */
@@ -154,11 +157,11 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       notice,
     )
   })
-  const loaded = feedsLoaded.then(() => {
-    if (!ctx.domains || !ctx.editable) return undefined
-    const domains = domainsSection(ctx)
-    element.append(domains.element)
-    return domains.loaded
+  const loaded = feedsLoaded.then(async () => {
+    if (!ctx.editable) return
+    const sections = [...(ctx.domains ? [domainsSection(ctx)] : []), ...(ctx.exports ? [exportsSection(ctx)] : [])]
+    element.append(...sections.map((section) => section.element))
+    await Promise.all(sections.map((section) => section.loaded))
   })
   return { element, loaded }
 }
