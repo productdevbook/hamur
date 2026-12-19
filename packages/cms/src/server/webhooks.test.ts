@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, mock, test } from "bun:test"
+import { afterAll, beforeAll, beforeEach, expect, mock, setSystemTime, test } from "bun:test"
 import { sealFor } from "hamur/server/internal"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { postWebhook } from "../../../notifications/src/server/webhook.ts"
@@ -165,4 +165,43 @@ test("a site without webhooks or without a row sends nothing", async () => {
   for (const settings of [undefined, {}, { webhooks: "x" }, { webhooks: [{ url: 1 }] }])
     await senderOf(settings, async () => void sent++)(body)
   expect(sent).toBe(0)
+})
+
+test("a kept one is not queued when the time of the sweep or its 24 hours end as its secret is opened", async () => {
+  const MINUTE = 60_000
+  const [webhook] = await checkWebhooks([hook()], [])
+  for (const [left, age] of [
+    [MINUTE, 0],
+    [10 * MINUTE, 24 * 60 * MINUTE - MINUTE],
+  ] as const) {
+    const now = Date.now()
+    let reads = 0
+    const slow = {
+      ...webhook!,
+      get secret() {
+        // the first read is the check of the stored settings, the second the one that opens it
+        if (++reads === 2) setSystemTime(now + 2 * MINUTE)
+        return webhook!.secret
+      },
+    }
+    const row = { tenant_id: "a", id: "r", what: webhook!.id, body: JSON.stringify(body), attempts: 1 }
+    const calls: string[] = []
+    const sender = createWebhooks({
+      database: () =>
+        ({
+          first: async () => ({ settings: { webhooks: [slow] } }),
+          sql: async () => [{ ...row, created_at: new Date(now - age) }],
+          run: async () => (calls.push("run"), { changes: 1 }),
+        }) as never,
+      notify: async () => void calls.push("notify"),
+      log: () => ({ error: () => {} }),
+    })
+    try {
+      setSystemTime(now)
+      await sender.again({ until: now + left })
+      expect([reads, calls]).toEqual([2, []])
+    } finally {
+      setSystemTime()
+    }
+  }
 })

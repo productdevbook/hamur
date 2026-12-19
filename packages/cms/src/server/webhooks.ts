@@ -182,16 +182,23 @@ export function createWebhooks({
     const event = body.type.slice("cms.".length) as WebhookEvent
     return webhooksOf(settingsOf(row.settings)).filter(({ events }) => events.includes(event))
   }
-  const queue = async ({ id, url, secret: sealed }: Webhook, body: EntryWebhook) => {
+  /** `false` when `isDue` no longer holds right before the queue would get it. */
+  const queue = async (
+    { id, url, secret: sealed }: Webhook,
+    body: EntryWebhook,
+    isDue = () => true,
+  ): Promise<boolean> => {
     const secret = await unsealFor<string>(sealed, PURPOSE)
     if (typeof secret !== "string") {
       log().error(
         `${named(body.site, id)} is not sent: no key in HAMUR_KEY opens its secret; save the webhook with a new one`,
       )
-      return
+      return true
     }
+    if (!isDue()) return false
     const recipient = { type: "CmsWebhook", id: `${body.site}/${id}`, webhook: { url, secret } }
     await notify([recipient], NOTIFICATION, body, { queue: true })
+    return true
   }
   return {
     async send(body) {
@@ -219,10 +226,10 @@ export function createWebhooks({
         const body = JSON.parse(row.body) as EntryWebhook
         const webhook = (await listening(body)).find(({ id }) => id === row.what)
         if (Date.now() >= until) return
-        // the next sweep drops it, with the line that says so
-        if (Date.now() - timeOf(row.created_at) >= RETRY_FOR) continue
+        const isDue = () => Date.now() < until && Date.now() - timeOf(row.created_at) < RETRY_FOR
         try {
-          if (webhook) await queue(webhook, body)
+          // one past its 24 hours stays for the next sweep, which drops it with the line that says so
+          if (webhook && !(await queue(webhook, body, isDue))) continue
         } catch {
           await claimRetry(db, row)
           continue

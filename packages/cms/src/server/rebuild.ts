@@ -98,20 +98,22 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
   const triesOf = async (mark: Mark): Promise<Tries> =>
     (await storage().getItem<Tries>(triesKey(mark))) ?? { failed: 0, done: false }
   const keepTries = (mark: Mark, tries: Tries) => storage().setItem(triesKey(mark), { ...tries }, KEEP)
+  const isOver = (mark: Mark) => Date.now() >= mark.since + RETRY_FOR
+  const giveUp = async (mark: Mark, tries: Tries) => {
+    await keepTries(mark, { ...tries, done: true })
+    log().error(GAVE_UP)
+  }
   /** One post for `mark`, unless its wait is not over: of the instances that get here at once, the increment lets one through. */
   const attempt = async (mark: Mark) => {
     const before = await triesOf(mark)
     if (before.done) return
-    if (before.failed && Date.now() >= mark.since + RETRY_FOR) {
-      await keepTries(mark, { ...before, done: true })
-      log().error(GAVE_UP)
-      return
-    }
+    if (isOver(mark)) return giveUp(mark, before)
     const wait = retryWait(before.failed + 1)
     if ((await storage().increment(waitKey(mark), 1, { ttl: wait.ms / 1000 })) !== 1) return
     if ((await triesOf(mark)).done) return
     const next = Date.now() + wait.ms
     await keepTries(mark, { failed: before.failed + 1, done: false })
+    if (isOver(mark)) return giveUp(mark, before)
     try {
       await request()
     } catch (error) {
@@ -129,6 +131,7 @@ export function createRebuild({ url, storage, log, send = fetch }: RebuildOption
     async ask() {
       try {
         await storage().setItem(MARK_KEY, { id: crypto.randomUUID(), since: Date.now() }, KEEP)
+        unkept = false
       } catch (error) {
         unkept = true
         log().error(error, notAsked)

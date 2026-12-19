@@ -35,6 +35,21 @@ export async function dropKept(db: Database, { tenant_id, id, body }: Retry): Pr
   return changes > 0
 }
 
+/** Claims a row for the listeners that nobody has tried: one that was tried is emitted by the run that did, or by its next try. */
+const claimUntried = async (db: Database, row: Retry | undefined): Promise<Retry | undefined> =>
+  row && Number(row.attempts) === 0 ? claimRetry(db, row) : undefined
+
+/**
+ * Emits the event of a `row` the caller made, or the newer one that took the row over since. Nothing when a sweep has tried the row by
+ * now, so an announce that was held up emits no event after a later one.
+ */
+export async function emitFirst(db: Database, row: Retry): Promise<ListenerFailure | undefined> {
+  const now = await keptRow(db, { tenant: row.tenant_id, id: row.id })
+  const own =
+    now?.body === row.body && Number(now.attempts) === Number(row.attempts) ? row : await claimUntried(db, now)
+  return own && emitKept(db, own)
+}
+
 /**
  * Emits the event of a row the caller claimed, then each newer one that took the row over meanwhile, once its listeners are done, so no
  * listener gets an event while it is at work on the one before. An event that failed and was taken over is dropped.
@@ -52,7 +67,7 @@ export async function emitKept(db: Database, claimed: Retry): Promise<ListenerFa
     if (!failure && (await dropKept(db, row))) return undefined
     const newer = await keptRow(db, { tenant: row.tenant_id, id: row.id })
     if (newer?.body === row.body) return failure
-    const next = newer && (await claimRetry(db, newer))
+    const next = await claimUntried(db, newer)
     if (!next) return undefined
     row = next
   }

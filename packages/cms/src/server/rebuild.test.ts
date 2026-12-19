@@ -276,3 +276,37 @@ test("a mark that failed and is due again past its 24 hours is given up without 
   await publish()
   expect(hook.posts).toBe(2)
 })
+
+test("a mark that was never posted is given up past its 24 hours, also when they end as its post begins", async () => {
+  const gaveUp = "cms: gave up on the rebuild hook after 24 hours; the next publish posts it again"
+  for (const late of [false, true]) {
+    setSystemTime(START)
+    const { rebuild, publish, hook, storage, lines } = rebuildTo(answered(200))
+    await rebuild.ask()
+    setSystemTime(START + (24 * 60 + (late ? -1 : 30)) * MINUTE)
+    const { increment } = storage
+    storage.increment = async (...args) => {
+      const count = await increment(...args)
+      if (late) setSystemTime(Date.now() + 2 * MINUTE)
+      return count
+    }
+    await rebuild.post()
+    await rebuild.post()
+    expect([late, hook.posts, lines]).toEqual([late, 0, [gaveUp]])
+    storage.increment = increment
+    await publish()
+    expect(hook.posts).toBe(1)
+  }
+})
+
+test("a mark that is kept after one that was not is posted once", async () => {
+  const { rebuild, hook, storage } = rebuildTo(answered(200))
+  const { setItem } = storage
+  storage.setItem = () => Promise.reject(new Error("the storage is down"))
+  await rebuild.ask()
+  storage.setItem = setItem
+  await rebuild.ask()
+  await rebuild.post()
+  await rebuild.post()
+  expect(hook.posts).toBe(1)
+})

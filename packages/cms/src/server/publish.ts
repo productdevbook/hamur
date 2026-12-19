@@ -24,7 +24,16 @@ import {
   type MixedState,
   type MixedWrite,
 } from "./mixed.ts"
-import { dropKept, emitKept, keptBody, keptRow, listenerFailed, listenersId, type EntryKey } from "./listeners.ts"
+import {
+  dropKept,
+  emitFirst,
+  emitKept,
+  keptBody,
+  keptRow,
+  listenerFailed,
+  listenersId,
+  type EntryKey,
+} from "./listeners.ts"
 import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
@@ -888,8 +897,15 @@ function entryEvent(revisions: readonly Revision[], version: number, file: boole
   return { name: now === "file" ? "cms.published" : "cms.unpublished", path, at }
 }
 
-const hasPassed = (entry: Record<string, unknown>, at: number) =>
-  isSet(entry.unpublish_at) && timeOf(entry.unpublish_at) <= at
+/**
+ * Whether the `unpublish_at` of a revision has passed by `time` and took something from visitors: they read its row, or a hidden one hid
+ * the file entry, between its write and that time. One that was public between two sweeps counts, one never public does not.
+ */
+function endedBy({ entry, at }: Revision, file: boolean, time: number): boolean {
+  const { published_at: from, unpublish_at: until } = entry
+  if (!isSet(from) || !isSet(until) || timeOf(until) > time || (isHidden(entry) && !file)) return false
+  return passesGate(entry, Math.max(at, timeOf(from)))
+}
 
 /** The event of an entry whose `unpublish_at` passed: the file entry under its row is public again, or nothing is. */
 const expiryEvent = ({ entry }: Revision, file: boolean): EntryEvent => ({
@@ -927,14 +943,14 @@ async function deletedBody(
 /** The events of an entry to announce, in order. */
 interface Told {
   events: EntryWebhook[]
-  /** The versions whose passed `unpublish_at` needs no event after these. */
+  /** The versions whose passed `unpublish_at` is among them. */
   ended: number[]
 }
 
 /**
  * The events of the writes of an entry after `from` up to `to`, in order, then, with `expired`, that of its passed `unpublish_at`. A
- * version that was live and whose `unpublish_at` passed before the next write has that end told before the write, which found nothing
- * left to end. An end is told once: a version written after it, past its own `unpublish_at`, has no second one.
+ * version that was public and whose `unpublish_at` passed before the next write has that end told before the write, which found nothing
+ * left to end. An end is told once: a version written after it, past its own `unpublish_at`, was never public and has none.
  */
 async function eventsOf(
   db: Database,
@@ -959,28 +975,18 @@ async function eventsOf(
   const add = (version: number, event: EntryEvent | undefined) => {
     if (event) events.push({ type: event.name, site: tenant, collection, id, version, path: event.path, at: event.at })
   }
-  const end = (revision: Revision) => {
-    revision.ended = true
+  const end = (revision: Revision | undefined, time: number) => {
+    if (!revision || revision.ended || !endedBy(revision, file, time)) return
+    add(revision.version, expiryEvent(revision, file))
     ended.push(revision.version)
   }
   const revisionOf = (version: number) => revisions.find((revision) => revision.version === version)
   for (let version = from + 1; version <= to; version++) {
-    const before = revisionOf(version - 1)
     const written = revisionOf(version)
-    if (before && written && hasPassed(before.entry, written.at)) {
-      if (!before.ended && seenOf(before.entry, file, before.at) === "row") {
-        add(before.version, expiryEvent(before, file))
-        end(before)
-      }
-      if (before.ended && hasPassed(written.entry, written.at)) end(written)
-    }
+    if (written) end(revisionOf(version - 1), written.at)
     add(version, entryEvent(revisions, version, file))
   }
-  const last = expired ? revisionOf(to) : undefined
-  if (last && !last.ended) {
-    add(to, expiryEvent(last, file))
-    end(last)
-  }
+  if (expired) end(revisionOf(to), Infinity)
   return { events, ended }
 }
 
@@ -1133,8 +1139,9 @@ async function keepAndMark(
   const text = event && keptBody(event)
   const ofEntry = (bind: Bind, at: number) =>
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND announced_version = ${bind(at)}`
-  const ofDelete = (bind: Bind, at: number) =>
-    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND version = ${bind(at)}`
+  const lastDelete = deletes.at(-1)?.version
+  const ofDeletes = (bind: Bind, to: number) =>
+    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND version <= ${bind(to)}`
   const entryAt = (bind: Bind, at: number | undefined) =>
     at === undefined
       ? [
@@ -1142,9 +1149,12 @@ async function keepAndMark(
         ]
       : [`EXISTS (SELECT 1 FROM cms_entries WHERE ${ofEntry(bind, at)})`]
   const pending = (bind: Bind) =>
-    deletes.map((one) => `EXISTS (SELECT 1 FROM cms_deletes WHERE ${ofDelete(bind, one.version)})`)
+    lastDelete === undefined
+      ? []
+      : [`(SELECT COUNT(*) FROM cms_deletes WHERE ${ofDeletes(bind, lastDelete)}) = ${deletes.length}`]
+  // the versions are written out: D1 binds at most 100 values, and an entry may owe more ends
   const ofEnded = (bind: Bind, told: 0 | 1) =>
-    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND version IN (${ended.map((version) => bind(version)).join(", ")}) AND end_announced = ${told}`
+    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND version IN (${ended.join(", ")}) AND end_announced = ${told}`
   // telling an end moves no version, so that of another announce shows only here
   const endsOpen = (bind: Bind) =>
     ended.length ? [`NOT EXISTS (SELECT 1 FROM cms_revisions WHERE ${ofEnded(bind, 1)})`] : []
@@ -1163,9 +1173,9 @@ async function keepAndMark(
           ...(announced === undefined
             ? []
             : [statement((bind) => `SELECT id FROM cms_entries WHERE ${ofEntry(bind, announced)} FOR UPDATE`)]),
-          ...deletes.map((one) =>
-            statement((bind) => `SELECT version FROM cms_deletes WHERE ${ofDelete(bind, one.version)} FOR UPDATE`),
-          ),
+          ...(lastDelete === undefined
+            ? []
+            : [statement((bind) => `SELECT version FROM cms_deletes WHERE ${ofDeletes(bind, lastDelete)} FOR UPDATE`)]),
         ]
   const keep =
     text === undefined || text === there
@@ -1188,12 +1198,15 @@ async function keepAndMark(
         ),
       ]
     : []
-  const remove = deletes.map((one) =>
-    statement(
-      (bind) =>
-        `DELETE FROM cms_deletes WHERE ${[ofDelete(bind, one.version), ...entryAt(bind, moves ? version : announced), ...endsOpen(bind), ...textKept(bind)].join(" AND ")}`,
-    ),
-  )
+  const remove =
+    lastDelete === undefined
+      ? []
+      : [
+          statement(
+            (bind) =>
+              `DELETE FROM cms_deletes WHERE ${[ofDeletes(bind, lastDelete), ...entryAt(bind, moves ? version : announced), ...endsOpen(bind), ...textKept(bind)].join(" AND ")}`,
+          ),
+        ]
   const end = ended.length
     ? [
         statement(
@@ -1294,7 +1307,7 @@ export async function announceEntry(
   await marked?.()
   const { row } = kept
   await listeners(async () => {
-    const failure = await emitKept(db, row)
+    const failure = await emitFirst(db, row)
     if (failure) logger().error(failure.error, listenerFailed(failure, waitOf(failure.row)))
   })
 }
@@ -1368,7 +1381,7 @@ type RunListeners = (emit: () => Promise<void>) => Promise<void>
 function listenersWithin(until: number, wait: number): RunListeners {
   let held = false
   return async (emit) => {
-    if (held) return
+    if (held || Date.now() >= until) return
     const { promise: over, resolve } = Promise.withResolvers<boolean>()
     const timer = setTimeout(() => resolve(true), Math.max(0, Math.min(wait, until - Date.now())))
     const done = emit().then(() => false)
