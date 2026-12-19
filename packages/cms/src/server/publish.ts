@@ -976,6 +976,8 @@ interface Told {
   events: EntryWebhook[]
   /** The versions whose passed `unpublish_at` is among them. */
   ended: number[]
+  /** Those ends, as events. */
+  expiries: EntryWebhook[]
 }
 
 /**
@@ -997,7 +999,8 @@ async function eventsOf(
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
-  if (to <= from && !expired) return { events, ended }
+  const expiries: EntryWebhook[] = []
+  if (to <= from && !expired) return { events, ended, expiries }
   const rows = await db.sql<{
     version: number | string
     entry: unknown
@@ -1018,10 +1021,12 @@ async function eventsOf(
   const end = (revision: Revision | undefined, time: number) => {
     if (!revision || revision.ended) return
     const first = ends.find(({ version }) => version === revision.version)
+    const before = events.length
     if (first) events.push(first)
     else if (endedBy(revision, file, time)) add(revision.version, expiryEvent(revision, file))
     else return
     ended.push(revision.version)
+    expiries.push(...events.slice(before))
   }
   const revisionOf = (version: number) => revisions.find((revision) => revision.version === version)
   for (let version = from + 1; version <= to; version++) {
@@ -1030,7 +1035,7 @@ async function eventsOf(
     add(version, entryEvent(revisions, version, file))
   }
   if (expired) end(revisionOf(to), Infinity)
-  return { events, ended }
+  return { events, ended, expiries }
 }
 
 /** Asks for a new search index of a collection a write changed: `cms:search` for one of `cms.search.collections`. */
@@ -1127,18 +1132,21 @@ async function bodiesOf(
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
+  const expiries: EntryWebhook[] = []
   for (const { version: to, announced: from } of deletes) {
     const told = await eventsOf(db, entry, { from, to, expired: false, file, ends })
     const body = await deletedBody(db, { ...entry, version: to }, file)
     events.push(...told.events, ...(body ? [body] : []))
     ended.push(...told.ended)
+    expiries.push(...told.expiries)
   }
   if (announced !== undefined) {
     const told = await eventsOf(db, entry, { from: announced, to: version, expired, file, ends })
     events.push(...told.events)
     ended.push(...told.ended)
+    expiries.push(...told.expiries)
   }
-  return { events, ended }
+  return { events, ended, expiries }
 }
 
 /** The events of the passed `unpublish_at` of the revisions `versions`, of those not told yet. */
@@ -1152,7 +1160,11 @@ async function expiriesOf(
   const told = await Promise.all(
     versions.map((version) => eventsOf(db, entry, { from: version, to: version, expired: true, file, ends })),
   )
-  return { events: told.flatMap(({ events }) => events), ended: told.flatMap(({ ended }) => ended) }
+  return {
+    events: told.flatMap(({ events }) => events),
+    ended: told.flatMap(({ ended }) => ended),
+    expiries: told.flatMap(({ expiries }) => expiries),
+  }
 }
 
 /** Whether a write of the entry after `version` has an event, which the listeners got or will get. */
@@ -1483,9 +1495,16 @@ async function keepAnnounce(
   files: MixedCollections["files"] | undefined,
 ): Promise<void> {
   const entry = { tenant, collection, id }
-  const endOf = async () => (await expiriesOf(db, entry, [version], await fileOf(files, entry))).events
+  const endsOf = async (): Promise<EntryWebhook[]> => {
+    const file = await fileOf(files, entry)
+    const owed = await unannounced(db, { tenant, collection, id, version }, { expired, late: false })
+    const own = owed ? (await bodiesOf(db, entry, owed, file, [])).expiries : []
+    if (!expired) return own
+    const requested = (await expiriesOf(db, entry, [version], file)).events
+    return [...own, ...requested.filter((one) => !own.some(({ version }) => version === one.version))]
+  }
   // files that cannot be read failed the announce before it told anything
-  const end = expired ? await endOf().catch(() => []) : []
+  const end = await endsOf().catch(() => [])
   const key = { tenant, id: await retryId("announce", collection, id) }
   await keepRetry(
     db,
@@ -1494,17 +1513,21 @@ async function keepAnnounce(
     JSON.stringify({
       collection,
       id,
-      ...(expired ? { expired: [version], ends: end } : {}),
+      ...(expired ? { expired: [version] } : {}),
+      ...(end.length ? { ends: end } : {}),
     } satisfies OwedAnnounce),
   )
-  while (expired) {
+  while (expired || end.length) {
     const row = await keptRow(db, key)
     const owed = row && (JSON.parse(row.body) as OwedAnnounce)
-    if (!owed || owed.expired?.includes(version)) return
+    if (!owed) return
+    const has = owed.ends ?? []
+    const newEnds = end.filter((one) => !has.some(({ version }) => version === one.version))
+    if ((!expired || owed.expired?.includes(version)) && !newEnds.length) return
     const next = JSON.stringify({
       ...owed,
-      expired: [...(owed.expired ?? []), version],
-      ends: [...(owed.ends ?? []), ...end],
+      ...(expired && !owed.expired?.includes(version) ? { expired: [...(owed.expired ?? []), version] } : {}),
+      ...(newEnds.length ? { ends: [...has, ...newEnds] } : {}),
     } satisfies OwedAnnounce)
     const { changes } =
       await db.run`UPDATE cms_retries SET body = ${next} WHERE tenant_id = ${tenant} AND id = ${key.id} AND body = ${row.body}`

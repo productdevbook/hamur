@@ -277,7 +277,9 @@ An announce tells the [webhooks](#webhooks) an event for each write after `annou
 | the trash over the file, or any of these ends with no file                                         | `cms.unpublished` | `/b`   | `[]`            |
 | the first publish of an edit that moves the file to `/b`, also a scheduled one                     | `cms.published`   | `/b`   | `["/a"]`        |
 
-A draft or an entry in the trash that gets a new path emits nothing. A listener gets only the newest event, so its `previousPaths` also lists the addresses of the events that one stands for: those of the same announce, and one a listener refused before. A deploy that changes the path of a file emits nothing. A listener that drops every page an event changes:
+A draft or an entry in the trash that gets a new path emits nothing. A listener gets only the newest event, so its `previousPaths` also lists the addresses of the events that one stands for: those of the same announce, and one a listener refused before. A deploy that changes the path of a file emits nothing. A webhook kept by a build before `previousPaths` existed is sent again with `previousPaths: []` and the `path` it had, so for such an event of a move the list misses the address left: revalidate more widely once while upgrading.
+
+A listener that drops every page a `cms.published` changes; an unpublish, an archive or the trash emits `cms.unpublished`, so an entry that stops being public needs a second listener of that event with the same `run`:
 
 @include samples/cms/revalidate-moved.ts
 

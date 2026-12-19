@@ -2340,6 +2340,36 @@ function suite(
         expect(await owed()).toEqual([])
       })
 
+      test("an earlier end that an announce sent before its marking failed is sent again with the same body, also when the file has another path by then", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const until = new Date(now.getTime() + HOUR)
+        const by = { ...mixedWriter(), now }
+        await useStorage("data").removeItem("cms:due:since")
+        await updateEntry(by, "docs", "setup", { version: 0, path: "/start" })
+        await publishEntry(by, "docs", "setup", { version: 1, until })
+        const sweep = (on = db) =>
+          runDue(on, log, undefined, { files, webhooks: { send: webhooks, again: async () => {} } })
+        await sweep()
+        clock(61)
+        await unpublishEntry(mixedWriter(), "docs", "setup", { version: 2 })
+        emitted.length = sent.length = 0
+        const failing = new Proxy(db, {
+          get: (target, key) =>
+            key === "batch" ? () => Promise.reject(new Error("the database is down")) : Reflect.get(target, key),
+        })
+        await sweep(failing)
+        docFiles = [{ ...doc("setup", "Setup", "Install"), path: "/moved" } as ContentEntry]
+        clock(2)
+        await sweep()
+        const ends = sent.filter(({ at }) => at === until.toISOString())
+        expect(ends.map(({ type, version }) => [type, version])).toEqual([
+          ["cms.unpublished", 2],
+          ["cms.unpublished", 2],
+        ])
+        expect(JSON.stringify(ends[1])).toBe(JSON.stringify(ends[0]))
+        expect(await owed()).toEqual([])
+      })
+
       test("an announce whose revalidation fails waits 1, 2 and 4 minutes and leaves the others alone", async () => {
         for (const id of ["a", "b"]) await published(id)
         let minute = 0

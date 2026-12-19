@@ -136,6 +136,8 @@ test("an id that is empty or no string rejects word for word before anything is 
   const notify = createNotify(depsOf())
   const circular: Record<string, unknown> = {}
   circular.self = circular
+  const revoked = Proxy.revocable({}, {})
+  revoked.revoke()
   const wrong: Array<[id: unknown, shown: string]> = [
     ["", '""'],
     [5, "5"],
@@ -143,6 +145,7 @@ test("an id that is empty or no string rejects word for word before anything is 
     [5n, "5n"],
     [circular, "[object Object]"],
     [() => "x", "[object Function]"],
+    [revoked.proxy, "[unprintable value]"],
   ]
   for (const [id, shown] of wrong) {
     const call = notify(ada, "invoice-paid", { invoiceId: "1" }, { id: id as string })

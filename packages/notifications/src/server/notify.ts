@@ -33,7 +33,11 @@ function shownValue(value: unknown): string {
   try {
     return JSON.stringify(value) ?? Object.prototype.toString.call(value)
   } catch {
-    return Object.prototype.toString.call(value)
+    try {
+      return Object.prototype.toString.call(value)
+    } catch {
+      return "[unprintable value]"
+    }
   }
 }
 
