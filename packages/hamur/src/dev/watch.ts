@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher } from "node:fs"
+import { lstatSync, readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher, type Stats } from "node:fs"
 import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { basename, join, relative, sep } from "node:path"
 
@@ -96,6 +96,15 @@ export function changedBetween(before: Map<string, string>, after: Map<string, s
 
 const isDir = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 
+/** What is at `path`; nothing as well when a folder above it has become a file, which `throwIfNoEntry` does not cover. */
+function entryAt(path: string): Stats | undefined {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false })
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Watches each directory and calls `onChange` with the absolute paths changed in each 50 ms burst; `onEvent` gets
  * each path at once, before the burst ends. A directory inside another is watched once, unless an ignored folder
@@ -187,9 +196,10 @@ export function watchFiles(
   }
 
   function remember(file: string): void {
-    const info = lstatSync(file, { throwIfNoEntry: false })
+    const info = entryAt(file)
     if (info?.isDirectory()) seen.set(file, "dir")
     else if (info?.isFile()) seen.set(file, stamp(info))
+    else if (seen.has(file) && seen.get(file) !== "dir") seen.delete(file)
     else for (const known of [...seen.keys()]) if (isInside(known, file)) seen.delete(known)
   }
 

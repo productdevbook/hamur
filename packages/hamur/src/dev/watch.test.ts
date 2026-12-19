@@ -179,6 +179,26 @@ describe("watchFiles", () => {
     expect(missing()).toEqual([])
     expect(existsSync(join(dir, ".hamur-probe"))).toBe(false)
   }, 30_000)
+
+  test("a folder that becomes a file is reported, and so is an edit after it", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    const folder = join(dir, "app/pages")
+    const other = join(dir, "app/other.ts")
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, "index.ts"), "a")
+    await writeFile(other, "a")
+    const reported = new Set<string>()
+    watcher = watchFiles([dir], (files) => files.forEach((file) => reported.add(file)))
+    expect(await watcher.armed(5_000)).toBe(true)
+    await rm(folder, { recursive: true })
+    await writeFile(folder, "x")
+    await until(() => reported.has(folder))
+    expect(reported).toContain(folder)
+    reported.clear()
+    await writeFile(other, "bb")
+    await until(() => reported.has(other))
+    expect(reported).toContain(other)
+  }, 30_000)
 })
 
 describe("watchFiles with poll", () => {
