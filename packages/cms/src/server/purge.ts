@@ -31,8 +31,9 @@ const isOver = (bind: Bind, tenant: string, end: Date) =>
 /** Deletes the rows of `tenant` in a table, up to the key `last` when it is given, while the site is past its days of grace. */
 const emptied = ({ name, key }: SiteTable, tenant: string, end: Date, last?: ReadonlyArray<string | number>) =>
   statement((bind) => {
-    const upTo = last ? ` AND (${key.join(", ")}) <= (${last.map((value) => bind(value)).join(", ")})` : ""
-    return `DELETE FROM ${name} WHERE tenant_id = ${bind(tenant)}${upTo} AND EXISTS (SELECT 1 FROM cms_tenants WHERE ${isOver(bind, tenant, end)})`
+    // MySQL takes the values in the order they are bound, so each is bound where it stands in the text
+    const upTo = () => (last ? ` AND (${key.join(", ")}) <= (${last.map((value) => bind(value)).join(", ")})` : "")
+    return `DELETE FROM ${name} WHERE tenant_id = ${bind(tenant)}${upTo()} AND EXISTS (SELECT 1 FROM cms_tenants WHERE ${isOver(bind, tenant, end)})`
   })
 
 /** Empties a table of `tenant` a chunk of keys at a time, since a database may bound what one statement does. */
@@ -40,6 +41,7 @@ async function deleteRows({ db, signal }: PurgeOptions, table: SiteTable, tenant
   const { name, key, large } = table
   const columns = key.join(", ")
   const size = large ? LARGE_CHUNK : CHUNK
+  if (!key.length) await db.run`${emptied(table, tenant, end)}`
   while (key.length) {
     signal?.throwIfAborted()
     const rows = await db.sql<Record<string, unknown>>`${statement(
