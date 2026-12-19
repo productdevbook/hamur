@@ -13,7 +13,7 @@ import {
 import { availableParallelism, tmpdir } from "node:os"
 import { basename, dirname, join, resolve, sep } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
-import { commitsBetween, changelog, prependSection, previousTag } from "./changelog.ts"
+import { commitsBetween, changelog, prependSection, previousTag, type Commit } from "./changelog.ts"
 import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
@@ -33,6 +33,8 @@ export interface ReleaseOptions {
   docs?: string
   /** The full SHA of the commit whose preview packages are built. */
   preview?: string
+  /** A rehearsal: the tag before it and the commits since, one of which must be marked breaking for every package that lost an export. */
+  rehearsed?: { tag: string; commits: Commit[] }
 }
 
 type Json = Record<string, any>
@@ -1179,7 +1181,8 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
     const built = await buildAll(options, all, dirs)
     const hamurLatest = latestOf(docs.get("hamur"))
     if (hamurLatest) {
-      await checkBreaks(root, version, hamurLatest, built, docs, scratch)
+      if (options.rehearsed) await checkMarks(options.rehearsed, built, docs, scratch)
+      else await checkBreaks(root, version, hamurLatest, built, docs, scratch)
       const core = built.get("hamur")
       if (core) {
         const consumers = await consumersOf(all.map(nameOf), version, docs, registry, scratch)
@@ -1194,6 +1197,39 @@ async function publishCopies(options: ReleaseOptions, all: string[], dirs: strin
     return await finish(options, built, docs, written)
   } finally {
     rmSync(scratch, { recursive: true, force: true })
+  }
+}
+
+const breakOf = (commits: readonly Commit[], dir: string): Commit | undefined =>
+  commits.find((commit) => (commit.changed[dir] ?? 0) > 0 && commit.breaking.length)
+
+/** The first export of the package's npm latest that its publish copy lacks. */
+async function firstRemoved(
+  name: string,
+  copy: Built,
+  docs: ReadonlyMap<string, Json | undefined>,
+  scratch: string,
+): Promise<string | undefined> {
+  const doc = docs.get(name)
+  const latest = latestOf(doc)
+  return doc && latest ? removedExports(await downloaded(doc, latest, scratch), copy.publishDir)[0] : undefined
+}
+
+/** A package of a rehearsal that lost an export needs a commit marked breaking that changed it: the mark is what picks the next release. */
+async function checkMarks(
+  { tag, commits }: NonNullable<ReleaseOptions["rehearsed"]>,
+  built: ReadonlyMap<string, Built>,
+  docs: ReadonlyMap<string, Json | undefined>,
+  scratch: string,
+): Promise<void> {
+  for (const [name, copy] of built) {
+    const dir = basename(copy.dir)
+    if (breakOf(commits, dir)) continue
+    const removed = await firstRemoved(name, copy, docs, scratch)
+    if (removed)
+      fail(
+        `${removed} is no longer exported, and no commit since ${tag} that changes packages/${dir} is marked breaking; write "!" after the type of the commit that removes it ("feat!: ...") and a line "BREAKING CHANGE: <what an app must change>" at the end of its message`,
+      )
   }
 }
 
@@ -1212,12 +1248,10 @@ async function checkBreaks(
   const commits = existsSync(join(root, ".git")) ? await commitsBetween(root, from, "HEAD") : []
   for (const [name, copy] of built) {
     const dir = basename(copy.dir)
-    const commit = commits.find((item) => (item.changed[dir] ?? 0) > 0 && item.breaking.length)
+    const commit = breakOf(commits, dir)
     let what = commit && `${commit.hash.slice(0, 7)} ${commit.subject}`
-    const doc = docs.get(name)
-    const latestOfPackage = latestOf(doc)
-    if (!what && doc && latestOfPackage) {
-      const [removed] = removedExports(await downloaded(doc, latestOfPackage, scratch), copy.publishDir)
+    if (!what) {
+      const removed = await firstRemoved(name, copy, docs, scratch)
       if (removed) what = `removes ${removed}`
     }
     if (what)
@@ -1310,9 +1344,22 @@ export async function releaseTag(root: string, tag: string, docs?: string): Prom
   return publishDirs
 }
 
+/** The commits since `tag`. CI checks a pull request out merged into its base: its own commits are read as the one they are squashed into. */
+async function commitsSince(root: string, tag: string): Promise<Commit[]> {
+  const parents = (await run(["git", "rev-list", "--parents", "-n", "1", "HEAD"], root, true))
+    .trim()
+    .split(" ")
+    .slice(1)
+  if (parents.length < 2) return commitsBetween(root, tag, "HEAD")
+  const own = await commitsBetween(root, parents[0], "HEAD")
+  const changed: Record<string, number> = Object.assign({}, ...own.map((commit) => commit.changed))
+  return [...own.map((commit) => ({ ...commit, changed })), ...(await commitsBetween(root, tag, parents[0]!))]
+}
+
 /**
  * What `check` rehearses on the commit at `root`: the release it sets, built as its tag will build it, while no tag names the version
- * of `hamur` yet; every other commit, the next patch release, which needs the checkout and npm to agree.
+ * of `hamur` yet; every other commit, the next release, which needs the checkout and npm to agree: a patch, or what `breakNeeds` asks
+ * for when a commit since the tag is marked breaking.
  */
 export async function rehearse(root: string, docs?: string): Promise<string[]> {
   const { version } = readPackageJson(join(root, "packages/hamur")) as Json
@@ -1320,7 +1367,17 @@ export async function rehearse(root: string, docs?: string): Promise<string[]> {
   const tagged = (await run(["git", "tag", "--merged", "HEAD", "--list", tag], root, true)).trim()
   if (!tagged) return releaseTag(root, tag, docs)
   const [major = 0, minor = 0, patch = 0] = String(version).split(/[.+-]/).map(Number)
-  return release({ root, version: `${major}.${minor}.${patch + 1}`, dryRun: true, skipGit: true, skipChecks: true })
+  const commits = await commitsSince(root, tag)
+  const next = `${major}.${minor}.${patch + 1}`
+  return release({
+    root,
+    version: commits.some((commit) => commit.breaking.length) ? (breakNeeds(next, version)?.next ?? next) : next,
+    docs,
+    dryRun: true,
+    skipGit: true,
+    skipChecks: true,
+    rehearsed: { tag, commits },
+  })
 }
 
 if (import.meta.main) {

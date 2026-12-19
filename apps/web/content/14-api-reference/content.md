@@ -702,6 +702,10 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 `restQuery(input: unknown): CollectionQuery`: the query of a query string in the form [REST](#get-apicontentcollection) takes; an unknown parameter or a bad value throws a `QueryError`.
 
+### `checkQuery`
+
+`checkQuery(value: unknown, fields: ReadonlySet<string> | undefined, collection: string): CollectionQuery`: the limits every query of a client is checked against; a value that breaks one throws a `QueryError` whose message names `collection`. Without `fields` any field name passes. `setDbStore` gets queries that are checked already.
+
 ### `QueriedCollection`
 
 `{ type: "page" | "data"; order?: [string, "ASC" | "DESC"]; store?: "db" }`: what a query needs to know of its collection. `DbStore.collection` answers it.

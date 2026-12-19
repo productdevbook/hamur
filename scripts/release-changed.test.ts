@@ -319,6 +319,9 @@ describe("a release against a registry", () => {
   const stub = (manifest: Record<string, unknown>, files: Record<string, string>) =>
     publish(folder({ "package.json": json(manifest), ...files }))
 
+  const stubIcon = (source = "export const icon = 1\n") =>
+    stub({ name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } }, { "src/index.ts": source })
+
   function lines(log: ReturnType<typeof spyOn>): string[] {
     return log.mock.calls
       .map((call: unknown[]) => String(call[0]))
@@ -469,10 +472,7 @@ describe("a release against a registry", () => {
       },
       { "src/index.ts": "export const docs = 1\n" },
     )
-    await stub(
-      { name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } },
-      { "src/index.ts": "export const icon = 1\n" },
-    )
+    await stubIcon()
   }, 60_000)
 
   afterAll(async () => {
@@ -553,19 +553,17 @@ describe("a release against a registry", () => {
   }, 60_000)
 
   test("a patch that removes an export of any package is refused", async () => {
-    const published = registry.get("@hamur/icon")!
     try {
       registry.delete("@hamur/icon")
-      await stub(
-        { name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } },
-        { "src/index.ts": "export const icon = 1, gone = 2\n" },
-      )
+      await stubIcon("export const icon = 1, gone = 2\n")
       await expect(quietly(() => release(options("0.0.3")))).rejects.toThrow(
         "hamur 0.0.3 is a patch release, but @hamur/icon has a breaking change (removes @hamur/icon gone); release 0.1.0",
       )
       expect(read("packages/icon/package.json").version).toBe("0.0.2")
     } finally {
-      registry.set("@hamur/icon", published)
+      // A second 0.0.2 has the file name of the first one's tarball, so the first one is packed again.
+      registry.delete("@hamur/icon")
+      await stubIcon()
     }
   }, 180_000)
 
@@ -681,6 +679,75 @@ describe("a release against a registry", () => {
     }
   }, 180_000)
 
+  describe("--rehearse on a commit after the last tag", () => {
+    const ICON = "packages/icon/src/index.ts"
+    const LOST = { [ICON]: "export const other = 1\n" }
+
+    function commit(message: string, files: Record<string, string>): void {
+      write(root, files)
+      git(root, "add", ".")
+      git(root, "commit", "-q", "-m", message)
+    }
+
+    /** The version of `hamur` a rehearsal builds once `prepare` has committed on top of the tag of the released version. */
+    async function rehearsed(prepare: () => void): Promise<string> {
+      const at = git(root, "rev-parse", "HEAD")
+      git(root, "tag", "v0.0.2")
+      try {
+        prepare()
+        await quietly(() => rehearse(root, docs))
+        return manifestOf("hamur").version
+      } finally {
+        git(root, "reset", "-q", "--hard", at)
+        git(root, "tag", "-d", "v0.0.2")
+      }
+    }
+
+    test("without a commit marked breaking it builds the next patch", async () => {
+      expect(await rehearsed(() => commit("feat(icon): two", { [ICON]: "export const icon = 1, two = 2\n" }))).toBe(
+        "0.0.3",
+      )
+      expect(read("packages/hamur/package.json").version).toBe("0.0.2")
+    }, 180_000)
+
+    test("a commit marked breaking makes it the next minor, and the export it removed may be gone", async () => {
+      expect(await rehearsed(() => commit("feat(icon)!: rename icon to other", LOST))).toBe("0.1.0")
+      expect(read("packages/hamur/package.json").version).toBe("0.0.2")
+    }, 180_000)
+
+    test("a BREAKING CHANGE footer alone is a mark", async () => {
+      const message = "refactor(icon): one name\n\nBREAKING CHANGE: import `other`, not `icon`."
+      expect(await rehearsed(() => commit(message, LOST))).toBe("0.1.0")
+    }, 180_000)
+
+    test("an export that is gone without a mark on its package fails and names the mark, also beside another package's mark", async () => {
+      const refusal =
+        '@hamur/icon icon is no longer exported, and no commit since v0.0.2 that changes packages/icon is marked breaking; write "!" after the type of the commit that removes it ("feat!: ...") and a line "BREAKING CHANGE: <what an app must change>" at the end of its message'
+      await expect(rehearsed(() => commit("feat(icon): other", LOST))).rejects.toThrow(refusal)
+      await expect(
+        rehearsed(() => {
+          commit("feat(icon): other", LOST)
+          commit("feat(fumadocs)!: pages", { "packages/fumadocs/src/index.ts": "export const docs = 1, pages = 2\n" })
+        }),
+      ).rejects.toThrow(refusal)
+    }, 180_000)
+
+    test("the commits of a pull request, merged into its base as CI checks it out, are read as one", async () => {
+      try {
+        const version = await rehearsed(() => {
+          git(root, "checkout", "-q", "-b", "topic")
+          commit("feat(icon): other", LOST)
+          commit("feat!: pages", { "packages/fumadocs/src/index.ts": "export const docs = 1, pages = 2\n" })
+          git(root, "checkout", "-q", "main")
+          git(root, "merge", "-q", "--no-ff", "-m", "Merge topic into main", "topic")
+        })
+        expect(version).toBe("0.1.0")
+      } finally {
+        git(root, "branch", "-D", "topic")
+      }
+    }, 180_000)
+  })
+
   test("--tag builds every package, makes no request, and checks the tag and that every package has hamur's version", async () => {
     for (const dir of ALL) setVersion(dir, "0.0.3")
     git(root, "commit", "-q", "-am", "chore: release v0.0.3")
@@ -703,7 +770,7 @@ describe("a release against a registry", () => {
     )
   }, 180_000)
 
-  test("--rehearse builds the release the commit sets while no tag names it, and the next patch once one does", async () => {
+  test("--rehearse builds the release the commit sets while no tag names it, and the next release once one does", async () => {
     const stdout = spyOn(process.stdout, "write").mockImplementation(() => true)
     const log = spyOn(console, "log").mockImplementation(() => {})
     try {

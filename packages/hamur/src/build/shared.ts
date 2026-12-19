@@ -15,6 +15,7 @@ import { withIgnoreList } from "../shared/sourcemap.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { publicPathOf } from "../shared/public-url.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
+import { CSS_TARGET } from "./css-targets.ts"
 import { markdownPagePlugin } from "./markdown-pages.ts"
 import { timedPlugins, timesPlugins, type TraceArgs } from "./trace.ts"
 import {
@@ -210,6 +211,7 @@ async function bundle(
   ]
   const result = await around(() =>
     Bun.build({
+      ...((config.target ?? "browser") === "browser" ? { cssTarget: CSS_TARGET } : {}),
       ...config,
       ...(hamur && config.plugins ? { plugins: bindPlugins(hamur, config.plugins) } : {}),
       ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),

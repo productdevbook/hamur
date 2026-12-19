@@ -1,4 +1,5 @@
 import { authorizedWhere, type HamurEvent, type SqlFragment } from "hamur/server"
+import { scopesOf } from "./admin/access.ts"
 import { statement } from "./publish.ts"
 
 /**
@@ -10,7 +11,10 @@ export async function draftsReader(
   event: HamurEvent,
   tenant: string,
 ): Promise<(collections: readonly string[]) => SqlFragment> {
-  const allowed = await authorizedWhere(event, "Cms::readDrafts", "Cms::Entry", { alias: "e" })
+  const allowed = await authorizedWhere(event, "Cms::readDrafts", "Cms::Entry", {
+    alias: "e",
+    context: scopesOf(event),
+  })
   return (collections) =>
     statement((bind, dialect, splice) => {
       if (!collections.length) return "(1 = 0)"

@@ -14,7 +14,7 @@
         "@tailwindcss/postcss": "4.3.5",
         "@testing-library/jest-dom": "7.0.1",
         "@types/alpinejs": "3.17.0",
-        "@types/bun": "1.4.5",
+        "@types/bun": "1.5.0",
         "@types/react": "19.3.0",
         "@vitest/browser-playwright": "5.0.5",
         "@vitest/coverage-istanbul": "5.0.5",
@@ -1357,7 +1357,7 @@
     },
     "packages/ui-angular": {
       "name": "@hamur/ui-angular",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1389,7 +1389,7 @@
     },
     "packages/ui-core": {
       "name": "@hamur/ui-core",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/utils": "^0.2.12",
         "etiket": "^1.1.0",
@@ -1402,7 +1402,7 @@
     },
     "packages/ui-dom": {
       "name": "@hamur/ui-dom",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1418,7 +1418,7 @@
     },
     "packages/ui-emoji-data": {
       "name": "@hamur/emoji-data",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/node": "26.6.5",
         "emojibase-data": "18.0.0",
@@ -1428,7 +1428,7 @@
     },
     "packages/ui-mcp": {
       "name": "@hamur/ui-mcp",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "bin": {
         "hamur-mcp": "./src/bin.ts",
       },
@@ -1442,7 +1442,7 @@
     },
     "packages/ui-nuxt": {
       "name": "@hamur/ui-nuxt",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@hamur/ui-vue": "workspace:*",
       },
@@ -1464,7 +1464,7 @@
     },
     "packages/ui-phone-data": {
       "name": "@hamur/phone-data",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "devDependencies": {
         "@types/node": "26.6.5",
         "libphonenumber-js": "1.13.18",
@@ -1474,7 +1474,7 @@
     },
     "packages/ui-react": {
       "name": "@hamur/ui-react",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/react-dom": "^2.1.9",
         "@floating-ui/utils": "^0.2.12",
@@ -1503,7 +1503,7 @@
     },
     "packages/ui-solid": {
       "name": "@hamur/ui-solid",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1535,7 +1535,7 @@
     },
     "packages/ui-svelte": {
       "name": "@hamur/ui-svelte",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1591,7 +1591,7 @@
     },
     "packages/ui-vue": {
       "name": "@hamur/ui-vue",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@floating-ui/dom": "^1.8.0",
         "@floating-ui/utils": "^0.2.12",
@@ -1615,7 +1615,7 @@
     },
     "packages/ui-web": {
       "name": "@hamur/ui-web",
-      "version": "0.6.0",
+      "version": "0.7.0",
       "dependencies": {
         "@hamur/ui-core": "workspace:*",
         "@hamur/ui-dom": "workspace:*",
@@ -3235,7 +3235,7 @@
 
     "@types/babel__traverse": ["@types/babel__traverse@7.28.0", "", { "dependencies": { "@babel/types": "^7.28.2" } }, "sha512-8PvcXf70gTDZBgt9ptxJ8elBeBjcLOAcOtoO/mPJjtji1+CdGbHgm77om1GrsPxsiE+uXIpNSK64UYaIwQXd4Q=="],
 
-    "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
+    "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 
     "@types/chai": ["@types/chai@5.2.3", "", { "dependencies": { "@types/deep-eql": "*", "assertion-error": "^2.0.1" } }, "sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA=="],
 
@@ -3737,7 +3737,7 @@
 
     "builtins": ["builtins@5.1.0", "", { "dependencies": { "semver": "^7.0.0" } }, "sha512-SW9lzGTLvWTP1AY8xeAMZimqDrIaSdLQUcVr9DMef51niJ022Ri87SwRRKYm4A6iHfkPaiVUu/Duw2Wc4J7kKg=="],
 
-    "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
+    "bun-types": ["bun-types@1.5.0", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-HRxf3tNMrtEtkN0nxmBQYyMGxXufB67mFDxuDqxjvBsPsl7w1sdegPZbB7m8I57YhK+wMCNQt3yaKI4NFATr6w=="],
 
     "bundle-name": ["bundle-name@4.1.1", "", { "dependencies": { "run-applescript": "^7.0.0" } }, "sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA=="],
 

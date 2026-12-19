@@ -49,8 +49,8 @@ test("a missing layouts directory has no layouts", async () => {
 test("two files with one layout name are an error naming both", async () => {
   const root = await dir({ "default.tsx": "", "default.jsx": "" })
   const scan = scanLayouts({ layoutsDir: root, extensions: [".tsx", ".jsx"] })
-  expect(scan).rejects.toThrow(ScanError)
-  expect(scan).rejects.toThrow(
+  await expect(scan).rejects.toThrow(ScanError)
+  await expect(scan).rejects.toThrow(
     `Two layouts named "default": ${join(root, "default.jsx")} and ${join(root, "default.tsx")}`,
   )
 })

@@ -196,7 +196,7 @@ browserDescribe("qwik · dev", () => {
   })
 })
 
-browserDescribe("Bun still needs the Qwik self-import rewrite", () => {
+browserDescribe("Bun on its own, a module that imports itself (oven-sh/bun#40248)", () => {
   let child: Bun.Subprocess<"ignore", "pipe", "inherit"> | undefined
   let origin = ""
   beforeAll(async () => {
@@ -223,17 +223,16 @@ browserDescribe("Bun still needs the Qwik self-import rewrite", () => {
   })
 
   browserTest(
-    "a module that imports itself gets a null namespace from Bun's dev bundler (oven-sh/bun#40248); once this fails, remove the rewrite",
+    "reads its own export in the dev bundler",
     { label: "bun-self-import", origin: () => origin },
     async (page) => {
       await page.gotoScriptFree("/")
-      const reported = await page.waitFor(
-        async () => page.problems().join("\n"),
-        (text) => text.includes("TypeError"),
-        "the module's TypeError",
+      await page.waitFor(
+        () => page.evaluate<string | null>("document.body.dataset.answer ?? null"),
+        (answer) => answer === "42",
+        "the module's answer",
       )
-      expect(reported).toContain("TypeError: Cannot read properties of null (reading 'answer')")
-      expect(await page.evaluate<string | null>("document.body.dataset.answer ?? null")).toBeNull()
+      expect(page.problems()).toEqual([])
     },
   )
 })
