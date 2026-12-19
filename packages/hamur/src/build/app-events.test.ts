@@ -51,7 +51,9 @@ async function withModules(
   }
 }
 
-const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5))
+const until = async (done: () => boolean) => {
+  for (let left = 2_000; left > 0 && !done(); left--) await Bun.sleep(1)
+}
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
 
 test("events.ts and listeners are read at createContext; a queued listener is the task listener:<name>, and #hamur/tasks registers the events", async () => {
@@ -250,7 +252,7 @@ test("a module's event emitted reaches a synchronous and a queued listener of th
   const { seen: runs } = (await import(join(app.root, "seen.ts"))) as { seen: unknown[] }
   await emitAppEvent("shop.shipped" as never, { orderId: "o1" } as never)
   expect(runs).toEqual([["sync", { orderId: "o1" }]])
-  await tick()
+  await until(() => runs.length > 1)
   expect(runs).toEqual([
     ["sync", { orderId: "o1" }],
     ["queued", { orderId: "o1" }],
