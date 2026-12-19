@@ -1499,7 +1499,9 @@ async function keepAnnounce(
   const endsOf = async (): Promise<EntryWebhook[]> => {
     const file = await fileOf(files, entry)
     const told = new Set(sent.map((body) => JSON.stringify(body)))
-    const owed = told.size ? await unannounced(db, { tenant, collection, id, version }, { expired, late: false }) : undefined
+    const owed = told.size
+      ? await unannounced(db, { tenant, collection, id, version }, { expired, late: false })
+      : undefined
     const own = owed
       ? (await bodiesOf(db, entry, owed, file, [])).expiries.filter((one) => told.has(JSON.stringify(one)))
       : []
