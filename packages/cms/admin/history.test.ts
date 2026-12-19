@@ -87,6 +87,30 @@ test("the trash offers what the member may do, and an entry put back or deleted 
   expect([rows().length, notice()]).toEqual([2, "This entry changed"])
 })
 
+test("Load more pressed twice at once shows the next page once, in the trash and in the revisions", async () => {
+  const entry = (version: number) => ({
+    ...{ collection: "posts", id: `e${version}`, title: `E${version}`, trashedAt: AT },
+    ...{ may: { restore: true, delete: true }, version, action: "update", status: "draft", author: null, at: AT },
+  })
+  for (const path of ["/admin/trash", "/admin/c/posts/a/revisions"]) {
+    const { doc, calls, rows } = await mount(path, ({ url }) => {
+      if (url === "c/posts/a") return [200, { version: 3 }]
+      return [
+        200,
+        url.includes("cursor=")
+          ? { items: [entry(1)], nextCursor: null }
+          : { items: [entry(3), entry(2)], nextCursor: "next" },
+      ]
+    })
+    const more = [...doc.querySelectorAll("button")].find((button) => button.textContent === "Load more")!
+    more.click()
+    more.click()
+    await settle()
+    expect(calls.filter(({ url }) => url.includes("cursor=next"))).toHaveLength(2)
+    expect(rows()).toHaveLength(3)
+  }
+})
+
 test("two revisions are compared in words, and one is restored at the version the entry has", async () => {
   let version = 2
   const revision = (number: number, more: object = {}) => ({

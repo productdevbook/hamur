@@ -1796,6 +1796,21 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
       })
 
+      test("a restore of a version a file entry had no path in takes the path away again", async () => {
+        const file = { collection: "authors", id: "ada", name: "Ada" } as unknown as ContentEntry
+        appFiles = { collections: ["authors"], files: async () => [file] }
+        const mixed: AdminDeps = { ...own, mixed: { ...appFiles, maxRows: 5 } }
+        const save = (json: unknown) => asked("c/authors/ada", { method: "PATCH", json }, mixed)
+        expect((await save({ version: 0, data: { name: "Ada L." } }))[0]).toBe(200)
+        expect((await save({ version: 1, path: "/ada" }))[0]).toBe(200)
+        const restored = await asked("c/authors/ada/revisions", post({ version: 2, revision: 1 }), mixed)
+        expect(restored).toMatchObject([200, { version: 3 }])
+        expect((await asked("c/authors/ada", {}, mixed))[1]).toMatchObject({
+          entry: { path: null, data: { name: "Ada L." } },
+        })
+        expect((await asked("c/authors/ada/differences?from=1", {}, mixed))[1].items).toEqual([])
+      })
+
       test("the log holds every write of the site, menus and redirects too, for an admin of it alone", async () => {
         await asked("menus", post({ name: "main", items: [] }))
         await asked("menus/main", { method: "PATCH", json: { version: 1, items: [] } })

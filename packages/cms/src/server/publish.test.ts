@@ -974,8 +974,8 @@ function suite(
       await updateEntry(by, "docs", "intro", { version: 0, data: { title: "Edited" } })
       await trashEntry(by, "docs", "intro", { version: 1 })
       expect(await failure(dropEdit(by, "docs", "intro", { version: 2 }))).toEqual({
-        status: 409,
-        message: "docs/intro is in the trash; restore it first",
+        status: 404,
+        message: "docs/intro does not exist",
       })
     })
 

@@ -668,7 +668,8 @@ async function editFileEntry(
     ...(edit.data === undefined ? entry : { ...derivedFields(entry), ...edit.data }),
     ...(edit.body === undefined ? {} : { body: isCleared ? ["root", {}] : edit.body }),
     ...(typeof edit.path === "string" ? { path: edit.path } : {}),
-  } as ContentEntry
+  } as ContentEntry & { path?: string }
+  if (edit.revision !== undefined && edit.path === null) delete edited.path
   const row: MixedWrite = await editedRow(file, edited)
   const { path: filePath } = file as { path?: string }
   const locale = stored?.locale ?? row.locale ?? ""

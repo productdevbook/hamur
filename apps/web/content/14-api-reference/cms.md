@@ -457,13 +457,13 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored | `/`                              |
 | the entries of a collection                                                                                    | `/c/<collection>`                |
 | an entry                                                                                                       | `/c/<collection>/<id>`           |
-| the versions of an entry, what changed between two of them, and a restore                                      | `/c/<collection>/<id>/revisions` | undefined |
+| the versions of an entry, what changed between two of them, and a restore                                      | `/c/<collection>/<id>/revisions` |
 | a new entry, created by its first save                                                                         | `/new/<collection>`              |
 | the collections of the app and those made here                                                                 | `/collections`                   |
 | the menus, each a tree of items                                                                                | `/menus`                         |
 | the redirects                                                                                                  | `/redirects`                     |
-| the [trash](#the-history-of-an-entry): the entries in it, of every collection                                  | `/trash`                         | undefined |
-| the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                         | `/audit`                         | undefined |
+| the [trash](#the-history-of-an-entry): the entries in it, of every collection                                  | `/trash`                         |
+| the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                         | `/audit`                         |
 | the users: the members, the invites that wait for an answer, and a new one                                     | `/users`                         |
 | the settings: the site's feeds and [webhooks](#webhooks)                                                       | `/settings`                      |
 | the sites of the user, on the base host with `cms.tenancy`                                                     | `/sites`                         |

@@ -37,7 +37,7 @@ export function revisionsPage({
   let now = 0
   let cursor: string | null = null
   const more = button(doc, "Load more", () => void load(cursor))
-  more.element.hidden = true
+  more.element.hidden = compare.hidden = true
 
   const restore = async (version: number) => {
     if (!doc.defaultView!.confirm(`Save version ${version} of ${id} as a new version?`)) return
@@ -74,7 +74,10 @@ export function revisionsPage({
       ),
     ])
 
+  let loads = 0
   async function load(after: string | null): Promise<void> {
+    const own = ++loads
+    if (after === null) more.element.hidden = true
     const [entry, list] = await Promise.all([
       after === null ? api.get<AdminEntry>(path) : undefined,
       api.get<CursorPage<AdminRevision>>(
@@ -82,9 +85,11 @@ export function revisionsPage({
         after === null ? undefined : new URLSearchParams({ cursor: after }),
       ),
     ])
+    if (own !== loads) return
     const refused = [entry, list].find((answer) => answer?.ok === false)
     if (refused?.ok === false) {
       notice.textContent = refused.message
+      more.element.hidden = cursor === null
       return
     }
     if (entry?.ok) now = entry.data.version

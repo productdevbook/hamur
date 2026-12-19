@@ -58,11 +58,14 @@ export function trashPage({
     return line
   }
 
+  let loads = 0
   async function load(after: string | null): Promise<void> {
+    const own = ++loads
     const answer = await api.get<CursorPage<TrashedRow>>(
       "trash",
       after === null ? undefined : new URLSearchParams({ cursor: after }),
     )
+    if (own !== loads) return
     if (!answer.ok) {
       notice.textContent = answer.message
       return
