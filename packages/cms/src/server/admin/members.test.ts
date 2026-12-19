@@ -56,7 +56,7 @@ const deps: AdminDeps = {
     plans: { free: "rows", pro: "rows", own: "database" },
     isolation: "rows",
   },
-  siteOf: async (id) => (id === "base" ? { name: "Example", url: "https://example.com" } : undefined),
+  siteOf: async (_event, id) => (id === "base" ? { name: "Example", url: "https://example.com" } : undefined),
   handoff: async (_event, tenant) => {
     const row = await db.first`select id from cms_tenants where id = ${tenant} and status in ('active', 'suspended')`
     if (!row || tenant === "base") throw createError({ status: 404 })

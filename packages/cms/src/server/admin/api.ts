@@ -509,7 +509,7 @@ async function sites(
   [id, action]: readonly [id: string | undefined, action: string | undefined],
 ): Promise<Response> {
   const { method } = event.request
-  if (id === undefined && method === "GET") return answer({ items: await listSites(deps, user) })
+  if (id === undefined && method === "GET") return answer({ items: await listSites(event, deps, user) })
   if (id === undefined || action !== "handoff" || method !== "POST") return answerMessage(404, "Not Found")
   await bodyOf(event)
   return answer(await openSite(event, deps, user, id))
