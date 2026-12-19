@@ -1,8 +1,5 @@
 import { defineMiddleware, getRequestIP, rateLimit } from "hamur/server"
-import { normalizeEmail } from "./accounts.ts"
-
-const emailOf = (input: unknown): string =>
-  normalizeEmail(String((input as { email?: unknown } | undefined)?.email ?? ""))
+import { emailOf } from "./utils/email.ts"
 
 /** What one address may ask of the password hash, sign-ups and logins together. */
 export const addressLimit = defineMiddleware({ server: rateLimit({ limit: 20, window: 60 }) })

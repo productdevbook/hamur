@@ -1,9 +1,7 @@
 import { useDatabase, type Row } from "@hamur/db/server"
+import { normalizeEmail } from "./utils/email.ts"
 
 export type Account = Row<"users">
-
-/** The one spelling an address is stored, looked up and limited by. */
-export const normalizeEmail = (email: string): string => email.trim().toLowerCase()
 
 export const findByEmail = (email: string) =>
   useDatabase().first<Account>`select * from users where email = ${normalizeEmail(email)}`
