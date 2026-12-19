@@ -9,6 +9,8 @@ declare module "#hamur/cms/tag-index" {
 declare module "#hamur/cms/publish" {
   /** `cms.connection`: the connection `cms:announce` and `cms:due` write to. */
   export const connection: string
+  /** `cms.retentionDays`. */
+  export const retentionDays: number
   /** `cms.rebuildHook` in a build with `cms.admin.deployment: "separate"`, else `undefined`. */
   export const rebuildHook: import("hamur/server").Secret | undefined
 }

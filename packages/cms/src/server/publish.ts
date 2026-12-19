@@ -1078,7 +1078,7 @@ export async function restoreEntry(
 
 /**
  * Deletes an entry from the trash: its audit row and its row in `cms_deletes`, which keeps the delete for the sweep until it is
- * announced, then the row; its revisions stay.
+ * announced, then the row; its revisions stay until `cms:purge` removes them `cms.retentionDays` later.
  */
 export async function deleteEntry(
   writer: Writer,
@@ -1302,7 +1302,7 @@ async function deletedBody(
   if (file) return undefined
   const audit = await db.first<{
     at: unknown
-  }>`SELECT at FROM cms_audit WHERE tenant_id = ${tenant} AND action = 'delete' AND collection = ${collection} AND entry_id = ${id} AND version = ${version}`
+  }>`SELECT at FROM cms_audit WHERE tenant_id = ${tenant} AND action = 'delete' AND collection = ${collection} AND entry_id = ${id} AND version = ${version} ORDER BY at DESC LIMIT 1`
   if (!audit) return undefined
   const revision = await db.first<{
     entry: unknown

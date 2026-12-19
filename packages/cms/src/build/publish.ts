@@ -20,7 +20,7 @@ export const DUE_SCHEDULE = "* * * * *"
 export const PURGE_SCHEDULE = "30 3 * * *"
 
 /**
- * The tasks `cms:announce`, `cms:due`, `cms:export` and, with `cms.tenancy`, `cms:purge`, the connection they open, and `cms:due` every
+ * The tasks `cms:announce`, `cms:due`, `cms:export` and `cms:purge`, the connection they open, and `cms:due` every
  * minute and `cms:purge` every night beside the app's own tasks of those expressions, on a preset that runs scheduled tasks. A static site has no server to sweep: its admin deployment, on a server
  * preset, does. With `@hamur/notifications`, the notification that sends a site's webhooks and, where `@hamur/mail` and `cms.users` give it
  * a way to the members, the one that mails them of reviews; without those a file of the app or a layer with its name still gets them.
@@ -30,7 +30,7 @@ export async function setupPublish(options: ResolvedCmsOptions, hamur: HamurCont
   addTask({ name: "cms:announce", file: resolve("../server/tasks/announce.ts") })
   addTask({ name: "cms:due", file: resolve("../server/tasks/due.ts") })
   addTask({ name: "cms:export", file: resolve("../server/tasks/export.ts") })
-  if (options.tenancy !== false) addTask({ name: "cms:purge", file: resolve("../server/tasks/purge.ts") })
+  addTask({ name: "cms:purge", file: resolve("../server/tasks/purge.ts") })
   let notifications: string | undefined
   const mailsReviews = options.users !== undefined && hasModule("@hamur/mail")
   if (hasModule("@hamur/notifications")) {
@@ -47,6 +47,7 @@ export async function setupPublish(options: ResolvedCmsOptions, hamur: HamurCont
     getContents: () =>
       [
         `export const connection = ${JSON.stringify(options.connection)};`,
+        `export const retentionDays = ${options.retentionDays};`,
         `export const rebuildHook = ${isSeparate(options, hamur) ? JSON.stringify(options.rebuildHook) : "undefined"};`,
         "",
       ].join("\n"),
@@ -71,5 +72,5 @@ export async function setupPublish(options: ResolvedCmsOptions, hamur: HamurCont
     hamur.options.scheduledTasks = { ...scheduled, [expression]: [...tasks, task] }
   }
   schedule(DUE_SCHEDULE, "cms:due")
-  if (options.tenancy !== false) schedule(PURGE_SCHEDULE, "cms:purge")
+  schedule(PURGE_SCHEDULE, "cms:purge")
 }
