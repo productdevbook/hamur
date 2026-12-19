@@ -2,7 +2,8 @@ import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
 import type { AdminState } from "../src/server/admin/shell.ts"
 import { mountAdmin, pageOf } from "./app.ts"
-import { createApi } from "./api.ts"
+import { createApi, type AdminApi } from "./api.ts"
+import { exportsSection } from "./exports.ts"
 import { mountInvite } from "./invite.ts"
 import { mountPlatform } from "./platform.ts"
 import { mountSignup } from "./signup.ts"
@@ -578,6 +579,8 @@ test("the platform page shows plan, status, usage and domains of each site, chan
       return Response.json({ items: [site, made], plans: ["free", "pro"], nextCursor: null })
     const body = JSON.parse(String(init.body)) as Record<string, string>
     writes.push([init.method, url, body])
+    if (init.method === "DELETE")
+      return Response.json({ id: "a", plan: "pro", status: "deleting", removesAt: "2999-01-31T00:00:00.000Z" })
     if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
     return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
   })
@@ -608,15 +611,89 @@ test("the platform page shows plan, status, usage and domains of each site, chan
   await choose("pro")
   expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
   window.confirm = () => true
-  expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["Suspend"])
+  expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual([
+    "Suspend",
+    "Delete",
+  ])
   rows()[0]!.querySelector("button")!.click()
   await settle()
   expect(cell(0, 3).textContent).toBe("suspended")
+  const press = async (label: string) => {
+    const buttons = [...rows()[0]!.querySelectorAll("button")]
+    buttons.find(({ textContent }) => textContent === label)!.click()
+    await settle()
+  }
+  window.confirm = () => false
+  await press("Delete")
+  expect(cell(0, 3).textContent).toBe("suspended")
+  window.confirm = () => true
+  await press("Delete")
+  expect([cell(0, 3).textContent, status()]).toEqual([
+    "deleting, removed after 2999-01-31",
+    "Alpha is deleted; its data is removed after 2999-01-31",
+  ])
+  expect([...rows()[0]!.querySelectorAll("button, select")].map(({ textContent }) => textContent)).toEqual(["Restore"])
+  await press("Restore")
+  expect(cell(0, 3).textContent).toBe("active")
   expect(writes).toEqual([
     ["PATCH", "/admin/api/platform/a", { plan: "free" }],
     ["PATCH", "/admin/api/platform/a", { plan: "pro" }],
     ["PATCH", "/admin/api/platform/a", { status: "suspended" }],
+    ["DELETE", "/admin/api/platform/a", {}],
+    ["PATCH", "/admin/api/platform/a", { status: "active" }],
   ])
+})
+
+test("the platform page removes a deleted site without an export only when that failed and its days are over", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://base.test/admin/platform",
+  })
+  const doc = window.document as unknown as Document
+  const past = { removesAt: "2001-01-31T00:00:00.000Z" }
+  const site = (id: string, more: object) => ({
+    id,
+    name: id,
+    plan: "free",
+    status: "deleting",
+    createdAt: "",
+    domains: [],
+    usage: {},
+    ...more,
+  })
+  const items = [
+    site("stuck", { ...past, exportFailed: true }),
+    site("made", past),
+    site("early", { removesAt: "2999-01-31T00:00:00.000Z", exportFailed: true }),
+    site("going", { removing: true }),
+  ]
+  const writes: unknown[] = []
+  mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
+    if ((init.method ?? "GET") === "GET") return Response.json({ items, plans: ["free"], nextCursor: null })
+    writes.push([init.method, url, JSON.parse(String(init.body))])
+    return Response.json({ id: "stuck", plan: "free", status: "deleting", removing: true })
+  })
+  await settle()
+  const rows = () => [...doc.querySelectorAll("tbody tr")]
+  const shown = () =>
+    rows().map((row) => [
+      row.children[3]!.textContent,
+      [...row.querySelectorAll("button")].map(({ textContent }) => textContent),
+    ])
+  expect(shown()).toEqual([
+    ["deleting, kept since its export failed", ["Remove without an export"]],
+    ["deleting, removed after 2001-01-31", []],
+    ["deleting, removed after 2999-01-31", ["Restore"]],
+    ["deleting, being removed", []],
+  ])
+  window.confirm = () => false
+  rows()[0]!.querySelector("button")!.click()
+  await settle()
+  expect(writes).toEqual([])
+  window.confirm = () => true
+  rows()[0]!.querySelector("button")!.click()
+  await settle()
+  expect(writes).toEqual([["DELETE", "/admin/api/platform/stuck", { withoutExport: true }]])
+  expect(shown()[0]).toEqual(["deleting, being removed", []])
 })
 
 test("the platform page takes one press of Load more and one change of a site at a time", async () => {
@@ -799,6 +876,55 @@ test("the settings page lists the domains of a site that has them, with the reco
     const none = await mount("/admin/settings", answer, [...can], state)
     expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
   }
+})
+
+test("the settings page lists the exports of the site and asks for one at a time", async () => {
+  const item = {
+    name: "2026-12-18T10-00-00-000Z.tar.gz",
+    bytes: 2_500_000,
+    createdAt: "2026-12-18T10:00:05.000Z",
+    url: "/admin/api/exports/a/x",
+  }
+  let listed: object = { items: [item] }
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return [200, listed]
+    listed = { items: [item], pending: "next" }
+    return [202, { name: "next" }]
+  }
+  const { doc, calls, click } = await mount("/admin/settings", answer, ["Cms::settings"], { exports: true })
+  const lines = () => [...doc.querySelectorAll(".cms-exports > li")].map((line) => line.textContent)
+  expect(lines()).toEqual(["2026-12-18 10:00 UTC 2.5 MB"])
+  expect(doc.querySelector(".cms-exports a")!.getAttribute("href")).toBe(item.url)
+  await click("Make an export")
+  expect(doc.querySelector("main")!.textContent).toContain("An export is being made")
+  await click("Make an export")
+  expect(calls.filter(({ method }) => method === "POST")).toEqual([
+    { method: "POST", url: "/admin/api/exports", body: {} },
+  ])
+  listed = { items: [item], failed: "next" }
+  await click("Refresh")
+  expect(doc.querySelector("main")!.textContent).toContain("The last export could not be made")
+  const none = await mount("/admin/settings", answer, [], { exports: true })
+  expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
+})
+
+test("a list of exports that comes after a newer one is not shown", async () => {
+  const { window } = new JSDOM("<!doctype html>", { url: "https://a.test/admin/settings" })
+  const answers: Array<(listed: object) => void> = []
+  const { element } = exportsSection({
+    doc: window.document as unknown as Document,
+    api: {
+      get: () => new Promise((resolve) => answers.push((data) => resolve({ ok: true, data } as never))),
+    } as unknown as AdminApi,
+  })
+  const press = [...element.querySelectorAll("button")].find(({ textContent }) => textContent === "Refresh")!
+  press.click()
+  answers[1]!({ items: [] })
+  await settle()
+  answers[0]!({ items: [], pending: "old" })
+  await settle()
+  expect(element.textContent).not.toContain("An export is being made")
 })
 
 test("a domain change whose CDN copies could not be purged says so on the settings page", async () => {

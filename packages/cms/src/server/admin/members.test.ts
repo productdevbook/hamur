@@ -55,6 +55,7 @@ const deps: AdminDeps = {
     plan: "free",
     plans: { free: "rows", pro: "rows", own: "database" },
     isolation: "rows",
+    graceDays: 30,
   },
   siteOf: async (_event, id) => (id === "base" ? { name: "Example", url: "https://example.com" } : undefined),
   handoff: async (_event, tenant) => {

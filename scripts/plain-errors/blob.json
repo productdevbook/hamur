@@ -36,5 +36,11 @@
       "message": "`S3 POST s3://${credentials().bucket}/${base}${pathname} completed but HEAD found no object`",
       "reason": "protocol"
     }
+  ],
+  "packages/blob/src/drivers/write-whole.ts": [
+    {
+      "message": "The file system took no more bytes",
+      "reason": "protocol"
+    }
   ]
 }

@@ -5,6 +5,12 @@
       "reason": "protocol"
     }
   ],
+  "packages/cms/src/server/purge.ts": [
+    {
+      "message": "`${before} is still in the blob store after its delete`",
+      "reason": "fault"
+    }
+  ],
   "packages/cms/src/server/rebuild.ts": [
     {
       "message": "cms.rebuildHook must be an https URL",
@@ -17,6 +23,12 @@
     {
       "message": "`${host} answered ${status}`",
       "reason": "protocol"
+    }
+  ],
+  "packages/cms/src/server/tar.ts": [
+    {
+      "message": "`${file.name} has ${sent} bytes where ${file.size} were announced`",
+      "reason": "fault"
     }
   ]
 }

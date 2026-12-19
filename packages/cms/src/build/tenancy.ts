@@ -6,7 +6,7 @@ import { rowMarkdown } from "./entries.ts"
 /** `cms.tenancy` as the admin reads it; a new site has the first plan of `cms.plans`. */
 function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | undefined {
   if (tenancy === false) return undefined
-  const { baseDomain, signup, dnsResolver } = tenancy
+  const { baseDomain, signup, graceDays, dnsResolver } = tenancy
   const names = Object.keys(plans).length ? Object.keys(plans) : ["free"]
   const isolations = Object.fromEntries(names.map((name) => [name, plans[name]?.isolation ?? tenancy.isolation]))
   const plan = names[0]!
@@ -16,6 +16,7 @@ function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | un
     plan,
     plans: isolations,
     isolation: isolations[plan]!,
+    graceDays,
     ...(dnsResolver === undefined ? {} : { dnsResolver }),
   }
 }

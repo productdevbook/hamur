@@ -143,6 +143,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                         editable: state.can.includes("Cms::settings"),
                         collections: state.collections,
                         domains: state.domains === true,
+                        exports: state.exports === true,
                       }).element
                     : collection && page.name === "list"
                       ? listPage({ ...context, collection }).element

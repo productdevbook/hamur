@@ -28,6 +28,8 @@ export interface AdminState {
   noInvites?: string
   /** Set on a site with domains of its own, which the settings page then lists. */
   domains?: true
+  /** Set where the site can be exported, which the settings page then offers. */
+  exports?: true
   /** With `cms.tenancy`, the page of the user's sites on the base host; unset on a site while the base site has no `url`. */
   allSites?: string
   /** Set on the base host for a user with the platform role, whose navigation links the platform page. */
@@ -202,6 +204,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     ...(missing === undefined ? {} : { noInvites: missing }),
     blocks: deps.blocks?.list ?? [],
     ...(hasDomains(event, deps) ? { domains: true as const } : {}),
+    ...(deps.exports ? { exports: true as const } : {}),
     ...(allSites === undefined ? {} : { allSites }),
     ...(atBase && (await isPlatform(deps, user)) ? { platformRole: true as const } : {}),
     ...(deps.markdown ? { markdown: true as const } : {}),

@@ -197,4 +197,18 @@ export const DIAGNOSTICS = {
       "A page of a static build names an SVG file of the media library, or one of a type the CMS does not know. Either can carry script, so a server sends it with `content-disposition: attachment`. The host of this preset reads no header from the build and would show the file as a page of the site.",
     fix: "Build with `vercel-static`, `netlify-static`, `cloudflare-static` or `cloudflare-pages-static`, whose hosts read the header, or with a server preset, or name another file in the page.",
   },
+  HAMUR_E7130: {
+    title: "hamur cms export lacks an option",
+    message: "hamur cms export needs --to <file>, --site <site URL> and --token <access token>",
+    cause:
+      "`hamur cms export` was run without `--to`, `--site` or `--token`, or `--site` is not an `http:` or `https:` URL.",
+    fix: "Name the file to write, the URL of the site and an access token of a user who may change its settings.",
+  },
+  HAMUR_E7131: {
+    title: "hamur cms export could not fetch the export",
+    message: "hamur cms export: {site} {problem}",
+    cause:
+      "The site refused the request, its export failed, the archive was not there after an hour, or `--site` is a plain `http:` URL of another machine, to which no token is sent. The message says which.",
+    fix: "Use the `https:` URL of the site, and check that the token is of an admin of the site whose token may be used there. For a failed export read the log of the site's server.",
+  },
 } as const satisfies Record<string, DiagnosticRow>
