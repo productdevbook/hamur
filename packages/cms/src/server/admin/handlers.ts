@@ -15,6 +15,7 @@ import {
 import { admin as adminURL, limits, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
+import { derivedCode } from "hamur/server/internal"
 import { appFiles } from "../app-files.ts"
 import { asToken } from "../as-token.ts"
 import { handoffURL } from "../handoff.ts"
@@ -62,6 +63,7 @@ export const deps: AdminDeps = {
   limits,
   exports: siteExports,
   ...(localePath ? { localePath } : {}),
+  ...(import.meta.dev ? {} : { setupCode: () => derivedCode("hamur-cms-setup") }),
   ...(tenancy ? { tenancy } : {}),
   siteOf: siteById,
   handoff: (event, tenant) => handoffURL(event, tenant, adminURL),

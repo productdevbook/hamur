@@ -1,0 +1,7 @@
+import { std } from "hamur/server"
+
+/** The form the admin shows for a callout, and the check of every save that has one. */
+export const propsSchema = std.object({
+  type: std.enum(["tip", "warning"]),
+  title: std.optional(std.string({ max: 100 })),
+})

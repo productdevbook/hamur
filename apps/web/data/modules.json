@@ -27,6 +27,15 @@
     "firstParty": true
   },
   {
+    "name": "cms",
+    "npm": "@hamur/cms",
+    "description": "Pages, posts and media edited in an admin; needs content, db, auth and blob",
+    "category": "Content",
+    "frameworks": "all",
+    "repo": "https://github.com/productdevbook/hamur",
+    "firstParty": true
+  },
+  {
     "name": "content",
     "npm": "@hamur/content",
     "description": "Markdown and data collections",

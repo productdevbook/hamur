@@ -453,7 +453,7 @@ describe("hamur init --template", () => {
       )
       expect([unknown.code, unknown.stderr.trim()]).toEqual([
         2,
-        `${failureText("HAMUR_E0164", 'Unknown starter "nope"; use one of: basic, blog, docs, api, graphql, i18n, realtime, saas')}`,
+        `${failureText("HAMUR_E0164", 'Unknown starter "nope"; use one of: basic, blog, docs, api, graphql, i18n, realtime, saas, cms')}`,
       ])
       expect(served.paths).toEqual([])
       const missing = await hamurWith(

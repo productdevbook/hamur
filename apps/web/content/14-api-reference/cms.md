@@ -4,6 +4,14 @@ The first-party CMS module: pages, posts, menus and media edited while the site 
 
 @include samples/cms/config.ts
 
+A new site starts from the `cms` starter: pages and posts in a layout with the main menu, an RSS feed, accounts with a sign-up and sign-in page, and one config for a server with SQLite and for Cloudflare with D1 and R2. Its `README.md` has the commands for both. On Cloudflare it needs the Workers Paid plan, since its accounts have a password: Workers Free stops a request after 10 ms of CPU time, and [one password hash takes about 0.6 s](/auth):
+
+@include samples/cms/starter.sh
+
+In an app you have, add the module with the ones it needs, in this order:
+
+@include samples/cms/add.sh
+
 ### `default`
 
 The module, as `defineModule({ meta: { name: "cms" } })`. Its setup checks the options (a wrong value is a build error naming the option), fails the build when one of the modules it needs is not in `use`, and adds its SQL migrations to the folders `@hamur/db` applies to `cms.connection`.
@@ -56,7 +64,7 @@ interface CmsOptions {
   > // { free: {} }
   extensions?: string[] // []
   themes?: string[] // []
-  retentionDays?: number // 30
+  retentionDays?: number // 30: how long the revisions of an entry deleted for good are kept
 }
 ```
 
@@ -316,7 +324,7 @@ An entry is in one status, and moves only as the table says:
 | `published` | yes, until `unpublish_at` | `draft`, `archived`                 |
 | `archived`  | no                        | `draft`                             |
 
-The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions`. A delete that a restore beats answers 409 and writes no audit row. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it.
+The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions` for [`cms.retentionDays` days](#how-long-a-deleted-entry-is-kept). A delete that a restore beats answers 409 and writes no audit row. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it, and is at version 1 once none is.
 
 Every write of an entry (a create, a save, a review, a publish or schedule, a move of its dates, an unpublish, an archive, a trash, a restore) is one `db.batch`, atomic on every connector, D1 included: an `UPDATE` of the row that requires the version the editor loaded and stamps the write's own id, then the revision and the `cms_audit` row, both selected by that id. A write that lost to another one changes nothing and answers 409 with the version it had and the version now:
 
@@ -503,6 +511,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the settings: the site's feeds, [time zone](#dates-and-the-time-zone) and [webhooks](#webhooks)                | `/settings`                      |
 | the sites of the user, on the base host with `cms.tenancy`                                                     | `/sites`                         |
 | the sites made at run time, on the base host for the platform role                                             | `/platform`                      |
+| [the setup](#the-first-setup) of a new site, 404 once it is done                                               | `/setup`                         |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -540,7 +549,7 @@ A component is a block of the editor by its schema. The form of its props is bui
 
 @include samples/cms/app/components/content/Callout.ts
 
-The page that shows the entry passes each block to `ContentRenderer` under its name in kebab case (`callout`, `my-card` for `MyCard`), as for [every document rendered at run time](/markdown#markdown-components): the editor finds a block by its file, a page does not. A block the page does not pass shows its content without the component, and the server logs `[markdown] no component for "callout"` once:
+The page that shows the entry renders a block with the same file, found by its name in kebab case (`callout`, `my-card` for `MyCard`), as for [every document rendered at run time](/markdown#markdown-components), so `ContentRenderer` needs no list. `components` gives a name another component:
 
 @include samples/cms/page.ts
 
@@ -560,6 +569,23 @@ cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; 
 ```
 
 `/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+
+#### The first setup
+
+The base site of a fresh database has no row in `cms_tenants` and no member. Until it has, `<admin.path>` sends every signed-in user to `<admin.path>/setup`, which asks for the name of the site and offers sample content: a page at `/`, one entry in each other page collection whose schema takes a `title` alone, each published, and the menu `main`. The user who completes it is the site's `admin`. The account is one of your app: the wizard makes none, so `auth.redirect.login` has to lead to a page where a visitor can sign up or in.
+
+Whoever reaches a new site first could set it up, so outside `hamur dev` the page asks for a **setup code**. The server writes it to its log each time the page is opened, at most once a minute, at the level `fatal`, so every [log level](/observability) but `silent` shows it:
+
+```
+cms: this site is not set up yet; its setup code is 0f8e4c2ab97d4b6f8c31d05a7e92b4c6
+```
+
+- On a server, read the log of the process: the terminal, `journalctl`, `docker logs`.
+- On Cloudflare, run `bunx wrangler tail --config .output/wrangler.json` and open the page again, or read the Worker's logs in the dashboard.
+
+The code is made from `HAMUR_KEY`, so every instance asks for the same one and a restart does not change it; another key does. A user may try 10 codes an hour on each instance, or on all of them together when the [storage](/storage-and-cache) mount `ratelimit` is shared.
+
+Once the site has its row the page and `POST setup` are 404, and of two users who send the form at the same moment one becomes the admin. A setup that stops halfway is open to the same user again, without the code, and keeps what it wrote. A site that has members already, such as one seeded with SQL, sends nobody to the wizard: its admins, and the platform role of `cms.users`, may open `<admin.path>/setup` to give it its row, and anyone else gets 403 `This site has members already; only an admin of them may set it up.` The sites of `site.tenants` and of `cms.tenancy` have no wizard.
 
 #### Writes
 
@@ -591,6 +617,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST domains/<host>/check`                 | `{}`                                                                  | `{ host, verified, primary, record?, notice? }`                                                                                                                                                                        |
 | `PATCH domains/<host>`                      | `{ primary: true }`                                                   | `{ host, verified, primary, record?, notice? }`                                                                                                                                                                        |
 | `DELETE domains/<host>`                     | `{}`                                                                  | `{ host, notice? }`                                                                                                                                                                                                    |
+| `POST setup`, on the base site              | `{ name, code?, sample? }`, from a signed-in user                     | 201 `{ url }`, the admin of the site; `sample: true` writes the sample content                                                                                                                                         |
 | `POST signup`, on the base host             | `{ name, slug }`, from any signed-in user                             | 201 `{ tenant, url, notice? }`, the [handoff](#signup) to the new site; 200 when the user has it already                                                                                                               |
 | `GET sites`, on the base host               | —, from any signed-in user                                            | `{ items }`, each `{ id, name, host, role }`, the [sites of the user](#your-sites)                                                                                                                                     |
 | `POST sites/<id>/handoff`, on the base host | `{}`, from any signed-in user                                         | `{ url }`, the link that opens the admin of a site of the user                                                                                                                                                         |
@@ -677,7 +704,7 @@ What a block may not carry answers the same way: `block "Callout" at body.childr
 
 A component whose props cannot be checked may only be kept, with the same props and slots the entry already has: `block "Note" at body.children[2]: the component exports no propsSchema, so its props cannot be checked`, or `the propsSchema gives no JSON Schema, so the names of its props are not known`.
 
-A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`. It names the `version` it opened: without it the answer is 400 `version must be the version of the settings you opened, an integer (got undefined)`, and when another save came first it is 409 `These settings changed since you opened them (version 1, now 2). Reload to see the changes.` and nothing is written.
+A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`; the base site gets its row from [the first setup](#the-first-setup). A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`. It names the `version` it opened: without it the answer is 400 `version must be the version of the settings you opened, an integer (got undefined)`, and when another save came first it is 409 `These settings changed since you opened them (version 1, now 2). Reload to see the changes.` and nothing is written.
 
 #### The history of an entry
 
@@ -700,7 +727,26 @@ A restore of a revision asks `Cms::update` and is a save: it writes the path, th
 
 The trash lists the entries of every collection that the member may `Cms::readDrafts`. A restore asks `Cms::restore`, brings the entry back in the status it had and counts against the [plan](#plans-and-usage); "Delete for good" asks `Cms::delete`.
 
-An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list, and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list for [`cms.retentionDays` days](#how-long-a-deleted-entry-is-kept), and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+
+#### How long a deleted entry is kept
+
+A delete for good takes the entry from `cms_entries` at once. The text of its versions stays in `cms_revisions` for `cms.retentionDays` days, 30 by default, counted from that delete and not from the day the entry went to the trash. After that the task `cms:purge`, every night at `30 3 * * *` (UTC) with or without `cms.tenancy`, removes them, on a suspended site too. In between the admin shows them no more, but an [export](#suspend-export-and-delete-a-site) of the site holds them. An edit of a file entry that was dropped is such a delete, whose versions the editor still lists until they go. An entry in the trash keeps its versions however long it is there, and an entry made again under the id of a deleted one keeps its own.
+
+The row of the delete stays in `cms_audit`. It names the collection, the id, the version, the user and the time, and holds no field of the entry.
+
+A run reads the audit log 500 rows at a time and deletes at most 100 versions a batch. It keeps its place in the `data` storage mount, so one that fails or is cut short, as the first on a large table may be, is gone on with the next night; a run that reached the end starts over. A site that fails is logged, `cms: the revisions of the deleted entries of site "a" could not be removed; a later cms:purge removes them`, and holds back no other. The versions of a delete that `cms:announce` has not told yet wait for it. The task runs under `withLock("cms:purge")`, so it needs the `data` storage mount `cms:due` needs. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
+
+To remove the text at once, for a request to erase it, delete the entry for good and then its versions on the `cms.connection` database. The tenant of an app without `cms.tenancy` is `base`:
+
+```sql
+delete from cms_revisions
+where tenant_id = 'base' and collection = 'posts' and entry_id = 'a'
+  and not exists (select 1 from cms_entries where tenant_id = 'base' and collection = 'posts' and id = 'a')
+  and not exists (select 1 from cms_deletes where tenant_id = 'base' and collection = 'posts' and entry_id = 'a');
+```
+
+It removes nothing while the entry exists, in the trash too, or while its delete is not announced, which takes a minute at most where `cms:due` runs: run it again then. A backup of the database and an export made before still hold the text. The next export of the site takes the place of the last one.
 
 #### The audit log
 
@@ -1027,7 +1073,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ### Plans and usage
 
-`cms.plans` names the plans and what each allows; a limit left out is no limit. A new site has the first plan, and the [platform page](#the-platform-page) gives a site another. A site whose plan `cms.plans` no longer has is held to the limits of the first one; the server logs it once, `cms: site "a" has the plan "old", which cms.plans does not have; it is held to the limits of "free"`, and the platform page says so.
+`cms.plans` names the plans and what each allows; a limit left out is no limit. A new site has the first plan, and the [platform page](#the-platform-page) gives a site another. A site whose plan `cms.plans` no longer has is held to the limits of the first one; the server logs it once, `cms: site "a" has the plan "old", which cms.plans does not have; it is held to the limits of "free"`, and the platform page says so. The base site is the operator's own and has no plan: what it holds is counted, and no limit refuses it a write.
 
 @include samples/cms/plans-config.ts
 
@@ -1042,7 +1088,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 The first three are counted in `cms_usage` by the batch that writes, and the statement that adds the row asks for the room, so writes at the same moment do not pass a limit, on any connector. A trash and a delete make room at once. An entry of the app's files counts once the site has edited it, and a hidden one does not. At the limit a restore is refused as a create is, and an entry that is there can still be saved. A change to a plan that allows less deletes nothing: the next write that adds is refused.
 
-Every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
+With `cms.tenancy`, every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
 
 **Requests** are counted only when a plan sets `requests`, for every site made at run time. A page from the app's page cache counts, as do the API and the files of the library. These do not:
 
@@ -1248,7 +1294,7 @@ In a cached answer it adds the tag `cms:<tenant>:menus`, which every menu write 
 function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
 ```
 
-The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings.timeZone` is the [time zone](#dates-and-the-time-zone) of a site that chose one. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site before [its setup](#the-first-setup)). The `plan` of the base site is the column's default, `free`, and [limits nothing](#plans-and-usage). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings.timeZone` is the [time zone](#dates-and-the-time-zone) of a site that chose one. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
 
 ### `cmsEntry`
 

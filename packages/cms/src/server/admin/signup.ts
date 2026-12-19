@@ -30,7 +30,8 @@ interface NewSite {
   host: string
 }
 
-function newSite({ slug, name }: Record<string, unknown>, baseDomain: string): NewSite {
+/** The `name` of a site as a body sends it, trimmed, or the 400. */
+export function siteName(name: unknown): string {
   if (
     typeof name !== "string" ||
     name.trim() === "" ||
@@ -42,6 +43,11 @@ function newSite({ slug, name }: Record<string, unknown>, baseDomain: string): N
       status: 400,
       message: `name must be a string of 1 to ${NAME_MAX} characters (got ${shown(name)})`,
     })
+  return name.trim()
+}
+
+function newSite({ slug, name: given }: Record<string, unknown>, baseDomain: string): NewSite {
+  const name = siteName(given)
   const host = typeof slug === "string" && SLUG.test(slug) ? `${slug}.${baseDomain}` : undefined
   if (typeof slug !== "string" || host === undefined || host.length > 253)
     throw createError({
@@ -50,21 +56,27 @@ function newSite({ slug, name }: Record<string, unknown>, baseDomain: string): N
     })
   if (RESERVED.has(slug) || listedTenantId(slug) || configuredHost(host) !== undefined)
     throw createError({ status: 422, message: `${slug} is reserved; choose another address` })
-  return { slug, name: name.trim(), host }
+  return { slug, name, host }
 }
 
 /** One user's signups; the window counts a refused one too, since each reads which addresses are taken. */
 const limit = rateLimit({ limit: 10, window: 3600, key: ({ input }) => `cms-signup:${String(input)}` })
 
-/** The first page collection without files whose schema takes a title alone, which holds the new site's first page. */
-async function firstPage({ admin, schemas, mixed }: AdminDeps, name: string) {
-  const data = { title: name }
-  for (const { name: collection, type } of admin.collections) {
-    if (type !== "page" || mixed?.collections.includes(collection)) continue
-    const result = await schemas[collection]?.["~standard"].validate(data)
-    if (!result?.issues) return { collection, id: "index", data, body: ["root", {}, ["p", {}, `Welcome to ${name}.`]] }
-  }
-  return undefined
+/** The page collections without files whose schema takes a title alone, which can hold the first pages of a site. */
+export async function titledPages({ admin, schemas, mixed }: AdminDeps, title: string): Promise<string[]> {
+  const pages = admin.collections.filter(({ name, type }) => type === "page" && !mixed?.collections.includes(name))
+  const results = await Promise.all(pages.map(({ name }) => schemas[name]?.["~standard"].validate({ title })))
+  return pages.filter((_, index) => !results[index]?.issues).map(({ name }) => name)
+}
+
+export const welcomeBody = (name: string) => ["root", {}, ["p", {}, `Welcome to ${name}.`]]
+
+/** The new site's first page, in the first collection that can hold one. */
+async function firstPage(deps: AdminDeps, name: string) {
+  const [collection] = await titledPages(deps, name)
+  return collection === undefined
+    ? undefined
+    : { collection, id: "index", data: { title: name }, body: welcomeBody(name) }
 }
 
 /** Every row of a new site, `provisioning`, as one `db.batch`: the site, its domain, its admin, its first page, its main menu and their counts. */
