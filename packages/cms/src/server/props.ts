@@ -2,6 +2,7 @@ import type { MdElement, MdNode, MdProps } from "hamur/markdown"
 import { markdownNodes } from "hamur/markdown/internal"
 import { useLogger, type StandardSchemaV1 } from "hamur/server"
 import {
+  ACTING_SLOTS,
   allowedBlock,
   componentName,
   dataProblem,
@@ -9,6 +10,7 @@ import {
   documentElements,
   elementsOf,
   entryNameIn,
+  IMAGE_SCHEMES,
   isComponent,
   isElement,
   isKnownTag,
@@ -19,6 +21,7 @@ import {
   placeText,
   richTextProblem,
   richTexts,
+  safeUrl,
   slotNames,
   VALUE_DEPTH_MAX,
   VALUES_MAX,
@@ -68,8 +71,8 @@ export interface SavedDocuments {
   form: unknown
   data: Record<string, unknown> | undefined
   body: unknown
-  /** The `data` and `body` the entry has now; read when a block whose props cannot be checked is sent. */
-  stored(): Promise<{ data: unknown; body: unknown } | undefined>
+  /** The `data` and `body` the entry has now; read when something is sent that only an entry which holds it may keep. */
+  stored: StoredEntry
 }
 
 /** The block of `blocks` a component is, and its `propsSchema`. */
@@ -106,9 +109,104 @@ const canonical = (value: unknown): string =>
       : item,
   )
 
-/** What a component must have in common with a stored one to be kept: its tag, props and slots; `undefined` when its props are past every bound. */
-const keptKey = (node: MdElement): string | undefined =>
-  outgrows(node[1], VALUE_DEPTH_MAX) ? undefined : canonical([node[0], node[1], slotNames(node)])
+const htmlOf = (node: MdElement) =>
+  node
+    .slice(2)
+    .filter((child) => typeof child === "string")
+    .join("")
+    .trim()
+
+/**
+ * What an element must have in common with a stored one to be kept: the text of HTML, the address and the handlers of a link or an image, else its tag, props
+ * and slots; `undefined` when its props are past every bound.
+ */
+function keptKey(node: MdElement): string | undefined {
+  const [tag, props] = node
+  if (tag === "html") return `html ${htmlOf(node)}`
+  if ((tag === "a" && typeof props.href === "string") || (tag === "img" && typeof props.src === "string"))
+    return canonical([tag, props.href ?? props.src, Object.entries(props).filter(([name]) => /^on/i.test(name))])
+  return outgrows(props, VALUE_DEPTH_MAX) ? undefined : canonical([tag, props, slotNames(node)])
+}
+
+/** The keys a stored element keeps: HTML with a blank line in it reads back from its source as one node for each part. */
+const keptKeys = (node: MdElement): Array<string | undefined> =>
+  node[0] === "html"
+    ? [
+        keptKey(node),
+        ...htmlOf(node)
+          .split(/\n[ \t]*\n/)
+          .map((part) => keptKey(["html", {}, part])),
+      ]
+    : [keptKey(node)]
+
+/** The `data` and `body` of an entry as it is stored. */
+export type StoredEntry = () => Promise<{ data: unknown; body: unknown } | undefined>
+
+/** Whether the stored entry, read when it is first asked for, holds an element already. */
+export function keptIn(stored: StoredEntry): (node: MdElement) => Promise<boolean> {
+  let kept: Promise<Set<string | undefined>> | undefined
+  return async (node) => {
+    kept ??= stored().then((now) => new Set(storedElements([now?.body, now?.data]).flatMap(keptKeys)))
+    const key = keptKey(node)
+    return key !== undefined && (await kept).has(key)
+  }
+}
+
+/** Why no editor adds `node`, an element that is no component, and the text of it that is refused. */
+export function contentProblem(node: MdElement): { message: string; text: string } | undefined {
+  const [tag, props] = node
+  if (tag === "html") {
+    const [first = ""] = htmlOf(node).split("\n")
+    return first === "" ? undefined : { message: `Raw HTML is not taken: ${first.slice(0, 60)}`, text: first }
+  }
+  if (tag === "a" && typeof props.href === "string" && !safeUrl(props.href))
+    return {
+      message: `A link is a path, or a URL of http, https, mailto, tel or sms (got ${JSON.stringify(props.href.slice(0, 60))})`,
+      text: props.href,
+    }
+  if (tag === "img" && typeof props.src === "string" && !(props.src !== "" && safeUrl(props.src, IMAGE_SCHEMES)))
+    return {
+      message: `An image is a path, or a URL of http or https (got ${JSON.stringify(props.src.slice(0, 60))})`,
+      text: props.src,
+    }
+  const name = Object.keys(props).find(
+    (key) => /^on/i.test(key) || (tag === "span" && ACTING_SLOTS.has(key.toLowerCase())),
+  )
+  return name === undefined
+    ? undefined
+    : { message: `${JSON.stringify(name)} cannot be an attribute of ${JSON.stringify(tag)}`, text: name }
+}
+
+/**
+ * The walk of a save over its documents, and over the elements and documents in the props of each component: `document` gives what
+ * `refusal` makes of the first that is no Markdown AST, or what `check` gives for an element; `elements` does so for any JSON but `own`.
+ */
+export function walkDocuments<R>(
+  check: (node: MdElement, at: () => Place) => Promise<R | undefined>,
+  refusal: (problem: Issue) => R,
+  own: ReadonlySet<unknown> = new Set(),
+) {
+  const document = async (text: RichText, at: () => Place): Promise<R | undefined> => {
+    const problem = richTextProblem({ ...text, at: [] })
+    if (problem) return refusal({ ...problem, path: [...at(), ...problem.path] })
+    for (const { node, at: place } of documentElements(text.value as MdNode, at)) {
+      const refused = (await check(node, place)) ?? (await elements(node[1], () => [...place(), "props"]))
+      if (refused) return refused
+    }
+    return undefined
+  }
+  const elements = async (value: unknown, at: () => Place): Promise<R | undefined> => {
+    for (const found of elementsOf(value, (one) => own.has(one))) {
+      const place = () => [...at(), ...found.at()]
+      const refused = isRoot(found.node)
+        ? await document({ value: found.node, at: [], required: false }, place)
+        : await check(found.node, place)
+      if (refused) return refused
+    }
+    return undefined
+  }
+  return { document, elements }
+}
 
 /** The issues of a component node at a save, and the first as the message names it. */
 async function blockIssues(
@@ -150,7 +248,7 @@ async function blockIssues(
  * The first document of a save the CMS does not store: one that is no Markdown AST within the bounds, is required and holds no node, or has a
  * block that carries what its `propsSchema` does not declare or refuses. An element anywhere else in `data`, in a prop too, is checked as a
  * block, since a renderer takes it without a document around it. The props of a component whose schema names none cannot be checked, so it is
- * stored only as the entry has it already. A name every entry has itself is no field of `data`, and `data` has bounds of its own.
+ * stored only as the entry has it already; so is what no editor adds, `contentProblem`. A name every entry has itself is no field of `data`, and `data` has bounds of its own.
  */
 export async function refuseDocuments(
   blocks: AppBlocks,
@@ -168,13 +266,12 @@ export async function refuseDocuments(
   const over = data && dataProblem(data, (value) => own.has(value) || isRoot(value))
   if (over) return refusal(over)
 
-  let kept: Promise<Set<string | undefined>> | undefined
-  const isKept = async (node: MdElement) => {
-    kept ??= stored().then((now) => new Set(storedComponents([now?.body, now?.data]).map(keptKey)))
-    const key = keptKey(node)
-    return key !== undefined && (await kept).has(key)
-  }
-  const block = async (node: MdElement, at: () => Place): Promise<Refusal | undefined> => {
+  const isKept = keptIn(stored)
+  const check = async (node: MdElement, at: () => Place): Promise<Refusal | undefined> => {
+    if (!isComponent(node[0])) {
+      const problem = contentProblem(node)
+      return problem && !(await isKept(node)) ? refusal({ message: problem.message, path: at() }) : undefined
+    }
     const refused = await blockIssues(blocks, node, at, () => isKept(node))
     return (
       refused && {
@@ -183,29 +280,7 @@ export async function refuseDocuments(
       }
     )
   }
-  const document = async (text: RichText, at: () => Place): Promise<Refusal | undefined> => {
-    const problem = richTextProblem({ ...text, at: [] })
-    if (problem) return refusal({ ...problem, path: [...at(), ...problem.path] })
-    for (const { node, at: place } of documentElements(text.value as MdNode, at)) {
-      const refused =
-        (isComponent(node[0]) ? await block(node, place) : undefined) ??
-        (await elements(node[1], () => [...place(), "props"]))
-      if (refused) return refused
-    }
-    return undefined
-  }
-  const elements = async (value: unknown, at: () => Place): Promise<Refusal | undefined> => {
-    for (const found of elementsOf(value, (one) => own.has(one))) {
-      const place = () => [...at(), ...found.at()]
-      const refused = isRoot(found.node)
-        ? await document({ value: found.node, at: [], required: false }, place)
-        : isComponent(found.node[0])
-          ? await block(found.node, place)
-          : undefined
-      if (refused) return refused
-    }
-    return undefined
-  }
+  const { document, elements } = walkDocuments(check, refusal, own)
 
   for (const text of texts) {
     const refused = await document(text, () => text.at)
@@ -214,14 +289,14 @@ export async function refuseDocuments(
   return elements(data, () => [])
 }
 
-/** Every component node in `value`, in its documents too. */
-function storedComponents(value: unknown): MdElement[] {
+/** Every element in `value`, in its documents too. */
+function storedElements(value: unknown): MdElement[] {
   const found: MdElement[] = []
   const left: unknown[] = [value]
   while (left.length) {
     const one = left.pop()
     if (typeof one !== "object" || one === null) continue
-    if (isElement(one) && isComponent(one[0])) found.push(one)
+    if (isElement(one)) found.push(one)
     for (const item of Object.values(one)) left.push(item)
   }
   return found

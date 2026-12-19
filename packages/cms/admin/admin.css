@@ -233,6 +233,12 @@ hamur-checkbox[data-checked] {
   border-radius: 0.5rem;
 }
 
+.cms-source {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+}
+
 .cms-toolbar {
   position: sticky;
   top: 0;
@@ -244,6 +250,7 @@ hamur-checkbox[data-checked] {
   background: Canvas;
 }
 
+.cms-document > .cms-actions [aria-pressed="true"],
 .cms-toolbar [aria-pressed="true"] {
   background: #2563eb;
   color: white;

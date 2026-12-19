@@ -393,6 +393,29 @@ async function livePreview(event: HamurEvent, deps: AdminDeps, db: Database, ten
   return answer({ url: `${page.pathname}${page.search}` })
 }
 
+/**
+ * `POST markdown`: the nodes of the Markdown source of a document of the entry `id`, or of a new one without it, for a member who may save
+ * that entry; it stores nothing. 404 where the server does not run on Bun.
+ */
+async function markdownNodes(
+  event: HamurEvent,
+  deps: AdminDeps,
+  user: string,
+  made: readonly SiteCollection[],
+  { collection, id, markdown }: Body,
+): Promise<Response> {
+  if (event.request.method !== "POST" || !deps.markdown) return answerMessage(404, "Not Found")
+  if (typeof collection !== "string") throw bad(`collection must be a string (got ${shown(collection)})`)
+  if (id !== undefined && typeof id !== "string") throw bad(`id must be a string (got ${shown(id)})`)
+  if (typeof markdown !== "string") throw bad(`markdown must be a string (got ${shown(markdown)})`)
+  const { db, tenant } = (await openCollection(event, deps, user, collection, made)).writer
+  if (id === undefined) await allow(event, tenant, "Cms::create", { collection })
+  else await allow(event, tenant, "Cms::update", { collection, id })
+  const stored = async () =>
+    id === undefined ? undefined : (await readEntry(db, tenant, collection, id, await filesOf(deps, collection)))?.entry
+  return answer({ body: await deps.markdown(markdown, stored) })
+}
+
 /** The segments of the path below `<admin.path>/api/`, decoded. */
 function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   const path = appPathOf(deps.admin.baseURL, new URL(event.request.url).pathname)
@@ -851,6 +874,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answer(await listAudit(event, deps, access.user, auditQuery(new URL(event.request.url).searchParams)))
   }
   if (first === "preview" && collection === undefined) return livePreview(event, deps, db, tenant, body)
+  if (first === "markdown" && collection === undefined) return markdownNodes(event, deps, access.user, made, body)
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
     return menus(event, { db, tenant, user: access.user, ...announce }, names, collection, body)

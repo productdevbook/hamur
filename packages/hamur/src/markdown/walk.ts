@@ -177,11 +177,18 @@ export function preProps(language: string, fence: FenceMeta | undefined, code: s
   return own
 }
 
+/** The text from the first `open` to the `close` after it; a pattern reads the rest of the text again for each `open` that is not closed. */
+function between(text: string, open: string, close: string): string | undefined {
+  const start = text.indexOf(open)
+  const end = start === -1 ? -1 : text.indexOf(close, start)
+  return end === -1 ? undefined : text.slice(start + 1, end)
+}
+
 /** The `filename` (`[name]`) and `highlights` (`{1,3-4}`) a fence's meta string gives; `where` starts the message of a bad line list. */
 export function fenceMeta(meta: string, where = ""): FenceMeta {
-  const filename = /\[([^\]]*)\]/.exec(meta)?.[1]
+  const filename = between(meta, "[", "]")
   const ranges: Array<[number, number]> = []
-  const list = /\{([^}]*)\}/.exec(meta)?.[1]
+  const list = between(meta, "{", "}")
   for (const part of list === undefined || list.trim() === "" ? [] : list.split(",")) {
     // Five digits at most, so a range cannot expand into millions of lines.
     const range = /^\s*(\d{1,5})\s*(?:-\s*(\d{1,5})\s*)?$/.exec(part)

@@ -101,19 +101,24 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     nav.replaceChildren(links())
   }
   const open = (path: string) => {
+    if (!mayLeave()) return
     view.history.pushState(null, "", `${state.base}${path}`)
     render()
   }
   let shows = 0
-  let leave: (() => void) | undefined
+  let edited: ReturnType<typeof editorPage> | undefined
+  let address = view.location.href
+  const mayLeave = () =>
+    !edited?.isDirty() || view.confirm("Leave this entry? What you changed since the last save is lost.")
   const editor = (opened: ReturnType<typeof editorPage>) => {
-    leave = opened.leave
+    edited = opened
     return opened.element
   }
   const render = () => {
     const own = ++shows
-    leave?.()
-    leave = undefined
+    edited?.leave()
+    edited = undefined
+    address = view.location.href
     const page = pageOf(state.base, view.location.pathname)
     const collection =
       page.name === "list" || page.name === "entry" || page.name === "new"
@@ -164,17 +169,26 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                                     ...context,
                                     collection,
                                     blocks: state.blocks,
+                                    markdown: state.markdown === true,
                                     media,
                                     ...(page.name === "entry" ? { id: page.id } : {}),
                                     created: (path) => {
-                                      if (own === shows) view.history.replaceState(null, "", `${state.base}${path}`)
+                                      if (own !== shows) return
+                                      view.history.replaceState(null, "", `${state.base}${path}`)
+                                      address = view.location.href
                                     },
                                   }),
                                 )
                               : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }
-  view.addEventListener("popstate", render)
+  view.addEventListener("popstate", () => {
+    if (mayLeave()) render()
+    else view.history.pushState(null, "", address)
+  })
+  view.addEventListener("beforeunload", (event) => {
+    if (edited?.isDirty()) event.preventDefault()
+  })
   doc.getElementById("admin")!.replaceChildren(nav, main)
   render()
 }
