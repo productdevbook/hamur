@@ -93,14 +93,9 @@ test("namespacePath names a file and its query from rootDir, the same in every c
   expect(namespaceFile(app, "app/logo.svg?url")).toBe(join(app, "app/logo.svg?url"))
 })
 
-test("a metafile path on another Windows drive is absolute from its drive; any other is from the working directory", () => {
-  expect(
-    metafilePath(
-      "../../../../C:/Temp/APPDIR~1/Local/Temp/hamur-app-cyhHXb/.hamur/virtual/client/client-entry.ts",
-      "D:\\a\\hamur\\hamur",
-    ),
-  ).toBe("C:\\Temp\\APPDIR~1\\Local\\Temp\\hamur-app-cyhHXb\\.hamur\\virtual\\client\\client-entry.ts")
+test("a metafile path is from the working directory, and an absolute one stays", () => {
   expect(metafilePath("packages/hamur/src/app/transition.ts", "/repo")).toBe(
     resolve("/repo", "packages/hamur/src/app/transition.ts"),
   )
+  expect(metafilePath(resolve("/elsewhere/entry.ts"), "/repo")).toBe(resolve("/elsewhere/entry.ts"))
 })

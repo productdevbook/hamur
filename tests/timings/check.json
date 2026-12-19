@@ -1477,7 +1477,6 @@
     "tests/utils/remove.test.ts": 108,
     "tests/browser/webauthn.test.ts": 108,
     "tests/browser/qwik-resume.test.ts": 108,
-    "packages/hamur/src/dev/bridge.test.ts": 108,
     "packages/adapter-react/src/action-failure-types.test.ts": 108,
     "packages/hamur/src/log/sink.test.ts": 108,
     "packages/hamur/src/shared/static.test.ts": 108,

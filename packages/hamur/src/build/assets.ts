@@ -1,6 +1,6 @@
 import { readFileSync, statSync } from "node:fs"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
-import { basename, extname, join, relative } from "node:path"
+import { basename, dirname, extname, join, relative } from "node:path"
 import { BUN_LOADER_EXTENSIONS } from "../shared/bun-loaders.ts"
 import { shownPath } from "../config/errors.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
@@ -9,7 +9,7 @@ import { clientOutDir } from "./client.ts"
 import type { HamurContext } from "./context.ts"
 import { readImageMeta } from "./image-size.ts"
 import { namespaceFile, namespacePath } from "./paths.ts"
-import { createImportReader, importUses } from "./import-attributes.ts"
+import { importUses, isTyped } from "./import-attributes.ts"
 import { publicFileAt } from "../kit/assets.ts"
 import { publicPath } from "./shared.ts"
 import { parseSvg } from "./svg.ts"
@@ -58,11 +58,6 @@ export const META_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "av
 export const PLACEHOLDER_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif"])
 export const SCRIPT_KINDS = new Set(["import-statement", "dynamic-import", "require-call"])
 const NAMESPACE = "hamur-asset"
-
-const clashError = (shown: string, types: Iterable<string>) => {
-  const [first, second] = [...types].sort((a, b) => Number(a === "file") - Number(b === "file") || a.localeCompare(b))
-  return new DiagnosticError("HAMUR_E1424", diagnostic("HAMUR_E1424", { shown, first: first!, second: second! }))
-}
 
 export function sha256Hex(data: string | Uint8Array): string {
   return new Bun.CryptoHasher("sha256").update(data).digest("hex").slice(0, 8)
@@ -151,8 +146,7 @@ export function svgModules(hamur: HamurContext) {
  * Loads a script import of an asset file as `export default "<url>"`, or, for the `hamur-asset` modules `hamur-query` resolves, as the `ImageMeta` of the file for `?meta`;
  * `url` names the file and may emit it. `?placeholder` loads the ThumbHash data URL of `Bun.Image#placeholder()`. A CSS
  * `url()` (kind `url-token`) keeps Bun's own handling unless `cssUrl` answers a URL for the file; `@import` is never touched.
- * An import with `with { type: "<t>" }`, `<t>` other than `"file"`, is Bun's: Bun 1.4.4 passes no attributes to `onResolve`,
- * so the importer's source says.
+ * An import with `with { type: "<t>" }`, `<t>` other than `"file"`, is Bun's.
  */
 export function assetPlugin(
   hamur: HamurContext,
@@ -163,17 +157,10 @@ export function assetPlugin(
   return {
     name,
     setup(build) {
-      const claimed = new Map<string, Set<string>>()
-      const read = createImportReader()
-      const typesOf = (importer: string, namespace: string, path: string): Set<string> | undefined => {
-        const uses = read(importer, namespace, path)
-        return uses && new Set(uses.map((use) => use.type))
-      }
-      build.onStart(() => claimed.clear())
       const metas = new Map<string, { mtimeMs: number; header: ReturnType<typeof readImageMeta> }>()
       build.onResolve(
         { filter: extensionFilter([...ASSET_EXTENSIONS, ...hamur.options.build.assetsInclude]) },
-        async ({ path, resolveDir, kind, importer, namespace }) => {
+        async ({ path, resolveDir, kind, importer, with: attributes }) => {
           if (kind === "url-token") {
             if (CSS_ROOT.test(path)) {
               const url = publicCssUrl(hamur, path, importer, resolveDir)
@@ -185,20 +172,9 @@ export function assetPlugin(
             if (external !== undefined) return { path: external, external: true }
             return bare ? { path: file } : undefined
           }
-          if (!SCRIPT_KINDS.has(kind)) return undefined
+          if (!SCRIPT_KINDS.has(kind) || isTyped(attributes)) return undefined
           const file = resolveAsset(hamur, path, resolveDir)
-          if (!file) return undefined
-          const types = new Set(typesOf(importer, namespace, path) ?? ["file"])
-          const seen = claimed.get(file)
-          if (seen) for (const type of seen) types.add(type)
-          claimed.set(file, types)
-          if (types.size > 1) {
-            if (seen && seen.size > 1) return undefined
-            throw clashError(shownPath(hamur.options.rootDir, file), types)
-          }
-          return types.has("file")
-            ? { path: namespacePath(hamur.options.rootDir, file), namespace: NAMESPACE }
-            : undefined
+          return file ? { path: namespacePath(hamur.options.rootDir, file), namespace: NAMESPACE } : undefined
         },
       )
       const placeholders = new Map<string, { mtimeMs: number; url: Promise<string> }>()
@@ -338,16 +314,14 @@ export function loaderGuard(hamur: HamurContext): Bun.BunPlugin {
   return {
     name: "hamur-loader-guard",
     setup(build) {
-      const read = createImportReader()
       build.onResolve(
         { filter: new RegExp(`\\.(?!(?:${[...known].join("|")})$)[A-Za-z0-9]+$`, "i") },
-        ({ path, importer, resolveDir, kind, namespace }) => {
-          if (!SCRIPT_KINDS.has(kind)) return undefined
+        ({ path, importer, resolveDir, kind, with: attributes }) => {
+          if (!SCRIPT_KINDS.has(kind) || isTyped(attributes)) return undefined
           const file = resolveAsset(hamur, path, resolveDir)
           if (!file) return undefined
           const extension = extname(file).slice(1).toLowerCase()
-          if (known.has(extension) || read(importer, namespace, path)?.some((use) => use.type !== "file"))
-            return undefined
+          if (known.has(extension)) return undefined
           throw new DiagnosticError(
             "HAMUR_E1427",
             diagnostic("HAMUR_E1427", { path: JSON.stringify(path), extension: JSON.stringify(extension) }),
@@ -373,7 +347,7 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
     sees: (path, namespace) => namespace === "file" && SOURCE.test(path) && !path.includes("/node_modules/"),
     code: /["']sqlite["']/,
     transform(_code, { path, source }) {
-      for (const [specifier, uses] of importUses(source!)) {
+      for (const [specifier, uses] of importUses(source!, path)) {
         const use = uses.find((entry) => entry.type === "sqlite")
         if (use)
           throw new DiagnosticError(
@@ -381,6 +355,56 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
             diagnostic("HAMUR_E1428", { specifier: JSON.stringify(specifier) }),
             { at: `${shownPath(hamur.options.rootDir, path)}:${use.line}:${use.column}` },
           )
+      }
+      return undefined
+    },
+  }
+}
+
+/**
+ * Bun's dev server loads a file once, with the first type it meets, where a build loads it once per type. A chain check of the
+ * dev client: it fails on a second type of a file; a plain import, `type: "file"` and a macro are not counted. See oven-sh/bun#51234.
+ */
+export function oneTypeStep(hamur: HamurContext): ChainStep {
+  const { rootDir } = hamur.options
+  const typedBy = new Map<string, Map<string, Set<string>>>()
+  const typedIn = (path: string, source: string) =>
+    [...importUses(source, path)].flatMap(([specifier, uses]) => {
+      const typed = uses.filter(({ type }) => type !== "file" && type !== "macro")
+      const file = typed.length ? resolveAsset(hamur, specifier, dirname(path)) : undefined
+      return file ? typed.map((use) => ({ ...use, file })) : []
+    })
+  /** An importer saved without the import, or removed, no longer gives the file that type. */
+  const still = async (path: string, file: string, type: string) =>
+    typedIn(
+      path,
+      await Bun.file(path)
+        .text()
+        .catch(() => ""),
+    ).some((use) => use.file === file && use.type === type)
+  return {
+    name: "hamur:one-type",
+    check: true,
+    files: SOURCE,
+    sees: (path, namespace) => namespace === "file" && SOURCE.test(path) && !path.includes("/node_modules/"),
+    code: /\b(?:with|assert)\s*[:{]/,
+    async transform(_code, { path, source }) {
+      for (const { file, type, line, column } of typedIn(path, source!)) {
+        const types = typedBy.get(file) ?? new Map<string, Set<string>>()
+        typedBy.set(file, types)
+        for (const [other, importers] of types) {
+          if (other === type) continue
+          for (const importer of importers) {
+            if (await still(importer, file, other))
+              throw new DiagnosticError(
+                "HAMUR_E1424",
+                diagnostic("HAMUR_E1424", { shown: shownPath(rootDir, file), first: other, second: type }),
+                { at: `${shownPath(rootDir, path)}:${line}:${column}` },
+              )
+            importers.delete(importer)
+          }
+        }
+        types.set(type, (types.get(type) ?? new Set()).add(path))
       }
       return undefined
     },
