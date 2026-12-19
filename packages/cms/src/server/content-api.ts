@@ -1,7 +1,17 @@
 import { createError, getQuery, noStore, type HamurEvent } from "hamur/server"
 import { restQuery } from "@hamur/content/db"
 import { adminAccess, NOT_A_MEMBER } from "./admin/access.ts"
-import { answer, answerRefusal, bad, bodyOf, entryChanges, openCollection, shown } from "./admin/api.ts"
+import {
+  answer,
+  answerRefusal,
+  bad,
+  bodyOf,
+  ENTRY_ACTIONS,
+  entryChanges,
+  openCollection,
+  shown,
+  type EntryAction,
+} from "./admin/api.ts"
 import { media } from "./admin/media.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { answerMessage, refuseType, refuseWrite } from "./admin/write.ts"
@@ -45,9 +55,7 @@ function asked(event: HamurEvent, name: "drafts" | "purge"): boolean {
   return true
 }
 
-/** The `POST` actions on an entry. */
-const ACTIONS = ["publish", "unpublish", "restore"] as const
-/** Those on an upload to the media library, which take no body. */
+/** The `POST` actions on an upload to the media library, which take no body. */
 const UPLOAD_ACTIONS = ["complete", "cancel"]
 
 /** The 409 of a site that made its collection before the library took the name. */
@@ -114,7 +122,7 @@ export function createContentApi({
     const body = await bodyOf(event)
     const open = await openCollection(event, own, user, collection)
     if (id === undefined) return answer(await entryChanges.create(open, body), 201)
-    if (action !== undefined) return answer(await entryChanges[action as (typeof ACTIONS)[number]](open, id, body))
+    if (action !== undefined) return answer(await entryChanges[action as EntryAction](open, id, body))
     if (method === "PATCH") return answer({ version: (await entryChanges.update(open, id, body)).version })
     return answer(await entryChanges[asked(event, "purge") ? "purge" : "trash"](open, id, body))
   }
@@ -122,7 +130,7 @@ export function createContentApi({
   const isWrite = (method: string, [name, id, action]: readonly string[]) => {
     if (id === undefined) return method === "POST"
     if (action === undefined) return name !== MEDIA_NAME && (method === "PATCH" || method === "DELETE")
-    const actions: readonly string[] = name === MEDIA_NAME ? UPLOAD_ACTIONS : ACTIONS
+    const actions: readonly string[] = name === MEDIA_NAME ? UPLOAD_ACTIONS : ENTRY_ACTIONS
     return method === "POST" && actions.includes(action)
   }
 

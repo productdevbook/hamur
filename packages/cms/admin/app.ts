@@ -124,7 +124,14 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       page.name === "list" || page.name === "entry" || page.name === "new"
         ? state.collections.find(({ name }) => name === page.collection)
         : undefined
-    const context = { doc, api, base: state.base, open, separate: state.separate === true }
+    const context = {
+      doc,
+      api,
+      base: state.base,
+      open,
+      separate: state.separate === true,
+      timeZone: state.timeZone,
+    }
     const shown =
       page.name === "dashboard"
         ? dashboardPage(context).element
@@ -160,6 +167,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                               collections: state.collections,
                               domains: state.domains === true,
                               exports: state.exports === true,
+                              zoned: (timeZone) => void (state.timeZone = timeZone),
                             }).element
                           : collection && page.name === "list"
                             ? listPage({ ...context, collection }).element

@@ -326,7 +326,7 @@ browserDescribe("the block editor of the CMS", () => {
     })
 
     adminTest(
-      "a contributor saves a draft and is told that publishing is not theirs",
+      "a contributor saves a draft and has Ask for review in the place of Publish",
       target,
       "cy",
       async (page) => {
@@ -334,11 +334,10 @@ browserDescribe("the block editor of the CMS", () => {
         await click(page, text(""))
         await type(page, "A draft")
         expect(await saved(page)).toEqual([["p", {}, "A draft"]])
-        await click(page, button("Publish"))
-        await shows(page, NOTICE, "You are not allowed to publish this entry")
+        await shows(page, `${button("Ask for review")}.checkVisibility()`, true)
+        expect(await page.evaluate(`${button("Publish")}.checkVisibility()`)).toBe(false)
         expect(await page.evaluate(STATE)).toBe("draft · version 1")
       },
-      403,
     )
 
     adminTest("the shared preview shows the blocks as they are saved", target, "ada", async (page) => {

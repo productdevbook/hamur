@@ -13,9 +13,12 @@ export function tenantTopic(tenant: string, ...parts: string[]): string {
   return ["cms", tenant, ...parts].map(part).join(":")
 }
 
+/** The `settings.mailFrom` of a site. */
+export const mailFromOf = ({ mailFrom }: Record<string, unknown>): string | undefined =>
+  typeof mailFrom === "string" && mailFrom !== "" ? mailFrom : undefined
+
 /** The sender of a tenant's mail: its `settings.mailFrom`, else `undefined`, the app's own sender. */
 export async function tenantMailFrom(db: Database, tenant: string): Promise<string | undefined> {
   const row = await db.first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
-  const from = row ? settingsOf(row.settings).mailFrom : undefined
-  return typeof from === "string" && from !== "" ? from : undefined
+  return row ? mailFromOf(settingsOf(row.settings)) : undefined
 }

@@ -16,9 +16,13 @@ import {
   createEntry,
   deleteEntry,
   dropEdit,
+  entryState,
   entryVersion,
   publishEntry,
+  refuseEnd,
+  rescheduleEntry,
   restoreEntry,
+  reviewEntry,
   trashEntry,
   unpublishEntry,
   updateEntry,
@@ -64,13 +68,17 @@ import {
   listMixedEntries,
   listQuery,
   listTrash,
+  filesOf,
   readEntry,
   type AdminEntry,
+  type StoredEntry,
 } from "./entries.ts"
 import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
 import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
+import { readReview, tellReview } from "./review.ts"
 import {
+  checkTimeZone,
   saveSettings,
   settingsChanged,
   shownSettings,
@@ -139,12 +147,37 @@ function versionOf(body: Body, opened = "entry"): number {
   return version
 }
 
+/** The texts `Date` reads the same on every server: an ISO date alone, which is UTC, and a time with its offset. */
+const ZONED = /^\d{4}(?:-\d\d){0,2}$|:\d\d(?:\.\d+)?\s*(?:Z|[+-]\d\d:?\d\d)$/i
+
+/** Whether the month of an ISO date has its day: `Date` reads February 30 as March 2. */
+function isDay(text: string): boolean {
+  const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)/.exec(text) ?? []
+  return day === undefined || Number(day) <= new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate()
+}
+
 function dateOf(body: Body, key: "at" | "until"): Date | null | undefined {
   const value = body[key]
   if (value === undefined || (value === null && key === "until")) return value as null | undefined
   const date = typeof value === "string" ? new Date(value) : undefined
-  if (!date || Number.isNaN(date.getTime())) throw bad(`${key} must be an ISO date (got ${shown(value)})`)
+  if (!date || Number.isNaN(date.getTime()) || !isDay(value as string))
+    throw bad(`${key} must be an ISO date (got ${shown(value)})`)
+  if (!ZONED.test(value as string))
+    throw bad(`${key} must end in its offset, such as "2026-03-29T09:00:00Z" (got ${shown(value)})`)
   return date
+}
+
+/** The most characters of the note an entry is sent back with. */
+const NOTE_MAX = 2000
+
+/** What `POST …/review` asks: a review, or the changes an editor wants. */
+function reviewOf({ review, note }: Body): { review: "requested" } | { review: "changes"; note: string } {
+  if (review === "requested") return { review }
+  if (review !== "changes") throw bad(`review must be "requested" or "changes" (got ${shown(review)})`)
+  const text = typeof note === "string" ? note.trim() : ""
+  if (text === "" || text.length > NOTE_MAX || text.includes("\0") || !text.isWellFormed())
+    throw bad(`note must be a text of 1 to ${NOTE_MAX} characters that says what to change`)
+  return { review, note: text }
 }
 
 function optionalText(body: Body, key: "id" | "locale"): string | undefined {
@@ -304,10 +337,6 @@ function sentPage({ admin }: AdminDeps, path: unknown): URL {
   return answeredAt(admin, url)
 }
 
-/** The file entries of a collection of files and rows, `undefined` for any other. */
-const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
-  mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
-
 /**
  * The entry `id` once `Cms::readDrafts` allows it, `undefined` when there is none. The check loads the row itself, so one that
  * another write moved meanwhile is the 409: what is answered is what the policies saw.
@@ -319,7 +348,7 @@ async function readableEntry(
   tenant: string,
   collection: string,
   id: string,
-): Promise<Omit<AdminEntry, "page"> | undefined> {
+): Promise<StoredEntry | undefined> {
   const entry = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
   if (!entry) return undefined
   await allow(event, tenant, "Cms::readDrafts", { collection, id })
@@ -551,16 +580,17 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   return answerMessage(404, "Not Found")
 }
 
-/** `PATCH settings`: the feeds, the webhooks or both, each key checked whole before one write. */
+/** `PATCH settings`: the feeds, the time zone and the webhooks, each key sent checked whole before one write. */
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
   stored: StoredSettings,
   pages: readonly string[],
 ): Promise<SettingsChange> {
-  const { feeds, webhooks } = body
+  const { feeds, timeZone, webhooks } = body
   return {
-    ...(feeds === undefined && webhooks !== undefined
+    ...(timeZone === undefined ? {} : { timeZone: checkTimeZone(timeZone) }),
+    ...(feeds === undefined && (webhooks !== undefined || timeZone !== undefined)
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
@@ -724,6 +754,22 @@ async function allowChange(
   return version
 }
 
+/**
+ * `allowChange` of a save. One of a scheduled entry changes what visitors will read without another look, so it asks `Cms::schedule`
+ * too: what an editor approved is what is published.
+ */
+async function allowSave(
+  event: HamurEvent,
+  writer: Writer,
+  entry: { collection: string; id: string },
+  body: Body,
+): Promise<number> {
+  const version = await allowChange(event, writer, "Cms::update", entry, body)
+  const state = await entryState(writer.db, writer.tenant, entry.collection, entry.id)
+  if (state?.status === "scheduled") await allow(event, writer.tenant, "Cms::schedule", entry)
+  return version
+}
+
 /** A collection of the request's site a member changes the entries of. */
 export interface OpenCollection {
   event: HamurEvent
@@ -793,7 +839,7 @@ export const entryChanges = {
   },
   async update({ event, deps, edited, writer }: OpenCollection, id: string, body: Body) {
     const collection = edited.name
-    await allowChange(event, writer, "Cms::update", { collection, id }, body)
+    await allowSave(event, writer, { collection, id }, body)
     const edit = entryEdit(body)
     const data = await savedData(edited, edit.data, async () =>
       readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection)),
@@ -812,7 +858,7 @@ export const entryChanges = {
   /** A save of the content a revision of the entry holds. */
   async restoreRevision({ event, deps, edited, writer }: OpenCollection, id: string, body: Body) {
     const entry = { tenant: writer.tenant, collection: edited.name, id }
-    const version = await allowChange(event, writer, "Cms::update", { collection: edited.name, id }, body)
+    const version = await allowSave(event, writer, { collection: edited.name, id }, body)
     const files = await filesOf(deps, edited.name)
     const edit = await revisionEdit(writer.db, { ...entry, file: files?.find((file) => file.id === id) }, body.revision)
     const read = () => readEntry(writer.db, writer.tenant, edited.name, id, files)
@@ -831,26 +877,86 @@ export const entryChanges = {
     await written(writer, collection, deleteEntry(writer, collection, id, { version }))
     return { id }
   },
-  async publish({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+  /** A publish or a schedule; of an entry that waits for a review it is the approval of the version it names. */
+  async publish({ event, deps, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
     const at = dateOf(body, "at")
-    const asked = at && at > writer.now! ? "Cms::schedule" : "Cms::publish"
+    const now = writer.now!
+    const asked = at && at > now ? "Cms::schedule" : "Cms::publish"
     const version = await allowChange(event, writer, asked, { collection, id }, body)
     const until = dateOf(body, "until")
-    return written(
+    if (until) refuseEnd(until, at ?? now, now)
+    const approves = (await entryState(writer.db, writer.tenant, collection, id))?.review === "requested"
+    const result = await written(
       writer,
       collection,
       publishEntry(writer, collection, id, {
         version,
+        approves,
         ...(at ? { at } : {}),
         ...(until === undefined ? {} : { until }),
       }),
     )
+    if (approves)
+      await tellReview(
+        event,
+        deps,
+        writer.user!,
+        { tenant: writer.tenant, collection, id },
+        { kind: "approved", version: result.version, publishAt: result.status === "scheduled" ? at! : undefined },
+      )
+    return result
+  },
+  /** New dates of a scheduled or published entry. */
+  async schedule({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::schedule", { collection, id }, body)
+    const at = dateOf(body, "at")
+    const until = dateOf(body, "until")
+    if (!at && until === undefined) throw bad("at or until must be sent: the date to move")
+    const may = (action: CmsAction) => allows(event, writer.tenant, action, { collection, id })
+    const [publish, unpublish] =
+      until === undefined ? [true, true] : await Promise.all([may("Cms::publish"), may("Cms::unpublish")])
+    // the write is judged at its own time, not at that of the request: an end may have passed since
+    const { now: _opened, ...current } = writer
+    return written(
+      writer,
+      collection,
+      rescheduleEntry(current, collection, id, {
+        version,
+        may: { publish, unpublish },
+        ...(at ? { at } : {}),
+        ...(until === undefined ? {} : { until }),
+      }),
+    )
+  },
+  /** A draft that waits for an editor, or one an editor sends back. */
+  async review({ event, deps, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const asked = reviewOf(body)
+    const action = asked.review === "requested" ? "Cms::update" : "Cms::publish"
+    const version = await allowChange(event, writer, action, { collection, id }, body)
+    const result = await reviewEntry(writer, collection, id, { version, ...asked })
+    await tellReview(
+      event,
+      deps,
+      writer.user!,
+      { tenant: writer.tenant, collection, id },
+      {
+        kind: asked.review,
+        version: result.version,
+        ...(asked.review === "changes" ? { note: asked.note } : {}),
+      },
+    )
+    return result
   },
   async unpublish({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
     const version = await allowChange(event, writer, "Cms::unpublish", { collection, id }, body)
     return written(writer, collection, unpublishEntry(writer, collection, id, { version }))
   },
 }
+
+/** The `POST` actions on an entry the admin and the write API share. */
+export const ENTRY_ACTIONS = ["publish", "unpublish", "schedule", "review", "restore"] as const
+
+export type EntryAction = (typeof ENTRY_ACTIONS)[number]
 
 /** The answer of a refusal thrown, with the issues of `data` a schema refuses; any other error is thrown on. */
 export function answerRefusal(error: unknown): Response {
@@ -934,7 +1040,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       const usage = (await shownUsage(db, [{ id: tenant, plan: stored.plan }], deps.limits)).get(tenant)!
       return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
     }
-    const other = Object.keys(body).find((key) => !["version", "feeds", "webhooks"].includes(key))
+    const other = Object.keys(body).find((key) => !["version", "feeds", "timeZone", "webhooks"].includes(key))
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")
     if (body.webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
@@ -973,8 +1079,19 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     if (method === "GET") {
       const entry = await readableEntry(event, deps, db, tenant, collection, id)
       if (!entry) return noEntry(collection, id)
-      const page = await pageOf(event, deps, entry.entry)
-      return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
+      const reviewed = { tenant, collection, id }
+      const [page, review, publish, schedule] = await Promise.all([
+        pageOf(event, deps, entry.entry),
+        readReview(deps, reviewed),
+        allows(event, tenant, "Cms::publish", { collection, id }),
+        allows(event, tenant, "Cms::schedule", { collection, id }),
+      ])
+      return answer({
+        ...entry,
+        page: page ? `${originOf(page)}${page.pathname}` : null,
+        review,
+        may: { publish, schedule },
+      } satisfies AdminEntry)
     }
     if (method === "PATCH") return answer(await entryChanges.update(open, id, body))
     if (method === "DELETE") return answer(await entryChanges.trash(open, id, body))
@@ -995,9 +1112,8 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (method === "POST" && action === "revisions") return answer(await entryChanges.restoreRevision(open, id, body))
   if (method === "DELETE" && action === "edit") return answer(await entryChanges.dropEdit(open, id, body))
   if (method === "POST" && action === "delete") return answer(await entryChanges.purge(open, id, body))
-  if (method !== "POST" || (action !== "publish" && action !== "unpublish" && action !== "restore"))
-    return answerMessage(404, "Not Found")
-  return answer(await entryChanges[action](open, id, body))
+  if (method !== "POST" || !ENTRY_ACTIONS.includes(action as EntryAction)) return answerMessage(404, "Not Found")
+  return answer(await entryChanges[action as EntryAction](open, id, body))
 }
 
 /**

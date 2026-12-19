@@ -584,6 +584,40 @@ function suite(
           ])
         })
 
+        test("a review is asked, sent back and approved, and the dates of an entry move, as the user", async () => {
+          const review = { version: 1, review: "requested" }
+          expect((await write("dee", "POST", "posts", { id: "r", data: { title: "R" } }))[0]).toBe(201)
+          expect(await write("cy", "POST", "posts/r/review", review)).toEqual(FORBIDDEN)
+          expect(await write("dee", "POST", "posts/r/review", review)).toEqual([
+            200,
+            { version: 2, review: "requested" },
+          ])
+          const changes = { version: 2, review: "changes", note: "Shorter" }
+          expect(await write("dee", "POST", "posts/r/review", changes)).toEqual(FORBIDDEN)
+          expect(await write("bob", "POST", "posts/r/review", changes)).toEqual([
+            200,
+            { version: 3, review: "changes" },
+          ])
+          expect((await write("bob", "POST", "posts/r/publish", { version: 3, at: LATER.toISOString() }))[0]).toBe(200)
+          const until = new Date(LATER.getTime() + 60_000).toISOString()
+          expect(await write("dee", "POST", "posts/r/schedule", { version: 4, until })).toEqual(FORBIDDEN)
+          expect(await write("bob", "POST", "posts/r/schedule", { version: 4, until })).toEqual([
+            200,
+            { version: 5, status: "scheduled" },
+          ])
+          const audit = await db.sql<{
+            user_id: string
+            action: string
+          }>`select user_id, action from cms_audit order by version, at`
+          expect(audit.map(({ user_id, action }) => `${user_id} ${action}`)).toEqual([
+            "dee create",
+            "dee review",
+            "bob changes",
+            "bob schedule",
+            "bob reschedule",
+          ])
+        })
+
         test("a restore takes an entry out of the trash in the status it had, as the user", async () => {
           const statuses = { draft: null, scheduled: LATER, published: OLD, archived: OLD }
           for (const [status, published_at] of Object.entries(statuses)) {
@@ -1061,7 +1095,9 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           200,
           { version: 3, status: "scheduled" },
         ])
+        expect(await run(path, ada, "schedule", "a", { version: 2, until: null })).toMatchObject(changed(2, 3))
         expect(await run(path, ada, "unpublish", "a", { version: 3 })).toEqual([200, { version: 4, status: "draft" }])
+        expect(await run(path, ada, "review", "a", { version: 4, review: "later" })).toMatchObject([400, {}])
         expect(await run(path, ada, "update", "a", { version: 1, data })).toMatchObject(changed(1, 4))
         expect(await run(path, ada, "create", { data: {} })).toMatchObject([
           422,
@@ -1361,6 +1397,8 @@ describe("the OpenAPI document", () => {
       ["post /api/_cms/{collection}", ["201", ...write, "422"], ["data"]],
       [`post ${id}/publish`, ["200", ...write], ["version"]],
       [`post ${id}/restore`, ["200", ...write], ["version"]],
+      [`post ${id}/review`, ["200", ...write], ["version", "review"]],
+      [`post ${id}/schedule`, ["200", ...write], ["version"]],
       [`post ${id}/unpublish`, ["200", ...write], ["version"]],
     ])
     for (const name of ["get /api/_cms/{collection}", `get ${id}`]) {
