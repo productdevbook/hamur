@@ -22,11 +22,19 @@ export interface DocumentComponents<Component> {
 
 type DocumentValue = MdNode | MdNode[] | { ast: MdRoot }
 
+interface DocumentLoad {
+  loading: Promise<void>
+  /** The files it loads. */
+  names: ReadonlySet<string>
+  documents: Set<string>
+}
+
 /** What was loaded from one list; a render that started before a new list came finishes with its own. */
 interface ListState {
   loaded: Map<string, unknown>
   files: Map<string, Promise<void>>
-  loads: Map<string, { loading: Promise<void>; documents: Set<string> }>
+  /** By the files a document names, loaded or not, so a document keeps its promise while some of them settle. */
+  loads: Map<string, DocumentLoad>
   /** The browser's failed names, with the documents that show them as unknown; none yet when the payload named the file. */
   failed: Map<string, Set<string>>
   watching: boolean
@@ -58,12 +66,17 @@ export function documentFiles(list: DocumentFiles): DocumentFiles {
     current = list
     forgetUnresolved()
   }
-  if (inBrowser()) documentBridge().load = (names, optional) => loadNamed(list, names, optional)
+  if (inBrowser()) documentBridge().load = (names, optional, link) => loadNamed(list, names, optional, link)
   return list
 }
 
-/** The files the payload names, whose stylesheets the document links. */
-function loadNamed(list: DocumentFiles, names: readonly string[], optional?: boolean): Promise<void> | undefined {
+/** The files a payload names; the document that holds the payload links their stylesheets, a payload file read by a navigation needs `link`. */
+function loadNamed(
+  list: DocumentFiles,
+  names: readonly string[],
+  optional?: boolean,
+  link = false,
+): Promise<void> | undefined {
   const { loaded, failed } = stateOf(list)
   const missing = names.filter(
     (name) => Object.hasOwn(list, name) && !loaded.has(name) && !(optional && failed.has(name)),
@@ -71,7 +84,7 @@ function loadNamed(list: DocumentFiles, names: readonly string[], optional?: boo
   if (!missing.length) return undefined
   return Promise.all(
     missing.map((name) =>
-      loadFile(list, name, true).catch((error: unknown) => {
+      loadFile(list, name, !link).catch((error: unknown) => {
         const first = !failed.has(name)
         if (first) failed.set(name, new Set())
         if (!optional) throw error
@@ -97,9 +110,11 @@ export function documentComponents<Component>(
   const state = stateOf(files)
   const { loaded, failed } = state
   const failedHere = app && failures.get(app)
+  const named: string[] = []
   const missing: string[] = []
   for (const name of documentNames(value)) {
     if (Object.hasOwn(components, name)) continue
+    if (Object.hasOwn(files, name)) named.push(name)
     if (!Object.hasOwn(files, name)) {
       if (import.meta.dev !== false)
         warnUnresolved(
@@ -116,7 +131,7 @@ export function documentComponents<Component>(
     else missing.push(name)
   }
   if (!missing.length) return { components }
-  const loading = loadAll(files, missing, value)
+  const loading = loadAll(files, named, missing, value)
   if (app && !inBrowser()) {
     waitDocument(app, loading)
     for (const name of missing) loadFile(files, name).catch((error: unknown) => noteFailure(app, name, error))
@@ -136,10 +151,9 @@ export function loadDocument(value: DocumentValue): Promise<void> {
   if (!list) return Promise.resolve()
   const state = stateOf(list)
   const { loaded, failed } = state
-  const missing = [...documentNames(value)].filter(
-    (name) => Object.hasOwn(list, name) && !loaded.has(name) && !(failed.has(name) && gaveUp(state, name, value)),
-  )
-  return missing.length ? loadAll(list, missing, value) : Promise.resolve()
+  const named = [...documentNames(value)].filter((name) => Object.hasOwn(list, name))
+  const missing = named.filter((name) => !loaded.has(name) && !(failed.has(name) && gaveUp(state, name, value)))
+  return missing.length ? loadAll(list, named, missing, value) : Promise.resolve()
 }
 
 /** The component names of the document, slots included. */
@@ -177,17 +191,17 @@ function watchPages(state: ListState, app: AppContext | undefined): void {
   })
 }
 
-/** On the server a failed file rejects; in the browser it is reported, and the document renders without it. */
-function loadAll(list: DocumentFiles, names: string[], value: DocumentValue): Promise<void> {
+/** Loads `missing`, those of the files `named` by a document that are not there. On the server a failed file rejects; in the browser it is reported, and the document renders without it. */
+function loadAll(list: DocumentFiles, named: string[], missing: string[], value: DocumentValue): Promise<void> {
   const { loads, failed } = stateOf(list)
-  const key = names.toSorted().join()
+  const key = named.toSorted().join()
   let load = loads.get(key)
-  if (!load) {
+  if (!load || missing.some((name) => !load!.names.has(name))) {
     const documents = new Set<string>()
-    const own = { documents } as { loading: Promise<void>; documents: Set<string> }
+    const own = { documents, names: new Set(missing) } as DocumentLoad
     const forget = () => void (loads.get(key) === own && loads.delete(key))
     own.loading = Promise.all(
-      names.map((name) => {
+      missing.map((name) => {
         const file = loadFile(list, name)
         return inBrowser()
           ? file.catch((error: unknown) => {

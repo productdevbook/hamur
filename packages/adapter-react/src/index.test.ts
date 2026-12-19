@@ -2689,6 +2689,7 @@ describe("transitionName", () => {
 })
 
 import type { MdNode } from "hamur/markdown"
+import { lazyModules, renderAgainAfter } from "./lazy-hydration.ts"
 import { MarkdownTree } from "./markdown-tree.ts"
 import {
   COMPONENT_AST,
@@ -2698,6 +2699,18 @@ import {
   expectMarkdownHtml,
   expectPropertyHtml,
 } from "../../../tests/utils/markdown-renderer.ts"
+
+test("a render waits for the files of its own page's documents, not for another request's", async () => {
+  const [first, second] = [{}, {}]
+  const { promise, resolve } = Promise.withResolvers<void>()
+  renderAgainAfter(first, promise)
+  expect(lazyModules(second)).toBeUndefined()
+  const wait = lazyModules(first)
+  expect(wait).toBeInstanceOf(Promise)
+  resolve()
+  await wait
+  expect(lazyModules(first)).toBeUndefined()
+})
 
 describe("MarkdownTree", () => {
   test("renders the Markdown AST on the server, an internal link through Link", async () => {

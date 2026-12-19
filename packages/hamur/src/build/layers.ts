@@ -222,8 +222,6 @@ export async function scanLayeredLayouts(options: ResolvedConfig, extensions: st
 
 /** The name of a `Prose<Tag>` file, which renders a Markdown element and is no component a document names. */
 export const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
-/** The schema beside a component, which `fromComponent` of `@hamur/content` reads. */
-const PROPS_FILE = /\.props\.[^./\\]+$/
 
 /** The `app/components/content/<PascalName>.<ext>` of the app and its layers but the `<Name>.props.<ext>` files, the highest layer's file for a name two have. */
 export async function scanLayeredMarkdownComponents(
@@ -235,10 +233,7 @@ export async function scanLayeredMarkdownComponents(
       scanComponents({ componentsDir: join(srcDir, "components", "content"), extensions, ignore: ignoreOf(options) }),
     ),
   )
-  return byPriority(
-    lists.map((list) => list.filter(({ file }) => !PROPS_FILE.test(file))),
-    (entry) => entry.name,
-  )
+  return byPriority(lists, (entry) => entry.name)
 }
 
 /** The components a document names, by their Markdown names. */

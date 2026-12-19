@@ -227,8 +227,9 @@ export function createManifest({
       if (!chunk)
         throw new Error(`The client build produced no chunk for the stylesheets of the ${described} ${name} (${file}).`)
       const bundle = outputs[chunk]!.cssBundle
-      if (bundle && kind === "document") documents[name] ??= { js: [], css: [url(bundle)] }
-      else if (bundle) (kind === "component" ? found.components : found.islands)[name] = [url(bundle)]
+      if (bundle && kind === "document") {
+        if (!Object.hasOwn(documents, name)) documents[name] = { js: [], css: [url(bundle)] }
+      } else if (bundle) (kind === "component" ? found.components : found.islands)[name] = [url(bundle)]
     }
     if (Object.keys(found.components).length || Object.keys(found.islands).length) manifest.serverStyles = found
   }

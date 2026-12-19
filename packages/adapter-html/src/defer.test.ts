@@ -113,7 +113,7 @@ test("a streamed html page sends each fallback in <hamur-defer> first, then each
 })
 
 describe("a document in a deferred part whose component is not loaded yet", () => {
-  const handlerOf = (load: () => Promise<{ default: () => string }>, rules: object = {}) => {
+  const handlerOf = (load: () => Promise<{ default: () => string }>, rules: object = {}, options: object = {}) => {
     const files = documentFiles({ alert: load })
     const Page = () =>
       `<main>${Await(delay(20, "ready"), {
@@ -136,9 +136,10 @@ describe("a document in a deferred part whose component is not loaded yet", () =
       manifest: MANIFEST,
       routeRules: { "/": rules },
       writeLine: (_level: string, line: string) => void logged.push(line),
+      ...options,
     })
-    const html = async () =>
-      (await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" } }))).text()
+    const html = async (signal?: AbortSignal) =>
+      (await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" }, signal }))).text()
     return { html, logged }
   }
   const alert = async () => {
@@ -154,6 +155,30 @@ describe("a document in a deferred part whose component is not loaded yet", () =
 
   test("an answer sent whole waits for the file", async () => {
     expect(await handlerOf(alert, { stream: false }).html()).toContain("<main><aside>alert</aside></main>")
+  })
+
+  test("a file that never loads leaves the fallback after app.streamTimeout, streamed or sent whole", async () => {
+    for (const rules of [{}, { stream: false }]) {
+      const { html } = handlerOf(() => new Promise(() => {}), rules, { streamTimeout: 100 })
+      const answer = await html()
+      expect(answer).toContain("<p>Loading</p>")
+      expect(answer).toEndWith("</body></html>")
+      expect(answer).not.toContain("<template")
+    }
+  })
+
+  test("an aborted request ends the wait for a file", async () => {
+    for (const rules of [{}, { stream: false }]) {
+      const asked = Promise.withResolvers<void>()
+      const load = () => (asked.resolve(), new Promise<never>(() => {}))
+      // The default app.streamTimeout (10 s) is longer than this test may take.
+      const { html } = handlerOf(load, rules)
+      const controller = new AbortController()
+      const answer = html(controller.signal).catch(() => "aborted")
+      await asked.promise
+      controller.abort()
+      await answer
+    }
   })
 
   test("a file that fails leaves the fallback and is logged", async () => {

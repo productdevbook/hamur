@@ -163,7 +163,7 @@ function useMarkdownParser(): (source: string, options?: ParseMarkdownOptions) =
 function markdownComponentFiles(hamur: HamurContext): Promise<Array<{ name: string; file: string }>>
 ```
 
-The components a Markdown document of the app can name: each file `app/components/content/<PascalName>.<ext>` of the app and its layers, the app's first, with its Markdown name (`MyCard.tsx` → `my-card`). The `Prose<Tag>` files and names with a second dot, such as `Alert.props.ts`, are not in it. For a module that lists the components an editor may insert.
+The components a Markdown document of the app can name: each file `app/components/content/<PascalName>.<ext>` of the app and its layers, the app's first, with its Markdown name (`MyCard.tsx` → `my-card`). The `Prose<Tag>` files and the schemas `<PascalName>.props.<ext>` are not in it. For a module that lists the components an editor may insert.
 
 ### `addHighlightLanguage`, `HighlightToken`
 
