@@ -29,6 +29,7 @@ import { createImageEndpoint } from "../../../image/src/server/endpoint.ts"
 import { isHamurError, type HamurEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
+import { readEntry } from "./admin/entries.ts"
 import type { AdminMediaFile } from "./admin/media.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { createEntryStore } from "./entries.ts"
@@ -101,6 +102,7 @@ function eventOf(path: string, init: RequestInit & { site?: string } = {}): Hamu
 async function api<T = AdminMedia>(
   path: string,
   init: Init = {},
+  given: AdminDeps = deps,
 ): Promise<{ status: number; body: T & { message?: string } }> {
   const { user = "ada", site = "a", json, method = json === undefined ? "GET" : "POST" } = init
   const event = eventOf(`/admin/api/media${path}`, {
@@ -112,7 +114,7 @@ async function api<T = AdminMedia>(
     },
     ...(method === "GET" ? {} : { body: JSON.stringify(json ?? {}) }),
   })
-  const response = await answerAdminApi(event, deps)
+  const response = await answerAdminApi(event, given)
   return { status: response.status, body: (await response.json()) as T & { message?: string } }
 }
 
@@ -280,7 +282,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     test("more than announced is deleted with the 413, and its reservation comes back once", async () => {
       const made = await reserve("video/mp4", 10_000_000)
       const { id } = made.body
-      await store.put(`a/media/${id}`, new Uint8Array(12_000_000))
+      await store.put(`a/.media/${id}`, new Uint8Array(12_000_000))
       const refused = await api(`/${id}/complete`, { json: {} })
       expect([refused.status, refused.body]).toEqual([
         413,
@@ -301,7 +303,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await settings("a", "free")
       const { id } = (await reserve("image/png", 400, { name: "big.png" })).body
       await settings("a", "small")
-      await store.put(`a/media/${id}`, Buffer.concat([PNG, new Uint8Array(400 - PNG.length)]))
+      await store.put(`a/.media/${id}`, Buffer.concat([PNG, new Uint8Array(400 - PNG.length)]))
       expect(await api(`/${id}/complete`, { json: {} })).toMatchObject({ status: 413, body: { message: PLAN } })
       expect([await held(), await blobs(), await rows()]).toEqual([240, [], 2])
     })
@@ -337,7 +339,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
 
     test("an upload names no id, key or tenant, and its name and folder stay names", async () => {
-      for (const extra of [{ id: "x" }, { key: "b/media/x" }, { tenant: "b" }])
+      for (const extra of [{ id: "x" }, { key: "b/.media/x" }, { tenant: "b" }])
         expect(
           (await api("", { json: { name: "a.png", type: "image/png", bytes: 1, ...extra } })).body.message,
         ).toStartWith("an upload has no key ")
@@ -388,13 +390,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           return "https://bucket.test/x"
         },
       })
-      const staged = { tenant: "a", id: "i", key: "a/media/i", type: "image/png", bytes: 7 }
+      const staged = { tenant: "a", id: "i", key: "a/.media/i", type: "image/png", bytes: 7 }
       expect(await signed.uploadURL(staged)).toBe("https://bucket.test/x")
       expect(asked).toEqual([
-        ["a/media/i", { method: "PUT", contentType: "image/png", contentLength: 7, expiresIn: 900 }],
+        ["a/.media/i", { method: "PUT", contentType: "image/png", contentLength: 7, expiresIn: 900 }],
       ])
       const file = await upload()
-      await store.put(`a/media/${file.id}`, HTML, { contentType: "image/png" })
+      await store.put(`a/.media/${file.id}`, HTML, { contentType: "image/png" })
       expect(new Uint8Array(await (await get(`/_hamur/cms/media/${file.id}.1.png`)).arrayBuffer())).toEqual(
         new Uint8Array(PNG),
       )
@@ -402,7 +404,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
     test("two completes of one upload keep one file and count it once", async () => {
       const made = await reserve("image/png", 1000)
-      await store.put(`a/media/${made.body.id}`, PNG)
+      await store.put(`a/.media/${made.body.id}`, PNG)
       const done = await Promise.all([1, 2].map(() => api(`/${made.body.id}/complete`, { json: {} })))
       expect(done.filter(({ status }) => status === 200)).toHaveLength(1)
       expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
@@ -410,7 +412,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
     test("an upload no one completed ends after two hours, its bytes with it, and its reservation comes back once", async () => {
       const made = await reserve("image/png", 1000)
-      await store.put(`a/media/${made.body.id}`, PNG)
+      await store.put(`a/.media/${made.body.id}`, PNG)
       const kept = await upload(PNG, { name: "kept.png" })
       await sweepIn(7100)
       expect(await rows()).toBe(2)
@@ -421,7 +423,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
 
     test("what a bucket takes again at a signed URL is deleted after two hours, however its upload ended", async () => {
-      const again = (id: string) => store.put(`a/media/${id}`, HTML, { contentType: "image/png" })
+      const again = (id: string) => store.put(`a/.media/${id}`, HTML, { contentType: "image/png" })
       const refused = (await reserve("image/png", HTML.length)).body.id
       await again(refused)
       expect((await api(`/${refused}/complete`, { json: {} })).status).toBe(415)
@@ -429,18 +431,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await api(`/${cancelled}/cancel`, { json: {} })).status).toBe(200)
       const kept = await upload(PNG, { name: "kept.png" })
       const replacing = (await reserve("image/png", OTHER.length, { name: "new.png" })).body.id
-      await store.put(`a/media/${replacing}`, OTHER)
+      await store.put(`a/.media/${replacing}`, OTHER)
       expect((await api(`/${kept.id}/replace`, { json: { upload: replacing, version: 1 } })).status).toBe(200)
       const gone = await upload(PNG, { name: "gone.png" })
       await api(`/${gone.id}`, { method: "DELETE" })
       expect((await api(`/${gone.id}/delete`, { json: {} })).status).toBe(200)
       const ids = [refused, cancelled, kept.id, replacing, gone.id]
       for (const id of ids) await again(id)
-      expect([(await blobs()).length, await signed()]).toEqual([6, 5])
+      expect([(await blobs()).length, await signed()]).toEqual([6, 6])
       await sweepIn(7100)
       expect((await blobs()).length).toBe(6)
       await sweepIn(7300)
-      expect([(await blobs()).length, await signed()]).toEqual([1, 5])
+      expect([(await blobs()).length, await signed()]).toEqual([1, 6])
       await again(refused)
       await sweepIn(7300 + DAY)
       expect([(await blobs()).length, await signed(), await held()]).toEqual([1, 0, OTHER.length])
@@ -465,7 +467,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     test("a PUT that outlasts its URL is completed while its reservation holds", async () => {
       const { id } = (await reserve("image/png", PNG.length)).body
       await sweepIn(3600)
-      await store.put(`a/media/${id}`, PNG)
+      await store.put(`a/.media/${id}`, PNG)
       expect((await api(`/${id}/complete`, { json: {} })).status).toBe(200)
       await sweepIn(7300)
       expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
@@ -479,7 +481,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         for (const table of ["cms_media", "cms_media_uploads", "cms_usage"]) await db.exec(`delete from ${table}`)
         await store.delete(await blobs())
         const { id } = (await reserve("image/png", PNG.length)).body
-        await store.put(`a/media/${id}`, PNG)
+        await store.put(`a/.media/${id}`, PNG)
         return id
       }
       const complete = async (id: string) => (await api(`/${id}/complete`, { json: {} })).status
@@ -529,7 +531,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const next = async () => {
         const made = await reserve("image/png", 1000, { name: "new.png" })
         await send(made.body.uploadURL, OTHER, "image/png")
-        await store.put(`a/media/${made.body.id}`, OTHER)
+        await store.put(`a/.media/${made.body.id}`, OTHER)
         return made.body.id
       }
       const id = await next()
@@ -564,11 +566,104 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect([await held(), (await blobs()).length, await rows()]).toEqual([OTHER.length, 1, 1])
     })
 
+    test("a replace that ends at any point leaves one blob once the sweep has run", async () => {
+      const failing = (times: number): BlobStore => ({
+        ...store,
+        delete: async (paths) => {
+          if (times-- > 0) throw new Error("the bucket said no")
+          return store.delete(paths)
+        },
+      })
+      const over = (store: BlobStore): AdminDeps => ({ ...deps, media: () => ({ ...deps.media!(), store }) })
+      const sweeps = async () => {
+        await sweepIn(7300)
+        await sweepIn(7300 + DAY)
+        return [await blobs(), await signed()]
+      }
+      const keyOf = async (id: string) =>
+        (
+          await db.sql<{ key: string }>`${statement(
+            (bind, dialect) =>
+              `SELECT ${dialect === "mysql" ? "`key`" : '"key"'} FROM cms_media WHERE id = ${bind(id)}`,
+          )}`
+        )[0]!.key
+      const next = async () => {
+        const { body } = await reserve("image/png", OTHER.length, { name: "new.png" })
+        await store.put(`a/.media/${body.id}`, OTHER)
+        return body.id
+      }
+      const file = await upload()
+      const replace = async (store: BlobStore, version: number) =>
+        (await api(`/${file.id}/replace`, { json: { upload: await next(), version } }, over(store))).status
+
+      const stopped: BlobStore = {
+        ...store,
+        put: async (path, body, options) => {
+          await store.put(path, body, options)
+          throw new Error("the process ended")
+        },
+      }
+      await expect(replace(stopped, 1)).rejects.toThrow("the process ended")
+      expect((await blobs()).length).toBe(3)
+      expect(await sweeps()).toEqual([[await keyOf(file.id)], 0])
+
+      const upload1 = await next()
+      const upload2 = await next()
+      beforeBatch(async () => {
+        expect((await api(`/${file.id}/replace`, { json: { upload: upload2, version: 1 } })).status).toBe(200)
+      })
+      const lost = await api(`/${file.id}/replace`, { json: { upload: upload1, version: 1 } }, over(failing(1)))
+      expect([lost.status, (await blobs()).length]).toEqual([409, 3])
+      expect(await sweeps()).toEqual([[await keyOf(file.id)], 0])
+
+      expect(await replace(failing(1), 2)).toBe(200)
+      expect((await blobs()).length).toBe(3)
+      expect(await sweeps()).toEqual([[await keyOf(file.id)], 0])
+      expect((await get(`/_hamur/cms/media/${file.id}.3.png`)).status).toBe(200)
+    })
+
+    test("a replace loses to the sweep that took the path of its copy, and the sweep to a replace that ended", async () => {
+      const file = await upload()
+      const { body: made } = await reserve("image/png", OTHER.length, { name: "new.png" })
+      await store.put(`a/.media/${made.id}`, OTHER)
+      beforeBatch(() => sweepIn(7300))
+      const lost = await api(`/${file.id}/replace`, { json: { upload: made.id, version: 1 } })
+      expect([lost.status, (await blobs()).length]).toEqual([404, 1])
+      expect((await get(file.url)).status).toBe(200)
+
+      const { body: other } = await reserve("image/png", OTHER.length, { name: "new.png" })
+      await store.put(`a/.media/${other.id}`, OTHER)
+      const copied = Promise.withResolvers<void>()
+      const go = Promise.withResolvers<void>()
+      const slow: BlobStore = {
+        ...store,
+        put: async (path, body, options) => {
+          const info = await store.put(path, body, options)
+          copied.resolve()
+          await go.promise
+          return info
+        },
+      }
+      const replacing = api(
+        `/${file.id}/replace`,
+        { json: { upload: other.id, version: 1 } },
+        { ...deps, media: () => ({ ...deps.media!(), store: slow }) },
+      )
+      await copied.promise
+      beforeBatch(async () => {
+        go.resolve()
+        await replacing
+      })
+      await sweepIn(7300)
+      expect((await replacing).status).toBe(200)
+      expect((await get(`/_hamur/cms/media/${file.id}.2.png`)).status).toBe(200)
+    })
+
     test("a replace is under the plan, counted without the bytes it puts away", async () => {
       await settings("a", "small")
       const file = await upload(Buffer.concat([PNG, new Uint8Array(150 - PNG.length)]))
       const made = await reserve("image/png", 150, { name: "b.png" })
-      await store.put(`a/media/${made.body.id}`, Buffer.concat([OTHER, new Uint8Array(150 - OTHER.length)]))
+      await store.put(`a/.media/${made.body.id}`, Buffer.concat([OTHER, new Uint8Array(150 - OTHER.length)]))
       expect((await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })).status).toBe(200)
       expect(await held()).toBe(150)
     })
@@ -588,7 +683,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const made = await asked(file.id, 150)
       expect([made.status, await held()]).toEqual([201, full])
       expect((await asked(file.id, 150)).status).toBe(413)
-      await store.put(`a/media/${made.body.id}`, sized(OTHER, 150))
+      await store.put(`a/.media/${made.body.id}`, sized(OTHER, 150))
       const ELSEWHERE = "new.png was uploaded for the place of another file; replace that file with it"
       expect(await api(`/${made.body.id}/complete`, { json: {} })).toMatchObject({
         status: 409,
@@ -655,7 +750,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(gets).toEqual([])
       expect((await api(`/${huge.id}`)).body.url).toEndWith(".1.raw")
       const blob = await own.allow(`${picture.id}.1.png`, eventOf("/"))
-      expect(blob).toStartWith(`a/media/${picture.id}.`)
+      expect(blob).toStartWith(`a/.media/${picture.id}.`)
       expect((await own.get(blob as string))?.size).toBe(PNG.length)
     })
 
@@ -774,7 +869,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await api<{ items: unknown[] }>("?text=photo", as)).body.items).toEqual([])
       expect((await api<{ folders: unknown[] }>("/folders", as)).body.folders).toEqual([])
       const own = await reserve("image/png", PNG.length, as)
-      await store.put(`b/media/${own.body.id}`, PNG)
+      await store.put(`b/.media/${own.body.id}`, PNG)
       const NONE = (id: string) => [404, `no file "${id}" in the media library of this site`]
       for (const [path, init] of [
         [`/${file.id}`, {}],
@@ -794,9 +889,9 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       )
       expect(await outcome(get(`/_hamur/cms/media/${file.id}.1.png`, "b"))).toEqual(MISSING)
       const atB = eventOf("/", { site: "b" })
-      for (const key of [`${file.id}.1.png`, `a/media/${file.id}`, `b/media/${theirs.id}`, theirs.id, "x"])
+      for (const key of [`${file.id}.1.png`, `a/.media/${file.id}`, `b/.media/${theirs.id}`, theirs.id, "x"])
         expect([key, await files.images.allow(key, atB)]).toEqual([key, false])
-      expect(await files.images.allow(`${theirs.id}.1.png`, atB)).toStartWith(`b/media/${theirs.id}.`)
+      expect(await files.images.allow(`${theirs.id}.1.png`, atB)).toStartWith(`b/.media/${theirs.id}.`)
       expect([await held("a"), await held("b")]).toEqual([PNG.length * 2, PNG.length * 2])
     })
 
@@ -808,7 +903,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         endpoint: { dev: false, dirs: [], assets: false, maxPixels: 1e6, maxBytes: 1e6, blobPrefix: "/blob/" },
         readSource: async () => undefined,
         readAsset: async () => undefined,
-        blob: { get: async (pathname) => (pathname === "app.png" ? new Blob([OTHER]) : undefined) },
+        blob: store,
         stores: [{ prefix: "/_hamur/cms/media/", store: () => files.images }],
         cache: () => ({
           getItemRaw: async (key) => cache.get(key),
@@ -826,8 +921,17 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         }
       }
       const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
+      await store.put("a/app.png", OTHER)
+      const staged = await reserve("image/png", PNG.length, { name: "staged.png" })
+      await store.put(`a/.media/${staged.body.id}`, PNG)
       const file = await upload()
       expect(await ask(file.url)).toEqual({ status: 200, bytes: new Uint8Array(PNG), cached: "private, max-age=3600" })
+      const own = (await blobs()).filter((pathname) => pathname !== "a/app.png")
+      expect(own).toContain(`a/.media/${staged.body.id}`)
+      for (const pathname of own) {
+        const answers = [await ask(`/blob/${pathname}`), await ask(`/blob/${pathname.replace(".media", "%2Emedia")}`)]
+        expect([pathname, ...answers.map(({ status }) => status)]).toEqual([pathname, 404, 404])
+      }
       const refused = await ask(file.url, "b")
       expect([refused.status, textOf(refused.bytes)]).toEqual([404, `image: blob "${file.id}.1.png" not found`])
       const v2 = file.url.replace(".1.png", ".2.png")
@@ -840,7 +944,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await ask(file.url)).bytes).toEqual(new Uint8Array(OTHER))
       await api(`/${file.id}`, { method: "DELETE" })
       expect([(await ask(v2)).status, (await ask(file.url)).status]).toEqual([404, 404])
-      expect((await ask("/blob/app.png")).bytes).toEqual(new Uint8Array(OTHER))
+      expect((await ask("/blob/a/app.png")).bytes).toEqual(new Uint8Array(OTHER))
     })
 
     test("an ended upload whose blob cannot be deleted is tried again an hour on and keeps no other waiting", async () => {
@@ -851,7 +955,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const broken: BlobStore = {
         ...store,
         delete: async (paths) => {
-          if (failing && paths === `a/media/${stuck}`) throw new Error("the bucket said no")
+          if (failing && paths === `a/.media/${stuck}`) throw new Error("the bucket said no")
           return store.delete(paths)
         },
       }
@@ -988,16 +1092,46 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           const event = pageOf()
           const text = await (await runHandler(page, event)).text()
           expect(answerTags(event)).toContain("cms:a:media")
-          return text
+          return (JSON.parse(text) as Array<{ body: unknown[] }>)[0]!.body[2]
         }
-        expect(await shown()).toContain(`"src":"${file.url}","alt":""`)
+        const picture = { src: file.url, alt: "", width: 8, height: 4, loading: "lazy", decoding: "async" }
+        expect(await shown()).toEqual(["img", picture])
         await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } })
-        expect(await shown()).toContain(`"src":"${file.url}","alt":"A cat"`)
+        expect(await shown()).toEqual(["img", { ...picture, alt: "A cat" }])
         await api(`/${file.id}`, { method: "DELETE", json: { confirm: true } })
-        expect(await shown()).not.toContain(file.id)
+        expect(await shown()).toEqual(["html", {}])
       } finally {
         await unmountStorage("cache")
       }
+    })
+
+    test("a query fills in a block's file by the schema the store is given, and an entry read to edit it keeps what is stored, in the trash too", async () => {
+      const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) })
+      const entries = createEntryStore({
+        database: () => db,
+        request: async (event) => ({ tenant: "a", drafts: true, now: new Date(), event }),
+        app: ["posts"],
+        media: (event) => ({
+          baseURL: "/",
+          read: (ids) => reader.files(event!, ids),
+          schemaOf: (tag) =>
+            tag === "hero" ? { properties: { cover: { type: "string", "x-hamur-cms": "media" } } } : undefined,
+        }),
+      })
+      const file = await upload()
+      const reference = `/_hamur/cms/media/${file.id}`
+      const body = ["root", {}, ["hero", { cover: file.id }], ["img", { src: reference, alt: "" }]]
+      await createEntry(writer(), "posts", { id: "one", data: { title: "One" }, body })
+      const shown = async () =>
+        ((await entries.query("posts", { select: ["body"] }, pageOf())) as Array<{ body?: unknown }>)[0]!.body
+      expect(await shown()).toMatchObject(["root", {}, ["hero", { cover: file.url }], ["img", { src: file.url }]])
+      await api(`/${file.id}`, { method: "DELETE", json: { confirm: true } })
+      expect(await shown()).toEqual(["root", {}, ["hero", { cover: reference }], ["html", {}]])
+      const read = await readEntry(db, "a", "posts", "one")
+      expect(read?.entry.body).toEqual(body)
+      await updateEntry(writer(), "posts", "one", { version: 1, data: { title: "Two" }, body: read!.entry.body })
+      await api(`/${file.id}/restore`, { json: {} })
+      expect(await shown()).toMatchObject(["root", {}, ["hero", { cover: file.url }], ["img", { src: file.url }]])
     })
 
     test("a prerendered page that reads the library is refused, and a static build's hands each URL to the prerender", async () => {

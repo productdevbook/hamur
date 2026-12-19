@@ -394,7 +394,7 @@ export async function reserveUpload(
   if (!takesType(type, types)) throw notTaken(type)
   if (limit !== undefined && bytes > limit) throw overPlan(limit)
   const id = crypto.randomUUID()
-  const key = tenantBlobPath(tenant, "media", id)
+  const key = tenantBlobPath(tenant, FOLDER, id)
   const now = site.now ?? new Date()
   for (let attempt = 1; ; attempt++) {
     const free = await freeName(site, folder, name)
@@ -444,7 +444,7 @@ async function dropBlobs(
   keys?: string[],
 ): Promise<void> {
   try {
-    const stored = keys ?? (await store.list({ prefix: tenantBlobPath(tenant, "media", id) })).blobs
+    const stored = keys ?? (await store.list({ prefix: tenantBlobPath(tenant, FOLDER, id) })).blobs
     await store.delete(stored.map((blob) => (typeof blob === "string" ? blob : blob.pathname)))
   } catch (error) {
     useLogger()
@@ -490,6 +490,9 @@ interface Judged {
   asIs: boolean
 }
 
+/** The folder of a site's blobs. No `src` of the image endpoint names a folder that starts with a dot, so the app's own prefix reaches none of them. */
+const FOLDER = ".media"
+
 const PICTURES: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
@@ -514,11 +517,27 @@ function sizeOf(head: Uint8Array, type: string): { width: number; height: number
 /** A read of a blob with none of a request's own headers, whose range or ETag would change it. */
 const plainRead = () => ({ request: new Request("http://blob.invalid/") }) as HamurEvent
 
+/** Records a path no row names yet, so `sweepUploads` deletes what is there unless the write that names it ends the record. */
+async function recordPath({ db, tenant, now = new Date() }: MediaSite, id: string, key: string): Promise<void> {
+  const expires = new Date(now.getTime() + RESERVED_FOR)
+  await db.run`${statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_media_uploads (tenant_id, id, ${column(dialect)}, expires_at) VALUES (${bind(tenant)}, ${bind(id)}, ${bind(key)}, ${bind(expires)})`,
+  )}`
+}
+
 /**
  * Reads what was uploaded to the path of `row`, once, into a new path of the file `id` that no upload URL names, so the bytes served are the bytes
- * judged here: at most those reserved, and of a type the site takes by what they are. Anything else is deleted with its row.
+ * judged here: at most those reserved, and of a type the site takes by what they are. Anything else is deleted with its row. `copy` is in
+ * the new path, which is recorded under it first where `id` is not the upload's own.
  */
-async function judge(site: MediaSite, id: string, row: Row, types: readonly string[]): Promise<Judged> {
+async function judge(
+  site: MediaSite,
+  id: string,
+  row: Row,
+  types: readonly string[],
+  copy: string = crypto.randomUUID(),
+): Promise<Judged> {
   const { store, tenant } = site
   const reserved = Number(row.reserved_bytes)
   const staged = await store.head(row.key)
@@ -569,7 +588,8 @@ async function judge(site: MediaSite, id: string, row: Row, types: readonly stri
     },
     cancel: (reason) => reader.cancel(reason),
   })
-  const key = tenantBlobPath(tenant, "media", `${id}.${crypto.randomUUID()}.${extensionOf(type)}`)
+  const key = tenantBlobPath(tenant, FOLDER, `${id}.${copy}.${extensionOf(type)}`)
+  if (id !== row.id) await recordPath(site, copy, key)
   try {
     await store.put(key, rest, { contentType: type })
   } catch (error) {
@@ -628,19 +648,25 @@ export async function replaceMedia(
   id: string,
   { upload, version }: { upload: string; version: number },
 ): Promise<AdminMedia> {
-  const { db, tenant, store } = site
+  const { tenant } = site
   const before = await liveRow(site, id)
   if (Number(before.version) !== version) throw changedFile(before.name, version, Number(before.version))
   const row = await uploadAt(site, upload)
   if (row.replaces !== null && row.replaces !== id) throw replacement(row.name)
   const { limit, types } = await rulesOf(site)
-  const judged = await judge(site, id, row, types)
+  const copy = crypto.randomUUID()
+  const judged = await judge(site, id, row, types, copy)
   // MySQL refuses a subquery on the table a write changes, but not one it has to store first, as an aggregate is.
   const waiting = (bind: Bind) =>
     `(SELECT w.held FROM (SELECT SUM(reserved_bytes) AS held FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(upload)} AND status = 'uploading') w)`
   const ended = statement(
     (bind, dialect) =>
       `DELETE FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(upload)} AND status = 'uploading' AND (SELECT w.made FROM (SELECT COUNT(*) AS made FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)} AND ${column(dialect)} = ${bind(judged.key)}) w) = 1`,
+  )
+  // The record of the copy names the old bytes from here, so the sweep deletes them where the request could not.
+  const recorded = statement(
+    (bind, dialect) =>
+      `UPDATE cms_media_uploads SET ${column(dialect)} = ${bind(before.key)}, expires_at = ${bind(site.now ?? new Date())} WHERE tenant_id = ${bind(tenant)} AND id = ${bind(copy)} AND EXISTS (SELECT 1 FROM cms_media m WHERE m.tenant_id = ${bind(tenant)} AND m.id = ${bind(id)} AND m.${column(dialect)} = ${bind(judged.key)})`,
   )
   const done = await writeRow(
     site,
@@ -649,14 +675,14 @@ export async function replaceMedia(
       action: "media:replace",
       where: (bind, dialect) => {
         const change = { stored: { id, bytes: judged.bytes }, ended: upload }
-        return `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${waiting(bind)} IS NOT NULL${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
+        return `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${waiting(bind)} IS NOT NULL AND EXISTS (SELECT 1 FROM cms_media_uploads u WHERE u.tenant_id = ${bind(tenant)} AND u.id = ${bind(copy)} AND u.swept = 0)${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
       },
       run: (bind, dialect) => `UPDATE cms_media SET ${kept(bind, dialect, judged)}, version = version + 1`,
     },
-    [ended],
+    [ended, recorded],
   )
   if (!done) {
-    await store.delete(judged.key)
+    await dropBlobs(site, id, [judged.key])
     await uploadAt(site, upload)
     const now = await liveRow(site, id)
     if (Number(now.version) !== version) throw changedFile(now.name, version, Number(now.version))
@@ -900,10 +926,20 @@ export async function mediaFolders({ db, tenant }: Pick<MediaSite, "db" | "tenan
   return rows.map(({ folder }) => folder)
 }
 
+/** Takes a recorded path for deletion, unless a replace gave its file that path meanwhile; under the counter's lock, as every media write is. */
+async function claimPath(db: Database, tenant: string, id: string, key: string): Promise<boolean> {
+  const claim = statement(
+    (bind, dialect) =>
+      `UPDATE cms_media_uploads SET swept = 1 WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)} AND swept = 0 AND ${column(dialect)} = ${bind(key)}`,
+  )
+  const [, claimed] = await db.batch([db.run`${lockUsage(tenant)}`, db.run`${claim}`])
+  return claimed.changes > 0
+}
+
 /**
  * Of every site: ends the uploads no `complete` followed while their reservation held, and deletes what was sent to the URL of each
- * upload whose time is over, also of one that was refused, cancelled or completed. A day later the path is cleared a last time, for a
- * `PUT` that had not ended, and forgotten.
+ * upload whose time is over, also of one that was refused, cancelled or completed, and what a replace left at a path no file has. A day
+ * later the path is cleared a last time, for a `PUT` that had not ended, and forgotten.
  */
 export async function sweepUploads(
   db: Database,
@@ -918,15 +954,17 @@ export async function sweepUploads(
   for (const { tenant_id: tenant, id, key, swept } of rows) {
     try {
       const last = Number(swept) !== 0
-      if (!last) await discard({ db, tenant, store, now }, id, "media:expire")
+      if (!last) {
+        await discard({ db, tenant, store, now }, id, "media:expire")
+        if (!(await claimPath(db, tenant, id, key))) continue
+      }
       await store.delete(key)
       if (last) await db.run`DELETE FROM cms_media_uploads WHERE tenant_id = ${tenant} AND id = ${id}`
-      else await db.run`UPDATE cms_media_uploads SET swept = 1 WHERE tenant_id = ${tenant} AND id = ${id}`
     } catch (error) {
       const logger = log ?? useLogger().child({ name: "cms" })
       logger.error(error, `cms: the ended upload ${id} of site ${tenant} could not be dropped`)
       const next = new Date((Number(swept) === 0 ? now : late).getTime() + RETRY_AFTER)
-      await db.run`UPDATE cms_media_uploads SET expires_at = ${next} WHERE tenant_id = ${tenant} AND id = ${id}`
+      await db.run`UPDATE cms_media_uploads SET swept = ${Number(swept)}, expires_at = ${next} WHERE tenant_id = ${tenant} AND id = ${id}`
     }
   }
 }

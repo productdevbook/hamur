@@ -120,7 +120,7 @@ test("the paths prerenderRoutes named while a reused page rendered are written a
   reset()
   const { root } = await app({
     ...files,
-    "app/pages/about.load.ts": `import { prerenderRoutes } from "hamur/server";\nexport const load = ({ event }) => { globalThis.__loads.push("about"); prerenderRoutes(event, "/_hamur/x/a.jpg"); return { at: "about" }; };`,
+    "app/pages/about.load.ts": `import { prerenderRoutes } from "hamur/app";\nexport const load = ({ event }) => { globalThis.__loads.push("about"); prerenderRoutes(event, "/_hamur/x/a.jpg"); return { at: "about" }; };`,
     "/_hamur/x/a.jpg": `export default () => new Response("picture", { headers: { "content-type": "image/jpeg" } });`,
   })
   await generate(root)

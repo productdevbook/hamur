@@ -94,6 +94,9 @@ export const extensionOf = (type: string): string => EXTENSIONS[type] ?? "bin"
 export const showsInline = (type: string): boolean =>
   type !== SVG && Object.hasOwn(EXTENSIONS, type) && type !== "application/pdf"
 
+/** The extensions of the files a browser could run as a page of the site where their host sends no header: SVG, and types the sniffer never names. */
+export const RUNS_AS_PAGE: readonly string[] = [EXTENSIONS[SVG]!, "bin"]
+
 /** Whether a PNG or a WebP moves, which a resized copy would not. */
 export function isAnimated(head: Uint8Array, type: string): boolean {
   if (type === "image/webp") return ascii(head, 12, 16) === "VP8X" && (head[20]! & 0x02) !== 0

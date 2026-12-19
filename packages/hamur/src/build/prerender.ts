@@ -1,4 +1,5 @@
-import { mkdir, stat } from "node:fs/promises"
+import { readFileSync } from "node:fs"
+import { copyFile, mkdir, rm, stat } from "node:fs/promises"
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import { payloadFile } from "../app/data.ts"
@@ -97,6 +98,23 @@ export interface PrerenderedPage {
   status: number
   /** Relative to `.output/public/`. */
   file: string
+}
+
+/** A body that is a file on disk already. */
+interface StoredBody {
+  file: string
+}
+
+/** Gives `page` the bytes of `file` as its `body`, read when a hook asks for them; answers what is to be written. */
+function storedBody(page: PrerenderPage, file: string): () => string | Uint8Array | StoredBody {
+  let body: string | Uint8Array | undefined
+  Object.defineProperty(page, "body", {
+    configurable: true,
+    enumerable: true,
+    get: () => (body ??= new Uint8Array(readFileSync(file))),
+    set: (next: string | Uint8Array) => void (body = next),
+  })
+  return () => body ?? { file }
 }
 
 /** What `prerender:done` gets besides the pages, for a module that checks links. */
@@ -896,6 +914,7 @@ async function prerenderRoutes(
   const crawl =
     checkOnly || (wasSet(options, "prerender.crawl") ? options.prerender.crawl : preset.prerender?.crawl === true)
   const cacheDir = prerenderCacheDir(options.buildDir)
+  const bodyDir = join(options.buildDir, `prerender-${crypto.randomUUID()}`)
   let storing = false
   let bundle = ""
   let reusable: PrerenderIndex | undefined
@@ -1155,7 +1174,7 @@ async function prerenderRoutes(
   /** Writes a prerendered file; a file the app's `public/` already has stays. Returns whether it was written. */
   async function write(
     file: string,
-    body: string | Uint8Array | (() => Promise<string | Uint8Array>),
+    body: string | Uint8Array | (() => Promise<string | Uint8Array | StoredBody>),
     skipped: string,
   ): Promise<boolean> {
     const name = nameOf(file)
@@ -1175,7 +1194,9 @@ async function prerenderRoutes(
     if (!target) throw new Error(`cannot write ${name} outside the output`)
     claim(name)
     await mkdir(dirname(target), { recursive: true })
-    await Bun.write(target, typeof body === "function" ? await body() : body)
+    const content = typeof body === "function" ? await body() : body
+    if (typeof content === "string" || content instanceof Uint8Array) await Bun.write(target, content)
+    else await copyFile(content.file, target)
     return true
   }
 
@@ -1419,7 +1440,9 @@ async function prerenderRoutes(
     page: PrerenderPage,
     file: string,
     skipped = `the prerendered page ${page.path} is not written`,
+    stored?: string,
   ): Promise<boolean> {
+    const content = stored === undefined ? () => page.body : storedBody(page, stored)
     const queued: string[] = []
     page.prerenderRoutes = (...paths) => {
       queued.push(...paths)
@@ -1428,10 +1451,11 @@ async function prerenderRoutes(
       file,
       async () => {
         await hamur.hooks.callHook("prerender:page", page)
-        return page.body
+        return content()
       },
       skipped,
     )
+    if (stored !== undefined) await rm(stored, { force: true })
     if (!wrote) return false
     pages.push({ path: page.path, status: page.status, file: nameOf(file) })
     for (const next of queued) await follow(next, page.path, true)
@@ -1476,6 +1500,7 @@ async function prerenderRoutes(
         path,
         accept: "text/html",
         routes: true,
+        ...(onDemand ? {} : { bodyDir }),
         ...(fullRender.has(path) ? { fullRender: true } : {}),
         ...(shellRule ? { shell: true } : {}),
         ...(matchedRules.rule.ensureStatic === true ? { staticReads: true } : {}),
@@ -1549,6 +1574,8 @@ async function prerenderRoutes(
         await writePage(
           { path, status: response.status, headers: new Headers(headers), body, links, prerenderRoutes: () => {} },
           file,
+          undefined,
+          response.file,
         )
       ) {
         written.push(path)
@@ -1620,7 +1647,7 @@ async function prerenderRoutes(
     const [main, ...rest] = page.files
     const isHtml = !redirect && main!.endsWith(".html")
     if (!redirect) pageFiles.add(main!)
-    const read = (index: number) => () => Bun.file(sources[index]!).bytes()
+    const read = (index: number) => async () => ({ file: sources[index]! })
     let htmlName: string | undefined
     if (
       await write(
@@ -1860,6 +1887,7 @@ async function prerenderRoutes(
     } while (queue.length)
   } finally {
     bar?.stop()
+    await rm(bodyDir, { recursive: true, force: true })
   }
 
   if (everything && !checkOnly) await writeFunctionAnswers()

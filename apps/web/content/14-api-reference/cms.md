@@ -439,7 +439,7 @@ A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"messa
 
 ### The media library
 
-A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant>/media/`. Every request reads and writes those of its own site alone.
+A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant>/.media/`. Every request reads and writes those of its own site alone, and `image.sources.blob.prefix` of the app, which opens no folder whose name starts with a dot, reaches none of them.
 
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
@@ -481,7 +481,10 @@ A file has one URL on every preset, `/_hamur/cms/media/<id>.<version>.<ext>` bel
 
 The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when it has no `alt` of its own, the library's. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.
 
-A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build.
+A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build. An SVG file, or one of a type the server does not know, could run as a page of the site there:
+
+- `vercel-static`, `netlify-static`, `cloudflare-static` and `cloudflare-pages-static` write it, and have the host send every file of the library with `content-disposition: attachment`. Pictures and videos show in a page as before; opened at their own URL they are downloaded.
+- `static`, `github-pages`, `gitlab-pages`, `zeabur-static` and a static preset of your own cannot count on the host reading a header, so the build leaves the file out and warns once with [HAMUR_W7129](/errors/HAMUR_W7129), which names it.
 
 ### Roles and policies
 

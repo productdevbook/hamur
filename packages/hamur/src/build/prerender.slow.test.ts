@@ -1366,15 +1366,22 @@ test("prerender:page hooks see the body earlier hooks assigned, and a Uint8Array
     {
       ...hookPages,
       "/pixel.bin": `export default (event) => { event.response.headers.set("content-type", "application/octet-stream"); return new Uint8Array([1, 2, 3]); };`,
+      "/changed.bin": `export default () => new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "application/octet-stream" } });`,
     },
     `import { defineModule } from "hamur/kit";
-import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/about", "/pixel.bin"], crawl: false }, hooks: {
-      "prerender:page": (page) => { if (typeof page.body === "string") page.body += "<!-A->"; },
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/about", "/pixel.bin", "/changed.bin"], crawl: false }, hooks: {
+      "prerender:page": (page) => { if (typeof page.body === "string") page.body += "<!-A->"; if (page.path === "/changed.bin") page.body = new Uint8Array([9]); },
     }, use: [defineModule({ meta: { name: "second" }, setup(_options, hamur) { hamur.hooks.hook("prerender:page", (page) => { globalThis.__hookKinds = { ...globalThis.__hookKinds, [page.path]: typeof page.body === "string" ? page.body.slice(-6) : [...page.body] }; }); } })()] }));`,
   )
   await quietBuild(root)
-  expect((globalThis as Record<string, any>).__hookKinds).toMatchObject({ "/about": "<!-A->", "/pixel.bin": [1, 2, 3] })
+  expect((globalThis as Record<string, any>).__hookKinds).toMatchObject({
+    "/about": "<!-A->",
+    "/pixel.bin": [1, 2, 3],
+    "/changed.bin": [9],
+  })
   expect([...new Uint8Array(await outFile(root, "public/pixel.bin").arrayBuffer())]).toEqual([1, 2, 3])
+  expect([...(await outFile(root, "public/changed.bin").bytes())]).toEqual([9])
+  expect((await readdir(join(root, ".hamur"))).filter((name) => name.startsWith("prerender-"))).toEqual([])
   delete (globalThis as Record<string, unknown>).__hookKinds
 })
 
