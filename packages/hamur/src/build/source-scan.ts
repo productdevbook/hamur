@@ -401,9 +401,9 @@ function typeArgumentsEnd(masked: string, open: number): number {
   return -1
 }
 
-/** Every call `callee(…)` or `callee<T>(…)` in masked code, where `callees` are regular expression sources, that is not a property access, outermost first and not overlapping. `T` nests to any depth. */
+/** Every call `callee(…)` or `callee<T>(…)` in masked code, where `callees` are regular expression sources, that is not a property access or an accessor (`get callee() {…}`), outermost first and not overlapping. `T` nests to any depth. */
 export function findCalls(masked: string, callees: readonly string[]): CallSite[] {
-  const pattern = new RegExp(`(?<![\\w$.])(${callees.join("|")})(?![\\w$])`, "g")
+  const pattern = new RegExp(`(?<![\\w$.]|(?<![\\w$.])[gs]et\\s+)(${callees.join("|")})(?![\\w$])`, "g")
   const calls: CallSite[] = []
   let until = -1
   for (const found of masked.matchAll(pattern)) {

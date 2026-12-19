@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { HamurContext } from "./context.ts"
@@ -35,8 +35,9 @@ async function app(): Promise<string> {
   return root
 }
 
-async function contentOf(label: "client" | "server", dev: boolean): Promise<string | null | undefined> {
-  const root = await app()
+type Side = "client" | "server"
+
+async function mapOf(label: Side, dev: boolean, root: string) {
   const outdir = join(root, "out")
   await runBuild(
     {
@@ -50,12 +51,25 @@ async function contentOf(label: "client" | "server", dev: boolean): Promise<stri
     label,
     { options: { dev, build: { drop: {} } } } as unknown as HamurContext,
   )
-  const map = JSON.parse(await readFile(join(outdir, "entry.js.map"), "utf8")) as {
+  return JSON.parse(await readFile(join(outdir, "entry.js.map"), "utf8")) as {
     sources: string[]
     sourcesContent: Array<string | null>
   }
-  return map.sourcesContent[map.sources.indexOf("../app/page.ui")]
 }
+
+async function contentOf(label: Side, dev: boolean): Promise<string | null | undefined> {
+  const map = await mapOf(label, dev, await app())
+  return map.sourcesContent[map.sources.findIndex((source) => source.endsWith("app/page.ui"))]
+}
+
+test.each(["client", "server"] as const)(
+  "a production %s map in a project reached through a symlink names the file from the map's folder",
+  async (label) => {
+    const link = join(await realpath(await app()), "link")
+    await symlink(await realpath(await app()), link)
+    expect((await mapOf(label, false, link)).sources).toContain("../app/page.ui")
+  },
+)
 
 test("a production server map holds the file a plugin compiled, not what it compiled to", async () => {
   expect(await contentOf("server", false)).toBe(WRITTEN)

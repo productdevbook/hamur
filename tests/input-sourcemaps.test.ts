@@ -119,11 +119,12 @@ test.each([
   120_000,
 )
 
-/** Each marker is in code the client build takes out. */
+/** Each marker is in code the client build takes out, or in a module only that code imports. */
 const serverParts = (library: string) => `import { isomorphic, serverOnly } from "hamur/app";
 import { useServerHead } from "@hamur/adapter-${library}";
+import { store } from "../lib/store.ts";
 
-const read = serverOnly(() => "marker-server-only");
+const read = serverOnly(() => ["marker-server-only", store]);
 const side = isomorphic({ server: () => "marker-isomorphic", client: () => "kept-client" });
 globalThis.sides = [read, side];
 `
@@ -140,9 +141,13 @@ test.each([
 ] as const)(
   "with %s, no public file holds the server part of a page, also not in an inline map",
   async (framework, extension, page) => {
+    // By name, since react-dom lists the SVG attributes marker-start, marker-mid and marker-end.
+    const markers = /marker-(?:server-only|isomorphic|head|store)|kept-client/g
     const root = realpathSync(await mkdtemp(join(tmpdir(), "hamur-client-maps-")))
     roots.push(root)
     await mkdir(join(root, "app/pages"), { recursive: true })
+    await mkdir(join(root, "app/lib"))
+    await writeFile(join(root, "app/lib/store.ts"), `export const store = "marker-store";\n`)
     await writeFile(join(root, "package.json"), JSON.stringify({ name: "client-maps", type: "module" }))
     await writeFile(
       join(root, "hamur.config.ts"),
@@ -163,8 +168,7 @@ test.each([
       const decoded = [...text.matchAll(/base64,([A-Za-z0-9+/=]+)/g)].map((match) =>
         Buffer.from(match[1]!, "base64").toString("latin1"),
       )
-      for (const part of [text, ...decoded])
-        for (const [marker] of part.matchAll(/marker-[a-z-]+|kept-client/g)) found.add(marker)
+      for (const part of [text, ...decoded]) for (const [marker] of part.matchAll(markers)) found.add(marker)
     }
     expect(maps).toBeGreaterThan(0)
     expect([...found]).toEqual(["kept-client"])

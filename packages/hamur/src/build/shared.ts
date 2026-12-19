@@ -1,3 +1,4 @@
+import { dirname } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { formatLog } from "../config/errors.ts"
 import { missingDoorExport } from "./functions.ts"
@@ -5,6 +6,7 @@ import { serverOnlyGuard } from "./import-guard.ts"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
+import { realPath, realSources } from "./paths.ts"
 import { virtualMetafile, type BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
 import { peerPlugin } from "./peers.ts"
@@ -248,25 +250,29 @@ async function bundle(
   }
   const ignoreList = hamur?.options.build.sourcemapIgnoreList !== false
   const published = production && label === "client"
-  if ((ignoreList || published) && config.outdir) {
+  const linked = production && !!config.outdir && realPath(config.outdir) !== config.outdir
+  const corrected = (map: SourceMapV3, file: string): SourceMapV3 => {
+    const placed = linked ? { ...map, sources: realSources(map.sources, dirname(file)) } : map
+    return published ? throughInlineMaps(placed) : placed
+  }
+  if ((ignoreList || published || linked) && config.outdir) {
     await Promise.all(
       result.outputs
         .filter((artifact) => artifact.kind === "sourcemap")
         .map(async (artifact) => {
-          const written = JSON.parse(await artifact.text()) as SourceMapV3
-          const map = published ? throughInlineMaps(written) : written
+          const map = corrected(JSON.parse(await artifact.text()) as SourceMapV3, artifact.path)
           await Bun.write(artifact.path, JSON.stringify(ignoreList ? withIgnoreList(map) : map))
         }),
     )
   }
-  if (published && config.outdir && (config.sourcemap === "inline" || config.sourcemap === true)) {
+  if ((published || linked) && config.outdir && (config.sourcemap === "inline" || config.sourcemap === true)) {
     await Promise.all(
       result.outputs
         .filter((artifact) => artifact.path.endsWith(".js"))
         .map(async (artifact) => {
           const { code, encoded } = splitInlineMap(await artifact.text())
           const map = encoded === undefined ? undefined : decodeInlineMap(encoded)
-          if (map) await Bun.write(artifact.path, withInlineMap(code, throughInlineMaps(map)))
+          if (map) await Bun.write(artifact.path, withInlineMap(code, corrected(map, artifact.path)))
         }),
     )
   }

@@ -269,6 +269,26 @@ export function vueFeatureFlags(): AdapterTransform {
   }
 }
 
+/**
+ * `setup()` of a `<script setup>` in JavaScript returns a getter for every import, so code the client build takes out
+ * of the script would leave its imports in use. The getters that `render` does not read are blanked, which keeps the columns.
+ */
+function withoutUnreadImports(script: string, imports: readonly string[], render: string): string {
+  return script.replace(/^const __returned__ = .*(?=\nObject\.defineProperty\(__returned__, )/m, (line) =>
+    imports.reduce((text, name) => {
+      const read = new RegExp(
+        `\\$setup(?:\\.${name.replaceAll("$", "\\$")}(?![\\w$])|\\["${name.replaceAll("$", "\\$")}"\\])`,
+      )
+      if (read.test(render)) return text
+      const getter = `get ${name}() { return ${name} }`
+      const at = text.indexOf(getter)
+      if (at === -1) return text
+      const end = at + getter.length + (text[at + getter.length] === "," ? 1 : 0)
+      return text.slice(0, at) + " ".repeat(end - at) + text.slice(end)
+    }, line),
+  )
+}
+
 export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
   const blocks = new Map<string, { style: SFCStyleBlock; scopeId: string; moduleId: string; first?: string }>()
   const ssr = ctx.target === "server"
@@ -297,7 +317,13 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
         const script =
           descriptor.script || descriptor.scriptSetup
             ? compileScript(descriptor, { id, isProd: !ctx.dev, genDefaultAs: "_sfc_main", sourceMap: true })
-            : { content: "const _sfc_main = {};", bindings: undefined, lang: undefined, map: undefined }
+            : {
+                content: "const _sfc_main = {};",
+                bindings: undefined,
+                imports: undefined,
+                lang: undefined,
+                map: undefined,
+              }
         const parts: Array<{ text: string; map?: MapPiece["map"]; sourceLine?: number; sourceColumn?: number }> = [
           { text: script.content, map: script.map },
         ]
@@ -330,6 +356,9 @@ export function vuePlugin(ctx: AdapterBuildContext): BunPlugin {
           })
           if (template.errors.length > 0) throw template.errors[0]
           templateCode = template.code
+          // Not in dev, where a template edit renders again over what the old setup returned.
+          if (!ctx.dev)
+            parts[0]!.text = withoutUnreadImports(script.content, Object.keys(script.imports ?? {}), template.code)
           const renderName = ssr ? "ssrRender" : "render"
           const { start } = descriptor.template.loc
           parts.push(
