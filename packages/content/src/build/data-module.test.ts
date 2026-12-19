@@ -12,3 +12,9 @@ test("the module exports the value as JSON holds it, whatever its text", async (
   expect(read).toEqual(value)
   expect(Object.hasOwn(read[1], "__proto__")).toBe(true)
 })
+
+test("a named value is an export beside the default one", async () => {
+  const source = dataModule(["a"], { generated: [["title"]] })
+  const read = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`)
+  expect({ ...read }).toEqual({ default: ["a"], generated: [["title"]] })
+})

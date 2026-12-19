@@ -13,6 +13,8 @@ import type { Logger, StandardSchemaV1 } from "hamur/server"
 import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
+import { generatedIn, setGenerated, type GeneratedField, type LoadedChunk } from "../runtime/generated.ts"
+import { descriptionOf, draftOf, navigationFieldOf, seoOf, titleOf } from "../runtime/page-fields.ts"
 import { dataModule } from "./data-module.ts"
 import { isMixed, mixedAtBuild, rowEntryIds, rowsAtBuild, rowsOnly, runTimeMixed, runTimeRows } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
@@ -162,6 +164,22 @@ const digestOf = (value: string | Uint8Array): string => Bun.hash(value).toStrin
 /** Outputs of `parseData`, which `store.set` does not validate again. */
 const validated = new WeakSet<object>()
 
+/** The text of the fields the build may make, as `entry` has it. */
+const textFields = (entry: ContentEntry): Record<GeneratedField, unknown> => {
+  const { title, description, seo } = entry as Fields
+  const own: Fields = isObject(seo) ? seo : {}
+  return { title, description, "seo.title": own.title, "seo.description": own.description }
+}
+
+/** The fields of a page its file does not write: neither its front matter nor the `data` its schema gives. */
+function unwrittenFields(data: Fields, frontmatter: Fields): GeneratedField[] {
+  const seo = isObject(data.seo) ? data.seo : {}
+  return (["title", "description"] as const).flatMap((field) => [
+    ...(typeof data[field] === "string" || typeof frontmatter[field] === "string" ? [] : [field]),
+    ...(Object.hasOwn(seo, field) ? [] : [`seo.${field}` as const]),
+  ])
+}
+
 async function buildEntry(
   input: LoaderEntry,
   loader: string,
@@ -191,11 +209,9 @@ async function buildEntry(
   if (images.used) withImage.add(input.id)
   if (!page || !parsed)
     return { collection: "", id: input.id, stem, extension, ...without(data, ENTRY_FIELDS) } as DataEntry
-  const title = typeof data.title === "string" ? data.title : parsed.title
-  const description = typeof data.description === "string" ? data.description : parsed.description
-  const navigation =
-    data.navigation === false ? false : isObject(data.navigation) ? (data.navigation as PageEntry["navigation"]) : true
-  return {
+  const title = titleOf(data, parsed)
+  const description = descriptionOf(data, parsed)
+  const entry = {
     collection: "",
     id: input.id,
     stem,
@@ -203,13 +219,9 @@ async function buildEntry(
     path: typeof data.path === "string" && data.path.startsWith("/") ? data.path : (input.path ?? `/${input.id}`),
     title,
     description,
-    seo: {
-      ...(title === undefined ? {} : { title }),
-      ...(description === undefined ? {} : { description }),
-      ...(isObject(data.seo) ? data.seo : {}),
-    } as PageEntry["seo"],
-    navigation,
-    draft: data.draft === true,
+    seo: seoOf(data.seo, { title, description }),
+    navigation: navigationFieldOf(data),
+    draft: draftOf(data),
     ...(input.navigationDirs ? { navigationDirs: input.navigationDirs } : {}),
     ...without(data, PAGE_FIELDS),
     body: parsed.ast,
@@ -217,10 +229,15 @@ async function buildEntry(
     headings: parsed.headings,
     toc: parsed.toc,
     readingTime: parsed.readingTime,
-  }
+  } as PageEntry
+  setGenerated(entry, unwrittenFields(data, parsed.frontmatter))
+  return entry
 }
 
-/** The transformers' `transform` in list order, then the `content:file:afterParse` hooks; the result is JSON again. */
+/**
+ * The transformers' `transform` in list order, then the `content:file:afterParse` hooks; the result is JSON again. A field one of them
+ * changed is no longer one the build made.
+ */
 async function finishEntry(
   built: ContentEntry,
   input: LoaderEntry,
@@ -229,8 +246,18 @@ async function finishEntry(
   ctx: IndexContext,
 ): Promise<ContentEntry> {
   let entry = { ...built, collection: name } as ContentEntry
+  const before = textFields(built)
+  const withRecord = (finished: ContentEntry): ContentEntry => {
+    const after = textFields(finished)
+    const isKept = (field: GeneratedField) => after[field] === before[field]
+    setGenerated(
+      finished,
+      generatedIn(built).filter((field) => isKept(field) && isKept(field.replace("seo.", "") as GeneratedField)),
+    )
+    return finished
+  }
   const transformers = (ctx.transformers ?? []).filter((item) => item.transform !== undefined)
-  if (!transformers.length && !ctx.hooks) return entry
+  if (!transformers.length && !ctx.hooks) return withRecord(entry)
   for (const transformer of transformers) {
     let result: unknown
     try {
@@ -257,14 +284,14 @@ async function finishEntry(
       throw new ContentError(HAMUR_E5349, { shown, error: error instanceof Error ? error.message : String(error) })
     }
   }
-  return toJson(entry, shown) as ContentEntry
+  return withRecord(toJson(entry, shown) as ContentEntry)
 }
 
 interface IndexFile {
-  version: 1
+  version: 2
   digest: string
   meta: Record<string, string>
-  entries: Array<{ digest: string | null; entry: ContentEntry; images?: true }>
+  entries: Array<{ digest: string | null; entry: ContentEntry; generated?: readonly GeneratedField[]; images?: true }>
 }
 
 export const fileKey = (collection: string, id: string): string => `${collection}\0${id}`
@@ -274,7 +301,7 @@ const indexPath = (ctx: IndexContext, name: string): string => join(ctx.buildDir
 async function readIndexFile(ctx: IndexContext, name: string): Promise<IndexFile | undefined> {
   try {
     const file = JSON.parse(await Bun.file(indexPath(ctx, name)).text()) as Partial<IndexFile>
-    return file.version === 1 && file.digest === ctx.digest && Array.isArray(file.entries) && isObject(file.meta)
+    return file.version === 2 && file.digest === ctx.digest && Array.isArray(file.entries) && isObject(file.meta)
       ? (file as IndexFile)
       : undefined
   } catch {
@@ -354,18 +381,20 @@ export async function collectionEntries(
     const entry = reuse
       ? ({ ...cached.entry, collection: name } as ContentEntry)
       : await finishEntry(await buildEntry(input, loader.name, collection, ctx, withImage), input, name, shown, ctx)
+    if (reuse) setGenerated(entry, cached.generated ?? [])
     built.push({ input, entry, shown })
   }
   if (ctx.files) for (const { input } of built) if (input.file) ctx.files.set(fileKey(name, input.id), input.file)
   if (ctx.bodies)
     for (const { input } of built) if (input.body !== undefined) ctx.bodies.set(fileKey(name, input.id), input.body)
   const file: IndexFile = {
-    version: 1,
+    version: 2,
     digest: ctx.digest,
     meta: Object.fromEntries(meta),
     entries: built.map(({ input, entry }) => ({
       digest: input.digest ?? null,
       entry,
+      ...(generatedIn(entry).length ? { generated: generatedIn(entry) } : {}),
       ...(withImage.has(input.id) ? { images: true as const } : {}),
     })),
   }
@@ -412,7 +441,8 @@ export const devChunkPath = (buildDir: string, name: string): string => join(bui
 
 async function writeDevChunk(buildDir: string, name: string, entries: ContentEntry[]): Promise<void> {
   const path = devChunkPath(buildDir, name)
-  await Bun.write(`${path}.tmp`, JSON.stringify(entries))
+  const chunk: LoadedChunk = { default: entries, generated: entries.map(generatedIn) }
+  await Bun.write(`${path}.tmp`, JSON.stringify(chunk))
   await rename(`${path}.tmp`, path)
 }
 
@@ -562,7 +592,10 @@ export function setupIndex(hamur: HamurContext, config: ContentConfig, options: 
         const chunks = splitChunks(entries, chunkSize)
         ranges[name] = chunkRangesOf(chunks)
         chunks.forEach((chunk, at) =>
-          addTemplate({ filename: `content/chunks/${name}.${at}`, getContents: () => dataModule(chunk) }),
+          addTemplate({
+            filename: `content/chunks/${name}.${at}`,
+            getContents: () => dataModule(chunk, mixedNames.has(name) ? { generated: chunk.map(generatedIn) } : {}),
+          }),
         )
       }
     })

@@ -86,7 +86,13 @@ test("the import hook answers the adapters' import of search-loaders.ts and no o
 
 test("the index leaves code blocks out and finds the rest of a page", async () => {
   const { ast } = await parseMarkdown("## Setup\n\nInstall the thing.\n\n```ts\nsecretCodeWord()\n```\n")
-  const index = searchIndexOf([{ path: "/a", title: "A", body: ast } as unknown as PageEntry])
+  const bad = { id: "bad", path: "/b", title: "B", body: ["root", {}, null] } as unknown as PageEntry
+  const failed: unknown[] = []
+  const good = { path: "/a", title: "A", body: ast } as unknown as PageEntry
+  expect(searchIndexOf([bad, good], (entry) => void failed.push(entry))).toEqual(searchIndexOf([good]))
+  expect(failed).toEqual([bad])
+  expect(() => searchIndexOf([bad, good])).toThrow()
+  const index = searchIndexOf([good])
   expect(searchIndex(index, "install", 5).map((hit) => hit.id)).toEqual(["/a#setup"])
   expect(searchIndex(index, "secretcodeword", 5)).toEqual([])
 })
