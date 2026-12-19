@@ -3,6 +3,7 @@ import { mkdir, readFile, readdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
+import { png } from "../../../tests/utils/png.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
 import { openSqlite } from "../../../tests/utils/sqlite.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
@@ -108,7 +109,7 @@ async function signIn(user: string, host: string): Promise<void> {
 const answer = async (response: Response) => [response.status, await response.json()]
 
 beforeAll(async () => {
-  const imports = ["content", "db", "auth", "blob", "cms"]
+  const imports = ["content", "db", "auth", "blob", "cms", "image"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   app = await createApp({
@@ -135,11 +136,11 @@ export default defineConfig(() => ({
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
-  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] } })],
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] } }), image({ widths: [256] })],
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-  for (const name of ["adapter-html", "auth", "content", "cms"])
+  for (const name of ["adapter-html", "auth", "content", "cms", "blob", "image"])
     await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
   await mkdir(join(app.root, ".data"), { recursive: true })
   const migrating = await createContext({ rootDir: app.root })
@@ -420,6 +421,54 @@ describe("the admin as served", () => {
       expect([host, visitor.status]).toEqual([host, 200])
       expect([host, visitor.headers.get("cache-control")]).not.toEqual([host, "private, no-store"])
     }
+  })
+
+  test("a picture uploaded through the API is served by the image endpoint and the CMS's route, on its own site only", async () => {
+    const picture = png(8, 4)
+    const reserved = await call("a.test", "/admin/api/media", {
+      method: "POST",
+      user: "cy",
+      json: { name: "cat.png", type: "image/png", bytes: picture.length },
+    })
+    expect(reserved.status).toBe(201)
+    const { id, uploadURL } = (await reserved.json()) as { id: string; uploadURL: string }
+    const sent = await fetch(`${server.origin}${uploadURL}`, {
+      method: "PUT",
+      headers: { host: "a.test", origin: "https://a.test", "content-type": "image/png" },
+      body: picture,
+    })
+    expect(sent.status).toBe(204)
+    const complete = await call("a.test", `/admin/api/media/${id}/complete`, { method: "POST", user: "cy", json: {} })
+    const file = (await complete.json()) as { url: string; thumb: string; width: number }
+    expect([complete.status, file.width]).toEqual([200, 8])
+    expect(file.url).toBe(`/_hamur/cms/media/${id}.1.png`)
+    const made = `/_hamur/image/w_256${file.url}.webp`
+    expect(file.thumb).toBe(made)
+    const shown = await call("a.test", made)
+    expect([shown.status, shown.headers.get("content-type")]).toEqual([200, "image/webp"])
+    expect(shown.headers.get("cache-control")).toStartWith("public")
+    const own = await call("a.test", file.url)
+    expect(own.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
+    expect(new Uint8Array(await own.arrayBuffer())).toEqual(picture)
+    const reference = await call("a.test", `/_hamur/cms/media/${id}`)
+    expect([reference.status, reference.headers.get("location")]).toEqual([302, file.url])
+    const read = async (host: string) =>
+      ((await (await call(host, `/api/_cms/media?id=${id}`)).json()) as Record<string, unknown>)[id]
+    expect(await read("a.test")).toEqual({
+      url: file.url,
+      alt: "",
+      width: 8,
+      height: 4,
+      type: "image/png",
+      position: "50% 50%",
+    })
+    expect(await read("b.test")).toBeNull()
+    for (const url of [file.url, made]) expect([url, (await call("b.test", url)).status]).toEqual([url, 404])
+    expect((await call("b.test", `/admin/api/media/${id}`, { user: "grace" })).status).toBe(404)
+    expect((await call("a.test", `/admin/api/media/${id}`, { method: "DELETE", user: "cy", json: {} })).status).toBe(
+      200,
+    )
+    for (const url of [file.url, made]) expect([url, (await call("a.test", url)).status]).toEqual([url, 404])
   })
 })
 

@@ -336,12 +336,14 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
       }
     },
     async delete(paths) {
-      for (const pathname of paths) {
-        const meta = await readMeta(pathname)
-        if (!meta) continue
-        await rm(metaFile(pathname), { force: true })
-        await rm(objectFile(pathname, meta.id), { force: true })
-      }
+      for (const pathname of paths)
+        await commit(metaFile(pathname), async () => {
+          const meta = await readMeta(pathname)
+          if (!meta) return
+          // The metadata alone names the object file, so it stays until a delete that failed is tried again.
+          await rm(objectFile(pathname, meta.id), { force: true })
+          await rm(metaFile(pathname), { force: true })
+        })
     },
     async open(pathname, etag, range) {
       for (let tries = 0; tries < 3; tries++) {

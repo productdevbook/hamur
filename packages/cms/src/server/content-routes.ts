@@ -258,6 +258,128 @@ export const cmsEntryRestore = defineHandler({
   handler: answer,
 })
 
+const FILE = object(
+  {
+    url: STRING,
+    alt: STRING,
+    width: { type: "integer" },
+    height: { type: "integer" },
+    type: STRING,
+    position: { ...STRING, description: "The focal point as a CSS `object-position`" },
+  },
+  ["url", "alt", "type", "position"],
+)
+const NO_FILE = refusal("No such file or upload")
+const OVER = refusal("The file is over the plan of the site, over 5 GB or over what was announced")
+const TYPE = refusal("The media library does not take the type, or the body is not application/json")
+const UPLOAD = {
+  tags: ["cms"],
+  security: [TOKEN],
+  responses: { ...MEMBER_REFUSALS, 404: NO_FILE },
+}
+
+export const cmsMediaRead = defineHandler({
+  route: "/api/_cms/media",
+  method: "GET",
+  raw: true,
+  input: parameters({ id: { ...listOf(STRING), minItems: 1, maxItems: 100 } }),
+  meta: {
+    tags: ["cms"],
+    summary: "Read files of the media library",
+    description:
+      "The same for every caller: an object with each id asked for, `null` for one that is no file a visitor may read.",
+    operationId: "getCmsMedia",
+    responses: {
+      200: {
+        description: "The files by id",
+        ...content({ type: "object", additionalProperties: { oneOf: [FILE, { type: "null" }] } }),
+      },
+      400: refusal("A bad query"),
+    },
+  },
+  handler: answer,
+})
+
+export const cmsMediaCreate = defineHandler({
+  route: "/api/_cms/media",
+  method: "POST",
+  status: 201,
+  raw: true,
+  meta: {
+    ...UPLOAD,
+    summary: "Reserve an upload to the media library",
+    description: `Send the bytes to \`uploadURL\` with a \`PUT\` of the same \`Content-Type\`, then complete the upload. ${WRITE_AS}`,
+    operationId: "createCmsMedia",
+    requestBody: body(
+      object({ name: STRING, type: STRING, bytes: { type: "integer", minimum: 1 }, folder: STRING, replaces: STRING }, [
+        "name",
+        "type",
+        "bytes",
+      ]),
+    ),
+    responses: {
+      201: { description: "Reserved", ...content(object({ id: STRING, uploadURL: STRING })) },
+      ...UPLOAD.responses,
+      400: refusal("A bad body"),
+      409: refusal("The file to replace is in the trash"),
+      413: OVER,
+      415: TYPE,
+    },
+  },
+  handler: answer,
+})
+
+export const cmsMediaComplete = defineHandler({
+  route: "/api/_cms/media/:id/complete",
+  method: "POST",
+  raw: true,
+  meta: {
+    ...UPLOAD,
+    summary: "Complete an upload",
+    description: `The bytes sent are checked and the file is in the library. ${WRITE_AS}`,
+    operationId: "completeCmsMedia",
+    responses: {
+      200: {
+        description: "The file",
+        ...content({
+          ...object({
+            id: STRING,
+            name: STRING,
+            type: STRING,
+            bytes: { type: "integer" },
+            version: VERSION,
+            url: STRING,
+          }),
+          additionalProperties: true,
+        }),
+      },
+      ...UPLOAD.responses,
+      409: refusal("Nothing was sent to the upload URL yet, or the upload is for the place of another file"),
+      413: OVER,
+      415: TYPE,
+    },
+  },
+  handler: answer,
+})
+
+export const cmsMediaCancel = defineHandler({
+  route: "/api/_cms/media/:id/cancel",
+  method: "POST",
+  raw: true,
+  meta: {
+    ...UPLOAD,
+    summary: "Cancel an upload",
+    description: `For the user who reserved it. ${WRITE_AS}`,
+    operationId: "cancelCmsMedia",
+    responses: {
+      200: { description: "Cancelled", ...content(object({ id: STRING })) },
+      ...UPLOAD.responses,
+      415: refusal("A session's request that is not application/json"),
+    },
+  },
+  handler: answer,
+})
+
 /** Any other path below `/api/_cms/`: 404. */
 export const cmsEntryOther = defineHandler({
   route: "/api/_cms/**:path",

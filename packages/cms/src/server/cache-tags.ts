@@ -20,5 +20,11 @@ export function entryTags(tenant: string, collection: string, id: string): strin
 /** The cache tag of a site's settings and singletons. */
 export const settingsTag = (tenant: string): string => `cms:${part(tenant)}:settings`
 
+/** The cache tag of a site's media library, of every answer that shows a file of it. */
+export const mediaTag = (tenant: string): string => `cms:${part(tenant)}:media`
+
+/** The cache tag of every answer that asked for a file the library did not have, which an upload that ends may bring. */
+export const missingMediaTag = (tenant: string): string => `${mediaTag(tenant)}-missing`
+
 /** The cache tag of a site's menus. */
 export const menusTag = (tenant: string): string => `cms:${part(tenant)}:menus`

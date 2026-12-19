@@ -200,6 +200,34 @@ test("on bun-sqlite the widest query a collection takes runs", async () => {
   expect(idsOf(await fits.orWhere("title", "=", "pub").all())).toEqual(["pub"])
 })
 
+test("on D1 a LIKE pattern over 50 bytes is refused on every route before it runs, and one of 50 runs", async () => {
+  setDbStore(
+    createEntryStore({
+      database: () => d1,
+      request: async (event) => ({ ...asked.get(event!)!, event, now: new Date() }),
+      maxValues: 100,
+    }),
+  )
+  const ask = (value: string) => ({
+    where: [{ join: "AND" as const, field: "title", operator: "LIKE" as const, value }],
+  })
+  const message =
+    'queryCollection("posts"): LIKE takes a pattern of at most 50 bytes on D1, where a "!" counts twice (got 51 bytes)'
+  const long = "%".repeat(51)
+  try {
+    await expect(queryStore(store, "posts", ask(long), visitor)).rejects.toThrow(new QueryError(message))
+    await expect(
+      answerQuery(store, { collection: "posts", query: ask(long) }, accessFor(visitor), visitor),
+    ).rejects.toThrow(new QueryError(message))
+    expect(
+      await answerRest(store, "posts", { "where[title][like]": long }, visitor).catch((error) => error),
+    ).toMatchObject({ status: 400, message })
+    expect(idsOf(await queryStore(store, "posts", ask("%".repeat(50)), visitor))).toEqual(["pub"])
+  } finally {
+    setDbStore(byRequest)
+  }
+})
+
 test("on D1 a query over 100 bound values is refused on every route before it runs, and one under it runs", async () => {
   setDbStore(
     createEntryStore({
@@ -292,7 +320,8 @@ test("/api/_cms/ answers what a visitor reads and asks no policy, for an editor 
   setDbStore(createEntryStore({ database: () => db }))
   mountStorage("cache", memoryDriver())
   const collections = createCollectionReader(() => db, ["posts"])
-  const answer = createEntriesApi({ store, collections, baseURL: "/" })
+  const media = async () => new Response('"the library"')
+  const answer = createEntriesApi({ store, collections, baseURL: "/", media })
   const now = new Date()
   let asks = 0
   try {
@@ -318,6 +347,8 @@ test("/api/_cms/ answers what a visitor reads and asks no policy, for an editor 
     expect(asks).toBe(1)
     expect(idsOf(await (await answer(asked("events"))).json())).toEqual(["fair"])
     expect(idsOf(await (await answer(asked("posts"))).json())).toEqual(["pub"])
+    expect(await (await answer(asked("media"))).json()).toBe("the library")
+    expect((await answer(asked("media/x"))).status).toBe(404)
     expect((await answer(asked("events/plan"))).status).toBe(404)
     expect((await answer(asked("posts/draft"))).status).toBe(404)
     expect(asks).toBe(1)

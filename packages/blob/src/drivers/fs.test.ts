@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createBlobStore } from "../runtime/store.ts"
@@ -44,6 +44,21 @@ test("fs keeps metadata at meta/<pathname>.json naming its object file objects/<
   expect(await readdir(join(base, "tmp"))).toEqual([])
   await blob.delete("a b/..x.txt")
   expect([await readdir(join(base, "objects", "a%20b")), await readdir(join(base, "meta", "a%20b"))]).toEqual([[], []])
+})
+
+test("a delete that could not remove the object file is done by the next one", async () => {
+  const base = await tempDir()
+  const blob = fsStore(base)
+  await blob.put("a.txt", "hi")
+  const [name] = await readdir(join(base, "objects"))
+  const object = join(base, "objects", name!)
+  await rm(object)
+  await mkdir(join(object, "held"), { recursive: true })
+  await expect(blob.delete("a.txt")).rejects.toThrow()
+  await rm(object, { recursive: true })
+  await Bun.write(object, "hi")
+  await blob.delete("a.txt")
+  expect([await readdir(join(base, "objects")), await readdir(join(base, "meta"))]).toEqual([[], []])
 })
 
 test("racing puts to one pathname leave exactly the object file the metadata names", async () => {

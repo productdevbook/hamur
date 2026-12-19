@@ -20,7 +20,7 @@ import {
   isPrerender,
   tenantKey,
 } from "hamur/server/internal"
-import { collectionTag, settingsTag } from "./cache-tags.ts"
+import { collectionTag, mediaTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { collectionLabel } from "../label.ts"
 import type { CollectionReader } from "./collections.ts"
@@ -282,7 +282,7 @@ export function createOutputs({
       ...CACHE,
       getKey: (_tenant, origin, path, collection, fork) =>
         JSON.stringify([tenantKey(fork), origin, path, collection, blocksFingerprint]),
-      tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection)],
+      tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection), mediaTag(tenant)],
     },
   )
 
@@ -350,6 +350,7 @@ export function createOutputs({
       getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin, blocksFingerprint]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
+        mediaTag(tenant),
         ...[...dbSections, ...(await madePages(tenant)).map(({ name }) => name)].map((collection) =>
           collectionTag(tenant, collection),
         ),

@@ -46,6 +46,7 @@ import { keptBody, listenersId } from "./listeners.ts"
 import { createRebuild } from "./rebuild.ts"
 import { dropOldWebhooks, keepRetry } from "./retries.ts"
 import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Webhook } from "./webhooks.ts"
+import { announceMedia } from "./media-writes.ts"
 import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
@@ -1556,6 +1557,26 @@ function suite(
         expect(hooks).toEqual([POST, POST])
       })
 
+      test("a change of a media file posts the rebuild hook once, by its announce or by the sweep that finds its row, and one that owes no rebuild posts nothing", async () => {
+        const change = (id: string, owes: number) =>
+          db.run`insert into cms_media_writes (tenant_id, write_id, rebuild) values (${tenant}, ${id}, ${owes})`
+        await change("m1", 1)
+        await announceMedia(db, { tenant, media: "other" }, rebuild)
+        expect(hooks).toEqual([])
+        await announceMedia(db, { tenant, media: "m1" }, rebuild)
+        await announceMedia(db, { tenant, media: "m1" }, rebuild)
+        await runDue(db, log, undefined, { rebuild })
+        expect(hooks).toEqual([POST])
+        await change("m2", 1)
+        await runDue(db, log, undefined, { rebuild })
+        await announceMedia(db, { tenant, media: "m2" }, rebuild)
+        expect(hooks).toEqual([POST, POST])
+        await change("m3", 0)
+        await runDue(db, log, undefined, { rebuild })
+        expect(hooks).toEqual([POST, POST])
+        expect(await db.sql`select write_id from cms_media_writes where tenant_id = ${tenant}`).toEqual([])
+      })
+
       test("a rebuild hook that answers 500 holds back no event and no mark, and a sweep posts it once its wait is over", async () => {
         status = 500
         await createEntry(writer(), "posts", post("a"))
@@ -1613,6 +1634,41 @@ function suite(
         expect(hooks).toEqual([POST])
         expect(left.webhooks).toBeGreaterThan(0)
         expect(left.search).toBeGreaterThan(0)
+      })
+
+      test("the ended uploads come last, until the end of the sweep, and wait for the next one when no time is left", async () => {
+        const steps: string[] = []
+        let left = 0
+        const sweep = (searchFor: number) =>
+          runDue(
+            db,
+            log,
+            {
+              ask: async () => {},
+              sweep: async () => {
+                steps.push("search")
+                setSystemTime(new Date(Date.now() + searchFor))
+              },
+            },
+            {
+              uploads: async ({ until }) => {
+                steps.push("uploads")
+                left = until - Date.now()
+              },
+            },
+          )
+        try {
+          await sweep(50_000)
+          expect(steps).toEqual(["search"])
+          setSystemTime()
+          await sweep(1000)
+          expect(steps).toEqual(["search", "search", "uploads"])
+          expect(left).toBeGreaterThan(0)
+          // real clock: the search step moves it by 1000 ms, so a slow machine only lowers what is left
+          expect(left).toBeLessThanOrEqual(49_000)
+        } finally {
+          setSystemTime()
+        }
       })
 
       test("a sweep that announces two entries posts the rebuild hook once", async () => {
@@ -2530,15 +2586,15 @@ function suite(
     })
 
     if (options.batches)
-      test("every write is one batch of three statements, a delete too", async () => {
+      test("every write is one batch: the row, its revision and audit, and its media usage where the content changes", async () => {
         options.batches!.length = 0
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
-        expect(options.batches).toEqual([3, 3])
+        expect(options.batches).toEqual([4, 4])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([3, 3, 3, 3])
+        expect(options.batches).toEqual([4, 4, 3, 4])
       })
   })
 }

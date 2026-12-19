@@ -4,6 +4,7 @@ import { getQuery, useSiteConfig, type HamurEvent } from "hamur/server"
 import { answerMessage } from "./admin/write.ts"
 import type { CollectionReader } from "./collections.ts"
 import { readAsVisitor } from "./entries.ts"
+import { MEDIA_NAME } from "./media-url.ts"
 import { below } from "./request.ts"
 
 /** The app path of the route, as the door registers it. */
@@ -27,6 +28,8 @@ export interface EntriesApiOptions {
   collections: CollectionReader
   /** `app.baseURL`. */
   baseURL: string
+  /** What answers `/api/_cms/media`, which is therefore no collection. */
+  media?(event: HamurEvent): Promise<Response>
 }
 
 /** Whether the request asks for drafts, which no cache may hold or answer. */
@@ -56,6 +59,7 @@ export function createEntriesApi({
   store,
   collections,
   baseURL,
+  media,
 }: EntriesApiOptions): (event: HamurEvent) => Promise<Response> {
   async function storedAs(event: HamurEvent, name: string): Promise<StoredCollection | undefined> {
     if (Object.hasOwn(store.collections, name)) {
@@ -69,6 +73,7 @@ export function createEntriesApi({
   return async (event: HamurEvent): Promise<Response> => {
     const [name, id] = segmentsOf(event, baseURL) ?? []
     if (name === undefined) return answerMessage(404, "Not Found")
+    if (name === MEDIA_NAME && id === undefined && media) return media(event)
     const collection = await storedAs(event, name)
     if (!collection) return answerMessage(404, `no collection ${JSON.stringify(name)} on this site`)
     readAsVisitor(event)
