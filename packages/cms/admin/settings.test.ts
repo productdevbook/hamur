@@ -209,3 +209,21 @@ test("the page takes no edit and no second save while one runs, so its answer re
   await settle()
   expect([page.hasAttribute("inert"), writes.length]).toEqual([false, 1])
 })
+
+test("the address of the forms' mail is sent once it is changed, null when it is emptied, and a refusal shows beside its field", async () => {
+  const message = 'settings.formsTo must be one address, such as "ada@example.com", or null (got "ada")'
+  const writes = await mount([], true, message)
+  const address = all<HTMLInputElement>("#cms-forms-to")[0]!
+  for (const value of ["ada", "ada@a.test", "ada@a.test", ""]) {
+    address.value = value
+    press("Save")
+    await settle()
+    if (value === "ada") expect(address.closest(".cms-field")!.querySelector(".cms-error")!.textContent).toBe(message)
+  }
+  expect(writes.map(({ body }) => body)).toEqual([
+    { version: 4, feeds: [], formsTo: "ada" },
+    { version: 4, feeds: [], formsTo: "ada@a.test" },
+    { version: 5, feeds: [] },
+    { version: 6, feeds: [], formsTo: null },
+  ])
+})

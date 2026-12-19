@@ -463,7 +463,7 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
 })
 
 const CONTENT_HANDLERS =
-  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsEntryOther"
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsForm, cmsFormThanks, cmsEntryOther"
 
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
@@ -1043,7 +1043,7 @@ test(
 )
 
 test(
-  "a collection of rows named media is refused, since its API is the media library's",
+  "a collection of rows named media or forms is refused, since its API is the media library's or takes the posts of forms",
   async () => {
     const collections = (store: string) => ({
       "content.config.ts": `export default { collections: { media: { type: "data", ${store} } } }`,
@@ -1051,6 +1051,12 @@ test(
     const rows = await appOf(Object.values(CALLS), "cms()", collections('store: "db"'))
     expect(await failure(createContext({ rootDir: rows.root }))).toContain(
       'collection "media" has store: "db", but /api/_cms/media is the media library; give it another name',
+    )
+    const forms = await appOf(Object.values(CALLS), "cms()", {
+      "content.config.ts": `export default { collections: { forms: { type: "data", store: "db" } } }`,
+    })
+    expect(await failure(createContext({ rootDir: forms.root }))).toContain(
+      'collection "forms" has store: "db", but /api/_cms/forms is where the forms of a site post to; give it another name',
     )
     const files = await appOf(Object.values(CALLS), "cms()", collections('source: "media/**/*.json"'))
     expect(await failure(createContext({ rootDir: files.root }))).toBe("")
