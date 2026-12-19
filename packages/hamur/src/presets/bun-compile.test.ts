@@ -3,6 +3,7 @@ import { copyFile, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, freePort, serveOutput, type ServedOutput, type FakeApp } from "../../../../tests/utils/app.ts"
+import { compilerWarnings } from "../../../../tests/utils/executable.ts"
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
@@ -244,18 +245,30 @@ describe("build.bytecode", () => {
     }
   })
 
-  test('"aot" takes a target of the build\'s own system and processor only', () => {
-    const linux = { platform: "linux", arch: "x64" }
-    for (const target of [undefined, "bun-linux-x64", "bun-linux-x64-musl", "bun-linux-x64-baseline"] as const)
+  test('"aot" takes a target of the build\'s own system, processor and libc only', () => {
+    const linux = { platform: "linux", arch: "x64", isMusl: () => false }
+    const alpine = { ...linux, isMusl: () => true }
+    for (const target of [undefined, "bun-linux-x64", "bun-linux-x64-baseline"] as const)
       expect(aotTargetProblem(target, linux)).toBeUndefined()
-    expect(aotTargetProblem("bun-darwin-aarch64", { platform: "darwin", arch: "arm64" })).toBeUndefined()
-    expect(aotTargetProblem("bun-linux-arm64", { platform: "linux", arch: "arm64" })).toBeUndefined()
-    expect(aotTargetProblem("bun-windows-x64", { platform: "win32", arch: "x64" })).toBeUndefined()
+    for (const target of ["bun-linux-x64", "bun-linux-x64-musl", "bun-linux-x64-baseline-musl"] as const)
+      expect(aotTargetProblem(target, alpine)).toBeUndefined()
+    expect(aotTargetProblem("bun-linux-x64-musl", linux)).toContain(
+      'bunCompile.target "bun-linux-x64-musl" on linux-x64-glibc: Bun compiles ahead of time only for the platform the build runs on',
+    )
+    expect(
+      aotTargetProblem("bun-darwin-aarch64", { platform: "darwin", arch: "arm64", isMusl: () => false }),
+    ).toBeUndefined()
+    expect(
+      aotTargetProblem("bun-linux-arm64", { platform: "linux", arch: "arm64", isMusl: () => false }),
+    ).toBeUndefined()
+    expect(aotTargetProblem("bun-windows-x64", { platform: "win32", arch: "x64", isMusl: () => false })).toBeUndefined()
     expect(aotTargetProblem("bun-linux-arm64", linux)).toBe(
       'build.bytecode "aot" cannot build bunCompile.target "bun-linux-arm64" on linux-x64: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true',
     )
     expect(aotTargetProblem("bun-darwin-x64", linux)).toContain('"bun-darwin-x64" on linux-x64')
-    expect(aotTargetProblem("bun-linux-x64", { platform: "win32", arch: "x64" })).toContain("on windows-x64")
+    expect(aotTargetProblem("bun-linux-x64", { platform: "win32", arch: "x64", isMusl: () => false })).toContain(
+      "on windows-x64",
+    )
   })
 
   test('"aot" with a target of another system fails before anything is built', async () => {
@@ -314,7 +327,7 @@ describe("build.bytecode", () => {
         warn.mockClear()
         const created = await make(app, `, build: { bytecode: ${bytecode} }`)
         await build(await createContext({ rootDir: created.root }))
-        return warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W2487"))
+        return compilerWarnings(warn.mock.calls)
       }
       const lines = await printed(`"aot"`)
       expect(lines).toHaveLength(1)
@@ -328,35 +341,87 @@ describe("build.bytecode", () => {
     }
   }, 120_000)
 
-  test("a warning is shown with its place and the source around the column, and Hamur's own are left out", () => {
-    const lineText = `${"a".repeat(500)}import(name)${"b".repeat(500)}`
-    const at = (message: string, text: string, column: number, level: BuildMessage["level"] = "warning") => ({
+  test("a warning is shown with its place and the source around the column, read from the file", async () => {
+    const created = await make(app)
+    const path = join(created.root, "bundle.mjs")
+    const missing = "TS100064: this import path isn't a constant"
+    const wide = (letter: string, text: string) => `${letter.repeat(1000)}${text}${letter.repeat(1000)}`
+    const lines = [
+      wide("a", "import(name)"),
+      `${"b".repeat(1500)}\u{1F600}${"b".repeat(158)}\u{1F600}${"b".repeat(300)}`,
+      "short(line)",
+    ]
+    await writeFile(path, lines.join("\n"))
+    const at = (
+      line: number,
+      column: number,
+      message: string,
+      lineText = "",
+      level: BuildMessage["level"] = "warning",
+    ) => ({
       level,
       message,
-      position: {
-        file: "/app/.output/server/index.mjs",
-        namespace: "file",
-        line: 3,
-        column,
-        length: 1,
-        offset: 0,
-        lineText: text,
-      },
+      position: { file: path, namespace: "file", line, column, length: 1, offset: 0, lineText },
     })
-    expect(
-      aotWarnings("/app", [
-        at("TS100064: this import path isn't a constant", lineText, 501),
-        at("TS100302: short", "fn.caller", 1),
-        { level: "warning", message: "no place", position: null },
-        at("TS100064: a report", lineText, 501, "verbose"),
-        at('TS100098: This reads "public-assets.json", but the executable has no file at that path', "x", 1),
-        at("TS100064: this import path isn't a constant", 'const s="cloudflare:workers";import(s)', 30),
-      ]),
-    ).toEqual([
-      `.output/server/index.mjs:3:501: TS100064: this import path isn't a constant\n  ${"a".repeat(80)}import(name)${"b".repeat(68)}`,
-      ".output/server/index.mjs:3:1: TS100302: short\n  fn.caller",
-      "no place",
-    ])
+    try {
+      expect(
+        await aotWarnings(created.root, [
+          at(1, 1001, missing),
+          at(2, 1582, "TS100302: between halves"),
+          at(3, 1, "TS100302: short", "short(line)"),
+          at(1, 1, "TS100064: a report", "", "verbose"),
+          at(9, 1, "TS100302: no such line"),
+          { level: "warning", message: "no place", position: null },
+        ]),
+      ).toEqual([
+        `bundle.mjs:1:1001: ${missing}\n  ${"a".repeat(80)}import(name)${"a".repeat(68)}`,
+        `bundle.mjs:2:1582: TS100302: between halves\n  ${"b".repeat(158)}`,
+        "bundle.mjs:3:1: TS100302: short\n  short(line)",
+        "bundle.mjs:9:1: TS100302: no such line",
+        "no place",
+      ])
+    } finally {
+      await created.cleanup()
+    }
+  })
+
+  test("the warnings of Hamur's own server code are left out, and an app's beside it are not", async () => {
+    const created = await make(app)
+    const path = join(created.root, "bundle.mjs")
+    const missing = "TS100064: this import path isn't a constant"
+    const own = {
+      task: 'const specifier="cloudflare:workers";try{return(await import(specifier)).env}catch{return{}}',
+      redis:
+        'const specifier="cloudflare:sockets";if(kind==="node")return{connect:nodeConnect,env:processEnv};try{const{connect}=await import(specifier)',
+      plain:
+        'const specifier = "cloudflare:sockets"\n  if (kind === "node") return { connect: nodeConnect, env: processEnv }\n  try {\n    const { connect } = await import(specifier)',
+    }
+    const warningsAt = async (source: string, index: number, message = missing) => {
+      await writeFile(path, source)
+      const line = source.slice(0, index).split("\n").length
+      const column = index - source.lastIndexOf("\n", index - 1)
+      return aotWarnings(created.root, [
+        {
+          level: "warning",
+          message,
+          position: { file: path, namespace: "file", line, column, length: 1, offset: 0, lineText: "" },
+        },
+      ])
+    }
+    try {
+      for (const code of Object.values(own)) {
+        const source = `${"x".repeat(2000)};${code};${"y".repeat(2000)}`
+        expect(await warningsAt(source, source.indexOf("import("))).toEqual([])
+        expect(await warningsAt(source, source.indexOf("import(") + "import(".length)).toEqual([])
+      }
+      const beside = `${own.task};export const load=(name)=>import(name)`
+      expect(await warningsAt(beside, beside.lastIndexOf("import("))).toHaveLength(1)
+      const assets = 'TS100098: This reads "public-assets.json", but the executable has no file at that path'
+      expect(await warningsAt("read()", 0, assets)).toEqual([])
+      expect(await warningsAt("read()", 0, assets.replace("public-assets", "prices"))).toHaveLength(1)
+    } finally {
+      await created.cleanup()
+    }
   })
 
   test("the executable built with the default bytecode answers /", async () => {

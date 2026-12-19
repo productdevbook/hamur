@@ -86,27 +86,52 @@ function withHint(error: unknown, hint: string): unknown {
 
 const EXCERPT = 160
 
-/** Warnings Hamur's own server code causes on paths this preset never takes: the code, and a text of the message or of the source beside it. */
-const OWN_AOT_WARNINGS: readonly (readonly [code: string, text: string])[] = [
-  ["TS100098", "public-assets.json"],
-  ["TS100064", "cloudflare:workers"],
-]
+const LINE_END = /\r\n|[\n\r\u2028\u2029]/
+const HALF_CHARACTER = /^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/g
+const LOOK_BACK = 300
+const WORKERS_MODULE = /["'`]cloudflare:(?:workers|sockets)["'`](?:(?!import\s*\()[\s\S])*$/
 
-/** The warnings of an ahead-of-time compile that succeeded, each `<file>:<line>:<column>: <message>` and its source cut around the column, since the bundle is minified. */
-export function aotWarnings(
+/** Whether Hamur's own server code causes the warning, on a path this preset never takes: the read of `public-assets.json`, or an `import()` of a module of Workers named in the code just `before` it. */
+const isOwnWarning = (message: string, before: string): boolean =>
+  message.includes("TS100098")
+    ? message.includes("public-assets.json")
+    : message.includes("TS100064") && WORKERS_MODULE.test(before.slice(-LOOK_BACK).replace(/import\s*\(\s*$/, ""))
+
+/**
+ * The warnings of an ahead-of-time compile that succeeded, each `<file>:<line>:<column>: <message>` and its source cut around the
+ * column. Bun leaves `lineText` empty for a line over 1000 bytes, as a minified bundle has, so the source is read from the file.
+ */
+export async function aotWarnings(
   rootDir: string,
   logs: readonly Pick<BuildMessage, "level" | "message" | "position">[],
-): string[] {
-  return logs
-    .filter((log) => log.level === "warning")
-    .map(({ message, position }) => {
-      if (!position?.file) return message
-      const from = Math.max(0, position.column - 1 - EXCERPT / 2)
-      const excerpt = (position.lineText ?? "").slice(from, from + EXCERPT).trim()
-      const line = `${shownPath(rootDir, position.file)}:${position.line}:${position.column}: ${message}`
-      return excerpt ? `${line}\n  ${excerpt}` : line
-    })
-    .filter((line) => !OWN_AOT_WARNINGS.some(([code, text]) => line.includes(code) && line.includes(text)))
+): Promise<string[]> {
+  const sources = new Map<string, string[]>()
+  const linesOf = async (file: string): Promise<string[]> => {
+    let lines = sources.get(file)
+    if (!lines) sources.set(file, (lines = (await readFile(file, "utf8").catch(() => "")).split(LINE_END)))
+    return lines
+  }
+  const shown: string[] = []
+  for (const { level, message, position } of logs) {
+    if (level !== "warning") continue
+    if (!position?.file) {
+      if (!isOwnWarning(message, "")) shown.push(message)
+      continue
+    }
+    const { file, line, column } = position
+    const lines = await linesOf(file)
+    const source = lines[line - 1] || position.lineText || ""
+    const above = lines.slice(Math.max(0, line - 6), line - 1)
+    if (isOwnWarning(message, [...above, source.slice(0, column - 1)].join("\n"))) continue
+    const from = Math.max(0, column - 1 - EXCERPT / 2)
+    const excerpt = source
+      .slice(from, from + EXCERPT)
+      .replace(HALF_CHARACTER, "")
+      .trim()
+    const place = `${shownPath(rootDir, file)}:${line}:${column}: ${message}`
+    shown.push(excerpt ? `${place}\n  ${excerpt}` : place)
+  }
+  return shown
 }
 
 /**
@@ -137,22 +162,30 @@ export async function finalizeBunCompile(hamur: HamurContext): Promise<void> {
     if (bytecode === false) throw error
     throw withHint(error, bytecode === "aot" ? AOT_HINT : BYTECODE_HINT)
   }
-  const warnings = bytecode === "aot" ? aotWarnings(hamur.options.rootDir, logs) : []
+  const warnings = bytecode === "aot" ? await aotWarnings(hamur.options.rootDir, logs) : []
   if (warnings.length)
     buildLogger("hamur").warn(diagnostic("HAMUR_W2487", diagnostic("HAMUR_W2487", { warnings: warnings.join("\n") })))
   await rm(server, { recursive: true, force: true })
 }
 
-/** The error of a `bunCompile.target` whose system or processor is not the build's, the only one Bun compiles ahead of time for; the libc is left to Bun. */
+const hostIsMusl = (): boolean => {
+  if (process.platform !== "linux") return false
+  const { header } = process.report.getReport() as { header?: { glibcVersionRuntime?: string } }
+  return !header?.glibcVersionRuntime
+}
+
+/** The error of a `bunCompile.target` whose system, processor or libc is not the build's, the only one Bun compiles ahead of time for. Without `-musl` a Linux target is the libc of the Bun that builds. */
 export function aotTargetProblem(
   target: Bun.Build.CompileTarget | undefined,
-  { platform, arch }: { platform: string; arch: string } = process,
+  { platform, arch, isMusl = hostIsMusl }: { platform: string; arch: string; isMusl?: () => boolean } = process,
 ): string | undefined {
   if (target === undefined) return undefined
   const host = `${platform === "win32" ? "windows" : platform}-${arch}`
-  const [, system, processor] = target.split("-")
-  if (`${system}-${processor === "aarch64" ? "arm64" : processor}` === host) return undefined
-  return `build.bytecode "aot" cannot build bunCompile.target ${JSON.stringify(target)} on ${host}: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true`
+  const [, system, processor, ...rest] = target.split("-")
+  const otherLibc = rest.includes("musl") && !isMusl()
+  const same = `${system}-${processor === "aarch64" ? "arm64" : processor}` === host
+  if (same && !otherLibc) return undefined
+  return `build.bytecode "aot" cannot build bunCompile.target ${JSON.stringify(target)} on ${host}${same ? "-glibc" : ""}: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true`
 }
 
 /** What an executable cannot take: an external package, a second bundle, a name Hamur writes itself, another platform compiled ahead of time. */

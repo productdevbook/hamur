@@ -3,13 +3,19 @@ import { copyFile, mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
-import { answer, startExecutable, type Executable } from "../../../../tests/utils/executable.ts"
+import {
+  answer,
+  compilerWarnings,
+  holdsBunCli,
+  startExecutable,
+  type Executable,
+} from "../../../../tests/utils/executable.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
 import { executableName } from "./bun-compile-output.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
-const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun-compile" }));`
+const CONFIG = `import { defineConfig } from ${DEFINE_CONFIG}\nimport { redis } from "hamur/storage"\nexport default defineConfig(() => ({ framework: "fake", preset: "bun-compile", storage: { remote: redis({ url: "redis://127.0.0.1:1" }) } }));`
 
 const FILES = {
   "app/big.png": "p".repeat(6000),
@@ -23,6 +29,9 @@ const FILES = {
   "POST /api/echo": `export default async ({ request }) => Response.json({ got: await request.json() })`,
   "/api/lazy": `export default async () => new Response((await import("../../app/pages/about.ts")).default())`,
   "/api/generated": `export default () => new Response(String(new Function("a", "b", "return a + b")(1, 2)))`,
+  "server/tasks/ping.ts": `import { defineTask } from "hamur/server";\nexport default defineTask({ run: () => 1 });\n`,
+  "/api/queue": `import { enqueue } from "hamur/server";\nexport default async () => (await enqueue("ping", undefined), new Response("queued"))`,
+  "/api/storage": `import { useStorage } from "hamur/server";\nexport default () => new Response(typeof useStorage("remote").getItem)`,
   "node_modules/@hamur/adapter-fake/server.js": `import { prehydrate } from "hamur/adapter";
 export async function render(ctx) {
   const body = ctx.tree.components.map((c) => c.component({ ...ctx.route.params, ...c.props })).join("");
@@ -61,7 +70,7 @@ describe('build.bytecode "aot"', () => {
         const mb = (await stat(join(alone, APP))).size / 1e6
         rows.push({ mode: bytecode === "aot" ? "aot" : "bytecode", mb, buildMs, starts: [], rss: [] })
       }
-      warnings = warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W2487"))
+      warnings = compilerWarnings(warn.mock.calls)
     } finally {
       warn.mockRestore()
     }
@@ -88,6 +97,12 @@ describe('build.bytecode "aot"', () => {
     await app?.cleanup()
   })
 
+  test("the executable is compiled ahead of time, and the other one is not", async () => {
+    const [mine, theirs] = directories.map((directory) => join(directory, APP))
+    expect(await holdsBunCli(mine!)).toBe(false)
+    expect(await holdsBunCli(theirs!)).toBe(true)
+  })
+
   test("the executable, copied alone, answers as the one with bytecode does", async () => {
     const png = (await answer(compiled, "/")).body.match(/\/_hamur\/big-[a-z0-9]+\.png/)?.[0]
     expect(png).toBeDefined()
@@ -101,6 +116,8 @@ describe('build.bytecode "aot"', () => {
       "/api/info",
       "/api/lazy",
       "/api/generated",
+      "/api/queue",
+      "/api/storage",
     ])
       expect({ path, ...(await answer(compiled, path)) }).toEqual({ path, ...(await answer(reference, path)) })
   })

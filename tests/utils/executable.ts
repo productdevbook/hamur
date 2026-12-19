@@ -61,6 +61,34 @@ export async function startExecutable(file: string): Promise<Executable> {
   return { origin, startMs, rssMb: await residentMb(child.pid), output: () => text, stop }
 }
 
+/** The calls of `console.warn` that print what Bun's ahead-of-time compiler warned of; another warning may only name the code. */
+export const compilerWarnings = (calls: readonly (readonly unknown[])[]): string[] =>
+  calls.map((call) => call.join(" ")).filter((line) => line.startsWith("[hamur] HAMUR_W2487 "))
+
+/**
+ * Whether `file` holds the `bun` command line, which `BUN_BE_BUN=1` runs in its place. An executable with JavaScript or bytecode
+ * does; one compiled ahead of time refuses, so this tells the two apart.
+ */
+export async function holdsBunCli(file: string): Promise<boolean> {
+  const child = track(
+    Bun.spawn([file, "-e", "console.log(6 * 7)"], {
+      cwd: dirname(file),
+      env: { ...process.env, BUN_BE_BUN: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: 30_000,
+    }),
+  )
+  const [out, err] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  if (out.trim() === "42") return true
+  if (err.includes("BUN_BE_BUN is set, but this executable doesn't include the Bun command line")) return false
+  throw new Error(`BUN_BE_BUN=1 ${file} exited with ${child.exitCode ?? child.signalCode}:\n${out}${err}`)
+}
+
 export interface Answer {
   status: number
   type: string | null

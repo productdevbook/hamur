@@ -6,7 +6,14 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { executableName } from "../packages/hamur/src/presets/bun-compile-output.ts"
 import { copyFixture } from "./utils/app.ts"
-import { answer, startExecutable, type Answer, type Executable } from "./utils/executable.ts"
+import {
+  answer,
+  compilerWarnings,
+  holdsBunCli,
+  startExecutable,
+  type Answer,
+  type Executable,
+} from "./utils/executable.ts"
 import { keepPages } from "./utils/pages.ts"
 import { trackDirectory } from "./utils/processes.ts"
 import { removeDirectory } from "./utils/remove.ts"
@@ -14,14 +21,18 @@ import { removeDirectory } from "./utils/remove.ts"
 const APP = executableName({})
 const LIBRARIES = ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"]
 
-/** The answer without what differs between two renders of one server: Qwik's instance id, times, and the spaces of a function's source in a script. */
-const stable = ({ body, ...rest }: Answer): Answer => ({
-  ...rest,
-  body: body
-    .replace(/ q:instance="[^"]*"/g, "")
-    .replace(/\b1\d{12}\b/g, "<time>")
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (script) => script.replace(/\s+/g, "")),
-})
+/** The answer, its body cut at each tag, without what differs between two renders of one server: Qwik's instance id in its attribute and scripts, times, and the spaces of a function's source in a script. */
+const stable = ({ body, ...rest }: Answer) => {
+  let text = body
+  for (const [, id] of body.matchAll(/ q:instance="([^"]+)"/g)) text = text.replaceAll(id!, "<instance>")
+  return {
+    ...rest,
+    body: text
+      .replace(/\b1\d{12}\b/g, "<time>")
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, (script) => script.replace(/\s+/g, ""))
+      .split(/(?=<)/),
+  }
+}
 
 /** Builds the app in `root` once and compiles its server twice: `compiled` ahead of time, `reference` with bytecode. */
 async function compileBoth(
@@ -44,7 +55,7 @@ async function compileBoth(
       await createContext({ rootDir: root, overrides: { preset: "bun-compile", build: { bytecode: "aot" } } }),
     )
     await rename(join(root, ".output", APP), compiled)
-    const warnings = warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W2487"))
+    const warnings = compilerWarnings(warn.mock.calls)
     return { compiled, reference, warnings }
   } finally {
     warn.mockRestore()
@@ -61,6 +72,7 @@ describe('build.bytecode "aot" with each UI library', () => {
       try {
         await keepPages(root, ["whoami"])
         const { compiled, reference, warnings } = await compileBoth(root, out)
+        expect(await holdsBunCli(compiled)).toBe(false)
         const mine = await startExecutable(compiled)
         started.push(mine)
         const theirs = await startExecutable(reference)

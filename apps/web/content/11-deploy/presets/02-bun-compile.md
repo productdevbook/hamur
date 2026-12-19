@@ -82,9 +82,9 @@ export default defineConfig(() => ({ preset: "bun-compile", build: { bytecode: "
 
 Each start and memory figure is a median of 5 runs; the figures are information only. The build takes longer, and Bun caches nothing between builds. Once warm, the compiled code is slower than with a JIT: Bun measured 11% for a bundled Express server and 20% for Fastify. Put both under your own load before you choose.
 
-- **Only for the platform of the build.** A `bunCompile.target` of another system or processor fails before anything is built: `build.bytecode "aot" cannot build bunCompile.target "bun-linux-arm64" on linux-x64: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true`.
+- **Only for the platform of the build.** A `bunCompile.target` of another system, processor or libc (`-musl` on a glibc machine) fails before anything is built: `build.bytecode "aot" cannot build bunCompile.target "bun-linux-arm64" on linux-x64: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true`.
 - **`eval` and `new Function` are slow.** They work, and Bun interprets the code they make. A validator that generates code does this too; for zod 4, call `z.config({ jitless: true })`.
-- **Built-in objects are read-only.** A package that replaces a method of one, such as `Array.prototype.push`, stops the build or throws a `TypeError` when the line runs. Adding a method works.
+- **Built-in objects are read-only.** A package that replaces a method of one, such as `Array.prototype.push`, stops the build or throws a `TypeError` when the line runs. Adding a method works, except on `Object.prototype` and a few others ([Bun's list](https://bun.com/docs/compiler/compatibility#built-in-objects-are-read-only)).
 - **An `import()` of a computed path** finds only the files Bun can tell from the path when it builds. Any other one throws `ERR_MODULE_NOT_FOUND`.
 - **A function's source can be printed differently.** `fn.toString()` may have other spaces than with bytecode, also in a script written from a function. A cached function without `integrity` takes its cache key from its source, so the two kinds of executable do not share its entries.
 

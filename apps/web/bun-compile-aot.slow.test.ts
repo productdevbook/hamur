@@ -6,7 +6,13 @@ import { build } from "../../packages/hamur/src/build/build.ts"
 import { createContext } from "../../packages/hamur/src/build/context.ts"
 import { executableName } from "../../packages/hamur/src/presets/bun-compile-output.ts"
 import { copyDocsSite } from "../../tests/utils/docs-site.ts"
-import { answer, startExecutable, type Executable } from "../../tests/utils/executable.ts"
+import {
+  answer,
+  compilerWarnings,
+  holdsBunCli,
+  startExecutable,
+  type Executable,
+} from "../../tests/utils/executable.ts"
 import { trackDirectory } from "../../tests/utils/processes.ts"
 import { removeDirectory } from "../../tests/utils/remove.ts"
 
@@ -33,7 +39,7 @@ beforeAll(async () => {
     await build(
       await createContext({ rootDir: work, overrides: { preset: "bun-compile", build: { bytecode: "aot" } } }),
     )
-    warnings = warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W2487"))
+    warnings = compilerWarnings(warn.mock.calls)
   } finally {
     warn.mockRestore()
     bundler.mockRestore()
@@ -53,6 +59,10 @@ afterAll(async () => {
 })
 
 const built = (path: string) => Bun.file(join(work, ".output/public", path))
+
+test("the executable is compiled ahead of time", async () => {
+  expect(await holdsBunCli(join(alone, APP))).toBe(false)
+})
 
 test("it answers the home page and a docs page as the build wrote them", async () => {
   for (const [path, file] of [
