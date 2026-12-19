@@ -146,7 +146,7 @@ export function livePage({ view, admin, page, reload }: LivePageContext): () => 
     const loaded = shown.data()
     const next = replaced(loaded, entry!, field, value) as Record<string, unknown>
     if (next === loaded) return isShown
-    const painted = shown.show(next).then(() => {
+    const painted: Promise<void> = shown.show(next).then(() => {
       if (painting === painted) painting = undefined
     })
     painting = painted
