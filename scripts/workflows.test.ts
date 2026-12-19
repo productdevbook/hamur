@@ -208,7 +208,7 @@ describe("the release", () => {
     }
   })
 
-  test("check rehearses a release commit's own release, and the next patch on any other commit", () => {
+  test("check rehearses a release commit's own release, and the next release on any other commit", () => {
     const { steps: packed } = check.jobs.packed!
     const names = packed.map(({ name }) => name)
     const build = packed.find(({ name }) => name === "Build and pack the packages")!.run!

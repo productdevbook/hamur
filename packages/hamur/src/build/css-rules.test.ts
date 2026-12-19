@@ -3,10 +3,16 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { cssRulesStep, keepCssRules } from "./css-rules.ts"
+import { CSS_TARGET } from "./css-targets.ts"
 import { withChain } from "./transform-chain.ts"
 
 async function bundle(css: string, minify = true): Promise<string> {
-  const result = await Bun.build({ entrypoints: ["/app/a.css"], files: { "/app/a.css": css }, minify })
+  const result = await Bun.build({
+    entrypoints: ["/app/a.css"],
+    files: { "/app/a.css": css },
+    minify,
+    cssTarget: CSS_TARGET,
+  })
   return (await result.outputs[0]!.text()).trim()
 }
 
@@ -94,7 +100,7 @@ describe("a strict media range does not match at its bound", () => {
 })
 
 test("the step covers a file no plugin loads, an @import and the CSS a plugin returns for a style block or a Sass file", async () => {
-  const css = (name: string) => `.d{--${name}1:1}.x{color:red}.d{--${name}2:1}`
+  const css = (name: string) => `.d{--${name}1:1}.${name}x{color:red}.d{--${name}2:1}`
   const loads: Bun.BunPlugin = {
     name: "loads",
     setup(build) {
@@ -119,12 +125,12 @@ test("the step covers a file no plugin loads, an @import and the CSS a plugin re
   }
 })
 
-describe("Bun still needs keepCssRules: when one of these fails, that part of it can go", () => {
+describe("Bun on its own, without keepCssRules (oven-sh/bun#47025)", () => {
   for (const [name, css] of LOST)
-    test(`Bun drops a rule: ${name}`, async () => {
-      expect(new Set(declarations(await bundle(css))).size).toBeLessThan(new Set(declarations(css)).size)
+    test(`${name}: every declaration is built`, async () => {
+      expect(new Set(declarations(await bundle(css)))).toEqual(new Set(declarations(css)))
     })
-  test("Bun writes width < 1280px as a query that matches at 1280px", async () => {
-    expect(await bundle("@media (width < 1280px){.a{color:red}}")).toStartWith("@media (max-width:1280px)")
+  test("width < 1280px does not match at 1280px", async () => {
+    expect(await bundle("@media (width < 1280px){.a{color:red}}")).toStartWith("@media (max-width:1279.98px)")
   })
 })

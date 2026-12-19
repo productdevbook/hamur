@@ -50,8 +50,10 @@ test("scans nested files with the adapter extensions, skipping tests, _ and . en
 test("two files with one name fail the scan naming both", async () => {
   const root = await tree(["BaseButton.tsx", "base/Button.tsx"])
   const scan = scanComponents({ componentsDir: root, extensions: [".tsx"] })
-  expect(scan).rejects.toThrow(ScanError)
-  expect(scan).rejects.toThrow(`Component BaseButton is defined twice: BaseButton.tsx and base/Button.tsx in ${root}`)
+  await expect(scan).rejects.toThrow(ScanError)
+  await expect(scan).rejects.toThrow(
+    `Component BaseButton is defined twice: BaseButton.tsx and base/Button.tsx in ${root}`,
+  )
 })
 
 test("a missing directory has no components", async () => {
@@ -170,6 +172,6 @@ test("client-only components are named without .client; a .client file and a .se
     rootDir: root,
     serverComponents: both,
   })
-  expect(scan).rejects.toThrow(ScanError)
-  expect(scan).rejects.toThrow("Component Map is defined twice: Map.client.tsx and Map.server.tsx")
+  await expect(scan).rejects.toThrow(ScanError)
+  await expect(scan).rejects.toThrow("Component Map is defined twice: Map.client.tsx and Map.server.tsx")
 })

@@ -6,6 +6,7 @@ import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { cursorQuery } from "../../../db/src/server/page.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { createInbox, type Inbox } from "./inbox.ts"
+import { createNotify } from "./notify.ts"
 
 const TABLE = "hamur_test_inbox"
 const ada = { type: "User", id: "ada" }
@@ -62,6 +63,26 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ],
         nextCursor: null,
       })
+    })
+
+    test("a notify repeated with its id adds no row, and the row that was read stays read", async () => {
+      const notify = createNotify({
+        load: async () => ({
+          input: { "~standard": { version: 1, vendor: "test", validate: (value: unknown) => ({ value }) } },
+          database: (data: unknown) => data,
+        }),
+        storeRow: inbox.add,
+        queue: false,
+        site: () => undefined,
+        log: () => ({ warn: () => {}, error: () => {} }),
+      } as never)
+      const paid = (id: string) => notify(ada, "invoice-paid", { invoiceId: "1" }, { id })
+      await paid("invoice-paid:1")
+      expect(await inbox.markRead(ada, "all")).toBe(1)
+      await paid("invoice-paid:1")
+      expect((await inbox.list(ada)).items.map(({ readAt }) => readAt)).toEqual([expect.any(Date)])
+      await paid("invoice-paid:2")
+      expect(await idsOf()).toHaveLength(2)
     })
 
     test("pages skip and repeat nothing while rows share a created_at", async () => {
