@@ -1,4 +1,4 @@
-import { createComponent, createMemo, createSignal, untrack, useContext, type Component } from "solid-js"
+import { createComponent, createMemo, createSignal, NotReadyError, untrack, useContext, type Component } from "solid-js"
 import { isServer, type JSX } from "@solidjs/web"
 import { documentComponents, documentFiles } from "hamur/adapter"
 import list from "#hamur/markdown-components"
@@ -24,8 +24,10 @@ export function MarkdownRenderer(props: MarkdownRendererProps): JSX.Element {
     const { value } = props
     const { components, loading } = documentComponents(app, value, files, props.components)
     if (!loading) shown = { value, components }
-    else if (isServer) renderAgainAfter(loading)
-    else void loading.then(() => setLoads((count) => count + 1))
+    else if (isServer) {
+      // The stream runs the memo again; a file that failed throws its error then.
+      if (!renderAgainAfter(loading)) throw new NotReadyError(loading.catch(() => {}))
+    } else void loading.then(() => setLoads((count) => count + 1))
     return shown && createComponent(MarkdownTree, { ...shown, raw: props.raw })
   }) as unknown as JSX.Element
 }

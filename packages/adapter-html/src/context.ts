@@ -179,7 +179,8 @@ let documentPlaces = new Map<string, number>()
 /** Keeps what a document shows in this paint; for one whose files load, `shown` unset, gives what the paint before showed in its place. */
 export function keepDocument<T>(entry: string | undefined, shown: T | undefined): T | undefined {
   if (documents.paint !== paints) {
-    documents = { paint: paints, shown: new Map(), before: documents.shown }
+    const before = documents.paint === paints - 1 ? documents.shown : new Map<string, unknown>()
+    documents = { paint: paints, shown: new Map(), before }
     documentPlaces = new Map()
   }
   const at = documentPlaces.get(entry ?? "") ?? 0

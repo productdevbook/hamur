@@ -12,11 +12,12 @@ export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "componen
 }
 
 const files = /* @__PURE__ */ documentFiles(list)
+const isServer = typeof document === "undefined"
 
 /** Renders the Markdown AST with the component files its names have, loaded before it renders; a new `value` keeps the document on screen until its files are loaded. */
-export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): VNode | null {
+export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): VNode<any> | null {
   const app = useContext(AppContextContext) ?? undefined
-  const shown = useRef<Pick<MarkdownTreeProps, "value" | "components">>()
+  const shown = useRef<Pick<MarkdownTreeProps, "value" | "components"> | undefined>(undefined)
   const [, repaint] = useState(0)
   const { components, loading } = documentComponents(app, value, files, given)
   useEffect(() => {
@@ -25,7 +26,8 @@ export function MarkdownRenderer({ value, components: given, raw }: MarkdownRend
     void loading.then(() => mounted && repaint((count) => count + 1))
     return () => void (mounted = false)
   }, [loading])
-  if (loading) renderAgainAfter(loading)
-  else shown.current = { value, components }
+  // The stream renders its suspended part again; a file that failed throws its error then.
+  if (loading && isServer && !renderAgainAfter(loading)) throw loading.catch(() => {})
+  if (!loading) shown.current = { value, components }
   return shown.current ? createElement(MarkdownTree, { ...shown.current, raw }) : null
 }

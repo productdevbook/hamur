@@ -57,6 +57,8 @@ test("the package publishes no dependency and peers on @qwik.dev/core 2.0.0-rc.6
     ".",
     "./adapter",
     "./diagnostics",
+    "./markdown",
+    "./markdown-tree",
     "./client",
     "./server",
     "./dev",
