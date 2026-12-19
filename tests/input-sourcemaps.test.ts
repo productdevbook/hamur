@@ -106,7 +106,8 @@ test.each([
           const position = createSourceMapper(map)(...place)
           expect({ side, name, line: position?.line }).toEqual({ side, name, line })
           expect(resolve(dirname(file), position!.source)).toBe(join(root, source))
-          if (extension !== "tsx") expect(position!.content).toBe(page(marker))
+          if (extension !== "tsx" && side === "server") expect(position!.content).toBe(page(marker))
+          if (extension === "vue") expect(position!.content!.split("\n")[line - 1]).toContain(marker)
           if (side === "server")
             expect(await mapStack(`    at page (${file}:${place.join(":")})`, dir, root)).toStartWith(
               `    at page (${source}:${line}:`,
@@ -114,6 +115,59 @@ test.each([
         }
         expect({ side, name, found: found > 0 }).toEqual({ side, name, found: true })
       }
+  },
+  120_000,
+)
+
+/** Each marker is in code the client build takes out. */
+const serverParts = (library: string) => `import { isomorphic, serverOnly } from "hamur/app";
+import { useServerHead } from "@hamur/adapter-${library}";
+
+const read = serverOnly(() => "marker-server-only");
+const side = isomorphic({ server: () => "marker-isomorphic", client: () => "kept-client" });
+globalThis.sides = [read, side];
+`
+const HEAD = `useServerHead({ title: "marker-head" });\n`
+const jsxPage = (library: string) =>
+  `${serverParts(library)}\nexport default function Page() {\n  ${HEAD}  return <p>page</p>;\n}\n`
+
+test.each([
+  ["react", "tsx", jsxPage("react")],
+  ["preact", "tsx", jsxPage("preact")],
+  ["solid", "tsx", jsxPage("solid")],
+  ["vue", "vue", `<template><p>page</p></template>\n<script setup>\n${serverParts("vue")}${HEAD}</script>\n`],
+  ["svelte", "svelte", `<script>\n${serverParts("svelte")}${HEAD}</script>\n<p>page</p>\n`],
+] as const)(
+  "with %s, no public file holds the server part of a page, also not in an inline map",
+  async (framework, extension, page) => {
+    const root = realpathSync(await mkdtemp(join(tmpdir(), "hamur-client-maps-")))
+    roots.push(root)
+    await mkdir(join(root, "app/pages"), { recursive: true })
+    await writeFile(join(root, "package.json"), JSON.stringify({ name: "client-maps", type: "module" }))
+    await writeFile(
+      join(root, "hamur.config.ts"),
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "${framework}" }));`,
+    )
+    await writeFile(join(root, `app/pages/index.${extension}`), page)
+    await linkPackages(root)
+    await build(
+      await createContext({ rootDir: root, overrides: { preset: "bun", build: { sourcemap: { client: "linked" } } } }),
+    )
+    const dir = join(root, ".output/public")
+    const found = new Set<string>()
+    let maps = 0
+    for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue
+      if (entry.name.endsWith(".js.map")) maps++
+      const text = await readFile(join(entry.parentPath, entry.name), "latin1")
+      const decoded = [...text.matchAll(/base64,([A-Za-z0-9+/=]+)/g)].map((match) =>
+        Buffer.from(match[1]!, "base64").toString("latin1"),
+      )
+      for (const part of [text, ...decoded])
+        for (const [marker] of part.matchAll(/marker-[a-z-]+|kept-client/g)) found.add(marker)
+    }
+    expect(maps).toBeGreaterThan(0)
+    expect([...found]).toEqual(["kept-client"])
   },
   120_000,
 )

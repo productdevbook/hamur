@@ -38,10 +38,7 @@ const SERVER_CODE = "it is server code"
 const NO_BROWSER = "a browser does not have it"
 const CODE_ONLY = "it holds JavaScript, TypeScript and JSON only"
 
-type BuildSettings = Pick<
-  Bun.BuildConfig,
-  "define" | "conditions" | "features" | "drop" | "sourcemap" | "inputSourcemaps"
->
+type BuildSettings = Pick<Bun.BuildConfig, "define" | "conditions" | "features" | "drop" | "sourcemap">
 
 /** What the child process that bundles a page script is given, as JSON. */
 export interface PageScriptJob {
@@ -106,7 +103,6 @@ export function pageScriptJob(hamur: HamurContext, file: string): PageScriptJob 
   const { dev, rootDir, buildDir, srcDir, serverDir, layers, build } = hamur.options
   const conditions = [...(dev ? [] : ["browser", "production"]), ...(build.conditions.client ?? [])]
   const drop = dev ? [] : (build.drop.client ?? [])
-  const maps = clientSourcemap(hamur.options) !== "none"
   return {
     entry: writeGenerated(
       join(buildDir, "page-scripts", sha256Hex(relative(rootDir, file)), `${basename(file, extname(file))}.js`),
@@ -127,8 +123,7 @@ export function pageScriptJob(hamur: HamurContext, file: string): PageScriptJob 
     ),
     build: {
       define: targetDefines(hamur.options, hamur.env, "client"),
-      sourcemap: maps ? "external" : "none",
-      ...(maps && !dev ? { inputSourcemaps: true } : {}),
+      sourcemap: clientSourcemap(hamur.options) === "none" ? "none" : "external",
       ...(conditions.length ? { conditions } : {}),
       ...(build.features.length ? { features: build.features } : {}),
       ...(drop.length ? { drop } : {}),

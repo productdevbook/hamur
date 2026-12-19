@@ -118,13 +118,21 @@ export function shiftMappings(mappings: string, shifts: ColumnShift[]): string {
     .join(";")
 }
 
+function decodeMappings(mappings: string): Segment[][] {
+  const state = { source: 0, line: 0, column: 0 }
+  return mappings.split(";").map((text) => decodeLine(text, state))
+}
+
 /**
  * `outer` maps a file to the one file it was made from, `inner` maps that file to its sources; the result
- * maps the first file to `inner`'s sources, with `outer`'s names.
+ * maps the first file to `inner`'s sources, with `outer`'s names. A list has the mappings of each source of `outer`
+ * over one file of its own: the sources keep their indices, and one without mappings its positions.
  */
-export function composeMappings(outer: string, inner: string): string {
-  const state = { source: 0, line: 0, column: 0 }
-  const innerLines = inner.split(";").map((text) => decodeLine(text, state))
+export function composeMappings(outer: string, inner: string | ReadonlyArray<string | undefined>): string {
+  const single = typeof inner === "string"
+  const decoded = (single ? [inner] : inner).map((mappings) =>
+    mappings === undefined ? undefined : decodeMappings(mappings),
+  )
   const at = { source: 0, line: 0, column: 0, name: 0 }
   const last = { source: 0, line: 0, column: 0, name: 0 }
   return outer
@@ -142,12 +150,23 @@ export function composeMappings(outer: string, inner: string): string {
         at.line += values[2]!
         at.column += values[3]!
         if (values.length > 4) at.name += values[4]!
+        const lines = decoded[single ? 0 : at.source]
         let found: Segment | undefined
-        for (const segment of innerLines[at.line] ?? []) {
-          if (segment[0] > at.column) break
-          found = segment
+        if (lines) {
+          for (const segment of lines[at.line] ?? []) {
+            if (segment[0] > at.column) break
+            found = segment
+          }
+          if (found && !single) found = [found[0], at.source, found[2], found[3]]
+        } else found = [at.column, at.source, at.line, at.column]
+        if (!found) {
+          // Without a segment of its own the code would take the position of the module before it on the line.
+          if (!single) {
+            encoded.push(encode(generated - previous))
+            previous = generated
+          }
+          continue
         }
-        if (!found) continue
         let segment =
           encode(generated - previous) +
           encode(found[1] - last.source) +
@@ -236,9 +255,53 @@ export function splitInlineMap(content: string): { code: string; tail: string; e
   return { code: content.slice(0, start), tail: content.slice(start), encoded: match[1] }
 }
 
+/** `code` ending with `map` as an inline map comment. */
+export function withInlineMap(code: string, map: SourceMapV3): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(map))
+  let binary = ""
+  for (let at = 0; at < bytes.length; at += 8192) binary += String.fromCharCode(...bytes.subarray(at, at + 8192))
+  return `${code}\n${INLINE_PREFIX}${btoa(binary)}`
+}
+
 /** True when `content` ends with an inline source map comment. */
 export function hasInlineMap(content: string): boolean {
   return INLINE_MAP.test(content)
+}
+
+const DATA_MAP = /\/\/[#@] sourceMappingURL=data:\S*/g
+
+/** `written` with every line that is not in `code` blanked, so that it says nothing `code` does not; positions stay. */
+function linesIn(written: string, code: string): string {
+  return written
+    .split("\n")
+    .map((line) => (code.includes(line.trim()) ? line : line.replace(/\S/g, " ")))
+    .join("\n")
+}
+
+/**
+ * A browser bundle's map with the positions of each module that ends with an inline map taken through it, to the file as
+ * written. The text of that file may hold what the build took out for the browser, such as server code, so only its lines
+ * that are in the module Bun bundled stay, and no inline map is left in `sourcesContent`.
+ */
+export function throughInlineMaps<T extends RawSourceMap>(map: T): T {
+  if (!map.sourcesContent?.some((content) => content?.includes("sourceMappingURL=data:"))) return map
+  const inner: Array<string | undefined> = []
+  const sourcesContent = map.sourcesContent.map((content, index) => {
+    if (!content) return content
+    const { code, encoded } = splitInlineMap(content)
+    const bundled = code.replace(DATA_MAP, "")
+    const module = encoded === undefined ? undefined : decodeInlineMap(encoded)
+    if (module?.sources?.length !== 1 || typeof module.mappings !== "string") return bundled
+    try {
+      decodeMappings(module.mappings)
+    } catch {
+      return bundled
+    }
+    inner[index] = module.mappings
+    const written = module.sourcesContent?.[0]
+    return typeof written === "string" ? linesIn(written, bundled) : null
+  })
+  return { ...map, mappings: composeMappings(map.mappings, inner), sourcesContent }
 }
 
 /**

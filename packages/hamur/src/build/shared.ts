@@ -11,7 +11,14 @@ import { peerPlugin } from "./peers.ts"
 import { adapterRoots, libraryPlugins } from "./island-plugins.ts"
 import { envImportPlugin, reactOptions, staticEnvImport } from "./env.ts"
 import { targetDefines } from "./defines.ts"
-import { withIgnoreList } from "../shared/sourcemap.ts"
+import {
+  decodeInlineMap,
+  splitInlineMap,
+  throughInlineMaps,
+  withIgnoreList,
+  withInlineMap,
+  type SourceMapV3,
+} from "../shared/sourcemap.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { publicPathOf } from "../shared/public-url.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
@@ -210,11 +217,12 @@ async function bundle(
     ]),
   ]
   const writesMaps = !!config.sourcemap && config.sourcemap !== "none"
+  const production = !!hamur && !hamur.options.dev
   const result = await around(() =>
     Bun.build({
       ...((config.target ?? "browser") === "browser" ? { cssTarget: CSS_TARGET } : {}),
-      // Not in dev, where the error overlay follows the inline map of a module itself.
-      ...(hamur && !hamur.options.dev && writesMaps ? { inputSourcemaps: true } : {}),
+      // Not in dev, where the error overlay follows the inline map of a module itself, nor for the browser, whose maps would hold server code.
+      ...(production && label === "server" && writesMaps ? { inputSourcemaps: true } : {}),
       ...config,
       ...(hamur && config.plugins ? { plugins: bindPlugins(hamur, config.plugins) } : {}),
       ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
@@ -238,13 +246,28 @@ async function bundle(
     const text = `The ${label} build failed:\n${details}`
     throw refusals.some(Boolean) ? new DoorImportError("HAMUR_E1177", text) : new DiagnosticError("HAMUR_E1178", text)
   }
-  if (hamur?.options.build.sourcemapIgnoreList !== false && config.outdir) {
+  const ignoreList = hamur?.options.build.sourcemapIgnoreList !== false
+  const published = production && label === "client"
+  if ((ignoreList || published) && config.outdir) {
     await Promise.all(
       result.outputs
         .filter((artifact) => artifact.kind === "sourcemap")
-        .map(async (artifact) =>
-          Bun.write(artifact.path, JSON.stringify(withIgnoreList(JSON.parse(await artifact.text())))),
-        ),
+        .map(async (artifact) => {
+          const written = JSON.parse(await artifact.text()) as SourceMapV3
+          const map = published ? throughInlineMaps(written) : written
+          await Bun.write(artifact.path, JSON.stringify(ignoreList ? withIgnoreList(map) : map))
+        }),
+    )
+  }
+  if (published && config.outdir && (config.sourcemap === "inline" || config.sourcemap === true)) {
+    await Promise.all(
+      result.outputs
+        .filter((artifact) => artifact.path.endsWith(".js"))
+        .map(async (artifact) => {
+          const { code, encoded } = splitInlineMap(await artifact.text())
+          const map = encoded === undefined ? undefined : decodeInlineMap(encoded)
+          if (map) await Bun.write(artifact.path, withInlineMap(code, throughInlineMaps(map)))
+        }),
     )
   }
   return result
