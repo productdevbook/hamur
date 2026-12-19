@@ -361,7 +361,7 @@
         "rxjs": "^7.8.2",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "~6.0.3",
       },
     },
@@ -373,7 +373,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "react": "^19.3.1",
@@ -390,7 +390,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -402,7 +402,7 @@
       },
       "devDependencies": {
         "@tanstack/preact-query": "^5.108.4",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "preact": "^11.0.2",
         "preact-render-to-string": "^6.8.1",
         "typescript": "^7.0.2",
@@ -416,7 +416,7 @@
       },
       "devDependencies": {
         "@tanstack/react-query": "^5.108.4",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "react": "^19.3.1",
@@ -438,7 +438,7 @@
         "@solidjs/babel-plugin": "^2.0.3",
         "@solidjs/web": "^2.0.4",
         "@tanstack/solid-query": "6.0.0-rc.6",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "solid-js": "^2.0.4",
         "typescript": "^7.0.2",
       },
@@ -451,7 +451,7 @@
       },
       "devDependencies": {
         "@tanstack/svelte-query": "^6.4.7",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "svelte": "^5.57.2",
         "svelte-check": "^4.7.7",
         "typescript": "~6.0.3",
@@ -465,7 +465,7 @@
       },
       "devDependencies": {
         "@tanstack/vue-query": "^5.108.4",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "pinia": "^4.1.0",
         "typescript": "~6.0.3",
         "vue": "^3.5.44",
@@ -479,7 +479,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "react": "^19.3.1",
@@ -502,7 +502,7 @@
       },
       "devDependencies": {
         "@tailwindcss/postcss": "^4.3.5",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/mdx": "^2.0.14",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
@@ -518,7 +518,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -529,7 +529,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -541,7 +541,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -553,7 +553,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -564,7 +564,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -575,7 +575,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "preact": "^11.0.2",
         "preact-render-to-string": "^6.8.1",
         "typescript": "^7.0.2",
@@ -589,7 +589,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
@@ -601,7 +601,7 @@
       },
       "devDependencies": {
         "@mdx-js/mdx": "3.1.1",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "react": "^19.3.1",
@@ -620,7 +620,7 @@
         "@babel/preset-typescript": "^8.0.7",
         "@solidjs/babel-plugin": "^2.0.3",
         "@solidjs/web": "^2.0.4",
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "solid-js": "^2.0.4",
         "typescript": "^7.0.2",
       },
@@ -632,7 +632,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "svelte": "^5.57.2",
         "svelte-check": "^4.7.7",
         "typescript": "~6.0.3",
@@ -645,7 +645,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "react": "^19.3.1",
@@ -661,7 +661,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "@types/react": "^19.3.0",
         "@types/react-dom": "^19.3.0",
         "react": "^19.3.1",
@@ -676,7 +676,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "~6.0.3",
         "vue": "^3.5.44",
         "vue-tsc": "^3.3.13",
@@ -689,7 +689,7 @@
         "hamur": "0.3.3",
       },
       "devDependencies": {
-        "@types/bun": "^1.4.5",
+        "@types/bun": "^1.5.0",
         "typescript": "^7.0.2",
       },
     },
