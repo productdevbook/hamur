@@ -254,6 +254,18 @@ describe("records of their own files and the chunk table", () => {
     expect(styled([]).serverStyles).toBeUndefined()
   })
 
+  test("documentComponents is absent without component files, and empty when the client build holds no list of them", () => {
+    const outputs: Outputs = {
+      "./entry.js": output([], CLIENT_ENTRY_INPUT),
+      "./app.js": output([], APP_MODULES_INPUT),
+    }
+    const named = (documentComponents: Array<{ name: string; file: string }>) =>
+      createManifest({ metafile: { inputs: {}, outputs }, routes: [], publicPath: "/_hamur/", documentComponents })
+        .documentComponents
+    expect(named([])).toBeUndefined()
+    expect(named([{ name: "alert", file: resolve("/app/components/content/Alert.ts") }])).toEqual({})
+  })
+
   test("the app record lists, after the app chunk, each chunk the entry imports statically and no chunk the entry imports with import()", () => {
     const outputs: Outputs = {
       "./entry.js": output(

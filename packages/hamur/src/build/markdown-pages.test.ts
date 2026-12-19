@@ -16,6 +16,7 @@ import { addHighlightLanguage } from "../kit/markdown.ts"
 import { withHamur } from "../kit/context.ts"
 import {
   checkHighlightLanguages,
+  documentListFor,
   markdownComponentFiles,
   markdownComponentsModule,
   markdownImportModule,
@@ -189,6 +190,24 @@ test("a page's component nodes resolve to app/components/content/<PascalName>, i
   )
   const still = { ...hamur, options: { ...hamur.options, app: { scripts: false } } } as HamurContext
   expect(await markdownComponentsModule(still, "client")).toBe("export default {};\n")
+})
+
+test("the adapter of an island library gets the empty list, every other importer the app's", async () => {
+  const { root, hamur } = await page("# Hi\n")
+  const list = "#hamur/markdown-components"
+  const packages = { vue: "adapter-vue", react: "adapter-react" }
+  for (const name of Object.values(packages))
+    await Bun.write(join(root, "node_modules/@hamur", name, "package.json"), JSON.stringify({ name: `@hamur/${name}` }))
+  const importer = (name: string) => join(root, "node_modules/@hamur", name, "src/markdown.ts")
+  const hosting = {
+    ...hamur,
+    options: { ...hamur.options, framework: "react" },
+    islandLibraries: [{ name: "vue" }],
+  } as unknown as HamurContext
+  expect(documentListFor(hosting, list, importer(packages.vue))).toBe("#hamur/no-markdown-components")
+  expect(documentListFor(hosting, list, importer(packages.react))).toBe(list)
+  expect(documentListFor(hosting, list, join(root, "app/pages/index.tsx"))).toBe(list)
+  expect(documentListFor(hosting, "#hamur/markdown-prose", importer(packages.vue))).toBe("#hamur/markdown-prose")
 })
 
 test("a <Name>.props file in app/components/content is no component", async () => {

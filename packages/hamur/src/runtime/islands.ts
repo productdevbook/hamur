@@ -1,6 +1,5 @@
 import type { AdapterIslandEntry, IslandContext, ResolvedRoute } from "../adapter/types.ts"
 import type { AppConfigs, AppContext } from "../app/app.ts"
-import type { ChunkStyles, startDocument } from "../app/document-names.ts"
 import type { AppPluginRecord } from "../app/plugin.ts"
 import type { HeadDocument } from "../app/head.ts"
 import { logClient } from "../app/client-log.ts"
@@ -38,8 +37,6 @@ export interface IslandsOptions {
   chunkGraph?: () => Promise<ChunkGraphModule>
   /** The server-island element, imported only when the build has a server island. */
   serverIslands?: (app: AppContext) => void
-  /** `startDocument`, only when the build has a component a document may name: an island that renders a document waits for the files the payload names. */
-  documents?: typeof startDocument
   /** Config `app.viewTransition`, for swaps. */
   viewTransition?: ViewTransitionOption
   /**
@@ -251,15 +248,12 @@ export async function hydrateElement(
     fresh = false,
     styles,
     taking,
-    documents,
     failed,
   }: {
     fresh?: boolean
     styles?: (key: string) => Promise<void>
     /** Called as the element's nodes go to the adapter: until then they are the server's, untouched. */
     taking?: () => void
-    /** The files of the page's documents, once the island's chunk made their list. */
-    documents?: () => Promise<void> | undefined
     /** Reports a failure after the directive called `load`; by default through the app of `shared`. */
     failed?: (error: unknown) => void
   } = {},
@@ -283,7 +277,6 @@ export async function hydrateElement(
       typeof adapter === "function" ? adapter() : adapter,
       contextOf(),
     ])
-    await documents?.()
     if (!el.isConnected) return
     const ctx = Object.defineProperties(
       { idPrefix: el.getAttribute("uid") ?? "", slots },
@@ -363,7 +356,6 @@ export function startIslands(
     cdnURL,
     chunkGraph: graph,
     serverIslands,
-    documents,
     viewTransition,
     plugins = [],
     pluginWait = PLUGIN_WAIT,
@@ -375,14 +367,7 @@ export function startIslands(
   if (graph) globals[appGlobal("_import")] ??= loadIslandChunk
   const loadIslandApp = () => load(ISLAND_APP_SPECIFIER) as Promise<unknown> as Promise<IslandAppModule>
   let text: string | null | undefined = document.getElementById(payloadId())?.textContent
-  const adopted = (next: string | null | undefined): IslandPayload => {
-    const read = adoptIslandChunks(next)
-    documents?.(read.documentComponents, graph as (() => Promise<ChunkGraphModule & ChunkStyles>) | undefined)?.catch(
-      noop,
-    )
-    return read
-  }
-  let payload = adopted(text)
+  let payload = adoptIslandChunks(text)
   let sentCalls: number | undefined
   const sentBase = (payload as { baseURL?: unknown }).baseURL
   const baseURL = typeof sentBase === "string" ? sentBase : builtBaseURL
@@ -468,11 +453,7 @@ export function startIslands(
       const context = appLibraries.includes(name)
         ? contextOf
         : () => contextWithoutApp(name, islandRoute(payload), base)
-      hydrateElement(this, entryOf(name), context, load, {
-        fresh: emptied.has(this),
-        failed: report,
-        ...(documents ? { documents: () => documents() } : {}),
-      }).catch(report)
+      hydrateElement(this, entryOf(name), context, load, { fresh: emptied.has(this), failed: report }).catch(report)
     }
     disconnectedCallback(): void {
       const name = libraryOf(this)
@@ -503,7 +484,7 @@ export function startIslands(
     adopt(next, sent) {
       text = next
       sentCalls = sent
-      return (payload = adopted(next))
+      return (payload = adoptIslandChunks(next))
     },
     app: (make) => (make ? contextOf() : (current ?? shared)),
     settle,

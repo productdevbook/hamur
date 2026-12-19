@@ -151,7 +151,7 @@ import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
-import { renderedDocumentComponents } from "../../app/document-names.ts"
+import { documentsSettled, renderedDocumentComponents } from "../../app/document-names.ts"
 import {
   chunkTable,
   clientDocumentComponents,
@@ -1030,7 +1030,7 @@ export async function pageResponse(
       }
       if (whole && result.deferred?.length) {
         const { deferred: held, ...rest } = result
-        result = { ...rest, body: await inPlace(pageContext, event, rest.body as string, held) }
+        result = { ...rest, body: await inPlace(pageContext, event, app, rest.body as string, held) }
       }
       if (!bare) result = await placePrehydrate(result, app, nonce, scriptHashes)
       if (dev && islandPage && typeof result.body === "string") {
@@ -1441,7 +1441,7 @@ function swapScripts(
   let defined = false
   return async () => {
     for (let index = await next(); index !== undefined; index = await next()) {
-      const html = renderPart(context, event, held[index]!, swaps.promises[index]!)
+      const html = await renderPart(context, event, app, held[index]!, swaps.promises[index]!)
       if (html === undefined) continue
       const script = swapScript(
         held[index]!.id,
@@ -1457,17 +1457,24 @@ function swapScripts(
   }
 }
 
-/** A deferred part's HTML for its settled value; a throw is masked (and logged) and gives `undefined`. */
-function renderPart(
+/** A deferred part's HTML for its settled value, rendered again while the files of its documents load; a throw is masked (and logged) and gives `undefined`. */
+async function renderPart(
   context: PageRenderContext,
   event: HamurEvent,
+  app: AppContext | undefined,
   part: NonNullable<RenderResult["deferred"]>[number],
   promise: Promise<unknown>,
-): string | undefined {
+): Promise<string | undefined> {
   const { maskRendered } = context
   const settled = settledOf(promise)!
   try {
-    return part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason })
+    for (;;) {
+      const html = part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason })
+      const loading = app && documentsSettled(app)
+      if (!loading) return html
+      // The next render throws the error of a file that failed.
+      await loading.catch(() => {})
+    }
   } catch (error) {
     maskRendered(event)(error)
     return undefined
@@ -1478,6 +1485,7 @@ function renderPart(
 async function inPlace(
   context: PageRenderContext,
   event: HamurEvent,
+  app: AppContext | undefined,
   body: string,
   held: NonNullable<RenderResult["deferred"]>,
 ): Promise<string> {
@@ -1493,10 +1501,10 @@ async function inPlace(
   }
   event.request.signal.throwIfAborted()
   let html = body
-  held.forEach((part, index) => {
-    const value = renderPart(context, event, part, waits.promises[index]!)
+  for (const [index, part] of held.entries()) {
+    const value = await renderPart(context, event, app, part, waits.promises[index]!)
     if (value !== undefined) html = replaceDeferred(html, part.id, value, appId)
-  })
+  }
   return html
 }
 

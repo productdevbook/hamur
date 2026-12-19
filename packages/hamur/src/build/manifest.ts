@@ -219,17 +219,16 @@ export function createManifest({
     const found: NonNullable<Manifest["serverStyles"]> = { components: {}, islands: {} }
     for (const { kind, name, file } of serverStyles) {
       const chunk = byEntry.get(realPath(file))
+      const described = kind === "document" ? "Markdown component" : `server ${kind}`
       if (!chunk)
-        throw new Error(
-          `The client build produced no chunk for the stylesheets of the ${kind === "document" ? "Markdown component" : `server ${kind}`} ${name} (${file}).`,
-        )
+        throw new Error(`The client build produced no chunk for the stylesheets of the ${described} ${name} (${file}).`)
       const bundle = outputs[chunk]!.cssBundle
       if (bundle && kind === "document") documents[name] ??= { js: [], css: [url(bundle)] }
       else if (bundle) (kind === "component" ? found.components : found.islands)[name] = [url(bundle)]
     }
     if (Object.keys(found.components).length || Object.keys(found.islands).length) manifest.serverStyles = found
   }
-  if (Object.keys(documents).length) manifest.documentComponents = documents
+  if (documentComponents.length || Object.keys(documents).length) manifest.documentComponents = documents
   if (registration) {
     const chunk = byEntry.get(realPath(registration))
     if (!chunk)

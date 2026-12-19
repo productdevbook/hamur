@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, spyOn, test, type Mock } from "bun:test"
 import type { MdRoot } from "../markdown/ast.ts"
+import { appGlobal } from "../shared/app-id.ts"
 import type { AppContext } from "./app.ts"
 import { documentComponents, documentFiles, loadDocument, type DocumentFiles } from "./document-components.ts"
 import { documentReady, documentsSettled, renderedDocumentComponents, startDocument } from "./document-names.ts"
@@ -34,6 +35,7 @@ afterEach(() => {
   warn.mockRestore()
   error.mockRestore()
   Reflect.deleteProperty(globalThis, "document")
+  Reflect.deleteProperty(globalThis, appGlobal("_documents"))
 })
 
 test("a component given by name wins and its file never loads; one given as undefined does not count", async () => {
@@ -116,12 +118,15 @@ test("on the server a render notes the files it took and waits for the ones that
   expect(renderedDocumentComponents(app)).toEqual(["alert", "badge"])
 })
 
-test("on the server a file that fails rejects the render, and the next render loads it again", async () => {
-  const app = {} as AppContext
-  const { files, loads, fail } = list(["alert"], new Set(["alert"]))
-  documentComponents(app, doc("alert"), files, undefined)
-  await expect(documentsSettled(app)).rejects.toThrow("offline")
+test("on the server a file that fails rejects the render and throws in its next pass, and the next request loads it again", async () => {
+  const failing = {} as AppContext
+  const { files, loads, fail } = list(["alert", "badge"], new Set(["alert"]))
+  documentComponents(failing, doc("alert"), files, undefined)
+  await expect(documentsSettled(failing)).rejects.toThrow("offline")
   fail.clear()
+  expect(() => documentComponents(failing, doc("badge", "alert"), files, undefined)).toThrow("offline")
+  expect(documentsSettled(failing)).toBeUndefined()
+  const app = {} as AppContext
   documentComponents(app, doc("alert"), files, undefined)
   await documentsSettled(app)
   expect(loads).toEqual(["alert", "alert"])
@@ -170,10 +175,34 @@ test("the start loads the names of the payload, and a part that hydrates later w
   })
 })
 
-test("a file the start cannot load rejects the start", async () => {
+test("a file the start cannot load rejects the start, and a part that hydrates later neither waits for it nor fails", async () => {
   browser()
-  list(["alert"], new Set(["alert"]))
+  const { files, loads, fail } = list(["alert", "badge"], new Set(["alert"]))
   await expect(startDocument(["alert"])).rejects.toThrow("offline")
+  expect(documentReady()).toBeUndefined()
+  expect(documentComponents(undefined, doc("alert"), files, undefined)).toEqual({ components: {} })
+  fail.add("badge")
+  void startDocument(["alert", "badge"])?.catch(() => {})
+  await documentReady()
+  expect(loads).toEqual(["alert", "alert", "badge"])
+})
+
+test("a part that hydrates before any other loaded the payload's files says once that one failed", async () => {
+  browser()
+  await startDocument(["alert"])
+  list(["alert"], new Set(["alert"]))
+  await Promise.all([documentReady(), documentReady()])
+  expect(error).toHaveBeenCalledTimes(1)
+  expect(documentReady()).toBeUndefined()
+})
+
+test("a page that names no component drops the names of the page before it", () => {
+  browser()
+  startDocument(["alert"])
+  startDocument([])
+  const { loads } = list(["alert"])
+  expect(documentReady()).toBeUndefined()
+  expect(loads).toEqual([])
 })
 
 test("documentFiles with a new list forgets what the old one loaded; the same list keeps it", async () => {
@@ -184,4 +213,22 @@ test("documentFiles with a new list forgets what the old one loaded; the same li
   const next = documentFiles({ alert: async () => ({ default: "new" }) })
   await loadDocument(doc("alert"))
   expect(documentComponents<string>(undefined, doc("alert"), next, undefined).components).toEqual({ alert: "new" })
+})
+
+test("a render that holds the old list finishes with it", async () => {
+  const { files } = list(["alert"])
+  documentFiles({ alert: async () => ({ default: "new" }) })
+  await documentComponents(undefined, doc("alert"), files, undefined).loading
+  expect(documentComponents<string>(undefined, doc("alert"), files, undefined)).toEqual({
+    components: { alert: "file:alert" },
+  })
+})
+
+test("the frozen empty list of an island library leaves the app's list in place and advises no file", async () => {
+  const { loads } = list(["alert"])
+  const empty = documentFiles(Object.freeze({}))
+  expect(documentComponents(undefined, doc("alert"), empty, undefined)).toEqual({ components: {} })
+  expect(warn.mock.calls).toEqual([['[markdown] no component for "alert": pass it in components']])
+  await loadDocument(doc("alert"))
+  expect(loads).toEqual(["alert"])
 })

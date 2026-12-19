@@ -22,6 +22,7 @@ import { resolveAsset } from "./assets.ts"
 import { markdownPlugins } from "./markdown-plugins.ts"
 import { createImportReader } from "./import-attributes.ts"
 import { QUERY_NAMESPACE } from "./query.ts"
+import { fileLibraries } from "./island-plugins.ts"
 import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
@@ -281,6 +282,17 @@ const q = (value: string) => JSON.stringify(value)
 export async function markdownComponentFiles(hamur: HamurContext): Promise<Array<{ name: string; file: string }>> {
   const { rest } = await proseFiles(hamur)
   return rest.map(({ name, file }) => ({ name: markdownName(name), file }))
+}
+
+/** The list of document components, and the empty one the adapter of an island library gets in its place. */
+export const DOCUMENT_LIST = "#hamur/markdown-components"
+export const NO_DOCUMENT_LIST = "#hamur/no-markdown-components"
+
+/** The files are components of the app's library, which the renderer of an island library cannot render. */
+export function documentListFor(hamur: HamurContext, id: string, importer: string): string {
+  if (id !== DOCUMENT_LIST || !hamur.islandLibraries?.length) return id
+  const { framework, of } = fileLibraries(hamur)
+  return (of(importer) ?? framework) === framework ? id : NO_DOCUMENT_LIST
 }
 
 /** `#hamur/markdown-components`, a loader per component of `markdownComponentFiles`, for documents rendered at run time; but in a production browser each holds its `file` as errors show it. */

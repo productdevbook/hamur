@@ -54,7 +54,7 @@ export interface DocumentAssets {
   islandCss?: string[]
   /** The CSS of the app root, the layout and the matched routes, outermost first; linked with `data-hamur-css`. */
   routeCss?: string[]
-  /** The CSS of the components the page's documents took from files, linked with `data-hamur-component` after the first `layoutCss` of `routeCss`, the root's and the layout's. */
+  /** The CSS of the components the page's documents took from files, marked `data-hamur-component` and linked after the first `layoutCss` of `routeCss`, the root's and the layout's; one that is also another's keeps its place. */
   componentCss?: string[]
   layoutCss?: number
 }
@@ -95,7 +95,8 @@ export function assetTags(
   const once = (urls: string[]) => urls.filter((url) => url && !seen.has(url) && seen.add(url))
   const link = (rel: string, url: string, extra = "") =>
     `<link rel="${rel}" href="${escapeHtml(url)}"${attributes(rel, url, nonce, subresources)}${extra}>`
-  const sheet = (url: string, extra = "") => {
+  const sheet = (url: string, mark = "") => {
+    const extra = componentCss.includes(url) ? `${mark} data-hamur-component` : mark
     const text = subresources.inline?.[url]
     return text === undefined
       ? link("stylesheet", url, extra)
@@ -106,7 +107,7 @@ export function assetTags(
     ...once(css).map((url) => sheet(url)),
     ...once(islandCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
     ...once(routeCss.slice(0, layoutCss)).map((url) => sheet(url, " data-hamur-css")),
-    ...once(componentCss).map((url) => sheet(url, " data-hamur-component")),
+    ...once(componentCss).map((url) => sheet(url)),
     ...once(routeCss.slice(layoutCss)).map((url) => sheet(url, " data-hamur-css")),
   ]
 }

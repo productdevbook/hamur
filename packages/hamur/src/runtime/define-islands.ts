@@ -28,8 +28,6 @@ export interface DefineIslandsOptions {
   buildAssetsDir?: string
   /** Config `app.trailingSlash`, for the `href` of the islands' context. */
   trailingSlash?: string
-  /** `startDocument`, as `IslandsOptions.documents`. */
-  documents?: () => Promise<void> | undefined
 }
 
 /** The stylesheets of chunk `key` from the chunk graph, linked and loaded before an island mounts without server HTML. */
@@ -63,7 +61,7 @@ const SERVER_ATTRIBUTES = ["uid", "ssr", SLOT_UID] as const
  * island and props that left the document before any adapter took its nodes, and hydrates them.
  */
 export function defineIslands(
-  { app, appLibraries, baseURL = "/", trailingSlash, server = [], documents }: DefineIslandsOptions,
+  { app, appLibraries, baseURL = "/", trailingSlash, server = [] }: DefineIslandsOptions,
   load: LoadIsland = (specifier) => importChunk(specifier) as Promise<{ default?: unknown }>,
 ): void {
   if (customElements.get(ISLAND_ELEMENT)) return
@@ -120,7 +118,6 @@ export function defineIslands(
       fresh,
       styles: linkStyles,
       taking: () => taken.add(el),
-      ...(documents ? { documents: () => documents() } : {}),
       failed: report,
     }).catch(report)
     started.set(el, running)

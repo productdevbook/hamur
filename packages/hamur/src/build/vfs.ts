@@ -32,6 +32,8 @@ export interface Vfs {
   /** A module's template: its text is kept as `getContents` wrote it. */
   setTemplate(id: string, source: VirtualSource, loader?: VirtualLoader): void
   has(id: string): boolean
+  /** The module an import of `id` in `importer` gets. */
+  answer(id: string, importer: string): string
   loader(id: string): VirtualLoader
   delete(id: string): boolean
   ids(): string[]
@@ -51,6 +53,8 @@ export interface VfsOptions {
   checkImports?: boolean
   /** Called with every module's final source and its path each time a build loads it. */
   onSource?: (id: string, source: string, target: BuildTarget, path: string) => void | Promise<void>
+  /** The id of the module an import of `id` in `importer` gets instead; `id` itself by default. */
+  answer?: (id: string, importer: string) => string
   /** The installed `@hamur/<name>` package that generates an unknown `#hamur/<name>/…` id but is not in `use`. */
   generator?: (id: string) => string | undefined
 }
@@ -253,6 +257,7 @@ export function createVfs(options: VfsOptions): Vfs {
       templates.add(id)
     },
     has: (id) => sources.has(id),
+    answer: (id, importer) => options.answer?.(id, importer) ?? id,
     loader: (id) => loaders.get(id) ?? "js",
     delete(id) {
       loaders.delete(id)
@@ -276,7 +281,8 @@ export function createVfs(options: VfsOptions): Vfs {
         importHook({
           name: "hamur:virtual",
           filter: { id: /^#hamur\// },
-          resolve: ({ path: id }) => {
+          resolve: ({ path, importer }) => {
+            const id = vfs.answer(path, importer)
             if (!sources.has(id)) throw unknownVirtualModule(id, [...sources.keys()], options.generator?.(id))
             return { path: vfs.path(id, target) }
           },

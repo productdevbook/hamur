@@ -26,6 +26,7 @@ import markdownComponents from "./markdown-components.ts"
 import markdownProse from "./markdown-prose.ts"
 import mcp from "./mcp.ts"
 import middleware from "./middleware.ts"
+import noMarkdownComponents from "./no-markdown-components.ts"
 import params from "./params.ts"
 import plugins from "./plugins.ts"
 import redirectPage from "./redirect-page.ts"
@@ -79,6 +80,7 @@ export const VIRTUAL_MODULES: readonly VirtualModuleSpec[] = [
   markdownProse,
   mcp,
   middleware,
+  noMarkdownComponents,
   params,
   plugins,
   redirectPage,

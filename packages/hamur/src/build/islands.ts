@@ -42,19 +42,18 @@ export const serverIslandsOption = (hamur: HamurContext): string[] =>
 const DOCUMENT_NAMES = join(import.meta.dir, "../app/document-names.ts")
 const CHUNK = join(import.meta.dir, "../app/chunk.ts")
 const PRELOAD = join(import.meta.dir, "../runtime/preload.ts")
+const ISLAND_DOCUMENTS = join(import.meta.dir, "../runtime/island-documents.ts")
 /** What a component loaded after the start links its stylesheet with (`ChunkStyles`). */
 export const CHUNK_STYLES = "cssURL, integrityOf, loadGraph"
 export const holdsDocuments = (hamur: HamurContext) => (hamur.documentComponents?.length ?? 0) > 0
-/** The client entry and the islands runtimes load a document's components before they hydrate only when the app or a layer has a component file. */
-export const documentsImport = (hamur: HamurContext): string[] =>
-  holdsDocuments(hamur) ? [`import { startDocument } from ${q(DOCUMENT_NAMES)};`] : []
-export const documentsOption = (hamur: HamurContext): string[] =>
-  holdsDocuments(hamur) ? ["documents: startDocument"] : []
+/** The islands runtime waits for a document's components before an island hydrates only when the app or a layer has a component file. */
+export const islandDocumentsImport = (hamur: HamurContext): string[] =>
+  holdsDocuments(hamur) ? [`import { islandDocuments } from ${q(ISLAND_DOCUMENTS)};`] : []
 /** The client entry loads them as it loads a route, so a chunk that fails is a chunk error of the start. */
 export const startDocumentsImport = (hamur: HamurContext): string[] =>
   holdsDocuments(hamur)
     ? [
-        ...documentsImport(hamur),
+        `import { startDocument } from ${q(DOCUMENT_NAMES)};`,
         `import { loadChunk } from ${q(CHUNK)};`,
         `import { ${CHUNK_STYLES} } from ${q(PRELOAD)};`,
       ]
@@ -397,13 +396,11 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
     [
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
-      ...documentsImport(hamur),
+      ...(holdsDocuments(hamur)
+        ? [`import { documentLoad } from ${q(ISLAND_DOCUMENTS)};`, `import { importChunk } from ${q(PRELOAD)};`]
+        : []),
       `export function defineIslands(options) {`,
-      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash${documentsOption(
-        hamur,
-      )
-        .map((option) => `, ${option}`)
-        .join("")} });`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash }${holdsDocuments(hamur) ? ", documentLoad(importChunk)" : ""});`,
       `}`,
       "",
     ].join("\n"),
@@ -580,7 +577,6 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     "trailingSlash: app.trailingSlash",
     ...(hamur.options.dev ? [] : ["cdnURL: app.cdnURL", `chunkGraph: () => import(${q(ISLAND_CHUNK_GRAPH)})`]),
     ...serverIslandsOption(hamur),
-    ...documentsOption(hamur),
     "viewTransition: app.viewTransition",
     ...(plugins ? ["plugins"] : []),
   ]
@@ -588,15 +584,19 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     `import "#hamur/transport";`,
     `import "#hamur/reroute";`,
     `import { app } from "#hamur/config";`,
-    `import { startIslands } from ${q(RUNTIME)};`,
+    `import { ${holdsDocuments(hamur) ? "loadIslandChunk, " : ""}startIslands } from ${q(RUNTIME)};`,
     ...(links.length ? [`import { setLinkPlugins } from ${q(ISLAND_LINK)};`] : []),
     ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
-    ...documentsImport(hamur),
+    ...islandDocumentsImport(hamur),
     ...config.imports,
     ...config.calls,
     ...(links.length ? [`setLinkPlugins(${q(links)});`] : []),
-    `startIslands({ ${options.join(", ")} });`,
+    `startIslands({ ${options.join(", ")} }${
+      holdsDocuments(hamur)
+        ? `, islandDocuments(loadIslandChunk${hamur.options.dev ? "" : `, () => import(${q(ISLAND_CHUNK_GRAPH)})`})`
+        : ""
+    });`,
     "",
   ].join("\n")
 }

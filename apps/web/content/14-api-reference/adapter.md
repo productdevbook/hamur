@@ -322,7 +322,7 @@ function markdownProse<Component>(
 
 ### `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`
 
-How an adapter's `MarkdownRenderer` finds the components a document names. `#hamur/markdown-components` default-exports a `DocumentFiles`: a loader for each `app/components/content/<PascalName>.<ext>` of the app and its layers, by Markdown name. The adapter's `./markdown` module imports it and calls `documentFiles(list)` once, marked `/* @__PURE__ */`; it returns the list and forgets what an older one loaded.
+How an adapter's `MarkdownRenderer` finds the components a document names. `#hamur/markdown-components` default-exports a `DocumentFiles`: a loader for each `app/components/content/<PascalName>.<ext>` of the app and its layers, by Markdown name. The adapter's `./markdown` module imports it and calls `documentFiles(list)` once, marked `/* @__PURE__ */`; it returns the list, which the documents load from until another one is given. An adapter of an island library gets an empty list: its islands take components from the `components` prop.
 
 `documentComponents(app, value, files, given)` gives the components to render `value` with: each own key of `given` that is not `undefined`, then each file the document names that is loaded. `loading` is set while one still loads, the same promise for the same document until it settles; render the document once it did, and keep the previous one on screen until then. `given: false` gives none. On the server `renderInPasses` renders again after `loading`, and the document gets the stylesheet and the preload of each file taken, so pass the render's `app`.
 
@@ -347,7 +347,7 @@ function loadDocument(value: MdNode | MdNode[] | { ast: MdRoot }): Promise<void>
 
 ### `documentReady`
 
-The promise of the files the page's payload names while they load, and `undefined` when there are none. The browser's entry waits for them before it hydrates; a part that hydrates later, such as `defineLazyHydrationComponent`, awaits `documentReady()` after its own loader.
+The promise of the files the page's payload names while they load, and `undefined` when there are none. The browser's entry waits for them before it hydrates; a part that hydrates later, such as `defineLazyHydrationComponent`, awaits `documentReady()` after its own loader. It never rejects: a file that did not load is reported, and its name renders as an unknown one.
 
 ```ts
 function documentReady(): Promise<void> | undefined

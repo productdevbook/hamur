@@ -22,40 +22,63 @@ export interface DocumentComponents<Component> {
 
 type DocumentValue = MdNode | MdNode[] | { ast: MdRoot }
 
+/** What was loaded from one list; a render that started before a new list came finishes with its own. */
+interface ListState {
+  loaded: Map<string, unknown>
+  files: Map<string, Promise<void>>
+  loads: Map<string, { loading: Promise<void>; documents: Set<string> }>
+  /** The browser's failed names, with the documents that show them as unknown; none yet when the payload named the file. */
+  failed: Map<string, Set<string>>
+  watching: boolean
+}
+
+const states = /* @__PURE__ */ new WeakMap<DocumentFiles, ListState>()
+
+function stateOf(list: DocumentFiles): ListState {
+  let state = states.get(list)
+  if (!state)
+    states.set(
+      list,
+      (state = { loaded: new Map(), files: new Map(), loads: new Map(), failed: new Map(), watching: false }),
+    )
+  return state
+}
+
 let current: DocumentFiles | undefined
-const loaded = new Map<string, unknown>()
-const files = new Map<string, Promise<void>>()
-const loads = new Map<string, { loading: Promise<void>; documents: Set<string> }>()
-/** The browser's failed names, with the documents that show them as unknown; none yet when the payload named the file. */
-const failed = new Map<string, Set<string>>()
-let watching = false
+/** The files that failed in a server render, by its app: the passes after it throw the error instead of loading them again. */
+const failures = /* @__PURE__ */ new WeakMap<AppContext, Map<string, unknown>>()
 
 const inBrowser = () => typeof document !== "undefined"
 
 /** Makes `files` the list this app loads from and returns it; the `./markdown` module of an adapter calls it once, marked pure. */
 export function documentFiles(list: DocumentFiles): DocumentFiles {
+  // The build freezes the empty list it gives the adapter of an island library, whose islands share the page with the app's own list.
+  if (Object.isFrozen(list)) return list
   if (list !== current) {
     current = list
-    loaded.clear()
-    files.clear()
-    loads.clear()
-    failed.clear()
     forgetUnresolved()
   }
-  if (inBrowser())
-    documentBridge().load = (names, linked) => {
-      const missing = names.filter((name) => Object.hasOwn(list, name) && !loaded.has(name))
-      if (!missing.length) return undefined
-      return Promise.all(
-        missing.map((name) =>
-          loadFile(list, name, linked).catch((error: unknown) => {
-            if (!failed.has(name)) failed.set(name, new Set())
-            throw error
-          }),
-        ),
-      ).then(() => {})
-    }
+  if (inBrowser()) documentBridge().load = (names, optional) => loadNamed(list, names, optional)
   return list
+}
+
+/** The files the payload names, whose stylesheets the document links. */
+function loadNamed(list: DocumentFiles, names: readonly string[], optional?: boolean): Promise<void> | undefined {
+  const { loaded, failed } = stateOf(list)
+  const missing = names.filter(
+    (name) => Object.hasOwn(list, name) && !loaded.has(name) && !(optional && failed.has(name)),
+  )
+  if (!missing.length) return undefined
+  return Promise.all(
+    missing.map((name) =>
+      loadFile(list, name, true).catch((error: unknown) => {
+        const first = !failed.has(name)
+        if (first) failed.set(name, new Set())
+        if (!optional) throw error
+        if (first) report(error)
+      }),
+    ),
+  ).then(() => {})
 }
 
 /**
@@ -71,30 +94,50 @@ export function documentComponents<Component>(
   const components: Record<string, Component> = {}
   if (given === false) return { components }
   for (const [name, component] of Object.entries(given ?? {})) if (component !== undefined) components[name] = component
+  const state = stateOf(files)
+  const { loaded, failed } = state
+  const failedHere = app && failures.get(app)
   const missing: string[] = []
   for (const name of documentNames(value)) {
     if (Object.hasOwn(components, name)) continue
     if (!Object.hasOwn(files, name)) {
       if (import.meta.dev !== false)
-        warnUnresolved(name, `: add app/components/content/${pascalCase(name)}.<ext>, or pass it in components`)
+        warnUnresolved(
+          name,
+          Object.isFrozen(files)
+            ? ": pass it in components"
+            : `: add app/components/content/${pascalCase(name)}.<ext>, or pass it in components`,
+        )
     } else if (loaded.has(name)) {
       components[name] = loaded.get(name) as Component
       if (app && !inBrowser()) noteDocumentComponent(app, name)
-    } else if (failed.has(name) && gaveUp(name, value)) watchPages(app)
+    } else if (failedHere?.has(name)) throw failedHere.get(name)
+    else if (failed.has(name) && gaveUp(state, name, value)) watchPages(state, app)
     else missing.push(name)
   }
   if (!missing.length) return { components }
   const loading = loadAll(files, missing, value)
-  if (app && !inBrowser()) waitDocument(app, loading)
+  if (app && !inBrowser()) {
+    waitDocument(app, loading)
+    for (const name of missing) loadFile(files, name).catch((error: unknown) => noteFailure(app, name, error))
+  }
   return { components, loading }
+}
+
+function noteFailure(app: AppContext, name: string, error: unknown): void {
+  let errors = failures.get(app)
+  if (!errors) failures.set(app, (errors = new Map()))
+  errors.set(name, error)
 }
 
 /** Loads the files `value` names, so that it renders at once; resolves at once while no module made a list. */
 export function loadDocument(value: DocumentValue): Promise<void> {
   const list = current
   if (!list) return Promise.resolve()
+  const state = stateOf(list)
+  const { loaded, failed } = state
   const missing = [...documentNames(value)].filter(
-    (name) => Object.hasOwn(list, name) && !loaded.has(name) && !(failed.has(name) && gaveUp(name, value)),
+    (name) => Object.hasOwn(list, name) && !loaded.has(name) && !(failed.has(name) && gaveUp(state, name, value)),
   )
   return missing.length ? loadAll(list, missing, value) : Promise.resolve()
 }
@@ -117,7 +160,7 @@ const pascalCase = (name: string): string =>
 const documentKey = (value: DocumentValue): string => JSON.stringify(markdownNodes(value))
 
 /** Whether `value` renders the failed `name` as an unknown one; another document tries its file again. */
-function gaveUp(name: string, value: DocumentValue): boolean {
+function gaveUp({ failed }: ListState, name: string, value: DocumentValue): boolean {
   const documents = failed.get(name)!
   const key = documentKey(value)
   if (!documents.size) documents.add(key)
@@ -125,34 +168,38 @@ function gaveUp(name: string, value: DocumentValue): boolean {
 }
 
 /** The next page tries every failed file again, the same document included. */
-function watchPages(app: AppContext | undefined): void {
-  if (watching || !app?.hooks) return
-  watching = true
+function watchPages(state: ListState, app: AppContext | undefined): void {
+  if (state.watching || !app?.hooks) return
+  state.watching = true
   app.hooks.hookOnce("page:start", () => {
-    watching = false
-    failed.clear()
+    state.watching = false
+    state.failed.clear()
   })
 }
 
 /** On the server a failed file rejects; in the browser it is reported, and the document renders without it. */
 function loadAll(list: DocumentFiles, names: string[], value: DocumentValue): Promise<void> {
+  const { loads, failed } = stateOf(list)
   const key = names.toSorted().join()
   let load = loads.get(key)
   if (!load) {
     const documents = new Set<string>()
     const own = { documents } as { loading: Promise<void>; documents: Set<string> }
+    const forget = () => void (loads.get(key) === own && loads.delete(key))
     own.loading = Promise.all(
       names.map((name) => {
         const file = loadFile(list, name)
-        return inBrowser() ? file.catch((error: unknown) => giveUp(name, documents, error)) : file
+        return inBrowser()
+          ? file.catch((error: unknown) => {
+              failed.set(name, new Set([...(failed.get(name) ?? []), ...documents]))
+              report(error)
+            })
+          : file
       }),
-    ).then(
-      () => forget(key, own),
-      (error: unknown) => {
-        forget(key, own)
-        throw error
-      },
-    )
+    ).then(forget, (error: unknown) => {
+      forget()
+      throw error
+    })
     own.loading.catch(() => {})
     loads.set(key, (load = own))
   }
@@ -160,17 +207,13 @@ function loadAll(list: DocumentFiles, names: string[], value: DocumentValue): Pr
   return load.loading
 }
 
-function forget(key: string, load: object): void {
-  if (loads.get(key) === load) loads.delete(key)
-}
-
-function giveUp(name: string, documents: Set<string>, error: unknown): void {
-  failed.set(name, new Set([...(failed.get(name) ?? []), ...documents]))
+function report(error: unknown): void {
   // A chunk error is reported by the import itself, as `app:chunkError`.
   if (!isChunkError(error)) logClient("error", error)
 }
 
 function loadFile(list: DocumentFiles, name: string, linked = false): Promise<void> {
+  const { loaded, files, failed } = stateOf(list)
   let file = files.get(name)
   if (!file) {
     const load = list[name]!
@@ -182,7 +225,6 @@ function loadFile(list: DocumentFiles, name: string, linked = false): Promise<vo
           throw new DiagnosticError(HAMUR_E3080, {
             file: (load as { file?: string }).file ?? `app/components/content/${pascalCase(name)}.<ext>`,
           })
-        if (list !== current) return
         loaded.set(name, exports.default)
         failed.delete(name)
       },
@@ -199,7 +241,7 @@ function loadFile(list: DocumentFiles, name: string, linked = false): Promise<vo
 const SHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
 const PAGE_KEY = /^(?:route|error|not-found|outlet-not-found|template|pending)\//
 const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href") ?? ""
-const styles = new WeakMap<Element, Promise<void>>()
+const styles = /* @__PURE__ */ new WeakMap<Element, Promise<void>>()
 
 /** The component's stylesheet linked, then its module imported; settles once both loaded. */
 async function loadStyled(name: string, load: () => Promise<{ default: unknown }>): Promise<{ default: unknown }> {
@@ -225,7 +267,11 @@ async function linkStyle(name: string): Promise<Element | undefined> {
   )
   const sheets = Array.from(document.querySelectorAll(SHEETS))
   const existing = sheets.find((sheet) => sheetURL(sheet) === url)
-  if (existing) return existing
+  if (existing) {
+    // A page's own stylesheet with the same content: it now belongs to the component too, so no navigation removes it.
+    existing.setAttribute("data-hamur-component", "")
+    return existing
+  }
   const link = document.createElement("link")
   link.rel = "stylesheet"
   link.href = url

@@ -20,7 +20,7 @@ import { createHookStats } from "../dev/hook-stats.ts"
 import { buildLogger } from "../log/index.ts"
 import { findPreset, type Preset } from "../presets/index.ts"
 import { markPlatformFiles } from "../shared/platform-files.ts"
-import { checkHighlightLanguages } from "./markdown-pages.ts"
+import { checkHighlightLanguages, documentListFor } from "./markdown-pages.ts"
 import {
   adapterLabelOf,
   kitState,
@@ -176,8 +176,8 @@ export interface Manifest {
   serverStyles?: { components: Record<string, string[]>; islands: Record<string, string[]> }
   /**
    * The assets of each component file a document rendered at run time may name, by that name: its chunk, when the client build holds the
-   * list of those files, and its stylesheets, which the document links when its render took the component from the file. Absent in dev and
-   * with a single client bundle.
+   * list of those files, and its stylesheets, which the document links when its render took the component from the file. Absent without
+   * such files, in dev and with a single client bundle.
    */
   documentComponents?: Record<string, { js: string[]; css: string[] }>
   /** The registration script of the service worker, `src/runtime/register-sw.ts`, which every document with scripts loads after its entry; only when the build registers or unregisters a worker. */
@@ -731,6 +731,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       async onSource(_id, source, _target, path) {
         if (debug) await Bun.write(path, source)
       },
+      answer: (id, importer) => documentListFor(hamur, id, importer),
       generator: (id) => unlistedGenerator(id, hamur.options.rootDir, modulePackages(hamur.options.modules)),
     })
 

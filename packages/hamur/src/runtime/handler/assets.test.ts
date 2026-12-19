@@ -149,6 +149,8 @@ test("the components a page's documents took bring their chunks and stylesheets,
   expect(components).toEqual({ js: ["/_hamur/side.js"], css: ["/_hamur/alert.css", "/_hamur/secret.css"] })
   expect(documentComponentAssets(build, names, false).js).toEqual([])
   expect(clientDocumentComponents(build, names)).toEqual(["alert"])
+  expect(clientDocumentComponents({ ...manifest, documentComponents: {} }, names)).toEqual([])
+  expect(clientDocumentComponents(manifest, names)).toEqual(names)
   const assets = routeAssets(build, [route("docs")], undefined, false, [], components)
   expect(assets.js).toContain("/_hamur/side.js")
   expect(assets.componentCss).toEqual(components.css)

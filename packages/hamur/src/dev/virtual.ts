@@ -38,7 +38,8 @@ import {
   ownIslandLibrary,
   serverIslandsImport,
   serverIslandsOption,
-  documentsOption,
+  holdsDocuments,
+  islandDocumentsImport,
   startDocumentsImport,
   startDocumentsOption,
   usedIslandLibraries,
@@ -343,6 +344,7 @@ export function createDevVirtual(
       `import { trackedEntry } from ${q(ISLAND_HOT)};`,
       `import { parse as parsePayload } from ${q(SERIALIZE)};`,
       `import islandModules from ${q(devIslandModulesFile(hamur))};`,
+      ...islandDocumentsImport(hamur),
       ...islandConfigLines(hamur).imports,
     ]
   }
@@ -368,7 +370,6 @@ export function createDevVirtual(
       "buildAssetsDir: app.buildAssetsDir",
       "trailingSlash: app.trailingSlash",
       ...serverIslandsOption(hamur),
-      ...documentsOption(hamur),
       "viewTransition: app.viewTransition",
       "plugins",
     ]
@@ -380,7 +381,7 @@ export function createDevVirtual(
       `      return key.startsWith(${q(LIBRARY_CHUNKS)}) ? islandModules[key]().then(trackedEntry) : islandModules[key]();`,
       `    };`,
       ...islandConfigLines(hamur).calls.map((line) => `    ${line}`),
-      `    startIslands({ ${options.join(", ")} }, loadIsland);`,
+      `    startIslands({ ${options.join(", ")} }, ${holdsDocuments(hamur) ? "islandDocuments(loadIsland)" : "loadIsland"});`,
       `  }`,
     ]
   }
@@ -665,7 +666,8 @@ export function createDevVirtual(
     plugin: {
       name: "hamur-dev-virtual",
       setup(build) {
-        build.onResolve({ filter: /^#hamur\// }, ({ path }) => {
+        build.onResolve({ filter: /^#hamur\// }, ({ path: asked, importer }) => {
+          const path = hamur.vfs.answer(asked, importer)
           if (!hamur.vfs.has(path))
             throw unknownVirtualModule(
               path,
