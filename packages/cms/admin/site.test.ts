@@ -548,7 +548,14 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     if (init.method === "DELETE")
       return Response.json({ id: "a", plan: "pro", status: "deleting", removesAt: "2999-01-31T00:00:00.000Z" })
     if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
-    return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
+    return Response.json({
+      id: "a",
+      plan: "pro",
+      status: "active",
+      ...body,
+      ...(body.plan ? { usage: { entries: { value: 1250, limit: 9000 } } } : {}),
+      notice: "Not purged",
+    })
   })
   await settle()
   const rows = () => [...doc.querySelectorAll("tbody tr")]
@@ -576,8 +583,10 @@ test("the platform page shows plan, status, usage and domains of each site, chan
   await choose("free")
   expect([status(), plan().value]).toEqual(["Changed", "old"])
   expect(cell(0, 2).textContent).toContain(HELD)
+  expect(cell(0, 4).textContent).toContain("1,250 of 5,000")
   await choose("pro")
   expect(cell(0, 2).textContent).not.toContain(HELD)
+  expect(cell(0, 4).textContent).toBe("Entries: 1,250 of 9,000")
   expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
   window.confirm = () => true
   expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual([

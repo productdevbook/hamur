@@ -155,8 +155,16 @@ export async function tellUsage(usage: CmsUsageEvent, before: number): Promise<v
   if (markOf(usage.value, usage.limit) > markOf(before, usage.limit)) await emitUsage(usage)
 }
 
-/** Emits `cms.usage` for each metric whose use is at a higher mark of the plan a site has now than it was of the one before. */
-export async function tellPlan(db: Database, { id, plan }: Planned, before: string, limits: PlanLimits): Promise<void> {
+/**
+ * Emits `cms.usage` for each metric whose use is at a higher mark of the plan a site has now than it was of the one before, and answers
+ * what the site uses, or nothing when that could not be read.
+ */
+export async function tellPlan(
+  db: Database,
+  { id, plan }: Planned,
+  before: string,
+  limits: PlanLimits,
+): Promise<Record<string, ShownUsage> | undefined> {
   try {
     const used = (await shownUsage(db, [{ id, plan }], limits)).get(id)!
     for (const [metric, { value, limit }] of Object.entries(used)) {
@@ -164,10 +172,12 @@ export async function tellPlan(db: Database, { id, plan }: Planned, before: stri
       if (limit !== undefined && markOf(value, limit) > markOf(value, was))
         await emitUsage({ tenant: id, metric, value, limit })
     }
+    return used
   } catch (error) {
     useLogger()
       .child({ name: "cms" })
       .error(error, `cms: the usage of site ${id} could not be read after its plan changed; cms.usage is not told`)
+    return undefined
   }
 }
 

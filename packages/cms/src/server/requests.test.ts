@@ -203,7 +203,6 @@ function suite(
       await db.run`update cms_tenants set plan = 'big' where id = 'a'`
       expect(await one.ask("a")).toBe(429)
       later(180)
-      expect(await one.ask("a")).toBe(429)
       expect(await one.ask("a")).toBe(200)
     })
 
@@ -259,6 +258,46 @@ function suite(
       expect(await stored()).toContainEqual(["a", "requests:2026-12-18", 3])
     })
 
+    test("a first read that fails holds no one to a limit and does not undo one that another request read", async () => {
+      await db.run`insert into cms_usage (tenant_id, metric, value) values ('a', 'requests:2026-12-18', 10)`
+      const reads: Array<{ resolve: (row: unknown) => void; reject: (error: Error) => void }> = []
+      const { ask } = instance({
+        first: ((strings: TemplateStringsArray, ...values: never[]) =>
+          reads.length < 2
+            ? new Promise((resolve, reject) => void reads.push({ resolve, reject }))
+            : db.first(strings, ...values)) as unknown as Database["first"],
+        batch: (() => never) as unknown as Database["batch"],
+      })
+      void ask("a")
+      const second = ask("a")
+      await until(() => reads.length === 2)
+      reads[0]!.reject(new Error("the read failed"))
+      await Bun.sleep(1)
+      reads[1]!.resolve({ plan: "small", value: 10 })
+      expect(await second).toBe(429)
+    })
+
+    test("a write that is committed but whose answer is lost has its mark told by the next one", async () => {
+      let writes = 0
+      const { ask } = instance({
+        batch: (async (queries: Parameters<Database["batch"]>[0]) => {
+          const results = await db.batch(queries)
+          if (++writes === 2) throw new Error("the connection was lost")
+          return results
+        }) as Database["batch"],
+      })
+      for (let n = 0; n < 9; n++) await ask("a")
+      later(60)
+      expect(await ask("a")).toBe(200)
+      expect([await stored(), told]).toEqual([[["a", "requests:2026-12-18", 10]], []])
+      later(120)
+      await ask("a")
+      expect(told).toEqual([{ tenant: "a", metric: "requests", value: 19, limit: 10 }])
+      later(180)
+      await ask("a")
+      expect(told).toHaveLength(1)
+    })
+
     test("one site's failing write and a listener that never ends stop neither its next write nor another site's", async () => {
       let isFirst = true
       const { ask } = instance({
@@ -299,7 +338,7 @@ function suite(
       expect([await ask("a", "/logins"), await ask("a", "/api/posts")]).toEqual([429, 429])
       later(60)
       await ask("a")
-      expect(await stored()).toEqual([["a", "requests:2026-12-18", 10]])
+      expect(await stored()).toEqual([["a", "requests:2026-12-18", 14]])
     })
 
     test("a site whose plan cms.plans does not have is held to the first one, and is logged once", async () => {

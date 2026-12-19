@@ -529,9 +529,12 @@ function suite(
         }
         await db.run`insert into cms_usage (tenant_id, metric, value) values ('a', 'entries', 85), ('a', 'users', 4)`
         told.length = 0
-        await change("a", { plan: "pro" }, { using })
+        expect((await change("a", { plan: "pro" }, { using }))[1].usage).toEqual({
+          entries: { value: 85, limit: 100 },
+          users: { value: 4, limit: 5 },
+        })
         expect(told).toEqual([{ tenant: "a", metric: "users", value: 4, limit: 5 }])
-        await change("a", { status: "suspended" }, { using })
+        expect((await change("a", { status: "suspended" }, { using }))[1]).not.toHaveProperty("usage")
         expect(told).toHaveLength(1)
         await change("a", { plan: "free", status: "active" }, { using })
         expect(told.slice(1)).toEqual([{ tenant: "a", metric: "entries", value: 85, limit: 10 }])

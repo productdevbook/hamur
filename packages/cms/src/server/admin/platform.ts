@@ -138,6 +138,8 @@ export interface ChangedTenant extends TenantState {
   id: string
   removesAt?: string
   removing?: true
+  /** After a change of the plan, as in `PlatformTenant`. */
+  usage?: Record<string, ShownUsage>
   notice?: string
 }
 
@@ -268,8 +270,11 @@ export async function changeTenant(
   const to: TenantState = { ...from, ...change }
   const moved = async (move: Pick<Move, "where">): Promise<ChangedTenant> => {
     const noticed = await moveTenant(event, db, { id, user, from, to, deletedAt: null, now, ...move })
-    if (to.plan !== from.plan && deps.limits) await tellPlan(db, { id, plan: to.plan }, from.plan, deps.limits)
-    return { id, ...to, ...noticed }
+    const usage =
+      to.plan === from.plan || !deps.limits
+        ? undefined
+        : await tellPlan(db, { id, plan: to.plan }, from.plan, deps.limits)
+    return { id, ...to, ...(usage ? { usage } : {}), ...noticed }
   }
   if (from.status === "deleting" && change.status !== undefined) {
     const end = graceEnd(graceDays, now)

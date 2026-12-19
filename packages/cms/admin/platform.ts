@@ -47,13 +47,14 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
         notice.textContent = answer.message
         return
       }
-      const { plan, status, removesAt, removing, notice: more } = answer.data
+      const { plan, status, removesAt, removing, usage: used, notice: more } = answer.data
       const { removesAt: _, exportFailed: __, heldTo, ...kept } = tenant
       const next = {
         ...kept,
         ...(heldTo === undefined || plan !== tenant.plan ? {} : { heldTo }),
         plan,
         status,
+        ...(used ? { usage: used } : {}),
         ...(removesAt === undefined ? {} : { removesAt }),
         ...(removing ? { removing } : {}),
       }
