@@ -1135,7 +1135,7 @@ describe("useAsyncData", () => {
 })
 
 describe("useFetch in the browser", () => {
-  test("a paint with another key aborts the pending run of the last one; execute fetches an immediate: false entry; two keys settling apart are fetched once each", async () => {
+  test("a paint with another key aborts the pending run of the last one; execute fetches an immediate: false entry; two keys settling apart are fetched once each; a draft page painted again with other load data runs no handler", async () => {
     const run = Bun.spawn(["bun", join(import.meta.dir, "test/async-client.ts")], { stdout: "pipe", stderr: "pipe" })
     const [out, err, code] = await Promise.all([
       new Response(run.stdout).text(),
@@ -1155,6 +1155,11 @@ describe("useFetch in the browser", () => {
       requests: 3,
       same: true,
       two: { shown: "<p>success success</p>", requests: ["/a", "/b"] },
+      draft: [
+        ["<p>Old, stored 1</p>", 1],
+        ["<p>New, typed</p>", 1],
+        ["<p>Next, stored 2</p>", 2],
+      ],
       handlerFirst: { calls: [1, 2], keys: 2 },
       handlerKeyed: { refreshed: [2, 3], keys: true, shown: "<p>post 3</p>" },
     })

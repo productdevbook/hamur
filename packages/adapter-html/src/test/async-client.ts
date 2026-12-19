@@ -2,7 +2,7 @@
 import type { UseAsyncDataResult } from "../index.ts"
 Object.assign(globalThis, { document: {} })
 const { asyncDataKey, createAsyncData } = await import("hamur/adapter")
-const { useFetch, useAsyncData } = await import("../index.ts")
+const { useFetch, useAsyncData, useData } = await import("../index.ts")
 const { update } = await import("../runtime/client.ts")
 type Result = UseAsyncDataResult<unknown>
 
@@ -138,6 +138,37 @@ const handlerKeyed = {
   keys: handlerKeys.join() === handlerExpected.join(),
   shown: postsRoot.innerHTML,
 }
+let listed = 0
+const draftApp = { asyncData: createAsyncData(), state: { get: () => ({ draft: true }) } }
+const draftRoot = { innerHTML: "" }
+const Draft = () => {
+  const list = useAsyncData("list", async () => `stored ${++listed}`)
+  return `<p>${useData<{ title: string }>().title}, ${list.data}</p>`
+}
+const { route } = ctx as { route: object }
+const shows = async (title: string, matched: unknown[]) => {
+  update({
+    ...(ctx as object),
+    route: { ...route, matched },
+    tree: { components: [{ id: "draft", component: Draft }] },
+    payload: { data: { draft: { title } } },
+    app: draftApp,
+    ...at(draftRoot),
+  } as never)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  return [draftRoot.innerHTML, listed]
+}
+const page: unknown[] = []
+const draft = [await shows("Old", page)]
+draftApp.asyncData.setData("list", "typed")
+draft.push(await shows("New", page), await shows("Next", []))
 console.log(
-  JSON.stringify({ handlerFirst, handlerKeyed, causes, ...single, two: { shown: twoRoot.innerHTML, requests: timed } }),
+  JSON.stringify({
+    draft,
+    handlerFirst,
+    handlerKeyed,
+    causes,
+    ...single,
+    two: { shown: twoRoot.innerHTML, requests: timed },
+  }),
 )
