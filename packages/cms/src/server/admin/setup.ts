@@ -22,6 +22,7 @@ const HAS_ENTRIES = "This site has entries already; set it up without the sample
 
 /** The ids of the sample entries: the page at `/`, and the first entry of each other collection of pages. */
 const [HOME, WELCOME] = ["index", "welcome"] as const
+const WELCOME_TITLE = "Welcome"
 
 /** The wizard as its page shows it to a user who may run it. */
 export interface Setup {
@@ -116,9 +117,18 @@ async function claim(db: Database, user: string, name: string): Promise<void> {
  */
 async function writeSample(event: HamurEvent, deps: AdminDeps, user: string, name: string): Promise<void> {
   const db = deps.db()
-  const collections = await titledPages(deps, name)
-  for (const [index, collection] of collections.entries()) {
-    const [id, path, title] = index === 0 ? [HOME, "/", name] : [WELCOME, `/${collection}/${WELCOME}`, "Welcome"]
+  const [first] = await titledPages(deps, name)
+  const others = (await titledPages(deps, WELCOME_TITLE)).filter((collection) => collection !== first)
+  const samples = [
+    ...(first === undefined ? [] : [{ collection: first, id: HOME, path: "/", title: name }]),
+    ...others.map((collection) => ({
+      collection,
+      id: WELCOME,
+      path: `/${collection}/${WELCOME}`,
+      title: WELCOME_TITLE,
+    })),
+  ]
+  for (const { collection, id, path, title } of samples) {
     const open = await openCollection(event, deps, user, collection)
     const kept = await readEntry(db, BASE_TENANT, collection, id)
     const { version } =
@@ -127,7 +137,7 @@ async function writeSample(event: HamurEvent, deps: AdminDeps, user: string, nam
   }
   if ((await listMenus(db, BASE_TENANT)).some((menu) => menu.name === "main")) return
   await allow(event, BASE_TENANT, "Cms::menus")
-  const home = collections.length ? { entry: `${collections[0]}/${HOME}` } : { url: "/" }
+  const home = first === undefined ? { url: "/" } : { entry: `${first}/${HOME}` }
   const site = { db, tenant: BASE_TENANT, user, ...(deps.announce ? { announce: deps.announce } : {}) }
   await createMenu(site, "main", menuItems([{ label: "Home", ...home }]))
 }

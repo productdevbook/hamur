@@ -346,7 +346,8 @@ function suite(
         "~standard": {
           version: 1,
           vendor: "test",
-          validate: (value) => (++calls === 1 ? { value } : { issues: [{ message: "Not now" }] }),
+          // the two titles it is asked about pass, the write does not
+          validate: (value) => (++calls <= 2 ? { value } : { issues: [{ message: "Not now" }] }),
         },
       }
       const using: AdminDeps = { ...deps, schemas: { pages: titled, posts: refusing } }
@@ -364,6 +365,30 @@ function suite(
         { collection: "posts", id: "welcome", status: "published" },
       ])
       expect(await db.sql`select name from cms_menus`).toEqual([{ name: "main" }])
+    })
+
+    test("a collection that refuses the title of its own sample entry gets none, and the setup completes", async () => {
+      const titles = (takes: (title: string) => boolean): StandardSchemaV1 => ({
+        "~standard": {
+          version: 1,
+          vendor: "test",
+          validate: (value) =>
+            takes((value as { title: string }).title) ? { value } : { issues: [{ message: "Refused" }] },
+        },
+      })
+      const long = titles((title) => title.length >= 8)
+      const using: AdminDeps = { ...deps, schemas: { pages: titled, posts: long } }
+      expect(await setUp({ sample: true }, { using })).toEqual(MADE)
+      expect(await entries()).toMatchObject([{ collection: "pages", id: "index", status: "published" }])
+      for (const table of TABLES) await db.exec(`delete from cms_${table}`)
+      const short = titles((title) => title.length < 8)
+      expect(await setUp({ sample: true }, { using: { ...deps, schemas: { pages: long, posts: short } } })).toEqual(
+        MADE,
+      )
+      expect(await entries()).toMatchObject([
+        { collection: "pages", id: "index", path: "/" },
+        { collection: "posts", id: "welcome", path: "/posts/welcome" },
+      ])
     })
 
     test("the name is checked as a signup's, and sample is true or false", async () => {
