@@ -2,17 +2,17 @@ import { describe, expect, test } from "bun:test"
 import { protectCssDir, restoreCssDir } from "./css-dir.ts"
 import { CSS_TARGET } from "./css-targets.ts"
 
-async function bundle(css: string, minify = false): Promise<string> {
+async function bundle(css: string, minify = false, cssTarget = CSS_TARGET): Promise<string> {
   const result = await Bun.build({
     entrypoints: ["/a/a.css"],
     files: { "/a/a.css": css },
     minify,
-    cssTarget: CSS_TARGET,
+    ...(cssTarget.length ? { cssTarget } : {}),
   })
   return (await result.outputs[0]!.text()).trim()
 }
 
-/** Every form Bun lowers to `:lang()` rules, measured one declaration at a time. */
+/** Every form Bun lowers to `:lang()` rules for `CSS_TARGET`, measured one declaration at a time. */
 const LOWERED = [
   ".x{inset-inline:1px 2px}",
   ".x{inset-inline-start:1px}",
@@ -62,8 +62,12 @@ const KEPT = [
   "transition-property:border-start-start-radius",
 ]
 
-describe("Bun on its own lowers the logical forms to :lang() (oven-sh/bun#40361): when one fails, it goes from css-dir.ts", () => {
+describe("Bun lowers the logical forms to :lang() for CSS_TARGET: when one fails, it goes from css-dir.ts", () => {
   for (const css of LOWERED) test(css, async () => expect(await bundle(css)).toContain(":lang("))
+})
+
+describe("Bun keeps the logical forms for its own targets (oven-sh/bun#40361)", () => {
+  for (const css of LOWERED) test(css, async () => expect(await bundle(css, false, [])).not.toContain(":lang("))
 })
 
 describe("Bun on its own keeps :dir()", () => {
@@ -81,7 +85,7 @@ describe("Bun on its own keeps :dir()", () => {
       })
 })
 
-describe("Bun still writes these logical properties as they are: when one fails, add it to css-dir.ts and LOWERED", () => {
+describe("Bun writes these logical properties as they are for CSS_TARGET too: when one fails, add it to css-dir.ts and LOWERED", () => {
   for (const declaration of KEPT)
     test(declaration, async () => {
       const text = await bundle(`.x{${declaration}}`)

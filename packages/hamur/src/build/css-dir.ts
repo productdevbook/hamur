@@ -1,6 +1,6 @@
 import type { ChainStep } from "./transform-chain.ts"
 
-/** The properties Bun's CSS bundler turns into `:lang()` rules, each measured (see css-dir.test.ts). */
+/** The properties Bun's CSS bundler turns into `:lang()` rules for the browsers of `CSS_TARGET`, each measured (see css-dir.test.ts). */
 const LOGICAL = String.raw`inset-inline(?:-start|-end)?|border-(?:start|end)-(?:start|end)-radius`
 const PROPERTY = new RegExp(String.raw`(?<![\w-])(${LOGICAL})(?=\s*:)`, "gi")
 const TRANSITION = /(?<![\w-])(transition(?:-property)?\s*:)([^;{}]*)/gi
@@ -8,8 +8,9 @@ const TRANSITIONED = /(?<![\w-])(inset-inline-(?:start|end))(?![\w-])/gi
 const HELD_PROPERTY = new RegExp(String.raw`-hamur-(${LOGICAL})(?![\w-])`, "g")
 
 /**
- * Bun's CSS bundler lowers these logical properties and their names in `transition` to `:lang()` lists, which follow the language and ignore the
- * `dir` attribute (https://github.com/oven-sh/bun/issues/40361). Each is written as a name Bun does not know, and put back after the build.
+ * For the browsers of `CSS_TARGET`, the targets Bun 1.4 had, Bun's CSS bundler lowers these logical properties and their names in `transition`
+ * to `:lang()` lists, which follow the language and ignore the `dir` attribute; for its own targets it keeps them. Each is written as a name
+ * Bun does not know, and put back after the build.
  */
 export const protectCssDir = (css: string): string =>
   css
