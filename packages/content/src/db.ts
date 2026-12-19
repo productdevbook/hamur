@@ -1,3 +1,5 @@
+export { rowPage } from "./runtime/page-fields.ts"
+export type { RowFile } from "./runtime/page-fields.ts"
 export { setDbStore } from "./runtime/server-store.ts"
 export type { DbStore } from "./runtime/server-store.ts"
 export { QueryError } from "./runtime/query.ts"

@@ -3,42 +3,6 @@ import { HAMUR_E1324 } from "../shared/diagnostics/build/HAMUR_E1324.ts"
 import { atOf } from "./frontmatter.ts"
 import { textOf, type MdElement, type MdNode, type MdProps } from "./ast.ts"
 
-/** Every tag of bun-types' `markdown.ComponentOverrides`; each gets one marker function. */
-export const MARKER_TAGS = [
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "p",
-  "blockquote",
-  "ul",
-  "ol",
-  "li",
-  "pre",
-  "hr",
-  "html",
-  "table",
-  "thead",
-  "tbody",
-  "tr",
-  "th",
-  "td",
-  "em",
-  "strong",
-  "a",
-  "img",
-  "code",
-  "del",
-  "math",
-  "u",
-  "br",
-] as const
-
-/** The Markdown elements and the pre-pass's own `span` and `template`; any other tag is a component. */
-export const MARKDOWN_TAGS: ReadonlySet<string> = new Set<string>([...MARKER_TAGS, "root", "span", "template"])
-
 /** U+FDD2 joins a fence's language to its index in the fence table. */
 export const FENCE_MARK = "\uFDD2"
 

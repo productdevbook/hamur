@@ -1,11 +1,9 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "../markdown/ast.ts"
 import { textOf } from "../markdown/ast.ts"
-import { markdownView, type MdViewElement } from "../markdown/view.ts"
+import { isMarkdownComponent, isMarkdownNode, markdownNodes } from "../markdown/nodes.ts"
+import { isProseKey, markdownView, proseKey, type MdViewElement } from "../markdown/view.ts"
 
 const PROSE_NAME = /^Prose([A-Z][A-Za-z\d]*)$/
-
-/** The key a prose component has in the `components` a renderer reads; a colon keeps it clear of every Markdown component name. */
-const proseKey = (tag: string): string => `prose:${tag}`
 
 export interface MarkdownProseOptions {
   /** Tags whose element is dropped and whose children are kept. */
@@ -40,40 +38,50 @@ export function markdownProse<Component>(
   return { value: transform(rootOf(value), tags, drop, new Map(Object.entries(rename))), components: mapped }
 }
 
-const isElement = (node: MdNode | MdNode[]): node is MdElement =>
-  Array.isArray(node) &&
-  typeof node[0] === "string" &&
-  typeof node[1] === "object" &&
-  node[1] !== null &&
-  !Array.isArray(node[1])
-
 function rootOf(value: MdNode | MdNode[] | { ast: MdRoot }): MdRoot {
-  if (typeof value === "object" && !Array.isArray(value)) return value.ast
-  if (typeof value === "string") return ["root", {}, value]
-  if (isElement(value)) return value[0] === "root" ? (value as MdRoot) : ["root", {}, value]
-  return ["root", {}, ...(value as MdNode[])]
+  const nodes = markdownNodes(value)
+  const [only] = nodes
+  return nodes.length === 1 && typeof only !== "string" && only![0] === "root"
+    ? (only as MdRoot)
+    : ["root", {}, ...nodes]
 }
 
+/**
+ * The document with its prose components. Which `template` is a slot is decided on the document as it was written: the direct child of a
+ * component. Any other is its content, so one that loses the element around it fills no slot, and none replaces a checked attribute.
+ */
 function transform(
   root: MdRoot,
   tags: ReadonlySet<string>,
   drop: ReadonlySet<string>,
   rename: ReadonlyMap<string, string>,
 ): MdRoot {
+  const within = (node: MdElement): MdNode[] => (node.slice(2) as MdNode[]).filter(isMarkdownNode)
   const visit = (node: MdNode, inPre: boolean): MdNode[] => {
     if (typeof node === "string") return [node]
     const [tag, props] = node
-    const children = node.slice(2) as MdNode[]
-    if (drop.has(tag)) return children.flatMap((child) => visit(child, inPre))
-    if (tag === "pre") return [pre(props, children)]
-    const kept = children.flatMap((child) => visit(child, inPre))
+    const children = () => within(node).flatMap((child) => visit(child, inPre))
+    if (drop.has(tag) || tag === "template" || isProseKey(tag)) return children()
+    if (isMarkdownComponent(tag))
+      return [
+        [
+          tag,
+          props,
+          ...within(node).flatMap((child): MdNode[] =>
+            typeof child !== "string" && child[0] === "template" && typeof child[1].slot === "string"
+              ? [["template", child[1], ...within(child).flatMap((inner) => visit(inner, inPre))]]
+              : visit(child, inPre),
+          ),
+        ],
+      ]
+    if (tag === "pre") return [pre(props, within(node))]
     if (!tags.has(tag) || (inPre && tag === "code") || (tag === "li" && typeof props.checked === "boolean"))
-      return [[tag, props, ...kept]]
+      return [[tag, props, ...children()]]
     const [view] = markdownView([tag, props] as MdElement) as MdViewElement[]
-    if (!view || !("tag" in view)) return [[tag, props, ...kept]]
+    if (!view || !("tag" in view)) return [[tag, props, ...children()]]
     const attrs: MdProps = {}
     for (const [name, value] of Object.entries(view.attrs)) attrs[rename.get(name) ?? name] = value
-    return [[proseKey(tag), attrs, ...kept]]
+    return [[proseKey(tag), attrs, ...children()]]
   }
   const pre = (props: MdProps, children: MdNode[]): MdElement => {
     const language = typeof props.language === "string" && props.language !== "" ? props.language : undefined
@@ -92,5 +100,5 @@ function transform(
     if (Array.isArray(props.highlights)) own.highlights = props.highlights
     return [proseKey("pre"), own, ...kept]
   }
-  return ["root", root[1], ...root.slice(2).flatMap((child) => visit(child as MdNode, false))]
+  return ["root", root[1], ...within(root).flatMap((child) => visit(child, false))]
 }
