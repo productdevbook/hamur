@@ -29,7 +29,7 @@ function libraryPanel(
     doc,
     label,
     () => {
-      show(panel.hidden)
+      show(panel.hidden !== false)
       if (panel.hidden) return
       if (!browser) {
         browser = mediaBrowser({ doc, media, images, open })

@@ -881,7 +881,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(status).toBe(201)
       const stored = await db.sql<{ id: string; name: string }>`SELECT id, name FROM cms_media`
       expect(Object.fromEntries(stored.map(({ id, name }) => [name, id]))).toEqual({
-        "photo.png": other,
+        "photo.png": other!,
         "photo-2.png": body.id,
       })
     })

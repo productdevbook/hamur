@@ -467,7 +467,10 @@ function suite(
           const picture = { name: "cat.png", type: "image/png", bytes: PICTURE.length }
           const none = (id: string) => [404, { message: `no file "${id}" in the media library of this site` }]
           const reserve = async () => {
-            const [status, made] = (await write("cy", "POST", "media", picture)) as [number, { id: string }]
+            const [status, made] = (await write("cy", "POST", "media", picture)) as [
+              number,
+              { id: string; uploadURL: string },
+            ]
             expect([status, made]).toEqual([201, { id: made.id, uploadURL: `/up/${made.id}` }])
             return made.id
           }
