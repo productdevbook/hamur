@@ -306,8 +306,17 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
       const ssr = isServerBuild(build.config)
       for (const { plugin, hook } of resolvers) {
         const matches = compileFilter(hook.filter?.id, "id", root)
-        build.onResolve({ filter: resolveFilter(narrowest(hook.filter?.id)) }, async (args) => {
-          if (matches && !matches(args.path)) return undefined
+        build.onResolve({ filter: resolveFilter(narrowest(hook.filter?.id)) }, async (given) => {
+          if (matches && !matches(given.path)) return undefined
+          // A plugin joins a relative id with its importer, so a virtual module is named by the path its imports resolve from.
+          const args =
+            given.namespace === "hamur-virtual"
+              ? {
+                  ...given,
+                  importer: runtime.hamur.vfs.path(given.importer, ssr ? "server" : "client"),
+                  namespace: "file",
+                }
+              : given
           const importer = importerOf(args, ids)
           const key = args.namespace && args.namespace !== "file" ? `${args.namespace}:${args.importer}` : args.importer
           const file =

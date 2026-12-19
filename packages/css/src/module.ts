@@ -112,7 +112,7 @@ export function cssPlugin(compilers: StyleCompilers, { rootDir, dev }: { rootDir
       // A production build keeps the real path, which its errors name.
       if (dev && !server) {
         build.onResolve({ filter: new RegExp(`\\.(?:${LANGUAGE})$`) }, ({ path, resolveDir, kind, namespace }) => {
-          if (namespace !== "file" || !SCRIPT_IMPORTS.has(kind)) return undefined
+          if ((namespace !== "file" && namespace !== "hamur-virtual") || !SCRIPT_IMPORTS.has(kind)) return undefined
           return { path: cssPath(target(path, resolveDir)), namespace: "file" }
         })
       }
