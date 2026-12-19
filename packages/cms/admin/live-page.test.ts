@@ -110,6 +110,26 @@ test("without an app the marked elements are changed: a nested field, and each b
   expect(window.document.querySelector("img")).toBeNull()
 })
 
+test("a component that writes no mark keeps its element at its place, unless a block has none or more than one", () => {
+  const callout: MdNode = ["callout", {}, "x"]
+  const shown = (more: string) => {
+    const page = framed(
+      `<div data-hamur-edit="posts/a#body"><p data-hamur-edit="posts/a#body.children[0]">One</p><aside>Note x</aside>${more}</div>`,
+    )
+    page.start(["p", {}, "One"], callout)
+    page.edit("body", ["root", {}, ["p", {}, "One"], ["p", {}, "Two"], callout])
+    const { children } = page.one('[data-hamur-edit="posts/a#body"]')
+    return [...children].map((one) => [one.textContent, one.getAttribute("data-hamur-edit")])
+  }
+  const blocks = (last: string) => [
+    ["One", "posts/a#body.children[0]"],
+    ["Two", "posts/a#body.children[1]"],
+    [last, "posts/a#body.children[2]"],
+  ]
+  expect(shown("")).toEqual(blocks("Note x"))
+  expect(shown("<footer>More</footer>")).toEqual(blocks("x"))
+})
+
 test("a click on an element of the open entry tells its field and follows no link; another entry's is left alone", () => {
   const { start, one, fire, sent } = framed(
     `<h1 data-hamur-edit="posts/a#title"><a href="#x">Old</a></h1><h2 data-hamur-edit="posts/b#title">Other</h2>`,

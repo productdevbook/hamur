@@ -11,5 +11,5 @@ export default definePlugin(async (app) => {
   if (!event || !useDraftMode(event).enabled) return
   if ((event.request.headers.get("sec-fetch-dest") ?? "iframe") !== "iframe") return
   const { admin } = await import("#hamur/cms/admin")
-  if (admin.assets.live) app.head.push({ script: [{ type: "module", src: admin.assets.live }] })
+  if (admin.assets.live) app.head.push({ script: [{ type: "module", src: admin.assets.live }] }, { server: true })
 })

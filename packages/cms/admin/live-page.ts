@@ -77,9 +77,16 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
     [...doc.querySelectorAll<HTMLElement>(`[${MARK}]`)].filter((one) => one.getAttribute(MARK) === `${entry}#${field}`)
 
   const drawBody = (host: HTMLElement, next: MdRoot) => {
-    const kept = new Map<string, HTMLElement[]>()
-    for (const [index, node] of blocksIn(body).entries()) {
-      const own = marked(`body.children[${index}]`).find((one) => host.contains(one))
+    const kept = new Map<string, Element[]>()
+    const before = blocksIn(body)
+    const markedIn = before.map((_, index) => marked(`body.children[${index}]`).find((one) => host.contains(one)))
+    // A component need not write the mark it is given; its element is the one at its place while every block has exactly one.
+    const places = before.flatMap((node, index) => (typeof node === "string" || node[0] === "html" ? [] : [index]))
+    const isPlaced =
+      host.children.length === places.length &&
+      places.every((index, at) => !markedIn[index] || markedIn[index] === host.children[at])
+    for (const [index, node] of before.entries()) {
+      const own = markedIn[index] ?? (isPlaced ? host.children[places.indexOf(index)] : undefined)
       const key = JSON.stringify(node)
       if (own) kept.set(key, [...(kept.get(key) ?? []), own])
     }

@@ -79,7 +79,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       notice.replaceChildren(
         answer.message === "Forbidden" ? `You are not allowed to ${act} this entry` : answer.message,
       )
-      if (answer.status === 409 && id !== undefined)
+      if (answer.status === 409 && act !== "preview" && id !== undefined)
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
     showState()
