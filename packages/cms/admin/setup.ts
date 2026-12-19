@@ -20,7 +20,10 @@ export function mountSetup(
   const form = el(doc, "form", {}, [
     el(doc, "hamur-input", {}, [name]),
     ...(setup.code
-      ? [el(doc, "hamur-input", {}, [code]), el(doc, "p", {}, ["The server wrote the setup code to its log."])]
+      ? [
+          el(doc, "hamur-input", {}, [code]),
+          el(doc, "p", {}, ["The server wrote the setup code to its log, unless HAMUR_LOG_LEVEL is silent."]),
+        ]
       : []),
     ...(setup.sample ? [el(doc, "label", {}, [sample, " Add sample content"])] : []),
     submit,

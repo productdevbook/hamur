@@ -4,7 +4,7 @@ The first-party CMS module: pages, posts, menus and media edited while the site 
 
 @include samples/cms/config.ts
 
-A new site starts from the `cms` starter: pages and posts in a layout with the main menu, an RSS feed, accounts with a sign-up and sign-in page, and one config for a server with SQLite and for Cloudflare with D1 and R2. Its `README.md` has the commands for both:
+A new site starts from the `cms` starter: pages and posts in a layout with the main menu, an RSS feed, accounts with a sign-up and sign-in page, and one config for a server with SQLite and for Cloudflare with D1 and R2. Its `README.md` has the commands for both. On Cloudflare it needs the Workers Paid plan, since its accounts have a password: Workers Free stops a request after 10 ms of CPU time, and [one password hash takes about 0.6 s](/auth):
 
 @include samples/cms/starter.sh
 
@@ -536,7 +536,7 @@ cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; 
 
 The base site of a fresh database has no row in `cms_tenants` and no member. Until it has, `<admin.path>` sends every signed-in user to `<admin.path>/setup`, which asks for the name of the site and offers sample content: a page at `/`, one entry in each other page collection whose schema takes a `title` alone, each published, and the menu `main`. The user who completes it is the site's `admin`. The account is one of your app: the wizard makes none, so `auth.redirect.login` has to lead to a page where a visitor can sign up or in.
 
-Whoever reaches a new site first could set it up, so outside `hamur dev` the page asks for a **setup code**. The server writes it to its log each time the page is opened, at most once a minute:
+Whoever reaches a new site first could set it up, so outside `hamur dev` the page asks for a **setup code**. The server writes it to its log each time the page is opened, at most once a minute, at the level `fatal`, so every [log level](/observability) but `silent` shows it:
 
 ```
 cms: this site is not set up yet; its setup code is 0f8e4c2ab97d4b6f8c31d05a7e92b4c6
@@ -545,7 +545,7 @@ cms: this site is not set up yet; its setup code is 0f8e4c2ab97d4b6f8c31d05a7e92
 - On a server, read the log of the process: the terminal, `journalctl`, `docker logs`.
 - On Cloudflare, run `bunx wrangler tail --config .output/wrangler.json` and open the page again, or read the Worker's logs in the dashboard.
 
-The code is made from `HAMUR_KEY`, so every instance asks for the same one and a restart does not change it; another key does. A user may try 10 codes an hour.
+The code is made from `HAMUR_KEY`, so every instance asks for the same one and a restart does not change it; another key does. A user may try 10 codes an hour on each instance, or on all of them together when the [storage](/storage-and-cache) mount `ratelimit` is shared.
 
 Once the site has its row the page and `POST setup` are 404, and of two users who send the form at the same moment one becomes the admin. A setup that stops halfway is open to the same user again, without the code, and keeps what it wrote. A site that has members already, such as one seeded with SQL, sends nobody to the wizard: its admins, and the platform role of `cms.users`, may open `<admin.path>/setup` to give it its row, and anyone else gets 403 `This site has members already; only an admin of them may set it up.` The sites of `site.tenants` and of `cms.tenancy` have no wizard.
 
@@ -951,7 +951,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ### Plans and usage
 
-`cms.plans` names the plans and what each allows; a limit left out is no limit. A new site has the first plan, and the [platform page](#the-platform-page) gives a site another. A site whose plan `cms.plans` no longer has is held to the limits of the first one; the server logs it once, `cms: site "a" has the plan "old", which cms.plans does not have; it is held to the limits of "free"`, and the platform page says so.
+`cms.plans` names the plans and what each allows; a limit left out is no limit. A new site has the first plan, and the [platform page](#the-platform-page) gives a site another. A site whose plan `cms.plans` no longer has is held to the limits of the first one; the server logs it once, `cms: site "a" has the plan "old", which cms.plans does not have; it is held to the limits of "free"`, and the platform page says so. The base site is the operator's own and has no plan: what it holds is counted, and no limit refuses it a write.
 
 @include samples/cms/plans-config.ts
 
@@ -1136,7 +1136,7 @@ In a cached answer it adds the tag `cms:<tenant>:menus`, which every menu write 
 function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
 ```
 
-The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site before [its setup](#the-first-setup)). The `plan` of the base site is the column's default, `free`, and [limits nothing](#plans-and-usage). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
 
 ### `cmsEntry`
 

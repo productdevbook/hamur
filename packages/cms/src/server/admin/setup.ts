@@ -4,7 +4,7 @@ import { BASE_TENANT, clearMemo, timingSafeEqual } from "hamur/server/internal"
 import { createMenu, listMenus, menuItems } from "../menus.ts"
 import { bindJson, statement } from "../publish.ts"
 import { activateTenant } from "../tenants.ts"
-import { countedBatch, limitIn } from "../usage.ts"
+import { countedBatch } from "../usage.ts"
 import { allow } from "./access.ts"
 import { bodyOf, entryChanges, openCollection } from "./api.ts"
 import { readEntry } from "./entries.ts"
@@ -73,13 +73,13 @@ export async function setupFor(
 const TELL_MS = 60_000
 let told = -Infinity
 
-/** Writes the setup code to the server's log, at most once a minute on an instance. */
+/** Writes the setup code to the server's log, at most once a minute on an instance, as `fatal`, which every log level but `silent` shows. */
 export async function tellCode(deps: AdminDeps): Promise<void> {
   const now = Date.now()
   if (!deps.setupCode || Math.abs(now - told) < TELL_MS) return
   told = now
   const code = await deps.setupCode()
-  useLogger().child({ name: "cms" }).warn(`cms: this site is not set up yet; its setup code is ${code}`)
+  useLogger().child({ name: "cms" }).fatal(`cms: this site is not set up yet; its setup code is ${code}`)
 }
 
 /** One user's guesses of the code. */
@@ -92,14 +92,12 @@ async function checkCode(event: HamurEvent, deps: AdminDeps, user: string, code:
 }
 
 /** The row of the base site, `provisioning`, with `user` as its admin, as one batch: the row's key lets one of two at once through. */
-async function claim(db: Database, deps: AdminDeps, user: string, name: string): Promise<void> {
+async function claim(db: Database, user: string, name: string): Promise<void> {
   const now = new Date()
-  const plan = deps.tenancy?.plan ?? Object.keys(deps.limits ?? {})[0] ?? "free"
-  const limit = deps.limits && limitIn(deps.limits, { id: BASE_TENANT, plan }, "users")
-  await countedBatch(db, { tenant: BASE_TENANT, metric: "users", limit, count: countMembers(BASE_TENANT) }, [
+  await countedBatch(db, { tenant: BASE_TENANT, metric: "users", count: countMembers(BASE_TENANT) }, [
     statement(
       (bind, dialect) =>
-        `INSERT INTO cms_tenants (id, slug, name, plan, status, settings, created_at) VALUES (${bind(BASE_TENANT)}, ${bind(BASE_TENANT)}, ${bind(name)}, ${bind(plan)}, 'provisioning', ${bindJson(bind, dialect, {})}, ${bind(now)})`,
+        `INSERT INTO cms_tenants (id, slug, name, status, settings, created_at) VALUES (${bind(BASE_TENANT)}, ${bind(BASE_TENANT)}, ${bind(name)}, 'provisioning', ${bindJson(bind, dialect, {})}, ${bind(now)})`,
     ),
     statement(
       (bind, dialect) =>
@@ -156,7 +154,7 @@ export async function setUp(event: HamurEvent, deps: AdminDeps, user: string): P
   const db = deps.db()
   if (setup.name === undefined)
     try {
-      await claim(db, deps, user, name)
+      await claim(db, user, name)
     } catch (error) {
       if ((await open()).name === undefined) throw error
     }

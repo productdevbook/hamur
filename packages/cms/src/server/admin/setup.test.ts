@@ -216,6 +216,17 @@ function suite(
       expect((await page("/admin"))[0]).toBe(200)
     })
 
+    test("the base site counts what it holds, and no plan limits it", async () => {
+      const using: AdminDeps = { ...deps, limits: { free: { entries: 1, users: 1 }, small: { entries: 1 } } }
+      expect(await setUp({ sample: true }, { using })).toEqual(MADE)
+      expect((await call("POST", "c/posts", { id: "third", data: { title: "Third" } }, { using }))[0]).toBe(201)
+      expect(await call("GET", "settings", undefined, { using })).toMatchObject([
+        200,
+        { usage: { entries: { value: 3 }, users: { value: 1 } } },
+      ])
+      expect(JSON.stringify((await call("GET", "settings", undefined, { using }))[1])).not.toContain("limit")
+    })
+
     test("needs a session and the base site", async () => {
       expect(await page("/admin/setup", { user: undefined })).toEqual([302, "/admin/sign-in?redirect=%2Fadmin%2Fsetup"])
       expect((await setUp({}, { user: "" }))[0]).toBe(401)
@@ -238,9 +249,9 @@ function suite(
       expect(await setUp({ code: undefined }, { using: dev })).toEqual(MADE)
     })
 
-    test("the page writes the code to the log, once a minute, and a page that asks for none does not", async () => {
+    test("the page writes the code to the log at every level but silent, once a minute, and a page that asks for none does not", async () => {
       const logged: string[] = []
-      setServerLogger(createLogger({ sink: { write: (record) => void logged.push(String(record.msg)) } }))
+      setServerLogger(createLogger({ level: "fatal", sink: { write: (record) => void logged.push(record.msg) } }))
       try {
         setSystemTime(new Date("2030-01-01T00:00:00Z"))
         await page("/admin/setup", { using: dev })

@@ -1,5 +1,6 @@
 import type { Database } from "@hamur/db"
 import { createError, emitAppEvent, useLogger, type SqlFragment } from "hamur/server"
+import { BASE_TENANT } from "hamur/server/internal"
 import type { CmsUsageEvent } from "../events.ts"
 import type { CmsPlan } from "../types.ts"
 import { unlocked } from "./admin/domains.ts"
@@ -54,8 +55,9 @@ function heldTo(limits: PlanLimits, { id, plan }: Planned): string | undefined {
   return first
 }
 
-/** The limit the plan of `site` sets on a metric, `undefined` for none. */
+/** The limit the plan of `site` sets on a metric, `undefined` for none. The base site is the operator's own, whom no plan holds. */
 export function limitIn(limits: PlanLimits, site: Planned, metric: UsageMetric): number | undefined {
+  if (site.id === BASE_TENANT) return undefined
   const plan = heldTo(limits, site)
   return plan === undefined ? undefined : limits[plan]![LIMITED_BY[metric]]
 }
