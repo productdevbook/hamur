@@ -105,6 +105,50 @@ browserDescribe("Bun on its own, a virtual module of two importers (oven-sh/bun#
   )
 })
 
+browserDescribe("Bun on its own, a file a plugin puts in an import's place (oven-sh/bun#47398)", () => {
+  let server: BunPage
+  beforeAll(async () => {
+    server = await bunPage(
+      {
+        "entry.ts": 'import "./page.ts"\nimport "./second.ts"\n',
+        "page.ts": shown("page", 'import "./library.ts"'),
+        "second.ts": shown("second", 'import "./library.ts"'),
+        "shim.ts": `export * from "./library.ts"\n${counted("shim")}`,
+        "library.ts": counted("library"),
+      },
+      {
+        plugin: `export default {
+  name: "shim",
+  setup(build: Bun.PluginBuilder) {
+    build.onResolve({ filter: /library\\.ts$/ }, ({ importer }) =>
+      importer.endsWith("page.ts") ? { path: import.meta.dir + "/shim.ts" } : undefined,
+    )
+  },
+}
+`,
+      },
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "an edit of the importer runs neither the file nor what it exports again, and the page has one copy",
+    { label: "bun-shim", origin: () => server.origin },
+    async (page) => {
+      await page.gotoScriptFree("/")
+      await editTwice(page, server.root, "page.ts", "page")
+      expect({
+        page: await runs(page, "page"),
+        shim: await runs(page, "shim"),
+        library: await runs(page, "library"),
+        second: await runs(page, "second"),
+      }).toEqual({ page: 3, shim: 1, library: 1, second: 1 })
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
 browserDescribe("Bun on its own, a page of more than 512 modules with CSS (oven-sh/bun#48078)", () => {
   const MODULES = 600
   let server: BunPage
