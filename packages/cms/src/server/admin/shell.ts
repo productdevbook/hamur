@@ -6,6 +6,7 @@ import { NOT_A_MEMBER, adminAccess, allows, siteActions, type CmsAction } from "
 import { hasDomains } from "./domains.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import { isPlatform, onBaseHost, PLATFORM_ONLY } from "./platform.ts"
+import { ADMINS_SET_UP, setupFor, tellCode } from "./setup.ts"
 import { NO_DATABASES, offersSignup } from "./signup.ts"
 import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
@@ -47,7 +48,13 @@ export interface SitesState {
 }
 
 /** The state of each page the shell answers. */
-export type ShellState = AdminState | InviteState | SignupState | SitesState | PlatformState
+export type ShellState = AdminState | InviteState | SetupState | SignupState | SitesState | PlatformState
+
+/** What the prebuilt script reads on the page that sets the base site up; `name` is the one a setup cut short gave. */
+export interface SetupState {
+  base: string
+  setup: { name?: string; code: boolean; sample: boolean }
+}
 
 /** What the prebuilt script reads on the signup page of the base host. */
 export interface SignupState {
@@ -97,13 +104,15 @@ export function adminShell(admin: AdminConfig, state: ShellState, nonce?: string
   const title =
     "invite" in state
       ? `Join ${state.invite.site} as ${state.invite.role}`
-      : "signup" in state
-        ? "Create a site"
-        : "platform" in state
-          ? "Sites"
-          : "sites" in state
-            ? "Your sites"
-            : "Admin"
+      : "setup" in state
+        ? "Set up this site"
+        : "signup" in state
+          ? "Create a site"
+          : "platform" in state
+            ? "Sites"
+            : "sites" in state
+              ? "Your sites"
+              : "Admin"
   const json = JSON.stringify(state).replace(/</g, "\\u003c")
   return html`<!doctype html>
 <html lang="en">
@@ -145,7 +154,8 @@ const refused = (status: number, message: string) =>
  * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too. `<admin.path>/signup`
  * of the base host is open to every signed-in user with `cms.tenancy.signup`, `<admin.path>/sites` there to every signed-in user and
  * `<admin.path>/platform` to the platform role, a member of the base site or not; anyone else gets 403. On another host the three are
- * paths like any the admin does not have.
+ * paths like any the admin does not have. `<admin.path>/setup` is the wizard of a base site without a row of `cms_tenants`, where
+ * `<admin.path>` sends while the site has no member; once the row is there it is a 404.
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
@@ -160,6 +170,9 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
         : urlOf(admin.baseURL, back),
     )
   }
+  const isSetup = path === `${admin.path}/setup`
+  const setup = isSetup || (path === admin.path && user !== undefined) ? await setupFor(event, deps, user) : undefined
+  if (isSetup && setup === undefined) return refused(404, "Not Found")
   const token = path === `${admin.path}/invite` ? (url.searchParams.get("token") ?? "") : undefined
   if (token !== undefined) {
     const open = await openInvite(event, deps, token)
@@ -175,6 +188,15 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
       headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
     })
   const base = urlOf(admin.baseURL, admin.path)
+  if (isSetup && setup === "refused") return refused(403, ADMINS_SET_UP)
+  if (typeof setup === "object") {
+    const { first, ...shown } = setup
+    if (isSetup) {
+      if (setup.code) await tellCode(deps)
+      return shell({ base, setup: shown })
+    }
+    if (first) return found(`${base}/setup`)
+  }
   if (token !== undefined) {
     const checked = await inviteFor(event, deps, token, user)
     if (!("invite" in checked)) return refused(checked.status, checked.message)
