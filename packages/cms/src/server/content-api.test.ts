@@ -115,6 +115,18 @@ const tips: StandardSchemaV1 = {
         : { issues: [{ message: 'Expected "tip"', path: ["type"] }] },
   },
 }
+/** The fields a visitor reads in an entry of a page collection beside what its row holds, for a title and an empty body. */
+const pageFields = (id: string, title: string) => ({
+  stem: id,
+  extension: "",
+  draft: false,
+  navigation: true,
+  seo: { title },
+  headings: [],
+  toc: [],
+  readingTime: 1,
+  body: ["root", {}],
+})
 /** The documents a save refuses, with the message and the place of the issue. */
 const REFUSED = [
   [
@@ -440,7 +452,7 @@ function suite(
           ])
           expect(await read(call("/api/_cms/posts/a"))).toEqual([
             200,
-            { id: "a", collection: "posts", path: "/a", locale: "", title: "Hi", body: ["root", {}] },
+            { id: "a", collection: "posts", path: "/a", locale: "", title: "Hi", ...pageFields("a", "Hi") },
           ])
           expect(await write("bob", "POST", "posts/a/unpublish", { version: 3 })).toEqual([
             200,
@@ -687,7 +699,7 @@ function suite(
             },
           ])
           const [live] = all
-          expect((await read(call("/api/_cms/posts")))[1]).toEqual([live!.entry])
+          expect((await read(call("/api/_cms/posts")))[1]).toEqual([{ ...live!.entry, ...pageFields("live", "live") }])
         })
 
         test("?drafts=1 reads what the writes change: files under rows, a collection that is not exposed, one the site made", async () => {

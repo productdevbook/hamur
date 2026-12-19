@@ -197,10 +197,12 @@ The name has to be given with its `event`: `queryCollection(name)`, `POST /_hamu
 
 A server preset serves the published entries of a collection made in the admin, and of an exposed one of `content.config.ts` with `store: "db"`, below `app.baseURL`:
 
-| Path                          | Answer                                                                                                                                                                                |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/api/_cms/<collection>`      | a JSON array, with the query string of [`GET /api/_content/<collection>`](/api-reference/content#get-apicontentcollection) (`where`, `order`, `limit` up to 100, `skip`) and its 400s |
-| `/api/_cms/<collection>/<id>` | the entry                                                                                                                                                                             |
+| Path                          | Answer                                                                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/_cms/<collection>`      | a JSON array, with the query string of [`GET /api/_content/<collection>`](/api-reference/content#get-apicontentcollection) (`where`, `order`, `limit` up to 100, `skip`) and its 400s; each entry is whole, its `body` included |
+| `/api/_cms/<collection>/<id>` | the entry                                                                                                                                                                                                                       |
+
+An entry of a page collection has the fields of a [`PageEntry`](/api-reference/content#pageentry) in both answers, as one of a file has at `/api/_content/`.
 
 The answer is the same for everyone. A session, an access token, draft mode and a [preview link](#preview-links) change nothing here, and no policy is asked: an editor reads what a visitor does, until it asks for [drafts](#drafts).
 
@@ -249,7 +251,7 @@ Every route is in the document of [`server.openapi`](/server#turn-on-the-documen
 
 #### Drafts
 
-`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
+`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
 
 It needs the token or the session a write needs, with the same 401 and 403. `Cms::readDrafts` is asked on each entry: a list leaves out those it forbids, so a member who may read none gets `[]`, and a single one answers 403 `{"message":"Forbidden"}`. A request for drafts is never answered with published content in their place, and any other value is a 400: `drafts must be 1 (got "yes")`. Every answer, a refusal too, carries `cache-control: private, no-store`, and no cache of a route rule keeps it.
 
