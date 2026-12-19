@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import {
+  exifOrientation,
   gifSize,
   icoSizes,
   iconSizes,
@@ -254,6 +255,40 @@ test("readImageMeta: EXIF orientation 5 to 8 swaps a JPEG's size, 1 to 4 keeps i
     expect(readImageMeta(jpeg(40, 30, orientation), "jpg")).toEqual({ width: 40, height: 30, format: "jpeg" })
   for (const orientation of [5, 6, 7, 8])
     expect(readImageMeta(jpeg(40, 30, orientation), "jpg")).toEqual({ width: 30, height: 40, format: "jpeg" })
+})
+
+test("exifOrientation: the field of an EXIF block in both byte orders, and none when it is missing, cut or out of range", () => {
+  const big = (value: number) => [...text("MM"), 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, value, 0, 0]
+  const little = (value: number) => [
+    ...text("II"),
+    42,
+    0,
+    8,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0x12,
+    0x01,
+    3,
+    0,
+    1,
+    0,
+    0,
+    0,
+    value,
+    0,
+    0,
+    0,
+  ]
+  for (let value = 1; value <= 8; value++)
+    for (const block of [big(value), little(value)]) expect(exifOrientation(new Uint8Array(block))).toBe(value)
+  const none = [
+    ...[[], big(0), big(9), big(6).slice(0, 21), [...text("MM"), 0, 42, 0, 0, 0, 8, 0xff, 0xff]],
+    [...text("MM"), 0, 42, 0xff, 0xff, 0xff, 0xff, 0, 1],
+  ]
+  for (const block of none) expect(exifOrientation(new Uint8Array(block))).toBeUndefined()
 })
 
 test("readImageMeta: a GIF with more than one frame and a WebP with the animation flag are animated", () => {
