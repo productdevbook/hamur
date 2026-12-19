@@ -1616,7 +1616,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   }
   if (!holds()) return sweep.since
   const due =
-    await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL`
+    await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL AND NOT EXISTS (SELECT 1 FROM cms_tenants t WHERE t.id = cms_entries.tenant_id AND t.status IN ('suspended', 'deleting'))`
   for (const row of due) {
     if (!holds()) return sweep.since
     try {

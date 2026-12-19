@@ -76,6 +76,7 @@ const deps: AdminDeps = {
     plan: "free",
     plans: { free: "rows" },
     isolation: "rows",
+    graceDays: 30,
     dnsResolver: RESOLVER,
   },
   handoff: async (_event, tenant) => `https://${tenant}.sites.example.com/admin/handoff?token=t`,

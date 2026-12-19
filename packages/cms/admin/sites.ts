@@ -1,4 +1,5 @@
 import type { SitesState } from "../src/server/admin/shell.ts"
+import type { DeletedSite } from "../src/server/admin/exports.ts"
 import type { AdminSite } from "../src/server/admin/sites.ts"
 import { createApi, segment, type Fetcher } from "./api.ts"
 import { button, el } from "./dom.ts"
@@ -19,6 +20,7 @@ export function mountSites(
   const api = createApi(base, fetcher)
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const body = el(doc, "tbody")
+  const gone = el(doc, "section", {})
 
   function openButton({ id, name }: AdminSite): HTMLElement {
     const open = async (): Promise<void> => {
@@ -44,13 +46,24 @@ export function mountSites(
       ]),
     ])
 
+  const deletedLine = ({ name, removesAt, exportURL }: DeletedSite) =>
+    el(doc, "li", {}, [
+      `${name}: removed after ${removesAt.slice(0, 10)}. `,
+      exportURL === undefined
+        ? "Its export is being made."
+        : el(doc, "a", { href: exportURL, download: "" }, ["Download its export"]),
+    ])
+
   async function load(): Promise<void> {
-    const answer = await api.get<{ items: AdminSite[] }>("sites")
+    const answer = await api.get<{ items: AdminSite[]; deleted?: DeletedSite[] }>("sites")
     if (!answer.ok) {
       notice.textContent = answer.message
       return
     }
     body.replaceChildren(...answer.data.items.map(lineOf))
+    const { deleted = [] } = answer.data
+    if (deleted.length)
+      gone.replaceChildren(el(doc, "h2", {}, ["Deleted sites"]), el(doc, "ul", {}, deleted.map(deletedLine)))
     if (!answer.data.items.length) notice.textContent = "You are a member of no site yet"
   }
 
@@ -70,6 +83,7 @@ export function mountSites(
           ]),
           body,
         ]),
+        gone,
       ]),
     ]),
   )

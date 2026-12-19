@@ -14,16 +14,20 @@ import { isSeparate } from "./admin.ts"
 
 /** Every minute, in UTC. */
 export const DUE_SCHEDULE = "* * * * *"
+/** Every night, in UTC. */
+export const PURGE_SCHEDULE = "30 3 * * *"
 
 /**
- * The tasks `cms:announce` and `cms:due`, the connection they open, and `cms:due` every minute beside the app's own tasks of that
- * expression, on a preset that runs scheduled tasks. A static site has no server to sweep: its admin deployment, on a server
+ * The tasks `cms:announce`, `cms:due`, `cms:export` and, with `cms.tenancy`, `cms:purge`, the connection they open, and `cms:due` every
+ * minute and `cms:purge` every night beside the app's own tasks of those expressions, on a preset that runs scheduled tasks. A static site has no server to sweep: its admin deployment, on a server
  * preset, does. With `@hamur/notifications`, the notification that sends a site's webhooks.
  */
 export async function setupPublish(options: ResolvedCmsOptions, hamur: HamurContext): Promise<void> {
   const { resolve } = createResolver(import.meta.url)
   addTask({ name: "cms:announce", file: resolve("../server/tasks/announce.ts") })
   addTask({ name: "cms:due", file: resolve("../server/tasks/due.ts") })
+  addTask({ name: "cms:export", file: resolve("../server/tasks/export.ts") })
+  if (options.tenancy !== false) addTask({ name: "cms:purge", file: resolve("../server/tasks/purge.ts") })
   let notifications: string | undefined
   if (hasModule("@hamur/notifications")) {
     const { addNotification } = await import("@hamur/notifications")
@@ -48,8 +52,12 @@ export async function setupPublish(options: ResolvedCmsOptions, hamur: HamurCont
       `export const loadNotify = ${notifications === undefined ? "undefined" : `() => import(${JSON.stringify(module.importPath(notifications))})`};\n`,
   })
   if (!runsScheduledTasks(hamur.options.preset)) return
-  const scheduled = hamur.options.scheduledTasks
-  const own = scheduled[DUE_SCHEDULE]
-  const tasks = own === undefined ? [] : Array.isArray(own) ? own : [own]
-  hamur.options.scheduledTasks = { ...scheduled, [DUE_SCHEDULE]: [...tasks, "cms:due"] }
+  const schedule = (expression: string, task: string) => {
+    const scheduled = hamur.options.scheduledTasks
+    const own = scheduled[expression]
+    const tasks = own === undefined ? [] : Array.isArray(own) ? own : [own]
+    hamur.options.scheduledTasks = { ...scheduled, [expression]: [...tasks, task] }
+  }
+  schedule(DUE_SCHEDULE, "cms:due")
+  if (options.tenancy !== false) schedule(PURGE_SCHEDULE, "cms:purge")
 }

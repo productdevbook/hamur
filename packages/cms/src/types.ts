@@ -86,6 +86,8 @@ export interface AdminTenancy {
   plans: Record<string, CmsIsolation>
   /** Where a new site's rows are: the isolation of its plan, else `cms.tenancy.isolation`. */
   isolation: CmsIsolation
+  /** Days between a site's delete and the removal of its rows and media. */
+  graceDays: number
   dnsResolver?: string
 }
 

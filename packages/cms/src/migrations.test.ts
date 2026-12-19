@@ -31,6 +31,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     ],
     primaryKey: ["id"],
   },
+  cms_removed_tenants: { columns: ["id", "removed_at"], primaryKey: ["id"] },
   cms_domains: {
     columns: ["host", "tenant_id", "verify_token", "verified_at", "lost_at", "is_primary"],
     primaryKey: ["tenant_id", "host"],
@@ -501,7 +502,9 @@ describe("the files", () => {
       expect(created.sort(), dialect).toEqual(Object.keys(TABLES).sort())
     }
     for (const [table, shape] of Object.entries(TABLES))
-      expect(shape.primaryKey[0], table).toBe(table === "cms_tenants" ? "id" : "tenant_id")
+      expect(shape.primaryKey[0], table).toBe(
+        ["cms_tenants", "cms_removed_tenants"].includes(table) ? "id" : "tenant_id",
+      )
   })
 
   test("a dialect's files use its own types", async () => {

@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Answered } from "../feeds.ts"
+import type { SiteExports } from "../export.ts"
 import type { MediaSite } from "../media.ts"
 import type { MediaAnnouncement } from "../media-writes.ts"
 import type { MenuAnnouncement } from "../menus.ts"
@@ -84,6 +85,8 @@ export interface AdminDeps {
   webhooks?: boolean
   /** The media library's store, plans and URLs. */
   media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
+  /** The archives of the sites and how one is asked for. */
+  exports?: SiteExports
   /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */
   tenancy?: AdminTenancy
   /** The site of `site.tenants` or the base site with id `tenant`, for the list of the user's sites and the link to it. */
