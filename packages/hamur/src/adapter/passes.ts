@@ -47,6 +47,8 @@ export interface RenderInPassesOptions<T> {
 /** Server render: renders, drops a render that started a pending non-`lazy` entry or met a document whose files still load, awaits `asyncData.settled()` and the files of the documents it rendered, and renders again, up to 8 passes, then returns the last render. A dropped pass's status, status text and headers are put back too. */
 export async function renderInPasses<T>({ app, head, render, drop }: RenderInPassesOptions<T>): Promise<T> {
   const store = (app as Partial<AppContext>).asyncData
+  // What a render of the same app that threw left: the error page waits on its own files alone.
+  documentsSettled(app)?.catch(() => {})
   for (let pass = 1; ; pass++) {
     resetAnnouncerClaims(app as AppContext)
     resetPrehydrate(app)
