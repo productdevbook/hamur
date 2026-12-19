@@ -157,6 +157,9 @@ function follow(app: AppContext, key: string, result: Result): void {
   bind(app, key, result)
 }
 
+/** Whether nothing is left to refresh: the component of `result` is gone, and the store dropped the entry with it. */
+const isDropped = (app: AppContext, key: string, result: Result) => left.has(result) && !app.asyncData.has(key)
+
 /** Stops following `key`; the store drops the entry once nothing follows it. */
 function unbind(result: Result, key: string): void {
   left.add(result)
@@ -193,6 +196,7 @@ function asyncData<T, D>(
       const { app } = await clientContext()
       const { key, source, options } = latest as Latest & { key: string }
       const settings = await resolvedSettings(options)
+      if (isDropped(app, key, result)) return
       app.asyncData.fetch(key, runOf(app, source), { ...settings, immediate: false })
       bind(app, key, result)
       followed.value = key
