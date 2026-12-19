@@ -21,13 +21,16 @@ export function routeRoots(
   layout?: string,
   lost = false,
   slots: string[] = [],
-): { roots: string[]; css: string[] } {
+): { roots: string[]; css: string[]; layoutCss: number } {
   const shown = lost
     ? [chain.length ? manifest.outletNotFound?.[chain.at(-1)!.name] : manifest.notFound?.[ROOT_NOT_FOUND_ID]]
     : []
-  const entries = [
+  const around = [
     ...(manifest.root ? [manifest.root] : []),
     ...(layout ? [manifest.layouts?.[layout], manifest.loaders?.[`layout:${layout}`]] : []),
+  ]
+  const entries = [
+    ...around,
     ...[...chain.map((route) => route.name), ...slots].flatMap((name) => [
       manifest.routes[name],
       manifest.loaders?.[name],
@@ -46,23 +49,46 @@ export function routeRoots(
       ...entries.flatMap((entry) => entry?.js ?? []),
     ],
     css: entries.flatMap((entry) => entry?.css ?? []),
+    layoutCss: around.flatMap((entry) => entry?.css ?? []).length,
   }
 }
 
-/** The entry, the static closure of `routeRoots` and the CSS of a page; the arguments are `routeRoots`'. */
+/** The assets of the components a page's documents took from files. */
+export interface DocumentComponentAssets {
+  js: string[]
+  css: string[]
+}
+
+export const documentComponentAssets = (
+  manifest: Manifest,
+  names: readonly string[],
+  scripts: boolean,
+): DocumentComponentAssets => {
+  const found = names.flatMap((name) => manifest.documentComponents?.[name] ?? [])
+  return { js: scripts ? found.flatMap(({ js }) => js) : [], css: found.flatMap(({ css }) => css) }
+}
+
+/** Those of `names` the browser can load: each whose chunk the client build holds, and every one in dev and with a single client bundle. */
+export const clientDocumentComponents = (manifest: Manifest, names: readonly string[]): string[] =>
+  manifest.documentComponents ? names.filter((name) => manifest.documentComponents![name]?.js.length) : [...names]
+
+/** The entry, the static closure of `routeRoots` and `components` and the CSS of a page; the other arguments are `routeRoots`'. */
 export function routeAssets(
   manifest: Manifest,
   chain: LazyRoute[],
   layout?: string,
   lost = false,
   slots: string[] = [],
+  components: DocumentComponentAssets = { js: [], css: [] },
 ) {
-  const { roots, css } = routeRoots(manifest, chain, layout, lost, slots)
+  const { roots, css, layoutCss } = routeRoots(manifest, chain, layout, lost, slots)
   return {
     entry: manifest.entry,
-    js: chunkClosure(manifest, roots),
+    js: chunkClosure(manifest, [...roots, ...components.js]),
     css: manifest.css,
     routeCss: css,
+    layoutCss,
+    componentCss: components.css,
   }
 }
 

@@ -16,12 +16,19 @@ import { addHighlightLanguage } from "../kit/markdown.ts"
 import { withHamur } from "../kit/context.ts"
 import {
   checkHighlightLanguages,
+  COMPONENT_CHUNKS,
+  componentChunksModule,
+  DOCUMENT_LIST,
+  documentListFor,
+  markdownComponentFiles,
   markdownComponentsModule,
   markdownImportModule,
   markdownPageModule,
   markdownPagePlugin,
+  markdownProseModule,
 } from "./markdown-pages.ts"
 import { queryPlugin } from "./query.ts"
+import { createVfs } from "./vfs.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
@@ -148,7 +155,7 @@ test("config markdown.html keeps html nodes and passes the core's trustedHTML, i
   expect((await page("# A\n")).seen[0]!.html).toBe(false)
 })
 
-test("a page's component nodes resolve to app/components/content/<PascalName>, imported by name into MarkdownRenderer's components; a missing one warns", async () => {
+test("a page's component nodes resolve to app/components/content/<PascalName>, imported by name into MarkdownTree's components; a missing one warns", async () => {
   const lines: string[] = []
   const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
   const { seen, root, hamur } = await page(
@@ -172,12 +179,144 @@ test("a page's component nodes resolve to app/components/content/<PascalName>, i
     `import MarkdownComponent0 from ${JSON.stringify(join(root, "app/components/content/Alert.tsx"))};\nimport MarkdownComponent1 from ${JSON.stringify(join(root, "app/components/content/MyBadge.tsx"))};\n`,
   )
   expect(code.props).toBe('{ value, components: { "alert": MarkdownComponent0, "my-badge": MarkdownComponent1 } }')
-  expect(await markdownComponentsModule(hamur)).toBe(
-    `export const prose = {};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n  "my-badge": () => import(${JSON.stringify(join(root, "app/components/content/MyBadge.tsx"))}),\n};\n`,
+  const alert = join(root, "app/components/content/Alert.tsx")
+  const badge = join(root, "app/components/content/MyBadge.tsx")
+  expect(await markdownComponentFiles(hamur)).toEqual([
+    { name: "alert", file: alert },
+    { name: "my-badge", file: badge },
+  ])
+  const scripts = { ...hamur, options: { ...hamur.options, app: { scripts: true } } } as HamurContext
+  expect(await markdownComponentsModule(scripts, "client")).toBe(
+    `export default {\n  "alert": () => import(${JSON.stringify(alert)}),\n  "my-badge": () => import(${JSON.stringify(badge)}),\n};\n`,
   )
+  expect(await markdownComponentsModule(scripts, "server")).toBe(
+    `export default {\n  "alert": Object.assign(() => import(${JSON.stringify(alert)}), { file: "app/components/content/Alert.tsx" }),\n  "my-badge": Object.assign(() => import(${JSON.stringify(badge)}), { file: "app/components/content/MyBadge.tsx" }),\n};\n`,
+  )
+  const still = { ...hamur, options: { ...hamur.options, app: { scripts: false } } } as HamurContext
+  expect(await markdownComponentsModule(still, "client")).toBe("export default {};\n")
 })
 
-test("a Prose<Tag> file is a page component and a named export of the components module, not a lazy Markdown component; a name that is no Markdown element fails", async () => {
+/** The client build of `page.ts` beside `#hamur/component-chunks`, over an app with two styled components. */
+async function componentBuild(files: Record<string, string>, plugin: Bun.BunPlugin) {
+  const { root, hamur } = await page(
+    "# Hi\n",
+    {},
+    {
+      "app/components/content/Alert.tsx": 'import "./alert.css";\nexport default "ALERT_MARK";\n',
+      "app/components/content/alert.css": ".alert { color: red }\n",
+      "app/components/content/Badge.tsx": 'import "./badge.css";\nexport default "BADGE_MARK";\n',
+      "app/components/content/badge.css": ".badge { color: red }\n",
+      "page.css": ".page { color: red }\n",
+      ...files,
+    },
+  )
+  const app = { ...hamur, options: { ...hamur.options, app: { scripts: true } } } as HamurContext
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
+  vfs.set(DOCUMENT_LIST, (target, _module, build) => markdownComponentsModule(app, target, build))
+  vfs.set(COMPONENT_CHUNKS, (_target, _module, build) => componentChunksModule(app, build))
+  const result = await Bun.build({
+    entrypoints: [COMPONENT_CHUNKS, join(root, "page.ts")],
+    root,
+    outdir: join(root, "out"),
+    target: "browser",
+    splitting: true,
+    metafile: true,
+    plugins: [plugin, vfs.plugin("client")],
+    throw: false,
+  })
+  expect(result.logs.filter((log) => log.level === "error").map(String)).toEqual([])
+  expect(result.success).toBe(true)
+  const outputs = Object.entries(result.metafile!.outputs).flatMap(([path, output]) =>
+    output.entryPoint !== undefined && path.endsWith(".js")
+      ? [{ path, output, name: basename(output.entryPoint) }]
+      : [],
+  )
+  const own = outputs.find(({ name }) => name === "page.ts")!
+  const read = (path: string) => readFile(join(root, "out", path), "utf8")
+  return {
+    entries: outputs.map(({ name }) => name).toSorted(),
+    code: await read(own.path),
+    css: own.output.cssBundle === undefined ? "" : await read(own.output.cssBundle),
+  }
+}
+
+/** Loads `late.ts`, the module between the page and the list, once `before` is done. */
+const lateLoad = (before: (args: Bun.OnLoadArgs) => Promise<void>): Bun.BunPlugin => ({
+  name: "late",
+  setup(build) {
+    build.onLoad({ filter: /late\.ts$/ }, async (args) => {
+      await before(args)
+      return { contents: await readFile(args.path, "utf8"), loader: "ts" }
+    })
+  },
+})
+const LISTED = {
+  "page.ts": 'import list from "./late.ts";\nimport "./page.css";\nconsole.log(list);\n',
+  "late.ts": `export { default } from "${DOCUMENT_LIST}";\n`,
+}
+
+test("the entry of the component chunks waits until every other module is parsed, so it sees a list that loads late", async () => {
+  const { entries, code, css } = await componentBuild(
+    LISTED,
+    lateLoad(() => Bun.sleep(200)),
+  )
+  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks.ts", "page.ts"])
+  expect(code).toContain('__hamur_import("#hamur-chunk/component/alert")')
+  expect(code).toContain('__hamur_import("#hamur-chunk/component/badge")')
+  expect(css).toContain(".page")
+  expect(css).not.toContain(".alert")
+  expect(css).not.toContain(".badge")
+})
+
+test("a build that does not load the list gets no component chunk", async () => {
+  const { entries } = await componentBuild(
+    { ...LISTED, "late.ts": "export default {};\n" },
+    lateLoad(() => Bun.sleep(200)),
+  )
+  expect(entries).toEqual(["component-chunks.ts", "page.ts"])
+})
+
+test("a list that another waiting module imports still reaches every component", async () => {
+  const { entries } = await componentBuild(
+    LISTED,
+    lateLoad((args) => args.defer()),
+  )
+  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks.ts", "page.ts"])
+})
+
+test("the adapter of an island library gets the empty list, every other importer the app's", async () => {
+  const { root, hamur } = await page("# Hi\n")
+  const list = "#hamur/markdown-components"
+  const packages = { vue: "adapter-vue", react: "adapter-react" }
+  for (const name of Object.values(packages))
+    await Bun.write(join(root, "node_modules/@hamur", name, "package.json"), JSON.stringify({ name: `@hamur/${name}` }))
+  const importer = (name: string) => join(root, "node_modules/@hamur", name, "src/markdown.ts")
+  const hosting = {
+    ...hamur,
+    options: { ...hamur.options, framework: "react" },
+    islandLibraries: [{ name: "vue" }],
+  } as unknown as HamurContext
+  expect(documentListFor(hosting, list, importer(packages.vue))).toBe("#hamur/no-markdown-components")
+  expect(documentListFor(hosting, list, importer(packages.react))).toBe(list)
+  expect(documentListFor(hosting, list, join(root, "app/pages/index.tsx"))).toBe(list)
+  expect(documentListFor(hosting, "#hamur/markdown-prose", importer(packages.vue))).toBe("#hamur/markdown-prose")
+})
+
+test("a <Name>.props file in app/components/content is no component", async () => {
+  const { root, hamur } = await page(
+    "# Hi\n",
+    {},
+    {
+      "app/components/content/Alert.tsx": "export default () => null;\n",
+      "app/components/content/Alert.props.ts": "export const props = {};\n",
+    },
+  )
+  expect(await markdownComponentFiles(hamur)).toEqual([
+    { name: "alert", file: join(root, "app/components/content/Alert.tsx") },
+  ])
+})
+
+test("a Prose<Tag> file is a page component and in #hamur/markdown-prose, not a Markdown component loaded by name; a name that is no Markdown element fails", async () => {
   const { seen, root, hamur } = await page(
     "# Hi\n",
     {},
@@ -189,9 +328,12 @@ test("a Prose<Tag> file is a page component and a named export of the components
   const file = join(root, "app/components/content/ProseA.tsx")
   expect(seen[0]!.components).toEqual({ ProseA: file })
   expect(markdownPageCode(seen[0]!).props).toBe('{ value, components: { "ProseA": MarkdownComponent0 } }')
-  expect(await markdownComponentsModule(hamur)).toBe(
-    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  get "ProseA"() { return Prose0 },\n};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n};\n`,
+  expect(await markdownProseModule(hamur)).toBe(
+    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  get "ProseA"() { return Prose0 },\n};\n`,
   )
+  expect(await markdownComponentFiles(hamur)).toEqual([
+    { name: "alert", file: join(root, "app/components/content/Alert.tsx") },
+  ])
   const wrong = await page(
     "# Hi\n",
     {},

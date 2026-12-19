@@ -228,6 +228,7 @@ test("holdsNothing is true only for a file of route, empty data and state, modul
     ["useState", { state: { s: 1 } }],
     ["status", { status: 404 }],
     ["islandKeys", { islandKeys: ["islands/Counter"] }],
+    ["documentComponents", { documentComponents: ["alert"] }],
     ["parts", { parts: { about: "0123456789abcdef" } }],
     ["deps", { deps: { about: ["x"] } }],
     ["urlReads", { urlReads: { about: { params: [], search: [] } } }],

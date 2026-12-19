@@ -179,6 +179,9 @@ const STYLESHEET = /(?:^|\s)stylesheet(?:\s|$)/i
 const isStylesheet = (element: Element): boolean =>
   element.localName === "style" || (element.localName === "link" && STYLESHEET.test(element.getAttribute("rel") ?? ""))
 
+/** On the stylesheet of a document's component, which stays for the life of the document. */
+const COMPONENT_SHEET = "data-hamur-component"
+
 /** A stylesheet's identity across documents: a `link`'s resolved `href` and `media`, a `style`'s `media` and text. */
 export function stylesheetKey(
   element: { localName: string; getAttribute(name: string): string | null; textContent: string | null },
@@ -301,7 +304,7 @@ export default function startSwaps(host: SwapHost): void {
       for (const element of added) {
         if (owners.get(element) !== signal) continue
         owners.delete(element)
-        element.remove()
+        if (!element.hasAttribute(COMPONENT_SHEET)) element.remove()
       }
     }
     let next: Document | undefined
@@ -333,6 +336,7 @@ export default function startSwaps(host: SwapHost): void {
       const have = present.get(key)
       if (have) {
         if (owners.has(have)) owners.set(have, signal)
+        if (element.hasAttribute(COMPONENT_SHEET)) have.setAttribute(COMPONENT_SHEET, "")
         continue
       }
       const copy = imported(element)
@@ -458,7 +462,11 @@ export default function startSwaps(host: SwapHost): void {
     for (const element of [...document.head.children]) {
       if (!marked.has(element)) continue
       if (isStylesheet(element)) {
-        if (!wanted.has(stylesheets.get(element) ?? stylesheetKey(element, document.baseURI)) && !owners.has(element))
+        if (
+          !wanted.has(stylesheets.get(element) ?? stylesheetKey(element, document.baseURI)) &&
+          !owners.has(element) &&
+          !element.hasAttribute(COMPONENT_SHEET)
+        )
           element.remove()
         continue
       }

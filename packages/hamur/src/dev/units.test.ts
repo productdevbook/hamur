@@ -86,6 +86,21 @@ describe("unit store graph", () => {
     expect(roots("/app/pages/b.tsx")).toEqual(new Set(["/app/pages/b.tsx"]))
     expect(roots("/app/utils/shared.ts")).toBeUndefined()
   })
+
+  test("the pages with a renderer load an edited component of documents, whose list imports it lazily", () => {
+    const list = "hamur-virtual:#hamur/markdown-components"
+    const documents: Inputs = {
+      ...graph,
+      "/app/pages/a.tsx": { ...graph["/app/pages/a.tsx"]!, imports: input([["/node_modules/markdown.js"]]).imports },
+      "/node_modules/markdown.js": input([[list]]),
+      [list]: input([["/app/components/content/Alert.tsx", "dynamic-import"]]),
+      "/app/components/content/Alert.tsx": input([]),
+    }
+    const importers = importersOf(documents, false)
+    expect(
+      lazyRoots(documents, importersOf(documents), importers, ENTRY, ["/app/components/content/Alert.tsx"]),
+    ).toEqual(new Set(["/app/pages/a.tsx"]))
+  })
 })
 
 describe("unit store", () => {

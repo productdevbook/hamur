@@ -1,1 +1,1 @@
-export { importChunk } from "#hamur/chunk-graph"
+export * from "#hamur/chunk-graph"

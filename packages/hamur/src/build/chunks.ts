@@ -10,7 +10,7 @@ import { CLIENT_ENTRY_INPUT, noVirtualOutput } from "./manifest.ts"
 import { fileHash } from "./assets.ts"
 import { metafilePath, realPath, realPathOf } from "./paths.ts"
 import { publicPath } from "./shared.ts"
-import { islandChunkEntries } from "./islands.ts"
+import { documentChunkKey, islandChunkEntries } from "./islands.ts"
 import { registrationEntries } from "./service-worker.ts"
 import { memoKey, type ContentMemo, type MemoStep } from "./memo.ts"
 import { appGlobal, chunkPrefix, DEFAULT_APP_ID, globalReference, graphSpecifier } from "../shared/app-id.ts"
@@ -537,8 +537,12 @@ export async function stableChunks(
 
   const specifiers = new Map<string, string>()
   const owners = new Map<string, string>()
-  const islands = new Map(
-    [...islandChunkEntries(hamur), ...registrationEntries(hamur)].map((entry) => [realPath(entry.file), entry.key]),
+  const fixed = new Map(
+    [
+      ...(hamur.documentComponents ?? []).map((entry) => ({ file: entry.file, key: documentChunkKey(hamur, entry) })),
+      ...islandChunkEntries(hamur),
+      ...registrationEntries(hamur),
+    ].map((entry) => [realPath(entry.file), entry.key]),
   )
   let entry: string | undefined
   for (const path of js) {
@@ -548,12 +552,12 @@ export async function stableChunks(
       specifiers.set(path, entrySpecifier(hamur.options.appId))
       continue
     }
-    const island =
-      point === undefined || point.startsWith("hamur-virtual:") ? undefined : islands.get(realPath(metafilePath(point)))
+    const own =
+      point === undefined || point.startsWith("hamur-virtual:") ? undefined : fixed.get(realPath(metafilePath(point)))
     const inputs = Object.keys(outputs[path]!.inputs)
     // A module both imported by the entry and loaded with import() gets a chunk of its own that only re-exports it, with no inputs.
     const key =
-      island ??
+      own ??
       (inputs.length || point === undefined ? chunkKey(inputs, rootDir) : chunkKey([point], rootDir, "re-export\n"))
     const other = owners.get(key)
     if (other) throw new Error(`Two client chunks share the key ${key}: ${name(other)}, ${name(path)}`)

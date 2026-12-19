@@ -157,6 +157,14 @@ function useMarkdownParser(): (source: string, options?: ParseMarkdownOptions) =
 
 `parseMarkdown` as the build runs it for Markdown pages: each code block goes to the `markdown:highlight` hook, then to Hamur's tokenizer ([Highlighting](/api-reference/markdown#highlighting)), and a highlighted line beyond its block logs a `[markdown]` warning. Call it in `setup`; the function it returns reads the hooks at each call, so a hook added later counts. `@hamur/content` parses its collection entries with it.
 
+### `markdownComponentFiles`
+
+```ts
+function markdownComponentFiles(hamur: HamurContext): Promise<Array<{ name: string; file: string }>>
+```
+
+The components a Markdown document of the app can name: each file `app/components/content/<PascalName>.<ext>` of the app and its layers, the app's first, with its Markdown name (`MyCard.tsx` → `my-card`). The `Prose<Tag>` files and names with a second dot, such as `Alert.props.ts`, are not in it. For a module that lists the components an editor may insert.
+
 ### `addHighlightLanguage`, `HighlightToken`
 
 ```ts

@@ -90,6 +90,16 @@ test("a navigation links the target's missing stylesheets in cascade order, wait
   expect(dom.hrefs()).toEqual(["/global.css (global)", "/root.css", "/layout.css", "/plain.css", "/head.css (global)"])
 })
 
+test("a navigation keeps the old page's stylesheet a document's component also has", async () => {
+  const dom = installHead([{ href: "/layout.css" }, { href: "/index.css" }, { href: "/alert.css", component: true }])
+  const done = cssNavigator(() => {}).navigate("/plain")
+  await idle()
+  for (const href of ["/root.css", "/plain.css"]) dom.find(href).fire("load")
+  await done
+  expect(dom.hrefs()).toContain("/alert.css")
+  expect(dom.hrefs()).not.toContain("/index.css")
+})
+
 test("the stylesheets a navigation links get .nonce from the csp-nonce meta", async () => {
   const dom = installHead(
     [{ href: "/global.css", scoped: false }, { href: "/layout.css" }, { href: "/index.css" }],

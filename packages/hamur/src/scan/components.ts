@@ -25,6 +25,10 @@ export function componentName(path: string): string {
   return segments.map(pascal).join("")
 }
 
+/** The name a document gives component `MyCard`: `my-card`. */
+export const markdownName = (pascalName: string): string =>
+  pascalName.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "-").toLowerCase()
+
 /**
  * The server-only components, `<componentsDir>/**\/<Name>.server.<ext>` with one of `extensions`, named as `componentName` names the
  * path without `.server`; two files with one name are an error naming both from `rootDir`.

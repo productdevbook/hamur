@@ -320,6 +320,45 @@ function markdownProse<Component>(
 ): { value: MdNode | MdNode[] | { ast: MdRoot }; components: Record<string, Component> }
 ```
 
+### `hamur/adapter/documents`, `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`
+
+Import from `hamur/adapter/documents`, a separate entry so that only a page that renders a document holds this code: a module `hamur/adapter` exports is in the browser's first files once one page of the app uses it.
+
+How an adapter's `MarkdownRenderer` finds the components a document names. `#hamur/markdown-components` default-exports a `DocumentFiles`: a loader for each `app/components/content/<PascalName>.<ext>` of the app and its layers, by Markdown name. The adapter's `./markdown` module imports it and calls `documentFiles(list)` once, marked `/* @__PURE__ */`; it returns the list, which the documents load from until another one is given. An adapter of an island library gets an empty list: its islands take components from the `components` prop.
+
+`documentComponents(app, value, files, given)` gives the components to render `value` with: each own key of `given` that is not `undefined`, then each file the document names that is loaded. `loading` is set while one still loads, the same promise for the same document until it settles; render the document once it did, and keep the previous one on screen until then. `given: false` gives none. On the server `renderInPasses` renders again after `loading`, and the document gets the stylesheet and the preload of each file taken, so pass the render's `app`.
+
+`loadDocument(value)` loads the files of a document ahead of its render, as a loader that fetches one does; it resolves at once while no module with a renderer ran.
+
+```ts
+type DocumentFiles = Readonly<Record<string, () => Promise<{ default: unknown }>>>
+interface DocumentComponents<Component> {
+  components: Record<string, Component>
+  loading?: Promise<void>
+}
+
+function documentFiles(list: DocumentFiles): DocumentFiles
+function documentComponents<Component>(
+  app: AppContext | undefined,
+  value: MdNode | MdNode[] | { ast: MdRoot },
+  files: DocumentFiles,
+  given: Readonly<Record<string, Component>> | false | undefined,
+): DocumentComponents<Component>
+function loadDocument(value: MdNode | MdNode[] | { ast: MdRoot }): Promise<void>
+```
+
+### `documentReady`
+
+The promise of the files the page's payload names while they load, and `undefined` when there are none. The browser's entry waits for them before it hydrates; a part that hydrates later, such as `defineLazyHydrationComponent`, awaits `documentReady()` after its own loader. It never rejects: a file that did not load is reported, and its name renders as an unknown one.
+
+```ts
+function documentReady(): Promise<void> | undefined
+```
+
+### `@hamur/adapter-<library>/markdown-tree`
+
+`MarkdownTree` and `MarkdownTreeProps`: the renderer below `MarkdownRenderer`, which renders `value` with the `components` it is given and looks up no file. The module of a Markdown page (`markdownComponent.module`) imports it with the components the page names, so a Markdown page brings no list into the browser.
+
 ### `writeMarkdownView`, `WriteMarkdownOptions`
 
 Writes `markdownView` nodes as an HTML string, the writer of `renderMarkdownAst` and of the html adapter's `MarkdownRenderer`. `link(to, attrs, children)` writes an internal link, `raw(html)` an `html` node (as it is without it), `components` a component node by name from its props, its rendered default slot and its rendered named slots by name.

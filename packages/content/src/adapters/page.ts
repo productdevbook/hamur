@@ -4,6 +4,7 @@ import { rawPath } from "../runtime/raw-path.ts"
 import { pageSource } from "../runtime/page-source.ts"
 import type { PageEntry, PageFields } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
+import { loadDocument } from "hamur/adapter/documents"
 import { HAMUR_E5374 } from "../diagnostics/HAMUR_E5374.ts"
 
 /** What `useContentPage(N)` finds: the page fields of the collection's item type, `PageEntry` while typegen has written none. */
@@ -23,9 +24,11 @@ export function entryPath(path: string): string {
   return path.replace(/\/+$/, "") || "/"
 }
 
-/** The entry of `collection` whose `path` is `path`; `null` (a value the payload keeps) when there is none. */
+/** The entry of `collection` whose `path` is `path`, once the component files its body names are loaded; `null` (a value the payload keeps) when there is none. */
 export async function loadPage(collection: string, path: string): Promise<PageEntry | null> {
-  return (await pageSource().query(collection).path(entryPath(path)).first()) ?? null
+  const entry = (await pageSource().query(collection).path(entryPath(path)).first()) ?? null
+  if (entry?.body) await loadDocument(entry.body)
+  return entry
 }
 
 /** The entry's `seo` with `title` and `description` from the entry when `seo` has none. */

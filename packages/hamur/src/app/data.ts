@@ -18,6 +18,8 @@ export type DataResult =
       status?: number
       /** The chunk keys of the islands a prerendered page's render used, from its payload file. */
       islandKeys?: string[]
+      /** The components its documents took from files. */
+      documentComponents?: string[]
     }
   | ({ type: "redirect"; to: string } & RedirectFlags)
   /** A `load` returned `rewrite()`; `to` is the app path with its query. */
@@ -198,10 +200,10 @@ function urlReadsField(value: unknown): { urlReads?: Record<string, UrlReads> } 
   return Object.keys(urlReads).length ? { urlReads } : {}
 }
 
-function islandKeysField(value: unknown): { islandKeys?: string[] } {
+function namesField(field: "islandKeys" | "documentComponents", value: unknown): Record<string, string[]> {
   if (!Array.isArray(value)) return {}
-  const islandKeys = value.filter((key): key is string => typeof key === "string")
-  return islandKeys.length ? { islandKeys } : {}
+  const names = value.filter((name): name is string => typeof name === "string")
+  return names.length ? { [field]: names } : {}
 }
 
 /** The error result a routes body stands for when one of its entries is a route error. */
@@ -247,6 +249,7 @@ export async function fetchData(
     error?: unknown
     parts?: unknown
     islandKeys?: unknown
+    documentComponents?: unknown
   }
   try {
     body = parse(text) as typeof body
@@ -268,7 +271,8 @@ export async function fetchData(
       async: isRecord($async) ? ($async as AsyncEntries) : {},
       state: isRecord(body.state) ? body.state : {},
       ...(typeof body.status === "number" ? { status: body.status } : {}),
-      ...islandKeysField(body.islandKeys),
+      ...namesField("islandKeys", body.islandKeys),
+      ...namesField("documentComponents", body.documentComponents),
     }
   )
 }

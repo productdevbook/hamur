@@ -438,6 +438,7 @@ interface PagePayload {
   deploymentId?: string
   omitted?: string[]
   status?: number
+  documentComponents?: string[]
 }
 
 function payloadText(html: string, appId: string): string | undefined {
@@ -1317,6 +1318,7 @@ async function prerenderRoutes(
       serverRendered,
       omitted = [],
       status,
+      documentComponents,
     } = parse(text, undefined, KEEP_PAYLOAD_TYPES) as PagePayload
     // the browser runs this page's loads on a direct visit too
     if (!everything && serverRendered === false) return
@@ -1357,6 +1359,7 @@ async function prerenderRoutes(
             ...(status === undefined ? {} : { status }),
             ...(buildId === undefined ? {} : { buildId }),
             ...(islandKeys.length ? { islandKeys } : {}),
+            ...(documentComponents ? { documentComponents } : {}),
           },
           "payload",
           undefined,
