@@ -202,7 +202,7 @@ async function holderOf(
 const RETRIES = 4
 
 /** Runs `batch` again after a deadlock the database broke, which rolled it back whole: SQLSTATE 40P01 or 40001, which `pg` gives in `code`, or MySQL's error 1213. */
-async function unlocked<T>(batch: () => Promise<T>): Promise<T> {
+export async function unlocked<T>(batch: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++)
     try {
       return await batch()
@@ -214,7 +214,7 @@ async function unlocked<T>(batch: () => Promise<T>): Promise<T> {
 }
 
 /** The first statement of a batch on the primary domain, which makes two of one site wait for each other. */
-const lockSite = (tenant: string) =>
+export const lockSite = (tenant: string) =>
   statement((bind) => `UPDATE cms_tenants SET status = status WHERE id = ${bind(tenant)}`)
 
 /** Whether a row of `where` is there. MySQL reads the table an UPDATE changes only through a derived table it stores, which DISTINCT makes it do. */

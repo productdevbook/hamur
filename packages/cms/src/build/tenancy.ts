@@ -6,12 +6,15 @@ import type { AdminTenancy, ResolvedCmsOptions } from "../types.ts"
 function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | undefined {
   if (tenancy === false) return undefined
   const { baseDomain, signup, dnsResolver } = tenancy
-  const plan = Object.keys(plans)[0] ?? "free"
+  const names = Object.keys(plans).length ? Object.keys(plans) : ["free"]
+  const isolations = Object.fromEntries(names.map((name) => [name, plans[name]?.isolation ?? tenancy.isolation]))
+  const plan = names[0]!
   return {
     baseDomain,
     signup,
     plan,
-    isolation: plans[plan]?.isolation ?? tenancy.isolation,
+    plans: isolations,
+    isolation: isolations[plan]!,
     ...(dnsResolver === undefined ? {} : { dnsResolver }),
   }
 }
