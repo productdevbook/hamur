@@ -33,7 +33,9 @@ import {
   deleteEntry,
   dropEdit,
   publishEntry,
+  rescheduleEntry,
   restoreEntry,
+  reviewEntry,
   runDue,
   statement,
   sweepDue,
@@ -714,6 +716,167 @@ function suite(
         "create",
         "schedule",
         unpublished === undefined ? "unpublish" : "publish",
+      ])
+    })
+
+    test("the dates of an entry move in a write of their own, which a sweep follows: each event once", async () => {
+      const now = new Date()
+      const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
+      const announcing = (at = now) => writer(at, (announcement) => announceEntry(db, announcement))
+      let since: Awaited<ReturnType<typeof sweepDue>> = { at: now }
+      const sweep = async (hours: number) =>
+        void (since = await sweepDue(db, { now: on(hours), ...(since ? { since } : {}) }))
+      const own = () =>
+        emitted.filter(([, payload]) => payload.tenant === tenant).map(([name, { version }]) => [name, version])
+      await createEntry(announcing(), "posts", post("a"))
+      await publishEntry(announcing(), "posts", "a", { version: 1, at: on(1), until: on(5) })
+      expect(await rescheduleEntry(announcing(), "posts", "a", { version: 2, at: on(3) })).toEqual({
+        version: 3,
+        status: "scheduled",
+      })
+      await sweep(2)
+      expect([await visible(on(2)), await row("a")]).toMatchObject([[], { status: "scheduled" }])
+      expect(own()).toEqual([])
+      await sweep(3)
+      expect([await visible(on(3)), await row("a")]).toMatchObject([["a"], { status: "published" }])
+      expect(await rescheduleEntry(announcing(on(4)), "posts", "a", { version: 4, until: on(8) })).toEqual({
+        version: 5,
+        status: "published",
+      })
+      await sweep(6)
+      expect(await visible(on(6))).toEqual(["a"])
+      await sweep(9)
+      await sweep(10)
+      expect(await visible(on(9))).toEqual([])
+      expect(await rescheduleEntry(announcing(on(10)), "posts", "a", { version: 5, until: null })).toEqual({
+        version: 6,
+        status: "published",
+      })
+      await sweep(11)
+      expect(await visible(on(100))).toEqual(["a"])
+      expect(own()).toEqual([
+        ["cms.published", 4],
+        ["cms.published", 5],
+        ["cms.unpublished", 5],
+        ["cms.published", 6],
+      ])
+      expect((await audit("a")).map(([action]) => action)).toEqual([
+        "create",
+        "schedule",
+        "reschedule",
+        "publish",
+        "reschedule",
+        "reschedule",
+      ])
+    })
+
+    test("a move of the dates is refused for a draft, the trash, a version that is not the last and dates out of order", async () => {
+      const now = new Date()
+      const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
+      const move = (dates: { version: number; at?: Date; until?: Date | null }) =>
+        failure(rescheduleEntry(writer(now), "posts", "a", dates))
+      await createEntry(writer(now), "posts", post("a"))
+      expect(await move({ version: 1, until: on(1) })).toEqual({
+        status: 409,
+        message: "posts/a is draft; a move of its dates takes a scheduled or published entry",
+      })
+      await publishEntry(writer(now), "posts", "a", { version: 1, at: on(2), until: on(4) })
+      expect(await move({ version: 1, at: on(3) })).toEqual({ status: 409, message: CHANGED(1, 2) })
+      expect(await move({ version: 2, at: on(4) })).toEqual({
+        status: 400,
+        message: `until must be later than at, ${on(4).toISOString()} (got ${on(4).toISOString()})`,
+      })
+      expect(await move({ version: 2, until: on(1) })).toEqual({
+        status: 400,
+        message: `until must be later than at, ${on(2).toISOString()} (got ${on(1).toISOString()})`,
+      })
+      expect(await move({ version: 2, at: on(-1) })).toEqual({
+        status: 400,
+        message: `at must be later than now (got ${on(-1).toISOString()})`,
+      })
+      await unpublishEntry(writer(now), "posts", "a", { version: 2 })
+      await publishEntry(writer(now), "posts", "a", { version: 3 })
+      expect(await move({ version: 4, at: on(1) })).toEqual({
+        status: 409,
+        message: `posts/a is public since ${now.toISOString()}; only its end moves`,
+      })
+      expect(await move({ version: 4, until: on(-1) })).toEqual({
+        status: 400,
+        message: `until must be later than now (got ${on(-1).toISOString()})`,
+      })
+      await trashEntry(writer(now), "posts", "a", { version: 4 })
+      expect(await move({ version: 5, until: on(1) })).toMatchObject({ status: 409 })
+      expect((await revisions("a")).map(({ version }) => version)).toEqual([1, 2, 3, 4, 5])
+    })
+
+    test("a move of the publish time and a sweep at once: one wins, and the entry is told as published once", async () => {
+      const now = new Date()
+      const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
+      const announce = (announcement: Announcement) => announceEntry(db, announcement)
+      await createEntry(writer(now, announce), "posts", post("a"))
+      await publishEntry(writer(now, announce), "posts", "a", { version: 1, at: on(1) })
+      const [moved] = await Promise.all([
+        failure(
+          rescheduleEntry(writer(new Date(on(1).getTime() - 1), announce), "posts", "a", { version: 2, at: on(5) }),
+        ),
+        sweepDue(db, { now: on(1) }),
+      ])
+      const { status, version } = (await row("a"))!
+      expect(Number(version)).toBe(3)
+      if (moved === undefined) expect(status).toBe("scheduled")
+      else {
+        expect(moved).toEqual({ status: 409, message: CHANGED(2, 3) })
+        expect(status).toBe("published")
+      }
+      await sweepDue(db, { now: on(6) })
+      const own = emitted.filter(([, payload]) => payload.tenant === tenant)
+      expect(own.map(([name]) => name)).toEqual(["cms.published"])
+    })
+
+    test("an end moved once the publish time has come publishes the entry in that write, and the sweep tells nothing more", async () => {
+      const now = new Date()
+      const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
+      const announce = (announcement: Announcement) => announceEntry(db, announcement)
+      await createEntry(writer(now, announce), "posts", post("a"))
+      await publishEntry(writer(now, announce), "posts", "a", { version: 1, at: on(1) })
+      expect(await rescheduleEntry(writer(on(2), announce), "posts", "a", { version: 2, until: on(4) })).toEqual({
+        version: 3,
+        status: "published",
+      })
+      await sweepDue(db, { now: on(3) })
+      const own = emitted.filter(([, payload]) => payload.tenant === tenant)
+      expect(own.map(([name, payload]) => [name, payload.version])).toEqual([["cms.published", 3]])
+    })
+
+    test("a review is asked, sent back and asked again of a draft alone, and ends with its publish", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      const ask = (version: number) => reviewEntry(writer(), "posts", "a", { version, review: "requested" })
+      const sendBack = (version: number) =>
+        reviewEntry(writer(), "posts", "a", { version, review: "changes", note: "Shorter" })
+      expect(await failure(sendBack(1))).toEqual({ status: 409, message: "posts/a does not wait for a review" })
+      expect(await ask(1)).toEqual({ version: 2, review: "requested" })
+      expect(await failure(ask(2))).toEqual({ status: 409, message: "posts/a waits for a review already" })
+      expect(await failure(sendBack(1))).toEqual({ status: 409, message: CHANGED(1, 2) })
+      expect(await sendBack(2)).toEqual({ version: 3, review: "changes" })
+      expect(await ask(3)).toEqual({ version: 4, review: "requested" })
+      await publishEntry(writer(), "posts", "a", { version: 4, approves: true })
+      expect(await failure(ask(5))).toEqual({
+        status: 409,
+        message: "posts/a is published; a review takes a draft entry",
+      })
+      const { review } = (await db.first<{
+        review: string | null
+      }>`select review from cms_entries where tenant_id = ${tenant} and id = 'a'`)!
+      expect(review).toBeNull()
+      const details = await db.sql<{
+        detail: unknown
+      }>`select detail from cms_audit where tenant_id = ${tenant} and entry_id = 'a' order by version`
+      expect(details.map(({ detail }) => (typeof detail === "string" ? JSON.parse(detail) : detail))).toEqual([
+        null,
+        null,
+        { note: "Shorter" },
+        null,
+        { review: "approved" },
       ])
     })
 

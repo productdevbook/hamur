@@ -33,8 +33,8 @@ export function momentField(doc: Document, id: string, label: string, zone: stri
   ])
   const refuse = refusalLine(doc, element, native)
   let base: Date | null = null
-  let first = ""
   const shown = () => `${native.value} ${which.value}`
+  let first = shown()
   const offer = (chosen = 0) => {
     refuse([])
     const moments = momentsAt(native.value, zone)

@@ -175,6 +175,20 @@ const API_WRITES: Array<{ route: string; ask: (owner: Site) => Ask; says: string
     ask: (o: Site): Ask => ({ path: API + "posts/" + only(o) + "/" + action, method: "POST", json: { version: 2 } }),
     says: "does not exist",
   })),
+  {
+    route: "POST /api/_cms/posts/<own>/schedule",
+    ask: (o) => ({ path: API + "posts/" + only(o) + "/schedule", method: "POST", json: { version: 2, until: null } }),
+    says: "does not exist",
+  },
+  {
+    route: "POST /api/_cms/posts/<own>/review",
+    ask: (o) => ({
+      path: API + "posts/" + only(o) + "/review",
+      method: "POST",
+      json: { version: 2, review: "requested" },
+    }),
+    says: "does not exist",
+  },
   ...["", "?purge=1"].map((query) => ({
     route: "DELETE /api/_cms/posts/<own>" + query,
     ask: (o: Site): Ask => ({ path: API + "posts/" + only(o) + query, method: "DELETE", json: { version: 2 } }),
@@ -429,6 +443,28 @@ const ROWS: Row[] = [
   {
     route: "POST admin/api/c/posts/<own>/unpublish",
     ask: (o) => ({ path: admin("c/posts/" + only(o) + "/unpublish"), method: "POST", json: { version: 2 } }),
+    other: 404,
+    says: "does not exist",
+    refused: true,
+  },
+  {
+    route: "POST admin/api/c/posts/<own>/schedule",
+    ask: (o) => ({
+      path: admin("c/posts/" + only(o) + "/schedule"),
+      method: "POST",
+      json: { version: 2, until: null },
+    }),
+    other: 404,
+    says: "does not exist",
+    refused: true,
+  },
+  {
+    route: "POST admin/api/c/posts/<own>/review",
+    ask: (o) => ({
+      path: admin("c/posts/" + only(o) + "/review"),
+      method: "POST",
+      json: { version: 2, review: "requested" },
+    }),
     other: 404,
     says: "does not exist",
     refused: true,

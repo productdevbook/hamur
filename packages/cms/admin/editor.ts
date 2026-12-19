@@ -50,10 +50,10 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
 }
 
 const reviewText = ({ state, by, note }: NonNullable<AdminEntry["review"]>) => {
-  const whose = by ? ` by ${by.name ?? by.id}` : ""
+  const who = by && (by.name ?? by.id)
   return state === "requested"
-    ? `Waits for review, asked${whose || " for"}`
-    : `Sent back${whose}${note === undefined ? "" : `: ${note}`}`
+    ? `Waits for review${who ? `, asked by ${who}` : ""}`
+    : `Sent back${who ? ` by ${who}` : ""}${note === undefined ? "" : `: ${note}`}`
 }
 
 /**

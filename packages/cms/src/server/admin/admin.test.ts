@@ -37,6 +37,7 @@ import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
 import { defineEntities, setAuthz } from "../../../../hamur/src/server/authz/define.ts"
 import type { MixedFiles } from "../mixed-files.ts"
+import type { ReviewNotice } from "../review-notice.ts"
 import { POLICIES_DIR } from "../../build/admin.ts"
 import type { CmsUser } from "../../types.ts"
 
@@ -682,6 +683,28 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           ["a", "ada", "settings"],
           ["a", "ada", "settings"],
         ])
+      })
+
+      test("the time zone is saved alone and kept by a save of the feeds; one no zone has is the 422, word for word", async () => {
+        await site("a")
+        const patch = async (json: object) => {
+          const response = await api("settings", { method: "PATCH", json })
+          return [response.status, await response.json()]
+        }
+        const timeZone = "Europe/Istanbul"
+        expect(await patch({ version: 0, feeds })).toEqual([200, { version: 1, feeds }])
+        expect(await patch({ version: 1, timeZone })).toEqual([200, { version: 2, feeds, timeZone }])
+        expect(await patch({ version: 2, feeds: [] })).toEqual([200, { version: 3, feeds: [], timeZone }])
+        for (const wrong of ["+03:00", "Mars/Base", "", null])
+          expect(await patch({ version: 3, timeZone: wrong })).toEqual([
+            422,
+            {
+              message: `settings.timeZone must be the IANA name of a time zone, such as "Europe/Istanbul" (got ${JSON.stringify(wrong)})`,
+            },
+          ])
+        expect(await stored("a")).toEqual({ mailFrom: "a@a.test", feeds: [], timeZone })
+        const page = await (await answerAdminPage(request("/admin", { user: "dee" }), deps)).text()
+        expect(page).toContain('"timeZone":"Europe/Istanbul"')
       })
 
       test("a list checkFeeds refuses is its 422, another key 400, another role 403 and a site without a row 404; none writes", async () => {
@@ -1547,6 +1570,195 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
     })
 
+    describe("a review", () => {
+      const USERS: CmsUser[] = [
+        { id: "ada", name: "Ada", email: "ada@a.test" },
+        { id: "bob", name: "Bob", email: "bob@a.test" },
+        { id: "dee", email: "dee@a.test" },
+      ]
+      let told: Array<[string[], ReviewNotice]> = []
+      const reviewing: AdminDeps = {
+        ...deps,
+        users: async (ids) => USERS.filter(({ id }) => ids.includes(id)),
+        tellReview: async (to, notice) => void told.push([to.map(({ email, id }) => email ?? id), notice]),
+      }
+      const send = async (user: string, path: string, json?: unknown, method = json ? "POST" : "GET") => {
+        const init = { user, method, ...(json ? { json } : {}) }
+        const response = await answerAdminApi(request(`/admin/api/${path}`, init), reviewing)
+        return [response.status, await response.json()] as [number, Record<string, unknown>]
+      }
+      const draft = () => send("dee", "c/posts", { id: "d", path: "/d", data: { title: "The <draft>" } })
+      const ask = (version: number) => send("dee", "c/posts/d/review", { version, review: "requested" })
+      const role = (user: string, name: string) =>
+        db.run`update cms_memberships set role = ${name} where tenant_id = 'a' and user_id = ${user}`
+      beforeEach(() => {
+        told = []
+      })
+
+      test("a contributor asks, an editor sends it back with a note and approves what was asked last; each is told once", async () => {
+        await draft()
+        expect((await send("dee", "c/posts/d"))[1]).toMatchObject({
+          review: null,
+          may: { publish: false, schedule: false },
+        })
+        expect(await ask(1)).toEqual([200, { version: 2, review: "requested" }])
+        const notice = {
+          site: "a",
+          siteName: "Site A",
+          collection: "posts",
+          id: "d",
+          title: "The <draft>",
+          url: "https://a.test/admin/c/posts/d",
+        }
+        expect(told).toEqual([
+          [["ada@a.test", "bob@a.test"], { ...notice, kind: "requested", version: 2, by: { id: "dee" } }],
+        ])
+        expect((await send("bob", "c/posts/d"))[1]).toMatchObject({
+          review: { state: "requested", by: { id: "dee" } },
+          may: { publish: true, schedule: true },
+        })
+        told = []
+        expect(await send("bob", "c/posts/d/review", { version: 2, review: "changes", note: " Shorter " })).toEqual([
+          200,
+          { version: 3, review: "changes" },
+        ])
+        const by = { id: "bob", name: "Bob" }
+        expect(told).toEqual([[["dee@a.test"], { ...notice, kind: "changes", version: 3, by, note: "Shorter" }]])
+        expect((await send("dee", "c/posts/d"))[1]).toMatchObject({
+          review: { state: "changes", by, note: "Shorter" },
+        })
+        expect((await ask(3))[0]).toBe(200)
+        expect((await send("dee", "c/posts/d", { version: 4, data: { title: "E" } }, "PATCH"))[0]).toBe(200)
+        told = []
+        expect(await send("bob", "c/posts/d/publish", { version: 4 })).toEqual([409, { message: CHANGED(4, 5) }])
+        expect(told).toEqual([])
+        expect(await send("bob", "c/posts/d/publish", { version: 5 })).toEqual([
+          200,
+          { version: 6, status: "published" },
+        ])
+        expect(told).toEqual([[["dee@a.test"], { ...notice, kind: "approved", version: 6, by, title: "E" }]])
+        expect((await send("bob", "c/posts/d"))[1]).toMatchObject({ review: null })
+        expect((await send("bob", "c/posts/d/unpublish", { version: 6 }))[0]).toBe(200)
+        expect((await send("bob", "c/posts/d/publish", { version: 7 }))[0]).toBe(200)
+        expect(told).toHaveLength(1)
+      })
+
+      test("what was approved for later is what is published: who may not schedule an entry does not save it meanwhile", async () => {
+        await db.run`${statement(
+          (bind, dialect) =>
+            `insert into cms_tenants (id, slug, name, status, settings, created_at) values ('a', 'a', 'a', 'active', ${bindJson(bind, dialect, { timeZone: "Europe/Istanbul" })}, ${bind(new Date())})`,
+        )}`
+        try {
+          await policies({ "posts.cedar": await sample("posts.cedar") })
+          expect((await send("cy", "c/posts", { id: "p", data: { title: "P" } }))[0]).toBe(201)
+          expect((await send("cy", "c/posts/p/review", { version: 1, review: "requested" }))[0]).toBe(200)
+          const at = "2999-01-01T09:30:00.000Z"
+          expect(await send("bob", "c/posts/p/publish", { version: 2, at })).toEqual([
+            200,
+            { version: 3, status: "scheduled" },
+          ])
+          expect(told.at(-1)).toMatchObject([
+            ["cy"],
+            { kind: "approved", publishAt: "2999-01-01 12:30 Europe/Istanbul" },
+          ])
+          expect(await send("cy", "c/posts/p", { version: 3, data: { title: "Q" } }, "PATCH")).toEqual([403, FORBIDDEN])
+          expect(await send("cy", "c/posts/p/revisions", { version: 3, revision: 1 })).toEqual([403, FORBIDDEN])
+          expect((await send("bob", "c/posts/p", { version: 3, data: { title: "R" } }, "PATCH"))[0]).toBe(200)
+        } finally {
+          await policies()
+        }
+      })
+
+      test("a reviewer who lost the role approves nothing and is told nothing, and neither is an asker who left", async () => {
+        await draft()
+        try {
+          await role("bob", "contributor")
+          expect((await ask(1))[0]).toBe(200)
+          expect(told.map(([to]) => to)).toEqual([["ada@a.test"]])
+          expect(await send("bob", "c/posts/d/publish", { version: 2 })).toEqual([403, FORBIDDEN])
+          expect(await send("bob", "c/posts/d/review", { version: 2, review: "changes", note: "No" })).toEqual([
+            403,
+            FORBIDDEN,
+          ])
+          await db.run`delete from cms_memberships where tenant_id = 'a' and user_id = 'dee'`
+          expect((await send("ada", "c/posts/d/publish", { version: 2 }))[0]).toBe(200)
+          expect(told).toHaveLength(1)
+        } finally {
+          await role("bob", "editor")
+          await db.run`delete from cms_memberships where tenant_id = 'a' and user_id = 'dee'`
+          await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'dee', 'contributor', ${new Date()})`
+        }
+      })
+
+      test("a review needs a state it knows and a note, word for word", async () => {
+        await draft()
+        expect(await send("bob", "c/posts/d/review", { version: 1, review: "approved" })).toEqual([
+          400,
+          { message: 'review must be "requested" or "changes" (got "approved")' },
+        ])
+        for (const note of [undefined, "  ", "x".repeat(2001), "a\0b", 5])
+          expect(await send("bob", "c/posts/d/review", { version: 1, review: "changes", note })).toEqual([
+            400,
+            { message: "note must be a text of 1 to 2000 characters that says what to change" },
+          ])
+        expect(await send("bob", "c/posts/d/review", { version: 1, review: "changes", note: "No" })).toEqual([
+          409,
+          { message: "posts/d does not wait for a review" },
+        ])
+      })
+    })
+
+    describe("the dates of an entry", () => {
+      const move = async (json: unknown, id = "e") => {
+        const response = await api(`c/posts/${id}/schedule`, { method: "POST", json })
+        return [response.status, await response.json()]
+      }
+
+      test("a schedule without a date, a date without its offset and an end before the publish time are 400", async () => {
+        await insert("e")
+        const [at, until] = ["2999-01-02T00:00:00.000Z", "2999-01-01T00:00:00.000Z"]
+        const publish = await api("c/posts/e/publish", { method: "POST", json: { version: 1, at, until } })
+        expect([publish.status, await publish.json()]).toEqual([
+          400,
+          { message: `until must be later than at, ${at} (got ${until})` },
+        ])
+        expect((await api("c/posts/e/publish", { method: "POST", json: { version: 1, at } })).status).toBe(200)
+        expect(await move({ version: 2 })).toEqual([400, { message: "at or until must be sent: the date to move" }])
+        expect(await move({ version: 2, at: "2999-01-02T09:00" })).toEqual([
+          400,
+          { message: 'at must end in its offset, such as "2026-03-29T09:00:00Z" (got "2999-01-02T09:00")' },
+        ])
+        expect(await move({ version: 2, at: "2999-01-03T00:00:00+03:00" })).toEqual([
+          200,
+          { version: 3, status: "scheduled" },
+        ])
+        expect(await (await api("c/posts/e")).json()).toMatchObject({ publishedAt: "2999-01-02T21:00:00.000Z" })
+        const { items } = (await (await api("c/posts")).json()) as { items: unknown[] }
+        expect(items).toMatchObject([{ publishedAt: "2999-01-02T21:00:00.000Z", unpublishAt: null }])
+      })
+
+      test("the end of a published entry moves, and one in the trash, another site's or changed meanwhile does not", async () => {
+        await insert("e", { status: "published", published_at: at(0) })
+        await insert("gone", { status: "published", published_at: at(0), trashed_at: at(1) })
+        await insert("theirs", { status: "published", published_at: at(0) }, "b")
+        const until = "2999-01-01T00:00:00.000Z"
+        expect(await move({ version: 1, until })).toEqual([200, { version: 2, status: "published" }])
+        expect(await move({ version: 1, until })).toEqual([409, { message: CHANGED(1, 2) }])
+        expect(await move({ version: 2, until: null })).toEqual([200, { version: 3, status: "published" }])
+        expect((await move({ version: 1, until }, "gone"))[0]).toBe(409)
+        expect(await move({ version: 1, until }, "theirs")).toEqual([404, { message: "posts/theirs does not exist" }])
+        const { items } = (await (await api("audit?action=reschedule")).json()) as {
+          items: Array<{ entry: string; version: number; detail: unknown }>
+        }
+        expect(
+          items.toSorted((a, b) => a.version - b.version).map(({ entry, version, detail }) => [entry, version, detail]),
+        ).toEqual([
+          ["posts/e", 2, { until }],
+          ["posts/e", 3, { until: null }],
+        ])
+      })
+    })
+
     describe("a write is decided on the state it changes", () => {
       const open = (user: string, path: string, method: string, json: unknown, meanwhile: () => Promise<unknown>) => {
         const body = new ReadableStream<Uint8Array>(
@@ -2142,6 +2354,26 @@ when { principal.role == "editor" && ["secret", "intro"].contains(resource.id) }
         ["saves an own draft", all, route("PATCH", "c/posts/<user>-draft", { version: 1 })],
         ["saves an own published entry", "ada bob cy", route("PATCH", "c/posts/<user>-live", { version: 1 })],
         ["saves another's draft", "ada bob", route("PATCH", "c/posts/other-draft", { version: 1 })],
+        [
+          "asks for the review of an own draft",
+          all,
+          route("POST", "c/posts/<user>-draft/review", { version: 1, review: "requested" }),
+        ],
+        [
+          "asks for the review of another's",
+          "ada bob",
+          route("POST", "c/posts/other-draft/review", { version: 1, review: "requested" }),
+        ],
+        [
+          "moves the end of an own published entry",
+          "ada bob cy",
+          route("POST", "c/posts/<user>-live/schedule", { version: 1, until: later }),
+        ],
+        [
+          "moves the end of another's",
+          "ada bob",
+          route("POST", "c/posts/other-live/schedule", { version: 1, until: later }),
+        ],
         ["publishes an own draft", "ada bob cy", route("POST", "c/posts/<user>-draft/publish", { version: 1 })],
         ["publishes another's draft", "ada bob", route("POST", "c/posts/other-draft/publish", { version: 1 })],
         [
