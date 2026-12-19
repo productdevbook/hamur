@@ -146,7 +146,12 @@ test(
     const types = await Bun.file(join(app.root, ".hamur/types/cms.d.ts")).text()
     expect(types).toContain('title: string; kind?: "talk" | "party"; seats?: number')
     expect(types).not.toMatch(/blog|theirs/)
-    await app.write("server/titles.ts", serverFile("const title: string = events[0]!.title; return title"))
+    await app.write(
+      "server/titles.ts",
+      serverFile(
+        'const { collection, title }: { collection: "events"; title: string } = events[0]!; return [collection, title]',
+      ),
+    )
     expect(await typecheck(app.root)).toEqual([])
     expect(await Bun.file(join(app.root, ".hamur/types/content.d.ts")).text()).toContain("blog")
     await app.write("server/titles.ts", serverFile("const seats: string = events[0]!.kind; return seats"))
