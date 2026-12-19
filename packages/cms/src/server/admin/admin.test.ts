@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { createMenu } from "../menus.ts"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
@@ -2237,6 +2238,121 @@ when { context has role && context.role == "author" };`,
         ).toEqual([400, { message: 'entry "gone/a": no collection "gone" on this site' }])
         expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 1 } })).status).toBe(409)
         expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 2 } })).status).toBe(200)
+      })
+
+      describe("an item for an entry the member may not read", () => {
+        const items = [
+          { label: "Home", url: "/" },
+          { label: "Layoffs", entry: "authors/layoffs", children: [{ label: "Post", entry: "posts/a" }] },
+          { label: "More", children: [{ label: "Pay", entry: "authors/pay" }] },
+        ]
+        const key = process.env.HAMUR_KEY
+        beforeAll(() => void (process.env.HAMUR_KEY = Buffer.alloc(32, 7).toString("base64")))
+        afterAll(() => {
+          if (key === undefined) delete process.env.HAMUR_KEY
+          else process.env.HAMUR_KEY = key
+        })
+        beforeEach(async () => {
+          for (const id of ["layoffs", "pay"]) await insert(id, { collection: "authors" })
+          await insert("a")
+          for (const name of ["main", "foot"])
+            expect((await api("menus", { method: "POST", json: { name, items } })).status).toBe(201)
+          await policies({
+            "closed.cedar": `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry)
+when { principal.role == "editor" && resource.collection == "authors" };`,
+          })
+        })
+        afterEach(async () => {
+          await policies()
+          await db.run`delete from cms_menus`
+        })
+        type Item = { label?: string; url?: string; entry?: string; hidden?: string; children?: Item[] }
+        const menu = async (user: string, name = "main") => {
+          const response = await api("menus", { user })
+          const text = await response.text()
+          const { items: found } = JSON.parse(text) as {
+            items: Array<{ name: string; version: number; items: Item[] }>
+          }
+          return { text, ...found.find((one) => one.name === name)! }
+        }
+        const save = async (version: number, sent: unknown) =>
+          json(await api("menus/main", { user: "bob", method: "PATCH", json: { version, items: sent } }))
+        const refused = (at: string) => [
+          400,
+          { message: `${at}.hidden stands for no item of this menu; reload the menu` },
+        ]
+
+        test("stays in its place as a marker that names nothing, and a save that sends it back keeps it", async () => {
+          expect((await menu("ada")).items).toEqual(items)
+          const { text, items: shown } = await menu("bob")
+          for (const secret of ["Layoffs", "layoffs", "Pay", "authors"]) expect(text).not.toContain(secret)
+          const hidden = expect.any(String)
+          expect(shown).toEqual([
+            { label: "Home", url: "/" },
+            { hidden, children: [{ label: "Post", entry: "posts/a" }] },
+            { label: "More", children: [{ hidden }] },
+          ] as never)
+          const [home, layoffs, more] = shown
+          expect(await save(1, [layoffs, { ...home, label: "Start" }, more])).toEqual([
+            200,
+            { name: "main", version: 2 },
+          ])
+          expect((await menu("ada")).items).toEqual([items[1], { label: "Start", url: "/" }, items[2]] as never)
+          expect(await save(2, [layoffs])).toEqual([200, { name: "main", version: 3 }])
+          expect((await menu("ada")).items).toEqual([items[1]] as never)
+        })
+
+        test("a marker made up, sent twice, of another menu or of an item that is gone is 400, and an old version 409", async () => {
+          const [, layoffs, more] = (await menu("bob")).items
+          const other = (await menu("bob", "foot")).items[1]
+          expect(await save(1, [{ hidden: "authors/layoffs" }])).toEqual(refused("items[0]"))
+          expect(await save(1, [{ hidden: 1 }])).toEqual(refused("items[0]"))
+          expect(await save(1, [layoffs, layoffs])).toEqual(refused("items[1]"))
+          expect(await save(1, [{ label: "X", children: [other] }])).toEqual(refused("items[0].children[0]"))
+          expect(await save(1, [{ ...layoffs, label: "X" }])).toEqual([
+            400,
+            { message: "items[0].label is not a field of a hidden item" },
+          ])
+          expect(
+            await json(await api("menus", { user: "bob", method: "POST", json: { name: "new", items: [layoffs] } })),
+          ).toEqual(refused("items[0]"))
+          expect(await save(1, [more])).toEqual([200, { name: "main", version: 2 }])
+          expect(await save(2, [layoffs])).toEqual(refused("items[0]"))
+          expect(await save(1, [more])).toEqual([
+            409,
+            { message: "This menu changed since you opened it (version 1, now 2). Reload to see the changes." },
+          ])
+          expect((await menu("ada")).items).toEqual([items[2]] as never)
+        })
+
+        test("a marker keeps one item, so of two alike each needs its own", async () => {
+          const pay = { label: "Pay", entry: "authors/pay" }
+          await createMenu({ db, tenant: "a", announce: async () => {} }, "twice", [pay, pay])
+          const [one, two] = (await menu("bob", "twice")).items
+          const send = async (version: number, sent: unknown) =>
+            json(await api("menus/twice", { user: "bob", method: "PATCH", json: { version, items: sent } }))
+          expect(await send(1, [one, one])).toEqual(refused("items[1]"))
+          expect(await send(1, [two, one])).toEqual([200, { name: "twice", version: 2 }])
+          expect(await send(2, [one])).toEqual([200, { name: "twice", version: 3 }])
+          expect((await menu("ada", "twice")).items).toEqual([pay])
+        })
+
+        test("a marker is as long for any label, and one stored before labels had a limit is kept", async () => {
+          const long = { label: "L".repeat(800_000), entry: "authors/pay" }
+          const short = { label: "S", entry: "authors/layoffs" }
+          await createMenu({ db, tenant: "a", announce: async () => {} }, "long", [long, short])
+          const { items: shown } = await menu("bob", "long")
+          expect(shown[0]!.hidden!.length).toBe(shown[1]!.hidden!.length)
+          expect(shown[0]!.hidden!.length).toBeLessThan(300)
+          const send = async (user: string, sent: unknown) =>
+            json(await api("menus/long", { user, method: "PATCH", json: { version: 1, items: sent } }))
+          expect(await send("ada", [{ ...long, label: "L".repeat(201) }])).toEqual([
+            422,
+            { message: "items[0].label must be at most 200 characters (got 201)" },
+          ])
+          expect(await send("bob", [shown[0]])).toEqual([200, { name: "long", version: 2 }])
+          expect((await menu("ada", "long")).items).toEqual([long])
+        })
       })
 
       test("a redirect from a live entry's path is the 409 word for word; another is listed and deleted", async () => {
