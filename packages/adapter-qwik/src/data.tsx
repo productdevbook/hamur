@@ -134,11 +134,13 @@ function cachedOf(app: AppContext, key: string): unknown {
 }
 
 const bindings = new WeakMap<object, { key: string; stop: () => void }>()
+/** The results whose component is gone: a `refresh` that was still starting follows nothing for it. */
+const left = new WeakSet<object>()
 
 /** Writes entry `key` into `result` now and on each change, and has `router.refresh()` run it, leaving the key it followed before. */
 function bind(app: AppContext, key: string, result: Result): void {
   const bound = bindings.get(result)
-  if (bound?.key === key) return
+  if (bound?.key === key || left.has(result)) return
   bound?.stop()
   const write = () => {
     const entry = app.asyncData.get(key)
@@ -149,8 +151,15 @@ function bind(app: AppContext, key: string, result: Result): void {
   write()
 }
 
+/** Follows `key` from a task, which runs again after its cleanup only while the component is there. */
+function follow(app: AppContext, key: string, result: Result): void {
+  left.delete(result)
+  bind(app, key, result)
+}
+
 /** Stops following `key`; the store drops the entry once nothing follows it. */
 function unbind(result: Result, key: string): void {
+  left.add(result)
   const bound = bindings.get(result)
   if (bound?.key !== key) return
   bound.stop()
@@ -213,7 +222,7 @@ function asyncData<T, D>(
     const key = track(() => followed.value) ?? (track(() => started.value) ? latest.key : undefined)
     const client = startedClientContext()
     if (isServer || key === undefined || !client) return
-    bind(client.app, key, result)
+    follow(client.app, key, result)
     cleanup(() => unbind(result, key))
   })
   return ready as QwikAsyncData<T, D>
