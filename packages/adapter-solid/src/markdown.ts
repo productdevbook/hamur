@@ -18,16 +18,19 @@ export function MarkdownRenderer(props: MarkdownRendererProps): JSX.Element {
   const state = useContext(AppContext)
   const app = state ? untrack(state).app : undefined
   const [loads, setLoads] = createSignal(0)
-  let shown: Pick<MarkdownTreeProps, "value" | "components"> | undefined
-  return createMemo(() => {
+  const shown = createMemo<Pick<MarkdownTreeProps, "value" | "components"> | undefined>((before) => {
     loads()
     const { value } = props
     const { components, loading } = documentComponents(app, value, files, props.components)
-    if (!loading) shown = { value, components }
-    else if (isServer) {
+    if (!loading) return { value, components }
+    if (isServer) {
       // The stream runs the memo again; a file that failed throws its error then.
       if (!renderAgainAfter(loading)) throw new NotReadyError(loading.catch(() => {}))
     } else void loading.then(() => setLoads((count) => count + 1))
-    return shown && createComponent(MarkdownTree, { ...shown, raw: props.raw })
+    return before
+  })
+  return createMemo(() => {
+    const document = shown()
+    return document && createComponent(MarkdownTree, { ...document, raw: props.raw })
   }) as unknown as JSX.Element
 }
