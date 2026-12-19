@@ -1,5 +1,5 @@
 import type { Database } from "@hamur/db"
-import { cacheTag, useSiteConfig, type HamurEvent, type TenantSource } from "hamur/server"
+import { cacheTag, revalidateTag, useLogger, useSiteConfig, type HamurEvent, type TenantSource } from "hamur/server"
 import { BASE_TENANT, isCacheFork, listedTenantId } from "hamur/server/internal"
 import type { CmsTenant } from "../types.ts"
 import { settingsTag } from "./cache-tags.ts"
@@ -50,6 +50,49 @@ export async function sweptTenants(db: Database, listed: readonly string[], tena
     ? await db.sql<{ id: string }>`select id from cms_tenants where status = 'active' order by id`
     : []
   return [...new Set([BASE_TENANT, ...listed, ...rows.map(({ id }) => id)])]
+}
+
+/** Moves a site whose rows are written from `provisioning` to `active`, then revalidates what read its status. */
+export async function activateTenant(db: Database, tenant: string): Promise<void> {
+  const { changes } =
+    await db.run`update cms_tenants set status = 'active' where id = ${tenant} and status = 'provisioning'`
+  if (changes > 0) await revalidateTenant(tenant, "active")
+}
+
+/** Revalidates what read the plan or the status of `tenant`, which is `now` once the write has committed, so a failure is logged. */
+export async function revalidateTenant(tenant: string, now: string): Promise<void> {
+  try {
+    await revalidateTag(settingsTag(tenant), { mode: "expire" })
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(
+        error,
+        `cms: site ${JSON.stringify(tenant)} is ${now}, but what its cached pages show of its status is not revalidated`,
+      )
+  }
+}
+
+/** The sites one sweep finishes. */
+const FINISH_MAX = 100
+
+/**
+ * Activates the sites a signup wrote and did not activate, as after a crash: every row of a signup is one batch, so a `provisioning`
+ * site with its primary domain lacks nothing.
+ */
+export async function finishSignups(
+  db: Database,
+  log: { error(error: unknown, message: string): void },
+): Promise<void> {
+  const rows = await db.sql<{ id: string }>`select t.id from cms_tenants t
+    join cms_domains d on d.tenant_id = t.id and d.is_primary = 1 and d.verified_at is not null
+    where t.status = 'provisioning' order by t.created_at, t.id limit ${FINISH_MAX}`
+  for (const { id } of rows)
+    try {
+      await activateTenant(db, id)
+    } catch (error) {
+      log.error(error, `cms: site ${JSON.stringify(id)} could not be activated; the next sweep tries again`)
+    }
 }
 
 function answerOf(row: Row, host: string): Answer {

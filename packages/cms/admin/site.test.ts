@@ -4,9 +4,14 @@ import type { AdminState } from "../src/server/admin/shell.ts"
 import { mountAdmin, pageOf } from "./app.ts"
 import { createApi } from "./api.ts"
 import { mountInvite } from "./invite.ts"
+import { mountPlatform } from "./platform.ts"
+import { mountSignup } from "./signup.ts"
+import { mountSites } from "./sites.ts"
 import { usersPage } from "./users.ts"
 
 type Call = { method: string; url: string; body?: unknown }
+
+const NO_MEMBERS = { items: [], roles: [], nextCursor: null }
 
 /** The admin mounted at `path`, its API answering from `answer`. */
 async function mount(
@@ -18,7 +23,7 @@ async function mount(
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', { url: `https://a.test${path}` })
   const doc = window.document as unknown as Document
   const calls: Call[] = []
-  mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [], ...state }, async (url, init = {}) => {
+  const fetcher = async (url: string, init: RequestInit = {}) => {
     const call: Call = {
       method: init.method ?? "GET",
       url,
@@ -27,7 +32,8 @@ async function mount(
     calls.push(call)
     const [status, body] = answer(call)
     return Response.json(body, { status })
-  })
+  }
+  mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [], ...state }, fetcher)
   await settle()
   const click = async (label: string, within: ParentNode = doc) => {
     const found = [...within.querySelectorAll("button")].find((button) => button.textContent === label)!
@@ -258,6 +264,7 @@ test("the users page mails an invite with its role and lists those that wait; a 
   const items: unknown[] = []
   let refuse = true
   const { doc, calls, click, field } = await mount("/admin/users", (call) => {
+    if (call.url.endsWith("/members")) return [200, NO_MEMBERS]
     if (call.method === "GET") return [200, { items }]
     if (call.method === "DELETE") return [200, { id: (items.pop() as { id: string }).id }]
     if (refuse) return [502, { message: "The invite could not be mailed; try again" }]
@@ -267,7 +274,7 @@ test("the users page mails an invite with its role and lists those that wait; a 
   field("Email")[0]!.value = "new@example.com"
   field("Role")[0]!.value = "editor"
   await click("Invite")
-  expect(calls[1]).toEqual({
+  expect(calls.find(({ method }) => method === "POST")).toEqual({
     method: "POST",
     url: "/admin/api/invites",
     body: { email: "new@example.com", role: "editor" },
@@ -277,7 +284,7 @@ test("the users page mails an invite with its role and lists those that wait; a 
   refuse = false
   await click("Invite")
   expect(doc.querySelector("[role=status]")!.textContent).toBe("Invited new@example.com")
-  expect([...doc.querySelectorAll("tbody td")].slice(0, 2).map((cell) => cell.textContent)).toEqual([
+  expect([...doc.querySelectorAll(".cms-invites tbody td")].slice(0, 2).map((cell) => cell.textContent)).toEqual([
     "new@example.com",
     "editor",
   ])
@@ -292,7 +299,7 @@ test("the users page sends one invite at a time", async () => {
   const { window } = new JSDOM("<!doctype html><body></body>")
   const doc = window.document as unknown as Document
   const api = createApi("/admin", (_url, init) =>
-    init?.method === "POST" ? held.promise : Promise.resolve(Response.json({ items: [] })),
+    init?.method === "POST" ? held.promise : Promise.resolve(Response.json(NO_MEMBERS)),
   )
   const { element, loaded } = usersPage({ doc, api, base: "/admin", open: () => {} })
   await loaded
@@ -316,9 +323,10 @@ test("the invites of an older answer never replace those of a newer one", async 
   const lists = [first.promise, Promise.resolve(Response.json({ items: [row] }))]
   const { window } = new JSDOM("<!doctype html><body></body>")
   const doc = window.document as unknown as Document
-  const api = createApi("/admin", (_url, init) =>
-    init?.method === "POST" ? Promise.resolve(Response.json(row, { status: 201 })) : lists.shift()!,
-  )
+  const api = createApi("/admin", (url, init) => {
+    if (url.endsWith("/members")) return Promise.resolve(Response.json(NO_MEMBERS))
+    return init?.method === "POST" ? Promise.resolve(Response.json(row, { status: 201 })) : lists.shift()!
+  })
   const { element, loaded } = usersPage({ doc, api, base: "/admin", open: () => {} })
   element.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
   await settle()
@@ -330,9 +338,202 @@ test("the invites of an older answer never replace those of a newer one", async 
 
 test("the users page shows why no one can be invited in place of the form", async () => {
   const noInvites = "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts"
-  const { doc } = await mount("/admin/users", () => [200, { items: [] }], [], { noInvites })
+  const { doc } = await mount("/admin/users", () => [200, NO_MEMBERS], [], { noInvites })
   expect(doc.querySelector("form")).toBeNull()
   expect(doc.querySelector("main")!.textContent).toContain(noInvites)
+})
+
+test("the users page lists the members, gives one another role and removes one, where the user may give and take the role", async () => {
+  const joinedAt = "2026-01-01T00:00:00.000Z"
+  let items = [
+    { id: "u1", name: "Ada", email: "ada@example.com", role: "admin", joinedAt },
+    { id: "u/2", role: "author", joinedAt },
+    { id: "u3", email: "cy@example.com", role: "contributor", joinedAt },
+  ]
+  let refuse = true
+  const { doc, calls, click } = await mount("/admin/users", ({ method, url, body }) => {
+    if (url.includes("/invites")) return [200, { items: [] }]
+    if (url.endsWith("?cursor=u3"))
+      return [200, { items: [{ id: "u4", role: "author", joinedAt }], roles: ["author"], nextCursor: null }]
+    if (method === "GET") return [200, { items, roles: ["author", "contributor"], nextCursor: "u3" }]
+    if (refuse) return [409, { message: "A site needs at least one admin" }]
+    items = items.flatMap((one) =>
+      one.id !== "u/2" ? [one] : method === "DELETE" ? [] : [{ ...one, ...(body as { role: string }) }],
+    )
+    return [200, {}]
+  })
+  const rows = () => [...doc.querySelectorAll(".cms-members tbody tr")]
+  const cells = (row: Element) => [...row.children].slice(0, 2).map((cell) => cell.textContent)
+  const roleOf = (row: Element) => row.querySelector("select")!
+  const status = () => doc.querySelector("[role=status]")!.textContent
+  expect(rows().map(cells)).toEqual([
+    ["Ada", "ada@example.com"],
+    ["u/2", ""],
+    ["cy@example.com", "cy@example.com"],
+  ])
+  expect(rows()[0]!.querySelector("select, button")).toBeNull()
+  expect(rows()[0]!.children[2]!.textContent).toBe("admin")
+  expect(roleOf(rows()[1]!).value).toBe("author")
+  await click("Load more")
+  expect(rows()).toHaveLength(4)
+
+  const choose = async (value: string) => {
+    const select = roleOf(rows()[1]!)
+    select.value = value
+    select.dispatchEvent(new (doc.defaultView as unknown as typeof globalThis).Event("change"))
+    await settle()
+  }
+  await choose("contributor")
+  expect(status()).toBe("A site needs at least one admin")
+  expect(roleOf(rows()[1]!).value).toBe("author")
+  refuse = false
+  await choose("contributor")
+  expect([status(), roleOf(rows()[1]!).value]).toEqual(["u/2 is now contributor", "contributor"])
+  doc.defaultView!.confirm = () => false
+  await click("Remove", rows()[1]!)
+  doc.defaultView!.confirm = () => true
+  await click("Remove", rows()[1]!)
+  expect([status(), rows().length]).toEqual(["Removed u/2", 2])
+  expect(calls.filter(({ url }) => url.endsWith("/invites"))).toHaveLength(4)
+  expect(calls.filter(({ method }) => method !== "GET")).toEqual([
+    ...Array(2).fill({ method: "PATCH", url: "/admin/api/members/u%2F2", body: { role: "contributor" } }),
+    { method: "DELETE", url: "/admin/api/members/u%2F2", body: {} },
+  ])
+})
+
+test("the account menu is one link to the page of the user's sites, where the state has one", async () => {
+  const href = "https://base.test/admin/sites"
+  const { doc, calls } = await mount("/admin/none", () => [200, {}], [], { allSites: href })
+  const last = [...doc.querySelectorAll("nav a")].at(-1)!
+  expect([last.textContent, last.getAttribute("href"), calls]).toEqual(["All sites", href, []])
+  const without = await mount("/admin/none", () => [200, {}])
+  expect(without.doc.querySelector("nav")!.textContent).not.toContain("All sites")
+})
+
+test("the page of the user's sites opens each by a link made at the press, and the base site by a plain link", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://base.test/admin/sites",
+  })
+  const doc = window.document as unknown as Document
+  const gone: string[] = []
+  const writes: unknown[] = []
+  const url = "https://b.test/admin/handoff?token=t"
+  let refuse = true
+  let items = [
+    { id: "b", name: "Beta", host: "b.test", role: "author" },
+    { id: "base", name: "Base", host: "base.test", role: "editor" },
+  ]
+  const open = async () => {
+    mountSites(
+      doc,
+      { base: "/admin", sites: true },
+      async (asked, init = {}) => {
+        if ((init.method ?? "GET") === "GET") return Response.json({ items })
+        writes.push([init.method, asked, JSON.parse(String(init.body))])
+        return refuse
+          ? Response.json({ message: 'no site "b" that you may open' }, { status: 404 })
+          : Response.json({ url })
+      },
+      (to) => gone.push(to),
+    )
+    await settle()
+  }
+  const status = () => doc.querySelector("[role=status]")!.textContent
+  const press = async () => {
+    doc.querySelector("button")!.click()
+    await settle()
+  }
+  await open()
+  expect([...doc.querySelectorAll("tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent))).toEqual(
+    [
+      ["Beta", "b.test", "author", "Open this site's admin"],
+      ["Base", "base.test", "editor", "Open this site's admin"],
+    ],
+  )
+  expect(doc.querySelectorAll("button")).toHaveLength(1)
+  expect(doc.querySelector("tbody a")!.getAttribute("href")).toBe("/admin")
+  expect(writes).toEqual([])
+  await press()
+  expect([status(), gone]).toEqual(['no site "b" that you may open', []])
+  refuse = false
+  await press()
+  expect(gone).toEqual([url])
+  expect(writes).toEqual(Array(2).fill(["POST", "/admin/api/sites/b/handoff", {}]))
+  items = []
+  await open()
+  expect(status()).toBe("You are a member of no site yet")
+})
+
+test("the navigation links the platform page for the platform role alone", async () => {
+  const link = async (state: Partial<AdminState>) =>
+    (await mount("/admin/none", () => [200, {}], [], state)).doc.querySelector('a[href="/admin/platform"]')
+  expect(await link({})).toBeNull()
+  expect((await link({ platformRole: true }))!.textContent).toBe("Platform")
+})
+
+test("the platform page shows plan, status, usage and domains of each site, changes the first two and opens no admin", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://base.test/admin/platform",
+  })
+  const doc = window.document as unknown as Document
+  const writes: unknown[] = []
+  const site = {
+    id: "a",
+    name: "Alpha",
+    plan: "old",
+    status: "active",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    domains: [
+      { host: "a.test", verified: true, primary: true },
+      { host: "b.test", verified: false, primary: false },
+    ],
+    usage: { entries: 3, users: 2 },
+  }
+  const made = { ...site, id: "p", name: "Pi", status: "provisioning", domains: [], usage: {} }
+  mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
+    if ((init.method ?? "GET") === "GET")
+      return Response.json({ items: [site, made], plans: ["free", "pro"], nextCursor: null })
+    const body = JSON.parse(String(init.body)) as Record<string, string>
+    writes.push([init.method, url, body])
+    if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
+    return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
+  })
+  await settle()
+  const rows = () => [...doc.querySelectorAll("tbody tr")]
+  const cell = (row: number, at: number) => rows()[row]!.children[at]!
+  const status = () => doc.querySelector("[role=status]")!.textContent
+  const plan = () => rows()[0]!.querySelector("select")!
+  const choose = async (value: string) => {
+    const select = plan()
+    select.value = value
+    select.dispatchEvent(new window.Event("change") as unknown as Event)
+    await settle()
+  }
+  expect([0, 1, 3, 4].map((at) => cell(0, at).textContent)).toEqual([
+    "Alpha (a)",
+    "a.test, b.test (not verified)",
+    "active",
+    "entries: 3, users: 2",
+  ])
+  expect([...cell(0, 1).querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.rel])).toEqual([
+    ["https://a.test", "noreferrer"],
+  ])
+  expect([...plan().options].map(({ value }) => value)).toEqual(["old", "free", "pro"])
+  expect(rows()[1]!.querySelector("select, button")).toBeNull()
+  await choose("free")
+  expect([status(), plan().value]).toEqual(["Changed", "old"])
+  await choose("pro")
+  expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
+  window.confirm = () => true
+  expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["Suspend"])
+  rows()[0]!.querySelector("button")!.click()
+  await settle()
+  expect(cell(0, 3).textContent).toBe("suspended")
+  expect(writes).toEqual([
+    ["PATCH", "/admin/api/platform/a", { plan: "free" }],
+    ["PATCH", "/admin/api/platform/a", { plan: "pro" }],
+    ["PATCH", "/admin/api/platform/a", { status: "suspended" }],
+  ])
 })
 
 test("the page of an invite joins by its button alone, then opens the admin; a refusal is shown", async () => {
@@ -366,6 +567,166 @@ test("the page of an invite joins by its button alone, then opens the admin; a r
     ["/admin/api/invites/accept", { token: "t-1" }],
   ])
   expect(gone).toEqual(["/admin"])
+})
+
+test("the signup page sends the name and the address, says why one is refused and opens the link it is answered", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://a.test/admin/signup",
+  })
+  const doc = window.document as unknown as Document
+  const calls: Array<[string, unknown]> = []
+  const gone: string[] = []
+  const url = "https://ada.sites.example.com/admin/handoff?token=t"
+  const answers = [
+    Response.json({ message: "Taken" }, { status: 409 }),
+    Response.json({ tenant: "ada", url, notice: "No sign-in" }, { status: 201 }),
+    Response.json({ tenant: "ada", url }),
+  ]
+  mountSignup(
+    doc,
+    { base: "/admin", signup: { baseDomain: "sites.example.com" } },
+    async (to, init) => {
+      calls.push([to, JSON.parse(String(init!.body))])
+      return answers.shift()!
+    },
+    (to) => gone.push(to),
+  )
+  expect(doc.querySelector("form")!.textContent).toContain(".sites.example.com")
+  doc.querySelector<HTMLInputElement>("[name=name]")!.value = "Ada"
+  doc.querySelector<HTMLInputElement>("[name=slug]")!.value = "Ada"
+  const send = async () => {
+    doc.querySelector("form")!.dispatchEvent(new window.Event("submit", { cancelable: true }) as unknown as Event)
+    await settle()
+  }
+  await send()
+  expect([doc.querySelector("[role=status]")!.textContent, gone]).toEqual(["Taken", []])
+  expect(doc.querySelector("button")!.disabled).toBe(false)
+  await send()
+  expect([doc.querySelector("[role=status]")!.textContent, gone]).toEqual(["No sign-in", []])
+  expect(doc.querySelector("button")!.disabled).toBe(false)
+  await send()
+  expect(calls).toEqual(Array(3).fill(["/admin/api/signup", { name: "Ada", slug: "ada" }]))
+  expect(gone).toEqual([url])
+})
+
+test("the settings page lists the domains of a site that has them, with the record of one not verified", async () => {
+  const record = { name: "_hamur.shop.com", type: "TXT", value: "hamur-verify=t" }
+  let items: unknown[] = [
+    { host: "a.sites.example.com", verified: true, primary: true },
+    { host: "shop.com", verified: false, primary: false, record },
+  ]
+  let noResolver: string | undefined
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return [200, { items, noResolver }]
+    if (url.endsWith("/check")) {
+      items = [items[0], { host: "shop.com", verified: true, primary: false, record }]
+      return [200, {}]
+    }
+    return method === "POST" ? [422, { message: "No domain" }] : [200, {}]
+  }
+  const { doc, calls, click } = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  const rows = () => [...doc.querySelectorAll(".cms-domains > li")]
+  expect(rows().map((row) => row.querySelectorAll("button").length)).toEqual([0, 2])
+  expect(rows()[1]!.querySelector("code")!.textContent).toBe('_hamur.shop.com TXT "hamur-verify=t"')
+  expect(rows()[1]!.textContent).toContain("Add this DNS record")
+  await click("Check")
+  expect(rows()[1]!.textContent).toContain("Verified")
+  expect(rows()[1]!.textContent).toContain(
+    "Leave this DNS record in place: once it is gone, another site that shows its own takes the domain.",
+  )
+  expect(rows()[0]!.textContent).not.toContain("DNS record")
+  await click("Make primary")
+  doc.defaultView!.confirm = () => true
+  await click("Remove", rows()[1]!)
+  doc.querySelector<HTMLInputElement>("[name=host]")!.value = " x "
+  await click("Add domain")
+  expect(doc.querySelector("main [role=status]:last-of-type")).not.toBeNull()
+  expect(doc.querySelector("main")!.textContent).toContain("No domain")
+  expect(calls.filter(({ method }) => method !== "GET")).toEqual([
+    { method: "POST", url: "/admin/api/domains/shop.com/check", body: {} },
+    { method: "PATCH", url: "/admin/api/domains/shop.com", body: { primary: true } },
+    { method: "DELETE", url: "/admin/api/domains/shop.com", body: {} },
+    { method: "POST", url: "/admin/api/domains", body: { host: "x" } },
+  ])
+  items = [items[0], { host: "shop.com", verified: false, primary: false, record, lostAt: "2026-12-18T10:00:00.000Z" }]
+  const lost = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  expect(lost.doc.querySelector(".cms-domains")!.textContent).toContain(
+    "This site lost shop.com on 2026-12-18: its DNS record was gone and another site showed its own. The site is at a.sites.example.com.",
+  )
+  items = [
+    { host: "shop.com", verified: true, primary: true, record },
+    { host: "a.sites.example.com", verified: true, primary: false },
+  ]
+  const first = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  expect([...first.doc.querySelectorAll(".cms-domains button")].map((button) => button.textContent)).toEqual([
+    "Make primary",
+  ])
+  noResolver = "No resolver"
+  const without = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  expect(without.doc.querySelector("main")!.textContent).toContain("No resolver")
+  expect(without.doc.querySelector<HTMLFormElement>("main form")!.hidden).toBe(true)
+  for (const [can, state] of [
+    [["Cms::settings"], {}],
+    [[], { domains: true }],
+  ] as const) {
+    const none = await mount("/admin/settings", answer, [...can], state)
+    expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
+  }
+})
+
+test("a domain change whose CDN copies could not be purged says so on the settings page", async () => {
+  const notice = "The CDN could not be purged"
+  const record = { name: "_hamur", type: "TXT", value: "hamur-verify=t" }
+  let items: unknown[] = [
+    { host: "a.com", verified: true, primary: true, record },
+    { host: "b.com", verified: true, primary: false, record },
+    { host: "c.com", verified: false, primary: false, record },
+  ]
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return [200, { items }]
+    if (method === "DELETE") items = items.slice(0, 1)
+    return [200, { notice }]
+  }
+  const { doc, click } = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  doc.defaultView!.confirm = () => true
+  const status = () => [...doc.querySelectorAll("main [role=status]")].at(-1)!.textContent
+  await click("Check")
+  expect(status()).toBe(`c.com is verified. ${notice}`)
+  await click("Make primary")
+  expect(status()).toBe(`b.com is the primary domain. ${notice}`)
+  await click("Remove", doc.querySelectorAll(".cms-domains > li")[1])
+  expect(status()).toBe(`Removed b.com. ${notice}`)
+})
+
+test("a domain change is followed by its own read of the list, and one that fails is said beside the change", async () => {
+  const record = { name: "_hamur", type: "TXT", value: "hamur-verify=t" }
+  const items = ["a.com", "b.com", "c.com"].map((host) => ({ host, verified: true, primary: host === "a.com", record }))
+  let broken = false
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return broken ? [503, { message: "No database" }] : [200, { items }]
+    return [200, { host: "d.com" }]
+  }
+  const { doc, calls, click } = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  calls.length = 0
+  const [first, second] = [...doc.querySelectorAll("button")].filter((button) => button.textContent === "Make primary")
+  first!.click()
+  second!.click()
+  await settle()
+  expect(calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
+    "PATCH /admin/api/domains/b.com",
+    "GET /admin/api/domains",
+    "PATCH /admin/api/domains/c.com",
+    "GET /admin/api/domains",
+  ])
+  const status = () => [...doc.querySelectorAll("main [role=status]")].at(-1)!.textContent
+  expect(status()).toBe("c.com is the primary domain")
+  broken = true
+  doc.querySelector<HTMLInputElement>("[name=host]")!.value = "D.com"
+  await click("Add domain")
+  expect(status()).toBe("Added d.com. The list could not be read again: No database")
 })
 
 test("a redirect that does not answer says why", async () => {

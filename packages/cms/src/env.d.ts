@@ -94,6 +94,8 @@ declare module "#hamur/cms/tenancy" {
   export const buildAssetsDir: string
   /** The admin's path with `app.baseURL` before it. */
   export const admin: string
+  /** `cms.tenancy`, or `undefined` when it is `false`. */
+  export const tenancy: import("./types.ts").AdminTenancy | undefined
 }
 
 interface ImportMeta {

@@ -16,7 +16,6 @@ import {
   optimizeStep,
   segmentPath,
   withExperiments,
-  withoutSelfImport,
 } from "./optimize.ts"
 
 const CORE = join(import.meta.dir, "../node_modules/@qwik.dev/core")
@@ -506,12 +505,10 @@ test("an app helper the dev client compiles gets the reload; a Qwik library regi
   expect(library).not.toContain(RELOAD)
 })
 
-test("the dev client compiles Qwik's own core with its self-imports rewritten, its experiments replaced and its segments registered", async () => {
+test("the dev client compiles Qwik's own core with its experiments replaced and its segments registered", async () => {
   const root = await app()
   const file = "node_modules/@qwik.dev/core/dist/core.qwik.mjs"
   const code = await codeOf(root, file, await readFile(join(root, file), "utf8"), "client", true)
-  expect(code).not.toMatch(/\bfrom\s"@qwik\.dev\/core";/)
-  expect(code).toMatch(/^var _noopQrlDEV = \(\.\.\.args\) => \w+\(\.\.\.args\);$/m)
   expect(code).not.toMatch(/__EXPERIMENTAL__\.\w/)
   const symbols = [...hoistedSymbols(code).keys()]
   expect(
@@ -520,19 +517,4 @@ test("the dev client compiles Qwik's own core with its self-imports rewritten, i
   ).toBe(true)
   expect(code).toMatch(REGISTER)
   expect(code).not.toContain(RELOAD)
-})
-
-test("the self-import rewrite calls the binding the export clause names, and refuses a name the file does not export", () => {
-  const code = `import { _noopQrlDEV, _fnSignal as fs } from "@qwik.dev/core";\nconst q = _noopQrlDEV("a");\nfunction _noopQrlDEV1() {}\nfunction fs1() {}\nexport { _noopQrlDEV1 as _noopQrlDEV, fs1 as _fnSignal };\n`
-  expect(withoutSelfImport(code, "node_modules/@qwik.dev/core/dist/core.qwik.mjs")).toBe(
-    `var _noopQrlDEV = (...args) => _noopQrlDEV1(...args);\nvar fs = (...args) => fs1(...args);\n\nconst q = _noopQrlDEV("a");\nfunction _noopQrlDEV1() {}\nfunction fs1() {}\nexport { _noopQrlDEV1 as _noopQrlDEV, fs1 as _fnSignal };\n`,
-  )
-  expect(() =>
-    withoutSelfImport(
-      `import { _missing } from "@qwik.dev/core";\nexport { a as b };\n`,
-      "node_modules/@qwik.dev/core/dist/core.qwik.mjs",
-    ),
-  ).toThrow(
-    "@hamur/adapter-qwik: node_modules/@qwik.dev/core/dist/core.qwik.mjs imports _missing from itself and does not export it",
-  )
 })

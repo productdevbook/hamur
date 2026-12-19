@@ -35,21 +35,30 @@ export interface OriginalPosition {
 }
 
 type Segment = [generatedColumn: number, source: number, line: number, column: number]
+/** Code from this column on, up to the next segment, comes from no source. */
+type Unmapped = [generatedColumn: number]
 
-function decodeLine(text: string, state: { source: number; line: number; column: number }): Segment[] {
-  const segments: Segment[] = []
+function decodeLine(text: string, state: { source: number; line: number; column: number }): Array<Segment | Unmapped> {
+  const segments: Array<Segment | Unmapped> = []
   let generated = 0
   for (const part of text.split(",")) {
     if (!part) continue
     const values = decodeValues(part)
     generated += values[0]!
-    if (values.length < 4) continue
+    if (values.length < 4) {
+      segments.push([generated])
+      continue
+    }
     state.source += values[1]!
     state.line += values[2]!
     state.column += values[3]!
     segments.push([generated, state.source, state.line, state.column])
   }
   return segments
+}
+
+function mappedLine(text: string, state: { source: number; line: number; column: number }): Segment[] {
+  return decodeLine(text, state).filter((segment): segment is Segment => segment.length === 4)
 }
 
 function encode(value: number): string {
@@ -118,13 +127,22 @@ export function shiftMappings(mappings: string, shifts: ColumnShift[]): string {
     .join(";")
 }
 
+function decodeMappings(mappings: string): Array<Array<Segment | Unmapped>> {
+  const state = { source: 0, line: 0, column: 0 }
+  return mappings.split(";").map((text) => decodeLine(text, state))
+}
+
 /**
  * `outer` maps a file to the one file it was made from, `inner` maps that file to its sources; the result
- * maps the first file to `inner`'s sources, with `outer`'s names.
+ * maps the first file to `inner`'s sources, with `outer`'s names. A list has the mappings of each source of `outer`
+ * over one file of its own: the sources keep their indices, and one without mappings its positions. Code that either map
+ * says comes from no source stays so, or it would take the position of the code before it on the line.
  */
-export function composeMappings(outer: string, inner: string): string {
-  const state = { source: 0, line: 0, column: 0 }
-  const innerLines = inner.split(";").map((text) => decodeLine(text, state))
+export function composeMappings(outer: string, inner: string | ReadonlyArray<string | undefined>): string {
+  const single = typeof inner === "string"
+  const decoded = (single ? [inner] : inner).map((mappings) =>
+    mappings === undefined ? undefined : decodeMappings(mappings),
+  )
   const at = { source: 0, line: 0, column: 0, name: 0 }
   const last = { source: 0, line: 0, column: 0, name: 0 }
   return outer
@@ -132,22 +150,39 @@ export function composeMappings(outer: string, inner: string): string {
     .map((text) => {
       let generated = 0
       let previous = 0
+      let mapped = false
       const encoded: string[] = []
+      const unmapped = () => {
+        if (!mapped) return
+        encoded.push(encode(generated - previous))
+        previous = generated
+        mapped = false
+      }
       for (const part of text.split(",")) {
         if (!part) continue
         const values = decodeValues(part)
         generated += values[0]!
-        if (values.length < 4) continue
+        if (values.length < 4) {
+          unmapped()
+          continue
+        }
         at.source += values[1]!
         at.line += values[2]!
         at.column += values[3]!
         if (values.length > 4) at.name += values[4]!
+        const lines = decoded[single ? 0 : at.source]
         let found: Segment | undefined
-        for (const segment of innerLines[at.line] ?? []) {
-          if (segment[0] > at.column) break
-          found = segment
+        if (lines) {
+          for (const segment of lines[at.line] ?? []) {
+            if (segment[0] > at.column) break
+            found = segment.length === 4 ? segment : undefined
+          }
+          if (found && !single) found = [found[0], at.source, found[2], found[3]]
+        } else found = [at.column, at.source, at.line, at.column]
+        if (!found) {
+          unmapped()
+          continue
         }
-        if (!found) continue
         let segment =
           encode(generated - previous) +
           encode(found[1] - last.source) +
@@ -160,6 +195,7 @@ export function composeMappings(outer: string, inner: string): string {
         previous = generated
         ;[, last.source, last.line, last.column] = found
         encoded.push(segment)
+        mapped = true
       }
       return encoded.join(",")
     })
@@ -180,7 +216,7 @@ export function mergeMappings(pieces: MapPiece[]): string {
   for (const { map, line, sourceLine = 0, sourceColumn = 0 } of pieces) {
     const state = { source: 0, line: 0, column: 0 }
     map.mappings.split(";").forEach((text, index) => {
-      const segments = decodeLine(text, state)
+      const segments = mappedLine(text, state)
       if (segments.length === 0) return
       const list = generated.get(line + index) ?? []
       for (const [column, , srcLine, srcColumn] of segments)
@@ -236,15 +272,60 @@ export function splitInlineMap(content: string): { code: string; tail: string; e
   return { code: content.slice(0, start), tail: content.slice(start), encoded: match[1] }
 }
 
+/** `code` ending with `map` as an inline map comment. */
+export function withInlineMap(code: string, map: SourceMapV3): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(map))
+  let binary = ""
+  for (let at = 0; at < bytes.length; at += 8192) binary += String.fromCharCode(...bytes.subarray(at, at + 8192))
+  return `${code}\n${INLINE_PREFIX}${btoa(binary)}`
+}
+
 /** True when `content` ends with an inline source map comment. */
 export function hasInlineMap(content: string): boolean {
   return INLINE_MAP.test(content)
 }
 
+const DATA_MAP = /\/\/[#@] sourceMappingURL=data:\S*/g
+
+/** `written` with every line that is not in `code` blanked, so that it says nothing `code` does not; positions stay. */
+function linesIn(written: string, code: string): string {
+  return written
+    .split("\n")
+    .map((line) => (code.includes(line.trim()) ? line : line.replace(/\S/g, " ")))
+    .join("\n")
+}
+
 /**
- * Bun ignores the `//# sourceMappingURL` a plugin puts at the end of its `contents` and keeps the plugin
- * output as the `content` of the position it maps to. When `content` ends with an inline map, maps the position once
- * more through it, to the original line, column and source text; any other position comes back as it was.
+ * A browser bundle's map with the positions of each module that ends with an inline map taken through it, to the file as
+ * written. The text of that file may hold what the build took out for the browser, such as server code, so only its lines
+ * that are in the module Bun bundled stay, and no inline map is left in `sourcesContent`.
+ */
+export function throughInlineMaps<T extends RawSourceMap>(map: T): T {
+  if (!map.sourcesContent?.some((content) => content?.includes("sourceMappingURL=data:"))) return map
+  const inner: Array<string | undefined> = []
+  const sourcesContent = map.sourcesContent.map((content, index) => {
+    if (!content) return content
+    const { code, encoded } = splitInlineMap(content)
+    const bundled = code.replace(DATA_MAP, "")
+    const module = encoded === undefined ? undefined : decodeInlineMap(encoded)
+    if (module?.sources?.length !== 1 || typeof module.mappings !== "string") return bundled
+    try {
+      decodeMappings(module.mappings)
+    } catch {
+      return bundled
+    }
+    inner[index] = module.mappings
+    const written = module.sourcesContent?.[0]
+    return typeof written === "string" ? linesIn(written, bundled) : null
+  })
+  return { ...map, mappings: composeMappings(map.mappings, inner), sourcesContent }
+}
+
+/**
+ * Bun's dev bundler ignores the `//# sourceMappingURL` a plugin puts at the end of its `contents`, as `Bun.build` does
+ * without `inputSourcemaps`, and keeps the plugin output as the `content` of the position it maps to. When `content`
+ * ends with an inline map, maps the position once more through it, to the original line, column and source text; any
+ * other position comes back as it was.
  */
 export function throughInlineMap(position: OriginalPosition): OriginalPosition {
   const encoded = position.content?.match(INLINE_MAP)?.[1]
@@ -273,7 +354,7 @@ export function createSourceMapper(map: RawSourceMap): (line: number, column: nu
   const state = { source: 0, line: 0, column: 0 }
   return (line, column) => {
     if (line < 1 || line > lines.length) return undefined
-    while (decoded.length < line) decoded.push(decodeLine(lines[decoded.length]!, state))
+    while (decoded.length < line) decoded.push(mappedLine(lines[decoded.length]!, state))
     let found: Segment | undefined
     for (const segment of decoded[line - 1]!) {
       if (segment[0] > column - 1) break

@@ -228,7 +228,7 @@ export default fromVite({
 });
 `
 
-test("under hamur dev a page imports virtual:x on the server and in the client bundle, and the resolveId warning is logged once", async () => {
+test("under hamur dev a page imports virtual:x on the server and in the client bundle, and a resolveId without a filter logs no warning", async () => {
   devRoot = await mkdtemp(join(tmpdir(), "hamur-vite-compat-dev-"))
   await cp(join(import.meta.dir, "fixtures/dev-server"), devRoot, { recursive: true })
   await writeFile(
@@ -266,16 +266,5 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
     "virtual 1 page",
   )
   await clientBundle(base, " page</main>")
-  expect(output.split("\n").filter((line) => line.includes('vite plugin "x" resolves every import'))).toEqual([
-    expect.stringContaining(
-      "[hamur] " +
-        diagnostic(
-          {
-            code: "HAMUR_W6606",
-            message: `vite plugin "x" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
-          },
-          {},
-        ),
-    ),
-  ])
+  expect(output).not.toContain('vite plugin "x"')
 }, 120_000)

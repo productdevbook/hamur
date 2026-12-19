@@ -83,7 +83,7 @@ function sessionMount(hamur: HamurContext): SingleUseMount | null {
   }
 }
 
-/** The build check of the `session` mount for single-use challenges and tokens, and what the first call and the start read. */
+/** The build check of the `session` mount for the single-use challenges and tokens of the app and of the modules (`auth:singleUse`), and what the first call and the start read. */
 export function setupSingleUse(hamur: HamurContext): void {
   let inProcess: string | undefined
   addTemplate({
@@ -91,9 +91,11 @@ export function setupSingleUse(hamur: HamurContext): void {
     getContents: (ctx) =>
       `export const singleUse = ${JSON.stringify({ preset: ctx.options.preset, ...(inProcess === undefined ? {} : { inProcess }) })};\n`,
   })
-  hamur.hooks.hook("build:before", () => {
+  hamur.hooks.hook("build:before", async () => {
     inProcess = undefined
-    const [name] = usedNames(hamur)
+    const uses: string[] = usedNames(hamur)
+    await hamur.hooks.callHook("auth:singleUse", uses)
+    const [name] = uses
     if (name === undefined) return
     const mount = sessionMount(hamur)
     if (mount === null) return

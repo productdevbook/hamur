@@ -5,18 +5,13 @@ import { browserDescribe, browserTest, dev, editFileAtomically, SERVER_TIMEOUT, 
 const FILTERED = `{
   name: "x",
   resolveId: { filter: { id: /^virtual:/ }, handler: (id) => "\\0" + id },
-  load: (id) => (id === "\\0virtual:made" ? 'import * as library from "LIBRARY"; export default typeof library;' : null),
+  load: (id) => (id === "\\0virtual:made" ? 'import "../utils/label"; import * as library from "LIBRARY"; export default typeof library;' : null),
 }`
-/** Each try on a fresh dev server: past 512 files Bun's dev server can read a file as stale and reload the page (oven-sh/bun#48078). */
-const TRIES_AFTER_A_FAILURE = 2
-/** Without hot updates a reload takes seconds. */
-const SHOWN_MS = 20_000
-/** `keeps`: an edit of the page leaves the modules it imports alone. */
 const PLUGINS = [
-  { name: "a transform", plugin: `{ name: "x", transform: () => null }`, keeps: true },
-  { name: "a load", plugin: `{ name: "x", load: () => null }`, keeps: true },
-  { name: "a filtered resolveId and a load", plugin: FILTERED, keeps: true, made: true },
-  { name: "a resolveId without a filter", plugin: `{ name: "x", resolveId: () => null }`, keeps: false },
+  { name: "a transform", plugin: `{ name: "x", transform: () => null }` },
+  { name: "a load", plugin: `{ name: "x", load: () => null }` },
+  { name: "a filtered resolveId and a load", plugin: FILTERED, made: true },
+  { name: "a resolveId without a filter", plugin: `{ name: "x", resolveId: () => null }` },
 ]
 const script = (made?: boolean) =>
   `import { label } from "../utils/label";\n${made ? `import made from "virtual:made";\n` : `const made = "none";\n`}`
@@ -36,7 +31,7 @@ const LABEL = `const page = globalThis as { __labelRuns?: number };\npage.__labe
 
 browserDescribe("dev with a Vite plugin", () => {
   for (const [library, { file, source }] of Object.entries(PAGES))
-    for (const { name, plugin, keeps, made } of PLUGINS)
+    for (const { name, plugin, made } of PLUGINS)
       describe(`conformance-${library}, a plugin with ${name}`, () => {
         let server: Awaited<ReturnType<typeof dev>>
         beforeEach(async () => {
@@ -79,23 +74,19 @@ browserDescribe("dev with a Vite plugin", () => {
               () => page.heading(),
               (heading) => heading === "Edited",
               "the edited heading",
-              SHOWN_MS,
             )
             await page.settle()
-            if (keeps) {
-              expect(await count()).toBe(1)
-              expect(await page.evaluate("window.__labelRuns")).toBe(1)
-            }
+            expect(await count()).toBe(1)
+            expect(await page.evaluate("window.__labelRuns")).toBe(1)
             await click()
 
             await editFileAtomically(server.root, "app/utils/label.ts", (text) => text.replace("one", "two"))
-            await page.waitForText(`Label: two, ${suffix}`, SHOWN_MS)
+            await page.waitForText(`Label: two, ${suffix}`)
             await page.settle()
             await click()
             expect(page.problems()).toEqual([])
           },
           TEST_TIMEOUT,
-          TRIES_AFTER_A_FAILURE,
         )
       })
 })

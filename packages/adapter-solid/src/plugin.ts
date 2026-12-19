@@ -15,9 +15,7 @@ const CLIENT_RUNTIME = join(import.meta.dir, "runtime/client.ts")
 const HYDRATION_DEV = join(import.meta.dir, "runtime/hydration-dev.ts")
 const WEB_IMPORT = /^import\s*\{([^}]*)\}\s*from\s*(["'])@solidjs\/web\2;?/gm
 const PORTAL_SPECIFIER = /^Portal(?:\s+as\s+[\w$]+)?$/
-const SHIMS: Record<string, string> = {
-  "solid-js": slashPath(join(import.meta.dir, "runtime/hmr-solid.ts")),
-}
+const SHIM = join(import.meta.dir, "runtime/hmr-solid.ts")
 const ROUTE_MODULE = /(^|\/)((pages|layouts)\/|app\.[jt]sx$)/
 const WINDOWS = /^[A-Za-z]:[\\/]/
 const NODE_MODULES = /[\\/]node_modules[\\/]/
@@ -180,17 +178,30 @@ export function appModuleId(rootDir: string, buildDir: string): (path: string) =
   }
 }
 
-/**
- * Points the `solid-js` import and export statements of an app module at the dev shim.
- * Done on the source, not with `onResolve`: Bun's dev bundler re-sends a module an `onResolve` redirected, with the
- * `solid-js` it re-exports, on every hot update of an importer, which evaluates a second Solid. Only statements that
- * start a line are rewritten, so strings and comments keep their text.
- */
-export function shimImports(source: string): string {
-  return source.replace(
-    /^(\s*(?:(?:import|export)\b[^;'"`]*?\bfrom\s*|import\s*))(["'])(solid-js)\2/gm,
-    (_, statement: string, quote: string, specifier: string) => `${statement}${quote}${SHIMS[specifier]}${quote}`,
-  )
+/** The id `refreshTransform` gives an app's or a layer's `.tsx` or `.jsx` module, and whether it is a route's; `undefined` for any other file. */
+function hotModules({ rootDir, buildDir }: Pick<AdapterBuildContext, "rootDir" | "buildDir">) {
+  const appModule = appModuleId(rootDir, buildDir)
+  return (path: string): { id: string; route: boolean } | undefined => {
+    if (NODE_MODULES.test(path) || !/\.[jt]sx$/.test(path)) return undefined
+    const id = appModule(path)
+    if (id !== undefined) return { id, route: ROUTE_MODULE.test(id) }
+    const layerRoute = slashPath(relative(rootDir, path))
+    return ROUTE_MODULE.test(layerRoute) ? { id: layerRoute, route: true } : undefined
+  }
+}
+
+/** Resolves the `solid-js` of every module `refreshTransform` wraps to the dev shim; `solidDevBuild` has written its file by then. */
+export function solidShim(ctx: Pick<AdapterBuildContext, "rootDir" | "buildDir">): Bun.BunPlugin {
+  const hotModule = hotModules(ctx)
+  return {
+    name: "hamur-solid-shim",
+    setup(build) {
+      const solid = solidDevFiles(ctx.rootDir)["solid-js"]!
+      build.onResolve({ filter: new RegExp(`^${solid.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) }, ({ importer }) =>
+        hotModule(importer) ? { path: SHIM } : undefined,
+      )
+    },
+  }
 }
 
 /** The server build takes `Portal` from the adapter, because @solidjs/web's server `Portal` renders nothing. */
@@ -226,6 +237,7 @@ export async function compileSolid(path: string, input: string, target: "client"
 export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuildContext): AdapterTransform {
   const hot = hmr && target === "client"
   const appModule = appModuleId(rootDir, buildDir)
+  const hotModule = hotModules({ rootDir, buildDir })
   return {
     name: `hamur-solid-${target}`,
     filter: { id: /\.(?:[jt]sx|mdx)$/ },
@@ -240,13 +252,8 @@ export function solidPlugin({ target, dev, hmr, rootDir, buildDir }: AdapterBuil
           if (file !== undefined) source = locateJsx(source, file)
         }
       }
-      if (hot && !mdx) {
-        const id = appModule(path)
-        const layerRoute = id === undefined ? slashPath(relative(rootDir, path)) : undefined
-        if (id !== undefined) source = shimImports(refreshTransform(source, { id, route: ROUTE_MODULE.test(id) }).code)
-        else if (ROUTE_MODULE.test(layerRoute!))
-          source = shimImports(refreshTransform(source, { id: layerRoute!, route: true }).code)
-      }
+      const module = hot ? hotModule(path) : undefined
+      if (module) source = refreshTransform(source, module).code
       return { code: await compileSolid(path, source, target), loader: "js" }
     },
   }

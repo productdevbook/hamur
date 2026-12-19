@@ -4,7 +4,7 @@ The docs have the short version of this file, [Contributing](apps/web/content/16
 
 ## Setup
 
-Bun 1.4.5 or newer.
+Bun 1.5.0 or newer.
 
 ```sh
 bun install

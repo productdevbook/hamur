@@ -2,7 +2,9 @@ import { expect, test } from "bun:test"
 import { createAppContext } from "../app/app.ts"
 import type { Head } from "../app/head.ts"
 import { createHead } from "../app/head.ts"
+import { documentComponents, documentFiles } from "../app/document-components.ts"
 import { createState } from "../app/state.ts"
+import type { MdRoot } from "../markdown/ast.ts"
 import { markWaiting, renderInPasses } from "./index.ts"
 
 const appContext = () => createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
@@ -75,6 +77,28 @@ test("a render that never settles stops at 8 passes and returns the last render"
   expect(passes).toBe(8)
   expect(result).toBe(8)
   expect(disposed).toEqual([1, 2, 3, 4, 5, 6, 7].map((pass) => `pass ${pass}`))
+})
+
+test("a document whose component file still loads causes another pass on its own, and the file's error ends the render", async () => {
+  const value: MdRoot = ["root", {}, ["alert", {}]]
+  const render = async (load: () => Promise<{ default: unknown }>) => {
+    const files = documentFiles({ alert: load })
+    const app = appContext()
+    const { head } = recordingHead()
+    const passes: string[][] = []
+    const result = await renderInPasses({
+      app,
+      head,
+      render: () => {
+        const { components, loading } = documentComponents<string>(app, value, files, undefined)
+        passes.push(Object.keys(components))
+        return loading ? "" : components.alert!
+      },
+    })
+    return { result, passes }
+  }
+  expect(await render(async () => ({ default: "alert" }))).toEqual({ result: "alert", passes: [[], ["alert"]] })
+  await expect(render(() => Promise.reject(new Error("alert broke")))).rejects.toThrow("alert broke")
 })
 
 test("a lazy entry does not cause another pass", async () => {

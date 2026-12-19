@@ -5,11 +5,20 @@ import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
+import { HAMUR_E5103 } from "../../auth/src/diagnostics/HAMUR_E5103.ts"
+import { HAMUR_E5122 } from "../../auth/src/diagnostics/HAMUR_E5122.ts"
 import { HAMUR_E7116 } from "./diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "./diagnostics/HAMUR_E7118.ts"
-import { HAMUR_E7119 } from "./diagnostics/HAMUR_E7119.ts"
 import { HAMUR_W7117 } from "./diagnostics/HAMUR_W7117.ts"
 
+const tenantIsr = (why: string) =>
+  `routeRules["/blog/**"] sets isr, and this app serves tenants: ${why}; use swr or cache instead of isr`
+const VERCEL_ISR = tenantIsr(
+  "the vercel preset revalidates an isr page at the deployment's own host only and can answer a tenant's visitor with the base site's prerendered page",
+)
+const NETLIFY_ISR = tenantIsr(
+  "the netlify preset keeps an isr page in Netlify's durable cache, which is not known to keep one per host, so one tenant's page could answer another's",
+)
 const PACKAGES = join(import.meta.dir, "../..")
 const TIMEOUT = 120_000
 const KEY = Buffer.from(new Uint8Array(32).fill(7)).toString("base64url")
@@ -62,6 +71,7 @@ async function appOf(
     site?: string
     cms?: string
     migrate?: "start"
+    wrangler?: string
   } = {},
 ) {
   const { storage = "{}", routeRules = "{}", connections = CLIENT, site = "{}", cms = "cms()" } = options
@@ -86,7 +96,7 @@ export default defineConfig(() => ({
       "app/pages/index.ts": `export default () => "home";`,
       "content.config.ts": 'export default { collections: { blog: { type: "page", source: "blog/**/*.md" } } }',
       "server/db/client.ts": "export default {}",
-      "wrangler.json": '{ "r2_buckets": [{ "binding": "BLOB", "bucket_name": "x" }] }',
+      "wrangler.json": options.wrangler ?? '{ "r2_buckets": [{ "binding": "BLOB", "bucket_name": "x" }] }',
       "server/index.ts": 'export { page, publish } from "./routes.ts";\n',
       "server/routes.ts": ROUTES,
     },
@@ -146,7 +156,7 @@ test.each(["vercel", "netlify", "cloudflare"])(
 )
 
 test(
-  "an isr rule fails a vercel build with @hamur/cms, and a netlify build with tenants only",
+  "an isr rule fails a vercel build with @hamur/cms, and with tenants the core refuses it on vercel and netlify",
   async () => {
     const storage = '{ "cache:tags": dbStorage({}) }'
     const routeRules = '{ "/blog/**": { isr: 60 } }'
@@ -156,8 +166,8 @@ test(
     expect(await beforeBuild(await appOf("netlify", { storage, routeRules }))).toBe("")
 
     const site = '{ tenants: [{ id: "a", url: "https://a.example.com", hosts: ["a.example.com"] }] }'
-    const app = await appOf("netlify", { storage, routeRules, site })
-    expect(await buildError(app)).toBe(diagnostic(HAMUR_E7119, { pattern: '"/blog/**"' }))
+    expect(await buildError(await appOf("netlify", { storage, routeRules, site }))).toBe(NETLIFY_ISR)
+    expect(await buildError(await appOf("vercel", { storage, routeRules, site }))).toBe(VERCEL_ISR)
     expect(await beforeBuild(await appOf("vercel", { storage, routeRules: '{ "/blog/**": { swr: 60 } }' }))).toBe("")
   },
   TIMEOUT,
@@ -166,12 +176,34 @@ test(
 test(
   "an isr rule fails a netlify build whose only tenants come from the CMS's tenant source",
   async () => {
-    const storage = '{ "cache:tags": dbStorage({}) }'
+    const storage = '{ "cache:tags": dbStorage({}), session: dbStorage({}) }'
     const routeRules = '{ "/blog/**": { isr: 60 } }'
     const cms = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
-    expect(await beforeBuild(await appOf("netlify", { storage, routeRules, cms }))).toBe(
-      diagnostic(HAMUR_E7119, { pattern: '"/blog/**"' }),
+    expect(await buildError(await appOf("netlify", { storage, routeRules, cms }))).toBe(NETLIFY_ISR)
+  },
+  TIMEOUT,
+)
+
+test(
+  "with cms.tenancy the session mount must count the handoff's tokens, and without it the default mount builds",
+  async () => {
+    const cms = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
+    const tags = '"cache:tags": dbStorage({})'
+    const wrangler = JSON.stringify({
+      r2_buckets: [{ binding: "BLOB", bucket_name: "x" }],
+      kv_namespaces: [{ binding: "SESSION", id: "x" }],
+    })
+    const use = { name: "cms.tenancy", what: "tokens" }
+    expect(await buildError(await appOf("cloudflare", { storage: `{ ${tags} }`, cms, wrangler }))).toBe(
+      diagnostic(HAMUR_E5103, { ...use, reason: "uses cloudflare-kv on the cloudflare preset" }),
     )
+    expect(await beforeBuild(await appOf("cloudflare", { storage: `{ ${tags} }`, wrangler }))).toBe("")
+    for (const preset of ["vercel", "netlify", "cloudflare"]) {
+      expect(await buildError(await appOf(preset, { storage: `{ ${tags} }`, cms }))).toBe(diagnostic(HAMUR_E5122, use))
+      expect(await beforeBuild(await appOf(preset, { storage: `{ ${tags}, session: dbStorage({}) }`, cms }))).toBe("")
+      expect(await beforeBuild(await appOf(preset, { storage: `{ ${tags} }` }))).toBe("")
+    }
+    expect(await beforeBuild(await appOf("bun", { cms }))).toBe("")
   },
   TIMEOUT,
 )

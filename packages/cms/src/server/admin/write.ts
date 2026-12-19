@@ -9,7 +9,8 @@ export const answerMessage = (status: number, message: string): Response =>
 
 /**
  * `Sec-Fetch-Site` when the browser sends it, else the `Origin` header against the site's origin: the tenant's, scheme and port
- * included, under `app.origin`, else the request's host; `Origin: null` never passes. A request with neither is no browser's.
+ * included, or the host of it that was asked, under `app.origin`, else the request's host; `Origin: null` never passes. A request with
+ * neither is no browser's.
  */
 function sameOrigin(event: HamurEvent): boolean {
   const { headers } = event.request

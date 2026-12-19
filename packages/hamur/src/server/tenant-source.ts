@@ -4,7 +4,7 @@ import { tenantEntryProblems } from "../shared/tenant-check.ts"
 import { tenantRequestHost } from "./config.ts"
 import { requestStore } from "./context.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
-import { unlistedForwardedHost } from "./utils.ts"
+import { ownRequestURL, unlistedForwardedHost } from "./utils.ts"
 
 /** The default export of the server file `addTenantSource` names: it answers a host that `site.tenants` does not list. */
 export interface TenantSource {
@@ -36,6 +36,12 @@ export interface TenantResolver {
   readonly failed: SiteConfig
   /** Whether `host` is the base site's own: the host of `site.url` or of the public origin. */
   baseHost(host: string): boolean
+  /** Who serves `host` by the config: the base site, or a tenant of the config list; `undefined` for a host the source is asked of. */
+  configured(host: string): "base" | "listed" | undefined
+  /** Drops the source's kept answer or miss of each of `hosts`, so the next request of it asks again; a lookup that is running is not kept. */
+  forget(hosts: readonly string[]): void
+  /** Milliseconds after a write for which an instance may still keep what the source answered before it. */
+  readonly answerLife: number
   /** Whether the config list holds tenant `id`, which the source's answers never take. */
   listed(id: string): boolean
   /** The tenant of `id`: the config list's entry, the base site for `"base"`, else the source's `byId` answer or, without `byId`, its answer for the primary host of an id this instance has served. Rejects with the source's error, which it logs. */
@@ -50,6 +56,7 @@ const KEPT_HOSTS = 10_000
 const MISSED_HOSTS = 1_000
 /** Milliseconds a lookup has to answer before it counts as failed. */
 const LOOKUP_TIMEOUT = 5_000
+const ANSWER_LIFE = LOOKUP_TIMEOUT + MAX_AGE * 1000
 
 const seconds = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback
@@ -120,6 +127,9 @@ export function createTenantResolver(options: {
     return missId(id)
   }
 
+  /** Counts `forget`, so an answer read before one is asked again instead of kept. */
+  let forgets = 0
+
   const isBase = (host: string) => baseHosts().includes(host)
 
   /** The source's answer, which has `LOOKUP_TIMEOUT` to come; a failure is logged as the source failing for `asked`. */
@@ -168,7 +178,9 @@ export function createTenantResolver(options: {
   }
 
   async function ask(from: TenantSource, host: string): Promise<SiteConfig | undefined> {
+    const before = forgets
     const answer = await answerOf(() => from.lookup(host), `host ${JSON.stringify(host)}`)
+    if (forgets !== before) return ask(from, host)
     if (answer === undefined || answer === null) return miss(host)
     const tenant = checked(answer, undefined, host)
     if (Array.isArray(tenant)) return drop(host, tenant)
@@ -179,7 +191,9 @@ export function createTenantResolver(options: {
   }
 
   async function askId(byId: NonNullable<TenantSource["byId"]>, id: string): Promise<SiteConfig | undefined> {
+    const before = forgets
     const answer = await answerOf(() => byId(id), `id ${JSON.stringify(id)}`)
+    if (forgets !== before) return askId(byId, id)
     if (answer === undefined || answer === null) return missId(id)
     const tenant = checked(answer, id)
     if (Array.isArray(tenant)) return dropId(id, tenant)
@@ -238,6 +252,15 @@ export function createTenantResolver(options: {
     answered,
     known,
     baseHost: isBase,
+    configured: (host) => (tenants.has(host) ? "listed" : isBase(host) ? "base" : undefined),
+    forget(hosts) {
+      forgets++
+      for (const host of hosts) {
+        kept.delete(host)
+        missed.delete(host)
+      }
+    },
+    answerLife: LOOKUP_TIMEOUT + maxAge,
     listed: (id) => ids.has(id),
     failed: Object.freeze({
       ...site,
@@ -289,6 +312,26 @@ export function listedTenantId(id: string): boolean {
   return runningAppTenants()?.listed(id) === true
 }
 
+/** Who serves `host` by the running app's config, so a tenant source's answer with that host is dropped: the base site, or a tenant of `site.tenants`. */
+export function configuredHost(host: string): "base" | "listed" | undefined {
+  return runningAppTenants()?.configured(host)
+}
+
+/** Whether the running app's tenant source answers `host` with a tenant, kept and bounded as for a request of that host. Rejects with the source's error, which is logged. */
+export async function sourceAnswers(host: string): Promise<boolean> {
+  return (await runningAppTenants()?.answered(host)) !== undefined
+}
+
+/** Milliseconds after a write for which any instance may still serve a tenant the source answered before it: the time a lookup has, then `maxAge`. */
+export function tenantAnswerLife(): number {
+  return runningAppTenants()?.answerLife ?? ANSWER_LIFE
+}
+
+/** Drops what this instance keeps of `hosts` from the running app's tenant source, after a write moved one of them to another tenant; other instances keep theirs for `maxAge`. */
+export function forgetTenantHosts(hosts: readonly string[]): void {
+  runningAppTenants()?.forget(hosts)
+}
+
 /**
  * The tenant of the request a cache's `invalidate`, `expire` or `resolveKeys` names, resolved as the app handler does. While the
  * tenant source fails, a host takes the tenant this instance last had for it (`known`); a host it never had rejects with the source's error.
@@ -329,10 +372,26 @@ async function findTenant(resolver: TenantResolver, event: HamurEvent, host: str
   state.tenant = (await resolver.resolve(host)) ?? null
 }
 
+const callers = new WeakMap<Request, HamurEvent | null>()
+
+/** An in-process `$fetch`: the request is served as the tenant `caller` was resolved to, or as the base site when no request made it. */
+export function linkTenant(request: Request, caller: HamurEvent | undefined): void {
+  callers.set(request, caller ?? null)
+}
+
+/** The `client` of a request: that of the event which called it in process, `undefined` for one from outside. */
+export function clientOf(request: Request): HamurEvent | null | undefined {
+  const caller = callers.get(request)
+  if (!caller) return caller
+  const { client } = eventInternals(caller)
+  return client === undefined ? caller : client
+}
+
 /** Whether the app handler matched the request to no tenant while its own host is not the base site's: a host nobody owns. False for an app without tenants, a prerender request and a request no app handler resolved. */
 export function unownedRequestHost(event: HamurEvent): boolean {
-  const { tenantResolver, tenant } = eventInternals(event)
+  const { tenantResolver, tenant, unownedHost } = eventInternals(event)
   if (!tenantResolver?.active || tenant !== null) return false
+  if (unownedHost !== undefined) return unownedHost
   const host = tenantRequestHost(event)
   return host !== undefined && !tenantResolver.baseHost(host)
 }
@@ -340,13 +399,23 @@ export function unownedRequestHost(event: HamurEvent): boolean {
 /**
  * Resolves the request's tenant once, before the middleware and the route rules. Under `server.trustProxy` an `X-Forwarded-Host`
  * that a `server.allowedHosts` list does not name is taken only when the source answers it with a tenant; else the request's own
- * host is matched. A failing source answers 503, with the request's site `failed`, never the base site.
+ * host is matched. A failing source answers 503, with the request's site `failed`, never the base site. An in-process request takes
+ * the tenant and the origin of the request it was made in, never those of its own host and headers.
  */
 export async function resolveRequestTenant(resolver: TenantResolver | undefined, event: HamurEvent): Promise<void> {
   if (!resolver) return
   const state = eventInternals(event)
   state.tenantResolver = resolver
   if (!resolver.active) return
+  const caller = callers.get(event.request)
+  if (caller !== undefined) {
+    const from = caller && eventInternals(caller)
+    state.tenant = (from?.tenantResolver === resolver && from.tenant) || null
+    state.ownOrigin = caller ? ownRequestURL(caller).origin : event.url.origin
+    state.unownedHost = caller !== null && unownedRequestHost(caller)
+    if (state.tenant === resolver.failed) throw createError({ status: 503 })
+    return
+  }
   const host = tenantRequestHost(event)
   if (host === undefined) {
     state.tenant = null

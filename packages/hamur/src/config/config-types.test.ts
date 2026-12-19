@@ -76,10 +76,11 @@ test("build.target is not a config key any more; experimental holds only webmcp"
 })
 
 test("HOOK_NAMES lists every hook of HamurHooks", () => {
-  // The core type program includes packages/content, packages/db, packages/fonts, packages/icon and packages/scripts, whose augmentations add their own `content:`, `db:`, `fonts:`, `icon:` and `scripts:` hooks to HamurHooks.
+  // The core type program includes packages/auth, packages/content, packages/db, packages/fonts, packages/icon and packages/scripts, whose augmentations add their own `auth:`, `content:`, `db:`, `fonts:`, `icon:` and `scripts:` hooks to HamurHooks.
   const missing: Exclude<
     keyof HamurHooks,
     | (typeof HOOK_NAMES)[number]
+    | `auth:${string}`
     | `content:${string}`
     | `db:${string}`
     | `fonts:${string}`

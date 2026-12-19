@@ -3,7 +3,7 @@ import { ADAPTER_CONTRACT, defineAdapter } from "hamur/adapter"
 import { clientComponentModule, onlyIslandUses, serverComponentModule } from "hamur/adapter/build"
 import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E4301 } from "./diagnostics/HAMUR_E4301.ts"
-import { solidDevBuild, solidHydrationPlugin, solidPlugin } from "./plugin.ts"
+import { solidDevBuild, solidHydrationPlugin, solidPlugin, solidShim } from "./plugin.ts"
 import { svgComponent } from "./svg.ts"
 import { markdownComponent } from "./markdown-page.ts"
 import { mdx } from "./mdx-page.ts"
@@ -30,7 +30,7 @@ export default defineAdapter({
   errorPage: "@hamur/adapter-solid/error-page",
   plugins: (ctx) => {
     assertSolid2(ctx.rootDir)
-    return []
+    return ctx.dev && ctx.hmr && ctx.target === "client" ? [solidShim(ctx)] : []
   },
   transforms: (ctx) => [
     solidPlugin(ctx),

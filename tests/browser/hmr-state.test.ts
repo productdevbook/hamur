@@ -43,6 +43,7 @@ const LIBRARIES = {
     withoutRuntime: (root: string) =>
       withoutHmrRuntime(root, "solid", [
         ["src/plugin.ts", /const hot = hmr && target === "client"/, "const hot = false"],
+        ["src/adapter.ts", /\[solidShim\(ctx\)\]/, "[]"],
       ]),
     heading: "Hamur Solid",
     state: "const [count, setCount] = createSignal<number>(0)",

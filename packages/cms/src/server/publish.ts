@@ -12,6 +12,7 @@ import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
+import { purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -161,7 +162,7 @@ function rowJson(dialect: Dialect): string {
 }
 
 /** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it. */
-function records(
+export function records(
   tenant: string,
   collection: string,
   id: string,
@@ -302,7 +303,7 @@ async function commit(
 }
 
 /** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */
-async function announced(writer: Writer, announcement: Announcement): Promise<void> {
+export async function announced(writer: Pick<Writer, "announce">, announcement: Announcement): Promise<void> {
   const announce = writer.announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never))
   try {
     await announce(announcement)
@@ -1761,12 +1762,15 @@ export async function runDue(
     "cms:due",
     async () => {
       const storage = useStorage("data")
+      const ownLog = log ?? useLogger().child({ name: "cms" })
+      const purged = purgeAgain({ until: stop, log: ownLog }).catch((error: unknown) =>
+        ownLog.error(error, "cms: the second purges of the CDN could not be read"),
+      )
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
       const searchStart = search ? stop - SEARCH_SHARE : stop
       const entriesStart = searchStart - ENTRY_SHARE
       const webhooksStart = webhooks ? entriesStart - WEBHOOK_SHARE : entriesStart
       const entriesStop = rebuild ? webhooksStart - REBUILD_SHARE : webhooksStart
-      const ownLog = log ?? useLogger().child({ name: "cms" })
       const keepCursor = async ({ at, entry }: SweepCursor) => {
         if (Date.now() < stop) await storage.setItem(SINCE_KEY, { at: at.toISOString(), ...(entry ? { entry } : {}) })
       }
@@ -1793,6 +1797,7 @@ export async function runDue(
         await askAgain(db, search.ask, stop - REPAIR_SHARE, ownLog)
         await search.sweep({ until: stop, log: ownLog })
       }
+      await purged
     },
     { ttl: LEASE },
   )

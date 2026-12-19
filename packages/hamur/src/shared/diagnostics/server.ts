@@ -2948,7 +2948,8 @@ export const DIAGNOSTICS = {
   HAMUR_E2458: {
     title: "A cache tag uses a prefix Hamur keeps",
     message: "cache tag {tag} uses the reserved prefix {prefix}; {reaches} reaches it",
-    cause: "A tag of a cache starts with `path:`, `route:` or `layout:`, which `revalidatePath` sets.",
+    cause:
+      "A tag of a cache starts with `path:`, `route:` or `layout:`, which Hamur sets on an entry, or with `hamur:tenant:`, which it sets on a tenant's answers for the CDN.",
     fix: "Use another tag, and call the revalidation the message names to reach this one.",
   },
   HAMUR_E2459: {

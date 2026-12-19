@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { contentType } from "../shared/static.ts"
 import { META_EXTENSIONS, PLACEHOLDER_EXTENSIONS, SCRIPT_KINDS, resolveAsset, sha256Hex, svgModules } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
-import { createImportReader } from "./import-attributes.ts"
+import { importUses, isTyped } from "./import-attributes.ts"
 import { fromRealPath, namespaceFile, namespacePath, realPath } from "./paths.ts"
 import {
   checkPageScriptEnv,
@@ -209,66 +209,75 @@ export function queryPlugin(
   return {
     name: "hamur-query",
     setup(build) {
-      const read = createImportReader()
       const svgModule = svgModules(hamur)
-      build.onResolve({ filter: QUERY_FILTER }, async ({ path, importer, resolveDir, kind, namespace }) => {
-        if (!SCRIPT_KINDS.has(kind)) return undefined
-        const at = path.indexOf("?")
-        const query = path.slice(at + 1)
-        const name = query.split("&")[0]!
-        if (!CLAIMED.has(name)) return undefined
-        const specifier = path.slice(0, at)
-        const file = resolveAsset(hamur, specifier, resolveDir)
-        if (!file) return undefined
-        const shown = JSON.stringify(path)
-        if (name === "no-inline")
-          throw fail(
-            importer,
-            shown,
-            "?no-inline is not needed: an imported asset is always a URL in Hamur; use ?url or no query",
-          )
-        if (query.includes("&") && !(WORKERS.has(name) && (query === `${name}&url` || query === `${name}&inline`)))
-          throw fail(importer, shown, "one query per import (?worker&url and ?worker&inline are the only pairs)")
-        const extension = extname(file).slice(1).toLowerCase()
-        if (name === "meta" && !META_EXTENSIONS.has(extension))
-          throw fail(importer, shown, "?meta takes PNG, JPEG, GIF, WebP, AVIF or SVG files")
-        if (name === "placeholder" && !PLACEHOLDER_EXTENSIONS.has(extension))
-          throw fail(importer, shown, "?placeholder takes PNG, JPEG, WebP or GIF files")
-        if (name === "component" && extension !== "svg") throw fail(importer, shown, "?component takes .svg files")
-        if (WORKERS.has(name) && !SCRIPT_EXTENSIONS.has(extension))
-          throw fail(importer, shown, `?${name} takes .js, .mjs, .cjs, .ts, .mts, .cts, .jsx or .tsx files`)
-        if (name === "script") {
-          if (!PAGE_SCRIPT_EXTENSIONS.has(extension))
-            throw new DiagnosticError(
-              "HAMUR_E1479",
-              diagnostic("HAMUR_E1479", { specifier: shown }),
-              importer ? { at: shownPath(rootDir, importer) } : undefined,
+      build.onResolve(
+        { filter: QUERY_FILTER },
+        async ({ path, importer, resolveDir, kind, namespace, with: attributes }) => {
+          if (!SCRIPT_KINDS.has(kind)) return undefined
+          const at = path.indexOf("?")
+          const query = path.slice(at + 1)
+          const name = query.split("&")[0]!
+          if (!CLAIMED.has(name)) return undefined
+          const specifier = path.slice(0, at)
+          const file = resolveAsset(hamur, specifier, resolveDir)
+          if (!file) return undefined
+          const shown = JSON.stringify(path)
+          if (name === "no-inline")
+            throw fail(
+              importer,
+              shown,
+              "?no-inline is not needed: an imported asset is always a URL in Hamur; use ?url or no query",
             )
-          checkPageScriptFile(hamur, file, importer, path)
-        }
-        if (WASM_FORMS.has(name) && extension !== "wasm") throw fail(importer, shown, `?${name} takes .wasm files`)
-        const typed = read(importer, namespace, path)?.find((use) => use.type !== "file")
-        if (typed)
-          throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", { name }), {
-            at: `${shownPath(rootDir, importer)}:${typed.line}:${typed.column}`,
-          })
-        if (name === "meta" || name === "placeholder")
-          return { path: namespacePath(rootDir, `${file}?${name}`), namespace: IMAGE_NAMESPACE }
-        if (name === "component") {
-          if (!hamur.adapter.svgComponent) {
-            throw new DiagnosticError(
-              "HAMUR_E1422",
-              diagnostic("HAMUR_E1422", { adapter: adapterLabelOf(hamur), specifier: JSON.stringify(specifier) }),
-              importer ? { at: shownPath(rootDir, importer) } : undefined,
-            )
+          if (query.includes("&") && !(WORKERS.has(name) && (query === `${name}&url` || query === `${name}&inline`)))
+            throw fail(importer, shown, "one query per import (?worker&url and ?worker&inline are the only pairs)")
+          const extension = extname(file).slice(1).toLowerCase()
+          if (name === "meta" && !META_EXTENSIONS.has(extension))
+            throw fail(importer, shown, "?meta takes PNG, JPEG, GIF, WebP, AVIF or SVG files")
+          if (name === "placeholder" && !PLACEHOLDER_EXTENSIONS.has(extension))
+            throw fail(importer, shown, "?placeholder takes PNG, JPEG, WebP or GIF files")
+          if (name === "component" && extension !== "svg") throw fail(importer, shown, "?component takes .svg files")
+          if (WORKERS.has(name) && !SCRIPT_EXTENSIONS.has(extension))
+            throw fail(importer, shown, `?${name} takes .js, .mjs, .cjs, .ts, .mts, .cts, .jsx or .tsx files`)
+          if (name === "script") {
+            if (!PAGE_SCRIPT_EXTENSIONS.has(extension))
+              throw new DiagnosticError(
+                "HAMUR_E1479",
+                diagnostic("HAMUR_E1479", { specifier: shown }),
+                importer ? { at: shownPath(rootDir, importer) } : undefined,
+              )
+            checkPageScriptFile(hamur, file, importer, path)
           }
-          return { path: await svgModule(file) }
-        }
-        if (importer && (!namespace || namespace === "file") && !WORKERS.has(name))
-          queried(file).importers.add(importer)
-        if (WASM_FORMS.has(name)) return { path: namespacePath(rootDir, `${file}?${name}`), namespace: WASM_NAMESPACE }
-        return { path: namespacePath(rootDir, `${file}?${query}`), namespace: NAMESPACE }
-      })
+          if (WASM_FORMS.has(name) && extension !== "wasm") throw fail(importer, shown, `?${name} takes .wasm files`)
+          if (isTyped(attributes)) {
+            const source = await Bun.file(importer)
+              .text()
+              .catch(() => "")
+            const use = importUses(source, importer)
+              .get(path)
+              ?.find(({ type }) => type === attributes!.type)
+            throw new DiagnosticError("HAMUR_E1421", diagnostic("HAMUR_E1421", { name }), {
+              at: `${shownPath(rootDir, importer)}${use ? `:${use.line}:${use.column}` : ""}`,
+            })
+          }
+          if (name === "meta" || name === "placeholder")
+            return { path: namespacePath(rootDir, `${file}?${name}`), namespace: IMAGE_NAMESPACE }
+          if (name === "component") {
+            if (!hamur.adapter.svgComponent) {
+              throw new DiagnosticError(
+                "HAMUR_E1422",
+                diagnostic("HAMUR_E1422", { adapter: adapterLabelOf(hamur), specifier: JSON.stringify(specifier) }),
+                importer ? { at: shownPath(rootDir, importer) } : undefined,
+              )
+            }
+            return { path: await svgModule(file) }
+          }
+          if (importer && (!namespace || namespace === "file") && !WORKERS.has(name))
+            queried(file).importers.add(importer)
+          if (WASM_FORMS.has(name))
+            return { path: namespacePath(rootDir, `${file}?${name}`), namespace: WASM_NAMESPACE }
+          return { path: namespacePath(rootDir, `${file}?${query}`), namespace: NAMESPACE }
+        },
+      )
 
       const noteInputs = (file: string, inputs: Iterable<string>): void => void (queried(file).inputs = new Set(inputs))
       const bundled = async (file: string): Promise<string> => {

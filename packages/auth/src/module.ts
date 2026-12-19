@@ -11,7 +11,7 @@ import { resolveOptions } from "./options.ts"
 import type { AuthConfig } from "./types.ts"
 
 export default defineModule<AuthConfig>({
-  meta: { name: "auth" },
+  meta: { name: "auth", hooks: ["auth:singleUse"] },
   setup(input, hamur) {
     const options = resolveOptions(input)
     setupSession(options, hamur)
