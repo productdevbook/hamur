@@ -2,6 +2,7 @@ import type { AdminBlock, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
 import type { CursorPage } from "hamur/server"
 import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
+import { differencesBetween } from "./differences.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
@@ -66,12 +67,30 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     let status: string = opened?.status ?? "draft"
     let version = opened?.version ?? 0
     let origin = stateText(opened?.state)
-    const showState = () =>
+    const showState = () => {
       show(
         id === undefined
           ? "Not saved yet"
           : `${opened?.trashed ? "In the trash · " : ""}${status} · version ${version}${origin === undefined ? "" : ` · ${origin}`}`,
       )
+      history.hidden = id === undefined
+      fileEdit.hidden = !origin?.startsWith("file, edited")
+      difference.replaceChildren()
+    }
+    const difference = el(doc, "div")
+    const fileEdit = el(doc, "span", {}, [
+      button(doc, "Show the difference with the file", async () =>
+        difference.replaceChildren(
+          await differencesBetween(doc, api, { collection: collection.name, id: id! }, "file"),
+        ),
+      ).element,
+      " ",
+      button(doc, "Drop the edit", () => void drop()).element,
+    ])
+    const history = el(doc, "div", { class: "cms-actions" }, [
+      button(doc, "Revisions", () => ctx.open(`/${target()}/revisions`)).element,
+      fileEdit,
+    ])
     const refuse = (issues: readonly Issue[]) => {
       body?.refuse(issuesAt(issues, "body"))
       form.refuse(body ? issues.filter(({ path }) => path[0] !== "body") : issues)
@@ -253,6 +272,16 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       isSaveAsked = false
       ctx.open(`/${list}`)
     }
+    const drop = once(async () => {
+      if (
+        !doc.defaultView!.confirm("Drop the edit? The entry reads its file again, and what is not saved here is lost.")
+      )
+        return
+      const result = await api.send("DELETE", `${target()}/edit`, { version })
+      if (!result.ok) return failed(result, "drop the edit of")
+      isSaveAsked = false
+      ctx.open(`/${target()}`)
+    })
     const share = async () => {
       const result = await api.send<{ url: string }>(
         "POST",
@@ -275,6 +304,8 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     for (const native of later) native.disabled = id === undefined
     element.append(
       state,
+      history,
+      difference,
       ...fields,
       form.element,
       ...(body ? [body.element] : []),

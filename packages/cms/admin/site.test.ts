@@ -62,11 +62,13 @@ test("menus and redirects are pages of the admin, each linked for a user who may
     "Collections",
     "Menus",
     "Redirects",
+    "Trash",
     "Users",
     "Settings",
   ])
-  expect(await links(["Cms::redirects"])).toEqual(["Dashboard", "Collections", "Redirects", "Settings"])
-  expect(await links([])).toEqual(["Dashboard", "Collections", "Settings"])
+  expect(await links(["Cms::redirects"])).toEqual(["Dashboard", "Collections", "Redirects", "Trash", "Settings"])
+  expect(await links([])).toEqual(["Dashboard", "Collections", "Trash", "Settings"])
+  expect(await links(["Cms::users", "Cms::settings"])).toContain("Audit log")
 })
 
 test("a collection is linked by its label, and leaves the navigation when it is deleted", async () => {
@@ -103,7 +105,7 @@ test("the navigation follows the list of the collections page, which another adm
     { collections: [made("gone")] },
   )
   const links = () => [...doc.querySelectorAll<HTMLAnchorElement>("nav a")].map((link) => link.textContent)
-  expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Menus", "Redirects", "Settings"])
+  expect(links()).toEqual(["Dashboard", "fresh", "Collections", "Menus", "Redirects", "Trash", "Settings"])
   doc.querySelectorAll<HTMLAnchorElement>("nav a")[1]!.click()
   await settle()
   expect(doc.querySelector("main")!.textContent).not.toContain("No page of the admin is here.")
