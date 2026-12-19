@@ -553,7 +553,7 @@ test(
     )
     const text = await Bun.file(join(app.root, ".output/server/index.mjs")).text()
     const node = /\bnode:\s*(\{\s*"?requestTimeout"?:[^{}]*\})/.exec(text)?.[1]
-    expect((0, eval)(`(${node})`)).toEqual({ requestTimeout: 31000, headersTimeout: 11000, maxConnections: 7 })
+    expect(Bun.JSON5.parse(node!)).toEqual({ requestTimeout: 31000, headersTimeout: 11000, maxConnections: 7 })
   },
   LOAD_TIMEOUT,
 )
