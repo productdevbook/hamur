@@ -29,7 +29,10 @@ export interface EntryWebhook {
   collection: string
   id: string
   version: number
+  /** Where visitors read the entry, or last read it when it is no longer public. */
   path: string | null
+  /** The other addresses they read it at since the write before, oldest first; none for a delete. */
+  previousPaths: string[]
   /** When the write was made, or the entry's `unpublish_at` for one whose time passed: the same in a repeat. */
   at: string
 }
@@ -146,7 +149,7 @@ export type Notify = (
   to: WebhookRecipient[],
   name: string,
   body: EntryWebhook,
-  options: { queue: boolean },
+  options: { queue: boolean; id: string },
 ) => Promise<void>
 
 /** Queues the webhooks of a site that list the event of `body`; one the queue does not take is kept, and never thrown. */
@@ -162,7 +165,8 @@ const named = (site: string, id: string) => `cms: webhook ${id} of site ${site}`
 
 /**
  * Each webhook is a `notify` of its own, so one the queue does not take repeats no other. The queue is used whatever
- * `notifications.queue` says: a receiver that is down must not hold up the announce.
+ * `notifications.queue` says: a receiver that is down must not hold up the announce. The whole body is the id of the fact, since a
+ * publish over a file entry and its end have one type and version.
  */
 export function createWebhooks({
   database,
@@ -197,7 +201,7 @@ export function createWebhooks({
     }
     if (!isDue()) return false
     const recipient = { type: "CmsWebhook", id: `${body.site}/${id}`, webhook: { url, secret } }
-    await notify([recipient], NOTIFICATION, body, { queue: true })
+    await notify([recipient], NOTIFICATION, body, { queue: true, id: JSON.stringify(body) })
     return true
   }
   return {
