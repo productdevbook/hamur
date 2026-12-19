@@ -266,6 +266,7 @@ export default function Page() {
 }, 240_000)
 
 const REACT_APP: Record<string, string> = {
+  "app/heavy.ts": 'export const HEAVY = "heavy"\n',
   "app/components/content/Alert.tsx": `import type { ReactNode } from "react"
 import "./alert.css"
 
