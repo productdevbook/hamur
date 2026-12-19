@@ -185,10 +185,10 @@ browserDescribe("the live preview of the CMS", () => {
           }
           await typeAfter("Hello", " *there*")
           await shows(page, `${shown("main p")}.innerHTML`, "Hello <em>there</em>")
-          await typeAfter("Inside", " <b>")
+          await typeAfter("Inside", " :nope{}")
           await click(page, button("Save"))
-          await shows(page, `${NOTICE}.startsWith("Not saved. Body: Line 4: Raw HTML is not taken: <b>;")`, true)
-          await page.evaluate(`${area}.value = ${area}.value.replace(" <b>", "")`)
+          await shows(page, `${NOTICE}.startsWith("Not saved. Body: Line 4: Nope is no block of this site")`, true)
+          await page.evaluate(`${area}.value = ${area}.value.replace(" :nope{}", "")`)
           expect(await saved(page)).toEqual([["p", {}, "Hello ", ["em", {}, "there"]], callout])
           await click(page, button("Markdown"))
           await shows(page, `${text("Hello there")} !== undefined`, true)

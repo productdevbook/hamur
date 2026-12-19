@@ -232,11 +232,12 @@ export const STATE = 'document.querySelector(".cms-state").textContent'
 /** Loads a page and waits for what `ready` selects in it. */
 export async function open(page: Page, path: string, ready = ".cms-editor"): Promise<void> {
   const url = new URL(path, page.origin)
-  // The editor asks before it is left with an edit, in a dialog nothing here answers.
-  await page.evaluate(
-    'window.__left = true; addEventListener("beforeunload", (event) => event.stopImmediatePropagation(), true)',
-  )
-  const { errorText } = await page.session.send("Page.navigate", { url: url.href })
+  await page.evaluate("window.__left = true")
+  // The editor asks before it is left with an edit that is not saved.
+  const stop = page.session.on("Page.javascriptDialogOpening", ({ type }) => {
+    if (type === "beforeunload") void page.session.send("Page.handleJavaScriptDialog", { accept: true })
+  })
+  const { errorText } = await page.session.send("Page.navigate", { url: url.href }).finally(stop)
   if (errorText) throw new Error(`Page.navigate ${path}: ${errorText}`)
   await page.waitFor(
     () =>
