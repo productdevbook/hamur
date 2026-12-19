@@ -1,6 +1,14 @@
 import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
-import { createError, revalidateTag, useLogger, type HamurEvent, type SqlFragment } from "hamur/server"
+import {
+  createError,
+  enqueue,
+  revalidateTag,
+  useLogger,
+  type HamurEvent,
+  type SqlFragment,
+  type TaskName,
+} from "hamur/server"
 import { fromBase64Url, readImageMeta, toBase64Url } from "hamur/server/internal"
 import type { CmsMedia } from "../types.ts"
 import { mediaTag } from "./cache-tags.ts"
@@ -9,6 +17,7 @@ import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
 import { listed } from "./media-usage.ts"
+import type { AskRebuild } from "./rebuild.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
 
@@ -22,6 +31,13 @@ export interface StagedUpload {
   bytes: number
 }
 
+/** A change of a file that entries show, for `cms:announce`. */
+export interface MediaAnnouncement {
+  tenant: string
+  /** The id of the file. */
+  media: string
+}
+
 /** The media library of one site, and who writes to it. */
 export interface MediaSite {
   db: Database
@@ -33,6 +49,10 @@ export interface MediaSite {
   plans: Readonly<Record<string, number>>
   urls: MediaUrls
   uploadURL(upload: StagedUpload): Promise<string>
+  /** Set on the admin deployment of a static site that has `cms.rebuildHook`. */
+  rebuild?: Pick<AskRebuild, "ask"> | undefined
+  /** How a change is announced for the rebuild; default `enqueue("cms:announce", …)`. */
+  announce?(announcement: MediaAnnouncement): Promise<void>
 }
 
 /** What a write of one row needs of its site. */
@@ -692,8 +712,7 @@ export async function replaceMedia(
     throw overPlan(limit ?? 0)
   }
   await dropBlobs(site, id, [row.key, before.key])
-  await dropPages(tenant, id)
-  return readMedia(site, id)
+  return changedMedia(site, id)
 }
 
 const changedFile = (name: string, from: number, now: number) =>
@@ -757,8 +776,7 @@ export async function editMedia(site: MediaSite, id: string, body: Record<string
     throw (await taken()) ?? error
   })
   if (!done) await liveRow(site, id)
-  await dropPages(site.tenant, id)
-  return readMedia(site, id)
+  return changedMedia(site, id, alt !== row.alt || focal.x !== row.focal_x || focal.y !== row.focal_y)
 }
 
 /** An entry that names a file. */
@@ -788,6 +806,39 @@ async function dropPages(tenant: string, id: string): Promise<void> {
   }
 }
 
+/**
+ * Asks for the rebuild of a static site whose entries name the file. The ask is kept before the task that posts it is queued, so a queue
+ * that refuses it is logged and `cms:due` posts it.
+ */
+async function askRebuild({ tenant, rebuild, announce }: MediaSite, id: string): Promise<void> {
+  if (!rebuild) return
+  await rebuild.ask()
+  try {
+    await (announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never)))({ tenant, media: id })
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(
+        error,
+        `cms: media file ${id} of site ${tenant} was changed but not announced; cms:due posts the rebuild hook`,
+      )
+  }
+}
+
+/** The file after a write: the cached answers that read the library are dropped, and `shows` says whether a page may look different. */
+async function changedMedia(site: MediaSite, id: string, shows = true): Promise<AdminMedia> {
+  await dropPages(site.tenant, id)
+  const file = await readMedia(site, id)
+  if (shows && file.uses > 0) await askRebuild(site, id)
+  return file
+}
+
+/** What `cms:announce` does for a changed file: the rebuild of the static site, as after a save of a menu. */
+export async function announceMedia(rebuild?: AskRebuild): Promise<void> {
+  await rebuild?.ask()
+  await rebuild?.post?.()
+}
+
 /** The 409 of a file that entries name, until the request says `confirm`. */
 function confirmed(row: Row, confirm: boolean, what: string): void {
   const uses = Number(row.uses)
@@ -807,8 +858,7 @@ export async function trashMedia(site: MediaSite, id: string, confirm: boolean):
     run: (bind) => `UPDATE cms_media SET trashed_at = ${bind(site.now ?? new Date())}`,
   })
   if (!done) await liveRow(site, id)
-  await dropPages(site.tenant, id)
-  return readMedia(site, id)
+  return changedMedia(site, id)
 }
 
 const notInTrash = (name: string) => createError({ status: 409, message: `${name} is not in the trash` })
@@ -822,8 +872,7 @@ export async function restoreMedia(site: MediaSite, id: string): Promise<AdminMe
     run: () => "UPDATE cms_media SET trashed_at = NULL",
   })
   if (!done) throw notInTrash(row.name)
-  await dropPages(site.tenant, id)
-  return readMedia(site, id)
+  return changedMedia(site, id)
 }
 
 /** Deletes a file from the trash: its row and its usage in one batch, then its bytes. */

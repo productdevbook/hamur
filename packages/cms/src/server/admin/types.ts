@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Answered } from "../feeds.ts"
-import type { MediaSite } from "../media.ts"
+import type { MediaAnnouncement, MediaSite } from "../media.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { Announcement } from "../publish.ts"
@@ -56,7 +56,7 @@ export interface AdminDeps {
   /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */
   localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
-  announce?(announcement: Announcement | MenuAnnouncement): Promise<void>
+  announce?(announcement: Announcement | MenuAnnouncement | MediaAnnouncement): Promise<void>
   /** The collections of a site whose search index the last run could not store; none when it is not set. */
   searchIndex?(tenant: string): Promise<Array<{ collection: string; message: string }>>
   /** The collections of files and rows, whose file entries a save writes rows over, and `cms.mixed.maxRows`. */
@@ -69,8 +69,8 @@ export interface AdminDeps {
   feedsSaved?(tenant: string): void
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
-  /** The media library's store, plans and URLs. */
-  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
+  /** The media library's store, plans and URLs, and the rebuild of a static site. */
+  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL" | "rebuild">
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

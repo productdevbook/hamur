@@ -1039,6 +1039,56 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await sweptOf(stuck)).toBe(1)
     })
 
+    test("on the admin of a static site a change visitors see of a file in use asks for the rebuild, and nothing else does", async () => {
+      const steps: string[] = []
+      let refused = false
+      const site: AdminDeps = {
+        ...deps,
+        media: () => ({ ...deps.media!(), rebuild: { ask: async () => void steps.push("ask") } }),
+        announce: async (announcement) => {
+          steps.push(JSON.stringify(announcement))
+          if (refused) throw new Error("the queue said no")
+        },
+      }
+      const next = async (replaces: string) => {
+        const { body } = await api<{ id: string }>(
+          "",
+          { json: { name: "new.png", type: "image/png", bytes: OTHER.length, replaces } },
+          site,
+        )
+        await store.put(`a/.media/${body.id}`, OTHER)
+        return body.id
+      }
+      const file = await upload()
+      const asked = async (path: string, init: Init) => {
+        steps.length = 0
+        expect((await api(`/${file.id}${path}`, init, site)).status).toBe(200)
+        return [...steps]
+      }
+      const changes = async (version: number): Promise<Array<[path: string, init: Init]>> => [
+        ["", { method: "PATCH", json: { alt: `A cat ${version}` } }],
+        ["", { method: "PATCH", json: { focal: { x: 0.25, y: version / 4 } } }],
+        ["/replace", { json: { upload: await next(file.id), version } }],
+        ["", { method: "DELETE", json: { confirm: true } }],
+        ["/restore", { json: {} }],
+      ]
+      for (const [path, init] of await changes(1)) expect(await asked(path, init)).toEqual([])
+
+      await db.run`insert into cms_media_usage (tenant_id, media_id, collection, entry_id) values ('a', ${file.id}, 'posts', 'p')`
+      const rebuilds = ["ask", JSON.stringify({ tenant: "a", media: file.id })]
+      for (const [path, init] of await changes(2)) expect(await asked(path, init)).toEqual(rebuilds)
+      expect(await asked("", { method: "PATCH", json: { name: "cat.png", folder: "cats" } })).toEqual([])
+      expect(await asked("", { method: "PATCH", json: { alt: "A cat 2", focal: { x: 0.25, y: 0.5 } } })).toEqual([])
+      steps.length = 0
+      const { id } = (await reserve("image/png", PNG.length)).body
+      await store.put(`a/.media/${id}`, PNG)
+      expect((await api(`/${id}/complete`, { json: {} }, site)).status).toBe(200)
+      expect(steps).toEqual([])
+
+      refused = true
+      expect(await asked("", { method: "PATCH", json: { alt: "Another" } })).toEqual(rebuilds)
+    })
+
     test("a sweep takes no ended upload once its time is over", async () => {
       await reserve("image/png", 10)
       const now = new Date(Date.now() + 7_300_000)

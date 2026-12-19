@@ -5,7 +5,7 @@ import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
 import { mediaFiles, mediaLibrary } from "../media-app.ts"
 import { appCollections } from "../site-api.ts"
-import { webhooks } from "../site-outgoing.ts"
+import { rebuild, webhooks } from "../site-outgoing.ts"
 import { searchIndexes } from "../site-search.ts"
 import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
 import { answerAdminApi } from "./api.ts"
@@ -32,7 +32,7 @@ const deps: AdminDeps = {
   answered: appAnswersAt,
   feedsSaved: outputs.forgetFeeds,
   webhooks: webhooks !== undefined,
-  media: mediaLibrary,
+  media: () => ({ ...mediaLibrary(), rebuild }),
   ...(localePath ? { localePath } : {}),
 }
 

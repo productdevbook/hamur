@@ -43,7 +43,13 @@ export async function media(
 ): Promise<Response> {
   if (!deps.media || more.some((part) => part !== undefined)) return answerMessage(404, "Not Found")
   const { method } = event.request
-  const site: MediaSite = { db, tenant, user, ...deps.media() }
+  const site: MediaSite = {
+    db,
+    tenant,
+    user,
+    ...deps.media(),
+    ...(deps.announce ? { announce: deps.announce } : {}),
+  }
   if (id === undefined || action === "complete" || action === "cancel" || method === "GET") {
     await allow(event, tenant, "Cms::media")
     if (id === undefined && method === "GET") return answer(await listMedia(site, mediaQuery(event.url.searchParams)))

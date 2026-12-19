@@ -485,7 +485,7 @@ A file has one URL on every preset, `/_hamur/cms/media/<id>.<version>.<ext>` bel
 
 The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when it has no `alt` of its own, the library's. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.
 
-A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build. An SVG file, or one of a type the server does not know, could run as a page of the site there:
+A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build, which [`cms.rebuildHook`](#the-admin-of-a-static-site) starts for a file that an entry names. An SVG file, or one of a type the server does not know, could run as a page of the site there:
 
 - `vercel-static`, `netlify-static`, `cloudflare-static` and `cloudflare-pages-static` write it, and have the host send every file of the library with `content-disposition: attachment`. Pictures and videos show in a page as before; opened at their own URL they are downloaded.
 - `static`, `github-pages`, `gitlab-pages`, `zeabur-static` and a static preset of your own cannot count on the host reading a header, so the build leaves the file out and warns once with [HAMUR_W7129](/errors/HAMUR_W7129), which names it.
@@ -635,7 +635,7 @@ The pages of a static build are files, so its admin is a second deployment of th
 
 A static build with `"same"` fails: `@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin`.
 
-The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read and after a save of a menu. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
+The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read, after a save of a menu, and after a replace, a new alt text or focal point, a trash or a restore of a [media file](#the-media-library) that an entry names. An upload, or a change of a file no entry names, posts nothing. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
 
 | The hook                                 | Then                                                                | Log line                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |

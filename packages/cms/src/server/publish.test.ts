@@ -46,6 +46,7 @@ import { keptBody, listenersId } from "./listeners.ts"
 import { createRebuild } from "./rebuild.ts"
 import { dropOldWebhooks, keepRetry } from "./retries.ts"
 import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Webhook } from "./webhooks.ts"
+import { announceMedia } from "./media.ts"
 import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
@@ -1391,6 +1392,18 @@ function suite(
         expect(hooks).toEqual([POST])
         await runDue(db, log, undefined, { rebuild })
         await announceMenus(db, { tenant, menus: "m" }, rebuild)
+        expect(hooks).toEqual([POST, POST])
+      })
+
+      test("a changed media file posts the rebuild hook once, by its announce or, when the queue lost that, by the sweep", async () => {
+        await rebuild.ask()
+        await announceMedia(rebuild)
+        await runDue(db, log, undefined, { rebuild })
+        expect(hooks).toEqual([POST])
+        await rebuild.ask()
+        await runDue(db, log, undefined, { rebuild })
+        expect(hooks).toEqual([POST, POST])
+        await announceMedia(undefined)
         expect(hooks).toEqual([POST, POST])
       })
 
