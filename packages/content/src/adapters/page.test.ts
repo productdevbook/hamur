@@ -35,6 +35,9 @@ test("the head gets seo, with title and description from the entry where seo has
     ogTitle: "Install on Hamur",
   })
   expect(pageSeo(undefined)).toEqual({})
+  const fields = { title: "Install", description: "From the entry." }
+  expect(pageSeo(fields as never)).toEqual(fields)
+  expect(pageSeo({ ...fields, seo: null } as never)).toEqual(fields)
 })
 
 test("a settled read without an entry throws the 404, a failed read its error, a pending read nothing", () => {

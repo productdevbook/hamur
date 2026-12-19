@@ -28,10 +28,10 @@ export async function loadPage(collection: string, path: string): Promise<PageEn
   return (await pageSource().query(collection).path(entryPath(path)).first()) ?? null
 }
 
-/** The entry's `seo` with `title` and `description` from the entry when `seo` has none. */
+/** The entry's `seo`, which a row of `store: "db"` saved without one does not have, with `title` and `description` from the entry when `seo` has none. */
 export function pageSeo(entry: PageFields | null | undefined): SeoMetaInput {
   if (!entry) return {}
-  const { seo } = entry
+  const seo: Partial<PageFields["seo"]> = entry.seo ?? {}
   return { ...seo, title: seo.title ?? entry.title, description: seo.description ?? entry.description } as SeoMetaInput
 }
 
