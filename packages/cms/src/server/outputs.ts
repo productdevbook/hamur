@@ -12,7 +12,7 @@ import {
   type HamurEvent,
 } from "hamur/server"
 import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
-import { collectionTag, settingsTag } from "./cache-tags.ts"
+import { collectionTag, mediaTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { collectionLabel } from "../label.ts"
 import type { CollectionReader } from "./collections.ts"
@@ -259,7 +259,7 @@ export function createOutputs({
     {
       ...CACHE,
       getKey: (tenant, origin, path, collection) => JSON.stringify([tenant, origin, path, collection]),
-      tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection)],
+      tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection), mediaTag(tenant)],
     },
   )
 
@@ -331,6 +331,7 @@ export function createOutputs({
       getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
+        mediaTag(tenant),
         ...[...dbSections, ...(await madePages(tenant)).map(({ name }) => name)].map((collection) =>
           collectionTag(tenant, collection),
         ),

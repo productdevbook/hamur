@@ -19,7 +19,7 @@ import { createStore } from "../../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import { defineMiddleware, revalidateTag, useEvent, useSession, type HamurEvent, type TenantSource } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
-import { settingsTag } from "./cache-tags.ts"
+import { mediaTag, settingsTag } from "./cache-tags.ts"
 import { createCollection, createCollectionReader, listCollections, updateCollection } from "./collections.ts"
 import { createEntriesApi } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
@@ -686,6 +686,40 @@ describe("the CMS's outputs per tenant", () => {
       }
       expect((await get("http://example.com/feed.xml")).status).toBe(404)
       expect(await (await get("http://example.com/llms.txt")).text()).not.toContain("hello")
+    }
+  })
+
+  test("a change of the media library drops the cached <path>.md and llms-full.txt of its site, also when the read tagged nothing", async () => {
+    const id = "0b6f2f5e-31a0-4d52-9d5b-1c1e6c1a0001"
+    let alt = "Before"
+    setDbStore(
+      createEntryStore({
+        database: () => db,
+        media: () => ({
+          baseURL: "/",
+          read: async () => new Map([[id, { url: "/cat.png", alt, type: "image/png", position: "50% 50%" }]]),
+        }),
+      }),
+    )
+    try {
+      await tenant("a", [{ host: "a.com", primary: true }])
+      await post("a", "hello", "Hello")
+      const body = ["root", {}, ["p", {}, ["img", { src: `/_hamur/cms/media/${id}`, alt: "" }]]]
+      await db.run`update cms_entries set body = ${JSON.stringify(body)} where id = 'hello'`
+      const { get } = serve()
+      const shown = async (text: string) => {
+        for (const path of ["/hello.md", "/llms-full.txt"])
+          expect(await (await get(`http://a.com${path}`)).text(), path).toContain(`![${text}](/cat.png)`)
+      }
+      await shown("Before")
+      alt = "After"
+      await shown("Before")
+      await revalidateTag(mediaTag("b"), { mode: "expire" })
+      await shown("Before")
+      await revalidateTag(mediaTag("a"), { mode: "expire" })
+      await shown("After")
+    } finally {
+      setDbStore(createEntryStore({ database: () => db }))
     }
   })
 })
