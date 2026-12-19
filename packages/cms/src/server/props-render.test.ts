@@ -90,7 +90,7 @@ function clean(depth: number, inComponent = false): unknown {
   const kind = random()
   if (kind < 0.3) return pick(EVIL)
   if (kind < 0.7) return [pick(["p", "blockquote", "h2", "strong", "span"]), { title: pick(EVIL) }, ...inside(false)]
-  if (kind < 0.8) return ["a", { href: pick(EVIL), onclick: pick(EVIL) }, ...inside(false)]
+  if (kind < 0.8) return ["a", { href: pick(["/a", "https://a.test/"]), title: pick(EVIL) }, ...inside(false)]
   if (inComponent && kind < 0.9) return ["template", { slot: pick([...NAMES, "side", "foot"]) }, ...inside(false)]
   return ["callout", { type: pick(["tip", "warning"]), title: pick(EVIL) }, ...inside(true)]
 }

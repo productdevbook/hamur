@@ -425,6 +425,42 @@ describe("what a renderer takes is checked as a document", () => {
     expect(await message({ data: { excerpt: "plain" } })).toEqual([201, undefined])
   })
 
+  test("what no editor adds is refused with its place, in a prop too, and kept where the entry holds it", async () => {
+    const html: MdNode = ["html", {}, "<img src=x onerror=x()>"]
+    const link: MdNode = p(["a", { href: "javascript:x" }, "a"])
+    const card = (...nodes: MdNode[]) => ["callout", { type: "tip", title: root(...nodes) }]
+    const raw = "Raw HTML is not taken: <img src=x onerror=x()>"
+    expect(await message({ body: root(html) })).toEqual([422, `posts/a: body.children[0]: ${raw}`])
+    const inProp = "body.children[0].props.title.children[0]"
+    expect(await create("a", { body: root(card(html)) })).toEqual([
+      422,
+      {
+        message: `posts/a: ${inProp}: ${raw}`,
+        issues: [{ message: raw, path: ["body", "children", 0, "props", "title", "children", 0] }],
+      },
+    ])
+    expect(await message({ body: root(card(link)) })).toEqual([
+      422,
+      `posts/a: ${inProp}.children[0]: A link is a path, or a URL of http, https, mailto, tel or sms (got "javascript:x")`,
+    ])
+    expect(await message({ data: { intro: root(["img", { src: "data:x", alt: "" }]) } })).toEqual([
+      422,
+      'posts/a: intro.children[0]: An image is a path, or a URL of http or https (got "data:x")',
+    ])
+    const save = (next: unknown) =>
+      refuseDocuments(blocks, {
+        entry: "posts/a",
+        form: {},
+        data: {},
+        body: next,
+        stored: async () => ({ data: {}, body: root(card(html, link)) }),
+      })
+    expect(await save(root(p("New"), card(link), html))).toBeUndefined()
+    expect((await save(root(p(["a", { href: "javascript:x", onclick: "y()" }, "a"]))))?.message).toContain(
+      "A link is a path",
+    )
+  })
+
   test("a template stands only in a component", async () => {
     const slot: MdNode = ["template", { slot: "onmouseover" }, "alert(1)"]
     const why = '"template" stands only in a component, whose slot it is'

@@ -1,8 +1,7 @@
 import type { MdElement, MdNode } from "hamur/markdown"
-import { componentName } from "../src/body.ts"
+import { componentName, safeUrl } from "../src/body.ts"
 import { el } from "./dom.ts"
 import { MARKS, normalized } from "./inline.ts"
-import { safeUrl } from "./paste.ts"
 
 /** The node each element an editable text was drawn with stands for; any other element in it came from the browser. */
 export type Drawn = WeakMap<Node, MdElement>

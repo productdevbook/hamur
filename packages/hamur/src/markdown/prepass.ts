@@ -1,5 +1,6 @@
 import type { MdProps } from "./ast.ts"
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
 import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
 import { HAMUR_E1323 } from "../shared/diagnostics/build/HAMUR_E1323.ts"
 import { HAMUR_E1348 } from "../shared/diagnostics/build/HAMUR_E1348.ts"
@@ -25,8 +26,13 @@ export interface Prepass {
   parts: PrepassPart[]
   fences: FenceMeta[]
   inline: InlineForm[]
-  /** The document's link reference definitions, one per line, for a segment or an inline label parsed on its own. */
-  definitions: string
+  /** The document's link reference definitions, for a segment or an inline label parsed on its own. */
+  definitions: LinkDefinition[]
+}
+
+export interface LinkDefinition {
+  text: string
+  line: number
 }
 
 export interface PrepassOptions {
@@ -64,6 +70,8 @@ interface Frame {
 
 const RESERVED = /[\uFDD0-\uFDD2]/
 const MAX_DEPTH = 64
+/** Nested lists and quotes have no limit in `Bun.markdown`, which reads each blank line once per open list; the AST is read by recursion, which a deeper tree overflows. */
+export const MAX_NESTING = 1000
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 const MDC_OPEN = /^(:{2,})([A-Za-z][A-Za-z0-9-]*)(.*)$/
 const MDC_CLOSE = /^(:{2,})[ \t]*$/
@@ -73,6 +81,7 @@ const SLOT = /^#([a-z][a-z0-9]*(?:-[a-z0-9]+)*)[ \t]*$/
 const QUOTE = /^ {0,3}> ?/
 const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/
+const CONTAINER = /[ \t]*(?:(>)|(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$))/y
 const THEMATIC_BREAK = /^(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/
 const ATX_HEADING = /^#{1,6}(?:[ \t]|$)/
 const SETEXT_UNDERLINE = /^(?:=+|-+)[ \t]*$/
@@ -117,12 +126,12 @@ export function prepass(source: string, options: PrepassOptions): Prepass {
     )
   }
   const fences: FenceMeta[] = []
-  const definitions: string[] = []
+  const definitions: LinkDefinition[] = []
   const lines = classify(body.split("\n"), options.html === true, fences, definitions, options.file)
   const inline: InlineForm[] = []
   const scanner = new InlineScanner(options, inline)
   const parts = build(lines, options, scanner)
-  return { parts, fences, inline, definitions: definitions.join("\n") }
+  return { parts, fences, inline, definitions }
 }
 
 /** The CommonMark block rules the pre-pass needs: fenced and indented code, HTML blocks, and list and quote containers for both. */
@@ -130,7 +139,7 @@ function classify(
   source: string[],
   html: boolean,
   fences: FenceMeta[],
-  definitions: string[],
+  definitions: LinkDefinition[],
   file: string | undefined,
 ): Line[] {
   const out: Line[] = []
@@ -178,19 +187,25 @@ function classify(
     quotes = depth
     let indent = indentOf(rest)
     let trimmed = rest.trimStart()
-    while (lists.length > 0 && indent < lists.at(-1)! && (!paragraph || startsBlock(trimmed))) lists.pop()
+    const ends = !paragraph || startsBlock(trimmed)
+    while (ends && lists.length > 0 && indent < lists.at(-1)!) lists.pop()
     let base = lists.at(-1) ?? 0
     if (indent - base >= 4 && !paragraph) {
       out.push({ text: raw, kind: "code" })
       continue
     }
+    if (quotes + 2 * lists.length + elementsOpened(trimmed) > MAX_NESTING)
+      throw new DiagnosticError(HAMUR_E1300, { depth: MAX_NESTING }, atOf(at(file, index + 1)))
+    let tried: string | undefined
     for (;;) {
-      if (THEMATIC_BREAK.test(trimmed)) break
+      // A line of one marker that is no break holds no shorter one of it, so each marker is read once.
+      if (trimmed[0] !== tried && THEMATIC_BREAK.test(trimmed)) break
+      tried = trimmed[0]
       const marker = LIST_MARKER.exec(trimmed)
       if (!marker) break
       const after = trimmed.slice(marker[0].length)
       const spaces = indentOf(after)
-      const width = after.trim() === "" || spaces > 4 ? 1 : spaces
+      const width = after.trimStart() === "" || spaces > 4 ? 1 : spaces
       lists.push(indent + marker[0].length + width)
       paragraph = false
       indent = lists.at(-1)!
@@ -216,7 +231,7 @@ function classify(
       continue
     }
     if (!paragraph && DEFINITION.test(trimmed)) {
-      definitions.push(trimmed)
+      definitions.push({ text: trimmed, line: index + 1 })
       out.push({ text: raw, kind: "text" })
       continue
     }
@@ -229,6 +244,15 @@ function classify(
     out.push({ text: raw, kind: "text" })
   }
   return out
+}
+
+/** How many elements the list and quote markers at the start of a line open: a list and its item, or a quote. */
+function elementsOpened(text: string): number {
+  if (THEMATIC_BREAK.test(text)) return 0
+  let count = 0
+  CONTAINER.lastIndex = 0
+  for (let match = CONTAINER.exec(text); match; match = CONTAINER.exec(text)) count += match[1] ? 1 : 2
+  return count
 }
 
 function stripQuotes(line: string, max: number): { depth: number; rest: string } {
@@ -365,7 +389,7 @@ function build(lines: Line[], options: PrepassOptions, scanner: InlineScanner): 
         reserved(index, written, name)
         let props: MdProps = {}
         if (attrs !== "") {
-          const end = braceEnd(attrs, 0)
+          const end = braceEnds(attrs)[1]!
           if (end === -1) fail(index, attrs, "is not closed by }")
           if (attrs.slice(end + 1).trim() !== "") break
           const parsed = attributeList(attrs.slice(1, end), (subject, problem) => fail(index, subject, problem))
@@ -498,28 +522,26 @@ function yamlProps(text: string, index: number, shown: string, options: PrepassO
   return value as MdProps
 }
 
-/** The index of the `}` that closes the `{` at `start` on the same line, quotes respected; -1 when there is none. */
-function braceEnd(text: string, start: number): number {
-  let quote: string | undefined
-  for (let index = start + 1; index < text.length; index++) {
-    const char = text[index]!
-    if (char === "\n") return -1
-    if (quote) {
-      if (char === quote) quote = undefined
-    } else if (char === '"' || char === "'") {
-      quote = char
-    } else if (char === "}") {
-      return index
-    }
+/** For each place in `text`, the `}` that closes a `{` right before it on the same line, quotes respected; -1 when there is none. */
+function braceEnds(text: string): Int32Array {
+  const ends = new Int32Array(text.length + 1).fill(-1)
+  let [plain, double, single] = [-1, -1, -1]
+  for (let index = text.length - 1; index >= 0; index--) {
+    const char = text[index]
+    if (char === "\n") [plain, double, single] = [-1, -1, -1]
+    else if (char === '"') [plain, double] = [double, plain]
+    else if (char === "'") [plain, single] = [single, plain]
+    else if (char === "}") plain = index
+    ends[index] = plain
   }
-  return -1
+  return ends
 }
 
 /** The attribute forms; `undefined` when the text is not an attribute list, so the form stays text. */
 function attributeList(text: string, fail: (subject: string, problem: string) => never): MdProps | undefined {
   const props: MdProps = {}
   const classes: string[] = []
-  let rest = text.trim()
+  let rest = text.trimStart()
   while (rest !== "") {
     const sigil = rest[0]
     if (sigil === "." || sigil === "#") {
@@ -668,7 +690,7 @@ class InlineScanner {
     if (close !== -1) index = close + 1
     let props: MdProps = {}
     if (text[index] === "{") {
-      const attrs = this.attributes(text, index, fail)
+      const attrs = this.attributes(source, index, fail)
       if (!attrs) return undefined
       ;[props, index] = [attrs.props, attrs.end]
     } else if (close === -1) {
@@ -684,14 +706,15 @@ class InlineScanner {
     const { text } = source
     const close = source.bracketEnd(start)
     if (close === -1 || text[close + 1] !== "{" || text[close + 2] === "{") return undefined
-    const attrs = this.attributes(text, close + 1, fail)
+    const attrs = this.attributes(source, close + 1, fail)
     if (!attrs) return undefined
     const label = this.scan(text.slice(start + 1, close), source.lineAt(start), depth + 1)
     return { text: this.placeholder({ tag: "span", props: attrs.props, label }), end: attrs.end }
   }
 
-  private attributes(text: string, start: number, fail: Fail): { props: MdProps; end: number } | undefined {
-    const end = braceEnd(text, start)
+  private attributes(source: ScanText, start: number, fail: Fail): { props: MdProps; end: number } | undefined {
+    const { text } = source
+    const end = source.braceEnd(start)
     if (end === -1) fail(start, text.slice(start).split("\n")[0]!.trimEnd(), "is not closed by }")
     const props = attributeList(text.slice(start + 1, end), (subject, problem) => fail(start, subject, problem))
     return props && { props, end: end + 1 }
@@ -729,13 +752,14 @@ function sticky(pattern: RegExp, text: string, index: number): RegExpExecArray |
 
 /**
  * One text run of the inline scan, with what the scan looks up at many positions computed once, so that hostile input
- * (many unclosed `[`, backtick runs or `<!--`) stays linear: line starts, backtick runs by length, bracket pairs.
+ * (many unclosed `[`, backtick runs, `]{` or `<!--`) stays linear: line starts, backtick runs by length, bracket and brace pairs.
  */
 class ScanText {
   private readonly lineStarts: number[] = [0]
   private readonly runsByLength = new Map<number, number[]>()
   private readonly brackets = new Map<number, number>()
   private commentClose: number | undefined
+  private braces: Int32Array | undefined
 
   constructor(
     readonly text: string,
@@ -793,6 +817,12 @@ class ScanText {
   /** The `]` that closes the `[` at `start`, escapes and code spans respected; -1 when there is none. */
   bracketEnd(start: number): number {
     return this.brackets.get(start) ?? -1
+  }
+
+  /** The `}` that closes the `{` at `start` on its line, or -1. */
+  braceEnd(start: number): number {
+    this.braces ??= braceEnds(this.text)
+    return this.braces[start + 1]!
   }
 
   /** The end of the autolink, HTML tag or HTML comment that starts at `start`, or -1. */

@@ -65,6 +65,13 @@ declare module "#hamur/cms/admin" {
     (() => Promise<{ sendMail: NonNullable<import("./server/admin/types.ts").AdminDeps["mail"]> }>) | undefined
   /** The file of `cms.users`; `undefined` without the option. */
   export const loadUsers: (() => Promise<{ default: import("./types.ts").CmsUsers }>) | undefined
+  /** What reads the Markdown source of a document; `undefined` in a build whose server does not run on Bun. */
+  export const markdown:
+    | {
+        syntax: import("./server/admin/markdown.ts").MarkdownSyntax
+        load(): Promise<typeof import("./server/admin/markdown.ts")>
+      }
+    | undefined
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
 }
