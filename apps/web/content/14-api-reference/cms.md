@@ -94,6 +94,7 @@ A template whose text the build cannot read, such as a table name given by `${va
 ```ts
 interface CmsEntry {
   id: string
+  collection: string // the name of its collection
   path?: string
   locale?: string // "" without i18n
   body?: unknown // the Markdown AST of the document

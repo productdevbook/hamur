@@ -336,7 +336,12 @@ test(
       "hamur cms pull needs cms.tenancy: false; with tenants the collections made in the admin belong to each site",
     )
     expect((await hamur("typegen", app.root)).code).toBe(0)
-    await app.write("server/titles.ts", serverFile("const title: unknown = events[0]!.data; return title"))
+    await app.write(
+      "server/titles.ts",
+      serverFile(
+        "const { collection, data }: { collection: string; data?: unknown } = events[0]!; return [collection, data]",
+      ),
+    )
     expect(await typecheck(app.root)).toEqual([])
   },
   TIMEOUT,

@@ -95,6 +95,7 @@ export type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | 
  */
 export interface CmsEntry {
   id: string
+  collection: string
   /** Unset for an entry without a page. */
   path?: string
   /** `""` without i18n. */
