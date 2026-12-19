@@ -1575,6 +1575,10 @@ async function keepAnnounce(
   }
 }
 
+/** A condition on a row of `cms_entries`: its site takes writes. */
+const OF_WRITABLE_SITE =
+  "NOT EXISTS (SELECT 1 FROM cms_tenants t WHERE t.id = cms_entries.tenant_id AND t.status IN ('suspended', 'deleting'))"
+
 /** The entries past their `unpublish_at` at `now` and after `since`, in the order of the cursor. */
 const pastUnpublish = (now: Date, since: SweepCursor | undefined) =>
   statement((bind) => {
@@ -1611,12 +1615,12 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const publish: Change = {
     action: "publish",
     set: () => "status = 'published'",
-    where: "status = 'scheduled' AND trashed_at IS NULL",
+    where: `status = 'scheduled' AND trashed_at IS NULL AND ${OF_WRITABLE_SITE}`,
     refused: () => "",
   }
   if (!holds()) return sweep.since
   const due =
-    await db.sql<Due>`SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${now} AND trashed_at IS NULL AND NOT EXISTS (SELECT 1 FROM cms_tenants t WHERE t.id = cms_entries.tenant_id AND t.status IN ('suspended', 'deleting'))`
+    await db.sql<Due>`${statement((bind) => `SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${bind(now)} AND trashed_at IS NULL AND ${OF_WRITABLE_SITE}`)}`
   for (const row of due) {
     if (!holds()) return sweep.since
     try {

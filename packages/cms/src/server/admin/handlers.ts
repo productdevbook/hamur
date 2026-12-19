@@ -70,8 +70,9 @@ export const mediaFile = mediaFiles.answer
 
 /** The bytes of an upload. */
 export async function mediaUpload(event: HamurEvent): Promise<Response> {
-  await refuseSuspended(event, deps)
-  return mediaFiles.receive(event)
+  const refuse = () => refuseSuspended(event, deps)
+  await refuse()
+  return mediaFiles.receive(event, refuse)
 }
 
 /** Runs after the route rules wrote their headers, so the admin's policy joins the app's instead of replacing it. */

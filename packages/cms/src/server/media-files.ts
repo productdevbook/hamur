@@ -83,8 +83,11 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       return response
     },
 
-    /** `PUT /_hamur/cms/media/<id>`: the bytes of one upload, whose signed URL names the site, the path, the type and the size. */
-    async receive(event: HamurEvent): Promise<Response> {
+    /**
+     * `PUT /_hamur/cms/media/<id>`: the bytes of one upload, whose signed URL names the site, the path, the type and the size. `refuse`
+     * throws when the site takes no write any more: it runs once the bytes are there, which then go again.
+     */
+    async receive(event: HamurEvent, refuse: () => Promise<void> = async () => {}): Promise<Response> {
       const { id, version } = askedBy(event) ?? {}
       const site = tenant(event)
       const upload = id === undefined || version !== undefined ? undefined : await stagedUpload(db(), site, id)
@@ -98,6 +101,12 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       const body = readBodyStream(event, { maxBodySize: upload.bytes }).pipeThrough(whole(upload.bytes))
       await store().put(upload.key, body, { contentType: upload.type })
       if (!(await stagedUpload(db(), site, upload.id))) await store().delete(upload.key)
+      try {
+        await refuse()
+      } catch (error) {
+        await store().delete(upload.key)
+        throw error
+      }
       return new Response(null, { status: 204, headers: { "cache-control": "no-store" } })
     },
 

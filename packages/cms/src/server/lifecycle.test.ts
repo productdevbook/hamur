@@ -28,7 +28,7 @@ import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { NO_PURGE } from "./cdn.ts"
-import { runExport, type ExportRun, type ListedExports } from "./export.ts"
+import { exportName, runExport, type ExportRun, type ListedExports } from "./export.ts"
 import { bindJson, readJson, runDue, statement } from "./publish.ts"
 import { purgeTenants } from "./purge.ts"
 import { UNOWNED } from "./request.ts"
@@ -394,6 +394,9 @@ function suite(
         await db.run`UPDATE cms_tenants SET status = 'deleting' WHERE id = 'a'`
         await expect((async () => add("three"))()).rejects.toMatchObject({ status: 404, message: UNOWNED })
         await expect(guarded.batch([add("three")])).rejects.toMatchObject({ status: 404 })
+        await db.run`DELETE FROM cms_tenants WHERE id = 'a'`
+        await db.run`INSERT INTO cms_removed_tenants (id, removed_at) VALUES ('a', ${NOW})`
+        await expect((async () => add("three"))()).rejects.toMatchObject({ status: 404, message: UNOWNED })
         expect(await db.sql`SELECT metric FROM cms_usage WHERE tenant_id = 'a' AND metric = 'three'`).toEqual([])
       })
 
@@ -410,6 +413,26 @@ function suite(
         await runDue(db)
         expect(await statuses()).toEqual(["published", "published"])
       })
+
+      test.each([["suspended"], ["deleting"]])(
+        "a site that is %s after the sweep read its scheduled entry gets no publish, revision or audit row",
+        async (status) => {
+          await db.run`UPDATE cms_entries SET status = 'scheduled'`
+          const before = await rowsOf("a")
+          const racing: Database = {
+            ...db,
+            batch: (async (queries: Parameters<Database["batch"]>[0]) => {
+              await db.run`UPDATE cms_tenants SET status = ${status} WHERE id = 'a'`
+              return db.batch(queries)
+            }) as Database["batch"],
+          }
+          await runDue(racing)
+          const after = await rowsOf("a")
+          for (const table of ["cms_entries", "cms_revisions", "cms_audit"])
+            expect([table, after[table]]).toEqual([table, before[table]])
+          expect(await db.sql`SELECT status FROM cms_entries WHERE tenant_id = 'b'`).toEqual([{ status: "published" }])
+        },
+      )
 
       test("useTenant in a cached page shows each status once its change is written", async () => {
         const useTenant = createTenantReader({ database: () => db })
@@ -538,16 +561,74 @@ function suite(
         expect(warnings).toEqual([])
       })
 
-      test("a table over 4 MB passes through the store and leaves nothing there", async () => {
+      const addLarge = async (textOf: () => string) => {
         for (let version = 2; version < 7; version++)
           await insert("cms_revisions", {
             tenant_id: "a",
             collection: "posts",
             entry_id: "hello",
             version,
-            entry: json({ text: "x".repeat(1_100_000) }),
+            entry: json({ text: textOf() }),
             created_at: NOW,
           })
+      }
+
+      test("an upload that fails while such a table is read leaves nothing there either", async () => {
+        await addLarge(() => Array.from({ length: 30_000 }, () => crypto.randomUUID()).join(""))
+        const spilled = async () => (await blobs("a/exports/")).some((path) => path.endsWith(".tmp"))
+        const failing: BlobStore = {
+          ...store,
+          put: async (path, body, options) => {
+            if (path.endsWith(".tmp")) return store.put(path, body, options)
+            const reader = (body as ReadableStream<Uint8Array>).getReader()
+            while (!(await spilled())) if ((await reader.read()).done) throw new Error("no table was read")
+            throw new Error("the bucket is gone")
+          },
+        }
+        await call("exports", { method: "POST" })
+        await expect(runExport({ db, store: failing, log }, asked.pop()!)).rejects.toThrow("the bucket is gone")
+        expect(await blobs("a/exports/")).toEqual([])
+      })
+
+      test("entries whose ids would be a file and a folder of one name unpack side by side", async () => {
+        for (const id of ["handbook", "handbook.md/chapter", "guide/one"])
+          await insert("cms_entries", {
+            tenant_id: "a",
+            collection: "docs",
+            id,
+            status: "draft",
+            data: json({}),
+            created_at: NOW,
+            updated_at: NOW,
+          })
+        const files = await unpacked(await ask((await exported()).url))
+        expect(Object.keys(files).filter((file) => file.startsWith("entries/docs/"))).toEqual([
+          "entries/docs/guide/one.md",
+          "entries/docs/handbook%2Emd/chapter.md",
+          "entries/docs/handbook.md",
+        ])
+      })
+
+      test("of two asks at once one is taken", async () => {
+        const answers = await Promise.all([0, 1].map(() => call("exports", { method: "POST" })))
+        expect(answers.map(([status]) => status).sort()).toEqual([202, 409])
+        expect(asked).toHaveLength(1)
+      })
+
+      test("a run that ends after a newer one leaves the newer archive alone, and its failure is not the newer one's", async () => {
+        const at = (minutes: number) => ({ tenant: "a", name: exportName(new Date(NOW.getTime() + minutes * 60_000)) })
+        await runExport({ db, store, log }, at(2))
+        await runExport({ db, store, log }, at(1))
+        expect(await blobs("a/exports/")).toEqual([`a/exports/${at(2).name}`])
+
+        const [, { name }] = await call("exports", { method: "POST" })
+        const broken: BlobStore = { ...store, put: () => Promise.reject(new Error("the bucket is gone")) }
+        await expect(runExport({ db, store: broken, log }, at(3))).rejects.toThrow("the bucket is gone")
+        expect((await call("exports"))[1]).toMatchObject({ pending: name })
+      })
+
+      test("a table over 4 MB passes through the store and leaves nothing there", async () => {
+        await addLarge(() => "x".repeat(1_100_000))
         const { name, url } = await exported()
         const files = await unpacked(await ask(url))
         expect(files["tables/cms_revisions.jsonl"]!.trim().split("\n")).toHaveLength(6)
@@ -713,6 +794,22 @@ function suite(
         expect(errors).toEqual([])
       })
 
+      test("an archive whose rows were read before the delete does not count, even one named after it", async () => {
+        const early = { tenant: "a", name: exportName(new Date(Date.now() + DAY)) }
+        await runExport({ db, store, log }, early)
+        await platform("a", "DELETE")
+        asked = []
+        const sites = async () => (await call("sites", { user: "a-admin", tenant: "base" }))[1].deleted
+        expect((await sites())[0]).not.toHaveProperty("exportURL")
+        const before = await rowsOf("a")
+        await purge(GRACE)
+        expect([await rowsOf("a"), asked.length]).toEqual([before, 1])
+        await makeExports()
+        expect((await sites())[0]).toHaveProperty("exportURL")
+        await purge(GRACE)
+        expect([errors, await left("a")]).toEqual([[], []])
+      })
+
       test("then removes every row, blob and domain of the site, and not one of another or of the app", async () => {
         await deleted()
         const other = await rowsOf("b")
@@ -821,7 +918,11 @@ function suite(
             return stored
           },
         }
-        await runExport({ db, store: overtaken, log }, asked.pop()!)
+        const late = asked.pop()!
+        const stuck: BlobStore = { ...overtaken, delete: () => Promise.reject(new Error("no delete")) }
+        await expect(runExport({ db, store: stuck, log }, late)).rejects.toThrow("no delete")
+        expect(await blobs("b/exports/")).toHaveLength(1)
+        await runExport({ db, store, log }, late)
         expect(await blobs("b/exports/")).toEqual([])
       })
 

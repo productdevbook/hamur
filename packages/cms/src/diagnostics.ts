@@ -208,7 +208,7 @@ export const DIAGNOSTICS = {
     title: "hamur cms export could not fetch the export",
     message: "hamur cms export: {site} {problem}",
     cause:
-      "The site refused the request, its export failed, or the archive was not there after an hour. The message gives the site's answer.",
-    fix: "Check the URL, and that the token is of an admin of the site whose token may be used there. For a failed export read the log of the site's server.",
+      "The site refused the request, its export failed, the archive was not there after an hour, or `--site` is a plain `http:` URL of another machine, to which no token is sent. The message says which.",
+    fix: "Use the `https:` URL of the site, and check that the token is of an admin of the site whose token may be used there. For a failed export read the log of the site's server.",
   },
 } as const satisfies Record<string, DiagnosticRow>

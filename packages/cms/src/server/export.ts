@@ -1,12 +1,12 @@
 import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
 import { stringifyMarkdown, type MdRoot } from "hamur/markdown"
-import { isHamurError, signURL, useStorage, type HamurEvent } from "hamur/server"
+import { createError, isHamurError, signURL, useStorage, withLock, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
 import { removalBegan } from "./grace.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { createLeaveOut, entryPart } from "./left-out.ts"
-import { iso, readJson, statement, type Bind } from "./publish.ts"
+import { iso, readJson, statement, timeOf, type Bind } from "./publish.ts"
 import { COUNTS, ENTRIES, keyOf, MEDIA, SITE_TABLES, type SiteTable } from "./site-tables.ts"
 import { chunksOf, streamOf, tar, type TarFile } from "./tar.ts"
 import { settingsOf } from "./tenants.ts"
@@ -58,7 +58,6 @@ export interface ListedExports {
 interface ExportState {
   name: string
   at: string
-  failed?: true
 }
 
 type Row = Record<string, unknown>
@@ -70,12 +69,16 @@ const PENDING_MS = 3_600_000
 /** The bytes of one table held in memory; a larger one is written to the store first, since a tar names a size before the bytes. */
 const HELD_MAX = 4 * 1024 * 1024
 const NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z\.tar\.gz$/
+/** The metadata of an archive made of a deleted site: the `deleted_at` read before the first row, so it holds all the site had. */
+const DELETED_AT = "deleted-at"
 const EMPTY: MdRoot = ["root", {}]
 const TENANT: SiteTable = { name: "cms_tenants", key: [], json: ["settings"] }
 
 const encoder = new TextEncoder()
 const part = (value: string) => encodeURIComponent(value)
 const stateKey = (tenant: string) => `cms:export:${part(tenant)}`
+/** Set when a run fails: a key of its own, so a late run never writes over what was asked for since. */
+const failedKey = ({ tenant, name }: ExportRun) => `cms:export-failed:${part(tenant)}:${name}`
 
 /** What a link to an archive of `tenant` is signed for. */
 export const exportPurpose = (tenant: string): string => `cms-export:${tenant}`
@@ -137,20 +140,23 @@ async function* blobOf(store: BlobStore, pathname: string): AsyncGenerator<Bytes
   if (body) yield* chunksOf(body)
 }
 
-/** A path of an archive made of `text`, which unpacks below its folder on every system: no part is `..` and none holds a separator or a control character. */
+/**
+ * A path of an archive made of `text`, which unpacks below its folder on every system: no part is `..`, none holds a separator or a control
+ * character, and no folder has the name of the file of another entry.
+ */
 const safePath = (text: string) =>
   text
     .split("/")
-    .map((segment) =>
-      segment === "" || /^\.+$/.test(segment)
-        ? segment.replaceAll(".", "%2E") || "%"
-        : segment
-            .toWellFormed()
-            .replace(
-              /[\x00-\x1f\x7f\\:*?"<>|%]/g,
-              (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
-            ),
-    )
+    .map((segment, at, { length }) => {
+      if (segment === "" || /^\.+$/.test(segment)) return segment.replaceAll(".", "%2E") || "%"
+      const name = segment
+        .toWellFormed()
+        .replace(
+          /[\x00-\x1f\x7f\\:*?"<>|%]/g,
+          (char) => `%${char.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`,
+        )
+      return at < length - 1 ? name.replace(/\.(?=md$)/i, "%2E") : name
+    })
     .join("/")
 
 /** The files of the archive: each table as JSON Lines, the bytes of the media library and each entry as Markdown. */
@@ -263,39 +269,60 @@ async function archivesOf(store: BlobStore, tenant: string) {
   return archives.sort((a, b) => (a.name < b.name ? 1 : -1))
 }
 
-/** Whether site `tenant` may have an archive: one that was removed, or whose removal began, has none. */
-async function isKept(db: Database, tenant: string): Promise<boolean> {
-  if (tenant === BASE_TENANT || listedTenantId(tenant)) return true
+/** The `deleted_at` of site `tenant`: `null` while it stands, `undefined` once it is removed. */
+async function deletedAtOf(db: Database, tenant: string): Promise<string | null | undefined> {
+  if (tenant === BASE_TENANT || listedTenantId(tenant)) return null
   const row = await db.first<{ deleted_at: unknown }>`SELECT deleted_at FROM cms_tenants WHERE id = ${tenant}`
-  return Boolean(row) && (row!.deleted_at === null || !removalBegan(row!.deleted_at))
+  return row && iso(row.deleted_at)
+}
+
+/** Writes the archive `run` names; the bytes of a table in the store go also when the store stops reading before the end. */
+async function putArchive(context: ExportContext, run: ExportRun, deletedAt: string | null): Promise<void> {
+  const archive = tar(filesOf(context, run), new Date())
+  try {
+    await context.store.put(exportFile(run), streamOf(archive).pipeThrough(new CompressionStream("gzip")), {
+      contentType: "application/gzip",
+      ...(deletedAt === null ? {} : { customMetadata: { [DELETED_AT]: deletedAt } }),
+    })
+  } catch (error) {
+    await archive.return().catch(() => {})
+    throw error
+  }
 }
 
 /**
- * Writes the archive `run` names, then deletes the older ones of the site and what their runs left; one that is there stays. A queue may
- * give a run again, or late, so the site is asked for before and after: `cms:purge` deletes no archive written behind it.
+ * Writes the archive `run` names, then deletes every one but the newest and what older runs left; one that is there stays. A queue may
+ * give a run again, or late, so the site is asked for before and after: no archive stays behind `cms:purge`, and a run given again
+ * deletes the one whose delete failed.
  */
 async function writeExport(context: ExportContext, run: ExportRun): Promise<void> {
   const { db, store } = context
-  if (!(await isKept(db, run.tenant))) return
   const pathname = exportFile(run)
+  const deletedAt = await deletedAtOf(db, run.tenant)
+  if (deletedAt === undefined) return store.delete(pathname)
+  if (deletedAt !== null && removalBegan(deletedAt)) return
   if (!(await store.head(pathname))) {
-    const archive = streamOf(tar(filesOf(context, run), new Date()))
-    await store.put(pathname, archive.pipeThrough(new CompressionStream("gzip")), { contentType: "application/gzip" })
-    if (!(await isKept(db, run.tenant))) return store.delete(pathname)
+    await putArchive(context, run, deletedAt)
+    const now = await deletedAtOf(db, run.tenant)
+    if (now === undefined || (now !== null && removalBegan(now))) return store.delete(pathname)
   }
-  const old: string[] = []
-  for await (const blob of blobsBelow(store, folderOf(run.tenant)))
-    if (blob.pathname < pathname) old.push(blob.pathname)
+  const folder = folderOf(run.tenant)
+  const isArchive = (path: string) => isExportName(path.slice(folder.length))
+  const paths: string[] = []
+  for await (const blob of blobsBelow(store, folder)) paths.push(blob.pathname)
+  const newest = paths.reduce((last, path) => (isArchive(path) && path > last ? path : last), pathname)
+  const old = paths.filter((path) => path < (isArchive(path) ? newest : pathname))
   for (let at = 0; at < old.length; at += 1000) await store.delete(old.slice(at, at + 1000))
 }
 
 const stateOf = (tenant: string) => useStorage("data").getItem<ExportState>(stateKey(tenant))
 
-/** Marks the archive `run` names as failed, unless another was asked for since. */
-async function markFailed({ tenant, name }: ExportRun): Promise<void> {
-  const state = await stateOf(tenant)
-  if (state?.name === name) await useStorage("data").setItem(stateKey(tenant), { ...state, failed: true })
-}
+/** Keeps that a run failed for as long as it would count as being made. */
+const markFailed = (run: ExportRun): Promise<void> =>
+  useStorage("data").setItem(failedKey(run), true, { ttl: PENDING_MS / 1000 })
+
+const isPending = async (tenant: string, { name, at }: ExportState, now: number): Promise<boolean> =>
+  now - Date.parse(at) < PENDING_MS && !(await useStorage("data").hasItem(failedKey({ tenant, name })))
 
 /** The body of `cms:export`. */
 export async function runExport(context: ExportContext, run: ExportRun): Promise<void> {
@@ -320,6 +347,23 @@ export async function askExport(exports: SiteExports, tenant: string, now: Date 
   return name
 }
 
+/** `askExport` while no other archive of the site is being made; two asks at once, on any instance, start one run. */
+export async function askExportOnce(exports: SiteExports, tenant: string): Promise<string> {
+  const asked = await withLock(`cms:export:${part(tenant)}`, async () => {
+    const state = await stateOf(tenant)
+    if (
+      state &&
+      (await isPending(tenant, state, Date.now())) &&
+      !(await exports.store().head(exportFile({ ...state, tenant })))
+    )
+      return undefined
+    return askExport(exports, tenant)
+  })
+  if (!asked.ran || asked.value === undefined)
+    throw createError({ status: 409, message: "An export of this site is being made; it is listed once it is done" })
+  return asked.value
+}
+
 /** The archives of `tenant` and what became of the last one asked for. */
 export async function exportsOf(exports: SiteExports, tenant: string, api: string): Promise<ListedExports> {
   const state = await stateOf(tenant)
@@ -333,22 +377,33 @@ export async function exportsOf(exports: SiteExports, tenant: string, api: strin
     })),
   )
   if (!state || archives.some(({ name }) => name === state.name)) return { items }
-  const waits = !state.failed && Date.now() - Date.parse(state.at) < PENDING_MS
-  return { items, ...(waits ? { pending: state.name } : { failed: state.name }) }
+  return { items, ...((await isPending(tenant, state, Date.now())) ? { pending: state.name } : { failed: state.name }) }
 }
 
-/** Whether the archive of `tenant` asked for at `since` or later is `made` or `pending`; `missing` when its run failed or ended without it. */
+/** The newest archive made of `tenant` since it was deleted at `deletedAt`; one whose rows were read before does not count, whatever its name says. */
+export async function exportOfDelete(
+  exports: SiteExports,
+  tenant: string,
+  deletedAt: unknown,
+): Promise<string | undefined> {
+  const store = exports.store()
+  const at = iso(deletedAt)
+  for (const { name } of await archivesOf(store, tenant))
+    if ((await store.head(exportFile({ tenant, name })))?.customMetadata[DELETED_AT] === at) return name
+  return undefined
+}
+
+/** Whether the archive of `tenant` since its delete is `made` or `pending`; `missing` when its run failed or ended without it. */
 export async function exportSince(
   exports: SiteExports,
   tenant: string,
-  since: Date,
+  deletedAt: unknown,
   now: Date,
 ): Promise<"made" | "pending" | "missing"> {
-  const least = exportName(since)
-  const [newest] = await archivesOf(exports.store(), tenant)
-  if (newest && newest.name >= least) return "made"
+  if ((await exportOfDelete(exports, tenant, deletedAt)) !== undefined) return "made"
   const state = await stateOf(tenant)
-  const waits = state && !state.failed && state.name >= least && now.getTime() - Date.parse(state.at) < PENDING_MS
+  const waits =
+    state && state.name >= exportName(new Date(timeOf(deletedAt))) && (await isPending(tenant, state, now.getTime()))
   return waits ? "pending" : "missing"
 }
 
