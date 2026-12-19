@@ -67,5 +67,6 @@ Stop the dev server with Ctrl+C, then build the app and run the build:
 - [Routing](/routing): pages with parameters, layouts and links.
 - [Data](/data): load data from your handlers.
 - [Styling](/styling): add CSS to your pages.
+- [CMS](/cms): an admin where people write pages and posts.
 - [Deploy](/deploy): put the app online.
 - [CLI](/cli): every command, and the other starters of `hamur init`.

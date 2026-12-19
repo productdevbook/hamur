@@ -4,6 +4,8 @@ The first-party CMS module: pages, posts, menus and media edited while the site 
 
 @include samples/cms/config.ts
 
+New to it? Start with the [CMS guide](/cms). This page is the reference.
+
 A new site starts from the `cms` starter: pages and posts in a layout with the main menu, an RSS feed, accounts with a sign-up and sign-in page, and one config for a server with SQLite and for Cloudflare with D1 and R2. Its `README.md` has the commands for both. On Cloudflare it needs the Workers Paid plan, since its accounts have a password: Workers Free stops a request after 10 ms of CPU time, and [one password hash takes about 0.6 s](/auth):
 
 @include samples/cms/starter.sh
@@ -64,7 +66,7 @@ interface CmsOptions {
   > // { free: {} }
   extensions?: string[] // []
   themes?: string[] // []
-  retentionDays?: number // 30
+  retentionDays?: number // 30: how long the revisions of an entry deleted for good are kept
 }
 ```
 
@@ -324,7 +326,7 @@ An entry is in one status, and moves only as the table says:
 | `published` | yes, until `unpublish_at` | `draft`, `archived`                 |
 | `archived`  | no                        | `draft`                             |
 
-The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions`. A delete that a restore beats answers 409 and writes no audit row. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it.
+The trash is not a status: a trashed entry is hidden in every status, a restore brings it back in the status it had, and a delete from the trash removes the row and keeps its revisions in `cms_revisions` for [`cms.retentionDays` days](#how-long-a-deleted-entry-is-kept). A delete that a restore beats answers 409 and writes no audit row. A new entry is at version 1; one created with the id of an entry deleted from the trash goes on from the last version kept of it, and is at version 1 once none is.
 
 Every write of an entry (a create, a save, a review, a publish or schedule, a move of its dates, an unpublish, an archive, a trash, a restore) is one `db.batch`, atomic on every connector, D1 included: an `UPDATE` of the row that requires the version the editor loaded and stamps the write's own id, then the revision and the `cms_audit` row, both selected by that id. A write that lost to another one changes nothing and answers 409 with the version it had and the version now:
 
@@ -756,7 +758,26 @@ A restore of a revision asks `Cms::update` and is a save: it writes the path, th
 
 The trash lists the entries of every collection that the member may `Cms::readDrafts`. A restore asks `Cms::restore`, brings the entry back in the status it had and counts against the [plan](#plans-and-usage); "Delete for good" asks `Cms::delete`.
 
-An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list, and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list for [`cms.retentionDays` days](#how-long-a-deleted-entry-is-kept), and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+
+#### How long a deleted entry is kept
+
+A delete for good takes the entry from `cms_entries` at once. The text of its versions stays in `cms_revisions` for `cms.retentionDays` days, 30 by default, counted from that delete and not from the day the entry went to the trash. After that the task `cms:purge`, every night at `30 3 * * *` (UTC) with or without `cms.tenancy`, removes them, on a suspended site too. In between the admin shows them no more, but an [export](#suspend-export-and-delete-a-site) of the site holds them. An edit of a file entry that was dropped is such a delete, whose versions the editor still lists until they go. An entry in the trash keeps its versions however long it is there, and an entry made again under the id of a deleted one keeps its own.
+
+The row of the delete stays in `cms_audit`. It names the collection, the id, the version, the user and the time, and holds no field of the entry.
+
+A run reads the audit log 500 rows at a time and deletes at most 100 versions a batch. It keeps its place in the `data` storage mount, so one that fails or is cut short, as the first on a large table may be, is gone on with the next night; a run that reached the end starts over. A site that fails is logged, `cms: the revisions of the deleted entries of site "a" could not be removed; a later cms:purge removes them`, and holds back no other. The versions of a delete that `cms:announce` has not told yet wait for it. The task runs under `withLock("cms:purge")`, so it needs the `data` storage mount `cms:due` needs. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
+
+To remove the text at once, for a request to erase it, delete the entry for good and then its versions on the `cms.connection` database. The tenant of an app without `cms.tenancy` is `base`:
+
+```sql
+delete from cms_revisions
+where tenant_id = 'base' and collection = 'posts' and entry_id = 'a'
+  and not exists (select 1 from cms_entries where tenant_id = 'base' and collection = 'posts' and id = 'a')
+  and not exists (select 1 from cms_deletes where tenant_id = 'base' and collection = 'posts' and entry_id = 'a');
+```
+
+It removes nothing while the entry exists, in the trash too, or while its delete is not announced, which takes a minute at most where `cms:due` runs: run it again then. A backup of the database and an export made before still hold the text. The next export of the site takes the place of the last one.
 
 #### The audit log
 
@@ -890,7 +911,7 @@ An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Te
 
 A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
 
-To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor:
+To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor, and so does a change to one that is published, since a save of a published entry is live at once:
 
 @include samples/cms/server/policies/posts.cedar
 
@@ -898,7 +919,7 @@ A collection that only admins see takes two policies, one on its entries and one
 
 @include samples/cms/server/policies/hr.cedar
 
-The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
+The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. `expose: false` keeps it out of the content API only; a page collection keeps its pages, their `<path>.md` and its lines in the sitemap. [Keep a collection private](/cms/rights#keep-a-collection-private) shows what closes all of them.
 
 Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives one scope a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 
@@ -1099,7 +1120,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 `entries`, `users` and `mediaBytes` are counted in `cms_usage` by the batch that writes, and the statement that adds the row asks for the room, so writes at the same moment do not pass a limit, on any connector. A trash and a delete make room at once. An entry of the app's files counts once the site has edited it, and a hidden one does not. At the limit a restore is refused as a create is, and an entry that is there can still be saved. A change to a plan that allows less deletes nothing: the next write that adds is refused.
 
-Every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
+With `cms.tenancy`, every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
 
 **Requests** are counted only when a plan sets `requests`, for every site made at run time. A page from the app's page cache counts, as do the API and the files of the library. These do not:
 
@@ -1220,6 +1241,90 @@ On `vercel` the CDN keeps the answers of a `swr` or `cache` rule too, by host an
 A domain is kept in lower case and an IDN as punycode, so `München.de` is `xn--mnchen-3ya.de`. Each change writes an audit row with the action `domain`; the one of a domain that was lost names no user. `record` is left out for the site's first address, and `lostAt` is the time the domain went to another site.
 
 `GET /_hamur/cms/domains/check?domain=<host>`, below `app.baseURL`, tells a TLS terminator whether to request a certificate, such as the `ask` of Caddy's on-demand TLS: 200 for a verified domain of a site that is `active` or `suspended`, whatever its suffix, 404 for anything else, both without a body. It answers on every host, since the terminator asks at the server's own address. It asks the tenant source, so an answer is kept 30 seconds and a miss 5. The host of the base site is not a site's domain and answers 404: give it a certificate of its own.
+
+### Messages of refused requests
+
+The messages the sections above do not show. Each answer is `{ "message" }` with the status. The values in them are examples.
+
+**Collections and their schemas.** A problem of a schema names its place, `schema.properties.title`:
+
+| Status | Message                                                                                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | `name must start with a small letter and hold at most 64 letters and digits (got "Events")`                                                                                                      |
+| 400    | `type must be "page" or "data" (got "x")`, `singleton must be a boolean (got "yes")`, `a collection has no key "x"`                                                                              |
+| 409    | `posts is a collection of the app; choose another name`, `the collection "events" exists already`                                                                                                |
+| 409    | `This collection changed since you opened it (version 1, now 2). Reload to see the changes.`                                                                                                     |
+| 404    | `no collection "events" on this site`                                                                                                                                                            |
+| 422    | `schema must be a JSON Schema of type "object" (got "x")`, `schema.properties.a must be a JSON Schema object (got 1)`                                                                            |
+| 422    | `schema.properties.a must have a type or an enum`, `schema.properties.a.type must be one of string, number, integer, boolean, object, array (got "null")`                                        |
+| 422    | `schema.properties.a.type must be "array", the Markdown AST of x-hamur-cms "markdown" (got "object")`                                                                                            |
+| 422    | `schema.properties.a.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got "x")`                                                                           |
+| 422    | `schema.properties.a.format must be "date" or "date-time" (got "email")`                                                                                                                         |
+| 422    | `schema.properties.a.enum must list at least one value (got [])`, `schema.properties.a.enum lists 501 values; it takes at most 500`, `schema.properties.a.enum[3] is longer than 200 characters` |
+| 422    | `schema.required names "b", which is not in properties`, `schema.required names "a" twice`                                                                                                       |
+| 422    | `schema has a field "id", which every entry has; choose another name`, `schema has a field "toc", which every page has; choose another name`                                                     |
+| 422    | `schema has a field "a.b"; a field is 1 to 100 characters without ".", "[", "]" or "$"`                                                                                                          |
+| 422    | `schema has more than 500 fields`, and `… nests more than 8 deep` with the place                                                                                                                 |
+
+**The source of a document**, with the line where it is known:
+
+| Status | Message                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------ |
+| 422    | `Callout is no block of this site: a block is a component whose propsSchema gives a JSON Schema` |
+| 422    | `"x" is not a prop Callout declares`, `"style" cannot be the name of a slot of Callout`          |
+| 422    | `A link is a path, or a URL of http, https, mailto, tel or sms (got "javascript:x")`             |
+| 422    | `An image is a path, or a URL of http or https (got "data:x")`                                   |
+| 422    | `"onclick" cannot be an attribute of "a"`                                                        |
+
+**Entries, dates and reviews:**
+
+| Status | Message                                                                                                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `at or until must be sent: the date to move`, `at must be later than now (got 2026-01-02T03:04:05.000Z)`                                                                            |
+| 400    | `review must be "requested" or "changes" (got "x")`, `note must be a text of 1 to 2000 characters that says what to change`                                                         |
+| 400    | `from must be the version of a revision, or "file" (got "x")`, `to must be the version of a revision (got "x")`, `revision must be the version of a revision, an integer (got "x")` |
+| 400    | `cursor must be a cursor this API returned`, `entry must be a collection and an id, such as posts/a (got "x")`                                                                      |
+| 409    | `posts/a is not from a file`, for a comparison with the file                                                                                                                        |
+| 409    | `posts/a is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"`                                                                |
+
+**Media:**
+
+| Status | Message                                                                                                                                                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `name must be a file name of 1 to 255 characters, without "/" (got "a/b")`, `folder must be "" or names with "/" between them, such as "blog/2026" (got "/")`                                                   |
+| 400    | `type must be a media type such as "image/png" (got "png")`, `bytes must be the size of the file, an integer from 1 (got 0)`, `replaces must be the id of a file (got 1)`                                       |
+| 400    | `an upload has no key "x"; it takes name, type, bytes, folder and replaces`, `a file has no key "x" to change; it takes name, folder, alt and focal`                                                            |
+| 400    | `focal must be null or { x, y }, each from 0 to 1 (got {"x":2})`, `version must be the version of the file you opened, an integer (got "x")`, `upload must be the id of the upload that takes the file's place` |
+| 409    | `a.png was uploaded already`, `a.png is in the trash; restore it first`                                                                                                                                         |
+| 409    | `a.png changed since you opened it (version 1, now 2). Reload to see the changes.`                                                                                                                              |
+| 409    | `a.png is used by 3 entries; send confirm: true to move it to the trash`, or `to delete it`                                                                                                                     |
+
+**Menus, redirects, settings and sites:**
+
+| Status | Message                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `items[0].label must be a string that is not empty (got "")`, `items[0].entry must be "<collection>/<id>" (got "a")`                  |
+| 409    | `This menu changed since you opened it (version 1, now 2). Reload to see the changes.`                                                |
+| 400    | `from must be a path on this site, one "/" first, at most 512 characters, without a query or fragment (got "a")`                      |
+| 404    | `no redirect from "/x" on this site`                                                                                                  |
+| 422    | `settings.timeZone must be the IANA name of a time zone, such as "Europe/Istanbul" (got "x")`                                         |
+| 400    | `settings has no key "x" this API saves`                                                                                              |
+| 409    | `An export of this site is being made; it is listed once it is done`                                                                  |
+| 400    | `a site has no key "x" this API changes`, `a delete has no key "x"; it takes withoutExport`, `withoutExport must be true (got false)` |
+| 409    | `Site "a" is active; only a deleted one is removed without an export`                                                                 |
+| 409    | `Site "a" can be restored until 2026-02-01T00:00:00.000Z; it is removed without an export only after that`                            |
+
+**Log lines** that ask nothing of you, since a later run heals them:
+
+| Line                                                                                                     | Healed by            |
+| -------------------------------------------------------------------------------------------------------- | -------------------- |
+| `cms: entry a of a was written but not announced; the next sweep announces it`                           | `cms:due`            |
+| `cms: a menu of a was written but not announced; the next sweep announces it`                            | `cms:due`            |
+| `cms: media file <id> of site a was changed but not announced; the next sweep announces it`              | `cms:due`            |
+| `cms: the settings of a were saved but not announced; cached answers that read them change within 600 s` | the age of the entry |
+| `cms: the requests of site a could not be counted; the next write adds them`                             | the next write       |
+| `cms: the entries of site "a" could not be counted; the next cms:purge counts them`                      | `cms:purge`          |
+| `cms: site "a" could not be removed; the next cms:purge goes on with it`                                 | `cms:purge`          |
 
 ## `@hamur/cms/server`
 
