@@ -2768,8 +2768,8 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E1424: {
     title: "A file is imported with two types",
-    message: '{shown} is imported with type "{first}" and type "{second}"; Bun 1.4.4 loads a file once per build',
-    cause: "One file is imported twice with different `type` attributes, and the bundler loads a file once per build.",
+    message: '{shown} is imported with type "{first}" and type "{second}"; a file takes one type per build',
+    cause: "One file is imported twice with different `type` attributes, and a build takes one type per file.",
     fix: "Import it with one type everywhere.",
   },
   HAMUR_E1425: {

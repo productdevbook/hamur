@@ -22,14 +22,15 @@ describe("atLeast", () => {
 
 describe("bunRefusal", () => {
   test("names the minimum, the version in use and the fix", () => {
-    expect(bunRefusal("1.3.9")?.message).toBe(
-      "HAMUR_E0251 Hamur needs Bun 1.4.5 or newer; this is Bun 1.3.9. Run bun upgrade; see https://server.hamur.dev/errors/HAMUR_E0251",
+    expect(bunRefusal("1.4.5")?.message).toBe(
+      "HAMUR_E0251 Hamur needs Bun 1.5.0 or newer; this is Bun 1.4.5. Run bun upgrade; see https://server.hamur.dev/errors/HAMUR_E0251",
     )
   })
 
   test("accepts the minimum and anything newer", () => {
     expect(bunRefusal(MIN_BUN)).toBeUndefined()
     expect(bunRefusal("1.5.0")).toBeUndefined()
+    expect(bunRefusal("1.10.0")).toBeUndefined()
   })
 })
 
