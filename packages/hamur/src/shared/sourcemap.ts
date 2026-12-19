@@ -35,21 +35,30 @@ export interface OriginalPosition {
 }
 
 type Segment = [generatedColumn: number, source: number, line: number, column: number]
+/** Code from this column on, up to the next segment, comes from no source. */
+type Unmapped = [generatedColumn: number]
 
-function decodeLine(text: string, state: { source: number; line: number; column: number }): Segment[] {
-  const segments: Segment[] = []
+function decodeLine(text: string, state: { source: number; line: number; column: number }): Array<Segment | Unmapped> {
+  const segments: Array<Segment | Unmapped> = []
   let generated = 0
   for (const part of text.split(",")) {
     if (!part) continue
     const values = decodeValues(part)
     generated += values[0]!
-    if (values.length < 4) continue
+    if (values.length < 4) {
+      segments.push([generated])
+      continue
+    }
     state.source += values[1]!
     state.line += values[2]!
     state.column += values[3]!
     segments.push([generated, state.source, state.line, state.column])
   }
   return segments
+}
+
+function mappedLine(text: string, state: { source: number; line: number; column: number }): Segment[] {
+  return decodeLine(text, state).filter((segment): segment is Segment => segment.length === 4)
 }
 
 function encode(value: number): string {
@@ -118,7 +127,7 @@ export function shiftMappings(mappings: string, shifts: ColumnShift[]): string {
     .join(";")
 }
 
-function decodeMappings(mappings: string): Segment[][] {
+function decodeMappings(mappings: string): Array<Array<Segment | Unmapped>> {
   const state = { source: 0, line: 0, column: 0 }
   return mappings.split(";").map((text) => decodeLine(text, state))
 }
@@ -126,7 +135,8 @@ function decodeMappings(mappings: string): Segment[][] {
 /**
  * `outer` maps a file to the one file it was made from, `inner` maps that file to its sources; the result
  * maps the first file to `inner`'s sources, with `outer`'s names. A list has the mappings of each source of `outer`
- * over one file of its own: the sources keep their indices, and one without mappings its positions.
+ * over one file of its own: the sources keep their indices, and one without mappings its positions. Code that either map
+ * says comes from no source stays so, or it would take the position of the code before it on the line.
  */
 export function composeMappings(outer: string, inner: string | ReadonlyArray<string | undefined>): string {
   const single = typeof inner === "string"
@@ -140,12 +150,22 @@ export function composeMappings(outer: string, inner: string | ReadonlyArray<str
     .map((text) => {
       let generated = 0
       let previous = 0
+      let mapped = false
       const encoded: string[] = []
+      const unmapped = () => {
+        if (!mapped) return
+        encoded.push(encode(generated - previous))
+        previous = generated
+        mapped = false
+      }
       for (const part of text.split(",")) {
         if (!part) continue
         const values = decodeValues(part)
         generated += values[0]!
-        if (values.length < 4) continue
+        if (values.length < 4) {
+          unmapped()
+          continue
+        }
         at.source += values[1]!
         at.line += values[2]!
         at.column += values[3]!
@@ -155,16 +175,12 @@ export function composeMappings(outer: string, inner: string | ReadonlyArray<str
         if (lines) {
           for (const segment of lines[at.line] ?? []) {
             if (segment[0] > at.column) break
-            found = segment
+            found = segment.length === 4 ? segment : undefined
           }
           if (found && !single) found = [found[0], at.source, found[2], found[3]]
         } else found = [at.column, at.source, at.line, at.column]
         if (!found) {
-          // Without a segment of its own the code would take the position of the module before it on the line.
-          if (!single) {
-            encoded.push(encode(generated - previous))
-            previous = generated
-          }
+          unmapped()
           continue
         }
         let segment =
@@ -179,6 +195,7 @@ export function composeMappings(outer: string, inner: string | ReadonlyArray<str
         previous = generated
         ;[, last.source, last.line, last.column] = found
         encoded.push(segment)
+        mapped = true
       }
       return encoded.join(",")
     })
@@ -199,7 +216,7 @@ export function mergeMappings(pieces: MapPiece[]): string {
   for (const { map, line, sourceLine = 0, sourceColumn = 0 } of pieces) {
     const state = { source: 0, line: 0, column: 0 }
     map.mappings.split(";").forEach((text, index) => {
-      const segments = decodeLine(text, state)
+      const segments = mappedLine(text, state)
       if (segments.length === 0) return
       const list = generated.get(line + index) ?? []
       for (const [column, , srcLine, srcColumn] of segments)
@@ -337,7 +354,7 @@ export function createSourceMapper(map: RawSourceMap): (line: number, column: nu
   const state = { source: 0, line: 0, column: 0 }
   return (line, column) => {
     if (line < 1 || line > lines.length) return undefined
-    while (decoded.length < line) decoded.push(decodeLine(lines[decoded.length]!, state))
+    while (decoded.length < line) decoded.push(mappedLine(lines[decoded.length]!, state))
     let found: Segment | undefined
     for (const segment of decoded[line - 1]!) {
       if (segment[0] > column - 1) break
