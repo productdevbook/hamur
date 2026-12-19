@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { blocksFingerprint } from "#hamur/cms/blocks"
 import { connection } from "#hamur/cms/publish"
 import { llms, llmsFull, pages, publicFiles } from "#hamur/cms/outputs"
 import { adminPath, baseURL } from "#hamur/cms/tenancy"
@@ -24,6 +25,7 @@ export const outputs = createOutputs({
   adminPath,
   llms,
   llmsFull,
+  blocksFingerprint,
   database: () => useDatabase(connection),
   query: (event, name) => queryCollection<ContentEntry>(event, name as never),
 })

@@ -1,9 +1,11 @@
 /// <reference path="../env.d.ts" />
-import { store } from "#hamur/cms/files"
+import { blocksFingerprint } from "#hamur/cms/blocks"
+import { markdown, store } from "#hamur/cms/files"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin } from "hamur/server"
 import { createEntryStore } from "./entries.ts"
+import { checkEntries } from "./site-entries.ts"
 import { searchIndexes } from "./site-search.ts"
 
 /** The most values a statement of the CMS's connection binds, as the door says it; `undefined` for any number. */
@@ -16,7 +18,10 @@ export const installEntries = (connection: string, maxValues?: number) =>
     setDbStore({
       ...createEntryStore({
         database: () => useDatabase(connection),
-        app: Object.keys(store.collections),
+        app: store.collections,
+        markdown,
+        check: checkEntries,
+        blocksFingerprint,
         ...(maxValues === undefined ? {} : { maxValues }),
       }),
       searchIndex: searchIndexes.reader,

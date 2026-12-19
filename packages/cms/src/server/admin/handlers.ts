@@ -1,4 +1,5 @@
 /// <reference path="../../env.d.ts" />
+import { blocks, schemas as blockSchemas } from "#hamur/cms/blocks"
 import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { admin as adminURL, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
@@ -19,6 +20,7 @@ import type { AdminDeps } from "./types.ts"
 export const deps: AdminDeps = {
   admin,
   schemas,
+  blocks: { list: blocks, schemas: blockSchemas },
   appCollections,
   db: () => useDatabase(connection),
   user: sessionUser,

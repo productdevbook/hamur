@@ -2,6 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, type CursorPage, type SqlFragment } from "hamur/server"
 import { fromBase64Url, sqlFragment, toBase64Url } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
+import { ownFields } from "../../body.ts"
 import { D1_MAX_VALUES } from "../d1.ts"
 import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
@@ -232,7 +233,7 @@ export async function listMixedEntries(
       const file = byId.get(row.id)
       const mixed = mixedRowOf(db.dialect, row)
       const at = iso(query.sort === "published" ? (row.published_at ?? row.created_at) : row.updated_at)!
-      return { at, row, file, mixed, entry: mergeRows(file ? [file] : [], [mixed])[0]! }
+      return { at, row, file, mixed, entry: mergeRows(collection, file ? [file] : [], [mixed])[0]! }
     })
     .filter(({ entry }) => matches(entry))
     .toSorted((a, b) => (a.at === b.at ? (a.row.id < b.row.id ? 1 : -1) : a.at < b.at ? 1 : -1))
@@ -430,13 +431,13 @@ export async function readEntry(
   const mixed = files && mixedRowOf(db.dialect, row)
   return {
     entry: mixed
-      ? mergedEntry(mergeRows(file ? [file] : [], [mixed])[0]!, collection, file && mixed)
+      ? mergedEntry(mergeRows(collection, file ? [file] : [], [mixed])[0]!, collection, file && mixed)
       : {
           id: row.id,
           collection: row.collection,
           locale: row.locale,
           path: row.path,
-          data: (readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {},
+          data: ownFields((readJson(db.dialect, row.data) as Record<string, unknown> | null) ?? {}),
           body: readJson(db.dialect, row.body) ?? null,
         },
     ...(mixed ? { state: (await mixedState(file, mixed))! } : {}),

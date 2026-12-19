@@ -9,6 +9,7 @@ import {
   type StandardSchemaV1,
 } from "hamur/server"
 import { clearMemo, slashForm } from "hamur/server/internal"
+import { placeText } from "../../body.ts"
 import {
   changed,
   createEntry,
@@ -246,7 +247,7 @@ async function refuseData(edited: Edited, id: string, data: Record<string, unkno
   const issues = result.issues.map(({ message, path }) => ({ message, path: (path ?? []).map(keyOf) }))
   const first = issues[0]
   const issue = first
-    ? `${first.path.length ? `${first.path.join(".")}: ` : ""}${first.message}`
+    ? `${first.path.length ? `${placeText(first.path)}: ` : ""}${first.message}`
     : "data does not pass the schema"
   throw createError({ status: 422, message: `${collection}/${id}: ${issue}`, data: { issues } })
 }
@@ -609,6 +610,8 @@ export async function openCollection(
     user,
     now: new Date(),
     app: deps.appCollections,
+    ...(deps.blocks ? { blocks: deps.blocks } : {}),
+    form: () => edited.form,
     ...(deps.announce ? { announce: deps.announce } : {}),
     ...(mixed
       ? {

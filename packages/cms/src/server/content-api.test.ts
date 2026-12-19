@@ -100,7 +100,51 @@ const store: EntriesApiOptions["store"] = {
   entries: async (name) => (name === "docs" ? FILES : []),
 }
 const app = Object.keys(store.collections)
-const form = { type: "object", properties: { title: { type: "string" } } }
+const form = {
+  type: "object",
+  properties: { title: { type: "string" }, intro: { type: "array", "x-hamur-cms": "markdown" } },
+}
+/** A callout, whose `propsSchema` takes the type "tip" only. */
+const tips: StandardSchemaV1 = {
+  "~standard": {
+    version: 1,
+    vendor: "test",
+    validate: (value) =>
+      (value as { type?: unknown }).type === "tip"
+        ? { value }
+        : { issues: [{ message: 'Expected "tip"', path: ["type"] }] },
+  },
+}
+/** The fields a visitor reads in an entry of a page collection beside what its row holds, for a title and an empty body. */
+const pageFields = (id: string, title: string) => ({
+  stem: id,
+  extension: "",
+  draft: false,
+  navigation: true,
+  seo: { title },
+  headings: [],
+  toc: [],
+  readingTime: 1,
+  body: ["root", {}],
+})
+/** The documents a save refuses, with the message and the place of the issue. */
+const REFUSED = [
+  [
+    { data: { title: "T" }, body: ["root", {}, ["callout", { type: "note" }]] },
+    'block "Callout" at body.children[0]: type: Expected "tip"',
+    ["body", "children", 0, "props", "type"],
+  ],
+  [
+    { data: { title: "T", intro: ["root", {}, ["callout", {}]] } },
+    'block "Callout" at intro.children[0]: type: Expected "tip"',
+    ["intro", "children", 0, "props", "type"],
+  ],
+  [
+    { data: { title: "T", intro: "text" } },
+    'posts/a: intro: Expected a Markdown AST, ["root", {}, ...children] (got "text")',
+    ["intro"],
+  ],
+] as const
 
 const deps: AdminDeps = {
   admin: {
@@ -115,6 +159,7 @@ const deps: AdminDeps = {
     ],
   },
   schemas: { posts: titled },
+  blocks: { list: [{ name: "callout", schema: {}, props: ["type"] }], schemas: { callout: tips } },
   appCollections: app,
   db: () => db,
   user: requestUser,
@@ -376,7 +421,13 @@ function suite(
         await db.exec(`delete from ${table}`)
       const now = new Date()
       await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${now}), ('a', 'bob', 'editor', ${now}), ('a', 'cy', 'author', ${now}), ('a', 'dee', 'contributor', ${now}), ('b', 'grace', 'admin', ${now}), ('b', 'ada', 'contributor', ${now})`
-      setDbStore(createEntryStore({ database: () => db, app, ...(maxValues === undefined ? {} : { maxValues }) }))
+      setDbStore(
+        createEntryStore({
+          database: () => db,
+          app: store.collections,
+          ...(maxValues === undefined ? {} : { maxValues }),
+        }),
+      )
       await policies()
       fetchApp = serve(maxValues)
     })
@@ -401,7 +452,7 @@ function suite(
           ])
           expect(await read(call("/api/_cms/posts/a"))).toEqual([
             200,
-            { id: "a", path: "/a", locale: "", title: "Hi", body: ["root", {}] },
+            { id: "a", collection: "posts", path: "/a", locale: "", title: "Hi", ...pageFields("a", "Hi") },
           ])
           expect(await write("bob", "POST", "posts/a/unpublish", { version: 3 })).toEqual([
             200,
@@ -475,6 +526,23 @@ function suite(
           expect(await restore("zoe", "posts/public", 1)).toEqual(NOT_A_MEMBER)
           const answer = call("/api/_cms/posts/public/restore", { method: "POST", json: { version: 1 } })
           expect(await read(answer)).toEqual(UNAUTHORIZED)
+        })
+
+        test("a document the admin refuses is refused in a create and a save, and nothing is written", async () => {
+          for (const [sent, message, path] of REFUSED)
+            expect(await write("ada", "POST", "posts", { id: "a", ...sent })).toMatchObject([
+              422,
+              { message, issues: [{ path }] },
+            ])
+          expect(await db.sql`select id from cms_entries`).toEqual([])
+          await insert("a")
+          for (const [sent, message, path] of REFUSED)
+            expect(await write("ada", "PATCH", "posts/a", { version: 1, ...sent })).toMatchObject([
+              422,
+              { message, issues: [{ path }] },
+            ])
+          const body = ["root", {}, ["callout", { type: "tip" }]]
+          expect(await write("ada", "PATCH", "posts/a", { version: 1, body })).toEqual([200, { version: 2 }])
         })
 
         test("400, 404, 409, 413, 415 and 422 of a write", async () => {
@@ -598,7 +666,7 @@ function suite(
           const headers = await as("ada")
           const drafts = (path: string) => read(call(`/api/_cms/${path}`, { headers }))
           const of = (id: string, status: string) => ({
-            entry: { id, path: `/posts/${id}`, locale: "", title: id },
+            entry: { id, collection: "posts", path: `/posts/${id}`, locale: "", title: id },
             status,
             version: 1,
           })
@@ -631,7 +699,7 @@ function suite(
             },
           ])
           const [live] = all
-          expect((await read(call("/api/_cms/posts")))[1]).toEqual([live!.entry])
+          expect((await read(call("/api/_cms/posts")))[1]).toEqual([{ ...live!.entry, ...pageFields("live", "live") }])
         })
 
         test("?drafts=1 reads what the writes change: files under rows, a collection that is not exposed, one the site made", async () => {
@@ -868,6 +936,12 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           422,
           { data: { issues: [{ message: "Expected a string", path: ["title"] }] } },
         ])
+        for (const [sent, message, place] of REFUSED) {
+          const refused = [422, { message, data: { issues: [{ path: place }] } }]
+          expect(await run(path, ada, "update", "a", { version: 4, ...sent })).toMatchObject(refused)
+          const created = await run(path, ada, "create", { id: "new", ...sent })
+          expect(created).toMatchObject([422, { message: message.replace("posts/a", "posts/new") }])
+        }
         expect(await run(path, ada, "restore", "a", { version: 4 })).toMatchObject([
           409,
           { message: "posts/a is not in the trash" },
