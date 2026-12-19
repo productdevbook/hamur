@@ -25,6 +25,8 @@ interface Site {
   invite: string
   preview: string
   hash: string
+  /** The id of its webhook. */
+  hook: string
 }
 
 const site = (id: string, host: string, mark: string, user: string): Site => ({
@@ -36,11 +38,14 @@ const site = (id: string, host: string, mark: string, user: string): Site => ({
   invite: "",
   preview: "",
   hash: "",
+  hook: "",
 })
 
 /** The tables a request of the admin may write, read back by the app's own route. */
 const TABLES = [
   "cms_entries",
+  "cms_revisions",
+  "cms_retries",
   "cms_collections",
   "cms_menus",
   "cms_redirects",
@@ -50,8 +55,12 @@ const TABLES = [
   "cms_domains",
 ]
 
-/** What no answer of a site's host may hold of another site: its words, its ids and its collection. */
-const secretsOf = (site: Site) => [site.mark, "only-" + site.id, "events" + site.id, site.hash].filter(Boolean)
+const hookHost = (site: Site) => "hook-" + site.id + ".test"
+const hookSecret = (id: string) => "whsec_" + btoa(("key-of-" + id).padEnd(32, "k"))
+
+/** What no answer of a site's host may hold of another site: its words, its ids, its collection and its webhook. */
+const secretsOf = (site: Site) =>
+  [site.mark, "only-" + site.id, "events" + site.id, site.hash, hookHost(site), site.hook].filter(Boolean)
 
 /** A request, and whose credentials it carries when it is sent to a host that is not the one they were made on. */
 interface Ask {
@@ -139,6 +148,44 @@ const ROWS: Row[] = [
   { route: "GET admin/api/redirects", ask: () => ({ path: admin("redirects") }), shared: true, shows: (s) => only(s) },
   { route: "GET admin/api/invites", ask: () => ({ path: admin("invites") }), shared: true, shows: (s) => s.mark },
   { route: "GET admin/api/settings", ask: () => ({ path: admin("settings") }), shared: true, shows: (s) => s.mark },
+  {
+    route: "GET admin/api/settings, its webhooks",
+    ask: () => ({ path: admin("settings") }),
+    shared: true,
+    shows: (s) => JSON.stringify({ id: s.hook, url: "https://" + hookHost(s) + "/in", events: ["published"] }),
+  },
+  {
+    route: "PATCH admin/api/settings with the id of the owner's webhook",
+    ask: (o) => ({
+      path: admin("settings"),
+      method: "PATCH",
+      json: { version: 1, webhooks: [{ id: o.hook, url: "https://taken.test/in", events: ["published"] }] },
+    }),
+    other: 422,
+    says: "settings.webhooks[0].id is not a webhook of this site",
+    refused: true,
+  },
+  {
+    route: "PATCH admin/api/settings with webhooks as the owner's user signed in on this host",
+    ask: () => ({
+      path: admin("settings"),
+      method: "PATCH",
+      json: {
+        version: 1,
+        webhooks: [{ url: "https://taken.test/in", secret: hookSecret("taken"), events: ["published"] }],
+      },
+      session: "user",
+    }),
+    other: 403,
+    says: "You are not a member of this site.",
+    refused: true,
+  },
+  {
+    route: "the webhooks a publish was queued for",
+    ask: () => ({ path: "/test/deliveries" }),
+    shared: true,
+    shows: (s) => JSON.stringify({ entry: "hooked", webhook: s.id + "/" + s.hook }),
+  },
   {
     route: "PATCH admin/api/c/posts/<own>",
     ask: (o) => ({
@@ -352,6 +399,7 @@ const SERVER_FILES: Record<string, string> = {
   "server/index.ts": lines(
     'export { login, me, rows, seen, token, whoami } from "./session.ts"',
     'export { cached, menu, posts, swr, view } from "./content.ts"',
+    'export { deliveries } from "./deliveries.ts"',
   ),
   "server/session.ts": lines(
     'import { requireAccessToken } from "@hamur/auth/middleware"',
@@ -393,6 +441,25 @@ const SERVER_FILES: Record<string, string> = {
     'export const view = defineHandler({ route: "/test/view", method: "GET", handler: async (_, { event }) =>',
     '  (await queryCollection(event, "posts").all()).find((entry) => entry.id === "draft")?.title ?? null })',
   ),
+  "server/deliveries.ts": lines(
+    'import { useDatabase } from "@hamur/db/server"',
+    'import { defineHandler, useSiteConfig } from "hamur/server"',
+    'export const deliveries = defineHandler({ route: "/test/deliveries", method: "GET", handler: async (_, { event }) =>',
+    '  await useDatabase().sql`select entry, webhook from test_deliveries where site = ${useSiteConfig(event).tenant ?? "base"} order by entry, webhook` })',
+  ),
+  // in place of the module's own: it runs for each delivery the queue took, keeps it and fails it before its request
+  "server/notifications/cms/entry.ts": lines(
+    'import { useDatabase } from "@hamur/db/server"',
+    'import { defineNotification } from "@hamur/notifications/server"',
+    'const input = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }) } }',
+    "export default defineNotification({ input, webhook: async (body, to) => {",
+    "  await useDatabase().run`insert into test_deliveries (site, entry, webhook) values (${body.site}, ${body.id}, ${to.id})`",
+    '  throw new Error("the suite posts to no host")',
+    "} })",
+  ),
+  "server/db/migrations/0002_deliveries.sql": lines(
+    "create table test_deliveries (site text not null, entry text not null, webhook text not null);",
+  ),
   "server/cms-users.ts": lines(
     'import type { CmsUsers } from "@hamur/cms/server"',
     'export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true }))) satisfies CmsUsers',
@@ -409,7 +476,7 @@ const SERVER_FILES: Record<string, string> = {
 
 const CONFIG = (runtime: Runtime, database: string) =>
   lines(
-    ...["content", "db", "auth", "blob", "seo", "cms"].map(
+    ...["content", "db", "auth", "blob", "seo", "notifications", "cms"].map(
       (name) => "import " + name + " from " + JSON.stringify(join(PACKAGES, name, "src/index.ts")),
     ),
     "import { dbStorage } from " + JSON.stringify(join(PACKAGES, "db/src/storage/define.ts")),
@@ -429,6 +496,7 @@ const CONFIG = (runtime: Runtime, database: string) =>
     '    auth({ redirect: { login: "/enter" }, accessTokens: { user: "server/token-user.ts" } }),',
     "    blob(),",
     "    seo(),",
+    "    notifications(),",
     '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, tenancy: { baseDomain: "sites.test", signup: false } }),',
     "  ],",
     "}))",
@@ -612,13 +680,27 @@ for (const runtime of RUNTIMES) {
         201,
       )
       await write(site, "POST", "redirects", { from: "/old-" + site.id, to: "/" + only(site), status: 301 }, 201)
-      await write(
+      const { version } = await write(site, "GET", "settings", undefined, 200)
+      const saved = await write(
         site,
         "PATCH",
         "settings",
-        { feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }] },
+        {
+          version,
+          feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }],
+          webhooks: [{ url: "https://" + hookHost(site) + "/in", secret: hookSecret(site.id), events: ["published"] }],
+        },
         200,
       )
+      site.hook = saved.webhooks[0].id
+      await write(
+        site,
+        "POST",
+        "c/posts",
+        { id: "hooked", path: "/hooked", data: { title: "Hooked " + site.mark } },
+        201,
+      )
+      await write(site, "POST", "c/posts/hooked/publish", { version: 1 }, 200)
       const link = new URL(
         (await write(site, "POST", "c/posts/draft/preview", { path: "/test/view" }, 200)).url,
         "https://x.test",
@@ -651,6 +733,15 @@ for (const runtime of RUNTIMES) {
       }
     }
 
+    /** Resolves once the publish of the site's entry "hooked" was queued for its webhook. */
+    async function delivered(site: Site): Promise<void> {
+      for (const until = Date.now() + 60_000; Date.now() < until; await Bun.sleep(250)) {
+        const { text } = await send(site, site, { path: "/test/deliveries" })
+        if (text.includes('"hooked"') && text.includes(site.hook)) return
+      }
+      throw new Error("the webhook of " + site.id + " was not queued")
+    }
+
     /** Every row of the tables a request of the admin may write, read by the app's own route. */
     async function stored(): Promise<unknown> {
       return (await fetch(server.origin + "/test/rows", { headers: { host: BASE.host } })).json()
@@ -671,7 +762,7 @@ for (const runtime of RUNTIMES) {
       database = join(app.root, ".data/site.sqlite")
       await app.write("hamur.config.ts", CONFIG(runtime, database))
       await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
-      for (const name of ["adapter-html", "auth", "content", "cms", "db"])
+      for (const name of ["adapter-html", "auth", "content", "cms", "db", "notifications"])
         await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
       if (runtime === "bun") {
         await mkdir(join(app.root, ".data"), { recursive: true })
@@ -700,6 +791,7 @@ for (const runtime of RUNTIMES) {
       expect(((await stored()) as unknown[][])[0]!.length).toBeGreaterThan(0)
       const hashes = await Promise.all(SITES.map(searchHash))
       SITES.forEach((site, index) => (site.hash = hashes[index]!))
+      await Promise.all(SITES.map(delivered))
     }
 
     beforeAll(start, TIMEOUT)
@@ -709,11 +801,12 @@ for (const runtime of RUNTIMES) {
       await app?.cleanup()
     })
 
-    /** The words, ids and hosts of the sites other than "host" that its answer holds, but for those the request itself names. */
+    /** The words, ids and hosts of the sites other than "host" that its answer holds, and the secret of any webhook, its own too, but for those the request itself names. */
     function crossed(host: Site, row: Row, ask: Ask, text: string): string[] {
       const named = ask.path + JSON.stringify(ask.json ?? "")
       return SITES.filter((site) => site !== host)
         .flatMap((site) => [...secretsOf(site), ...(row.hosts ? [site.host] : [])])
+        .concat(SITES.map(({ id }) => hookSecret(id)))
         .filter((secret) => !named.includes(secret) && text.includes(secret))
     }
 
