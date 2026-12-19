@@ -172,7 +172,13 @@ test("a row without a file is an entry of its own, after the files", async () =>
   const row: MixedWrite = { path: "/faq", data, body: intro.body, hidden: false }
   await save("a", "faq", row)
   for (const ids of await routes(visitor)) expect(ids).toEqual(["intro", "setup", "usage", "faq"])
-  expect(await byId(visitor, "faq")).toEqual({ id: "faq", path: "/faq", ...data, body: intro.body })
+  expect(await byId(visitor, "faq")).toEqual({
+    id: "faq",
+    collection: "docs",
+    path: "/faq",
+    ...data,
+    body: intro.body,
+  })
   expect(await mixedState(undefined, { id: "faq", ...row })).toEqual({ state: "admin" })
   expect(await mixedState(usage, undefined)).toEqual({ state: "file" })
 })

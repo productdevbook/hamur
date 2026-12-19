@@ -70,6 +70,7 @@ const deps: AdminDeps = {
   db: () => db,
   user: async () => "ada",
   tenant: () => "a",
+  site: () => ({ name: "Site A" }),
   login: "/login",
   announce: async () => {},
 }
@@ -592,12 +593,13 @@ describe("a read", () => {
 
   test("a name every entry has itself is never read from its data", async () => {
     await put(undefined, { title: "T", id: "b", collection: "x", path: "/x", locale: "x", body: root(p("data")) })
-    expect(await first()).toEqual({ id: "a", locale: "", title: "T" })
+    expect(await first()).toEqual({ id: "a", collection: "posts", locale: "", title: "T" })
     const [merged] = mergeRows(
+      "posts",
       [{ id: "a", collection: "posts", body: root(p("file")) } as unknown as ContentEntry],
       [{ id: "a", data: { body: root(p("data")), collection: "x" }, hidden: false }],
     )
-    expect(merged).toEqual({ id: "a", collection: "posts", body: root(p("file")) })
+    expect(merged).toEqual({ id: "a", collection: "posts", body: root(p("file")) } as never)
   })
 
   test("the cached rows of a mixed collection are read again by a build whose blocks changed", async () => {

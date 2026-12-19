@@ -63,7 +63,8 @@ test("a prose component gets no children from a prop and no prop from a slot, wh
     ["p", { children: "<img src=x onerror=alert(1)>" }],
     ["a", { href: "/x" }, ["template", { slot: "href" }, "javascript:alert(1)"]],
   ]
-  expect(markdownProse(ast, { ProseP: () => null, ProseA: () => null }).value).toEqual([
+  const Prose = () => null
+  expect(markdownProse(ast, { ProseP: Prose, ProseA: Prose }).value).toEqual([
     "root",
     {},
     ["prose:p", {}],

@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../../packages/hamur/src/shared/diagnostic-link.ts"
 import { parseMarkdown, renderMarkdownAst, type ParseMarkdownOptions } from "../../packages/hamur/src/markdown/index.ts"
-import { MARKDOWN_TAGS } from "../../packages/hamur/src/markdown/walk.ts"
+import { MARKDOWN_TAGS } from "../../packages/hamur/src/markdown/nodes.ts"
 import { DEFAULT_LINK_PROTOCOLS, linkScheme } from "../../packages/hamur/src/shared/url.ts"
 import { fuzz, type Random } from "../utils/fuzz.ts"
 

@@ -121,7 +121,7 @@ function expectSafe(entry: Record<string, unknown>, round: number): void {
       const shown = markdownProse(text as never, given, { drop })
       for (const html of [
         MarkdownRenderer({ value: text as never, components: given as never }),
-        MarkdownRenderer({ value: shown.value, components: shown.components as never }),
+        MarkdownRenderer({ value: shown.value as never, components: shown.components as never }),
       ]) {
         const found = problems(html)
         if (found.length) expect({ round, field, text: JSON.stringify(text), html, found }).toBeUndefined()

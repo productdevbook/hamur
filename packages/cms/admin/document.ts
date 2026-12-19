@@ -233,7 +233,7 @@ export function split(root: Block, id: number, start: number, end: number): Chan
     if (isEmpty && parent.blocks!.length === 1) return outdent(root, parent.id, { id, at: 0 })
     const index = parent.blocks!.indexOf(text)
     const next = block("p", {}, { inline: tail, ...(text.bare ? { bare: true as const } : {}) })
-    const props = typeof parent.props.checked === "boolean" ? { checked: false } : {}
+    const props: MdProps = typeof parent.props.checked === "boolean" ? { checked: false } : {}
     return changed(
       change(root, parent.id, (item) => [
         { ...item, blocks: [...item.blocks!.slice(0, index), { ...text, inline: head }] },
@@ -261,7 +261,7 @@ export function split(root: Block, id: number, start: number, end: number): Chan
 
 /** The last block in `one` when it is a list, an item or a quote, else `one`. */
 const lastOf = (one: Block): Block =>
-  (isList(one) || one.tag === "li" || one.tag === "blockquote") && one.blocks?.length ? lastOf(one.blocks.at(-1)!) : one
+  ["ul", "ol", "li", "blockquote"].includes(one.tag) && one.blocks?.length ? lastOf(one.blocks.at(-1)!) : one
 
 /** Backspace at the start of the text `id`: a heading becomes a paragraph, an item or quoted line leaves its place, a paragraph joins the text right before it. */
 export function join(root: Block, id: number): Change {
@@ -326,13 +326,14 @@ export function toggleList(root: Block, id: number, tag: "ul" | "ol", checked?: 
   if (at > 0) {
     const [list, item] = [path[at - 1]!, path[at]!]
     const isTask = typeof item.props.checked === "boolean"
+    const listProps: MdProps = tag === "ol" ? { start: 1 } : {}
     if (list.tag === tag && isTask === (checked !== undefined)) return outdent(root, item.id, focus)
     return changed(
       change(root, list.id, (one) => [
         {
           ...one,
           tag,
-          props: tag === "ol" ? { start: 1 } : {},
+          props: listProps,
           blocks: one.blocks!.map((each) => {
             const { checked: was, ...props } = each.props
             return { ...each, props: checked === undefined ? props : { ...props, checked: was ?? checked } }

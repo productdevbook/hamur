@@ -553,7 +553,7 @@ async function editFileEntry(
     await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
-  const entry = current ? mergeRows([file], [current])[0]! : file
+  const entry = current ? mergeRows(collection, [file], [current])[0]! : file
   await checkDocuments(writer, collection, id, edit, { data: entry, body: (entry as { body?: unknown }).body })
   // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
   const isCleared = edit.body === null && (file as { body?: unknown }).body !== undefined

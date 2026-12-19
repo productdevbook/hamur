@@ -233,7 +233,7 @@ export async function listMixedEntries(
       const file = byId.get(row.id)
       const mixed = mixedRowOf(db.dialect, row)
       const at = iso(query.sort === "published" ? (row.published_at ?? row.created_at) : row.updated_at)!
-      return { at, row, file, mixed, entry: mergeRows(file ? [file] : [], [mixed])[0]! }
+      return { at, row, file, mixed, entry: mergeRows(collection, file ? [file] : [], [mixed])[0]! }
     })
     .filter(({ entry }) => matches(entry))
     .toSorted((a, b) => (a.at === b.at ? (a.row.id < b.row.id ? 1 : -1) : a.at < b.at ? 1 : -1))
@@ -431,7 +431,7 @@ export async function readEntry(
   const mixed = files && mixedRowOf(db.dialect, row)
   return {
     entry: mixed
-      ? mergedEntry(mergeRows(file ? [file] : [], [mixed])[0]!, collection, file && mixed)
+      ? mergedEntry(mergeRows(collection, file ? [file] : [], [mixed])[0]!, collection, file && mixed)
       : {
           id: row.id,
           collection: row.collection,

@@ -704,6 +704,7 @@ describe("collections made in the admin, per tenant", () => {
     }
     const fair = {
       id: "fair",
+      collection: "events",
       path: "/events/fair",
       title: "The fair",
       locale: "",

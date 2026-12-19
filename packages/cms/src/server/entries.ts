@@ -177,11 +177,12 @@ export function entryGates(
 const json = (dialect: Database["dialect"], value: unknown): unknown =>
   dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
-function entryOf(dialect: Database["dialect"], row: Record<string, unknown>): ContentEntry {
-  const entry = { ...ownFields(json(dialect, row.data) as Record<string, unknown>), id: row.id } as Record<
-    string,
-    unknown
-  >
+function entryOf(dialect: Database["dialect"], collection: string, row: Record<string, unknown>): ContentEntry {
+  const entry: Record<string, unknown> = {
+    ...ownFields(json(dialect, row.data) as Record<string, unknown>),
+    id: row.id,
+    collection,
+  }
   for (const field of ["path", "locale"] as const)
     if (row[field] !== null && row[field] !== undefined) entry[field] = row[field]
   if (row.body !== null && row.body !== undefined) entry.body = json(dialect, row.body)
@@ -229,14 +230,18 @@ export async function publishedEntries(
 ): Promise<ContentEntry[]> {
   const asked: EntryRequest = { tenant, drafts: false, now }
   if (files)
-    return mergeRows(files, await checkedRows(check, tenant, collection, await mixedRows(db, collection, asked)))
+    return mergeRows(
+      collection,
+      files,
+      await checkedRows(check, tenant, collection, await mixedRows(db, collection, asked)),
+    )
   const rows = await db.sql<
     Record<string, unknown>
   >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
   return check(
     tenant,
     collection,
-    rows.map((row) => entryOf(db.dialect, row)),
+    rows.map((row) => entryOf(db.dialect, collection, row)),
   )
 }
 
@@ -329,7 +334,7 @@ export function createEntryStore({
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
           : await mixedOf(database(), name, asked)
-      return mergeRows(files, rows)
+      return mergeRows(name, files, rows)
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -358,7 +363,7 @@ export function createEntryStore({
       const entries = await check(
         tenant,
         name,
-        rows.map((row) => entryOf(db.dialect, row)),
+        rows.map((row) => entryOf(db.dialect, name, row)),
       )
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))

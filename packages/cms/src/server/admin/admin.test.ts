@@ -798,7 +798,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         event.context.nonce = "bm9uY2Utbm9uY2Utbm9uY2Utbm9uY2U="
         const page = await answerAdminPage(event, {
           ...deps,
-          blocks: { list: [{ name: "callout", schema: {} }], schemas: {} },
+          blocks: { list: [{ name: "callout", schema: {}, props: [] }], schemas: {} },
         })
         expect(page.status).toBe(200)
         expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8")
@@ -817,14 +817,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           can: [...SITE_ACTIONS],
           collections: admin.collections,
           noInvites: expect.stringContaining("set cms.users in hamur.config.ts"),
-          blocks: [{ name: "callout", schema: {} }],
+          blocks: [{ name: "callout", schema: {}, props: [] }],
         })
       })
 
       test("the shell's state cannot close its script, and without admin-dist it has no script", () => {
         const html = adminShell(
           { ...admin, assets: { styles: [] } },
-          { base: "/admin", user: "</script><script>alert(1)</script>", can: [], collections: [] },
+          { base: "/admin", user: "</script><script>alert(1)</script>", can: [], collections: [], blocks: [] },
         )
         expect(html).not.toContain("</script><script>alert(1)")
         expect(html).toContain("\\u003c/script>")
