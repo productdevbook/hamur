@@ -718,7 +718,7 @@ function handoffURL(event: HamurEvent, tenant: string): Promise<string>
 
 The address that signs the session's user in to the admin of the site `tenant` on that site's own host: the link a list of sites of your own on the base host opens, as the [page of the admin](#your-sites) does. It is made on the base host only, from the session of the base host; on a site's host it is the 403 `A link that opens a site's admin is made on the base host only`. Its token works once, for 60 seconds, on that host only and from a page of the base host: that page must send its origin as `Referer`, as Hamur's default `Referrer-Policy` does and `no-referrer` or `same-origin` does not.
 
-Call it in a `POST` that passes the [origin check](/sessions-and-security), never in a `GET`: any page can send a visitor to a `GET`, which would leave their session on a site of that page's choice. It makes a session, not a membership: a user who is no member of the site gets the admin's 403. Without a session it is a 401, and 404 for `"base"` and for a site that does not exist or is not active.
+Call it in a `POST` that passes the [origin check](/sessions-and-security), never in a `GET`: any page can send a visitor to a `GET`, which would leave their session on a site of that page's choice. It makes a session, not a membership: a user who is no member of the site gets the admin's 403. Without a session it is a 401, and 404 for `"base"` and for a site that does not exist, is still being made or is being deleted. A suspended site gets a link, since its admin stays reachable.
 
 ### `useMenu`
 

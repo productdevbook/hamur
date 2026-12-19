@@ -372,7 +372,7 @@ function suite(
         for (const user of ["ada", "pia"]) await member("b", user, "admin")
         await member("a", "pia", "admin")
         for (const user of ["ada", "pia"]) {
-          const none = [404, { message: "Not Found" }]
+          const none: [number, unknown] = [404, { message: "Not Found" }]
           expect(await call("sites", { user })).toEqual(none)
           expect(await open("b", { user, tenant: "a" })).toEqual(none)
           expect(await call("platform", { user })).toEqual(none)
