@@ -222,6 +222,8 @@ test("the next text is edited with what was typed into the one before on the pag
   fire(one("p"), "focusout")
   edit("body", ["root", {}, ["p", {}, "One typed"], ["h2", {}, "Two"]])
   place(1, "Two")
+  // The wait for the paint before comes first, and the timer that makes the text editable is set after it.
+  await settle()
   await settle()
   expect([one("p").textContent, one("p").hasAttribute("contenteditable")]).toEqual(["One typed", false])
   expect(one("h2").getAttribute("contenteditable")).toBe("true")
