@@ -269,7 +269,6 @@ const FILE = object(
   },
   ["url", "alt", "type", "position"],
 )
-const UPLOAD_ID = { id: { ...STRING, description: "The id of the upload" } }
 const NO_FILE = refusal("No such file or upload")
 const OVER = refusal("The file is over the plan of the site, over 5 GB or over what was announced")
 const TYPE = refusal("The media library does not take the type, or the body is not application/json")
@@ -334,7 +333,6 @@ export const cmsMediaComplete = defineHandler({
   route: "/api/_cms/media/:id/complete",
   method: "POST",
   raw: true,
-  input: parameters(UPLOAD_ID),
   meta: {
     ...UPLOAD,
     summary: "Complete an upload",
@@ -368,7 +366,6 @@ export const cmsMediaCancel = defineHandler({
   route: "/api/_cms/media/:id/cancel",
   method: "POST",
   raw: true,
-  input: parameters(UPLOAD_ID),
   meta: {
     ...UPLOAD,
     summary: "Cancel an upload",

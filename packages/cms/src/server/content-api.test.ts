@@ -463,7 +463,7 @@ function suite(
         const write = async (user: string, method: string, path: string, json: unknown) =>
           read(call(`/api/_cms/${path}`, { method, json, headers: await as(user) }))
 
-        test("an upload is reserved, completed and cancelled by its user, and other shapes of a path below media are 404", async () => {
+        test("an upload is reserved, completed and cancelled by its user, and no other change of a file is answered below media", async () => {
           const picture = { name: "cat.png", type: "image/png", bytes: PICTURE.length }
           const none = (id: string) => [404, { message: `no file "${id}" in the media library of this site` }]
           const reserve = async () => {
@@ -499,9 +499,9 @@ function suite(
             ["PATCH", `media/${id}`],
             ["DELETE", `media/${id}`],
             ["POST", `media/${id}/publish`],
-            ["POST", `media/${id}/replace`],
           ] as const)
             expect([path, await write("ada", method, path, { alt: "x" })]).toEqual([path, missing])
+          expect((await write("ada", "POST", `media/${id}/replace`, {}))[0]).toBe(405)
           expect(await read(call("/api/_cms/media?drafts=1", { headers: await as("ada") }))).toEqual([
             400,
             { message: 'the media library has no parameter "drafts"; it takes id' },

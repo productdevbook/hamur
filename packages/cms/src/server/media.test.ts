@@ -26,7 +26,7 @@ import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/
 import { collectPrerenderRoutes, markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { createImageEndpoint } from "../../../image/src/server/endpoint.ts"
-import { isHamurError, type HamurEvent } from "hamur/server"
+import { isHamurError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import { readEntry } from "./admin/entries.ts"
@@ -215,6 +215,12 @@ function beforeBatch(act: () => Promise<unknown>): void {
   })
 }
 const rows = async () => Number((await db.first<{ n: number }>`SELECT COUNT(*) AS n FROM cms_media`)!.n)
+
+/** A block whose prop `cover` holds a file. */
+const HERO = { properties: { cover: { type: "string", "x-hamur-cms": "media" } } }
+const anyProps: StandardSchemaV1 = {
+  "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }) },
+}
 
 const writer = (site = "a"): Writer => ({ db, tenant: site, user: "ada", announce: async () => {} })
 
@@ -819,8 +825,11 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(gets).toEqual([])
       expect((await api(`/${huge.id}`)).body.url).toEndWith(".1.raw")
       const blob = await own.allow(`${picture.id}.1.png`, eventOf("/"))
-      expect(blob).toStartWith(`a/.media/${picture.id}.`)
-      expect((await own.get(blob as string))?.size).toBe(PNG.length)
+      expect(blob).toEqual({
+        pathname: expect.stringMatching(`^a/\\.media/${picture.id}\\.`) as string,
+        public: true,
+      })
+      expect((await own.get((blob as { pathname: string }).pathname))?.size).toBe(PNG.length)
     })
 
     test("a file in the trash is 404 at once and comes back; a delete takes its row, bytes and usage", async () => {
@@ -892,7 +901,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const theirs = await upload(PNG, { site: "b", user: "grace" })
       const uses = async (id: string) => (await api<AdminMediaFile>(`/${id}`)).body.usedBy
       const data = { title: "One", cover: file.id, theirs: theirs.id, none: crypto.randomUUID() }
-      await createEntry(writer(), "posts", { id: "one", data, body: { src: two.url } })
+      await createEntry(writer(), "posts", { id: "one", data, body: ["root", {}, ["img", { src: two.url, alt: "" }]] })
       expect([await uses(file.id), await uses(two.id)]).toEqual([
         [{ collection: "posts", id: "one" }],
         [{ collection: "posts", id: "one" }],
@@ -1520,14 +1529,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         media: (event) => ({
           baseURL: "/",
           read: (ids) => reader.files(event!, ids),
-          schemaOf: (tag) =>
-            tag === "hero" ? { properties: { cover: { type: "string", "x-hamur-cms": "media" } } } : undefined,
+          schemaOf: (tag) => (tag === "hero" ? HERO : undefined),
         }),
       })
       const file = await upload()
       const reference = `/_hamur/cms/media/${file.id}`
       const body = ["root", {}, ["hero", { cover: file.id }], ["img", { src: reference, alt: "" }]]
-      await createEntry(writer(), "posts", { id: "one", data: { title: "One" }, body })
+      const blocks = { list: [{ name: "hero", schema: HERO, props: ["cover"] }], schemas: { hero: anyProps } }
+      await createEntry({ ...writer(), blocks }, "posts", { id: "one", data: { title: "One" }, body })
       const shown = async () =>
         ((await entries.query("posts", { select: ["body"] }, pageOf())) as Array<{ body?: unknown }>)[0]!.body
       expect(await shown()).toMatchObject(["root", {}, ["hero", { cover: file.url }], ["img", { src: file.url }]])

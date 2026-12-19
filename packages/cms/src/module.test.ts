@@ -961,7 +961,7 @@ test(
       'addImageBlobStore takes an absolute .ts, .js or .mjs path (got "store.ts")',
     )
     expect(await refusal("image()", add('"/own/store.ts", "own"'))).toContain(
-      'addImageBlobStore takes a prefix that starts and ends with "/" (got "own")',
+      'addImageBlobStore takes a prefix that starts and ends with "/" and is not below "/_http/" or "/_https/" (got "own")',
     )
   },
   TIMEOUT,
