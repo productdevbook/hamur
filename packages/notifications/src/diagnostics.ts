@@ -159,4 +159,30 @@ export const DIAGNOSTICS = {
       "`defineNotification`, `listNotifications` or a recipient got a value it does not accept. The message names the call and what it expects.",
     fix: "Pass the value the message asks for.",
   },
+  HAMUR_E6825: {
+    title: "addNotification got a path the build cannot read",
+    message: "addNotification takes an absolute .ts, .js or .mjs path (got {path})",
+    cause: "`addNotification` was called with something other than the absolute path of a `.ts`, `.js` or `.mjs` file.",
+    fix: "Pass `createResolver(import.meta.url).resolve(…)` of the file.",
+  },
+  HAMUR_E6826: {
+    title: "addNotification got a name no notification can have",
+    message: 'addNotification: a notification name is segments of A-Z, a-z, 0-9, _ and - joined by ":" (got {name})',
+    cause: "A module called `addNotification` with a name that has another character or an empty segment.",
+    fix: "Join the segments with `:`, the module's own name first, as in `shop:order-paid`.",
+  },
+  HAMUR_E6827: {
+    title: "addNotification without @hamur/notifications",
+    message: "addNotification({name}) needs @hamur/notifications in use; add notifications() to use",
+    cause: "A module adds a notification, and the app has no `@hamur/notifications` to send it.",
+    fix: 'Add `notifications()` to `use`. A module that can do without it asks `hasModule("@hamur/notifications")` first.',
+  },
+  HAMUR_E6828: {
+    title: "Two modules add one notification name",
+    message:
+      'the notification {name} is added twice, by {first} and by {second}; a module starts its names with its own, such as "shop:entry"',
+    cause:
+      "Two modules in `use` called `addNotification` with the same name, and `notify` could reach only one of the files.",
+    fix: "Remove one of the modules. In a module of your own, start the name with the module's.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

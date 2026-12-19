@@ -1,0 +1,16 @@
+{
+  "packages/cms/src/server/rebuild.ts": [
+    {
+      "message": "cms.rebuildHook must be an https URL",
+      "reason": "protocol"
+    },
+    {
+      "message": "`${host}: ${reasonOf(error)}`",
+      "reason": "protocol"
+    },
+    {
+      "message": "`${host} answered ${status}`",
+      "reason": "protocol"
+    }
+  ]
+}

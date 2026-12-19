@@ -2,54 +2,110 @@ import type { Database } from "@hamur/db"
 import { createError, revalidateTag, useLogger } from "hamur/server"
 import { settingsTag } from "../cache-tags.ts"
 import type { Feed } from "../feeds.ts"
-import { bindJson, statement } from "../publish.ts"
+import { bindAs, bindJson, statement } from "../publish.ts"
 import { settingsOf } from "../tenants.ts"
+import { shownWebhooks, webhooksOf, type ShownWebhook, type Webhook } from "../webhooks.ts"
 
 /** The settings of a site the admin edits. */
 export interface AdminSettings {
+  /** What a save is guarded by; 0 for a site that never saved its settings. */
+  version: number
   /** `settings.feeds` as it is stored, `[]` when the site has none. */
   feeds: unknown[]
+  /** `settings.webhooks` without the secrets, for a member who may change them in an app with `@hamur/notifications`. */
+  webhooks?: ShownWebhook[]
 }
 
-export async function readSettings(db: Database, tenant: string): Promise<AdminSettings> {
-  const row = await db.first<{ settings: unknown }>`SELECT settings FROM cms_tenants WHERE id = ${tenant}`
-  const feeds = row ? settingsOf(row.settings).feeds : undefined
-  return { feeds: Array.isArray(feeds) ? feeds : [] }
+/** The stored settings of `tenant` and their version, read together. */
+export interface StoredSettings {
+  version: number
+  settings: Record<string, unknown>
+}
+
+export async function storedSettings(db: Database, tenant: string): Promise<StoredSettings> {
+  const row = await db.first<{
+    settings: unknown
+    settings_version: number | string
+  }>`SELECT settings, settings_version FROM cms_tenants WHERE id = ${tenant}`
+  return { version: Number(row?.settings_version ?? 0), settings: settingsOf(row?.settings) }
+}
+
+/** Stored settings as the admin answers them; `webhooks` when the member may change them. */
+export const shownSettings = (
+  { version, settings }: StoredSettings,
+  { webhooks = false }: { webhooks?: boolean } = {},
+): AdminSettings => ({
+  version,
+  feeds: Array.isArray(settings.feeds) ? settings.feeds : [],
+  ...(webhooks ? { webhooks: shownWebhooks(webhooksOf(settings)) } : {}),
+})
+
+/** The 409 of a save from another version than the one stored. */
+export const settingsChanged = (from: number, now: number) =>
+  createError({
+    status: 409,
+    message: `These settings changed since you opened them (version ${from}, now ${now}). Reload to see the changes.`,
+  })
+
+/** The keys of `settings` one save writes. */
+export interface SettingsChange {
+  feeds?: Feed[]
+  webhooks?: Webhook[]
 }
 
 /**
- * Saves `settings.feeds` of `tenant` and its audit row as one `db.batch`, leaving every other key of `settings` as it is, then
- * revalidates the site's settings, so the next request of a feed reads them. A site without a `cms_tenants` row is a 404.
+ * Saves the keys of `change` in the `settings` of `tenant`, their next version and their audit row as one `db.batch`, leaving every other
+ * key as it is, then revalidates the site's settings, so the next request of a feed or of `useTenant` reads them. Settings that are no
+ * longer at `version` are a 409, so a secret `change` keeps is never one that was replaced meanwhile; a site without a `cms_tenants` row
+ * is a 404. Resolves the settings as this save left them, which a later save may have changed since.
  */
-export async function saveFeeds(db: Database, tenant: string, user: string, feeds: Feed[]): Promise<AdminSettings> {
+export async function saveSettings(
+  db: Database,
+  tenant: string,
+  user: string,
+  change: SettingsChange,
+  { version, settings: before }: StoredSettings,
+): Promise<StoredSettings> {
   const now = new Date()
+  const writeId = crypto.randomUUID()
   const update = statement((bind, dialect) => {
-    const value = bindJson(bind, dialect, feeds)
-    const settings =
-      dialect === "postgres"
-        ? `jsonb_set(settings, '{feeds}', ${value})`
-        : dialect === "mysql"
-          ? `JSON_SET(settings, '$.feeds', ${value})`
-          : `json_set(settings, '$.feeds', json(${value}))`
-    return `UPDATE cms_tenants SET settings = ${settings} WHERE id = ${bind(tenant)}`
+    let settings = "settings"
+    for (const key of ["feeds", "webhooks"] as const) {
+      if (change[key] === undefined) continue
+      const value = bindJson(bind, dialect, change[key])
+      settings =
+        dialect === "postgres"
+          ? `jsonb_set(${settings}, '{${key}}', ${value})`
+          : dialect === "mysql"
+            ? `JSON_SET(${settings}, '$.${key}', ${value})`
+            : `json_set(${settings}, '$.${key}', json(${value}))`
+    }
+    return `UPDATE cms_tenants SET settings = ${settings}, settings_version = settings_version + 1, settings_write_id = ${bind(writeId)} WHERE id = ${bind(tenant)} AND settings_version = ${bind(version)}`
   })
-  const audit = statement((bind, dialect) => {
-    const text = (value: string) => (dialect === "postgres" ? `CAST(${bind(value)} AS text)` : bind(value))
-    const at = dialect === "postgres" ? `CAST(${bind(now)} AS timestamptz)` : bind(now)
-    return `INSERT INTO cms_audit (tenant_id, at, id, user_id, action) SELECT id, ${at}, ${text(crypto.randomUUID())}, ${text(user)}, 'settings' FROM cms_tenants WHERE id = ${bind(tenant)}`
-  })
+  const audit = statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_audit (tenant_id, at, id, user_id, action) SELECT id, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, user, "text")}, 'settings' FROM cms_tenants WHERE id = ${bind(tenant)} AND settings_write_id = ${bind(writeId)}`,
+  )
   const [, written] = await db.batch([db.run`${update}`, db.run`${audit}`])
-  if (written.changes === 0)
+  if (written.changes === 0) {
+    const row = await db.first<{
+      settings_version: number | string
+    }>`SELECT settings_version FROM cms_tenants WHERE id = ${tenant}`
+    if (row) throw settingsChanged(version, Number(row.settings_version))
     throw createError({
       status: 404,
       message: `site ${JSON.stringify(tenant)} has no row in cms_tenants to keep settings in`,
     })
+  }
   try {
     await revalidateTag(settingsTag(tenant), { mode: "expire" })
   } catch (error) {
     useLogger()
       .child({ name: "cms" })
-      .error(error, `cms: the settings of ${tenant} were saved but not announced; its feeds change within 600 s`)
+      .error(
+        error,
+        `cms: the settings of ${tenant} were saved but not announced; cached answers that read them change within 600 s`,
+      )
   }
-  return { feeds }
+  return { version: version + 1, settings: { ...before, ...change } }
 }

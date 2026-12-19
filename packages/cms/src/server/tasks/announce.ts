@@ -4,15 +4,21 @@ import { useDatabase } from "@hamur/db/server"
 import { defineTask } from "hamur/server"
 import { announceMenus, type MenuAnnouncement } from "../menus.ts"
 import { announceEntry, type Announcement } from "../publish.ts"
-import { searchIndexes } from "../site-search.ts"
+import { rebuild, webhooks } from "../site-outgoing.ts"
+import { mixedFiles, searchIndexes } from "../site-search.ts"
 
 export default defineTask({
   description:
-    "Revalidate the cache tags of a written entry, emit cms.published or cms.unpublished and mark its version announced, or revalidate the menus of a tenant",
+    "Revalidate the cache tags of a written entry, send the site's webhooks, mark its version announced, post cms.rebuildHook and emit cms.published or cms.unpublished, or revalidate the menus of a tenant",
   run: (announcement: Announcement | MenuAnnouncement) => {
     const db = useDatabase(connection)
     return "menus" in announcement
-      ? announceMenus(db, announcement)
-      : announceEntry(db, announcement, { search: searchIndexes.ask })
+      ? announceMenus(db, announcement, rebuild)
+      : announceEntry(db, announcement, {
+          files: mixedFiles,
+          search: searchIndexes.ask,
+          webhooks: webhooks?.send,
+          rebuild,
+        })
   },
 })

@@ -27,6 +27,8 @@ export interface AdminConfig {
   /** The URLs of the prebuilt entry and its styles; no `script` when `admin-dist/` was not built. */
   assets: { script?: string; styles: string[] }
   collections: AdminCollection[]
+  /** On the admin deployment of a static site, which renders no page, so no preview link opens one. */
+  separate?: boolean
 }
 
 /** What the admin's answers read of the request and the app; the door gives the app's own. */
@@ -65,6 +67,8 @@ export interface AdminDeps {
   answered?: Answered
   /** Called once the feeds of a site are saved. */
   feedsSaved?(tenant: string): void
+  /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
+  webhooks?: boolean
   /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */
   tenancy?: AdminTenancy
   /** The address that signs the session's user in to the admin of `tenant`, for a signup. */

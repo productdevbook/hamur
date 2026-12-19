@@ -56,6 +56,28 @@ const asLocation = (target: string) => target.toWellFormed().replace(/[^\x21-\x7
 
 export const inAdmin = (path: string, adminPath: string) => path === adminPath || path.startsWith(`${adminPath}/`)
 
+/** What the admin deployment of a static site serves, as `servedPaths` reads it once. */
+export interface ServedPaths {
+  /** Each with the paths below it. */
+  roots: string[]
+  signIn: string
+}
+
+/** An app path as the `URL` of a request holds it, without a slash at its end. */
+const asked = (path: string) => withoutSlash(new URL(path, "http://site").pathname)
+
+export function servedPaths(adminPath: string, login: string, buildAssetsDir: string): ServedPaths {
+  const signIn = asked(login)
+  const assets = asked(buildAssetsDir)
+  // Below "/" is the whole site.
+  const roots = [asked(adminPath), "/api/_cms", "/_hamur", assets, signIn].filter((root) => root !== "/")
+  return { roots, signIn }
+}
+
+/** Whether the admin deployment answers `path`, the path of a request below `app.baseURL`: whole segments, nothing decoded. */
+export const servesPath = (path: string | undefined, { roots, signIn }: ServedPaths): boolean =>
+  path !== undefined && (path === signIn || roots.some((root) => inAdmin(path, root)))
+
 /**
  * The tenant source's gate, which answers before every stage of the request: the domain check of a TLS terminator on any host, since
  * it asks at the server's own address, a host nobody owns 404, a `suspended` tenant's

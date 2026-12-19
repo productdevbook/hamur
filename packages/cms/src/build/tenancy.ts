@@ -18,13 +18,14 @@ function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | un
 /** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads, the content store among it. */
 export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): void {
   const { tenancy, admin } = options
-  const { baseURL, trailingSlash } = hamur.options.app
+  const { baseURL, trailingSlash, buildAssetsDir } = hamur.options.app
   addTemplate({
     filename: "cms/tenancy",
     getContents: () =>
       [
         `export const baseURL = ${JSON.stringify(baseURL)};`,
         `export const trailingSlash = ${JSON.stringify(trailingSlash)};`,
+        `export const buildAssetsDir = ${JSON.stringify(buildAssetsDir)};`,
         `export const adminPath = ${JSON.stringify(admin.path)};`,
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
         `export const tenancy = ${JSON.stringify(adminTenancy(options))};`,

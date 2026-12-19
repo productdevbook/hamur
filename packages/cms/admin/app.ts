@@ -61,7 +61,9 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       link("Settings", "/settings"),
     ])
   const nav = el(doc, "nav", { "aria-label": "Admin" }, [links()])
+  let writes = 0
   const saved = ({ app: _, version: __, ...collection }: ListedCollection) => {
+    writes++
     const at = state.collections.findIndex(({ name }) => name === collection.name)
     state.collections.splice(at === -1 ? state.collections.length : at, at === -1 ? 0 : 1, collection)
     nav.replaceChildren(links())
@@ -71,6 +73,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     nav.replaceChildren(links())
   }
   const removed = (gone: string) => {
+    writes++
     const at = state.collections.findIndex(({ name }) => name === gone)
     if (at !== -1) state.collections.splice(at, 1)
     nav.replaceChildren(links())
@@ -87,7 +90,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       page.name === "list" || page.name === "entry"
         ? state.collections.find(({ name }) => name === page.collection)
         : undefined
-    const context = { doc, api, base: state.base, open }
+    const context = { doc, api, base: state.base, open, separate: state.separate === true }
     const shown =
       page.name === "dashboard"
         ? dashboardPage(context).element
@@ -96,6 +99,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
               doc,
               api,
               editable: state.can.includes("Cms::collections"),
+              writes: () => writes,
               listed: (items) => own === shows && listed(items),
               saved,
               removed,

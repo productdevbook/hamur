@@ -38,6 +38,12 @@ export function settingsOf(value: unknown): Record<string, unknown> {
     : {}
 }
 
+/** `settings` as `useTenant` gives it: without the webhooks, whose secrets and URLs no page or cache may hold. */
+export function tenantSettings(value: unknown): Record<string, unknown> {
+  const { webhooks: _, ...settings } = settingsOf(value)
+  return settings
+}
+
 /** The sites a sweep looks after: the base site, those `site.tenants` lists and, with `cms.tenancy`, the `active` ones of `cms_tenants`. */
 export async function sweptTenants(db: Database, listed: readonly string[], tenancy: boolean): Promise<string[]> {
   const rows = tenancy
@@ -131,6 +137,6 @@ export function createTenantReader({ database }: { database: () => Database }) {
       status: Status
       settings: unknown
     }>`select id, plan, status, settings from cms_tenants where id = ${tenant}`
-    return row ? { id: row.id, plan: row.plan, status: row.status, settings: settingsOf(row.settings) } : undefined
+    return row && { id: row.id, plan: row.plan, status: row.status, settings: tenantSettings(row.settings) }
   }
 }

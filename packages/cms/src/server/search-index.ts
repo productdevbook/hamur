@@ -253,16 +253,18 @@ export function createSearchIndexes({
   const currentHash = ({ hash, built }: SearchState): string | undefined =>
     built?.access === accessFingerprint ? hash : undefined
 
+  /** Whether a replaced index is in its hour: one past it, or that a sweep deletes, is served no more, whatever it holds. */
+  const isServed = ({ served, at, deleting }: ReplacedIndex): boolean =>
+    served && !deleting && since(at) < KEEP_REPLACED_MS
+
   const servable = (state: SearchState, hash: string): boolean =>
     currentHash(state) === hash ||
-    (state.replaced ?? []).some(
-      (old) => old.hash === hash && old.served && old.access === accessFingerprint && since(old.at) < KEEP_REPLACED_MS,
-    )
+    (state.replaced ?? []).some((old) => old.hash === hash && old.access === accessFingerprint && isServed(old))
 
   /** Whether an index a visitor may fetch, the state's own or a replaced one, holds an entry `members` does not; an entry list that cannot be read counts as one that does. */
   async function dropsEntry(run: SearchRun, state: SearchState, members: readonly string[][]): Promise<boolean> {
     const kept = new Set(members.map((member) => JSON.stringify(member)))
-    const served = (state.replaced ?? []).filter(({ served }) => served).map(({ hash }) => hash)
+    const served = (state.replaced ?? []).filter(isServed).map(({ hash }) => hash)
     const drops = await Promise.all(
       [...(state.hash === undefined ? [] : [state.hash]), ...served].map(async (hash) => {
         try {
