@@ -2,9 +2,9 @@ import type { Database } from "@hamur/db"
 import { createError, useLogger, type CursorPage, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
 import type { AdminTenancy, CmsTenant } from "../../types.ts"
-import { askExport } from "../export.ts"
+import { askExport, exportSince } from "../export.ts"
+import { CLAIMED, graceEnd, removalBegan, removalOf } from "../grace.ts"
 import { bindAs, bindJson, iso, statement, timeOf, type Bind } from "../publish.ts"
-import { graceEnd, removalOf } from "../purge.ts"
 import { revalidateTenant } from "../tenants.ts"
 import { changeAddress, lockSite, unlocked } from "./domains.ts"
 import { knownUsers } from "./invites.ts"
@@ -26,6 +26,10 @@ export interface PlatformTenant {
   createdAt: string
   /** On a deleted site, when its rows and media go; until then it can be restored. */
   removesAt?: string
+  /** Set once its removal began, which nothing takes back. */
+  removing?: true
+  /** Set on a deleted site whose export failed, which `cms:purge` keeps until there is one. */
+  exportFailed?: true
   /** The primary domain first. */
   domains: Array<{ host: string; verified: boolean; primary: boolean }>
   /** The counts of `cms_usage` by metric. */
@@ -50,11 +54,9 @@ export async function requirePlatform(deps: AdminDeps, user: string): Promise<vo
 }
 
 /** One page of the sites made at run time, by id; those `site.tenants` lists and the base site are the app's own. */
-export async function listTenants(
-  db: Database,
-  { plans, graceDays }: AdminTenancy,
-  after: string = "",
-): Promise<ListedTenants> {
+export async function listTenants(deps: AdminDeps, after: string = ""): Promise<ListedTenants> {
+  const db = deps.db()
+  const { plans, graceDays } = deps.tenancy!
   const rows = await db.sql<{
     id: string
     name: string
@@ -75,12 +77,27 @@ export async function listTenants(
           plan,
           status,
           createdAt: iso(created_at)!,
-          ...(status === "deleting" && deleted_at !== null ? { removesAt: removalOf(deleted_at, graceDays) } : {}),
+          ...(status === "deleting" && deleted_at !== null
+            ? removalBegan(deleted_at)
+              ? { removing: true as const }
+              : { removesAt: removalOf(deleted_at, graceDays) }
+            : {}),
           domains: [],
           usage: {},
         },
       ]),
   )
+  const { exports } = deps
+  const now = new Date()
+  if (exports)
+    await Promise.all(
+      page.map(async ({ id, deleted_at }) => {
+        const tenant = tenants.get(id)
+        if (tenant?.removesAt === undefined) return
+        if ((await exportSince(exports, id, new Date(timeOf(deleted_at)), now)) === "missing")
+          tenant.exportFailed = true
+      }),
+    )
   if (tenants.size) {
     const of = (text: string, order = "") =>
       statement(
@@ -122,6 +139,7 @@ interface TenantState {
 export interface ChangedTenant extends TenantState {
   id: string
   removesAt?: string
+  removing?: true
   notice?: string
 }
 
@@ -255,7 +273,7 @@ export async function changeTenant(
     if (deletedAt === null || timeOf(deletedAt) <= end.getTime())
       throw createError({
         status: 409,
-        message: `Site ${JSON.stringify(id)} was deleted ${graceDays} days ago or more; its data is being removed`,
+        message: `Site ${JSON.stringify(id)} was deleted ${graceDays} days ago or more and can no longer be restored`,
       })
     const where = (bind: Bind) => `deleted_at > ${bind(end)}`
     return { id, ...to, ...(await moveTenant(event, db, { id, user, from, to, deletedAt: null, now, where })) }
@@ -265,16 +283,75 @@ export async function changeTenant(
   return { id, ...to, ...(await moveTenant(event, db, { id, user, from, to, deletedAt: null, now })) }
 }
 
+/** Whether the body of `DELETE platform/<id>` asks to remove a deleted site that has no export. */
+function asksWithoutExport({ withoutExport, ...others }: Record<string, unknown>): boolean {
+  const [other] = Object.keys(others)
+  if (other !== undefined)
+    throw createError({ status: 400, message: `a delete has no key ${JSON.stringify(other)}; it takes withoutExport` })
+  if (withoutExport !== undefined && withoutExport !== true)
+    throw createError({ status: 400, message: `withoutExport must be true (got ${JSON.stringify(withoutExport)})` })
+  return withoutExport === true
+}
+
+/**
+ * Lets `cms:purge` remove a deleted site that has no export, once its days of grace are over: the removal begins here, as it does for a
+ * site with one, so nothing restores it any more. The audit log of the base site and the server's log name who asked.
+ */
+async function removeWithoutExport(
+  event: HamurEvent,
+  deps: AdminDeps,
+  user: string,
+  id: string,
+): Promise<ChangedTenant> {
+  const { graceDays } = deps.tenancy!
+  const db = deps.db()
+  const { deletedAt, plan, status } = await stateOf(db, id)
+  const conflict = (message: string) => createError({ status: 409, message })
+  if (status !== "deleting" || deletedAt === null)
+    throw conflict(`Site ${JSON.stringify(id)} is ${status}; only a deleted one is removed without an export`)
+  if (removalBegan(deletedAt)) return { id, plan, status, removing: true }
+  const now = new Date()
+  const end = graceEnd(graceDays, now)
+  if (timeOf(deletedAt) > end.getTime())
+    throw conflict(
+      `Site ${JSON.stringify(id)} can be restored until ${removalOf(deletedAt, graceDays)}; it is removed without an export only after that`,
+    )
+  const isOver = (bind: Bind) => `id = ${bind(id)} AND status = 'deleting' AND deleted_at <= ${bind(end)}`
+  const note = statement((bind, dialect) => {
+    const columns = [
+      bindAs(bind, dialect, BASE_TENANT, "text"),
+      bindAs(bind, dialect, crypto.randomUUID(), "text"),
+      bindAs(bind, dialect, now, "timestamptz"),
+      bindAs(bind, dialect, user, "text"),
+      "'platform'",
+      bindJson(bind, dialect, { site: id, withoutExport: true }),
+    ]
+    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail) SELECT ${columns.join(", ")} FROM cms_tenants WHERE ${isOver(bind)}`
+  })
+  const claim = statement((bind) => `UPDATE cms_tenants SET deleted_at = ${bind(CLAIMED)} WHERE ${isOver(bind)}`)
+  const [, , { changes }] = await unlocked(() => db.batch([db.run`${lockSite(id)}`, db.run`${note}`, db.run`${claim}`]))
+  if (changes === 0) throw conflict(`Site ${JSON.stringify(id)} changed meanwhile. Reload to see the change.`)
+  useLogger(event)
+    .child({ name: "cms" })
+    .warn(
+      `cms: user ${JSON.stringify(user)} has site ${JSON.stringify(id)} removed without an export; the next cms:purge removes it`,
+    )
+  return { id, plan, status, removing: true }
+}
+
 /**
  * Deletes site `id`: it answers no request from now on, an export of it is asked for, and `cms:purge` removes its rows and its media
- * once the days of grace are over. An export that cannot be asked for now is asked for by `cms:purge`, which removes no site without one.
+ * once the days of grace are over. An export that cannot be asked for now is asked for by `cms:purge`, which removes no site without one
+ * unless the platform role sends `withoutExport` then.
  */
 export async function deleteTenant(
   event: HamurEvent,
   deps: AdminDeps,
   user: string,
   id: string,
+  body: Record<string, unknown>,
 ): Promise<ChangedTenant> {
+  if (asksWithoutExport(body)) return removeWithoutExport(event, deps, user, id)
   const { graceDays } = deps.tenancy!
   const db = deps.db()
   const { deletedAt: _, ...from } = await stateOf(db, id)

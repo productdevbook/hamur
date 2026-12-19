@@ -135,6 +135,8 @@ async function holderOf(
     if (row.status === "provisioning") return "unfinished"
     return row.status === "active" ? "active" : "taken"
   }
+  // what names a removed site by its id, a token, a session or a row of the app, would be the new one's
+  if (await db.first`select id from cms_removed_tenants where id = ${slug}`) return "taken"
   const domain = await db.first`select host from cms_domains where host = ${host} and verified_at is not null`
   return domain ? "taken" : "nobody"
 }

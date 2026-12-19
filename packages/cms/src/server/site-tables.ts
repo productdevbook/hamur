@@ -10,6 +10,20 @@ export interface SiteTable {
   large?: true
 }
 
+/** The columns that count, which some drivers give as text. */
+export const COUNTS: ReadonlySet<string> = new Set([
+  "version",
+  "announced_version",
+  "settings_version",
+  "bytes",
+  "reserved_bytes",
+  "value",
+])
+
+/** The key of a row of a site, to go on after it or to delete up to it. */
+export const keyOf = ({ key }: SiteTable, row: Record<string, unknown>): Array<string | number> =>
+  key.map((column) => (COUNTS.has(column) ? Number(row[column]) : String(row[column])))
+
 export const ENTRIES: SiteTable = {
   name: "cms_entries",
   key: ["collection", "id"],

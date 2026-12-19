@@ -32,7 +32,7 @@ export function whileActive(db: Database, tenant: string): Database {
   const batch = async (queries: ReadonlyArray<Query<unknown>>): Promise<unknown[]> => {
     try {
       const own = queries.map((query) => natives.get(query) ?? query)
-      const results: unknown[] = await db.batch([...own, db.run`${refuses(tenant)}`])
+      const results: readonly unknown[] = await db.batch([...own, db.run`${refuses(tenant)}`])
       return results.slice(0, -1)
     } catch (error) {
       await refuseInactive(db, tenant)

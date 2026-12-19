@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { exportSite } from "./export-command.ts"
@@ -48,6 +48,15 @@ test("asks for an archive with the token, waits for it and writes the bytes of i
     "GET /blog/admin/api/exports Bearer t-1",
     `GET ${url} null`,
   ])
+})
+
+test("a download that breaks off leaves the last file as it was, and nothing beside it", async () => {
+  await Bun.write(to, "the last one")
+  const url = `/blog/admin/api/exports/a/${NAME}`
+  listings = [{ items: [{ name: NAME, bytes: 20, createdAt: "", url }] }]
+  await expect(run()).rejects.toThrow(`${origin} broke off the download after 11 of 20 bytes`)
+  expect(await Bun.file(to).text()).toBe("the last one")
+  expect(await readdir(dir)).toEqual(["site.tar.gz"])
 })
 
 test("says what the site answered, that the export failed, and which options it needs", async () => {

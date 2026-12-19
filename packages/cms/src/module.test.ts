@@ -199,6 +199,7 @@ test(
         "cms:0011_end_announced.sql",
         "cms:0012_domain_claims.sql",
         "cms:0013_media_uploads.sql",
+        "cms:0014_removed_tenants.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -220,6 +221,7 @@ test(
         "cms:0011",
         "cms:0012",
         "cms:0013",
+        "cms:0014",
       ])
     } finally {
       await db.close()

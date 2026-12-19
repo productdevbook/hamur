@@ -3,43 +3,54 @@ import { revalidateTag, useStorage } from "hamur/server"
 import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
 import { unlocked, lockSite } from "./admin/domains.ts"
 import { collectionTag, mediaTag, menusTag, missingMediaTag, settingsTag } from "./cache-tags.ts"
-import { forgetExports, hasExport, type SiteExports } from "./export.ts"
+import { askExport, exportSince, forgetExports, type SiteExports } from "./export.ts"
+import { CLAIMED, graceEnd, removalBegan } from "./grace.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { bindAs, bindJson, statement, timeOf, type Bind } from "./publish.ts"
-import { SITE_TABLES } from "./site-tables.ts"
+import { keyOf, SITE_TABLES, type SiteTable } from "./site-tables.ts"
 
-const DAY = 86_400_000
-/** The `deleted_at` of a site whose removal began: no restore takes it back, and each run goes on with it. */
-const CLAIMED = new Date(0)
-/** The folders of a site in the blob store, every blob the CMS writes; an app may keep its own beside them. */
-const FOLDERS = [".media", "search", "exports"]
+/** The folders of a site in the blob store that go before its archive, every other blob the CMS writes; an app may keep its own beside them. */
+const FOLDERS = [".media", "search"]
+/** The rows one statement deletes, and those of a table whose rows hold documents. */
+const CHUNK = 500
+const LARGE_CHUNK = 100
 
 export interface PurgeOptions {
   db: Database
   exports: SiteExports
   /** `cms.tenancy.graceDays`. */
   graceDays: number
-  log: { error(error: unknown, message: string): void }
+  log: { error(error: unknown, message: string): void; warn(message: string): void }
   now?: Date
   signal?: AbortSignal
 }
 
-/** A site deleted at this time or before it is past its days of grace at `now`. */
-export const graceEnd = (graceDays: number, now: Date): Date => new Date(now.getTime() - graceDays * DAY)
-
-/** When the rows and the media of a site deleted at `deletedAt` go. */
-export const removalOf = (deletedAt: unknown, graceDays: number): string =>
-  new Date(timeOf(deletedAt) + graceDays * DAY).toISOString()
-
 const isOver = (bind: Bind, tenant: string, end: Date) =>
   `id = ${bind(tenant)} AND status = 'deleting' AND deleted_at <= ${bind(end)}`
 
-/** Deletes the rows of `tenant` in `table` while the site is past its days of grace. */
-const emptied = (table: string, tenant: string, end: Date) =>
-  statement(
-    (bind) =>
-      `DELETE FROM ${table} WHERE tenant_id = ${bind(tenant)} AND EXISTS (SELECT 1 FROM cms_tenants WHERE ${isOver(bind, tenant, end)})`,
-  )
+/** Deletes the rows of `tenant` in a table, up to the key `last` when it is given, while the site is past its days of grace. */
+const emptied = ({ name, key }: SiteTable, tenant: string, end: Date, last?: ReadonlyArray<string | number>) =>
+  statement((bind) => {
+    const upTo = last ? ` AND (${key.join(", ")}) <= (${last.map((value) => bind(value)).join(", ")})` : ""
+    return `DELETE FROM ${name} WHERE tenant_id = ${bind(tenant)}${upTo} AND EXISTS (SELECT 1 FROM cms_tenants WHERE ${isOver(bind, tenant, end)})`
+  })
+
+/** Empties a table of `tenant` a chunk of keys at a time, since a database may bound what one statement does. */
+async function deleteRows({ db, signal }: PurgeOptions, table: SiteTable, tenant: string, end: Date): Promise<void> {
+  const { name, key, large } = table
+  const columns = key.join(", ")
+  const size = large ? LARGE_CHUNK : CHUNK
+  while (key.length) {
+    signal?.throwIfAborted()
+    const rows = await db.sql<Record<string, unknown>>`${statement(
+      (bind) => `SELECT ${columns} FROM ${name} WHERE tenant_id = ${bind(tenant)} ORDER BY ${columns} LIMIT ${size}`,
+    )}`
+    const last = rows.at(-1)
+    if (!last) return
+    const { changes } = await db.run`${emptied(table, tenant, end, keyOf(table, last))}`
+    if (changes === 0 || rows.length < size) return
+  }
+}
 
 /** What cached answers of the site read, so none of them is served to a later site of the same id. */
 async function revalidateSite(db: Database, tenant: string): Promise<void> {
@@ -51,9 +62,13 @@ async function revalidateSite(db: Database, tenant: string): Promise<void> {
     await revalidateTag(tag, { mode: "expire" })
 }
 
-async function deleteBlobs({ exports, signal }: PurgeOptions, tenant: string): Promise<void> {
+async function deleteBlobs(
+  { exports, signal }: PurgeOptions,
+  tenant: string,
+  folders: readonly string[],
+): Promise<void> {
   const store = exports.store()
-  for (const folder of FOLDERS) {
+  for (const folder of folders) {
     const prefix = `${tenantBlobPath(tenant, folder)}/`
     let before: string | undefined
     for (;;) {
@@ -81,40 +96,54 @@ const note = (tenant: string, plan: string, now: Date, end: Date) =>
     return `INSERT INTO cms_audit (tenant_id, id, at, action, detail) SELECT ${columns.join(", ")} FROM cms_tenants WHERE ${isOver(bind, tenant, end)}`
   })
 
+/** Keeps the id of the site, which no signup takes again. */
+const retired = (tenant: string, now: Date, end: Date) =>
+  statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_removed_tenants (id, removed_at) SELECT id, ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_tenants WHERE ${isOver(bind, tenant, end)}`,
+  )
+
 /**
- * Removes a site that is past its days of grace, once its export is there: what its cached answers read, its blobs, then its rows. Every
- * step can run again and asks for the end of the grace itself, and the row of `cms_tenants` goes last, so the next run finishes one
- * that stopped anywhere.
+ * Removes a site that is past its days of grace, once its export is there: what its cached answers read, its rows in chunks, the files
+ * they named, its archive, and last the row of `cms_tenants`, with what is left. Every step can run again, so the next run finishes
+ * one that stopped anywhere. Its id stays in `cms_removed_tenants` and no signup takes it: tokens, sessions, links and rows of the app
+ * that name it would be the next site's.
  */
 async function purgeTenant(
   options: PurgeOptions,
   { id: tenant, plan, deleted_at }: { id: string; plan: string; deleted_at: unknown },
   now: Date,
 ): Promise<void> {
-  const { db, exports, graceDays, signal } = options
+  const { db, exports, graceDays } = options
   const end = graceEnd(graceDays, now)
   const deletedAt = timeOf(deleted_at)
-  if (deletedAt > CLAIMED.getTime() + DAY) {
-    if (!(await hasExport(exports, tenant, new Date(deletedAt), now))) return
+  if (!removalBegan(deleted_at)) {
+    const made = await exportSince(exports, tenant, new Date(deletedAt), now)
+    if (made !== "made") {
+      if (deletedAt <= end.getTime())
+        options.log.warn(
+          `cms: site ${JSON.stringify(tenant)} was deleted ${graceDays} days ago or more and is kept, since it has no export; ${made === "pending" ? "one is being made" : "cms:export is asked for one again"}. The platform page can remove it without one`,
+        )
+      if (made === "missing") await askExport(exports, tenant, now)
+      return
+    }
     const { changes } =
       await db.run`${statement((bind) => `UPDATE cms_tenants SET deleted_at = ${bind(CLAIMED)} WHERE ${isOver(bind, tenant, end)}`)}`
     if (changes === 0) return
   }
   await revalidateSite(db, tenant)
-  await deleteBlobs(options, tenant)
+  for (const table of SITE_TABLES) await deleteRows(options, table, tenant, end)
+  await deleteBlobs(options, tenant, FOLDERS)
   const storage = useStorage("data")
   for (const key of await storage.getKeys(`cms:search:${encodeURIComponent(tenant)}:`)) await storage.removeItem(key)
+  await deleteBlobs(options, tenant, ["exports"])
   await forgetExports(tenant)
-  const deletes = SITE_TABLES.map(({ name }) => emptied(name, tenant, end))
-  for (const step of deletes) {
-    signal?.throwIfAborted()
-    await db.run`${step}`
-  }
   await unlocked(() =>
     db.batch([
       db.run`${lockSite(tenant)}`,
-      ...deletes.map((step) => db.run`${step}`),
+      ...SITE_TABLES.map((table) => db.run`${emptied(table, tenant, end)}`),
       db.run`${note(tenant, plan, now, end)}`,
+      db.run`${retired(tenant, now, end)}`,
       db.run`${statement((bind) => `DELETE FROM cms_tenants WHERE ${isOver(bind, tenant, end)}`)}`,
     ]),
   )

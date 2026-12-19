@@ -1,6 +1,6 @@
 import { createError, verifySignedURL, type HamurEvent } from "hamur/server"
 import { askExport, exportFile, exportPurpose, exportsOf, isExportName, type ListedExports } from "../export.ts"
-import { graceEnd, removalOf } from "../purge.ts"
+import { graceEnd, removalOf } from "../grace.ts"
 import { onBaseHost } from "./platform.ts"
 import { urlOf } from "./shell.ts"
 import type { AdminDeps } from "./types.ts"

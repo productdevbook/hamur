@@ -29,7 +29,7 @@ import { answerAdminApi } from "./admin/api.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { NO_PURGE } from "./cdn.ts"
 import { runExport, type ExportRun, type ListedExports } from "./export.ts"
-import { bindJson, runDue, statement } from "./publish.ts"
+import { bindJson, readJson, runDue, statement } from "./publish.ts"
 import { purgeTenants } from "./purge.ts"
 import { UNOWNED } from "./request.ts"
 import { SITE_TABLES } from "./site-tables.ts"
@@ -266,7 +266,7 @@ const purge = (days: number, over: { db?: Database; store?: BlobStore } = {}) =>
     exports: { store: () => over.store ?? store, start: async (run) => void asked.push(run) },
     graceDays: GRACE,
     now: new Date(Date.now() + days * DAY),
-    log: { error: (error, line) => void errors.push(`${line}: ${String(error)}`) },
+    log: { ...log, error: (error, line) => void errors.push(`${line}: ${String(error)}`) },
   })
 
 /** The files of an archive, as the system's tar unpacks them. */
@@ -322,7 +322,8 @@ function suite(
       asked = []
       warnings.length = 0
       errors.length = 0
-      for (const table of ["cms_tenants", ...SITE_TABLES.map((one) => one.name)]) await db.exec(`delete from ${table}`)
+      for (const table of ["cms_tenants", "cms_removed_tenants", ...SITE_TABLES.map((one) => one.name)])
+        await db.exec(`delete from ${table}`)
       await seed("a")
       await seed("b")
     })
@@ -474,11 +475,13 @@ function suite(
     })
 
     describe("export", () => {
-      const exported = async (tenant = "a") => {
+      /** Makes an archive; `last` is the one that is there until then. */
+      const exported = async (last: string[] = [], tenant = "a") => {
         const init = { tenant, user: `${tenant}-admin` }
         const [status, { name }] = await call("exports", { ...init, method: "POST" })
         expect(status).toBe(202)
-        expect((await call("exports", init))[1]).toEqual({ items: [], pending: name })
+        const [, { items: before, pending }] = (await call("exports", init)) as [number, ListedExports]
+        expect([before.map((item) => item.name), pending]).toEqual([last, name])
         await makeExports()
         const [, { items }] = (await call("exports", init)) as [number, ListedExports]
         return items[0]!
@@ -554,7 +557,9 @@ function suite(
       test("a link opens for 24 hours, as it was signed and on the host of its site or the base host alone", async () => {
         setSystemTime(NOW)
         const { url } = await exported()
-        expect((await ask(url, { tenant: "base" })).status).toBe(200)
+        const atBase = await ask(url, { tenant: "base" })
+        expect(atBase.status).toBe(200)
+        await atBase.body!.cancel()
         expect((await ask(url, { tenant: "b", user: "b-admin" })).status).toBe(404)
         expect((await ask(url.replace("/exports/a/", "/exports/b/"), { tenant: "b" })).status).toBe(403)
         expect((await ask(url.split("?")[0]!)).status).toBe(403)
@@ -566,7 +571,7 @@ function suite(
       test("a new archive takes the place of the last, one is made at a time, and a failed one says so", async () => {
         const first = await exported()
         await Bun.sleep(2)
-        const second = await exported()
+        const second = await exported([first.name])
         expect(second.name > first.name).toBe(true)
         expect(await blobs("a/exports/")).toEqual([`a/exports/${second.name}`])
         await Bun.sleep(2)
@@ -583,6 +588,34 @@ function suite(
         for (const method of ["GET", "POST"])
           expect(await call("exports", { user: "ed", method })).toEqual([403, { message: "Forbidden" }])
         expect(asked).toEqual([])
+      })
+
+      test("an access token exports with the scope cms:export alone, whatever its user may", async () => {
+        const byToken = async (method: string, scopes: string[], user = "a-admin"): Promise<[number, any]> => {
+          const event = eventOf("/admin/api/exports", { method, user })
+          Object.assign(event.context, { accessToken: { id: "t", scopes } })
+          const response = await answerAdminApi(event, deps)
+          return [response.status, await response.json()]
+        }
+        for (const method of ["GET", "POST"])
+          for (const scopes of [[], ["reports:read"], ["cms:write"]])
+            expect(await byToken(method, scopes)).toEqual([
+              403,
+              { message: 'An access token exports a site only with the scope "cms:export"' },
+            ])
+        expect(asked).toEqual([])
+        await insert("cms_memberships", { tenant_id: "a", user_id: "ed", role: "editor", created_at: NOW })
+        expect(await byToken("POST", ["cms:export"], "ed")).toEqual([403, { message: "Forbidden" }])
+        expect((await byToken("POST", ["cms:export"]))[0]).toBe(202)
+        expect((await byToken("GET", ["cms:export"]))[0]).toBe(200)
+      })
+
+      test("an ask the queue refuses counts as failed, so the next one is taken at once", async () => {
+        const start = () => Promise.reject(new Error("no queue"))
+        const using: AdminDeps = { ...deps, exports: { ...deps.exports!, start } }
+        await expect(call("exports", { method: "POST", using })).rejects.toThrow("no queue")
+        expect((await call("exports"))[1]).toMatchObject({ items: [], failed: expect.any(String) })
+        expect((await call("exports", { method: "POST" }))[0]).toBe(202)
       })
 
       test("a file that is not in the store is left out and logged", async () => {
@@ -674,6 +707,9 @@ function suite(
         await store.delete(await blobs("a/exports/"))
         await purge(GRACE)
         expect([await rowsOf("a"), asked.length]).toEqual([before, 1])
+        const kept = 'cms: site "a" was deleted 30 days ago or more and is kept, since it has no export; '
+        const how = ". The platform page can remove it without one"
+        expect(warnings).toEqual([`${kept}cms:export is asked for one again${how}`])
         expect(errors).toEqual([])
       })
 
@@ -690,6 +726,114 @@ function suite(
         expect(audit.map(({ user_id }) => user_id)).toEqual(["pia", null])
         await purge(GRACE)
         expect(await rowsOf("b")).toEqual(other)
+      })
+
+      test("the platform role alone has a site removed without an export, once its days of grace are over", async () => {
+        setSystemTime(NOW)
+        await platform("a", "DELETE")
+        const broken: BlobStore = { ...store, put: () => Promise.reject(new Error("too large")) }
+        await expect(runExport({ db, store: broken, log }, asked.pop()!)).rejects.toThrow("too large")
+        const force = () => platform("a", "DELETE", { withoutExport: true })
+        const shown = async () => {
+          const [, { items }] = await call("platform", { user: "pia", tenant: "base" })
+          return items.map(({ id, exportFailed, removing }: Record<string, unknown>) => [id, exportFailed, removing])
+        }
+        expect(await shown()).toEqual([
+          ["a", true, undefined],
+          ["b", undefined, undefined],
+        ])
+        expect(await force()).toEqual([
+          409,
+          {
+            message:
+              'Site "a" can be restored until 2027-01-17T10:00:00.000Z; it is removed without an export only after that',
+          },
+        ])
+        expect((await platform("b", "DELETE", { withoutExport: true }))[1]).toEqual({
+          message: 'Site "b" is active; only a deleted one is removed without an export',
+        })
+        for (const body of [{ withoutExport: "yes" }, { force: true }])
+          expect((await platform("b", "DELETE", body))[0]).toBe(400)
+        expect(await statusOf("b")).toBe("active")
+
+        setSystemTime(new Date(NOW.getTime() + (GRACE + 1) * DAY))
+        const refused = await call("platform/a", {
+          user: "a-admin",
+          tenant: "base",
+          method: "DELETE",
+          json: { withoutExport: true },
+        })
+        expect(refused[0]).toBe(403)
+        const answer = [200, { id: "a", plan: "free", status: "deleting", removing: true }]
+        expect([await force(), await force()]).toEqual([answer, answer] as never)
+        expect((await shown())[0]).toEqual(["a", undefined, true])
+        expect((await platform("a", "PATCH", { status: "active" }))[0]).toBe(409)
+        const audit = await db.sql<{ user_id: string; detail: unknown }>`
+          SELECT user_id, detail FROM cms_audit WHERE tenant_id = 'base' ORDER BY at DESC LIMIT 1`
+        expect(audit.map(({ user_id, detail }) => [user_id, readJson(db.dialect, detail)])).toEqual([
+          ["pia", { site: "a", withoutExport: true }],
+        ])
+        await purge(0)
+        expect([errors, asked, await left("a"), await blobs("a/")]).toEqual([[], [], [], ["a/own.txt"]])
+      })
+
+      test("a table of many rows goes in chunks", async () => {
+        await deleted()
+        for (let version = 2; version <= 250; version++)
+          await insert("cms_revisions", {
+            tenant_id: "a",
+            collection: "posts",
+            entry_id: "hello",
+            version,
+            entry: json({}),
+            created_at: NOW,
+          })
+        const chunks: number[] = []
+        const counting: Database = {
+          ...db,
+          run: ((strings: TemplateStringsArray, ...values: never[]) => {
+            const query = db.run(strings, ...values)
+            if (!query.text.startsWith("DELETE FROM cms_revisions ") || !query.text.includes("<= (")) return query
+            return query.then((result) => {
+              chunks.push(result.changes)
+              return result
+            })
+          }) as unknown as Database["run"],
+        }
+        await purge(GRACE, { db: counting })
+        expect([errors, chunks, await left("a")]).toEqual([[], [100, 100, 50], []])
+      })
+
+      test("an export run again, or late, after the purge leaves no archive, and one the purge overtakes neither", async () => {
+        await platform("a", "DELETE")
+        const run = asked[0]!
+        await makeExports()
+        await purge(GRACE)
+        await runExport({ db, store, log }, run)
+        expect(await blobs("a/")).toEqual(["a/own.txt"])
+
+        await platform("b", "DELETE")
+        const overtaken: BlobStore = {
+          ...store,
+          put: async (...given) => {
+            const stored = await store.put(...given)
+            await db.run`DELETE FROM cms_tenants WHERE id = 'b'`
+            return stored
+          },
+        }
+        await runExport({ db, store: overtaken, log }, asked.pop()!)
+        expect(await blobs("b/exports/")).toEqual([])
+      })
+
+      test("no signup takes the address of a removed site, so nothing that names it is another's", async () => {
+        await deleted()
+        await purge(GRACE)
+        expect(await left("a")).toEqual([])
+        const signup = (slug: string) =>
+          call("signup", { user: "new", tenant: "base", method: "POST", json: { name: "New", slug } })
+        expect(await signup("a")).toEqual([409, { message: "The address a.sites.example.com is taken" }])
+        expect((await signup("c"))[0]).toBe(201)
+        expect(await left("a")).toEqual([])
       })
 
       test("a suspended, an active and a restored site are never removed", async () => {
@@ -715,26 +859,11 @@ function suite(
         expect([await left("a"), await blobs("a/")]).toEqual([before, files])
       })
 
-      test("a run stopped halfway, at the blobs or at a table, cannot be taken back and is finished by the next", async () => {
+      test("a run stopped halfway, at a table or at the files, cannot be taken back and is finished by the next", async () => {
         await deleted()
         const other = await rowsOf("b")
-        let deletes = 0
-        const atBlobs = {
-          ...store,
-          delete: (paths: string | string[]) =>
-            ++deletes > 1 ? Promise.reject(new Error("stopped")) : store.delete(paths),
-        }
-        await purge(GRACE, { store: atBlobs })
-        expect(errors.splice(0)).toEqual([
-          'cms: site "a" could not be removed; the next cms:purge goes on with it: Error: stopped',
-        ])
-        expect([await statusOf("a"), await blobs("a/.media/")]).toEqual(["deleting", []])
-        expect(await left("a")).toContain("cms_entries")
-        expect(await platform("a", "PATCH", { status: "active" })).toEqual([
-          409,
-          { message: 'Site "a" was deleted 30 days ago or more; its data is being removed' },
-        ])
-
+        const archive = await blobs("a/exports/")
+        expect(archive).toHaveLength(1)
         const atTable: Database = {
           ...db,
           run: ((strings: TemplateStringsArray, ...values: never[]) => {
@@ -743,11 +872,31 @@ function suite(
             return query
           }) as Database["run"],
         }
-        await purge(0, { db: atTable })
-        expect(errors.splice(0)).toHaveLength(1)
+        await purge(GRACE, { db: atTable })
+        const stopped = 'cms: site "a" could not be removed; the next cms:purge goes on with it: Error: stopped'
+        expect(errors.splice(0)).toEqual([stopped])
         expect(await statusOf("a")).toBe("deleting")
         expect(await left("a")).not.toContain("cms_entries")
         expect(await left("a")).toContain("cms_menus")
+        expect([await blobs("a/exports/"), await blobs("a/.media/")]).toEqual([archive, [mediaKey("a")]])
+        expect(await platform("a", "PATCH", { status: "active" })).toEqual([
+          409,
+          { message: 'Site "a" was deleted 30 days ago or more and can no longer be restored' },
+        ])
+
+        let deletes = 0
+        const atBlobs = {
+          ...store,
+          delete: (paths: string | string[]) =>
+            ++deletes > 1 ? Promise.reject(new Error("stopped")) : store.delete(paths),
+        }
+        await purge(0, { store: atBlobs })
+        expect(errors.splice(0)).toEqual([stopped])
+        expect([await left("a"), await blobs("a/.media/"), await blobs("a/exports/")]).toEqual([
+          ["cms_tenants"],
+          [],
+          archive,
+        ])
 
         await purge(0)
         expect([errors, await left("a"), await blobs("a/")]).toEqual([[], [], ["a/own.txt"]])

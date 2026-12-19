@@ -41,7 +41,7 @@ function leading(command: string, first: string | undefined): number {
 }
 
 interface RootArgs {
-  /** The arguments with the root replaced by `.` and `--dotenv` made absolute. */
+  /** The arguments with the root replaced by `.`, and `--dotenv` and `--to` made absolute. */
   argv: string[]
   root: string
 }
@@ -50,7 +50,7 @@ function rootArgs(argv: string[]): RootArgs {
   const result = [...argv]
   let root = "."
   let rootAt = -1
-  const dotenv: Array<{ at: number; prefix: string }> = []
+  const paths: Array<{ at: number; name: string; prefix: string }> = []
   const positionals: string[] = []
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i]!
@@ -65,7 +65,8 @@ function rootArgs(argv: string[]): RootArgs {
     }
     const equals = arg.indexOf("=")
     const name = equals < 0 ? arg : arg.slice(0, equals)
-    if (name === "--dotenv" && equals >= 0) dotenv.push({ at: i, prefix: "--dotenv=" })
+    const isPath = name === "--dotenv" || name === "--to"
+    if (isPath && equals >= 0) paths.push({ at: i, name, prefix: `${name}=` })
     else if (
       VALUE_OPTIONS.has(name) &&
       equals < 0 &&
@@ -73,12 +74,14 @@ function rootArgs(argv: string[]): RootArgs {
       (!FLAG_FREE.has(name) || !argv[i + 1]!.startsWith("-"))
     ) {
       i++
-      if (name === "--dotenv") dotenv.push({ at: i, prefix: "" })
+      if (isPath) paths.push({ at: i, name, prefix: "" })
     }
   }
-  for (const { at, prefix } of dotenv) {
+  // a dotenv file is named from the root, a file to write from where the command was typed
+  for (const { at, name, prefix } of paths) {
     const value = prefix ? argv[at]!.slice(prefix.length) : argv[at]!
-    result[at] = `${prefix}${resolve(root, value)}`
+    if (name === "--dotenv") result[at] = `${prefix}${resolve(root, value)}`
+    else if (value) result[at] = `${prefix}${resolve(value)}`
   }
   if (rootAt >= 0) result[rootAt] = "."
   return { argv: result, root }

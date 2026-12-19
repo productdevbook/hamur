@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, readdir, readFile, symlink } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
 import { failureText } from "../../hamur/src/cli/output.ts"
@@ -17,8 +18,11 @@ afterEach(async () => {
   for (const app of apps.splice(0)) await app.cleanup()
 })
 
-async function hamur(...args: string[]) {
+const hamur = (...args: string[]) => hamurIn(process.cwd(), ...args)
+
+async function hamurIn(cwd: string, ...args: string[]) {
   const proc = Bun.spawn([process.execPath, BIN, ...args, "--format", "text"], {
+    cwd,
     stdout: "pipe",
     stderr: "pipe",
     env: { ...process.env, NO_COLOR: "1" },
@@ -398,6 +402,34 @@ test(
     expect(result.err).toBe(
       failureText("HAMUR_E7114", "hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use"),
     )
+  },
+  TIMEOUT,
+)
+
+test.each([[["--to", "site.tar.gz"]], [["--to=site.tar.gz"]]])(
+  "hamur cms export writes %j where it was typed, not in the app's folder",
+  async (to) => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
+    const name = "2026-12-18T10-00-00-000Z.tar.gz"
+    const item = { name, bytes: 11, createdAt: "", url: "/archive" }
+    await using server = Bun.serve({
+      port: 0,
+      fetch: (request) =>
+        request.url.endsWith("/archive")
+          ? new Response("the archive")
+          : Response.json(request.method === "POST" ? { name } : { items: [item] }),
+    })
+    const folder = await realpath(await mkdtemp(join(tmpdir(), "cms-cli-")))
+    try {
+      const site = ["--site", `http://localhost:${server.port}`, "--token", "t"]
+      const result = await hamurIn(folder, "cms", "export", app.root, ...to, ...site)
+      expect([result.err, result.code]).toEqual(["", 0])
+      expect(result.out).toContain(`Wrote ${join(folder, "site.tar.gz")}`)
+      expect(await readFile(join(folder, "site.tar.gz"), "utf8")).toBe("the archive")
+      expect(await readdir(app.root)).not.toContain("site.tar.gz")
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
   },
   TIMEOUT,
 )

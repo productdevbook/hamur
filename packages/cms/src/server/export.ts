@@ -2,10 +2,12 @@ import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
 import { stringifyMarkdown, type MdRoot } from "hamur/markdown"
 import { isHamurError, signURL, useStorage, type HamurEvent } from "hamur/server"
+import { BASE_TENANT, listedTenantId } from "hamur/server/internal"
+import { removalBegan } from "./grace.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { createLeaveOut, entryPart } from "./left-out.ts"
 import { iso, readJson, statement, type Bind } from "./publish.ts"
-import { ENTRIES, MEDIA, SITE_TABLES, type SiteTable } from "./site-tables.ts"
+import { COUNTS, ENTRIES, keyOf, MEDIA, SITE_TABLES, type SiteTable } from "./site-tables.ts"
 import { chunksOf, streamOf, tar, type TarFile } from "./tar.ts"
 import { settingsOf } from "./tenants.ts"
 import { shownWebhooks, webhooksOf } from "./webhooks.ts"
@@ -68,7 +70,6 @@ const PENDING_MS = 3_600_000
 /** The bytes of one table held in memory; a larger one is written to the store first, since a tar names a size before the bytes. */
 const HELD_MAX = 4 * 1024 * 1024
 const NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z\.tar\.gz$/
-const COUNTS = new Set(["version", "announced_version", "settings_version", "bytes", "reserved_bytes", "value"])
 const EMPTY: MdRoot = ["root", {}]
 const TENANT: SiteTable = { name: "cms_tenants", key: [], json: ["settings"] }
 
@@ -91,11 +92,8 @@ export const isExportName = (name: string): boolean => NAME.test(name)
 export const exportLink = (api: string, { tenant, name }: ExportRun): Promise<string> =>
   signURL(`${api}/exports/${part(tenant)}/${name}`, { ttl: LIFETIME, purpose: exportPurpose(tenant) })
 
-async function* rowsOf(
-  { db, signal }: ExportContext,
-  tenant: string,
-  { name, key, large }: SiteTable,
-): AsyncGenerator<Row, void> {
+async function* rowsOf({ db, signal }: ExportContext, tenant: string, table: SiteTable): AsyncGenerator<Row, void> {
+  const { name, key, large } = table
   const size = large ? 20 : 500
   const columns = key.join(", ")
   let after: Array<string | number> | undefined
@@ -109,7 +107,7 @@ async function* rowsOf(
     yield* rows
     const last = rows.at(-1)
     if (!last || rows.length < size || !key.length) return
-    after = key.map((column) => (COUNTS.has(column) ? Number(last[column]) : String(last[column])))
+    after = keyOf(table, last)
   }
 }
 
@@ -145,7 +143,7 @@ const safePath = (text: string) =>
     .split("/")
     .map((segment) =>
       segment === "" || /^\.+$/.test(segment)
-        ? `%${segment.replaceAll(".", "2E")}`
+        ? segment.replaceAll(".", "%2E") || "%"
         : segment
             .toWellFormed()
             .replace(
@@ -265,13 +263,25 @@ async function archivesOf(store: BlobStore, tenant: string) {
   return archives.sort((a, b) => (a.name < b.name ? 1 : -1))
 }
 
-/** Writes the archive `run` names, then deletes the older ones of the site and what their runs left; one that is there stays. */
+/** Whether site `tenant` may have an archive: one that was removed, or whose removal began, has none. */
+async function isKept(db: Database, tenant: string): Promise<boolean> {
+  if (tenant === BASE_TENANT || listedTenantId(tenant)) return true
+  const row = await db.first<{ deleted_at: unknown }>`SELECT deleted_at FROM cms_tenants WHERE id = ${tenant}`
+  return Boolean(row) && (row!.deleted_at === null || !removalBegan(row!.deleted_at))
+}
+
+/**
+ * Writes the archive `run` names, then deletes the older ones of the site and what their runs left; one that is there stays. A queue may
+ * give a run again, or late, so the site is asked for before and after: `cms:purge` deletes no archive written behind it.
+ */
 async function writeExport(context: ExportContext, run: ExportRun): Promise<void> {
-  const { store } = context
+  const { db, store } = context
+  if (!(await isKept(db, run.tenant))) return
   const pathname = exportFile(run)
   if (!(await store.head(pathname))) {
     const archive = streamOf(tar(filesOf(context, run), new Date()))
     await store.put(pathname, archive.pipeThrough(new CompressionStream("gzip")), { contentType: "application/gzip" })
+    if (!(await isKept(db, run.tenant))) return store.delete(pathname)
   }
   const old: string[] = []
   for await (const blob of blobsBelow(store, folderOf(run.tenant)))
@@ -281,22 +291,32 @@ async function writeExport(context: ExportContext, run: ExportRun): Promise<void
 
 const stateOf = (tenant: string) => useStorage("data").getItem<ExportState>(stateKey(tenant))
 
-/** The body of `cms:export`. A run that fails marks what was asked as failed, unless another was asked for since. */
+/** Marks the archive `run` names as failed, unless another was asked for since. */
+async function markFailed({ tenant, name }: ExportRun): Promise<void> {
+  const state = await stateOf(tenant)
+  if (state?.name === name) await useStorage("data").setItem(stateKey(tenant), { ...state, failed: true })
+}
+
+/** The body of `cms:export`. */
 export async function runExport(context: ExportContext, run: ExportRun): Promise<void> {
   try {
     await writeExport(context, run)
   } catch (error) {
-    const state = await stateOf(run.tenant)
-    if (state?.name === run.name) await useStorage("data").setItem(stateKey(run.tenant), { ...state, failed: true })
+    await markFailed(run)
     throw error
   }
 }
 
-/** Asks `cms:export` for an archive of `tenant` and resolves its name. */
+/** Asks `cms:export` for an archive of `tenant` and resolves its name. One the queue refuses counts as failed, so the next can be asked for. */
 export async function askExport(exports: SiteExports, tenant: string, now: Date = new Date()): Promise<string> {
   const name = exportName(now)
   await useStorage("data").setItem(stateKey(tenant), { name, at: now.toISOString() } satisfies ExportState)
-  await exports.start({ tenant, name })
+  try {
+    await exports.start({ tenant, name })
+  } catch (error) {
+    await markFailed({ tenant, name })
+    throw error
+  }
   return name
 }
 
@@ -317,15 +337,19 @@ export async function exportsOf(exports: SiteExports, tenant: string, api: strin
   return { items, ...(waits ? { pending: state.name } : { failed: state.name }) }
 }
 
-/** Whether `tenant` has an archive asked for at `since` or later, asking for one when none is being made. */
-export async function hasExport(exports: SiteExports, tenant: string, since: Date, now: Date): Promise<boolean> {
+/** Whether the archive of `tenant` asked for at `since` or later is `made` or `pending`; `missing` when its run failed or ended without it. */
+export async function exportSince(
+  exports: SiteExports,
+  tenant: string,
+  since: Date,
+  now: Date,
+): Promise<"made" | "pending" | "missing"> {
   const least = exportName(since)
   const [newest] = await archivesOf(exports.store(), tenant)
-  if (newest && newest.name >= least) return true
+  if (newest && newest.name >= least) return "made"
   const state = await stateOf(tenant)
   const waits = state && !state.failed && state.name >= least && now.getTime() - Date.parse(state.at) < PENDING_MS
-  if (!waits) await askExport(exports, tenant, now)
-  return false
+  return waits ? "pending" : "missing"
 }
 
 /** Drops what is kept of the last ask of `tenant`. */

@@ -40,7 +40,7 @@ import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
-import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, type CmsAction } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, scopesOf, type CmsAction } from "./access.ts"
 import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import {
@@ -530,16 +530,25 @@ async function platform(event: HamurEvent, deps: AdminDeps, user: string, id: st
   const { method } = event.request
   const body = method === "PATCH" || method === "DELETE" ? await bodyOf(event) : {}
   await requirePlatform(deps, user)
-  if (method === "GET" && id === undefined) return answer(await listTenants(deps.db(), deps.tenancy!, cursorOf(event)))
+  if (method === "GET" && id === undefined) return answer(await listTenants(deps, cursorOf(event)))
   if (method === "PATCH" && id !== undefined) return answer(await changeTenant(event, deps, user, id, body))
-  if (method === "DELETE" && id !== undefined) return answer(await deleteTenant(event, deps, user, id))
+  if (method === "DELETE" && id !== undefined) return answer(await deleteTenant(event, deps, user, id, body))
   return answerMessage(404, "Not Found")
 }
 
-/** `exports`: the archives of the site, for a member who may change its settings. */
+/** The scope of an access token that exports a site: what an archive holds is more than a token made for something else may read. */
+const EXPORT_SCOPE = "cms:export"
+
+/** `exports`: the archives of the site, for a member who may change its settings, with a token only under `EXPORT_SCOPE`. */
 async function exportsOfSite(event: HamurEvent, deps: AdminDeps, tenant: string): Promise<Response> {
   const { method } = event.request
   if (!deps.exports || (method !== "GET" && method !== "POST")) return answerMessage(404, "Not Found")
+  const { scopes } = scopesOf(event)
+  if (scopes && !scopes.includes(EXPORT_SCOPE))
+    throw createError({
+      status: 403,
+      message: `An access token exports a site only with the scope ${shown(EXPORT_SCOPE)}`,
+    })
   await allow(event, tenant, "Cms::settings")
   return method === "GET" ? answer(await listExports(event, deps)) : answer(await makeExport(event, deps), 202)
 }

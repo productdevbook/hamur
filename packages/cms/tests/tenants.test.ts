@@ -831,6 +831,14 @@ const ROWS: Row[] = [
   },
   { route: "GET admin/api/exports", ask: () => ({ path: admin("exports") }), shared: true },
   {
+    route: "GET admin/api/exports with the owner's token, which lacks the scope",
+    ask: () => ({ path: admin("exports"), bearer: true }),
+    own: 403,
+    other: 401,
+    says: FOREIGN.token,
+    shows: () => "cms:export",
+  },
+  {
     route: "POST admin/api/exports as the owner's user signed in on this host",
     ask: () => ({ path: admin("exports"), method: "POST", json: {}, session: "user" }),
     other: 403,

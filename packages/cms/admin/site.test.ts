@@ -608,6 +608,58 @@ test("the platform page shows plan, status, usage and domains of each site, chan
   ])
 })
 
+test("the platform page removes a deleted site without an export only when that failed and its days are over", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://base.test/admin/platform",
+  })
+  const doc = window.document as unknown as Document
+  const past = { removesAt: "2001-01-31T00:00:00.000Z" }
+  const site = (id: string, more: object) => ({
+    id,
+    name: id,
+    plan: "free",
+    status: "deleting",
+    createdAt: "",
+    domains: [],
+    usage: {},
+    ...more,
+  })
+  const items = [
+    site("stuck", { ...past, exportFailed: true }),
+    site("made", past),
+    site("early", { removesAt: "2999-01-31T00:00:00.000Z", exportFailed: true }),
+    site("going", { removing: true }),
+  ]
+  const writes: unknown[] = []
+  mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
+    if ((init.method ?? "GET") === "GET") return Response.json({ items, plans: ["free"], nextCursor: null })
+    writes.push([init.method, url, JSON.parse(String(init.body))])
+    return Response.json({ id: "stuck", plan: "free", status: "deleting", removing: true })
+  })
+  await settle()
+  const rows = () => [...doc.querySelectorAll("tbody tr")]
+  const shown = () =>
+    rows().map((row) => [
+      row.children[3]!.textContent,
+      [...row.querySelectorAll("button")].map(({ textContent }) => textContent),
+    ])
+  expect(shown()).toEqual([
+    ["deleting, kept since its export failed", ["Remove without an export"]],
+    ["deleting, removed after 2001-01-31", []],
+    ["deleting, removed after 2999-01-31", ["Restore"]],
+    ["deleting, being removed", []],
+  ])
+  window.confirm = () => false
+  rows()[0]!.querySelector("button")!.click()
+  await settle()
+  expect(writes).toEqual([])
+  window.confirm = () => true
+  rows()[0]!.querySelector("button")!.click()
+  await settle()
+  expect(writes).toEqual([["DELETE", "/admin/api/platform/stuck", { withoutExport: true }]])
+  expect(shown()[0]).toEqual(["deleting, being removed", []])
+})
+
 test("the platform page takes one press of Load more and one change of a site at a time", async () => {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
     url: "https://base.test/admin/platform",

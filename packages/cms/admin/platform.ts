@@ -32,23 +32,33 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
 
   function lineOf(tenant: PlatformTenant, plans: readonly string[]): HTMLElement {
     const { id, name, domains, usage } = tenant
-    const change = async (sent: { plan: string } | { status: "active" | "suspended" } | "delete"): Promise<void> => {
+    const change = async (
+      sent: { plan: string } | { status: "active" | "suspended" } | "delete" | "remove",
+    ): Promise<void> => {
       for (const control of line.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select"))
         control.disabled = true
       const path = `platform/${segment(id)}`
-      const answer = await (sent === "delete"
-        ? api.send<ChangedTenant>("DELETE", path, {})
+      const answer = await (sent === "delete" || sent === "remove"
+        ? api.send<ChangedTenant>("DELETE", path, sent === "remove" ? { withoutExport: true } : {})
         : api.send<ChangedTenant>("PATCH", path, sent))
       if (!answer.ok) {
         line.replaceWith(lineOf(tenant, plans))
         notice.textContent = answer.message
         return
       }
-      const { plan, status, removesAt, notice: more } = answer.data
-      const { removesAt: _, ...kept } = tenant
-      line.replaceWith(lineOf({ ...kept, plan, status, ...(removesAt === undefined ? {} : { removesAt }) }, plans))
-      const done =
-        removesAt === undefined
+      const { plan, status, removesAt, removing, notice: more } = answer.data
+      const { removesAt: _, exportFailed: __, ...kept } = tenant
+      const next = {
+        ...kept,
+        plan,
+        status,
+        ...(removesAt === undefined ? {} : { removesAt }),
+        ...(removing ? { removing } : {}),
+      }
+      line.replaceWith(lineOf(next, plans))
+      const done = removing
+        ? `${name} is removed for good by the next cms:purge`
+        : removesAt === undefined
           ? `${name} is ${status} on plan ${plan}`
           : `${name} is deleted; its data is removed after ${removesAt.slice(0, 10)}`
       notice.textContent = [done, more].filter(Boolean).join(". ")
@@ -74,7 +84,19 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
       const asked = `Delete ${name}? Its visitors then get a 404, and its content and media are removed for good after the days of grace.`
       if (doc.defaultView!.confirm(asked)) void change("delete")
     }
+    const removeNow = () => {
+      const asked = `Remove ${name} without an export? Its content and media are then gone for good, with no copy.`
+      if (doc.defaultView!.confirm(asked)) void change("remove")
+    }
     const restores = tenant.removesAt !== undefined && Date.parse(tenant.removesAt) > Date.now()
+    const isStuck = tenant.removesAt !== undefined && !restores && tenant.exportFailed === true
+    const state = tenant.removing
+      ? `${tenant.status}, being removed`
+      : tenant.removesAt === undefined
+        ? tenant.status
+        : isStuck
+          ? `${tenant.status}, kept since its export failed`
+          : `${tenant.status}, removed after ${tenant.removesAt.slice(0, 10)}`
     const line: HTMLElement = el(doc, "tr", {}, [
       el(doc, "td", {}, [`${name} (${id})`]),
       el(
@@ -88,11 +110,7 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
         ]),
       ),
       el(doc, "td", {}, [changes ? select : tenant.plan]),
-      el(doc, "td", {}, [
-        tenant.removesAt === undefined
-          ? tenant.status
-          : `${tenant.status}, removed after ${tenant.removesAt.slice(0, 10)}`,
-      ]),
+      el(doc, "td", {}, [state]),
       el(doc, "td", {}, [
         Object.entries(usage)
           .map(([metric, value]) => `${metric}: ${value}`)
@@ -100,6 +118,7 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
       ]),
       el(doc, "td", {}, [
         ...(changes ? [act(label, move), act("Delete", remove)] : []),
+        ...(isStuck ? [act("Remove without an export", removeNow)] : []),
         ...(restores ? [act("Restore", () => void change({ status: "active" }))] : []),
       ]),
     ])

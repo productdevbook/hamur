@@ -1,3 +1,4 @@
+import { rename, rm } from "node:fs/promises"
 import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E7130 } from "./diagnostics/HAMUR_E7130.ts"
 import { HAMUR_E7131 } from "./diagnostics/HAMUR_E7131.ts"
@@ -19,6 +20,27 @@ const PATIENCE_MS = 3_600_000
 const siteOf = (site: string | undefined): URL | undefined => {
   const url = site === undefined ? null : URL.parse(site)
   return url && /^https?:$/.test(url.protocol) ? url : undefined
+}
+
+/** Writes an archive beside `to` and moves it there once all its bytes came, so one that broke off leaves the last good file. */
+async function download(
+  response: Response,
+  to: string,
+  bytes: number,
+  fail: (problem: string) => DiagnosticError,
+): Promise<void> {
+  const part = `${to}.${crypto.randomUUID()}.part`
+  try {
+    const written = await Bun.write(part, response).catch((error: unknown) => {
+      throw fail(
+        `gave an archive that could not be written to ${to}: ${error instanceof Error ? error.message : String(error)}`,
+      )
+    })
+    if (written !== bytes) throw fail(`broke off the download after ${written} of ${bytes} bytes`)
+    await rename(part, to)
+  } finally {
+    await rm(part, { force: true })
+  }
 }
 
 /** `hamur cms export`: asks the site for an archive with an access token, waits until it is there and writes it to a file. */
@@ -51,7 +73,7 @@ export async function exportSite(
     const listed = (await (await ask(api, { headers: { authorization } })).json()) as ListedExports
     const made = listed.items.find((item) => item.name === name)
     if (made) {
-      await Bun.write(to, await ask(new URL(made.url, url).href))
+      await download(await ask(new URL(made.url, url).href), to, made.bytes, fail)
       out(`Wrote ${to}`)
       return 0
     }
