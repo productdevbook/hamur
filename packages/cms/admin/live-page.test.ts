@@ -156,6 +156,33 @@ test("a text edited in place sends its nodes, pasted HTML as the marks it has, a
   expect([host.hasAttribute("contenteditable"), one("p"), one("span")]).toEqual([false, host, span])
 })
 
+test("a click on the next text right after typing finds it in its place: what was typed is put in once the mouse is up", async () => {
+  const mark = (index: number) => `data-hamur-edit="${ENTRY}#body.children[${index}]"`
+  const { start, tell, edit, one, fire, sent } = framed(
+    `<div data-hamur-edit="posts/a#body"><p ${mark(0)}>One</p><h2 ${mark(1)}>Two</h2></div>`,
+  )
+  start(["p", {}, "One"], ["h2", {}, "Two"])
+  tell({ type: "hamur-cms:place", entry: ENTRY, field: "body.children[0]", value: ["One"] })
+  edit("body", ["root", {}, ["p", {}, "One typed"], ["h2", {}, "Two"]])
+  const [first, next] = [one("p"), one("h2")]
+  fire(next, "mousedown")
+  fire(first, "focusout")
+  await settle()
+  expect([one("p"), one("h2"), one("p").textContent]).toEqual([first, next, "One"])
+  fire(next, "mouseup")
+  fire(next, "click")
+  expect(sent.at(-1)![0]).toEqual({ type: "hamur-cms:select", entry: ENTRY, field: "body.children[1]" })
+  await settle()
+  expect([one("p").textContent, one("h2").textContent]).toEqual(["One typed", "Two"])
+})
+
+test("an element that holds no text says so when it is clicked", () => {
+  const { start, one, fire, sent } = framed(`<img data-hamur-edit="posts/a#cover">`)
+  start()
+  fire(one("img"), "click")
+  expect(sent.at(-1)![0]).toEqual({ type: "hamur-cms:select", entry: ENTRY, field: "cover", isFixed: true })
+})
+
 test("a plain field edited in place is its text alone; a save loads the page again", () => {
   const { start, tell, one, fire, sent, reloads } = framed(TITLE)
   start()

@@ -221,9 +221,10 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       if (isSaved) {
         stored = sent
         savedBody = sentBody
-        if (fields) preview?.saved(fields)
       }
-      if (path?.value !== saved) await readPage()
+      const isMoved = path?.value !== saved
+      if (isMoved) await readPage()
+      if (isSaved && fields) preview?.saved(fields, isMoved)
     }
     const publish = async () => {
       await write(

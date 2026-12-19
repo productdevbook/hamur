@@ -141,11 +141,12 @@ browserDescribe("the live preview of the CMS", () => {
           await type(page, "there ")
           await press(page, "Control+v")
           await shows(page, `${shown("main p")}.innerHTML`, "Hello there <strong>bold</strong>")
-          await press(page, "Enter")
-          await shows(page, `${shown("main p")}.isContentEditable`, false)
-          await shows(page, `${shown("main p")}.textContent`, "Hello there bold")
           await click(page, shown("main h1"))
           await shows(page, `${shown("main h1")}.isContentEditable`, true)
+          await shows(page, `[${shown("main p")}.isContentEditable, ${shown("main p")}.textContent]`, [
+            false,
+            "Hello there bold",
+          ])
           await press(page, "End")
           await type(page, "!")
           await press(page, "Escape")

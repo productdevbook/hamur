@@ -31,19 +31,21 @@ const BODY: MdNode[] = [
 async function opened(status = 200) {
   const calls: Array<[string, string, unknown]> = []
   let version = 1
+  let path = "/a"
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.method) calls.push([init.method, url, JSON.parse(String(init.body))])
-    if (url.endsWith("/preview")) return Response.json(status === 200 ? { url: "/a" } : { message: "No" }, { status })
+    if (url.endsWith("/preview")) return Response.json(status === 200 ? { url: path } : { message: "No" }, { status })
+    if (init.method === "PATCH") path = JSON.parse(String(init.body)).path
     if (init.method) return Response.json({ version: ++version })
     const entry = {
       id: "a",
       collection: "posts",
       locale: "",
-      path: "/a",
+      path,
       data: { title: "Old", seo: { title: "Found" } },
       body: ["root", {}, ...BODY],
     }
-    return Response.json({ entry, status: "draft", version, trashed: false, page: "/a" })
+    return Response.json({ entry, status: "draft", version, trashed: false, page: path })
   })
   const collection = { name: "posts", type: "page" as const, schema }
   const editor = editorPage({ doc, api, base: "/admin", collection, id: "a", open: () => {} })
@@ -112,6 +114,34 @@ test("a save sends the form as it is, and the page that is loaded again gets onl
   expect(sent()).toEqual([START, edit("title", "Later")])
 })
 
+test("a save that ends while the page loads has it load once more, as it may have read the entry before", async () => {
+  const { sent, say, type } = await opened()
+  await type("title", "Saved")
+  button("Save").click()
+  await settle()
+  expect(sent()).toEqual([])
+  await say("ready")
+  expect(sent()).toEqual([START, [{ type: "hamur-cms:saved", entry: "posts/a" }, ORIGIN]])
+  await say("ready")
+  expect(sent()).toEqual([START])
+})
+
+test("a save that moves the entry opens its page at the new address", async () => {
+  const { calls, sent, say } = await opened()
+  await say("ready")
+  sent()
+  const path = doc.getElementById("cms-entry-path") as HTMLInputElement
+  path.value = "/b"
+  button("Save").click()
+  await settle()
+  expect(calls.slice(1).map(([method, url]) => `${method} ${url}`)).toEqual([
+    "PATCH /admin/api/c/posts/a",
+    "POST /admin/api/preview",
+  ])
+  expect([...doc.querySelectorAll("iframe")].map((one) => one.src)).toEqual([`${ORIGIN}/b`])
+  expect(sent()).toEqual([])
+})
+
 test("a message of another origin or window is dropped, and one of another entry too", async () => {
   const { sent, tell, say } = await opened()
   await tell({ type: "hamur-cms:ready" }, { origin: "https://evil.example" })
@@ -155,6 +185,11 @@ test("with Edit in place a text is edited on the page, and its value goes into t
   ]
   await say("select", { field: "title" })
   expect(sent()).toEqual([placed("title", "Old")])
+  await say("select", { field: "seo.title", isFixed: true })
+  expect([sent(), doc.activeElement]).toEqual([
+    [],
+    doc.querySelector('[data-cms-field="seo"] [data-cms-field="title"] input'),
+  ])
   await say("edited", { field: "title", value: "On the page" })
   expect([field("title").value, sent()]).toEqual(["On the page", [edit("title", "On the page")]])
 

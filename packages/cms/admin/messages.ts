@@ -17,8 +17,8 @@ export type AdminMessage =
 /** What the page tells the admin around it. `field` is what `data-hamur-edit` writes after its `#`. */
 export type PageMessage =
   | { type: "hamur-cms:ready" }
-  /** The element of `field` was clicked. */
-  | { type: "hamur-cms:select"; entry: string; field: string }
+  /** The element of `field` was clicked; `isFixed` for one that holds no text, such as an image. */
+  | { type: "hamur-cms:select"; entry: string; field: string; isFixed?: true }
   /** The element of `field` holds `value` after an edit on the page. */
   | { type: "hamur-cms:edited"; entry: string; field: string; value: PlacedValue }
 

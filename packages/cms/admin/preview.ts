@@ -35,8 +35,8 @@ export interface LivePreview {
   fields(): Fields
   /** Tells the page of what changed since it was told last. */
   sync(): void
-  /** `fields` are stored now. */
-  saved(fields: Fields): void
+  /** `fields` are stored now; with `isMoved` the entry has another path than before, so the panel opens its page again. */
+  saved(fields: Fields, isMoved?: boolean): void
 }
 
 const EMPTY: MdRoot = ["root", {}]
@@ -62,6 +62,8 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   }
   let stored = fields()
   let shown: Fields | undefined
+  /** A save ended while the page was loading, which may have read the entry before it. */
+  let isBehind = false
   let close: (() => void) | undefined
   let post: ((message: AdminMessage) => void) | undefined
   let isAsked = false
@@ -150,6 +152,12 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     input.dispatchEvent(new view.Event("input", { bubbles: true }))
   }
 
+  const reload = () => {
+    isBehind = false
+    shown = undefined
+    post!({ type: "hamur-cms:saved", entry: entryName() })
+  }
+
   const open = async () => {
     const { collection, id } = ctx.entry()
     const answer = await api.send<{ url: string }>("POST", "preview", { collection, id, ...ctx.page() })
@@ -196,17 +204,19 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
             ...(saved === undefined || !body ? {} : { body: JSON.parse(saved) as MdRoot }),
           })
           placed = undefined
+          if (isBehind) return reload()
           shown = stored
           return sync()
         }
         if (message.entry !== entryName() || typeof message.field !== "string") return
         if (message.type === "hamur-cms:edited") return take(message.field, message.value)
         const isOn = inPlace.native.getAttribute("aria-pressed") === "true"
-        if (!isOn || !place(message.field)) focus(message.field)
+        if (!isOn || message.isFixed || !place(message.field)) focus(message.field)
       },
     )
     post = (message) => frame.contentWindow?.postMessage(message, view.location.origin)
     shown = undefined
+    isBehind = false
     close = () => {
       clearTimeout(late)
       stop()
@@ -221,11 +231,12 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     open,
     fields,
     sync,
-    saved(now) {
+    saved(now, isMoved) {
       stored = now
-      if (!post || !shown) return
-      shown = undefined
-      post({ type: "hamur-cms:saved", entry: entryName() })
+      if (!post) return
+      if (isMoved) void open()
+      else if (shown) reload()
+      else isBehind = true
     },
   }
 }

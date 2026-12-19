@@ -10,6 +10,8 @@ import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./tex
 const MARK = "data-hamur-edit"
 /** How deep an entry is looked for in the data of the page. */
 const DEPTH_MAX = 6
+/** The elements that show a field without a text of their own. */
+const NO_TEXT = "img, picture, video, audio, canvas, svg, iframe, object, embed, input, textarea, select, hr"
 /** What a text edited in place does not take: a line of its own, and what the browser would put in as HTML. */
 const REFUSED = new Set(["insertParagraph", "insertLineBreak", "insertFromDrop", "insertLink", "insertHorizontalRule"])
 
@@ -67,6 +69,8 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
   let clicked: HTMLElement | undefined
   let placed: { host: HTMLElement; end(): void } | undefined
   const held = new Map<string, unknown>()
+  let isPressed = false
+  let isWaiting = false
 
   const say = (message: PageMessage) => admin.postMessage(message, view.location.origin)
   const marked = (field: string) =>
@@ -133,12 +137,36 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
     } else patch(field, value)
   }
 
+  const applyHeld = () => {
+    isWaiting = false
+    const edits = [...held]
+    held.clear()
+    for (const [field, value] of edits) edit(field, value)
+  }
+  const applyLater = () =>
+    view.setTimeout(() => {
+      if (!placed && !isPressed) applyHeld()
+    })
+  // A press on another element ends the edit in place before its click, and a browser sends no click to an element that was taken out
+  // since the press; so what is held waits for the release, or for a move with no button down where the release was not told.
+  doc.addEventListener("mousedown", () => void (isPressed = true), { capture: true })
+  for (const name of ["mouseup", "dragend", "mousemove"])
+    doc.addEventListener(
+      name,
+      (event) => {
+        if (!isPressed || (name === "mousemove" && (event as MouseEvent).buttons)) return
+        isPressed = false
+        if (isWaiting) applyLater()
+      },
+      { capture: true },
+    )
+
   /** Makes the marked element editable until it loses the focus; its own nodes are put back then, so the library finds what it made. */
   const place = (field: string, value: PlacedValue) => {
     placed?.end()
     const isClicked = clicked?.isConnected && clicked.getAttribute(MARK) === `${entry}#${field}`
     const host = isClicked ? clicked! : marked(field)[0]
-    if (!host) return
+    if (!host) return applyHeld()
     const nodes = [...host.childNodes]
     const { whiteSpace } = host.style
     const drawnBy: Drawn = new WeakMap()
@@ -163,6 +191,12 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
       if (isComposing || (name !== "Enter" && name !== "Escape")) return
       event.preventDefault()
       end()
+      applyHeld()
+    }
+    const leave = () => {
+      end()
+      isWaiting = true
+      if (!isPressed) applyLater()
     }
     const refuse = (event: Event) => {
       if (event.type === "drop" || REFUSED.has((event as InputEvent).inputType)) event.preventDefault()
@@ -172,7 +206,7 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
       ["keydown", key],
       ["beforeinput", refuse],
       ["drop", refuse],
-      ["focusout", () => end()],
+      ["focusout", leave],
       // A plain text takes the browser's own paste, which is of text alone.
       ...(isText ? [] : [["paste", paste] as [string, (event: Event) => void]]),
     ]
@@ -184,8 +218,6 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
       host.style.whiteSpace = whiteSpace
       if (!host.getAttribute("style")) host.removeAttribute("style")
       host.replaceChildren(...nodes)
-      for (const [name, next] of held) edit(name, next)
-      held.clear()
     }
     placed = { host, end }
     if (isText) host.textContent = value
@@ -213,14 +245,19 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
     view,
     () => admin,
     (message) => {
+      if (placed && !placed.host.isConnected) {
+        placed.end()
+        applyHeld()
+      }
       if (message.type === "hamur-cms:start") {
         placed?.end()
+        applyHeld()
         entry = message.entry
         body = message.body
       } else if (message.entry !== entry) return
       else if (message.type === "hamur-cms:place") place(message.field, message.value)
       else if (message.type === "hamur-cms:saved") reload()
-      else if (placed) held.set(message.field, message.value)
+      else if (placed || isWaiting) held.set(message.field, message.value)
       else edit(message.field, message.value)
     },
   )
@@ -239,7 +276,8 @@ export function livePage({ view, admin, page, reload }: LivePageContext): void {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return
       event.preventDefault()
       clicked = host
-      say({ type: "hamur-cms:select", entry, field: mark.slice(entry.length + 1) })
+      const field = mark.slice(entry.length + 1)
+      say({ type: "hamur-cms:select", entry, field, ...(host.matches(NO_TEXT) ? { isFixed: true } : {}) })
     },
     { capture: true },
   )
