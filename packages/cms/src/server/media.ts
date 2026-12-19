@@ -86,9 +86,9 @@ export const MEDIA_PAGE = 50
 const HEAD_BYTES = 1_048_576
 /** How long the URL of an upload is signed for, in seconds. */
 export const UPLOAD_TTL = 900
-/** A reservation ends this long after its row, a minute past the URL, which is signed once the row is written. */
-const RESERVED_FOR = (UPLOAD_TTL + 60) * 1000
-/** A bucket checks a URL when a `PUT` starts, so what one started in time left behind is looked for once more this much later. */
+/** A reservation ends this long after its row. A `PUT` is checked when it starts, so one that started in time has until then to end and be completed. */
+const RESERVED_FOR = 7_200_000
+/** What a `PUT` slower still left behind is looked for once more this much later. */
 const LATE_PUT = 86_400_000
 /** The largest file of a library: what one `PUT` to a bucket takes. */
 const FILE_MAX = 5_000_000_000
@@ -422,7 +422,7 @@ async function dropBlobs(
 
 /**
  * Takes an upload away, its reservation with it, unless another request completed it meanwhile: `false`. The row of its signed URL
- * stays, since a bucket takes the bytes again until that expired.
+ * stays until the reservation would have ended, since a bucket takes the bytes again at that URL.
  */
 async function discard(
   site: Writing,
@@ -439,7 +439,7 @@ async function discard(
   return gone
 }
 
-/** Ends an upload the site's user reserved and will not complete, so its reservation does not wait for the URL to expire. */
+/** Ends an upload the site's user reserved and will not complete, so its reservation is given back at once. */
 export async function cancelUpload(site: MediaSite, id: string): Promise<void> {
   const { user } = site
   const own = (bind: Bind) =>
@@ -872,9 +872,9 @@ export async function mediaFolders({ db, tenant }: Pick<MediaSite, "db" | "tenan
 }
 
 /**
- * Of every site: ends the uploads no `complete` followed while their URL held, each with its reservation, and deletes what was sent to a
- * URL once it expired, also after its upload was refused, cancelled or completed. A day later the path is cleared a last time, for a
- * `PUT` that started before the end, and forgotten.
+ * Of every site: ends the uploads no `complete` followed while their reservation held, and deletes what was sent to the URL of each
+ * upload whose time is over, also of one that was refused, cancelled or completed. A day later the path is cleared a last time, for a
+ * `PUT` that had not ended, and forgotten.
  */
 export async function sweepUploads(
   db: Database,

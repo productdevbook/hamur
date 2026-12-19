@@ -172,6 +172,22 @@ const signed = async () => Number((await db.first<{ n: number }>`SELECT COUNT(*)
 /** `cms:due` as it runs `seconds` from now. */
 const sweepIn = (seconds: number) => sweepUploads(db, store, { now: new Date(Date.now() + seconds * 1000) })
 const DAY = 86_400
+/** Runs `act` once, right before the next batch any request sends: what another server's request does in that moment. */
+function beforeBatch(act: () => Promise<unknown>): void {
+  const real = db
+  db = new Proxy(real, {
+    get(target, key) {
+      if (key === "batch")
+        return async (queries: Parameters<Database["batch"]>[0]) => {
+          db = real
+          await act()
+          return real.batch(queries)
+        }
+      const value: unknown = Reflect.get(target, key, target)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
+}
 const rows = async () => Number((await db.first<{ n: number }>`SELECT COUNT(*) AS n FROM cms_media`)!.n)
 
 const writer = (site = "a"): Writer => ({ db, tenant: site, user: "ada", announce: async () => {} })
@@ -376,19 +392,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
     })
 
-    test("an upload no one completed ends with its URL, its bytes with it, and its reservation comes back once", async () => {
+    test("an upload no one completed ends after two hours, its bytes with it, and its reservation comes back once", async () => {
       const made = await reserve("image/png", 1000)
       await store.put(`a/media/${made.body.id}`, PNG)
       const kept = await upload(PNG, { name: "kept.png" })
-      await sweepIn(900)
+      await sweepIn(7100)
       expect(await rows()).toBe(2)
-      for (let n = 0; n < 2; n++) await sweepIn(1000)
+      for (let n = 0; n < 2; n++) await sweepIn(7300)
       expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
       expect((await api(`/${kept.id}`)).status).toBe(200)
       expect((await api(`/${made.body.id}/complete`, { json: {} })).status).toBe(404)
     })
 
-    test("what a bucket takes again at a signed URL is deleted once it expired, however its upload ended", async () => {
+    test("what a bucket takes again at a signed URL is deleted after two hours, however its upload ended", async () => {
       const again = (id: string) => store.put(`a/media/${id}`, HTML, { contentType: "image/png" })
       const refused = (await reserve("image/png", HTML.length)).body.id
       await again(refused)
@@ -405,12 +421,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const ids = [refused, cancelled, kept.id, replacing, gone.id]
       for (const id of ids) await again(id)
       expect([(await blobs()).length, await signed()]).toEqual([6, 5])
-      await sweepIn(900)
+      await sweepIn(7100)
       expect((await blobs()).length).toBe(6)
-      await sweepIn(1000)
+      await sweepIn(7300)
       expect([(await blobs()).length, await signed()]).toEqual([1, 5])
       await again(refused)
-      await sweepIn(1000 + DAY)
+      await sweepIn(7300 + DAY)
       expect([(await blobs()).length, await signed(), await held()]).toEqual([1, 0, OTHER.length])
       expect((await get(`/_hamur/cms/media/${kept.id}.2.png`)).status).toBe(200)
     })
@@ -428,6 +444,53 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const file = await upload(PNG, { user: "dee" })
       expect((await cancel("dee", "a", file.id)).status).toBe(404)
       expect((await get(`/_hamur/cms/media/${file.id}.1.png`)).status).toBe(200)
+    })
+
+    test("a PUT that outlasts its URL is completed while its reservation holds", async () => {
+      const { id } = (await reserve("image/png", PNG.length)).body
+      await sweepIn(3600)
+      await store.put(`a/media/${id}`, PNG)
+      expect((await api(`/${id}/complete`, { json: {} })).status).toBe(200)
+      await sweepIn(7300)
+      expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
+    })
+
+    test("a complete that meets a cancel or cms:due leaves the whole file or nothing", async () => {
+      const FILE = [PNG.length, 1, 1]
+      const NOTHING = [0, 0, 0]
+      const left = async () => [await held(), (await blobs()).length, await rows()]
+      const staged = async () => {
+        for (const table of ["cms_media", "cms_media_uploads", "cms_usage"]) await db.exec(`delete from ${table}`)
+        await store.delete(await blobs())
+        const { id } = (await reserve("image/png", PNG.length)).body
+        await store.put(`a/media/${id}`, PNG)
+        return id
+      }
+      const complete = async (id: string) => (await api(`/${id}/complete`, { json: {} })).status
+      const ends = {
+        cancel: async (id: string) => (await api(`/${id}/cancel`, { json: {} })).status,
+        sweep: () => sweepIn(7300),
+      }
+      for (const end of [ends.cancel, ends.sweep]) {
+        const late = await staged()
+        beforeBatch(() => end(late))
+        expect(await complete(late)).toBe(404)
+        expect(await left()).toEqual(NOTHING)
+
+        const early = await staged()
+        let done = 0
+        beforeBatch(async () => (done = await complete(early)))
+        const ended = await end(early)
+        expect([done, ended]).toEqual([200, end === ends.cancel ? 404 : undefined])
+        expect(await left()).toEqual(FILE)
+        expect((await get(`/_hamur/cms/media/${early}.1.png`)).status).toBe(200)
+
+        for (let n = 0; n < 5; n++) {
+          const id = await staged()
+          const [status] = await Promise.all([complete(id), end(id)])
+          expect(await left()).toEqual(status === 200 ? FILE : NOTHING)
+        }
+      }
     })
 
     test("a file holds at most 5 GB, so no reservation is past what a sum holds", async () => {

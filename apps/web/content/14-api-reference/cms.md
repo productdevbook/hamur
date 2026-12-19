@@ -423,7 +423,7 @@ A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
 1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
-2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL holds for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
+2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
 3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names and puts the file in the library with its real type, size, width and height.
 
 | Refused                                                           | Status | Message                                                                    |
@@ -435,7 +435,7 @@ An upload is three requests, so the bytes of a large file do not pass the app wh
 | bytes of no type the server knows, sent as one it does            | 415    | `The content of photo.png is not image/png; it was not kept.`              |
 | `complete` before the bytes are there                             | 409    | `photo.png has not been uploaded yet`                                      |
 
-Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. An upload's reservation ends with its URL: the task `cms:due` drops one that no `complete` followed in those 15 minutes, with its bytes. `POST media/<id>/cancel` ends it at once, for the user who reserved it, as the admin does when an upload fails. Whatever a bucket takes at a URL after its upload ended is deleted once the URL expired, and once more a day later.
+Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. A reservation holds for 2 hours, so a `PUT` that began while its URL held has time to end and be completed; the task `cms:due` then drops an upload that no `complete` followed, with its bytes. `POST media/<id>/cancel` ends it at once, for the user who reserved it, as the admin does when an upload fails. Whatever a bucket takes at a URL after its upload ended is deleted after the same 2 hours, and once more a day later.
 
 A file is `{ id, name, folder, type, bytes, width, height, alt, focal, version, url, thumb, uses, trashed, createdAt }`:
 
