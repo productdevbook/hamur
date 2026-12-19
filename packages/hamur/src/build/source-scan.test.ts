@@ -112,6 +112,9 @@ test("findCalls skips what is no call", () => {
   expect(found("const a = import.meta.glob")).toEqual([])
   expect(found("if (import.meta.glob < 3) f(1)")).toEqual([])
   expect(found("import.meta.glob<Array<string>")).toEqual([])
+  const named = (source: string) => findCalls(mask(source, { jsx: false }), ["only"]).map((call) => call.start)
+  expect(named("({ get only() { return only }, set only(v) {} })")).toEqual([])
+  expect(named("target(only(1)); budget, only(2)")).toEqual([7, 25])
 })
 
 test("the same source masked again, with JSX, without, or keeping strings, gets the mask of those options", () => {

@@ -3,7 +3,8 @@ import { createHmac } from "node:crypto"
 import { createSocket } from "node:dgram"
 import { mkdtemp, rename, rm } from "node:fs/promises"
 import { homedir } from "node:os"
-import { join, parse } from "node:path"
+import { dirname, join, parse, resolve } from "node:path"
+import { createSourceMapper } from "../packages/hamur/src/shared/sourcemap.ts"
 import { bunPage, hotModules, tempFiles } from "./utils/bun-page.ts"
 
 const cleanups: Array<() => unknown> = []
@@ -344,6 +345,59 @@ for await (const chunk of Bun.stdin.stream()) {
   expect(refused.code).not.toBe(0)
 }, 60_000)
 
+// oven-sh/bun#6173
+test.each([
+  { minify: false, splitting: false },
+  { minify: true, splitting: false },
+  { minify: false, splitting: true },
+  { minify: true, splitting: true },
+])("inputSourcemaps follows the data: map a plugin's onLoad returns, with %j", async (options) => {
+  const original = 'export function hello() {\n  throw new Error("boom");\n}\n'
+  const root = await folder({
+    "a.ts": 'import { hello } from "./lib/src.ts"\nhello()\n',
+    "b.ts": 'import { hello } from "./lib/src.ts"\nconsole.log(hello)\n',
+    "lib/src.ts": original,
+  })
+  const map = {
+    version: 3,
+    sources: ["src.ts"],
+    sourcesContent: [original],
+    names: [],
+    mappings: ";;;AAAA;AACA;AACA",
+  }
+  const { outputs } = await Bun.build({
+    entrypoints: [join(root, "a.ts"), join(root, "b.ts")],
+    outdir: join(root, "out"),
+    sourcemap: "external",
+    inputSourcemaps: true,
+    ...options,
+    plugins: [
+      {
+        name: "three-lines-on-top",
+        setup(build) {
+          build.onLoad({ filter: /src\.ts$/ }, () => ({
+            contents: `// added 1\n// added 2\n// added 3\n${original}//# sourceMappingURL=data:application/json;base64,${btoa(JSON.stringify(map))}\n`,
+            loader: "ts",
+          }))
+        },
+      },
+    ],
+  })
+  let found = 0
+  for (const output of outputs) {
+    if (output.kind === "sourcemap") continue
+    const code = await output.text()
+    const at = code.indexOf("boom")
+    if (at === -1) continue
+    found++
+    const before = code.slice(0, at).split("\n")
+    const position = createSourceMapper(await output.sourcemap!.json())(before.length, before.at(-1)!.length + 1)
+    expect(position).toMatchObject({ line: 2, content: original })
+    expect(resolve(dirname(output.path), position!.source)).toBe(join(root, "lib/src.ts"))
+  }
+  expect(found).toBe(options.splitting ? 1 : 2)
+})
+
 describe("what Bun still does wrong: when one fails, Bun has fixed it and our workaround or note goes", () => {
   // oven-sh/bun#51234
   test("the dev server loads a file imported with two types once, where a build loads it twice", async () => {
@@ -582,7 +636,7 @@ process.exit(0)
   })
 
   // oven-sh/bun#6173
-  test("the source map a plugin's onLoad returns is ignored", async () => {
+  test("the source map a plugin's onLoad returns is ignored without inputSourcemaps", async () => {
     const original = 'export function hello() {\n  throw new Error("boom");\n}\nhello();\n'
     const root = await folder({ "src.ts": original })
     const map = {

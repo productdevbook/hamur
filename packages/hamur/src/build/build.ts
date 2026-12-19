@@ -19,7 +19,7 @@ import {
   runtimeName,
   type Preset,
 } from "../presets/index.ts"
-import { appRuleNameProblems, isrCookieProblems, shellRuleProblems } from "../config/validate.ts"
+import { appRuleNameProblems, isrCookieProblems, isrTenantProblems, shellRuleProblems } from "../config/validate.ts"
 import { isPublicPath } from "../shared/static.ts"
 import { unknownDocuments } from "../scan/documents.ts"
 import { unknownLayouts } from "../scan/layouts.ts"
@@ -306,6 +306,7 @@ async function runSteps(
       ),
       ...shellRuleProblems(hamur.routeRules, Boolean(options.islands), hamur.adapter),
       ...isrCookieProblems(hamur.routeRules, preset.name),
+      ...isrTenantProblems(hamur.routeRules, preset.name, servesTenants(hamur)),
     ]
     if (ruleProblems.length) throw new Error(ruleProblems.join("\n"))
     const graphqlWarning = await graphqlOffWarning(hamur)

@@ -46,7 +46,7 @@ describe("the session mount is checked at the first call", () => {
         {
           code: "HAMUR_E5103",
           message:
-            '@hamur/auth: single-use TOTP codes need an atomic increment; the "session" mount uses custom on the bun preset; mount storage.session on redis, db or sqlite',
+            '@hamur/auth: verifyTotp needs an atomic increment for single-use TOTP codes; the "session" mount uses custom on the bun preset; set storage.session to dbStorage({{}}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage',
         },
         {},
       ),

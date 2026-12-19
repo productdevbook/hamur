@@ -371,7 +371,7 @@ const rates = await $fetch("https://api.example.com/rates", {
 - Headers the call sets are sent as they are and join the key only when `varies` names them.
 - A `cookie` or `authorization` header the call sets must be named in `varies`, so each value has its own entry; otherwise the call throws a `TypeError`.
 - A `fetch:request` hook still runs when the call reaches the upstream, but the key is read before it, so a hook that changes the URL, the method or a header of a `serverCache` call makes the call throw a `TypeError`.
-- The key is the method, the final URL (after `baseURL` and `query`; an in-process URL on the request's origin, so each host has its own entries) and the values of the `varies` headers, stored as `fetch:<sha256>`.
+- The key is the method, the final URL (after `baseURL` and `query`; an in-process URL on the request's origin, so each host has its own entries, after the tenant as in the key of a [route rule](#route-rules)) and the values of the `varies` headers, stored as `fetch:<sha256>`.
 - A body larger than the entry cap (`server.cache.defaults.maxEntrySize`, else half the `maxBytes` of a `memory` mount that holds it) is answered live and not stored.
 - One caller aborting does not stop the call others wait on, and the tags of the caches an in-process handler reads join the entry, so `revalidateTag` of them reaches it.
 - Only a 2xx answer other than 206, without `set-cookie` and without `no-store`, `no-cache` or `private` in its `cache-control`, is stored; any other answer reaches its caller, a `FetchError` included, and the next call runs again. Each caller gets its own `Response` of the stored bytes, so `responseType` applies after the cache.
@@ -515,6 +515,7 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 @include samples/server/cached-function.ts
 
 - For a function the default key is the serialized arguments, so an argument that is an event, or anything the serializer cannot hold, needs a `getKey`.
+- It holds no host and no tenant. A function that reads the request's site, such as `useSiteConfig(event)`, takes the tenant's id and what it reads of the site as arguments, or puts them into its `getKey`.
 - Entries are named after the function and a hash of its source, so two functions with the same source and different closures share entries unless `getKey` tells them apart.
 
 ## Route rules
@@ -524,7 +525,8 @@ export const getPrices = defineCachedFunction(() => fetchPrices(), { maxAge: 60,
 - `cache: false` turns both off.
 - A redirect, a reload or an error answer is not stored.
 - `swr: true` and a `cache` without `maxAge` both mean 1 second.
-- The key holds the build id, the tenant id when the app has tenants (`site.tenants` or a tenant source), the host, the path and the query, and the values of the `varies` headers, nothing else.
+- The key holds the build id, the tenant id with a short hash of the tenant's `url`, `name` and `indexable` when the app has tenants (`site.tenants` or a tenant source), the host, the path and the query, and the values of the `varies` headers, nothing else.
+- A tenant that gets another `url`, `name` or `indexable` thus gets new entries at once, with nothing to revalidate. The old ones are not read again and go at the end of their time.
 - The cookie is not in it, and the page renders on a cache fork with an empty `event.context`, so a page whose data depends on the user needs `varies: ["cookie"]` and reads the session itself rather than a value server middleware set.
 - A request with an `authorization` header is neither served from the rule cache nor stored in it, unless `varies` lists `authorization`.
 - A WebSocket upgrade is never cached.
@@ -659,7 +661,7 @@ Cache-Control: public, s-maxage=<maxAge>, stale-while-revalidate=<staleMaxAge, e
 ```
 
 - `stale-while-revalidate` is left out when `swr` is `false`.
-- `cache.varies` is added to `Vary`. On Netlify the same value is also sent as `Netlify-CDN-Cache-Control`.
+- `cache.varies` is added to `Vary`. On Netlify the same value is also sent as `Netlify-CDN-Cache-Control`; in an app with tenants the answer is `private, max-age=<clientMaxAge, else 0>, must-revalidate` there instead, so the CDN keeps none.
 - A response that sets a cookie or its own `cache-control`, an event stream and a `206` are left as they are. This is the rule cache only.
 
 @include samples/cdn-cache-rules-config.ts
@@ -679,6 +681,7 @@ Netlify-Cache-Tag: posts,path:/blog/a,route:blog-slug,layout:/blog/a,layout:/blo
 - A longer list is cut from the end and the server warns once per route: `Cache tags of /blog/a pass the vercel limit of 128; the last 3 are not sent`. On Netlify an `isr` answer carries its `path:`, `route:` and `layout:` tags and every tag its loads added with `cacheTag` or through cached functions.
 - On Vercel an `isr` answer carries none, since Vercel reads no header of an ISR answer. On Cloudflare no answer carries a tag header: the Worker's answer is not kept in the edge cache, so the header would only reach the visitor.
 - With the host's credentials in `server.cdnPurge`, `revalidateTag` and `revalidatePath` also purge those tags from the CDN, once the tag index is written.
+- In an app with tenants each answer of a tenant that the CDN may keep carries `hamur:tenant:<id>` before all others, also one whose `Cache-Control` the app set itself. No cache entry of the server holds it, and a cut never removes it. `revalidateTag("hamur:tenant:<id>")` purges what the CDN keeps of that tenant, at every host: see [Revalidation by preset](/caching-and-isr#revalidation-by-preset).
 - The purge runs after the answer through `waitUntil` of the request, or is awaited outside a request.
 
 ```ts

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import { diagnostic } from "hamur/kit"
 import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
-import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
 import type { HamurContext } from "hamur/kit"
 import { inProcessDriver, isrProblem, tagIndexMount, tagIndexProblem, type TagIndexMount } from "./tag-index.ts"
 
@@ -70,11 +69,9 @@ test("server.pubsub carries a revalidation to the other processes, so a memory t
   for (const runtime of ["bun", "node"]) expect(inProcessDriver(mount("memory"), runtime, true)).toBeUndefined()
 })
 
-test("isr on vercel is refused whatever the tenants, by the first rule that sets it", () => {
+test("isr on vercel is refused without tenants, by the first rule that sets it", () => {
   const rules = { "/": { swr: 60 }, "/blog/**": { isr: 60 }, "/docs/**": { isr: true } }
-  for (const tenants of [false, true]) {
-    expect(isrProblem(rules, "vercel", tenants)?.message).toBe(diagnostic(HAMUR_E7118, { pattern: '"/blog/**"' }))
-  }
+  expect(isrProblem(rules, "vercel", false)?.message).toBe(diagnostic(HAMUR_E7118, { pattern: '"/blog/**"' }))
   expect(isrProblem(rules, "vercel", false)?.message).toBe(
     diagnostic(
       {
@@ -87,20 +84,10 @@ test("isr on vercel is refused whatever the tenants, by the first rule that sets
   )
 })
 
-test("isr on netlify is refused with tenants only", () => {
+test("with tenants isr is the core's to refuse, and on netlify without them it is allowed", () => {
   const rules = { "/blog/**": { isr: 300 } }
+  for (const preset of ["vercel", "netlify"]) expect(isrProblem(rules, preset, true)).toBeUndefined()
   expect(isrProblem(rules, "netlify", false)).toBeUndefined()
-  expect(isrProblem(rules, "netlify", true)?.message).toBe(
-    diagnostic(
-      {
-        code: "HAMUR_E7119",
-        message:
-          'routeRules["/blog/**"] sets isr; with site.tenants the netlify preset\'s durable cache is not known to key on the host; use swr or cache',
-      },
-      {},
-    ),
-  )
-  expect(isrProblem(rules, "netlify", true)?.message).toBe(diagnostic(HAMUR_E7119, { pattern: '"/blog/**"' }))
 })
 
 test("a rule list is read entry by entry, and an inactive isr is not a rule that sets it", () => {
@@ -108,10 +95,10 @@ test("a rule list is read entry by entry, and an inactive isr is not a rule that
     diagnostic(HAMUR_E7118, { pattern: '"/a"' }),
   )
   expect(
-    isrProblem({ "/a": { isr: false }, "/b": { isr: 0 }, "/c": { cache: { maxAge: 60 } } }, "vercel", true),
+    isrProblem({ "/a": { isr: false }, "/b": { isr: 0 }, "/c": { cache: { maxAge: 60 } } }, "vercel", false),
   ).toBeUndefined()
 })
 
 test.each(["bun", "node", "cloudflare", "static"])("isr on %s is not this check's", (preset) => {
-  expect(isrProblem({ "/a": { isr: 60 } }, preset, true)).toBeUndefined()
+  expect(isrProblem({ "/a": { isr: 60 } }, preset, false)).toBeUndefined()
 })

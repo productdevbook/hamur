@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
-import { importPath, metafilePath, namespaceFile, namespacePath, shownPath } from "./paths.ts"
+import { join, relative, resolve } from "node:path"
+import { importPath, metafilePath, namespaceFile, namespacePath, realSources, shownPath } from "./paths.ts"
 
 let base = ""
 let app = ""
@@ -26,6 +26,19 @@ beforeAll(async () => {
 })
 
 afterAll(() => rm(base, { recursive: true, force: true }))
+
+test("realSources names a file from the real folder of a map that a symlink leads to, and keeps a namespaced source", async () => {
+  const link = join(base, "link")
+  await symlink(app, link)
+  const dir = join(link, "out")
+  const bun = [join(app, "server/index.ts"), join(app, ".hamur/virtual/a.ts"), join(base, "packages/ui/src/x.ts")]
+  expect(realSources([...bun.map((file) => relative(dir, file)), "hamur-virtual:#hamur/a"], dir)).toEqual([
+    "../server/index.ts",
+    "../.hamur/virtual/a.ts",
+    "../../packages/ui/src/x.ts",
+    "hamur-virtual:#hamur/a",
+  ])
+})
 
 test("importPath from a file is relative to its directory, with ./ for a sibling and ../ for a parent", () => {
   expect(importPath(join(app, "server/index.ts"), join(app, "server/greet.ts"))).toBe("./greet.ts")

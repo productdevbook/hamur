@@ -1,14 +1,17 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E2407, HAMUR_E2458 } from "../shared/diagnostics/texts/server.ts"
 const TAG = /^[\x21-\x2b\x2d-\x7e]{1,256}$/
-const RESERVED = ["path:", "route:", "layout:"] as const
+const TENANT = "hamur:tenant:"
+const RESERVED = ["path:", "route:", "layout:", TENANT] as const
 
 const reaches = (prefix: (typeof RESERVED)[number], rest: string) =>
   prefix === "path:"
     ? `revalidatePath(${JSON.stringify(rest)})`
     : prefix === "layout:"
       ? `revalidatePath(${JSON.stringify(rest)}, "layout")`
-      : `revalidatePath(<page pattern>, "page")`
+      : prefix === TENANT
+        ? `revalidateTag(${JSON.stringify(prefix + rest)})`
+        : `revalidatePath(<page pattern>, "page")`
 
 /** Why `tag` is not a cache tag, `undefined` when it is; `reserved` allows Hamur's own prefixes, as `revalidateTag` does. */
 function tagError(tag: unknown, reserved: boolean): DiagnosticError | undefined {
@@ -63,19 +66,23 @@ export function implicitTags(path: string, extra: { route?: string; layouts?: bo
   return tags.filter((tag): tag is string => tag !== undefined)
 }
 
+/** The tag an answer to a request of `tenant` has at a CDN, and no cache entry of the server. */
+export const tenantCdnTag = (tenant: string) => `${TENANT}${tenant}`
+
 /** How many tags each host's tag header takes; a host not listed takes any number. */
 const HEADER_LIMITS: Record<string, number> = { vercel: 128, netlify: 500 }
 
 const layoutDepth = (tag: string) => tag.slice("layout:".length).split("/").filter(Boolean).length
 
 /**
- * An answer's tags as its CDN tag header carries them: explicit first, then `path:`, `route:` and the `layout:` tags from
+ * An answer's tags as its CDN tag header carries them: its tenant's and the explicit ones first, then `path:`, `route:` and the `layout:` tags from
  * the deepest, comma-separated and cut from the end to `host`'s limit. `cut` counts the tags left out, `limit` names the limit.
  */
 export function cdnTagValue(tags: Iterable<string>, host: string): { value: string; cut: number; limit?: string } {
   const all = [...new Set(tags)]
   const prefixed = (prefix: string) => all.filter((tag) => tag.startsWith(prefix))
   const ordered = [
+    ...prefixed(TENANT),
     ...all.filter((tag) => !RESERVED.some((prefix) => tag.startsWith(prefix))),
     ...prefixed("path:"),
     ...prefixed("route:"),

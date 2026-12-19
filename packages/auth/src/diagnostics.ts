@@ -16,9 +16,9 @@ export const DIAGNOSTICS = {
   HAMUR_E5103: {
     title: "A single-use token store cannot run in this build",
     message:
-      '@hamur/auth: single-use {what} need an atomic increment; the "session" mount {reason}; mount storage.session on redis, db or sqlite',
+      '@hamur/auth: {name} needs an atomic increment for single-use {what}; the "session" mount {reason}; set storage.session to dbStorage({{}}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage',
     cause:
-      "A feature of `@hamur/auth` counts single use (passkey challenges, tokens), and the `session` storage mount cannot count atomically on this preset. The mount is encrypted, or its driver is not atomic.",
+      "A feature of `@hamur/auth`, or of a module the message names by its option, counts single use (passkey challenges, tokens, TOTP codes), and the `session` storage mount cannot count atomically on this preset. The mount is encrypted, or its driver is not atomic.",
     fix: "Mount `storage.session` with a driver that counts atomically, without `encrypt`, as the message says.",
   },
   HAMUR_W5104: {
@@ -147,7 +147,7 @@ export const DIAGNOSTICS = {
     title: "A single-use feature has no session storage mount",
     message: "@hamur/auth: {name} needs the session storage mount for single-use {what}; set storage.session",
     cause:
-      "A feature of `@hamur/auth` counts single use (passkey challenges, tokens, TOTP codes), and the app has no `session` storage mount to count on.",
+      "A feature of `@hamur/auth`, or of a module the message names by its option, counts single use (passkey challenges, tokens, TOTP codes), and the app has no `session` storage mount to count on.",
     fix: "Set `storage.session`, with a driver that counts atomically.",
   },
   HAMUR_E5123: {

@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { composeMappings, decodeInlineMap, splitInlineMap, type SourceMapV3 } from "../shared/sourcemap.ts"
 import { fromRealPath, realPath } from "./paths.ts"
-import type { BuildTarget } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
 
 export interface TransformContext {
   /** The absolute path; `<namespace>:<path>` for a module of another namespace. */
@@ -289,6 +289,15 @@ async function apply(
     }
   }
   if (!changed) return undefined
+  // Bun writes the sources of a namespaced module's map as they are, and a virtual module has no file they could name.
+  if (remapped && map?.sources.length === 1 && ctx.namespace === VIRTUAL_NAMESPACE && incoming.encoded === undefined)
+    map = {
+      version: 3,
+      sources: [ctx.id],
+      sourcesContent: map.sourcesContent ?? [incoming.code],
+      names: map.names ?? [],
+      mappings: map.mappings,
+    }
   if (remapped && map)
     return { code: `${code}\n${MAP_COMMENT}${Buffer.from(JSON.stringify(map)).toString("base64")}`, loader }
   return { code: code + incoming.tail, loader }

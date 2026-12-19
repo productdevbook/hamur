@@ -75,6 +75,18 @@ export interface ResolvedCmsOptions {
   retentionDays: number
 }
 
+/** What the admin reads of `cms.tenancy` at run time. */
+export interface AdminTenancy {
+  baseDomain: string
+  /** Whether the base host offers signup. */
+  signup: boolean
+  /** The first plan of `cms.plans`, the one of a new site; `free` when there is none. */
+  plan: string
+  /** Where a new site's rows are: the isolation of its plan, else `cms.tenancy.isolation`. */
+  isolation: CmsIsolation
+  dnsResolver?: string
+}
+
 /** A user of the app, as the file of `cms.users` gives it. */
 export interface CmsUser {
   id: string

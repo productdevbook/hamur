@@ -275,7 +275,7 @@ describe("inline source map", () => {
         "base64",
       ).toString(),
     )
-    expect(payload.sources).toEqual(["app/pages/index.svelte"])
+    expect(payload.sources).toEqual(["index.svelte"])
     expect(payload.sourcesContent).toEqual([SOURCE])
     const lines = contents.split("\n")
     const line = lines.findIndex((text) => text.includes(needle))
@@ -297,7 +297,7 @@ describe("inline source map", () => {
         await mkdir(join(dir, "app/pages"), { recursive: true })
         await writeFile(join(dir, "app/pages/index.svelte"), SOURCE)
         const contents = await load({ target, dev, rootDir: dir }, join(dir, "app/pages/index.svelte"))
-        expect(origin(contents, 'throw new Error("client boom")')).toBe("app/pages/index.svelte:5")
+        expect(origin(contents, 'throw new Error("client boom")')).toBe("index.svelte:5")
       } finally {
         await rm(dir, { recursive: true, force: true })
       }

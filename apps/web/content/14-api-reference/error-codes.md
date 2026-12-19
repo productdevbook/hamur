@@ -2159,7 +2159,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7116](/errors/HAMUR_E7116) | @hamur/cms needs a tag index shared by every instance |  |
 | [HAMUR_W7117](/errors/HAMUR_W7117) | The tag index of @hamur/cms is in one process |  |
 | [HAMUR_E7118](/errors/HAMUR_E7118) | An isr rule on vercel with @hamur/cms |  |
-| [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms |  |
+| [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms | retired |
 | [HAMUR_W7120](/errors/HAMUR_W7120) | The admin of @hamur/cms is not built |  |
 | [HAMUR_E7121](/errors/HAMUR_E7121) | cms.search.collections names a data collection |  |
 | [HAMUR_E7122](/errors/HAMUR_E7122) | cms.search.collections names a collection with expose false |  |

@@ -1,7 +1,7 @@
 import { createError } from "../app/error.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
-import { getRequestURL, pinnedOrigin } from "./utils.ts"
+import { getRequestURL, ownRequestURL, pinnedOrigin, requestTenant } from "./utils.ts"
 
 export const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 const FORM_TYPES = new Set(["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"])
@@ -20,12 +20,21 @@ export function sameHost(origin: string, host: string): boolean {
   }
 }
 
-/** With a public origin (a tenant's `url` for a tenant's request) `origin` must be that origin, scheme and port included; without one its host must be the request's. */
+/**
+ * With a public origin (a tenant's `url` for a tenant's request) `origin` must be that origin, scheme and port included, or for a
+ * tenant's request the host it was sent to, one of the tenant's own, under the scheme of its `url`; without one its host must be the request's.
+ */
 export function sameRequestOrigin(event: HamurEvent, origin: string): boolean {
   const pinned = pinnedOrigin(event)
   if (!pinned) return sameHost(origin, getRequestURL(event).host)
   try {
-    return new URL(origin).origin === new URL(pinned).origin
+    const own = new URL(pinned)
+    if (new URL(origin).origin === own.origin) return true
+    return (
+      requestTenant(event) !== undefined &&
+      sameHost(origin, ownRequestURL(event).host) &&
+      new URL(origin).protocol === own.protocol
+    )
   } catch {
     return false
   }

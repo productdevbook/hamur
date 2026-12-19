@@ -11,7 +11,7 @@ import {
   useSiteConfig,
   type HamurEvent,
 } from "hamur/server"
-import { appAccessRuleOf, cacheFork } from "hamur/server/internal"
+import { appAccessRuleOf, cacheFork, tenantKey } from "hamur/server/internal"
 import { pathBelow } from "../llms/paths.ts"
 import { mergeUrls, oversize, partCount, partRange, rootXml } from "../sitemap/answer.ts"
 import { readCount, readRows, readSource } from "../sitemap/entries.ts"
@@ -153,7 +153,7 @@ const cachedListing = defineCachedFunction(
   {
     maxAge: 600,
     swr: false,
-    getKey: (event, origin) => JSON.stringify([signature, useSiteConfig(event).tenant, origin]),
+    getKey: (event, origin) => JSON.stringify([signature, tenantKey(event), origin]),
   },
 )
 

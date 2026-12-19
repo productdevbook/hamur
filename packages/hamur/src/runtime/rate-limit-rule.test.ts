@@ -1,9 +1,16 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { AsyncLocalStorage } from "node:async_hooks"
 import type { RouteRule } from "../config/types.ts"
 import { validateConfig } from "../config/validate.ts"
 import type { LazyRoute } from "../app/routes.ts"
 import { markPrerender } from "../shared/prerender.ts"
+import { defineCachedFunction } from "../server/cache.ts"
+import type { RequestStore } from "../server/context.ts"
+import type { HamurEvent } from "../server/event.ts"
+import { createFetch, $fetch } from "../server/fetch.ts"
 import { unmountStorage } from "../server/storage/index.ts"
+import { setTenantResolver } from "../server/tenant-source.ts"
+import { siteBase } from "../shared/site.ts"
 import { rawRoutes } from "../../../../tests/utils/route.ts"
 import { createAppHandler } from "./handler.ts"
 
@@ -173,3 +180,96 @@ test("the config refuses a bad rule and a bad server.requestIP with their messag
     'routeRules["/login"].rateLimit must be false or { limit: number, window: number, key?: "ip" | "fingerprint" } (got true)',
   ])
 })
+
+const ONCE = { retry: 0 }
+
+for (const tenants of [false, true])
+  describe(`an in-process $fetch ${tenants ? "with" : "without"} tenants`, () => {
+    afterEach(() => setTenantResolver(undefined))
+
+    function calling(rateLimit: RouteRule["rateLimit"], server: { requestIP?: { xForwardedFor: boolean } } = {}) {
+      const status = (work: Promise<unknown>) =>
+        work.then(
+          () => 200,
+          (error: { status: number }) => error.status,
+        )
+      const cached = defineCachedFunction((_key: string) => status($fetch("/api/limited", ONCE)), { maxAge: 60 })
+      const routes: Record<string, (event: HamurEvent) => unknown> = {
+        "/api/limited": () => ({ ok: true }),
+        "/api/bare": () => status($fetch("/api/limited", ONCE)),
+        "/api/bound": (event) => status(createFetch({ local: () => handler.fetch, event })("/api/limited", ONCE)),
+        "/api/copied": () =>
+          status($fetch("/api/limited", { ...ONCE, headers: { "x-forwarded-for": "198.51.100.7" } })),
+        "/api/deep": () => $fetch("/api/bare"),
+        "/api/cached": () => cached(crypto.randomUUID()),
+        "/api/kept": () =>
+          status($fetch(`/api/limited?${crypto.randomUUID()}`, { ...ONCE, serverCache: { maxAge: 60 } })),
+      }
+      const handler = createAppHandler({
+        routes: [],
+        adapter: { render: async () => ({ body: "" }) },
+        rootId: "r",
+        asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+        site: siteBase(
+          {
+            url: "https://example.com",
+            ...(tenants ? { tenants: [{ id: "a", hosts: ["a.com"], url: "https://a.com" }] } : {}),
+          },
+          "production",
+        ),
+        siteEnv: {},
+        routeRules: { "/api/limited": { rateLimit } },
+        server: { logLevel: "silent", ...server },
+        serverRoutes: rawRoutes(
+          Object.entries(routes).map(([path, run]) => ({ name: path, path, handler: async () => ({ default: run }) })),
+        ),
+      } as unknown as Parameters<typeof createAppHandler>[0])
+      const ask = async (path: string, address?: string, headers: Record<string, string> = {}) => {
+        const response = await handler.fetch(
+          new Request(`http://a.com${path}`, { headers }),
+          address ? { address } : {},
+        )
+        return path === "/api/limited" ? response.status : ((await response.json()) as number)
+      }
+      return { ask, status }
+    }
+    const DOORS = ["/api/bare", "/api/bound", "/api/copied", "/api/deep", "/api/cached", "/api/kept"]
+
+    for (const key of ["ip", "fingerprint"] as const)
+      test.each(DOORS)(`from %s counts under the address of its request, by ${key}`, async (door) => {
+        const { ask } = calling({ limit: 1, window: 60, key })
+        for (const address of ["203.0.113.1", "203.0.113.2", "203.0.113.3"])
+          expect([address, await ask(door, address)]).toEqual([address, 200])
+        expect(await ask(door, "203.0.113.1")).toBe(429)
+        expect(await ask("/api/limited", "203.0.113.2")).toBe(429)
+        expect(await ask("/api/limited", "203.0.113.4")).toBe(200)
+      })
+
+    test("reads the address as server.requestIP says, from the headers of its request alone", async () => {
+      const { ask } = calling({ limit: 1, window: 60 }, { requestIP: { xForwardedFor: true } })
+      const via = (forwarded: string) => ask("/api/copied", "10.0.0.9", { "x-forwarded-for": forwarded })
+      expect(await via("203.0.113.1")).toBe(200)
+      expect(await via("203.0.113.2")).toBe(200)
+      expect(await via("203.0.113.1")).toBe(429)
+    })
+
+    test("of a request with no known address counts with the others that have none", async () => {
+      const { ask } = calling({ limit: 1, window: 60 })
+      expect(await ask("/api/limited")).toBe(200)
+      expect(await ask("/api/limited")).toBe(429)
+      expect(await ask("/api/bare")).toBe(429)
+    })
+
+    test("made by no request is not counted", async () => {
+      const { ask, status } = calling({ limit: 1, window: 60 })
+      await ask("/api/bare", "203.0.113.1")
+      for (let i = 0; i < 3; i++) {
+        const { response } = await $fetch.raw("/api/limited")
+        expect([response.status, response.headers.get("ratelimit-limit")]).toEqual([200, null])
+        expect(await $fetch<number>("/api/deep")).toBe(200)
+        expect(await $fetch<number>("/api/cached")).toBe(200)
+        expect(await status($fetch(`/api/limited?${i}`, { ...ONCE, serverCache: { maxAge: 60 } }))).toBe(200)
+      }
+      expect(await ask("/api/limited")).toBe(200)
+    })
+  })
