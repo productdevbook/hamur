@@ -1,9 +1,15 @@
-import { afterAll, beforeAll, expect } from "bun:test"
+import { afterAll, beforeAll, expect, test } from "bun:test"
 import { join } from "node:path"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT } from "./runner.ts"
 
 const STARTER = join(import.meta.dir, "../../packages/starters/cms/html")
-const OWN = ["app/plugins/account.client.ts", "app/pages/login.ts", "app/pages/signup.ts"]
+const OWN = [
+  "app/plugins/account.client.ts",
+  "app/pages/login.ts",
+  "app/pages/signup.ts",
+  "server/feed.ts",
+  "shared/html.ts",
+]
 const FILES = {
   "hamur.config.ts": `import { defineConfig } from "hamur"
 
@@ -11,14 +17,18 @@ export default defineConfig(() => ({ framework: "html", app: { baseURL: "/cms/" 
 `,
   "app/pages/admin/index.ts": 'export default () => "<h1>Admin</h1>"\n',
   "app/pages/admin/posts.ts": 'export default () => "<h1>Posts</h1>"\n',
-  "server/index.ts": 'export { login } from "./login.ts"\n',
+  "server/index.ts": 'export { feed } from "./feed.ts"\nexport { login } from "./login.ts"\n',
+  "shared/posts.ts": `export const listPosts = async () => [
+  { title: "Hello", description: "First", path: "/posts/hello", date: "2026-12-01" },
+]
+`,
   "server/login.ts": `import { defineHandler } from "hamur/server"
 
 export const login = defineHandler({ route: "/auth/login", method: "POST", handler: () => ({ ok: true }) })
 `,
 }
 
-browserDescribe("the sign-in of the cms starter below app.baseURL", () => {
+browserDescribe("the cms starter below app.baseURL", () => {
   let server: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     server = await previewFixture("base-html", "starter-cms", async (root) => {
@@ -27,6 +37,19 @@ browserDescribe("the sign-in of the cms starter below app.baseURL", () => {
     })
   }, SERVER_TIMEOUT)
   afterAll(() => server?.stop())
+
+  test("the links of the feed hold the base", async () => {
+    const response = await fetch(server!.origin + "/cms/feed.xml")
+    const text = await response.text()
+    expect([response.status, [...text.matchAll(/<(link|guid)>([^<]*)</g)].map(([, tag, url]) => [tag, url])]).toEqual([
+      200,
+      [
+        ["link", server!.origin + "/cms/"],
+        ["link", server!.origin + "/cms/posts/hello"],
+        ["guid", server!.origin + "/cms/posts/hello"],
+      ],
+    ])
+  })
 
   browserTest(
     "goes to the app path it was asked for, else to the admin, and never to another site",

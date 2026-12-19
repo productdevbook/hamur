@@ -1,3 +1,4 @@
+import { withBase } from "hamur/app"
 import { defineHandler, getRequestURL, useSiteConfig } from "hamur/server"
 import { escapeHtml } from "../shared/html.ts"
 import { listPosts } from "../shared/posts.ts"
@@ -9,7 +10,7 @@ export const feed = defineHandler({
   async handler(_, { event }) {
     const { origin } = new URL(useSiteConfig(event).url || getRequestURL(event))
     const items = (await listPosts()).map(({ title, description, path, date }) => {
-      const url = escapeHtml(origin + path)
+      const url = escapeHtml(origin + withBase(path, import.meta.env.BASE_URL))
       const at = new Date(date)
       // Date reads February 30 as March 2
       const isDay = !Number.isNaN(at.getTime()) && at.toISOString().startsWith(date)
@@ -30,7 +31,7 @@ export const feed = defineHandler({
     })
     const body =
       '<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel><title>{{name}}</title><link>' +
-      escapeHtml(origin + "/") +
+      escapeHtml(origin + withBase("/", import.meta.env.BASE_URL)) +
       "</link><description>Posts of {{name}}</description>" +
       items.join("") +
       "</channel></rss>"
