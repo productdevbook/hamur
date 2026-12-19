@@ -350,19 +350,23 @@ const CONTENT_CONFIG = lines(
 
 const SERVER_FILES: Record<string, string> = {
   "server/index.ts": lines(
-    'export { login, me, rows, token, whoami } from "./session.ts"',
+    'export { login, me, rows, seen, token, whoami } from "./session.ts"',
     'export { cached, menu, posts, swr, view } from "./content.ts"',
   ),
   "server/session.ts": lines(
     'import { requireAccessToken } from "@hamur/auth/middleware"',
     'import { createAccessToken, getUserSession, setUserSession } from "@hamur/auth/server"',
     'import { useDatabase } from "@hamur/db/server"',
-    'import { defineHandler } from "hamur/server"',
+    'import { defineHandler, getRequestURL, useSiteConfig } from "hamur/server"',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
     "  await setUserSession(event, { user: { id: user } })",
     "  return { user }",
     "} })",
+    'export const seen = defineHandler({ route: "/test/seen", method: "GET", handler: (_, { event }) => ({',
+    '  origin: getRequestURL(event).origin, url: event.request.url, host: event.request.headers.get("host"),',
+    '  forwardedHost: event.request.headers.get("x-forwarded-host"), tenant: useSiteConfig(event).tenant, siteUrl: useSiteConfig(event).url,',
+    "}) })",
     'export const me = defineHandler({ route: "/test/me", method: "GET", handler: async (_, { event }) => (await getUserSession(event)).user ?? null })',
     'export const rows = defineHandler({ route: "/test/rows", method: "GET", handler: async () => {',
     "  const db = useDatabase()",
@@ -556,7 +560,11 @@ for (const runtime of RUNTIMES) {
       status: number,
     ): Promise<Record<string, any>> {
       const answer = await call(site, admin(path), { method, json })
-      expect([site.id, method, path, answer.status, answer.status === status ? "" : answer.text]).toEqual([
+      const failed = answer.status !== status
+      const seen = failed
+        ? "\nthe app saw: " + (await send(site, site, { path: "/test/seen", session: "none" })).text
+        : ""
+      expect([site.id, method, path, answer.status, failed ? answer.text + seen : ""]).toEqual([
         site.id,
         method,
         path,
