@@ -1,0 +1,45 @@
+# The admin
+
+The admin is at `/admin` on your site. Set `cms.admin.path` to move it. It shows each person what their [role](/cms/rights) allows, so an author sees fewer links in its navigation than an admin.
+
+## Write an entry
+
+Open a collection and press "New entry". The fields come from the [schema of the collection](/cms/collections#fields-and-their-forms). A page also has a path, the address visitors open, and a body.
+
+The body is made of blocks: paragraphs, headings, lists, quotes, code, tables, images and [your own components](/cms/components). "Markdown" shows the same text as source. You can edit the source where the server runs on Bun; on other presets it is there to read.
+
+"Save" stores a draft that only members see, and "Publish" makes it public. Once an entry is public, "Save" changes the public page at once ([Publishing](/cms/publishing)). If someone else saved the entry after you opened it, your save is refused, so you never overwrite their work without knowing.
+
+## Media
+
+"Media" holds the pictures, videos, audio and PDF files of the site, in folders. Give a picture its alternative text there once, and every text that shows it without one of its own uses it.
+
+- **Replace** puts a new file in the place of an old one. Every entry that uses it shows the new one.
+- **Trash** takes a file off the site at once. The admin says how many entries use it first.
+- The place a photo was taken and the camera's serial number are [removed on upload](/api-reference/cms#what-is-removed-from-a-file).
+
+SVG files are refused, since an SVG can hold a script. The admin has no switch for it: a site takes them once `mediaTypes` in `settings` of its `cms_tenants` row lists `image/svg+xml`, which you write with SQL ([The media library](/api-reference/cms#the-media-library)).
+
+In code, `useMedia` gives the URL, size and alternative text of a file that an entry names:
+
+@include samples/cms/covers.ts
+
+## Menus
+
+"Menus" edits the navigation of the site. An item that names an entry follows it when its path changes, and is left out while the entry is not public. Read a menu by its name with [`useMenu`](/api-reference/cms#usemenu):
+
+@include samples/cms/site.ts
+
+## Redirects
+
+When a published entry gets a new path, the old address redirects to it without any work of yours. "Redirects" is for the rest: an address of an old site, or a short link. A redirect never hides a live entry ([Redirects and slug changes](/api-reference/cms#redirects-and-slug-changes)).
+
+## History, trash and the audit log
+
+- "Revisions" in the editor lists every version of an entry, compares two of them, and restores one.
+- "Trash" brings an entry back, or deletes it for good.
+- "Audit log" says who changed what and when. Admins see it.
+
+## Settings
+
+"Settings" has the time zone that dates are picked and shown in, the RSS, Atom and JSON feeds, the [webhooks](/cms/publishing#tell-other-services) and the [export](/cms/service#export-a-site) of the site.

@@ -20,4 +20,4 @@ It adds `cms()` to `use` in `hamur.config.ts`, after the modules it needs; pass 
 
 ## Docs
 
-[Documentation](https://docs.productdevbook.com/) and the [API reference](https://docs.productdevbook.com/api-reference/cms). MIT license.
+[Guide](https://docs.productdevbook.com/cms) and the [API reference](https://docs.productdevbook.com/api-reference/cms). MIT license.

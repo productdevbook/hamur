@@ -17,6 +17,6 @@ export default function DefaultLayout({ children }: HtmlProps): string {
     <nav>${list(menu)}</nav>
   </header>
   ${children}
-  <footer><a href="/feed.xml">RSS</a> ${Link({ to: "/admin", external: true, children: "Admin" })}</footer>
+  <footer>${Link({ to: "/feed.xml", external: true, children: "RSS" })} ${Link({ to: "/admin", external: true, children: "Admin" })}</footer>
 </div>`
 }
