@@ -23,6 +23,15 @@ export function domainOf(value: unknown): string | undefined {
   return HOST.test(host) ? host : undefined
 }
 
+/** The last labels the public DNS never holds (RFC 2606 §2, RFC 6761, RFC 6762, RFC 7686, RFC 9476 and ICANN's `.internal`). */
+const PRIVATE_LABELS = ["alt", "arpa", "example", "internal", "invalid", "local", "localhost", "onion", "test"]
+
+/** The last label of `host` when no public domain ends with it. */
+export function privateLabel(host: string): string | undefined {
+  const last = host.slice(host.lastIndexOf(".") + 1).toLowerCase()
+  return PRIVATE_LABELS.includes(last) ? last : undefined
+}
+
 /**
  * `GET /_hamur/cms/domains/check?domain=<host>`: 200 for a verified domain of a site, else 404, with no body and no reason. The
  * tenant source is asked, whose answers and misses are kept, bounded and shared as those of requests are.

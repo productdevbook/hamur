@@ -1,17 +1,10 @@
 import type { Database } from "@hamur/db"
 import { createError, rateLimit, useLogger, type HamurEvent } from "hamur/server"
-import {
-  BASE_TENANT,
-  configuredHost,
-  forgetTenantHosts,
-  hostProblem,
-  listedTenantId,
-  toBase64Url,
-} from "hamur/server/internal"
+import { BASE_TENANT, configuredHost, forgetTenantHosts, listedTenantId, toBase64Url } from "hamur/server/internal"
 import type { AdminTenancy } from "../../types.ts"
 import { purgeSite } from "../cdn.ts"
 import { txtRecords } from "../dns.ts"
-import { domainOf } from "../domain-check.ts"
+import { domainOf, privateLabel } from "../domain-check.ts"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
 import type { AdminDeps } from "./types.ts"
 
@@ -103,10 +96,6 @@ function isServices(host: string, { baseDomain }: AdminTenancy): boolean {
   return labels.some((_, at) => configuredHost(labels.slice(at).join(".")) === "base")
 }
 
-/** Whether `host` can be a public one, or the service itself runs under a name that cannot, as in development. */
-const canServe = (host: string, { baseDomain }: AdminTenancy) =>
-  hostProblem(host) === undefined || hostProblem(`site.${baseDomain}`) !== undefined
-
 /** One site's new domains and its questions to the resolver, together. */
 const limit = rateLimit({ limit: 10, window: 60, key: ({ input }) => `cms-domains:${String(input)}` })
 
@@ -124,13 +113,20 @@ export async function addDomain(
   const tenancy = deps.tenancy!
   if (tenancy.dnsResolver === undefined) throw createError({ status: 501, message: NO_RESOLVER })
   const host = domainOf(value)
-  if (host === undefined || `_hamur.${host}`.length > 253 || !canServe(host, tenancy))
+  if (host === undefined || `_hamur.${host}`.length > 253)
     throw createError({
       status: 422,
       message: `host must be a domain such as "www.example.com" (got ${JSON.stringify(value) ?? String(value)})`,
     })
   if (isServices(host, tenancy))
     throw createError({ status: 422, message: `${host} is an address of this service; add a domain of your own` })
+  const label = privateLabel(host)
+  // A service under such a name is private itself, and its resolver may know the others
+  if (label !== undefined && privateLabel(tenancy.baseDomain) === undefined)
+    throw createError({
+      status: 422,
+      message: `${host} can never be a public domain: .${label} is reserved; add a domain of your own`,
+    })
   const exists = () => createError({ status: 409, message: `${host} is a domain of this site already` })
   const db = deps.db()
   if (await readDomain(db, tenant, host)) throw exists()
@@ -190,14 +186,14 @@ async function holderOf(
 
 const RETRIES = 4
 
-/** Runs `batch` again after a deadlock the database broke, which rolled it back whole: SQLSTATE 40P01 or 40001, or MySQL's error 1213. */
+/** Runs `batch` again after a deadlock the database broke, which rolled it back whole: SQLSTATE 40P01 or 40001, which `pg` gives in `code`, or MySQL's error 1213. */
 async function unlocked<T>(batch: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++)
     try {
       return await batch()
     } catch (error) {
-      const { errno, sqlState } = Object(error) as { errno?: unknown; sqlState?: unknown }
-      const broken = [errno, sqlState].some((code) => ["40P01", "40001", "1213"].includes(String(code)))
+      const { errno, sqlState, code } = Object(error) as { errno?: unknown; sqlState?: unknown; code?: unknown }
+      const broken = [errno, sqlState, code].some((value) => ["40P01", "40001", "1213"].includes(String(value)))
       if (!broken || attempt >= RETRIES) throw error
     }
 }

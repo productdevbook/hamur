@@ -115,8 +115,12 @@ async function writeSite(
   return page && { collection: page.collection, id: page.id }
 }
 
-/** Who has the address of a new site: nobody, `user`, whose own signup made the site and who is still its admin, or another site. */
-async function holderOf(db: Database, user: string, { slug, host }: NewSite): Promise<"nobody" | "own" | "taken"> {
+/** Who has the address of a new site: nobody, `user`, whose own signup made the site, `unfinished` or `active`, and who is still its admin, or another site. */
+async function holderOf(
+  db: Database,
+  user: string,
+  { slug, host }: NewSite,
+): Promise<"nobody" | "unfinished" | "active" | "taken"> {
   const row = await db.first<{
     id: string
     status: string
@@ -127,8 +131,9 @@ async function holderOf(db: Database, user: string, { slug, host }: NewSite): Pr
     left join cms_audit a on a.tenant_id = t.id and a.user_id = ${user} and a.action = 'signup'
     where t.id = ${slug} or t.slug = ${slug}`
   if (row) {
-    const open = row.status === "provisioning" || row.status === "active"
-    return row.id === slug && open && row.role === "admin" && row.made !== null ? "own" : "taken"
+    if (row.id !== slug || row.role !== "admin" || row.made === null) return "taken"
+    if (row.status === "provisioning") return "unfinished"
+    return row.status === "active" ? "active" : "taken"
   }
   const domain = await db.first`select host from cms_domains where host = ${host} and verified_at is not null`
   return domain ? "taken" : "nobody"
@@ -137,39 +142,41 @@ async function holderOf(db: Database, user: string, { slug, host }: NewSite): Pr
 /**
  * Makes the site `slug` of `<slug>.<cms.tenancy.baseDomain>` with `user` as its admin: every row in one batch, then the status
  * `active`. A signup cut short between the two is finished by the same user's next one, or by `cms:due`; the next one of a site
- * that is active changes nothing. Resolves the address that signs the user in to the site's admin.
+ * that is active changes nothing. Resolves the address that signs the user in to the site's admin, and whether the site was
+ * `made` or finished by this signup.
  */
 export async function signUp(
   event: HamurEvent,
   deps: AdminDeps,
   user: string,
   body: Record<string, unknown>,
-): Promise<{ tenant: string; url: string }> {
+): Promise<{ made: boolean; site: { tenant: string; url: string } }> {
   const { tenancy, admin } = deps
   if (tenancy!.isolation === "database") throw createError({ status: 501, message: NO_DATABASES })
   const site = newSite(body, tenancy!.baseDomain)
   await limit({ event, input: user, context: {}, next: async () => undefined })
   const db = deps.db()
   const taken = () => createError({ status: 409, message: `The address ${site.host} is taken` })
-  const holder = await holderOf(db, user, site)
+  let holder = await holderOf(db, user, site)
   if (holder === "taken") throw taken()
   let page: Awaited<ReturnType<typeof writeSite>>
   if (holder === "nobody")
     try {
       page = await writeSite(db, deps, user, site)
     } catch (error) {
-      const now = await holderOf(db, user, site)
-      if (now === "nobody") throw error
-      if (now === "taken") throw taken()
+      holder = await holderOf(db, user, site)
+      if (holder === "nobody") throw error
+      if (holder === "taken") throw taken()
     }
-  await activateTenant(db, site.slug)
+  const made = holder !== "active"
+  if (made) await activateTenant(db, site.slug)
   if (page) await announced(deps, { tenant: site.slug, ...page, version: 1 })
   try {
-    return { tenant: site.slug, url: await deps.handoff!(event, site.slug) }
+    return { made, site: { tenant: site.slug, url: await deps.handoff!(event, site.slug) } }
   } catch (error) {
     useLogger()
       .child({ name: "cms" })
       .error(error, `cms: site ${JSON.stringify(site.slug)} is made, but its admin is not signed in there`)
-    return { tenant: site.slug, url: `https://${site.host}${urlOf(admin.baseURL, admin.path)}` }
+    return { made, site: { tenant: site.slug, url: `https://${site.host}${urlOf(admin.baseURL, admin.path)}` } }
   }
 }

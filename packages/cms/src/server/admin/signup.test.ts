@@ -302,7 +302,8 @@ function suite(
           await db.sql`select * from cms_audit`,
         ]
         const before = await rows()
-        expect(await signup("ada", "u1")).toEqual(made)
+        expect(made[0]).toBe(201)
+        expect(await signup("ada", "u1", deps, "Other")).toEqual([200, made[1]])
         expect(await rows()).toEqual(before)
         await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('ada', 'u2', 'admin', ${new Date()})`
         expect(await signup("ada", "u2")).toEqual(taken("ada"))
@@ -775,11 +776,41 @@ function suite(
         expect(await lookup("shop.com")).toBeUndefined()
       })
 
+      test("a check whose batch the database broke as a deadlock runs it again, whichever field the client puts the code in", async () => {
+        const broken = [{ code: "40P01" }, { errno: "40001" }, { errno: 1213, code: "ER_LOCK_DEADLOCK" }]
+        const flaky = new Proxy(db, {
+          get: (target, key) =>
+            key === "batch"
+              ? async (statements: Parameters<Database["batch"]>[0]) => {
+                  const error = broken.shift()
+                  if (error) throw Object.assign(new Error("deadlock detected"), error)
+                  return target.batch(statements)
+                }
+              : Reflect.get(target, key),
+        })
+        publish((await add("shop.com"))[1])
+        expect((await check("shop.com", { using: { ...deps, db: () => flaky } }))[0]).toBe(200)
+        expect(broken).toEqual([])
+      })
+
       test("a host that can never be public is refused, unless the service runs under such a name itself", async () => {
-        expect((await add("shop.corp.internal"))[0]).toBe(422)
-        const using: AdminDeps = { ...deps, tenancy: { ...deps.tenancy!, baseDomain: "sites.localhost" } }
-        expect((await add("shop.corp.internal", { using }))[0]).toBe(201)
-        expect((await add("shop", { using }))[0]).toBe(422)
+        const labels = ["alt", "arpa", "example", "internal", "invalid", "local", "localhost", "onion", "test"]
+        for (const label of labels)
+          expect(await add(`shop.${label}`)).toEqual([
+            422,
+            {
+              message: `shop.${label} can never be a public domain: .${label} is reserved; add a domain of your own`,
+            },
+          ])
+        for (const [baseDomain, host] of [
+          ["sites.localhost", "shop.corp.internal"],
+          ["sites.test", "shop.internal"],
+          ["sites.internal", "shop.test"],
+        ] as const) {
+          const using: AdminDeps = { ...deps, tenancy: { ...deps.tenancy!, baseDomain } }
+          expect([host, (await add(host, { using }))[0]]).toEqual([host, 201])
+          expect((await add("shop", { using }))[0]).toBe(422)
+        }
       })
 
       test("a domain is kept in lower case as punycode, and one that is no domain is a 422", async () => {

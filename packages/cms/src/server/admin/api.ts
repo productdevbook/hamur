@@ -507,8 +507,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     const { token } = await bodyOf(event)
     return answer(await acceptInvite(event, deps, typeof token === "string" ? token : "", access.user))
   }
-  if (method === "POST" && first === "signup" && collection === undefined && offersSignup(event, deps))
-    return answer(await signUp(event, deps, access.user, await bodyOf(event)), 201)
+  if (method === "POST" && first === "signup" && collection === undefined && offersSignup(event, deps)) {
+    const { made, site } = await signUp(event, deps, access.user, await bodyOf(event))
+    return answer(site, made ? 201 : 200)
+  }
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const body: Body = method === "GET" || method === "HEAD" ? {} : await bodyOf(event)
   const announce = deps.announce ? { announce: deps.announce } : {}
