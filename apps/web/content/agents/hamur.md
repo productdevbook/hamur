@@ -59,7 +59,7 @@ Hamur has first-party modules (`@hamur/<name>`) for the jobs below. When the app
 | Alpine.js in an `html` app                                                                | `@hamur/alpine`        | [Alpine.js](/alpine)            |
 | to sign people in: a session, passwords, OAuth, passkeys, email links, two-factor, guards | `@hamur/auth`          | [Auth](/auth)                   |
 | to store and serve files: a disk, an S3 or R2 bucket, uploads, signed URLs                | `@hamur/blob`          | [Blob](/blob)                   |
-| pages, posts and media that people edit in an admin while the site runs                   | `@hamur/cms`           | [CMS](/api-reference/cms)       |
+| pages, posts and media that people edit in an admin while the site runs                   | `@hamur/cms`           | [CMS](/cms)                     |
 | Markdown, YAML, JSON, TOML or CSV files as collections to query: a blog, docs             | `@hamur/content`       | [Content](/content)             |
 | Sass, Less, Stylus or PostCSS                                                             | `@hamur/css`           | [Styling](/styling)             |
 | a SQL database: queries, migrations, Postgres, MySQL, SQLite or D1                        | `@hamur/db`            | [Database](/database)           |

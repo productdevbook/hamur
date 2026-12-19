@@ -180,6 +180,20 @@ export const SECTIONS: Section[] = [
         },
       },
       {
+        title: "CMS",
+        pages: {
+          "/cms": "Start",
+          "/cms/collections": "Collections and stores",
+          "/cms/admin": "The admin",
+          "/cms/components": "Components in text",
+          "/cms/live-editing": "Live editing",
+          "/cms/publishing": "Publishing, review and caching",
+          "/cms/rights": "Rights",
+          "/cms/write-api": "The write API",
+          "/cms/service": "A service with many sites",
+        },
+      },
+      {
         title: "Features",
         pages: {
           "/mail": "Mail",

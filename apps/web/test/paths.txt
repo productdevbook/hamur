@@ -58,6 +58,15 @@
 /changelog
 /cli
 /cli-output
+/cms
+/cms/admin
+/cms/collections
+/cms/components
+/cms/live-editing
+/cms/publishing
+/cms/rights
+/cms/service
+/cms/write-api
 /configuration
 /content
 /contributing
