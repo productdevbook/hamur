@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs"
 import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from "node:path"
+import { slashPath } from "../shared/slash-path.ts"
 import { SOURCE_CONDITION } from "./source-condition.ts"
 
 /** Where a server build puts each `.wasm` file, below its output directory. */
@@ -39,20 +40,26 @@ function realAncestor(path: string, at: typeof posix): string {
   }
 }
 
-const DRIVE_SEGMENT = /(?:^|[\\/])([A-Za-z]:[\\/])/
-
-/**
- * The absolute path of a path Bun reports in a metafile (an input, an output's `entryPoint`): from the working directory, but a
- * file on another Windows drive is written `../../C:/…` and is absolute from its drive.
- */
-export function metafilePath(path: string, cwd = process.cwd()): string {
-  const drive = DRIVE_SEGMENT.exec(path)
-  return drive ? win32.resolve(path.slice(drive.index + drive[0].length - drive[1].length)) : resolve(cwd, path)
-}
+/** The absolute path of a path Bun reports in a metafile (an input, an output's `entryPoint`), which is relative to the working directory or absolute, on Windows from its drive. */
+export const metafilePath = (path: string, cwd = process.cwd()): string =>
+  WINDOWS.test(path) ? win32.resolve(path) : resolve(cwd, path)
 
 /** The real path of `path`, through its nearest existing ancestor when it does not exist yet. */
 export function realPathOf(path: string): string {
   return realAncestor(path, WINDOWS.test(path) ? win32 : posix)
+}
+
+const NAMESPACED = /^[a-z][a-z0-9+.-]+:/i
+
+/**
+ * The `sources` of a map in `dir`, named between real paths. Bun names them from `dir` as given to the real path of each file,
+ * so with a symlink above `dir` (`/var` on macOS) they climb to the root of the disk and name no file from the real `dir`.
+ */
+export function realSources(sources: readonly string[], dir: string): string[] {
+  const from = realPathOf(dir)
+  return sources.map((source) =>
+    NAMESPACED.test(source) ? source : slashPath(relative(from, realPathOf(resolve(dir, source)))),
+  )
 }
 
 /**

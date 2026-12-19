@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { linkPackages } from "../utils/app.ts"
+import { hotModules } from "../utils/bun-page.ts"
 import { keepPages } from "../utils/pages.ts"
 import { startOnFreePort } from "../utils/ports.ts"
 import { recordNetworkChange, withNetworkRetry } from "./retry.ts"
@@ -613,6 +614,8 @@ export class Page {
   readonly requests: string[] = []
   /** Every `/_bun/client/*.js` URL the page requested, in order. */
   readonly clientScripts: string[] = []
+  /** The modules each hot update of Bun replaces, in order. */
+  readonly hotUpdates: string[][] = []
   /** The id of the element the app renders into (config `app.rootId`). */
   rootId = "__hamur"
   private loads = 0
@@ -655,6 +658,10 @@ export class Page {
         if (String(params.errorText).includes("ERR_NETWORK_CHANGED")) recordNetworkChange()
       }),
       session.on("Page.loadEventFired", () => void this.loads++),
+      session.on("Network.webSocketFrameReceived", ({ response }) => {
+        const modules = response.opcode === 2 ? hotModules(atob(response.payloadData)) : undefined
+        if (modules) this.hotUpdates.push(modules)
+      }),
       session.on("Network.webSocketFrameSent", ({ response }) => {
         if (HMR_SUBSCRIBE.test(String(response.payloadData))) this.hotSubscriptions++
       }),
@@ -984,7 +991,6 @@ export function browserTest(
   target: Target,
   body: (page: Page) => Promise<void>,
   timeout = TEST_TIMEOUT,
-  retry = 0,
 ): void {
   const once = async () => {
     const page = await openPage(target.origin())
@@ -995,9 +1001,12 @@ export function browserTest(
         .screenshot(`${target.label}-${name}`)
         .catch((caught) => `(no screenshot: ${String(caught)})`)
       const log = page.console.map((entry) => `  [${entry.level}] ${entry.text}`).join("\n")
+      const updates = page.hotUpdates
+        .map((ids) => `  ${ids.length} modules: ${ids.slice(0, 20).join(", ")}${ids.length > 20 ? ", …" : ""}`)
+        .join("\n")
       const server = target.output?.().trim().split("\n").slice(-30).join("\n")
       console.error(
-        `screenshot: ${shot}\nconsole:\n${log || "  (empty)"}\ndocument requests: ${page.documents.join(", ")}${server ? `\nserver output:\n${server}` : ""}`,
+        `screenshot: ${shot}\nconsole:\n${log || "  (empty)"}\ndocument requests: ${page.documents.join(", ")}\nhot updates:\n${updates || "  (none)"}${server ? `\nserver output:\n${server}` : ""}`,
       )
       throw error
     } finally {
@@ -1009,7 +1018,7 @@ export function browserTest(
     name,
   )
   if (reading) test.skip(`${name} [${reading}]`, () => withNetworkRetry(name, once))
-  else test(name, () => withNetworkRetry(name, once), { timeout: timeout * 2, retry })
+  else test(name, () => withNetworkRetry(name, once), { timeout: timeout * 2 })
 }
 
 export async function editFile(root: string, file: string, edit: (source: string) => string): Promise<void> {

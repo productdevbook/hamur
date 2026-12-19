@@ -204,7 +204,7 @@ test("a read that throws adds nothing and is logged; the answer stays cacheable 
 
   await mutation()()
   const reader = serverFunctionStub<void, string>(LIST_ID, { method: "GET", url: `/_hamur/fn/${LIST_ID}` })
-  expect(reader()).rejects.toMatchObject({ status: 500 })
+  await expect(reader()).rejects.toMatchObject({ status: 500 })
   await Bun.sleep(0)
   expect(calls).toEqual([`/_hamur/fn/${ACT_ID}`, `/_hamur/fn/${LIST_ID}`])
 })
@@ -293,7 +293,7 @@ test("a throw after refresh runs no read and primes nothing", async () => {
     answer.headers.get("cache-control"),
     Object.keys(parse(await answer.text()) as object),
   ]).toEqual([409, "error", null, ["error"]])
-  expect(mutation()()).rejects.toMatchObject({ status: 409, message: "Taken" })
+  await expect(mutation()()).rejects.toMatchObject({ status: 409, message: "Taken" })
   await Bun.sleep(0)
   expect(reads()).toBe(0)
   calls.length = 0
@@ -366,7 +366,7 @@ test("an aborted read keeps the primed value for the next one", async () => {
   await mutation()()
   const controller = new AbortController()
   controller.abort(new Error("gone"))
-  expect(stub({ id: 1 }, { signal: controller.signal })).rejects.toThrow("gone")
+  await expect(stub({ id: 1 }, { signal: controller.signal })).rejects.toThrow("gone")
   await Bun.sleep(0)
   expect(await stub({ id: 1 })).toMatchObject({ id: 1 })
   expect(calls).toHaveLength(1)

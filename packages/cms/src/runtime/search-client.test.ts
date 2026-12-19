@@ -44,7 +44,7 @@ test("before the first index is stored a search finds nothing and asks nothing",
 
 test("on a page without hashes, a prerendered one, a load rejects with its code", async () => {
   page()
-  expect(searchLoaders(["docs"]).docs!()).rejects.toThrow(
+  await expect(searchLoaders(["docs"]).docs!()).rejects.toThrow(
     'HAMUR_E7123 useSearchCollection("docs"): this page names no search index; a prerendered page has none, and neither has a page whose index could not be read (see the server log)',
   )
 })

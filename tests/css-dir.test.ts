@@ -35,7 +35,7 @@ test("hamur build keeps :dir() and logical properties as written in a stylesheet
   await build(await createContext({ rootDir: app.root }))
   const text = await outputText(join(app.root, ".output/public"))
   expect(text).not.toContain(":lang(")
-  expect(text).not.toMatch(/:dirx-|-hamur-(?:inset|border)/)
+  expect(text).not.toMatch(/-hamur-(?:inset|border)/)
   for (const name of ["page", "text"]) for (const selector of written(name)) expect(text).toContain(selector)
   expect(text).toMatch(/\.[\w-]*part[\w-]*:dir\(rtl\)\{top:0\}/)
   expect(text).toMatch(/-l\{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px/)

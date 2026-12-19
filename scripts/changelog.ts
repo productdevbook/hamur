@@ -105,7 +105,7 @@ export function parseCommit(
   return { hash, subject: subject.trim(), type: type!, scope, description, pr, issues: [...issues], breaking, changed }
 }
 
-function changedPackages(numstat: string): Record<string, number> {
+export function changedPackages(numstat: string): Record<string, number> {
   const changed: Record<string, number> = {}
   for (const line of numstat.split("\n")) {
     const [added, removed, path] = line.split("\t")

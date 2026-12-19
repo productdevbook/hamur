@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { dirname, isAbsolute, join, resolve } from "node:path"
+import { CSS_TARGET } from "../build/css-targets.ts"
 import { targetDefines } from "../build/defines.ts"
 import { loadEnv } from "../build/env.ts"
 import type { ResolvedConfig } from "../config/types.ts"
@@ -49,13 +50,14 @@ function serveStatic(
   )
   const merged = { ...define, ...(section.define as Record<string, string> | undefined) }
   return {
+    cssTarget: CSS_TARGET,
     ...section,
     plugins: [BRIDGE, ...plugins.filter((plugin) => !isBridge(plugin, appDir))],
     ...(Object.keys(merged).length ? { define: merged } : {}),
   }
 }
 
-/** The app's `bunfig.toml` with the bridge plugin first under `[serve.static] plugins` and `build.define` under `[serve.static] define`. */
+/** The app's `bunfig.toml` with the bridge plugin first under `[serve.static] plugins`, `build.define` under `define` and the build's browsers as `cssTarget`. */
 export function renderDevBunfig(
   appBunfig: string | undefined,
   appDir: string,
@@ -67,17 +69,24 @@ export function renderDevBunfig(
   return `${rest ? `${rest}\n\n` : ""}[serve.static]\n${table.join("\n")}\n`
 }
 
-/** True when a bunfig's `[serve.static]` already loads the bridge plugin and holds every `define` the dev bunfig would write. */
+interface ServeStatic {
+  plugins?: unknown
+  define?: unknown
+  cssTarget?: unknown
+}
+
+/** True when a bunfig's `[serve.static]` already loads the bridge plugin, names a `cssTarget` (Bun's default differs by version) and holds every `define` the dev bunfig would write. */
 export function holdsDevConfig(text: string, dir: string, define: Record<string, string>): boolean {
-  let section: { plugins?: unknown; define?: unknown } | undefined
+  let section: ServeStatic | undefined
   try {
-    section = (Bun.TOML.parse(text) as { serve?: { static?: { plugins?: unknown; define?: unknown } } }).serve?.static
+    section = (Bun.TOML.parse(text) as { serve?: { static?: ServeStatic } }).serve?.static
   } catch {
     return false
   }
   const plugins = Array.isArray(section?.plugins) ? section.plugins : []
   const defined = (section?.define ?? {}) as Record<string, unknown>
   return (
+    section?.cssTarget !== undefined &&
     plugins.some((plugin) => typeof plugin === "string" && isBridge(plugin, dir)) &&
     Object.entries(define).every(([key, value]) => defined[key] === value)
   )
