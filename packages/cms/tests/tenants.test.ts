@@ -433,6 +433,77 @@ const ROWS: Row[] = [
     own: 404,
   },
   {
+    route: "GET admin/api/members",
+    ask: () => ({ path: admin("members") }),
+    shared: true,
+    shows: (s) => '"id":"' + s.user + '"',
+  },
+  {
+    route: "GET admin/api/members as the owner's user signed in on this host",
+    ask: () => ({ path: admin("members"), session: "user" }),
+    other: 403,
+    says: "You are not a member of this site.",
+  },
+  {
+    route: "PATCH admin/api/members/<the owner's user>",
+    ask: (o) => ({ path: admin("members/" + o.user), method: "PATCH", json: { role: "editor" } }),
+    other: 404,
+    says: "no member",
+    refused: true,
+  },
+  {
+    route: "DELETE admin/api/members/<the owner's user>",
+    ask: (o) => ({ path: admin("members/" + o.user), method: "DELETE", json: {} }),
+    other: 404,
+    says: "no member",
+    refused: true,
+  },
+  {
+    route: "GET admin/api/sites",
+    ask: () => ({ path: admin("sites") }),
+    shared: true,
+    hosts: true,
+    shows: (s) => '"host":"' + s.host + '"',
+  },
+  {
+    route: "POST admin/api/sites/<own>/handoff",
+    ask: (o) => ({ path: admin("sites/" + o.id + "/handoff"), method: "POST", json: {} }),
+    hosts: true,
+    other: 404,
+    says: "that you may open",
+    shows: (s) => "https://" + s.host + "/admin/handoff?token=",
+  },
+  {
+    route: "GET admin/api/platform on the host of a site",
+    ask: () => ({ path: admin("platform") }),
+    shared: true,
+    hosts: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "GET admin/api/platform as an admin of the base site",
+    ask: () => ({ path: admin("platform") }),
+    shared: true,
+    hosts: true,
+    on: ["base"],
+    own: 403,
+  },
+  {
+    route: "PATCH admin/api/platform/s on the host of a site",
+    ask: () => ({ path: admin("platform/s"), method: "PATCH", json: { status: "suspended" } }),
+    shared: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "PATCH admin/api/platform/s as an admin of the base site",
+    ask: () => ({ path: admin("platform/s"), method: "PATCH", json: { status: "suspended" } }),
+    shared: true,
+    on: ["base"],
+    own: 403,
+  },
+  {
     route: "POST admin/api/signup on the host of a site",
     ask: () => ({ path: admin("signup"), method: "POST", json: { name: "Taken", slug: "taken" } }),
     shared: true,
@@ -585,7 +656,7 @@ const SERVER_FILES: Record<string, string> = {
   ),
   "server/cms-users.ts": lines(
     'import type { CmsUsers } from "@hamur/cms/server"',
-    'export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true }))) satisfies CmsUsers',
+    'export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true, platform: id === "pia" }))) satisfies CmsUsers',
   ),
   "server/token-user.ts": lines('export default async (id) => ({ id, role: "member" })'),
   "server/db/migrations/0001_access_tokens.sql": lines(
@@ -926,6 +997,7 @@ for (const runtime of RUNTIMES) {
       }
       for (const site of SITES) for (const host of SITES) await signIn(site.user, host.host)
       for (const site of SITES) await signIn("gus", site.host)
+      await signIn("pia", BASE.host)
       for (const site of SITES) await seed(site)
       expect(((await stored()) as unknown[][])[0]!.length).toBeGreaterThan(0)
       const hashes = await Promise.all(SITES.map(searchHash))
@@ -1153,6 +1225,112 @@ for (const runtime of RUNTIMES) {
         expect([refused.status, jsonOf(refused)]).toEqual([403, { message: "Forbidden" }])
         const outside = await as(BASE, "GET", "dashboard")
         expect([outside.status, jsonOf(outside)]).toEqual([403, { message: "You are not a member of this site." }])
+      })
+
+      test("gus opens S from A and A from S with one link each, whose second use is a 400, and no site he is not in", async () => {
+        const as = (host: Site, method: string, path: string, json?: unknown) =>
+          send(A, host, {
+            path: admin(path),
+            method,
+            ...(json === undefined ? {} : { json }),
+            session: "user",
+            as: "gus",
+          })
+        const USED = "This sign-in link is used or expired. Open the site's admin again from your account."
+        for (const [from, to, role] of [
+          [A, S, "author"],
+          [S, A, "editor"],
+        ] as const) {
+          const { items } = jsonOf(await as(from, "GET", "sites"))
+          expect((items as Array<{ id: string; current: boolean }>).map(({ id, current }) => [id, current])).toEqual([
+            ["a", from === A],
+            ["s", from === S],
+          ])
+          expect(items).toContainEqual(expect.objectContaining({ id: to.id, host: to.host, role, current: false }))
+          const link = new URL(jsonOf(await as(from, "POST", "sites/" + to.id + "/handoff", {})).url)
+          expect(link.origin).toBe("https://" + to.host)
+          const open = () =>
+            fetch(server.origin + link.pathname + link.search, {
+              headers: { host: to.host, accept: "application/json" },
+              redirect: "manual",
+            })
+          const opened = await open()
+          expect([opened.status, opened.headers.get("location")]).toEqual([303, "/admin"])
+          const cookie = opened.headers
+            .getSetCookie()
+            .map((one) => one.split(";")[0])
+            .join("; ")
+          const there = await fetch(server.origin + admin("sites"), { headers: { host: to.host, cookie } })
+          const own = ((await there.json()) as { items: unknown[] }).items
+          expect(own).toContainEqual(expect.objectContaining({ id: to.id, role, current: true }))
+          const again = await open()
+          expect([again.status, (await again.text()).includes(USED)]).toEqual([400, true])
+        }
+        for (const id of ["mu", "nowhere"]) {
+          const refused = await as(A, "POST", "sites/" + id + "/handoff", {})
+          expect([refused.status, jsonOf(refused)]).toEqual([
+            404,
+            { message: 'no site "' + id + '" that you may open' },
+          ])
+        }
+      })
+    })
+
+    describe("the platform role", () => {
+      const asPia = (method: string, path: string, json?: unknown) =>
+        send(A, BASE, {
+          path: admin(path),
+          method,
+          ...(json === undefined ? {} : { json }),
+          session: "user",
+          as: "pia",
+        })
+
+      test("pia sees the sites made at run time and none of their content, and is no member of any", async () => {
+        const listed = await asPia("GET", "platform")
+        expect(listed.status).toBe(200)
+        const ids = (jsonOf(listed).items as Array<{ id: string }>).map(({ id }) => id)
+        expect(ids).toEqual(expect.arrayContaining(["mu", "n", "s", "z"]))
+        expect(ids).not.toContain("a")
+        expect(ids).not.toContain("base")
+        for (const site of SITES)
+          for (const secret of [
+            site.mark,
+            "events" + site.id,
+            "claim-of-" + site.id,
+            site.hash,
+            hookHost(site),
+            site.hook,
+          ])
+            expect(listed.text).not.toContain(secret)
+        const shell = await send(A, BASE, { path: "/admin/platform", session: "user", as: "pia", html: true })
+        expect([shell.status, shell.text.includes('{"base":"/admin","platform":true}')]).toEqual([200, true])
+        expect((await asPia("GET", "dashboard")).status).toBe(403)
+      })
+
+      test("gus and the base site's admin get 403 from the page and the API, and write nothing", async () => {
+        const before = await stored()
+        for (const as of ["gus", "bea"]) {
+          const asked = (path: string, more: Partial<Ask> = {}) => send(A, BASE, { path, session: "user", as, ...more })
+          expect((await asked("/admin/platform", { html: true })).status).toBe(403)
+          expect((await asked(admin("platform"))).status).toBe(403)
+          const json = { status: "suspended" }
+          expect((await asked(admin("platform/mu"), { method: "PATCH", json })).status).toBe(403)
+        }
+        expect(await stored()).toEqual(before)
+      })
+
+      test("pia suspends M, whose visitors get the 503 while S answers, and activates it again", async () => {
+        const visit = async (site: Site) => (await send(site, site, { path: "/test/posts" })).status
+        expect(await visit(M)).toBe(200)
+        try {
+          const suspended = await asPia("PATCH", "platform/mu", { status: "suspended" })
+          expect([suspended.status, jsonOf(suspended)]).toMatchObject([200, { id: "mu", status: "suspended" }])
+          expect([await visit(M), await visit(S)]).toEqual([503, 200])
+        } finally {
+          await asPia("PATCH", "platform/mu", { status: "active" })
+        }
+        expect(await visit(M)).toBe(200)
       })
     })
   })

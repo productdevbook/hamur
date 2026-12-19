@@ -532,7 +532,7 @@ test(
     expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
     expect(door).not.toContain("previewHook")
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain(
-      'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","isolation":"rows"};',
+      'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","plans":{"free":"rows"},"isolation":"rows"};',
     )
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)

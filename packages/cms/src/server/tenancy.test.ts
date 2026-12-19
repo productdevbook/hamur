@@ -243,7 +243,7 @@ const adminDeps: AdminDeps = {
   site: () => ({ name: "Example" }),
   login: "/login",
   announce: async () => {},
-  tenancy: { baseDomain: "sites.example.com", signup: true, plan: "free", isolation: "rows" },
+  tenancy: { baseDomain: "sites.example.com", signup: true, plan: "free", plans: { free: "rows" }, isolation: "rows" },
   handoff: (event, id) => handoffURL(event, id, "/admin"),
 }
 

@@ -68,7 +68,14 @@ const deps: AdminDeps = {
   site: () => ({ name: "Example" }),
   login: "/login",
   announce: async () => {},
-  tenancy: { baseDomain: "sites.example.com", signup: true, plan: "free", isolation: "rows", dnsResolver: RESOLVER },
+  tenancy: {
+    baseDomain: "sites.example.com",
+    signup: true,
+    plan: "free",
+    plans: { free: "rows" },
+    isolation: "rows",
+    dnsResolver: RESOLVER,
+  },
   handoff: async (_event, tenant) => `https://${tenant}.sites.example.com/admin/handoff?token=t`,
   fetch: async (url) => {
     asked.push(url)

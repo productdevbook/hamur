@@ -315,7 +315,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the collections of the app and those made here                                                                 | `/collections`          |
 | the menus, each a tree of items                                                                                | `/menus`                |
 | the redirects                                                                                                  | `/redirects`            |
-| the users: the invites that wait for an answer, and a new one                                                  | `/users`                |
+| the users: the members, the invites that wait for an answer, and a new one                                     | `/users`                |
 | the settings: the site's feeds and [webhooks](#webhooks)                                                       | `/settings`             |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
@@ -344,40 +344,47 @@ A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, 
 
 The admin's API is below `<admin.path>/api/`, for a member of the request's site:
 
-| Method and path                      | Body                                                       | Answer                                                                                                          |
-| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `GET dashboard`                      | —                                                          | `{ recent, scheduled, review, searchIndex }`                                                                    |
-| `GET settings`                       | —                                                          | `{ version, feeds, webhooks }`; `webhooks` for a member who may save them, with `@hamur/notifications` in `use` |
-| `PATCH settings`                     | `{ version, feeds?, webhooks? }`, one or both, each whole  | as `GET settings`                                                                                               |
-| `GET collections`                    | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`                                             |
-| `POST collections`                   | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                                                                         |
-| `PATCH collections/<name>`           | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                                                             |
-| `DELETE collections/<name>`          | `{ version }`                                              | `{ name }`                                                                                                      |
-| `GET invites`                        | —                                                          | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`                                                   |
-| `POST invites`                       | `{ email, role }`                                          | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed                                                |
-| `DELETE invites/<id>`                | `{}`                                                       | `{ id }`                                                                                                        |
-| `POST invites/accept`                | `{ token }`, from a signed-in user, a member or not        | `{ role }`, the role the user now has                                                                           |
-| `GET domains`                        | —                                                          | `{ items }`, each `{ host, verified, primary, record?, lostAt? }`, and `noResolver?`                            |
-| `POST domains`                       | `{ host }`                                                 | 201 `{ host, verified, primary, record }`                                                                       |
-| `POST domains/<host>/check`          | `{}`                                                       | `{ host, verified, primary, record }`                                                                           |
-| `PATCH domains/<host>`               | `{ primary: true }`                                        | `{ host, verified, primary }`                                                                                   |
-| `DELETE domains/<host>`              | `{}`                                                       | `{ host }`                                                                                                      |
-| `POST signup`, on the base host      | `{ name, slug }`, from any signed-in user                  | 201 `{ tenant, url }`, the [handoff](#signup) to the new site; 200 when the user has it already                 |
-| `GET c/<collection>`                 | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                                                                         |
-| `POST c/<collection>`                | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                                                           |
-| `GET c/<collection>/<id>`            | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }`                                           |
-| `PATCH c/<collection>/<id>`          | `{ version, data?, body?, path? }`                         | `{ version }`, with `state` in a collection of files and rows                                                   |
-| `POST c/<collection>/<id>/publish`   | `{ version, at?, until? }`                                 | `{ version, status }`                                                                                           |
-| `POST c/<collection>/<id>/unpublish` | `{ version }`                                              | `{ version, status }`                                                                                           |
-| `POST c/<collection>/<id>/preview`   | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours                                                         |
-| `DELETE c/<collection>/<id>`         | `{ version }`                                              | `{ version }`, to the trash                                                                                     |
-| `GET menus`                          | —                                                          | `{ items }`, each `{ name, version, items }`                                                                    |
-| `POST menus`                         | `{ name, items }`                                          | 201 `{ name, version }`                                                                                         |
-| `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                                                                             |
-| `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                                                                      |
-| `GET redirects`                      | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below                                                   |
-| `POST redirects`                     | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                                                                      |
-| `DELETE redirects`                   | `{ from }`                                                 | `{ from }`                                                                                                      |
+| Method and path                         | Body                                                       | Answer                                                                                                          |
+| --------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET dashboard`                         | —                                                          | `{ recent, scheduled, review, searchIndex }`                                                                    |
+| `GET settings`                          | —                                                          | `{ version, feeds, webhooks }`; `webhooks` for a member who may save them, with `@hamur/notifications` in `use` |
+| `PATCH settings`                        | `{ version, feeds?, webhooks? }`, one or both, each whole  | as `GET settings`                                                                                               |
+| `GET collections`                       | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`                                             |
+| `POST collections`                      | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                                                                         |
+| `PATCH collections/<name>`              | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                                                             |
+| `DELETE collections/<name>`             | `{ version }`                                              | `{ name }`                                                                                                      |
+| `GET invites`                           | —                                                          | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`                                                   |
+| `POST invites`                          | `{ email, role }`                                          | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed                                                |
+| `DELETE invites/<id>`                   | `{}`                                                       | `{ id }`                                                                                                        |
+| `POST invites/accept`                   | `{ token }`, from a signed-in user, a member or not        | `{ role }`, the role the user now has                                                                           |
+| `GET members`                           | — (`cursor`)                                               | `{ items, nextCursor, roles }`, 50 a page by id, each `{ id, name?, email?, role, joinedAt }`                   |
+| `PATCH members/<id>`                    | `{ role }`                                                 | `{ id, role }`                                                                                                  |
+| `DELETE members/<id>`                   | `{}`                                                       | `{ id }`                                                                                                        |
+| `GET domains`                           | —                                                          | `{ items }`, each `{ host, verified, primary, record?, lostAt? }`, and `noResolver?`                            |
+| `POST domains`                          | `{ host }`                                                 | 201 `{ host, verified, primary, record }`                                                                       |
+| `POST domains/<host>/check`             | `{}`                                                       | `{ host, verified, primary, record }`                                                                           |
+| `PATCH domains/<host>`                  | `{ primary: true }`                                        | `{ host, verified, primary }`                                                                                   |
+| `DELETE domains/<host>`                 | `{}`                                                       | `{ host }`                                                                                                      |
+| `POST signup`, on the base host         | `{ name, slug }`, from any signed-in user                  | 201 `{ tenant, url }`, the [handoff](#signup) to the new site; 200 when the user has it already                 |
+| `GET sites`                             | —, from any signed-in user                                 | `{ items }`, each `{ id, name, host, role, current }`, the [sites of the user](#your-sites)                     |
+| `POST sites/<id>/handoff`               | `{}`, from any signed-in user                              | `{ url }`, the link that opens the admin of a site of the user                                                  |
+| `GET platform`, on the base host        | — (`cursor`), from the platform role                       | `{ items, nextCursor, plans }`, described in [The platform page](#the-platform-page)                            |
+| `PATCH platform/<id>`, on the base host | `{ plan?, status? }`, from the platform role               | `{ id, plan, status, notice? }`                                                                                 |
+| `GET c/<collection>`                    | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`) | `{ items, nextCursor }`                                                                                         |
+| `POST c/<collection>`                   | `{ id?, path?, locale?, data, body? }`                     | 201 `{ id, version }`                                                                                           |
+| `GET c/<collection>/<id>`               | —                                                          | `{ entry, status, version, publishedAt, unpublishAt, trashed, page }`                                           |
+| `PATCH c/<collection>/<id>`             | `{ version, data?, body?, path? }`                         | `{ version }`, with `state` in a collection of files and rows                                                   |
+| `POST c/<collection>/<id>/publish`      | `{ version, at?, until? }`                                 | `{ version, status }`                                                                                           |
+| `POST c/<collection>/<id>/unpublish`    | `{ version }`                                              | `{ version, status }`                                                                                           |
+| `POST c/<collection>/<id>/preview`      | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours                                                         |
+| `DELETE c/<collection>/<id>`            | `{ version }`                                              | `{ version }`, to the trash                                                                                     |
+| `GET menus`                             | —                                                          | `{ items }`, each `{ name, version, items }`                                                                    |
+| `POST menus`                            | `{ name, items }`                                          | 201 `{ name, version }`                                                                                         |
+| `PATCH menus/<name>`                    | `{ version, items }`                                       | `{ name, version }`                                                                                             |
+| `DELETE menus/<name>`                   | `{ version }`                                              | `{ name }`                                                                                                      |
+| `GET redirects`                         | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below                                                   |
+| `POST redirects`                        | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                                                                      |
+| `DELETE redirects`                      | `{ from }`                                                 | `{ from }`                                                                                                      |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, which for a tenant is the one of its `url`, or the tenant's host the request was sent to, under the scheme of `url`; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
@@ -436,7 +443,7 @@ The schema declares everything in the namespace `Cms`, so an app may have a `Use
 | `Cms::Entry`  | `tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>` |
 | `Cms::Media`  | `tenant`: a file of the library                                                         |
 
-An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`; `Cms::media` is asked on the `Cms::Tenant` for an upload and on the `Cms::Media` for a change to a file that is there. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite gives as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
+An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`; `Cms::media` is asked on the `Cms::Tenant` for an upload and on the `Cms::Media` for a change to a file that is there. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite or a membership gives or takes as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
 
 A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
 
@@ -457,6 +464,19 @@ A `permit` adds a right. With this one an editor invites authors and contributor
 @include samples/cms/server/policies/invites.cedar
 
 To change the table itself, run `hamur cms init`: it copies `cms.cedar` to `server/policies/`, and from then on the app's copy is read in place of the shipped file. The schema and the facts about users, entries and files stay the module's, and the app declares nothing in `Cms`. How its policies, its own types and its `entities.ts` stand beside the module's is in [Policies of a module](/authorization#policies-of-a-module).
+
+### Members
+
+The users page lists the members of the site with the name and email [`cms.users`](#invites) gives, and with their ids alone without it. A member who may do `Cms::users` gives another member a new role or removes one. A change asks `Cms::users` twice, with the role the member has and with the new one as `context.role`, and a removal once, with the role the member has. So with the policy above an editor can neither make nor remove an admin. `roles` in the answer of `GET members` are those the member may give and take. A removed user may no longer use the admin from the next request on; the invites the user sent are closed.
+
+| Case                                                            | Status | Message                                                                   |
+| --------------------------------------------------------------- | ------ | ------------------------------------------------------------------------- |
+| the site's last `admin` is removed or given another role        | 409    | `A site needs at least one admin`                                         |
+| another change of the member's role came first                  | 409    | `The role of this member changed meanwhile. Reload to see the change.`    |
+| the id is no member's, also when it is a user's of another site | 404    | `no member "u7" on this site`                                             |
+| the role is another than the four                               | 400    | `role must be "admin", "editor", "author" or "contributor" (got "owner")` |
+
+A change writes an audit row with the action `role`, a removal one with `remove`.
 
 ### Invites
 
@@ -602,6 +622,29 @@ Rate limits count per site: the core keys `rateLimit` and the route rule's `rate
 
 A session holds the tenant it was written on, and `@hamur/auth` refuses it on another tenant's host with 401 `This session is not valid for this site`, deleting the cookie. A session written before the app had tenants is the base site's: it is read there and refused on a tenant's host. A user signed in on the base host reaches a site's admin through a handoff: a one-time token of 60 seconds (`createAuthToken` with purpose `cms-handoff` and the tenant and user as data) on `https://<tenant host><admin.path>/handoff?token=…`, which spends it, writes that site's session for the user and sends the browser to the admin; a session cookie this site refuses is deleted first, so the link still signs in. A token that is used, expired, of another purpose or made for another site answers 400 `This sign-in link is used or expired. Open the site's admin again from your account.` The token is spent on the `session` storage mount, under the rule of [`consumeAuthToken`](/api-reference/auth): on a preset other than `bun` and `node` set `storage.session` to `dbStorage({})`, `redis`, `planetscale` or `sqlite`. Otherwise the build fails: `@hamur/auth: cms.tenancy needs an atomic increment for single-use tokens; the "session" mount uses cloudflare-kv on the cloudflare preset; set storage.session to dbStorage({}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage`, and without a mount `@hamur/auth: cms.tenancy needs the session storage mount for single-use tokens; set storage.session`.
 
+### Your sites
+
+One user may be a member of many sites, with a role in each. With `cms.tenancy` the menu "Your sites" of the admin, and of the signup and the platform page, lists them with `GET sites`, on any site's host. A site that is neither `active` nor `suspended` is left out. "Open this site's admin" posts `sites/<id>/handoff` and goes to the link it answers, the handoff above, so the user needs no second sign-in. Each press makes a link of its own. A site the user is no member of and one that does not exist are the same 404: `no site "b" that you may open`.
+
+### The platform page
+
+`<admin.path>/platform` on the base host is for the platform role: the users for whom the file of [`cms.users`](#invites) says `platform: true`, asked at every request. Anyone else gets 403 `Only a user with the platform role may manage the sites.`, and on another host there is no such page. No policy gives the role or reads it, and it is no right on a site: the user may open any site's admin from the page, but gets that admin's 403 until an admin of the site invites them.
+
+The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, status, createdAt, domains, usage }`, with `domains` as `{ host, verified, primary }` and `usage` the counts of `cms_usage` by metric. The base site and those of `site.tenants` are in the app's config and not in the list.
+
+`PATCH platform/<id>` changes the plan to one of `cms.plans` and the status between `active` and `suspended`. A suspended site answers the 503 above at once in the instance that changed it and within 30 seconds in the others, and the copies a CDN keeps of it are purged as for a [domain](#custom-domains), with the same `notice` when they cannot be.
+
+| Case                                      | Status | Message                                                                                              |
+| ----------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `plan` is no plan of `cms.plans`          | 400    | `plan must be a plan of cms.plans: "free", "pro" (got "x")`                                          |
+| `status` is another one                   | 400    | `status must be "active" or "suspended" (got "deleting")`                                            |
+| the isolation of the plan is `"database"` | 501    | `Plan "pro" needs a database per site, which is not built yet; choose one whose isolation is "rows"` |
+| the site is `provisioning` or `deleting`  | 409    | `Site "a" is provisioning; only an active or a suspended one is changed`                             |
+| another change of the site came first     | 409    | `Site "a" changed meanwhile. Reload to see the change.`                                              |
+| the site does not exist                   | 404    | `no site "a"`                                                                                        |
+
+A change writes two audit rows with the action `platform`: the base site's names the user, and the site's own names nobody.
+
 ### Signup
 
 With `cms.tenancy.signup`, on by default, `<admin.path>/signup` on the base host asks a signed-in user for a site's name and address; a visitor signs in, or up, on the app's sign-in page (`auth.redirect.login`) first and comes back. `POST signup` writes the site as one batch: its `cms_tenants` row with the first plan of `cms.plans` and the status `provisioning`, `<slug>.<baseDomain>` as its verified primary domain, the user's membership as `admin`, the menu `main`, and a published first page at `/`. Then it sets the status `active`, and `url` in the answer is the handoff that opens the new site's admin. The first page goes to the first page collection of `content.config.ts` with `store: "db"`, without files, whose schema takes a `title` alone; without such a collection there is no page, and the menu links `/`.
@@ -657,7 +700,7 @@ Server code of the app.
 function handoffURL(event: HamurEvent, tenant: string): Promise<string>
 ```
 
-The address that signs the session's user in to the admin of the site `tenant` on that site's own host: the link a list of "your sites" on the base host opens. Its token works once, for 60 seconds and on that host only. It makes a session, not a membership: a user who is no member of the site gets the admin's 403. Without a session it is a 401, and 404 for a site that does not exist or is not active.
+The address that signs the session's user in to the admin of the site `tenant` on that site's own host: the link a list of "your sites" of your own opens, as the admin's [own menu](#your-sites) does. Its token works once, for 60 seconds and on that host only. It makes a session, not a membership: a user who is no member of the site gets the admin's 403. Without a session it is a 401, and 404 for a site that does not exist or is not active.
 
 ### `useMenu`
 
@@ -685,7 +728,7 @@ interface CmsUser {
   name?: string
   email?: string
   emailVerified?: boolean // the app has made sure that the email is the user's
-  platform?: boolean // the platform role; nothing reads it yet
+  platform?: boolean // the platform role: the user manages the sites on the base host
 }
 type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | Iterable<CmsUser>
 ```

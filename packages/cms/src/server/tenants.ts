@@ -56,7 +56,11 @@ export async function sweptTenants(db: Database, listed: readonly string[], tena
 export async function activateTenant(db: Database, tenant: string): Promise<void> {
   const { changes } =
     await db.run`update cms_tenants set status = 'active' where id = ${tenant} and status = 'provisioning'`
-  if (changes === 0) return
+  if (changes > 0) await revalidateTenant(tenant, "active")
+}
+
+/** Revalidates what read the plan or the status of `tenant`, which is `now` once the write has committed, so a failure is logged. */
+export async function revalidateTenant(tenant: string, now: string): Promise<void> {
   try {
     await revalidateTag(settingsTag(tenant), { mode: "expire" })
   } catch (error) {
@@ -64,7 +68,7 @@ export async function activateTenant(db: Database, tenant: string): Promise<void
       .child({ name: "cms" })
       .error(
         error,
-        `cms: site ${JSON.stringify(tenant)} is active, but what its cached pages show of its status is not revalidated`,
+        `cms: site ${JSON.stringify(tenant)} is ${now}, but what its cached pages show of its status is not revalidated`,
       )
   }
 }

@@ -71,7 +71,9 @@ export interface AdminDeps {
   webhooks?: boolean
   /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */
   tenancy?: AdminTenancy
-  /** The address that signs the session's user in to the admin of `tenant`, for a signup. */
+  /** The site of `site.tenants` or the base site with id `tenant`, for the account menu. */
+  siteOf?(tenant: string): Promise<{ name?: string | undefined; url?: string | undefined } | undefined>
+  /** The address that signs the session's user in to the admin of `tenant`, for a signup, the account menu and the platform page. */
   handoff?(event: HamurEvent, tenant: string): Promise<string>
   /** How `cms.tenancy.dnsResolver` is asked; default `fetch`. */
   fetch?: DnsFetch
