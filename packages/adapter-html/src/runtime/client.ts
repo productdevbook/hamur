@@ -7,6 +7,7 @@ import {
   fetchServerComponent,
   hideAnnouncer,
   paintLoadingIndicator,
+  previewDraft,
   serverComponentProps,
   setAdapterInstance,
   setLinkState,
@@ -23,6 +24,7 @@ import {
   LINK_STATE_ATTRIBUTE,
   currentState,
   followNavigation,
+  keepingEntries,
   keepsDocuments,
   PAGE_MARKERS,
   linkStateKey,
@@ -42,6 +44,8 @@ import { HAMUR_E4501 } from "../diagnostics/HAMUR_E4501.ts"
 
 let entries: HeadEntry[] = []
 let scoped: Array<() => void> = []
+/** The route records of the page on screen: every navigation makes others, and a repaint of the page has the same. */
+let shownMatch: ClientContext["route"]["matched"] | undefined
 
 function keepLinkStates(root: Element, states: Map<string, LinkEntry>): void {
   for (const anchor of root.querySelectorAll(`a[${LINK_STATE_ATTRIBUTE}]`)) {
@@ -260,6 +264,7 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
   const watch = devHydration.watch?.(ctx.root, swapClientOnly)
   ctx.app?.hooks?.hookOnce("app:mounted", () => swapClientOnly(ctx.root))
   warnKeepAlive(ctx)
+  shownMatch = ctx.route.matched
   setRepaint(() => paint(ctx))
   if (import.meta.hot) void import("./hmr.ts").then((hmr) => hmr.track(ctx, repaint))
   // Rendered to a string that is thrown away: the composables meet their keys, so a restored entry gets its handler for
@@ -291,13 +296,18 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
 export async function mount(ctx: ClientContext): Promise<void> {
   await setAdapterInstance(ctx.app, null)
   warnKeepAlive(ctx)
+  shownMatch = ctx.route.matched
   paint(ctx)
   setCurrent(ctx)
 }
 
 export function update(ctx: ClientContext): void {
   warnKeepAlive(ctx)
-  paint(ctx, ctx.tree.components.at(-1)?.pending !== true)
+  const isPending = ctx.tree.components.at(-1)?.pending === true
+  // Under draft mode a script may show other `load` data at each keystroke, and what it put into the entries must stay.
+  if (ctx.route.matched === shownMatch && previewDraft(ctx.app)) keepingEntries(() => paint(ctx, !isPending))
+  else paint(ctx, !isPending)
+  if (!isPending) shownMatch = ctx.route.matched
   setCurrent(ctx)
 }
 

@@ -177,6 +177,7 @@ export { createHead, sanitizeHead, seoMetaToHead, SEO_META_KEYS, HEAD_MARK } fro
 export type { CreateHeadOptions } from "../app/head.ts"
 export { createState, stateArguments } from "../app/state.ts"
 export { isPreviewMode, previewDraft } from "../app/preview.ts"
+export type { DraftPage } from "../app/preview.ts"
 export { reportClientError, reportIslandError } from "../app/client-error.ts"
 export type { IslandPhase } from "../app/island-run.ts"
 export { prefetchAttribute } from "../app/prefetch.ts"

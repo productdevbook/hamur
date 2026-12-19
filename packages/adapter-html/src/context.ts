@@ -163,10 +163,14 @@ export function paintCount(): number {
 
 /** Paints again for data that settled after paint `count` unless another paint came since; its composables reuse their entries. */
 export function repaintWithData(count: number): void {
-  if (count !== paints || !repaint) return
+  if (count === paints && repaint) keepingEntries(repaint)
+}
+
+/** Runs `paint`, whose composables reuse the entries that settled: none of their handlers runs again. */
+export function keepingEntries(paint: () => void): void {
   keepingData = true
   try {
-    repaint()
+    paint()
   } finally {
     keepingData = false
   }

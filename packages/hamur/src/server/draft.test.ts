@@ -9,6 +9,7 @@ import { runHandler } from "./handler.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
 import { linkRequest } from "./telemetry/request-id.ts"
+import type { SiteConfig } from "../shared/site.ts"
 
 const silent = { dev: false, warn: () => {} }
 const key = (fill: number) => btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => (fill * 31 + i * 7) & 0xff)))
@@ -135,6 +136,32 @@ describe("useDraftMode cookie", () => {
   test("a cookie of another build is ignored, so a deploy ends draft mode", async () => {
     const { pair } = await enabledCookie()
     expect(await draftOf(pair, { ...BUILD, buildId: "fedcba9876543210" })).toBe(false)
+  })
+
+  test("a cookie counts for the tenant of the request that enabled it alone; one of an app without tenants is as before", async () => {
+    const of = (tenant: string | null | undefined, cookie?: string) => {
+      const event = request(cookie)
+      eventInternals(event).tenant = tenant ? ({ tenant } as SiteConfig) : (tenant as null | undefined)
+      return event
+    }
+    const isDraft = async (tenant: string | null | undefined, cookie: string) =>
+      (await readDraftMode(of(tenant, cookie), BUILD)).enabled
+    const enabledBy = async (tenant: string | null | undefined) => {
+      const event = of(tenant)
+      await readDraftMode(event, BUILD)
+      useDraftMode(event).enable()
+      await flushSignedCookies(event)
+      return event.response.headers.getSetCookie()[0]!.split(";")[0]!
+    }
+    const sites = ["a", "a.b", "b", null]
+    for (const site of sites) {
+      const cookie = await enabledBy(site)
+      for (const other of sites)
+        expect([site, other, await isDraft(other, cookie)]).toEqual([site, other, site === other])
+    }
+    const plain = await enabledBy(undefined)
+    expect(decodeURIComponent(plain).split(".")).toHaveLength(4)
+    expect([await isDraft(undefined, plain), await isDraft("a", plain)]).toEqual([true, false])
   })
 
   test("a cookie signed with another app key is ignored; one signed with a rotated key still counts", async () => {
