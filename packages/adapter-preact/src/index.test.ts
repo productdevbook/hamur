@@ -2505,7 +2505,7 @@ describe("renderComponent", () => {
   })
 })
 
-import { MarkdownRenderer } from "./index.ts"
+import { MarkdownTree } from "./markdown-tree.ts"
 import {
   COMPONENT_AST,
   MARKDOWN_AST,
@@ -2515,19 +2515,17 @@ import {
   expectPropertyHtml,
 } from "../../../tests/utils/markdown-renderer.ts"
 
-describe("MarkdownRenderer", () => {
+describe("MarkdownTree", () => {
   test("renders the Markdown AST on the server, an internal link through Link", async () => {
-    const Page = () => h(MarkdownRenderer, { value: MARKDOWN_AST })
+    const Page = () => h(MarkdownTree, { value: MARKDOWN_AST })
     expectMarkdownHtml((await render(context([{ id: "p", component: Page }]))).body as string)
   })
 
   test("never sets a DOM property, style, key or ref from a prop; html nodes only with html", async () => {
     const page = async (component: () => unknown) => (await render(context([{ id: "p", component }]))).body as string
-    expectPropertyHtml(await page(() => h(MarkdownRenderer, { value: PROPERTY_AST })))
+    expectPropertyHtml(await page(() => h(MarkdownTree, { value: PROPERTY_AST })))
     expect(
-      await page(() =>
-        h(MarkdownRenderer, { value: ["root", {}, ["html", {}, "<b>raw</b>"]], raw: (raw: string) => raw }),
-      ),
+      await page(() => h(MarkdownTree, { value: ["root", {}, ["html", {}, "<b>raw</b>"]], raw: (raw: string) => raw })),
     ).toContain('<hamur-html style="display:contents"><b>raw</b></hamur-html>')
   })
 
@@ -2543,7 +2541,7 @@ describe("MarkdownRenderer", () => {
     }) => h("div", { "data-type": type }, h("div", { class: "title" }, title), h("div", { class: "body" }, children))
     const Badge = ({ color, children }: { color: string; children?: ComponentChildren }) =>
       h("span", { "data-color": color }, children)
-    const Page = () => h(MarkdownRenderer, { value: COMPONENT_AST, components: { alert: Alert, badge: Badge } })
+    const Page = () => h(MarkdownTree, { value: COMPONENT_AST, components: { alert: Alert, badge: Badge } })
     expectComponentHtml((await render(context([{ id: "p", component: Page }]))).body as string)
   })
 })

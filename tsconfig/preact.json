@@ -26,6 +26,8 @@
       "@hamur/og-image/preact": ["../packages/og-image/src/adapters/preact.ts"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
+      "@hamur/adapter-preact/markdown": ["../packages/adapter-preact/src/markdown.ts"],
+      "@hamur/adapter-preact/markdown-tree": ["../packages/adapter-preact/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
       "preact": ["../packages/adapter-preact/node_modules/preact"],
       "preact/*": ["../packages/adapter-preact/node_modules/preact/*"]

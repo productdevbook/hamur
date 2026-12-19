@@ -213,8 +213,6 @@ export { Island } from "./island.ts"
 export type { IslandProps } from "./island.ts"
 export { ServerIsland } from "./server-island.ts"
 export type { ServerIslandProps } from "./server-island.ts"
-export { MarkdownRenderer } from "./markdown.ts"
-export type { MarkdownRendererProps } from "./markdown.ts"
 import { matchesOf, routeDataOf } from "hamur/adapter"
 import {
   resolveLinkTarget,

@@ -31,7 +31,9 @@ import {
   type QRL,
   type Signal,
 } from "@qwik.dev/core"
-import { MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-qwik"
+import { useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-qwik"
+import { MarkdownRenderer } from "@hamur/adapter-qwik/markdown"
+import { MarkdownTree } from "@hamur/adapter-qwik/markdown-tree"
 import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
@@ -54,7 +56,7 @@ export type { ContentPage, SearchHit, SearchOptions, SearchStatus, UseSearchColl
 export interface ContentRendererProps {
   /** A page entry, which renders its `body`, or a Markdown AST. */
   value: PageFields | MdRoot
-  /** Markdown components by kebab-case name and prose components by `Prose<Tag>` name, each a `component$`; `false` registers none. */
+  /** Markdown components by kebab-case name, each in place of its file in `app/components/content`, and prose components by `Prose<Tag>` name, each a `component$`; `false` registers none. */
   components?: Record<string, Component<any>> | false
   /** The wrapper element; `"div"` by default. */
   tag?: string
@@ -79,7 +81,10 @@ export const ContentRenderer = component$((props: ContentRendererProps) => {
   const Wrapper = (props.tag ?? "div") as "div"
   return (
     <Wrapper {...(prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {})}>
-      {MarkdownRenderer({ value: prepared.root, components: prepared.components })}
+      {(props.components === false ? MarkdownTree : MarkdownRenderer)({
+        value: prepared.root,
+        components: prepared.components,
+      })}
     </Wrapper>
   )
 })
