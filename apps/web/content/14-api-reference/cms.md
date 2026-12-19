@@ -804,7 +804,7 @@ A collection that only admins see takes two policies, one on its entries and one
 
 The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
 
-Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives one scope a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
+Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives two scopes a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, and without `cms:import` it asks nothing of the admin that [an import](#import-from-wordpress) needs, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 
 @include samples/cms/server/policies/tokens.cedar
 
@@ -1052,6 +1052,42 @@ The page lists the sites made at run time, 50 a page by id, and shows nothing of
 
 A change writes two audit rows with the action `platform`: the base site's names the user, and the site's own names nobody.
 
+### Import from WordPress
+
+[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections` and `GET media`, set the alternative text of a file with `PATCH media/<id>` and add a redirect with `POST redirects`. Without it they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
+
+@include samples/cms/import-wordpress.sh
+
+The posts go to the collection `posts` and the pages to `pages`; `--map <type>=<collection>` names another, also for a type of a plugin, such as `product`. The collections must be there, of the type `page` and [kept in the database](#collections-read-from-rows). Nothing is written when one is missing.
+
+| In WordPress                                                           | In the CMS                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a published post or page                                               | published, with its date                                                                                                                                                                       |
+| a scheduled one                                                        | [scheduled](#publishing) for the same moment; one whose time has passed is published                                                                                                           |
+| a draft, one that waits for review, a private one, one with a password | a draft                                                                                                                                                                                        |
+| one in the trash                                                       | in the trash                                                                                                                                                                                   |
+| its address                                                            | `/posts/<slug>`, and `/<parent>/<slug>` for a page; `--path posts=/blog` sets what the paths of a collection start with                                                                        |
+| title, excerpt, date, author, categories, tags, featured image         | the fields `title`, `description`, `date`, `author`, `categories`, `tags` and `image`, or the first media field of the schema; one that a closed schema does not have is left out and reported |
+| the text, of blocks or of the classic editor                           | the [document](#writes) of the entry                                                                                                                                                           |
+| images and files of the old site                                       | the [media library](#the-media-library), in the folder `wordpress/<host>/<year>/<month>`, with their alternative text                                                                          |
+| links to what is imported                                              | links to its new address, those such as `/?p=12` too                                                                                                                                           |
+
+`date` is in UTC. An export that leaves the UTC date of an entry out has the local one, which is read with the time difference of the entry nearest to it. An author is the name in the field `author`: no account is made and no mail is sent.
+
+**Old addresses.** A live entry whose address changes gets a [redirect](#redirects-and-slug-changes) from the old one. An address with a query, such as `/?p=12`, gets none, since a redirect answers a path; the report counts them.
+
+**What has no counterpart.** A shortcode stays in the text as it is written, `[contact-form id="1"]`, and a block that the server of WordPress draws becomes a paragraph that names it, `[acme/form title="Write to us"]`. Captions, galleries, embeds, players and saved blocks are converted. Scripts, style sheets, event handlers, unsafe links and form controls are taken out, and a frame becomes a link to its address. Comments, menus, custom fields and revisions are not imported. The report names each of these with its count and the first entry that has it.
+
+**Run it again.** An entry and a file keep the same id or mark from run to run, so a second run passes over what is there, what you edited or put in the trash too, and one that was stopped goes on where it ended. Only an entry you deleted for good comes back. The last line sums it up:
+
+```
+imported 412 posts, 23 pages, 1 210 media; skipped 3 (exists); 7 shortcodes left as text
+```
+
+An entry the site refuses, over the [plan](#plans-and-usage) of the site for one, is named with the answer, `not imported: "Hello" (post 12): …`, and the others go on; so is a file that cannot be fetched, whose old address then stays in the text. The exit code is 1 after either.
+
+**The file is not trusted.** It is read as a stream, as UTF-8, and refused with a document type declaration, so no entity of it names another file or grows. Files are fetched over `http` and `https` only, from no address of the machine or its network, after each redirect too, with at most 500 MB and 10 minutes for one, and kept only when their bytes are a picture, a video, audio or a PDF. The limits of the site's own [media library](#the-media-library) count as well.
+
 ### Suspend, export and delete a site
 
 **Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too, and an upload whose bytes end after it is refused and not kept. `cms:due` publishes no scheduled entry of the site until it is active again.
@@ -1244,17 +1280,22 @@ The entry has no exports, and an app imports nothing from it. The browser code o
 ```ts
 function runCmsCommand(
   args: {
-    command: "init" | "migrate" | "pull" | "export"
+    command: "init" | "migrate" | "pull" | "export" | "import"
     to?: string
     site?: string
     token?: string
+    format?: string
+    file?: string
+    map?: string[]
+    path?: string[]
+    dryRun?: boolean
     out(line: string): void
   },
   hamur: HamurContext,
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`; `import` writes the [WordPress export](#import-from-wordpress) `file`, whose `format` is `wxr`, to the site at `to`, with `map` and `path` as the options of the command give them. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 
