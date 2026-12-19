@@ -119,7 +119,7 @@ async function writeSite(
   ]
   await db.batch(steps.map((step) => db.run`${step}`))
   for (const [metric, value] of [["entries", entries] as const, ["users", 1] as const]) {
-    const limit = deps.limits && limitIn(deps.limits, deps.tenancy!.plan, metric)
+    const limit = deps.limits && limitIn(deps.limits, { id: slug, plan: deps.tenancy!.plan }, metric)
     if (limit !== undefined) await tellUsage({ tenant: slug, metric, value, limit }, 0)
   }
   return page && { collection: page.collection, id: page.id }

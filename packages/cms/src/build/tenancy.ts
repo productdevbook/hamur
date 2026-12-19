@@ -38,6 +38,7 @@ export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): 
     filename: "cms/tenancy",
     getContents: () =>
       [
+        'import { redirect } from "#hamur/auth/guards";',
         `export const baseURL = ${JSON.stringify(baseURL)};`,
         `export const trailingSlash = ${JSON.stringify(trailingSlash)};`,
         `export const buildAssetsDir = ${JSON.stringify(buildAssetsDir)};`,
@@ -45,6 +46,7 @@ export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): 
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
         `export const tenancy = ${JSON.stringify(adminTenancy(options))};`,
         `export const limits = ${JSON.stringify(planLimits(options))};`,
+        "export const login = redirect.login;",
         "",
       ].join("\n"),
   })

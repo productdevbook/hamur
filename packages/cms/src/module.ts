@@ -44,7 +44,7 @@ export default defineModule<CmsOptions>({
     setupSearch(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)
-    await setupMedia(options, hamur)
+    await setupMedia(hamur)
     setupTypes(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))

@@ -572,6 +572,7 @@ test(
       'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","plans":{"free":"rows"},"isolation":"rows","graceDays":30};',
     )
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const limits = {"free":{}};')
+    expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain("export const login = redirect.login;")
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
     const plainDoor = await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()
@@ -946,7 +947,9 @@ test(
       const media = await hamur.vfs.source("#hamur/cms/media", "server")
       expect(media).toContain('import endpoint from "#hamur/image/endpoint";')
       expect(media).toContain("export const isStatic = false;")
-      expect(media).toContain(`export const plans = ${after === "cms()" ? "{}" : '{"free":5}'};`)
+      expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain(
+        `export const limits = ${after === "cms()" ? '{"free":{}}' : '{"free":{"mediaBytes":5},"big":{}}'};`,
+      )
     }
     const alone = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(await alone.vfs.source("#hamur/cms/media", "server")).toContain("export const images = undefined;")

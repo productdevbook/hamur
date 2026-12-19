@@ -84,8 +84,8 @@ export interface AdminDeps {
   feedsSaved?(tenant: string): void
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
-  /** The media library's store, plans and URLs. */
-  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
+  /** The media library's store, limits and URLs. */
+  media?(): Pick<MediaSite, "store" | "limits" | "urls" | "uploadURL">
   /** The limits of the plans of `cms.plans`; no write is refused for one without them. */
   limits?: PlanLimits
   /** The archives of the sites and how one is asked for. */

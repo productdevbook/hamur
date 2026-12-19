@@ -529,6 +529,7 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     id: "a",
     name: "Alpha",
     plan: "old",
+    heldTo: "free",
     status: "active",
     createdAt: "2026-01-01T00:00:00.000Z",
     domains: [
@@ -570,9 +571,12 @@ test("the platform page shows plan, status, usage and domains of each site, chan
   ])
   expect([...plan().options].map(({ value }) => value)).toEqual(["old", "free", "pro"])
   expect(rows()[1]!.querySelector("select, button")).toBeNull()
+  const HELD = "not in cms.plans; held to the limits of free"
   await choose("free")
   expect([status(), plan().value]).toEqual(["Changed", "old"])
+  expect(cell(0, 2).textContent).toContain(HELD)
   await choose("pro")
+  expect(cell(0, 2).textContent).not.toContain(HELD)
   expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
   window.confirm = () => true
   expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual([

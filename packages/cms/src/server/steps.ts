@@ -1,6 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
-import { admin, adminPath, baseURL, limits, tenancy, trailingSlash } from "#hamur/cms/tenancy"
+import { admin, adminPath, baseURL, limits, login, tenancy, trailingSlash } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { bypassCache, defineMiddleware, definePlugin } from "hamur/server"
 import { appFiles } from "./app-files.ts"
@@ -21,7 +21,8 @@ const options = {
   outputAt,
 }
 const step = createRequestStep(options)
-const countRequest = tenancy && isLimited(limits, "requests") ? createRequestCounter({ ...options, limits }) : undefined
+const countRequest =
+  tenancy && isLimited(limits, "requests") ? createRequestCounter({ ...options, limits, login }) : undefined
 
 /** The CMS's request step, first in the module's request list: the count of the site's requests, its search index files, its redirects, then its outputs at run time. */
 export const cmsStep = defineMiddleware(async ({ event }) => {

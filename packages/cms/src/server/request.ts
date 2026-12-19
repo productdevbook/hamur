@@ -75,6 +75,12 @@ export function servedPaths(adminPath: string, login: string, buildAssetsDir: st
   return { roots, signIn }
 }
 
+/** The app's sign-in page and the paths below it, and the routes of `@hamur/auth`. */
+export function signInPaths(login: string): ServedPaths {
+  const signIn = asked(login)
+  return { roots: ["/_hamur/auth", signIn].filter((root) => root !== "/"), signIn }
+}
+
 /** Whether the admin deployment answers `path`, the path of a request below `app.baseURL`: whole segments, nothing decoded. */
 export const servesPath = (path: string | undefined, { roots, signIn }: ServedPaths): boolean =>
   path !== undefined && (path === signIn || roots.some((root) => inAdmin(path, root)))

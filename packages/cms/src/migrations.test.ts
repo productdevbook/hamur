@@ -167,6 +167,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: true, columns: ["tenant_id", "collection", "locale", "path"] },
     { unique: false, columns: ["tenant_id", "collection", "status", "published_at"] },
     { unique: false, columns: ["tenant_id", "path"] },
+    { unique: false, columns: ["tenant_id", "hidden", "trashed_at"] },
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
   cms_media_uploads: [{ unique: false, columns: ["expires_at"] }],

@@ -188,7 +188,7 @@ const deps: AdminDeps = {
   login: "/login",
   announce: async () => {},
   mixed: { ...files, maxRows: 100 },
-  media: () => ({ store: blobs, plans: {}, urls, uploadURL: async ({ id }) => `/up/${id}` }),
+  media: () => ({ store: blobs, limits: {}, urls, uploadURL: async ({ id }) => `/up/${id}` }),
 }
 
 const policies = (own?: Record<string, string>) =>

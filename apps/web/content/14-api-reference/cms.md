@@ -897,7 +897,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ### Plans and usage
 
-`cms.plans` names the plans and what each allows; a limit left out is no limit. A new site has the first plan, and the [platform page](#the-platform-page) gives a site another.
+`cms.plans` names the plans and what each allows; a limit left out is no limit. A new site has the first plan, and the [platform page](#the-platform-page) gives a site another. A site whose plan `cms.plans` no longer has is held to the limits of the first one; the server logs it once, `cms: site "a" has the plan "old", which cms.plans does not have; it is held to the limits of "free"`, and the platform page says so.
 
 @include samples/cms/plans-config.ts
 
@@ -912,17 +912,22 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 The first three are counted in `cms_usage` by the batch that writes, and the statement that adds the row asks for the room, so writes at the same moment do not pass a limit, on any connector. A trash and a delete make room at once. An entry of the app's files counts once the site has edited it, and a hidden one does not. At the limit a restore is refused as a create is, and an entry that is there can still be saved. A change to a plan that allows less deletes nothing: the next write that adds is refused.
 
+Every night [`cms:purge`](#suspend-export-and-delete-a-site) compares these counts with the rows and counts a site again where they differ, as after writes of a version of the app from before the migration that counts.
+
 **Requests** are counted only when a plan sets `requests`, for every site made at run time. A page from the app's page cache counts, as do the API and the files of the library. These do not:
 
 - the admin and the uploads it starts, so a site past its limit can still be edited;
+- the calls a page makes in process, such as `$fetch("/api/posts")` in its server render;
 - files of `public/`, the build's assets and prerendered pages, and whatever a CDN answers before the server;
 - requests refused with the 429, and those of the base site and of `site.tenants`.
 
-No request writes before its answer. Each instance counts in memory and adds its count to `cms_usage` after an answer, once a minute for a site that is asked for; the first request of a site on an instance each day waits for one read of its plan and its count. So the limit is not exact: an instance learns within a minute of a new plan and of what the others counted, and in that time the site can pass its limit by what they answer. An instance that stops loses what it had counted since its last write, a minute at most on a busy site.
+The sign-in page (`auth.redirect.login`), the paths below it and `/_hamur/auth/` count but are never refused, so an editor can sign in on the site's own address. Put the app's other sign-in routes below the sign-in page, as for [the admin of a static site](#the-admin-of-a-static-site).
+
+No request writes before its answer. Each instance counts in memory and adds its count to `cms_usage` after an answer, once a minute for a site that is asked for; the first request of a site on an instance each day waits for one read of its plan and its count. So the limit is not exact: an instance learns within a minute of a new plan and of what the others counted, and in that time the site can pass its limit by what they answer. An instance that stops loses what it had counted since its last write, a minute at most on a busy site. A write whose answer is lost, or that takes over a minute, may be counted twice. The counts of a day are kept for 400 days.
 
 **Usage** is `{ <metric>: { value, limit? } }` in `GET settings` and in each item of `GET platform`, for the metrics `entries`, `media_bytes`, `users` and `requests`, those of today: each that was counted or that the plan limits. The settings page and the platform page show it.
 
-The app event `cms.usage` is emitted when a count reaches 80 % and 100 % of its limit, once each, and again when it has fallen below and comes back. A write that reaches both at once emits one event. It comes after the write has committed, so a listener that fails is logged and changes nothing; with `queue: true` the write does not wait for it either.
+The app event `cms.usage` is emitted when a count reaches 80 % and 100 % of its limit, once each, and again when it has fallen below and comes back. A change of the plan emits it for each metric that is past a higher mark of the new plan than it was of the old one. A write that reaches both at once emits one event. It comes after the write has committed, so a listener that fails is logged and changes nothing; with `queue: true` the write does not wait for it either.
 
 @include samples/cms/usage-mail.ts
 
@@ -940,7 +945,7 @@ On a site's host `sites`, `platform` and `signup` are neither pages nor routes. 
 
 `<admin.path>/platform` on the base host is for the platform role: the users for whom the file of [`cms.users`](#invites) says `platform: true`, asked at every request. Anyone else gets 403 `Only a user with the platform role may manage the sites.`, and on another host there is no such page. No policy gives the role or reads it, and it is no right on a site: the page opens no site's admin, and its verified domains are plain links to the sites. To edit a site, the user needs an invite of its admin.
 
-The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, status, createdAt, domains, usage }`, with `domains` as `{ host, verified, primary }` and `usage` as in [Plans and usage](#plans-and-usage); a deleted site has `removesAt` too, or `removing: true` once its removal began, and `exportFailed: true` while the export it needs is missing. The base site and those of `site.tenants` are in the app's config and not in the list.
+The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, heldTo?, status, createdAt, domains, usage }`, with `heldTo` the plan whose limits hold a site while `cms.plans` does not have its own, `domains` as `{ host, verified, primary }` and `usage` as in [Plans and usage](#plans-and-usage); a deleted site has `removesAt` too, or `removing: true` once its removal began, and `exportFailed: true` while the export it needs is missing. The base site and those of `site.tenants` are in the app's config and not in the list.
 
 `PATCH platform/<id>` changes the plan to one of `cms.plans` and the status between `active` and `suspended`. A suspended site answers the 503 above at once in the instance that changed it and within 30 seconds in the others, and the copies a CDN keeps of it are purged as for a [domain](#custom-domains), with the same `notice` when they cannot be. `DELETE platform/<id>` [deletes a site](#suspend-export-and-delete-a-site), and a `status` for a deleted one restores it.
 

@@ -506,6 +506,37 @@ function suite(
         expect((await call("settings", { using }))[1].usage).toEqual(items[0].usage)
       })
 
+      test("a site on a plan the config no longer has shows the one whose limits hold it", async () => {
+        await site("old", "active", "gone")
+        const [, { items }] = await call("platform", {
+          ...pia,
+          using: { ...deps, limits: { free: { users: 4 }, pro: {} } },
+        })
+        expect(items.map(({ id, heldTo }: { id: string; heldTo?: string }) => [id, heldTo])).toEqual([
+          ["a", undefined],
+          ["b", undefined],
+          ["old", "free"],
+        ])
+        expect(items[2]).toMatchObject({ plan: "gone", usage: { users: { value: 0, limit: 4 } } })
+        expect(await change("old", { plan: "free" })).toMatchObject([200, { plan: "free" }])
+        expect((await call("platform", pia))[1].items[2]).not.toHaveProperty("heldTo")
+      })
+
+      test("a change of the plan tells what the site uses past 80 or 100 % of the new one, and nothing it was past before", async () => {
+        const using: AdminDeps = {
+          ...deps,
+          limits: { free: { entries: 10, users: 10 }, pro: { entries: 100, users: 5 } },
+        }
+        await db.run`insert into cms_usage (tenant_id, metric, value) values ('a', 'entries', 85), ('a', 'users', 4)`
+        told.length = 0
+        await change("a", { plan: "pro" }, { using })
+        expect(told).toEqual([{ tenant: "a", metric: "users", value: 4, limit: 5 }])
+        await change("a", { status: "suspended" }, { using })
+        expect(told).toHaveLength(1)
+        await change("a", { plan: "free", status: "active" }, { using })
+        expect(told.slice(1)).toEqual([{ tenant: "a", metric: "entries", value: 85, limit: 10 }])
+      })
+
       test("a list pages 50 sites", async () => {
         for (let at = 0; at < TENANT_PAGE; at++) await site(`t${String(at).padStart(2, "0")}`)
         const [, first] = await call("platform", pia)

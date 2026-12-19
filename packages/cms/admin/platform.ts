@@ -48,9 +48,10 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
         return
       }
       const { plan, status, removesAt, removing, notice: more } = answer.data
-      const { removesAt: _, exportFailed: __, ...kept } = tenant
+      const { removesAt: _, exportFailed: __, heldTo, ...kept } = tenant
       const next = {
         ...kept,
+        ...(heldTo === undefined || plan !== tenant.plan ? {} : { heldTo }),
         plan,
         status,
         ...(removesAt === undefined ? {} : { removesAt }),
@@ -110,7 +111,10 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
           verified ? el(doc, "a", { href: `https://${host}`, rel: "noreferrer" }, [host]) : `${host} (not verified)`,
         ]),
       ),
-      el(doc, "td", {}, [changes ? select : tenant.plan]),
+      el(doc, "td", {}, [
+        changes ? select : tenant.plan,
+        ...(tenant.heldTo === undefined ? [] : [` not in cms.plans; held to the limits of ${tenant.heldTo}`]),
+      ]),
       el(doc, "td", {}, [state]),
       el(doc, "td", {}, [
         usageLines(usage)

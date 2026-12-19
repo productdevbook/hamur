@@ -126,7 +126,12 @@ const deps: AdminDeps = {
   announce: async (announcement) => {
     if ("media" in announcement) await announceMedia(db, announcement)
   },
-  media: () => ({ store, plans: { small: 300 }, urls: createMediaUrls("/", images), uploadURL: files.uploadURL }),
+  media: () => ({
+    store,
+    limits: { free: {}, small: { mediaBytes: 300 } },
+    urls: createMediaUrls("/", images),
+    uploadURL: files.uploadURL,
+  }),
 }
 
 type Init = { method?: string; user?: string; site?: string; json?: unknown }
@@ -354,6 +359,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         { ...crossed, value: 240 },
         { ...crossed, value: 300 },
       ])
+    })
+
+    test("a site whose plan cms.plans does not have is held to the first plan's bytes", async () => {
+      await settings("a", "gone")
+      const using = { ...deps, media: () => ({ ...deps.media!(), limits: { small: { mediaBytes: 300 }, free: {} } }) }
+      const asked = (bytes: number) => api("", { json: { name: "photo.png", type: "image/png", bytes } }, using)
+      expect([(await asked(301)).status, (await asked(300)).status]).toEqual([413, 201])
     })
 
     test("the plan is judged when an upload is reserved and again when it completes", async () => {

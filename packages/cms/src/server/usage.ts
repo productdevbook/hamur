@@ -14,7 +14,7 @@ const LIMITED_BY = { entries: "entries", media_bytes: "mediaBytes", users: "user
 export type UsageMetric = keyof typeof LIMITED_BY
 
 /** The metrics `cms_usage` keeps in one row a site; `requests` has a row a day. */
-type Counter = Exclude<UsageMetric, "requests">
+export type Counter = Exclude<UsageMetric, "requests">
 
 /** How much of a metric a site uses, and the limit of its plan when it has one. */
 export interface ShownUsage {
@@ -28,13 +28,41 @@ export const dayOf = (time: number): string => new Date(time).toISOString().slic
 /** The metric of `cms_usage` that counts the requests of one day. */
 export const requestsOn = (day: string): string => `requests:${day}`
 
-/** The limit plan `plan` sets on a metric, `undefined` for none. */
-export const limitIn = (limits: PlanLimits, plan: string, metric: UsageMetric): number | undefined =>
-  Object.hasOwn(limits, plan) ? limits[plan]![LIMITED_BY[metric]] : undefined
+/** A site and the plan its row names. */
+interface Planned {
+  id: string
+  plan: string
+}
+
+const WARNED_MAX = 1_000
+/** The sites this instance logged as on a plan `cms.plans` does not have, so one asked for again is not logged again. */
+const warned = new Set<string>()
+
+/** The plan whose limits hold a site: its own, or the first of `cms.plans`, which a new site gets, for one the config no longer names. */
+function heldTo(limits: PlanLimits, { id, plan }: Planned): string | undefined {
+  if (Object.hasOwn(limits, plan)) return plan
+  const [first] = Object.keys(limits)
+  const key = JSON.stringify([id, plan])
+  if (first === undefined || warned.has(key)) return first
+  if (warned.size >= WARNED_MAX) warned.delete(warned.values().next().value!)
+  warned.add(key)
+  useLogger()
+    .child({ name: "cms" })
+    .warn(
+      `cms: site ${JSON.stringify(id)} has the plan ${JSON.stringify(plan)}, which cms.plans does not have; it is held to the limits of ${JSON.stringify(first)}`,
+    )
+  return first
+}
+
+/** The limit the plan of `site` sets on a metric, `undefined` for none. */
+export function limitIn(limits: PlanLimits, site: Planned, metric: UsageMetric): number | undefined {
+  const plan = heldTo(limits, site)
+  return plan === undefined ? undefined : limits[plan]![LIMITED_BY[metric]]
+}
 
 /** Whether any plan limits the metric. */
 export const isLimited = (limits: PlanLimits, metric: UsageMetric): boolean =>
-  Object.keys(limits).some((plan) => limitIn(limits, plan, metric) !== undefined)
+  Object.values(limits).some((plan) => plan[LIMITED_BY[metric]] !== undefined)
 
 /** The limit the plan of `tenant` sets on a metric; the database is asked only when some plan limits it. */
 export async function limitOf(
@@ -45,7 +73,7 @@ export async function limitOf(
 ): Promise<number | undefined> {
   if (!limits || !isLimited(limits, metric)) return undefined
   const row = await db.first<{ plan: string }>`SELECT plan FROM cms_tenants WHERE id = ${tenant}`
-  return row && limitIn(limits, row.plan, metric)
+  return row && limitIn(limits, { id: tenant, plan: row.plan }, metric)
 }
 
 /** The 403 of a write that would pass the limit of the site's plan. */
@@ -68,6 +96,16 @@ const counterAt = (bind: Bind, tenant: string, metric: Counter) =>
 /** The condition of a statement that adds one to what a limit counts, in a batch that holds the counter. */
 export const hasRoom = (bind: Bind, tenant: string, metric: Counter, limit: number): string =>
   `(SELECT value ${counterAt(bind, tenant, metric)}) < ${limit}`
+
+/** The entries of a site its plan counts: those neither in the trash nor hidden. */
+export const COUNTED = "trashed_at IS NULL AND hidden = 0"
+
+/** The statement that counts the entries of a site from their rows. */
+export const countEntries = (tenant: string): SqlFragment =>
+  statement(
+    (bind) =>
+      `UPDATE cms_usage SET value = (SELECT COUNT(*) FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND ${COUNTED}) WHERE tenant_id = ${bind(tenant)} AND metric = 'entries'`,
+  )
 
 type RunResult = Awaited<ReturnType<Database["run"]>>
 
@@ -108,11 +146,33 @@ export async function countedBatch(
   return { results: all.slice(2, -2) as RunResult[], isFull: before >= limit }
 }
 
+/** The highest of 80 and 100 % of `limit` that `value` reached, 0 for neither or without a limit. */
+const markOf = (value: number, limit: number | undefined) =>
+  limit === undefined ? 0 : ([100, 80].find((percent) => value * 100 >= limit * percent) ?? 0)
+
 /** Emits `cms.usage` when a count that was `before` reached 80 or 100 % of its limit, once for one that passed both. */
 export async function tellUsage(usage: CmsUsageEvent, before: number): Promise<void> {
-  const { tenant, metric, value, limit } = usage
-  const reached = (percent: number) => before * 100 < limit * percent && value * 100 >= limit * percent
-  if (!reached(80) && !reached(100)) return
+  if (markOf(usage.value, usage.limit) > markOf(before, usage.limit)) await emitUsage(usage)
+}
+
+/** Emits `cms.usage` for each metric whose use is at a higher mark of the plan a site has now than it was of the one before. */
+export async function tellPlan(db: Database, { id, plan }: Planned, before: string, limits: PlanLimits): Promise<void> {
+  try {
+    const used = (await shownUsage(db, [{ id, plan }], limits)).get(id)!
+    for (const [metric, { value, limit }] of Object.entries(used)) {
+      const was = limitIn(limits, { id, plan: before }, metric as UsageMetric)
+      if (limit !== undefined && markOf(value, limit) > markOf(value, was))
+        await emitUsage({ tenant: id, metric, value, limit })
+    }
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(error, `cms: the usage of site ${id} could not be read after its plan changed; cms.usage is not told`)
+  }
+}
+
+async function emitUsage(usage: CmsUsageEvent): Promise<void> {
+  const { tenant, metric } = usage
   try {
     await emitAppEvent("cms.usage", usage)
   } catch (error) {
@@ -139,7 +199,7 @@ export async function shownUsage(
     sites.map(({ id, plan }) => {
       const metrics = (Object.keys(LIMITED_BY) as UsageMetric[]).flatMap((metric): Array<[string, ShownUsage]> => {
         const value = counted.get(`${metric === "requests" ? today : metric} ${id}`)
-        const limit = plan === undefined ? undefined : limitIn(limits, plan, metric)
+        const limit = plan === undefined ? undefined : limitIn(limits, { id, plan }, metric)
         if (value === undefined && limit === undefined) return []
         return [[metric, { value: value ?? 0, ...(limit === undefined ? {} : { limit }) }]]
       })
