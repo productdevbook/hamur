@@ -1055,22 +1055,25 @@ test("the bun and node presets write the payload file from the one render", asyn
   }
 })
 
-test("a never route is out of the page's inline payload and in its payload file, which lists no omitted", async () => {
-  const { root } = await linked(
-    {
-      "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
-      "app/pages/index.load.ts": `export const serialization = "never"; export const load = () => ({ big: "z".repeat(20000) });`,
-    },
-    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
-  )
-  await quietBuild(root)
-  const page = inlinePayload(await outFile(root, "public/index.html").text())
-  expect(page.data).toEqual({})
-  expect(page.omitted).toEqual(["index"])
-  const file = parse(await outFile(root, "public/_payload.json").text()) as Record<string, any>
-  expect(file.data).toEqual({ index: { big: "z".repeat(20000) } })
-  expect(file.omitted).toBeUndefined()
-})
+test.each(["static", "bun"])(
+  "a never route is out of the page's inline payload and in its payload file, which lists no omitted (%s)",
+  async (preset) => {
+    const { root } = await linked(
+      {
+        "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+        "app/pages/index.load.ts": `export const serialization = "never"; export const load = () => ({ big: "z".repeat(20000) });`,
+      },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", prerender: { routes: ["/"] } }));`,
+    )
+    await quietBuild(root)
+    const page = inlinePayload(await outFile(root, "public/index.html").text())
+    expect(page.data).toEqual({})
+    expect(page.omitted).toEqual(["index"])
+    const file = parse(await outFile(root, "public/_payload.json").text()) as Record<string, any>
+    expect(file.data).toEqual({ index: { big: "z".repeat(20000) } })
+    expect(file.omitted).toBeUndefined()
+  },
+)
 
 test("a page whose payload script a render:html hook removed fails with the payload message", async () => {
   const { root } = await linked(

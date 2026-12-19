@@ -4,7 +4,7 @@ import { MalformedPathError } from "../../router/index.ts"
 import { runtimeInfo, type HamurEvent } from "../../server/event.ts"
 import { answerCors, corsHeaders, corsPlan } from "../../server/cors.ts"
 import { skipsCaches } from "../../server/draft.ts"
-import { isPrerender } from "../../shared/prerender.ts"
+import { isFullPayload, isPrerender } from "../../shared/prerender.ts"
 import { resolveStaticPath, servePublic, staticCandidates, type StaticOptions } from "../../shared/static.ts"
 import { stripBase } from "../../shared/url.ts"
 
@@ -32,6 +32,8 @@ export async function staticStep(
   rule: RouteRule,
   pass: boolean,
 ): Promise<Response | undefined> {
+  // The crawl asks for a page's whole payload once the page's own file is on disk.
+  if (isFullPayload(request)) return undefined
   const { files, baseURL, builtBaseURL, builtAssets, assetsBinding } = context
   return files
     ? ((await staticAnswer(context, request, event, url, { ...files, baseURL })) ??
