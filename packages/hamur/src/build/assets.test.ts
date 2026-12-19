@@ -310,6 +310,7 @@ test("a file imported with type text and type toml is both in a build", async ()
   expect(client.replace(/name = \\?"marked/g, "")).toContain("marked")
 })
 
+// oven-sh/bun#51234
 test("in hamur dev a second type of a file fails with both named, and passes once the first importer is saved without it", async () => {
   const text = `import raw from "../settings.data" with { type: "text" };\nexport default () => raw;\n`
   const toml = `const title = "x";\nconst load = () => import("../settings.data", { with: { type: "toml" } });\nexport default load;\n`

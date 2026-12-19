@@ -363,7 +363,7 @@ export function sqliteGuardStep(hamur: HamurContext): ChainStep {
 
 /**
  * Bun's dev server loads a file once, with the first type it meets, where a build loads it once per type. A chain check of the
- * dev client: it fails on a second type of a file; a plain import, `type: "file"` and a macro are not counted.
+ * dev client: it fails on a second type of a file; a plain import, `type: "file"` and a macro are not counted. See oven-sh/bun#51234.
  */
 export function oneTypeStep(hamur: HamurContext): ChainStep {
   const { rootDir } = hamur.options

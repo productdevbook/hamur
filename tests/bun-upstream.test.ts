@@ -345,6 +345,7 @@ for await (const chunk of Bun.stdin.stream()) {
 }, 60_000)
 
 describe("what Bun still does wrong: when one fails, Bun has fixed it and our workaround or note goes", () => {
+  // oven-sh/bun#51234
   test("the dev server loads a file imported with two types once, where a build loads it twice", async () => {
     const server = await bunPage({
       "entry.ts":
@@ -361,8 +362,7 @@ describe("what Bun still does wrong: when one fails, Bun has fixed it and our wo
     expect(text.match(/marked/g)).toHaveLength(1)
   })
 
-  describe("a request for a page whose build failed sends the open pages every module that did not fail", () => {
-    const THROWS = `export default {
+  const THROWS = `export default {
   name: "throws",
   setup(build: Bun.PluginBuilder) {
     build.onLoad({ filter: /page\\.ts$/ }, async ({ path }) => {
@@ -373,82 +373,131 @@ describe("what Bun still does wrong: when one fails, Bun has fixed it and our wo
   },
 }
 `
-    const text = (version: string) => `export const version = "${version}"\nimport.meta.hot.accept()\n`
+  /** Every text has one length, so a save in place never shows a mix of two. */
+  const text = (version: "one" | "two", note = "works!") =>
+    `// ${note}\nexport const version = "${version}"\nimport.meta.hot.accept()\n`
 
+  /** A page of Bun's dev server with the modules `entry.ts`, `a.ts`, `b.ts` and `page.ts`, and what an open page is sent. */
+  async function watchedPage(name: string, plugin?: string) {
+    const page = await bunPage(
+      {
+        "entry.ts": 'import "./a.ts"\nimport "./b.ts"\nimport "./page.ts"\n',
+        "a.ts": "export const a = 1\n",
+        "b.ts": "export const b = 1\n",
+        "page.ts": text("one"),
+      },
+      plugin ? { plugin } : {},
+    )
+    cleanups.push(page.stop)
+    const updates: string[][] = []
+    let errors = 0
+    const until = async (what: string, done: () => boolean) => {
+      for (const end = Date.now() + 15_000; !done(); await Bun.sleep(20))
+        if (Date.now() > end) throw new Error(`${name}: ${what} did not come, updates: ${JSON.stringify(updates)}`)
+    }
+    const ask = async () => (await fetch(page.origin)).status
+    expect(await ask()).toBe(200)
+
+    const socket = new WebSocket(`${page.origin.replace("http", "ws")}/_bun/hmr`)
+    cleanups.push(() => socket.close())
+    socket.binaryType = "arraybuffer"
+    socket.onmessage = ({ data }) => {
+      const message = new TextDecoder().decode(data)
+      if (message[0] === "e") errors++
+      const modules = hotModules(message)
+      if (modules) updates.push(modules)
+    }
+    await until("the socket", () => socket.readyState === WebSocket.OPEN)
+    socket.send("she")
+    await Bun.sleep(300)
+    return {
+      updates,
+      ask,
+      until,
+      async save(contents: string, how: "by rename" | "in place" = "by rename") {
+        if (how === "in place") return void (await Bun.write(join(page.root, "page.ts"), contents))
+        await Bun.write(join(page.root, "page.next"), contents)
+        await rename(join(page.root, "page.next"), join(page.root, "page.ts"))
+      },
+      async failed() {
+        await until("the failed build", () => errors > 0)
+        await Bun.sleep(300)
+      },
+      edited: () => updates.some((modules) => modules.includes("page.ts")),
+    }
+  }
+
+  // oven-sh/bun#51235
+  describe("a request for a page whose build failed sends the open pages every module that did not fail", () => {
     async function updatesOf(
       name: string,
       { plugin, broken, asked }: { plugin?: string; broken?: string; asked?: boolean } = {},
     ): Promise<{ failed: string[]; edited: string[] }> {
-      const page = await bunPage(
-        {
-          "entry.ts": 'import "./a.ts"\nimport "./b.ts"\nimport "./page.ts"\n',
-          "a.ts": "export const a = 1\n",
-          "b.ts": "export const b = 1\n",
-          "page.ts": text("one"),
-        },
-        plugin ? { plugin } : {},
-      )
-      cleanups.push(page.stop)
-      const edit = async (contents: string) => {
-        await Bun.write(join(page.root, "page.next"), contents)
-        await rename(join(page.root, "page.next"), join(page.root, "page.ts"))
-      }
-      const until = async (what: string, done: () => boolean) => {
-        for (const end = Date.now() + 15_000; !done(); await Bun.sleep(20))
-          if (Date.now() > end) throw new Error(`${name}: ${what} did not come, updates: ${JSON.stringify(updates)}`)
-      }
-      expect((await fetch(page.origin)).status).toBe(200)
-
-      const updates: string[][] = []
-      let errors = 0
-      const socket = new WebSocket(`${page.origin.replace("http", "ws")}/_bun/hmr`)
-      cleanups.push(() => socket.close())
-      socket.binaryType = "arraybuffer"
-      socket.onmessage = ({ data }) => {
-        const message = new TextDecoder().decode(data)
-        if (message[0] === "e") errors++
-        const modules = hotModules(message)
-        if (modules) updates.push(modules)
-      }
-      await until("the socket", () => socket.readyState === WebSocket.OPEN)
-      socket.send("she")
-      await Bun.sleep(300)
-
+      const page = await watchedPage(name, plugin)
       if (broken !== undefined) {
-        await edit(broken)
-        await until("the failed build", () => errors > 0)
-        await Bun.sleep(300)
+        await page.save(broken)
+        await page.failed()
         if (asked) {
-          expect((await fetch(page.origin)).status).toBe(500)
+          expect(await page.ask()).toBe(500)
           await Bun.sleep(300)
         }
       }
-      const failed = updates.splice(0)
-      await edit(text("two"))
-      await until("the edit", () => updates.some((modules) => modules.includes("page.ts")))
-      console.log(`${name}: ${JSON.stringify({ whileItFailed: failed, afterTheEdit: updates })}`)
-      return { failed: [...new Set(failed.flat())].sort(), edited: [...new Set(updates.flat())].sort() }
+      const failed = page.updates.splice(0)
+      await page.save(text("two"))
+      await page.until("the edit", page.edited)
+      console.log(`${name}: ${JSON.stringify({ whileItFailed: failed, afterTheEdit: page.updates })}`)
+      return { failed: [...new Set(failed.flat())].sort(), edited: [...new Set(page.updates.flat())].sort() }
     }
 
     const ways = [
-      ["a syntax error", { broken: "export const version = ;\n" }],
-      ["an onLoad that throws", { plugin: THROWS, broken: `// broken\n${text("one")}` }],
+      ["a syntax error", { broken: "export const version = ;\n" }, true],
+      // Elsewhere the fix is not built: the next describe.
+      ["an onLoad that throws", { plugin: THROWS, broken: text("one", "broken") }, process.platform === "linux"],
     ] as const
 
     test("an edit with no failure before it sends the edited module alone", async () => {
       expect(await updatesOf("no failure")).toEqual({ failed: [], edited: ["page.ts"] })
     }, 60_000)
 
-    for (const [way, options] of ways) {
-      test(`${way}, then the fix, sends the fixed module alone when nobody asks for the page`, async () => {
-        expect(await updatesOf(`${way}, not asked`, options)).toEqual({ failed: [], edited: ["page.ts"] })
-      }, 60_000)
+    for (const [way, options, built] of ways) {
+      test.skipIf(!built)(
+        `${way}, then the fix, sends the fixed module alone when nobody asks for the page`,
+        async () => {
+          expect(await updatesOf(`${way}, not asked`, options)).toEqual({ failed: [], edited: ["page.ts"] })
+        },
+        60_000,
+      )
 
-      test(`${way} and a request for the page send the modules nobody changed`, async () => {
-        const { failed } = await updatesOf(`${way}, asked`, { ...options, asked: true })
-        expect(failed).toEqual(expect.arrayContaining(["a.ts", "b.ts", "entry.ts"]))
-      }, 60_000)
+      test.skipIf(!built)(
+        `${way} and a request for the page send the modules nobody changed`,
+        async () => {
+          const { failed } = await updatesOf(`${way}, asked`, { ...options, asked: true })
+          expect(failed).toEqual(expect.arrayContaining(["a.ts", "b.ts", "entry.ts"]))
+        },
+        60_000,
+      )
     }
+  })
+
+  // A file replaced by a rename leaves Bun's watch list, and only a load that succeeds puts it back. On Linux the watch of its directory names it too.
+  describe("a file whose onLoad threw after a rename replaced it is watched no more on macOS and Windows", () => {
+    for (const broken of ["by rename", "in place"] as const)
+      for (const fix of ["by rename", "in place"] as const) {
+        const built = process.platform === "linux" || broken === "in place"
+        test(`the error saved ${broken}, the fix ${fix}: ${built ? "the fix is sent" : "the fix waits for a request"}`, async () => {
+          const name = `an onLoad that throws, the error saved ${broken}, the fix ${fix}`
+          const page = await watchedPage(name, THROWS)
+          await page.save(text("one", "broken"), broken)
+          await page.failed()
+          page.updates.splice(0)
+          await page.save(text("two"), fix)
+          for (const end = Date.now() + 5_000; !page.edited() && Date.now() < end;) await Bun.sleep(20)
+          const sent = page.edited()
+          const status = await page.ask()
+          console.log(`${name}: ${JSON.stringify({ sent, updates: page.updates, status })}`)
+          expect({ sent, status }).toEqual({ sent: built, status: 200 })
+        }, 60_000)
+      }
   })
 
   // oven-sh/bun#50076
