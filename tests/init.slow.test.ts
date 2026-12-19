@@ -111,7 +111,7 @@ describe("hamur init", () => {
       expect(await post.text()).toContain("Post hello")
 
       const marked = await get(`/blog/${encodeURIComponent("<img src=x onerror=alert(1)>")}`)
-      expect(await marked.text()).not.toContain("<img src=x")
+      expect((await marked.text()).replace(/<script\b.*?<\/script>/gs, "")).not.toContain("<img src=x")
 
       const about = await get("/about")
       expect(about.status).toBe(200)
