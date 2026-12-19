@@ -97,6 +97,44 @@ test("an onResolve with a namespace runs for every import of a module in it and 
   expect(text).toContain("beside ran")
 })
 
+// oven-sh/bun#50662
+test("a stylesheet a plugin resolved is on the page again once it is fixed, when the page was asked for while it failed to build", async () => {
+  const style = '@import "./base.css";\nbody { color: red; }\n'
+  const server = await bunPage(
+    {
+      "entry.ts": 'import "#app/style.css"\n',
+      "app/style.css": style,
+      "app/base.css": "html { margin: 0; }\n",
+    },
+    {
+      plugin: `export default {
+  name: "app-imports",
+  setup(build: Bun.PluginBuilder) {
+    build.onResolve({ filter: /^#app\\// }, ({ path }) => ({ path: import.meta.dir + "/" + path.slice(1) }))
+  },
+}
+`,
+    },
+  )
+  cleanups.push(server.stop)
+  const answered = async (what: string, done: (status: number, html: string) => boolean) => {
+    let last = ""
+    for (const end = Date.now() + 15_000; Date.now() < end; await Bun.sleep(50)) {
+      const answer = await fetch(server.origin)
+      const html = await answer.text()
+      if (done(answer.status, html)) return
+      last = `${answer.status} ${html.slice(0, 500)}`
+    }
+    throw new Error(`${what} did not come: ${last}`)
+  }
+  const styled = (status: number, html: string) => status === 200 && /<link\b[^>]*rel="stylesheet"/.test(html)
+  await answered("the page with its stylesheet", styled)
+  await Bun.write(join(server.root, "app/style.css"), 'body { color: red; }\n@import "./base.css";\n')
+  await answered("the failed build", (status) => status === 500)
+  await Bun.write(join(server.root, "app/style.css"), style)
+  await answered("the page with its stylesheet after the fix", styled)
+}, 60_000)
+
 // oven-sh/bun#8994
 test("a relative import of a virtual module resolves from the resolveDir its onLoad returns", async () => {
   const root = await folder({ "sub/a.ts": 'export const a = "from resolveDir"\n' })

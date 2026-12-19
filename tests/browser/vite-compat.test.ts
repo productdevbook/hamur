@@ -7,8 +7,6 @@ const FILTERED = `{
   resolveId: { filter: { id: /^virtual:/ }, handler: (id) => "\\0" + id },
   load: (id) => (id === "\\0virtual:made" ? 'import "../utils/label"; import * as library from "LIBRARY"; export default typeof library;' : null),
 }`
-/** Each try on a fresh dev server: past 512 files Bun's dev server can read a file as stale and reload the page (oven-sh/bun#48078). */
-const TRIES_AFTER_A_FAILURE = 2
 const PLUGINS = [
   { name: "a transform", plugin: `{ name: "x", transform: () => null }` },
   { name: "a load", plugin: `{ name: "x", load: () => null }` },
@@ -89,7 +87,6 @@ browserDescribe("dev with a Vite plugin", () => {
             expect(page.problems()).toEqual([])
           },
           TEST_TIMEOUT,
-          TRIES_AFTER_A_FAILURE,
         )
       })
 })

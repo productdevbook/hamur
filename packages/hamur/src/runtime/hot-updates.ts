@@ -1,5 +1,4 @@
 import { appGlobal } from "../shared/app-id.ts"
-import { codeTokens, sameCode } from "./module-code.ts"
 
 /** The module `hamur dev` rewrites to make Bun read the changes it kept; an update that holds only it changes nothing in the page. */
 export const DEV_TICK_FILE = "__tick.ts"
@@ -76,44 +75,4 @@ export function followHotUpdates(): { idle(): boolean; stop(): void } {
     }
   })
   return { idle: () => idle, stop }
-}
-
-/** The tokens of a module Bun sends: its imports, its exports and its function, as the bundle writes them. */
-const shape = (module: unknown): string[] | undefined =>
-  Array.isArray(module)
-    ? codeTokens(
-        `[${module.map((part) => (typeof part === "function" ? String(part) : String(JSON.stringify(part)))).join(",")}]`,
-      )
-    : undefined
-
-/**
- * Bun's dev bundler can report a module it did not change in the first update after a page loads, which runs it again and
- * makes a component that compares its imports remount. A module with the code the page has, written in `bundle` (the text
- * of the script the page loaded) or sent by an earlier update, is left out of the update; until `bundle` is read, none is.
- */
-export function skipUnchangedModules(bundle: Promise<string>): { stop(): void } {
-  let initial: string | undefined
-  bundle.then(
-    (text) => (initial = text),
-    () => undefined,
-  )
-  const current = new Map<string, string[]>()
-  const had = (id: string, tokens: string[]): string[] | undefined => {
-    const sent = current.get(id)
-    if (sent !== undefined || initial === undefined) return sent
-    const key = `${JSON.stringify(id)}: [`
-    const at = initial.indexOf(key)
-    return at < 0 ? undefined : codeTokens(initial, at + key.length - 1, tokens.length)
-  }
-  return intercept((bun) => (modules: Record<string, unknown>, ...rest: unknown[]) => {
-    const changed: Record<string, unknown> = {}
-    for (const [id, module] of Object.entries(modules)) {
-      const tokens = shape(module)
-      const before = tokens && had(id, tokens)
-      if (tokens && before && sameCode(tokens, before)) continue
-      if (tokens) current.set(id, tokens)
-      changed[id] = module
-    }
-    return bun.call(globalThis, changed, ...rest)
-  })
 }

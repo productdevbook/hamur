@@ -191,13 +191,40 @@ browserDescribe("Bun on its own, a file a plugin puts in an import's place (oven
   )
 })
 
+browserDescribe("Bun on its own, a circle with a top-level await (oven-sh/bun#40248)", () => {
+  let server: BunPage
+  beforeAll(async () => {
+    server = await bunPage({
+      "entry.ts": 'import { read } from "./reader.ts"\ndocument.body.dataset.answer = read()\n',
+      "reader.ts": 'import { late } from "./late.ts"\nexport const read = () => late\nexport const name = "reader"\n',
+      "late.ts":
+        'import { name } from "./reader.ts"\nexport const late = await Promise.resolve("late")\nexport const reader = () => name\n',
+    })
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "gives each module of the circle the exports of the other",
+    { label: "bun-await-circle", origin: () => server.origin },
+    async (page) => {
+      await page.gotoScriptFree("/")
+      await page.waitFor(
+        () => page.evaluate<string | null>("document.body.dataset.answer ?? null"),
+        (answer) => answer === "late",
+        "the answer",
+      )
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
 browserDescribe("Bun on its own, a page of more than 512 modules with CSS (oven-sh/bun#48078)", () => {
   const MODULES = 600
   let server: BunPage
   beforeAll(async () => {
     const modules = Array.from({ length: MODULES }, (_, at) => `./modules/m${at}.ts`)
     server = await bunPage({
-      ...Object.fromEntries(modules.map((path, at) => [path, `export const v${at} = ${at}\n`])),
+      ...Object.fromEntries(modules.map((path) => [path, counted("module")])),
       "entry.ts": ["./style.css", ...modules, "./page.ts"].map((path) => `import "${path}"\n`).join(""),
       "style.css": '@import "./base.css";\nbody { color: red; }\n',
       "base.css": "html { margin: 0; }\n",
@@ -208,12 +235,16 @@ browserDescribe("Bun on its own, a page of more than 512 modules with CSS (oven-
   afterAll(() => server?.stop())
 
   browserTest(
-    "the first edit of a module does not run the one it imports again",
+    "the first edit of a module runs that module alone",
     { label: "bun-large-graph", origin: () => server.origin },
     async (page) => {
       await page.gotoScriptFree("/")
       await editTwice(page, server.root, "page.ts", "page")
-      expect({ page: await runs(page, "page"), far: await runs(page, "far") }).toEqual({ page: 3, far: 1 })
+      expect({
+        page: await runs(page, "page"),
+        far: await runs(page, "far"),
+        module: await runs(page, "module"),
+      }).toEqual({ page: 3, far: 1, module: MODULES })
       expect(page.documents).toHaveLength(1)
       expect(page.problems()).toEqual([])
     },
