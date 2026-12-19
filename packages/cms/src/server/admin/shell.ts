@@ -120,10 +120,15 @@ ${admin.assets.script === undefined ? "" : html`<script type="module" src="${adm
 `.value
 }
 
-/** The page of the user's sites: a path on the base host, and elsewhere on the origin of the base site's `url`, never a request's Host. */
-async function allSitesURL({ tenancy, siteOf }: AdminDeps, base: string, atBase: boolean): Promise<string | undefined> {
+/** The page of the user's sites: a path on the base host, and elsewhere on the origin `siteOf` gives the base site, never a request's Host. */
+async function allSitesURL(
+  event: HamurEvent,
+  { tenancy, siteOf }: AdminDeps,
+  base: string,
+  atBase: boolean,
+): Promise<string | undefined> {
   if (atBase) return `${base}/sites`
-  const url = tenancy && (await siteOf?.(BASE_TENANT))?.url
+  const url = tenancy && (await siteOf?.(event, BASE_TENANT))?.url
   return url ? `${new URL(url).origin}${base}/sites` : undefined
 }
 
@@ -184,7 +189,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   const access = await adminAccess(db, tenant, user)
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const missing = noInvites(event, deps)
-  const allSites = await allSitesURL(deps, base, atBase)
+  const allSites = await allSitesURL(event, deps, base, atBase)
   return shell({
     base,
     user: access.user,

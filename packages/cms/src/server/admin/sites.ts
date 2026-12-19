@@ -12,7 +12,7 @@ export interface AdminSite {
 }
 
 /** The sites `user` is a member of, by id; one that has no address now is left out. */
-export async function listSites(deps: AdminDeps, user: string): Promise<AdminSite[]> {
+export async function listSites(event: HamurEvent, deps: AdminDeps, user: string): Promise<AdminSite[]> {
   const rows = await deps.db().sql<{
     tenant_id: string
     role: AdminRole
@@ -26,7 +26,7 @@ export async function listSites(deps: AdminDeps, user: string): Promise<AdminSit
     rows.map(async ({ tenant_id: id, role, name, host }): Promise<AdminSite | undefined> => {
       if (id !== BASE_TENANT && !listedTenantId(id))
         return host === null ? undefined : { id, name: name ?? id, host, role }
-      const site = await deps.siteOf?.(id)
+      const site = await deps.siteOf?.(event, id)
       return site?.url ? { id, name: site.name ?? id, host: new URL(site.url).host, role } : undefined
     }),
   )

@@ -2,7 +2,7 @@
 import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
 import { admin as adminURL, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
-import { definePlugin, siteOfTenant, useSiteConfig, type HamurEvent } from "hamur/server"
+import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
 import { handoffURL } from "../handoff.ts"
 import { appCollections } from "../site-api.ts"
@@ -13,7 +13,7 @@ import { answerAdminApi } from "./api.ts"
 import { withAdminPolicy } from "./policy.ts"
 import { sessionUser } from "./session-user.ts"
 import { answerAdminPage } from "./shell.ts"
-import { inviteSite } from "./site.ts"
+import { inviteSite, siteById } from "./site.ts"
 import type { AdminDeps } from "./types.ts"
 
 export const deps: AdminDeps = {
@@ -35,7 +35,7 @@ export const deps: AdminDeps = {
   webhooks: webhooks !== undefined,
   ...(localePath ? { localePath } : {}),
   ...(tenancy ? { tenancy } : {}),
-  siteOf: siteOfTenant,
+  siteOf: siteById,
   handoff: (event, tenant) => handoffURL(event, tenant, adminURL),
 }
 
