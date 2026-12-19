@@ -23,6 +23,7 @@ import {
   LINK_STATE_ATTRIBUTE,
   currentState,
   followNavigation,
+  keepsDocuments,
   PAGE_MARKERS,
   linkStateKey,
   renderTree,
@@ -270,7 +271,7 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
     data?.$deferred === true ||
     Object.keys(data?.$async ?? {}).length > 0 ||
     ctx.app?.state?.get(RERUN_STATE_KEY) === true ||
-    (ctx.payload as { documentComponents?: unknown }).documentComponents !== undefined ||
+    keepsDocuments() ||
     ctx.root.querySelector(`a[${LINK_STATE_ATTRIBUTE}]`)
   takeIndicatorRendered()
   takeAnnouncerRendered()
