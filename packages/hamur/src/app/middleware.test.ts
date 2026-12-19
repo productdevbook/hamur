@@ -140,7 +140,7 @@ test("middleware get to, from and ctx.state; a thrown error propagates", async (
     undefined,
     { ...context(), state },
   )
-  expect(failing).rejects.toMatchObject({ status: 403 })
+  await expect(failing).rejects.toMatchObject({ status: 403 })
 })
 
 test("meta.middleware takes one function or an array of them, parent first", async () => {

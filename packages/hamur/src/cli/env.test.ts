@@ -40,8 +40,8 @@ test("hamur build and hamur preview load .env.production, not .env.development, 
   ])
   expect(code, out + err).toBe(0)
   const bundle = await Bun.file(join(app.root, ".output/server/index.mjs")).text()
-  expect(bundle).toContain('apiBase:"prod"')
-  expect(bundle).not.toContain('apiBase:"dev"')
+  expect(bundle).toMatch(/"?apiBase"?:"prod"/)
+  expect(bundle).not.toMatch(/"?apiBase"?:"dev"/)
 
   const child = Bun.spawn([process.execPath, CLI, "preview", app.root, "--port", "0", "--host", "127.0.0.1"], {
     cwd: app.root,
@@ -92,5 +92,5 @@ test("a variable set in the shell still wins over the production files", async (
     built.exited,
   ])
   expect(code, out + err).toBe(0)
-  expect(await Bun.file(join(app.root, ".output/server/index.mjs")).text()).toContain('apiBase:"shell"')
+  expect(await Bun.file(join(app.root, ".output/server/index.mjs")).text()).toMatch(/"?apiBase"?:"shell"/)
 }, 30_000)

@@ -3376,13 +3376,13 @@ describe("mounting at run time", () => {
     expect(driver.disposed).toBe(1)
   })
 
-  test("implementStorageDriver gives the factory back and refuses anything else", () => {
+  test("implementStorageDriver gives the factory back and refuses anything else", async () => {
     const factory = implementStorageDriver((options: { max?: number }) =>
       Object.assign(memoryDriver(options), { dispose: async () => {} }),
     )
     const driver = factory({ max: 2 })
     expect(typeof driver.getItem).toBe("function")
-    expect(driver.dispose()).resolves.toBeUndefined()
+    await expect(driver.dispose()).resolves.toBeUndefined()
     expect(() => implementStorageDriver("memory" as never)).toThrow(
       "HAMUR_E2230 implementStorageDriver needs a function",
     )

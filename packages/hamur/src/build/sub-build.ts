@@ -4,6 +4,7 @@ import { preprocessorGuard } from "./assets.ts"
 import { loadStylePlugins } from "./context.ts"
 import { cssDirStep, restoreCssDir } from "./css-dir.ts"
 import { cssRulesStep } from "./css-rules.ts"
+import { CSS_TARGET } from "./css-targets.ts"
 import { pageScriptGuard, type PageScriptJob } from "./page-script.ts"
 import { metafilePath, realPath } from "./paths.ts"
 import { withChain } from "./transform-chain.ts"
@@ -38,6 +39,7 @@ const result = script
         { target: "client", dev: false, rootDir },
       ),
       minify: true,
+      cssTarget: CSS_TARGET,
       metafile: true,
       throw: false,
     })
