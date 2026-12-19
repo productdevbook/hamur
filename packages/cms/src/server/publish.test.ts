@@ -2363,8 +2363,8 @@ function suite(
         await sweep()
         const ends = sent.filter(({ at }) => at === until.toISOString())
         expect(ends.map(({ type, version }) => [type, version])).toEqual([
-          ["cms.unpublished", 2],
-          ["cms.unpublished", 2],
+          ["cms.published", 2],
+          ["cms.published", 2],
         ])
         expect(JSON.stringify(ends[1])).toBe(JSON.stringify(ends[0]))
         expect(await owed()).toEqual([])

@@ -1431,7 +1431,7 @@ export interface Sweep {
 
 type Log = NonNullable<Sweep["log"]>
 
-const announcer = (db: Database, sweep: Sweep, log: Log): NonNullable<Sweep["announce"]> =>
+const announcer = (db: Database, sweep: Sweep, log: Log, sent: EntryWebhook[]): NonNullable<Sweep["announce"]> =>
   sweep.announce ??
   ((announcement, expired, marked, late, ends) =>
     announceEntry(db, announcement, {
@@ -1441,7 +1441,7 @@ const announcer = (db: Database, sweep: Sweep, log: Log): NonNullable<Sweep["ann
       expired,
       files: sweep.files,
       search: sweep.search,
-      webhooks: sweep.webhooks,
+      webhooks: sweep.webhooks && (async (body) => (await sweep.webhooks!(body), void sent.push(body))),
       rebuild: sweep.rebuild,
       log,
       marked,
@@ -1493,12 +1493,16 @@ async function keepAnnounce(
   { tenant, collection, id, version }: Announcement,
   expired: boolean,
   files: MixedCollections["files"] | undefined,
+  sent: readonly EntryWebhook[],
 ): Promise<void> {
   const entry = { tenant, collection, id }
   const endsOf = async (): Promise<EntryWebhook[]> => {
     const file = await fileOf(files, entry)
-    const owed = await unannounced(db, { tenant, collection, id, version }, { expired, late: false })
-    const own = owed ? (await bodiesOf(db, entry, owed, file, [])).expiries : []
+    const told = new Set(sent.map((body) => JSON.stringify(body)))
+    const owed = told.size ? await unannounced(db, { tenant, collection, id, version }, { expired, late: false }) : undefined
+    const own = owed
+      ? (await bodiesOf(db, entry, owed, file, [])).expiries.filter((one) => told.has(JSON.stringify(one)))
+      : []
     if (!expired) return own
     const requested = (await expiriesOf(db, entry, [version], file)).events
     return [...own, ...requested.filter((one) => !own.some(({ version }) => version === one.version))]
@@ -1561,7 +1565,8 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const log = sweep.log ?? useLogger().child({ name: "cms" })
-  const announce = announcer(db, sweep, log)
+  const sent: EntryWebhook[] = []
+  const announce = announcer(db, sweep, log, sent)
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,
     collection: row.collection,
@@ -1599,9 +1604,10 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const step = async (row: Due, isExpired: boolean, marked?: () => Promise<void>): Promise<boolean> => {
     const announcement = announcementOf(row)
     const { tenant, collection, id } = announcement
+    sent.length = 0
     const keep = async (): Promise<boolean> => {
       try {
-        await keepAnnounce(db, announcement, isExpired, sweep.files)
+        await keepAnnounce(db, announcement, isExpired, sweep.files, sent)
         return true
       } catch (lost) {
         log.error(
