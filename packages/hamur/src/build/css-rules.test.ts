@@ -2,11 +2,18 @@ import { describe, expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { atLeast } from "../shared/runtimes.ts"
 import { cssRulesStep, keepCssRules } from "./css-rules.ts"
+import { CSS_TARGET } from "./css-targets.ts"
 import { withChain } from "./transform-chain.ts"
 
 async function bundle(css: string, minify = true): Promise<string> {
-  const result = await Bun.build({ entrypoints: ["/app/a.css"], files: { "/app/a.css": css }, minify })
+  const result = await Bun.build({
+    entrypoints: ["/app/a.css"],
+    files: { "/app/a.css": css },
+    minify,
+    cssTarget: CSS_TARGET,
+  })
   return (await result.outputs[0]!.text()).trim()
 }
 
@@ -119,12 +126,18 @@ test("the step covers a file no plugin loads, an @import and the CSS a plugin re
   }
 })
 
-describe("Bun still needs keepCssRules: when one of these fails, that part of it can go", () => {
+describe("Bun on its own needs keepCssRules before 1.5.0 (oven-sh/bun#47025)", () => {
+  const fixed = atLeast(Bun.version, "1.5.0")
   for (const [name, css] of LOST)
-    test(`Bun drops a rule: ${name}`, async () => {
-      expect(new Set(declarations(await bundle(css))).size).toBeLessThan(new Set(declarations(css)).size)
+    test(`${name}: ${fixed ? "every declaration is built" : "a rule is dropped"}`, async () => {
+      const built = new Set(declarations(await bundle(css)))
+      const written = new Set(declarations(css))
+      if (fixed) expect(built).toEqual(written)
+      else expect(built.size).toBeLessThan(written.size)
     })
-  test("Bun writes width < 1280px as a query that matches at 1280px", async () => {
-    expect(await bundle("@media (width < 1280px){.a{color:red}}")).toStartWith("@media (max-width:1280px)")
+  test(`width < 1280px ${fixed ? "does not match" : "matches"} at 1280px`, async () => {
+    expect(await bundle("@media (width < 1280px){.a{color:red}}")).toStartWith(
+      `@media (max-width:${fixed ? "1279.98px" : "1280px"})`,
+    )
   })
 })

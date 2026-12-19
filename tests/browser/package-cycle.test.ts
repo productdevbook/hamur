@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { join } from "node:path"
+import { atLeast } from "../../packages/hamur/src/shared/runtimes.ts"
 import { browserDescribe, browserTest, dev, SERVER_TIMEOUT } from "./runner.ts"
 
 const PACKAGE = {
@@ -24,11 +25,17 @@ browserDescribe("hamur dev, a package whose modules import each other", () => {
   const target = { label: "package-cycle", origin: () => server.origin, output: () => server?.output() ?? "" }
 
   // Bun reads a package's `export { isKey }` of an import once, while the module it comes from may still be loading.
-  // When this fails, Bun has fixed it: remove this file and the line on it in the docs page on HMR.
+  const fixed = atLeast(Bun.version, "1.5.0")
   browserTest(
-    "Bun's dev bundler still throws on an import that is exported again inside a circle",
+    `an import that is exported again inside a circle ${fixed ? "works" : "throws in Bun's dev bundler before 1.5.0"}`,
     target,
     async (page) => {
+      if (fixed) {
+        await page.goto("/cycle")
+        expect(await page.heading()).toBe("Key true")
+        expect(page.problems()).toEqual([])
+        return
+      }
       await page.goto("/")
       await page.evaluate(`void (location.href = "/cycle")`)
       await page.waitFor(

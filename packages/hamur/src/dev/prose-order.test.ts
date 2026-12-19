@@ -6,6 +6,7 @@ import { islandsRuntimeModule } from "../build/islands.ts"
 import { markdownComponentsModule } from "../build/markdown-pages.ts"
 import { runBuild } from "../build/shared.ts"
 import { createVfs } from "../build/vfs.ts"
+import { atLeast } from "../shared/runtimes.ts"
 import { createUnitStore } from "./units.ts"
 import { createDevVirtual } from "./virtual.ts"
 
@@ -141,11 +142,13 @@ async function runDev(lib: string, name: string): Promise<string> {
   return run(lib, "dev-runner.ts", bundle, `${name}.ts`)
 }
 
-test("with #hamur/markdown-components first, a Prose<Tag> file that extends its entry's default loads in Bun's dev format, which fails from the entry alone", async () => {
+test("with #hamur/markdown-components first, a Prose<Tag> file that extends its entry's default loads in Bun's dev format, which fails from the entry alone before Bun 1.5.0", async () => {
   const { lib } = await cycle()
   await Bun.write(join(lib, "dev-runner.ts"), DEV_RUNNER)
   for (const order of ORDERS) expect(await runDev(lib, `dev-${order}`), order).toBe(EXTENDED)
-  expect(await runDev(lib, "entry-first")).toContain("TypeError")
+  const alone = await runDev(lib, "entry-first")
+  if (atLeast(Bun.version, "1.5.0")) expect(alone).toBe(EXTENDED)
+  else expect(alone).toContain("TypeError")
 })
 
 async function devEntry(hamur: HamurContext): Promise<string> {

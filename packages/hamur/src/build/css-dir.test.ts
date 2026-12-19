@@ -1,8 +1,17 @@
 import { describe, expect, test } from "bun:test"
+import { atLeast } from "../shared/runtimes.ts"
 import { protectCssDir, restoreCssDir } from "./css-dir.ts"
+import { CSS_TARGET } from "./css-targets.ts"
 
-const bundle = async (css: string, minify = false): Promise<string> =>
-  (await (await Bun.build({ entrypoints: ["/a/a.css"], files: { "/a/a.css": css }, minify })).outputs[0]!.text()).trim()
+async function bundle(css: string, minify = false): Promise<string> {
+  const result = await Bun.build({
+    entrypoints: ["/a/a.css"],
+    files: { "/a/a.css": css },
+    minify,
+    cssTarget: CSS_TARGET,
+  })
+  return (await result.outputs[0]!.text()).trim()
+}
 
 /** Every form Bun 1.4.5 lowers to `:lang()` rules, measured one declaration at a time. */
 const LOWERED = [
@@ -56,13 +65,13 @@ const KEPT = [
   "transition-property:border-start-start-radius",
 ]
 
-describe("Bun still lowers these forms to :lang(): when one fails, Bun is fixed and its protection in css-dir.ts can go", () => {
+/** Bun 1.5 keeps `:dir()`; it still lowers the logical properties for a browser without them. */
+const keeps = (css: string) => atLeast(Bun.version, "1.5.0") && css.includes(":dir(")
+
+describe("Bun on its own lowers these forms to :lang(), up to 1.5.0 also :dir() (oven-sh/bun#40361)", () => {
   for (const css of LOWERED)
-    test(css, async () => {
-      expect(
-        await bundle(css),
-        `Bun keeps ${css} as written now (oven-sh/bun#40361): remove its pattern from css-dir.ts and this entry`,
-      ).toContain(":lang(")
+    test(`${css} is ${keeps(css) ? "kept" : "lowered"}`, async () => {
+      expect((await bundle(css)).includes(":lang(")).toBe(!keeps(css))
     })
 })
 
