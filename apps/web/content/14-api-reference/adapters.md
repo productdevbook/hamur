@@ -29,7 +29,7 @@ The options, the prefetch triggers and what each costs, `defineLink`, `useLink` 
 
 ### `@hamur/adapter-<library>/markdown`
 
-The renderer of a Markdown document at run time, in a module of its own: only a page whose code imports it loads the list of the app's component files. It exports `MarkdownRenderer` and `MarkdownRendererProps`.
+The renderer of a Markdown document at run time, in a module of its own: only a page whose code imports it loads the list of the app's component files. It exports `MarkdownRenderer` and `MarkdownRendererProps`, which `@hamur/adapter-<library>` exported up to 0.3.
 
 ### `MarkdownRenderer`, `MarkdownRendererProps`
 
