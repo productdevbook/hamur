@@ -1040,6 +1040,39 @@ describe("the handoff", () => {
     expect((await get("http://c.com/me", { headers: { cookie: visitor } })).status).toBe(200)
   })
 
+  test("a default port in the base host's Host header is no other host, and any other port is", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    for (const origin of ["https://example.com", undefined]) {
+      const { get } = serve(origin === undefined ? {} : { origin })
+      const cookie = cookieOf(await get("http://example.com/login"))
+      for (const [host, referer, status] of [
+        ["example.com:443", "https://example.com/", 303],
+        ["example.com:80", "http://example.com/", 303],
+        ["example.com:8443", "https://example.com:8443/", 303],
+        ["example.com:8443", "https://example.com/", 403],
+        ["example.com:443", "http://example.com/", 403],
+        ["example.com", "https://example.com:8443/", 403],
+        ["example.com", "file://example.com/", 403],
+      ] as const) {
+        const { url } = (await (await get(`http://${host}/go?to=c`, { headers: { cookie } })).json()) as { url: string }
+        const opened = await get(`http://c.com/admin/handoff${new URL(url).search}`, { headers: { referer } })
+        expect([origin, host, referer, opened.status]).toEqual([origin, host, referer, status])
+      }
+    }
+  })
+
+  test("a suspended site's link still opens its admin, and a site that is not active yet has none", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }], { status: "suspended" })
+    await tenant("d", [{ host: "d.com", primary: true }], { status: "provisioning" })
+    const { get } = serve()
+    const cookie = cookieOf(await get("http://example.com/login"))
+    const made = await get("http://example.com/go?to=c", { headers: { cookie } })
+    const { url } = (await made.json()) as { url: string }
+    const opened = await get(`http://c.com/admin/handoff${new URL(url).search}`, { headers: { referer: REFERER } })
+    expect([opened.status, opened.headers.get("location")]).toEqual([303, "/admin"])
+    expect((await get("http://example.com/go?to=d", { headers: { cookie } })).status).toBe(404)
+  })
+
   test("a token of another purpose answers the same 400", async () => {
     await tenant("c", [{ host: "c.com", primary: true }])
     const { get } = serve()

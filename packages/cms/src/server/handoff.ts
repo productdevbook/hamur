@@ -19,9 +19,14 @@ const used = () =>
     message: "This sign-in link is used or expired. Open the site's admin again from your account.",
   })
 
-/** `referer` is of a page on `host`. */
+/**
+ * `referer` is of a page on `host`, a host and port. Under the scheme of `referer`, since behind a proxy that ends TLS the server
+ * sees `http:` with `example.com:443`, which a browser writes `https://example.com`.
+ */
 function openedFrom(referer: string | null, host: unknown): boolean {
-  return referer !== null && URL.canParse(referer) && new URL(referer).host === host
+  if (referer === null || typeof host !== "string" || !URL.canParse(referer)) return false
+  const page = new URL(referer)
+  return /^https?:$/.test(page.protocol) && new URL(`${page.protocol}//${host}`).origin === page.origin
 }
 
 /**
