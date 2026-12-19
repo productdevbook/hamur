@@ -114,16 +114,15 @@ export const DIAGNOSTICS = {
     message:
       "routeRules[{pattern}] sets isr, which the vercel preset keeps in its CDN by path and @hamur/cms cannot purge; use swr or cache",
     cause:
-      "A route rule sets `isr` on the vercel preset. Vercel keeps ISR pages by path and `cache.allowQuery`, ignores `Vary` and reads no tag, so a publish cannot drop them.",
+      "A route rule sets `isr` on the vercel preset, in an app without tenants. Vercel keeps ISR pages by path and `cache.allowQuery`, ignores `Vary` and reads no tag, so a publish cannot drop them.",
     fix: "Use `swr` or `cache` in the rule.",
   },
   HAMUR_E7119: {
     title: "An isr rule on netlify with tenants and @hamur/cms",
-    message:
-      "routeRules[{pattern}] sets isr; with site.tenants the netlify preset's durable cache is not known to key on the host; use swr or cache",
     cause:
-      "A route rule sets `isr` on the netlify preset while the app has tenants. The durable cache of netlify is not known to key on the host, so one tenant's page could answer another's.",
+      "A route rule set `isr` on the netlify preset while the app had tenants. The core refuses `isr` with tenants now, for every app, on vercel and netlify.",
     fix: "Use `swr` or `cache` in the rule.",
+    retired: true,
   },
   HAMUR_W7120: {
     title: "The admin of @hamur/cms is not built",

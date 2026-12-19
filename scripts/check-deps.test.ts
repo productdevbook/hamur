@@ -282,12 +282,12 @@ test("pkg-pr-new may only be in the root devDependencies", () => {
 
 test("every package names the Bun minimum in engines", () => {
   const root = tree({
-    "packages/a/package.json": { name: "a", engines: { bun: ">=1.4.5" } },
+    "packages/a/package.json": { name: "a", engines: { bun: ">=1.5.0" } },
     "packages/b/package.json": { name: "b" },
     "packages/c/package.json": { name: "c", engines: { bun: ">=1.3.0" } },
   })
   expect(checkEngines(root).map((v) => `${v.file} ${v.detail}`)).toEqual([
-    'packages/b/package.json engines.bun must be ">=1.4.5" (MIN_BUN), not undefined',
-    'packages/c/package.json engines.bun must be ">=1.4.5" (MIN_BUN), not ">=1.3.0"',
+    'packages/b/package.json engines.bun must be ">=1.5.0" (MIN_BUN), not undefined',
+    'packages/c/package.json engines.bun must be ">=1.5.0" (MIN_BUN), not ">=1.3.0"',
   ])
 })

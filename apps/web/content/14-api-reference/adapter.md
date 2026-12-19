@@ -863,7 +863,7 @@ interface ServerIslandRender {
 
 ### `mergeMappings`, `MapPiece`
 
-Import from `hamur/adapter/dev`. For a build plugin that joins several compiled parts into one module for Bun, such as a script and a template. It merges the source maps of the parts into one `mappings` string over a single source file, for the inline map the plugin ends its `contents` with (`//# sourceMappingURL=data:application/json;base64,…`). In dev, the error overlay maps a position through that inline map to the original file, line and code frame. Each piece is a part's `map` (only its `mappings` is read) with the zero-based `line` of the module where the part starts and, when the part is cut out of the original file, the zero-based `sourceLine` and `sourceColumn` where it starts there.
+Import from `hamur/adapter/dev`. For a build plugin that joins several compiled parts into one module for Bun, such as a script and a template. It merges the source maps of the parts into one `mappings` string over a single source file, for the inline map the plugin ends its `contents` with (`//# sourceMappingURL=data:application/json;base64,…`). In dev, the error overlay maps a position through that inline map to the original file, line and code frame; a production build follows it when it writes maps, so name the one source from the folder of the file (`["page.vue"]`). Each piece is a part's `map` (only its `mappings` is read) with the zero-based `line` of the module where the part starts and, when the part is cut out of the original file, the zero-based `sourceLine` and `sourceColumn` where it starts there.
 
 ```ts
 interface MapPiece {

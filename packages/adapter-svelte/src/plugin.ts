@@ -1,6 +1,6 @@
 import type { BunPlugin } from "bun"
 import { realpathSync } from "node:fs"
-import { join, posix, relative, win32 } from "node:path"
+import { basename, join, posix, relative, win32 } from "node:path"
 import { styleMark, type AdapterBuildContext, type AdapterTransform } from "hamur/adapter"
 import { DiagnosticError, slashPath } from "hamur/kit"
 import { HAMUR_E4201 } from "./diagnostics/HAMUR_E4201.ts"
@@ -173,18 +173,15 @@ interface RawMap {
   names: string[]
 }
 
-/** `code` ends with its map, pointing at `written` (the file as authored) under its path relative to `rootDir`; `shift` empty lines were put above the compiled code. */
-export function withInlineMap(
-  code: string,
-  map: RawMap | null,
-  path: string,
-  written: string,
-  rootDir: string,
-  shift = 0,
-): string {
+/** `code` ends with its map, pointing at `written` (the file as authored), named from its own folder as a map's sources are; `shift` empty lines were put above the compiled code. */
+export function withInlineMap(code: string, map: RawMap | null, path: string, written: string, shift = 0): string {
   if (!map) return code
-  const file = slashPath(relative(rootDir, path))
-  const inline = { ...map, sources: [file], sourcesContent: [written], mappings: ";".repeat(shift) + map.mappings }
+  const inline = {
+    ...map,
+    sources: [basename(path)],
+    sourcesContent: [written],
+    mappings: ";".repeat(shift) + map.mappings,
+  }
   return `${code}\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(inline)).toString("base64")}`
 }
 
@@ -455,25 +452,6 @@ export function svelteEsmEnv(): AdapterTransform {
   }
 }
 
-const FLAGS_MODULE = /[\\/]node_modules[\\/]svelte[\\/]src[\\/]internal[\\/]flags[\\/]index\.js$/
-const EXPORTED_LET = /^export let (\w+)\b/gm
-
-function keepFlags(source: string): string | undefined {
-  const names = [...source.matchAll(EXPORTED_LET)].map((match) => match[1])
-  if (!names.length) return undefined
-  const flags = `{ ${names.join(", ")} }`
-  return `${source}\nif (import.meta.hot) {\n  import.meta.hot.accept();\n  const kept = import.meta.hot.data.flags?.();\n  if (kept) (${flags} = kept);\n  import.meta.hot.data.flags = () => (${flags});\n}\n`
-}
-
-/** Bun's dev bundler can send svelte's flags module again in a hot update; evaluated anew, it would turn legacy mode off and re-run every component above it, and a legacy component then fails to mount. */
-export function svelteHotFlags(): AdapterTransform {
-  return {
-    name: "hamur-svelte-hot-flags",
-    filter: { id: FLAGS_MODULE },
-    transform: (code) => keepFlags(code),
-  }
-}
-
 export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
   const { target, dev, hmr, svelteAsync = false } = ctx
   const isAwait = (path: string) => path === AWAIT || (svelteAsync && sameFile(path, AWAIT))
@@ -521,10 +499,9 @@ export function sveltePlugin(ctx: AdapterBuildContext): BunPlugin {
           css ? `import ${JSON.stringify(`${STYLE_NS}:${path}.css`)};` : "",
           hot === marked ? "" : styleGuard(!!css),
         ].join("")
-        if (head === "")
-          return { contents: withInlineMap(code, compiled.map, path, written, ctx.rootDir), loader: "js" }
+        if (head === "") return { contents: withInlineMap(code, compiled.map, path, written), loader: "js" }
         return {
-          contents: `${head}\n${withInlineMap(code, compiled.map, path, written, ctx.rootDir, 1)}`,
+          contents: `${head}\n${withInlineMap(code, compiled.map, path, written, 1)}`,
           loader: "js",
         }
       })

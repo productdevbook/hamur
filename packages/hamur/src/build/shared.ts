@@ -1,3 +1,4 @@
+import { dirname } from "node:path"
 import type { HamurContext } from "./context.ts"
 import { formatLog } from "../config/errors.ts"
 import { missingDoorExport } from "./functions.ts"
@@ -5,13 +6,21 @@ import { serverOnlyGuard } from "./import-guard.ts"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
+import { realPath, realSources } from "./paths.ts"
 import { virtualMetafile, type BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
 import { peerPlugin } from "./peers.ts"
 import { adapterRoots, libraryPlugins } from "./island-plugins.ts"
 import { envImportPlugin, reactOptions, staticEnvImport } from "./env.ts"
 import { targetDefines } from "./defines.ts"
-import { withIgnoreList } from "../shared/sourcemap.ts"
+import {
+  decodeInlineMap,
+  splitInlineMap,
+  throughInlineMaps,
+  withIgnoreList,
+  withInlineMap,
+  type SourceMapV3,
+} from "../shared/sourcemap.ts"
 import { DiagnosticError } from "../shared/diagnostics/index.ts"
 import { publicPathOf } from "../shared/public-url.ts"
 import { cssModulesPlugin } from "./css-modules.ts"
@@ -209,9 +218,13 @@ async function bundle(
       ...(config.optimizeImports ?? []),
     ]),
   ]
+  const writesMaps = !!config.sourcemap && config.sourcemap !== "none"
+  const production = !!hamur && !hamur.options.dev
   const result = await around(() =>
     Bun.build({
       ...((config.target ?? "browser") === "browser" ? { cssTarget: CSS_TARGET } : {}),
+      // Not in dev, where the error overlay follows the inline map of a module itself, nor for the browser, whose maps would hold server code.
+      ...(production && label === "server" && writesMaps ? { inputSourcemaps: true } : {}),
       ...config,
       ...(hamur && config.plugins ? { plugins: bindPlugins(hamur, config.plugins) } : {}),
       ...(flags.length ? { features: [...new Set([...(config.features ?? []), ...flags])] } : {}),
@@ -235,13 +248,32 @@ async function bundle(
     const text = `The ${label} build failed:\n${details}`
     throw refusals.some(Boolean) ? new DoorImportError("HAMUR_E1177", text) : new DiagnosticError("HAMUR_E1178", text)
   }
-  if (hamur?.options.build.sourcemapIgnoreList !== false && config.outdir) {
+  const ignoreList = hamur?.options.build.sourcemapIgnoreList !== false
+  const published = production && label === "client"
+  const linked = production && !!config.outdir && realPath(config.outdir) !== config.outdir
+  const corrected = (map: SourceMapV3, file: string): SourceMapV3 => {
+    const placed = linked ? { ...map, sources: realSources(map.sources, dirname(file)) } : map
+    return published ? throughInlineMaps(placed) : placed
+  }
+  if ((ignoreList || published || linked) && config.outdir) {
     await Promise.all(
       result.outputs
         .filter((artifact) => artifact.kind === "sourcemap")
-        .map(async (artifact) =>
-          Bun.write(artifact.path, JSON.stringify(withIgnoreList(JSON.parse(await artifact.text())))),
-        ),
+        .map(async (artifact) => {
+          const map = corrected(JSON.parse(await artifact.text()) as SourceMapV3, artifact.path)
+          await Bun.write(artifact.path, JSON.stringify(ignoreList ? withIgnoreList(map) : map))
+        }),
+    )
+  }
+  if ((published || linked) && config.outdir && (config.sourcemap === "inline" || config.sourcemap === true)) {
+    await Promise.all(
+      result.outputs
+        .filter((artifact) => artifact.path.endsWith(".js"))
+        .map(async (artifact) => {
+          const { code, encoded } = splitInlineMap(await artifact.text())
+          const map = encoded === undefined ? undefined : decodeInlineMap(encoded)
+          if (map) await Bun.write(artifact.path, withInlineMap(code, corrected(map, artifact.path)))
+        }),
     )
   }
   return result

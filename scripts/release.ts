@@ -13,7 +13,7 @@ import {
 import { availableParallelism, tmpdir } from "node:os"
 import { basename, dirname, join, resolve, sep } from "node:path"
 import { tokenize, type Token } from "../packages/hamur/src/scan/tokens.ts"
-import { commitsBetween, changelog, prependSection, previousTag, type Commit } from "./changelog.ts"
+import { changedPackages, changelog, commitsBetween, prependSection, previousTag, type Commit } from "./changelog.ts"
 import { isFrameworkPackage } from "../packages/hamur/src/shared/packages.ts"
 import { MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { registryURL, type Registry } from "../packages/hamur/src/cli/upgrade.ts"
@@ -1352,7 +1352,9 @@ async function commitsSince(root: string, tag: string): Promise<Commit[]> {
     .slice(1)
   if (parents.length < 2) return commitsBetween(root, tag, "HEAD")
   const own = await commitsBetween(root, parents[0], "HEAD")
-  const changed: Record<string, number> = Object.assign({}, ...own.map((commit) => commit.changed))
+  const changed = changedPackages(
+    await run(["git", "diff", "--no-renames", "--numstat", parents[0]!, "HEAD"], root, true),
+  )
   return [...own.map((commit) => ({ ...commit, changed })), ...(await commitsBetween(root, tag, parents[0]!))]
 }
 

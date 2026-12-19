@@ -29,12 +29,12 @@ describe("dockerRuntime", () => {
 })
 
 describe("dockerfile", () => {
-  test("bun runs on oven/bun:1.4-slim", () => {
+  test("bun runs on oven/bun:1.5-slim", () => {
     const text = dockerfile("bun")
-    expect(text).toContain("FROM oven/bun:1.4 AS build")
+    expect(text).toContain("FROM oven/bun:1.5 AS build")
     expect(text).toContain("RUN bun install --frozen-lockfile")
     expect(text).toContain("RUN bun run hamur build --preset bun")
-    expect(text).toContain("\nFROM oven/bun:1.4-slim\n")
+    expect(text).toContain("\nFROM oven/bun:1.5-slim\n")
     expect(text).toContain("COPY --from=build --chown=bun:bun /app/.output ./.output\nUSER bun\n")
     expect(text).toContain("ENV PORT=3000")
     expect(text).toContain("EXPOSE 3000")
@@ -56,7 +56,7 @@ describe("dockerfile", () => {
     expect(text).toContain('CMD ["node","-e","const t=process.env.HAMUR_SSL_KEY')
     expect(text).toContain('CMD ["node", ".output/server/index.mjs"]')
     expect(text).toContain("COPY --from=build --chown=node:node /app/.output ./.output\nUSER node\n")
-    expect(text).not.toContain("oven/bun:1.4-slim")
+    expect(text).not.toContain("oven/bun:1.5-slim")
     expect(text.split("\nFROM node:24-slim\n")[1]).not.toContain("node_modules")
   })
 

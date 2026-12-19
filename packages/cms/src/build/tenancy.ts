@@ -1,8 +1,27 @@
 import { addTemplate, addTenantSource, createResolver, type HamurContext } from "hamur/kit"
-import type { ResolvedCmsOptions } from "../types.ts"
+import type {} from "@hamur/auth"
+import type { AdminTenancy, ResolvedCmsOptions } from "../types.ts"
 
-/** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads, the content store among it. */
-export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: HamurContext): void {
+/** `cms.tenancy` as the admin reads it; a new site has the first plan of `cms.plans`. */
+function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | undefined {
+  if (tenancy === false) return undefined
+  const { baseDomain, signup, dnsResolver } = tenancy
+  const names = Object.keys(plans).length ? Object.keys(plans) : ["free"]
+  const isolations = Object.fromEntries(names.map((name) => [name, plans[name]?.isolation ?? tenancy.isolation]))
+  const plan = names[0]!
+  return {
+    baseDomain,
+    signup,
+    plan,
+    plans: isolations,
+    isolation: isolations[plan]!,
+    ...(dnsResolver === undefined ? {} : { dnsResolver }),
+  }
+}
+
+/** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants`, its gate and the handoff's single-use token; always, what the request step reads, the content store among it. */
+export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): void {
+  const { tenancy, admin } = options
   const { baseURL, trailingSlash, buildAssetsDir } = hamur.options.app
   addTemplate({
     filename: "cms/tenancy",
@@ -13,6 +32,7 @@ export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: Hamu
         `export const buildAssetsDir = ${JSON.stringify(buildAssetsDir)};`,
         `export const adminPath = ${JSON.stringify(admin.path)};`,
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
+        `export const tenancy = ${JSON.stringify(adminTenancy(options))};`,
         "",
       ].join("\n"),
   })
@@ -20,5 +40,7 @@ export function setupTenancy({ tenancy, admin }: ResolvedCmsOptions, hamur: Hamu
     filename: "cms/files",
     getContents: () => 'import store from "#hamur/content/store";\nexport { store };\n',
   })
-  if (tenancy !== false) addTenantSource(createResolver(import.meta.url).resolve("../server/tenant-source.ts"))
+  if (tenancy === false) return
+  addTenantSource(createResolver(import.meta.url).resolve("../server/tenant-source.ts"))
+  hamur.hooks.hook("auth:singleUse", (uses) => void uses.push("cms.tenancy"))
 }

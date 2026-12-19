@@ -4,7 +4,7 @@ Make a Hamur app with two pages and a server endpoint in five minutes.
 
 ## What you need
 
-Install [Bun](https://bun.sh) 1.4.5 or newer. Hamur uses it to run and build your app.
+Install [Bun](https://bun.sh) 1.5.0 or newer. Hamur uses it to run and build your app.
 
 ## Create an app
 

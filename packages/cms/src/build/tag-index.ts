@@ -1,7 +1,6 @@
 import { addTemplate, DiagnosticError, driverLabel, runtimeName, servesTenants, type HamurContext } from "hamur/kit"
 import { HAMUR_E7116 } from "../diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "../diagnostics/HAMUR_E7118.ts"
-import { HAMUR_E7119 } from "../diagnostics/HAMUR_E7119.ts"
 import { dbStorageDriver } from "./db.ts"
 
 /** The presets whose instances share no memory. */
@@ -40,14 +39,12 @@ type Rules = NonNullable<HamurContext["routeRules"]>
 
 const hasIsr = (rule: { isr?: unknown }): boolean => rule.isr === true || (typeof rule.isr === "number" && rule.isr > 0)
 
-/** The build error of the first rule that sets `isr` where `@hamur/cms` cannot purge it, or `undefined`. */
+/** The build error of the first rule that sets `isr` where `@hamur/cms` cannot purge it, or `undefined`; with tenants the core refuses `isr` itself. */
 export function isrProblem(rules: Rules, preset: string, tenants: boolean): DiagnosticError | undefined {
-  const runtime = runtimeName(preset)
-  if (runtime !== "vercel" && !(runtime === "netlify" && tenants)) return undefined
+  if (tenants || runtimeName(preset) !== "vercel") return undefined
   for (const [pattern, value] of Object.entries(rules)) {
     if (!(Array.isArray(value) ? value : [value]).some(hasIsr)) continue
-    const values = { pattern: JSON.stringify(pattern) }
-    return runtime === "vercel" ? new DiagnosticError(HAMUR_E7118, values) : new DiagnosticError(HAMUR_E7119, values)
+    return new DiagnosticError(HAMUR_E7118, { pattern: JSON.stringify(pattern) })
   }
   return undefined
 }

@@ -1,10 +1,12 @@
 import { expect, test } from "bun:test"
 import {
+  composeMappings,
   createSourceMapper,
   hasInlineMap,
   ignoreListOf,
   mergeMappings,
   throughInlineMap,
+  throughInlineMaps,
   withIgnoreList,
 } from "./sourcemap.ts"
 
@@ -52,6 +54,42 @@ test("mergeMappings joins pieces over one source and shifts each by its generate
   expect(at(3, 1)).toBeUndefined()
   expect(at(4, 1)).toMatchObject({ line: 11, column: 5 })
   expect(at(5, 1)).toMatchObject({ line: 12, column: 3 })
+})
+
+test.each([
+  ["the outer map", "AAAA,K", "AAAA", "AAAA,K"],
+  ["the inner map", "AAAA,KAAK", "AAAA,K", "AAAA,K"],
+  ["the outer map, before mapped code", "AAAA,K,KAAU", "AAAA", "AAAA,K,KAAA"],
+  ["the outer map, at the start of a line", "K,KAAA", "AAAA", "UAAA"],
+  ["neither map, on a line the inner map lacks", "AAAA,KACA", "AAAA", "AAAA,K"],
+])("composeMappings keeps code without a source in %s apart from the code before it", (_, outer, inner, composed) => {
+  expect(composeMappings(outer, inner)).toBe(composed)
+  expect(composeMappings(outer, [inner])).toBe(composed)
+})
+
+test("throughInlineMaps takes one module of a bundle's map to its file, blanks what the module lacks and leaves the others", () => {
+  const inner = {
+    version: 3,
+    sources: ["a.vue"],
+    sourcesContent: ["<a>\nsecret();\nb();\n"],
+    names: [],
+    mappings: "AAEA",
+  }
+  const compiled = `b();\n//# sourceMappingURL=data:application/json;base64,${btoa(JSON.stringify(inner))}`
+  const map = throughInlineMaps({
+    sources: ["x.ts", "app/a.vue", "y.ts"],
+    sourcesContent: ["x();", compiled, "y();"],
+    mappings: "AAAA,ICAA,IACA,ICDA",
+  })
+  expect(map.sources).toEqual(["x.ts", "app/a.vue", "y.ts"])
+  expect(map.sourcesContent).toEqual(["x();", "   \n         \nb();\n", "y();"])
+  expect(map.mappings.split(",")).toHaveLength(4)
+  const at = createSourceMapper(map)
+  expect(at(1, 1)).toMatchObject({ source: "x.ts", line: 1, column: 1 })
+  expect(at(1, 5)).toMatchObject({ source: "app/a.vue", line: 3, column: 1 })
+  expect(at(1, 13)).toMatchObject({ source: "y.ts", line: 1, column: 1 })
+  const plain = { sources: ["x.ts"], sourcesContent: ["x();"], mappings: "AAAA" }
+  expect(throughInlineMaps(plain)).toBe(plain)
 })
 
 test("throughInlineMap maps a position of a plugin output to the original, and leaves any other position alone", () => {

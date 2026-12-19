@@ -1,7 +1,7 @@
 import { createError } from "../../app/error.ts"
 import { stripBase } from "../../shared/url.ts"
 import { eventInternals, type HamurEvent } from "../event.ts"
-import { getRequestURL } from "../utils.ts"
+import { cdnMixesHosts, getRequestURL } from "../utils.ts"
 import type { McpResourceMetadata } from "./protocol.ts"
 
 /** An endpoint with `resourceMetadata`, as the build read it from the definition. */
@@ -43,7 +43,8 @@ export function createMcpMetadata(records: readonly McpMetadataRecord[]): McpMet
         bearer_methods_supported: ["header"],
       }
       // without app.origin the document names the request's own host, so no shared cache may hand it to another host
-      const cacheControl = eventInternals(event).origin ? "public, max-age=3600" : "private, max-age=3600"
+      const shared = eventInternals(event).origin !== undefined && !cdnMixesHosts(event)
+      const cacheControl = shared ? "public, max-age=3600" : "private, max-age=3600"
       return new Response(JSON.stringify(document), {
         headers: { "content-type": "application/json", "cache-control": cacheControl },
       })

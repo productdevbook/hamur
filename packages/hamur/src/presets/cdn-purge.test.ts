@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { setEnvValues } from "../runtime/env.ts"
-import { cloudflarePurge } from "./cloudflare.ts"
-import { netlifyPurge } from "./netlify.ts"
-import { vercelPurge } from "./vercel.ts"
+import { cdnPurgeState, setCdnPurge } from "../server/cache.ts"
+import cloudflare, { cloudflarePurge } from "./cloudflare.ts"
+import netlify, { netlifyPurge, netlifyPurgeReady } from "./netlify.ts"
+import vercel, { vercelPurge } from "./vercel.ts"
+import { setTenantResolver, type TenantResolver } from "../server/tenant-source.ts"
 
 interface Call {
   url: string
@@ -121,7 +123,7 @@ describe("netlify", () => {
   test("defaults to the function's SITE_ID and NETLIFY_PURGE_API_TOKEN, and sends nothing when either is missing", async () => {
     delete process.env.SITE_ID
     process.env.NETLIFY_PURGE_API_TOKEN = "token-from-netlify"
-    await netlifyPurge()(["posts"], "expire", () => {})
+    expect(await netlifyPurge()(["posts"], "expire", () => {})).toBe(false)
     expect(calls).toEqual([])
     process.env.SITE_ID = "site-from-netlify"
     await netlifyPurge()(["posts"], "stale", () => {})
@@ -133,8 +135,10 @@ describe("netlify", () => {
     expect(calls.map((call) => [call.authorization, call.body])).toEqual([
       ["Bearer token-from-netlify", { site_id: "site-1", cache_tags: ["posts"] }],
     ])
+    expect(netlifyPurgeReady()).toBe(true)
     calls = []
     delete process.env.NETLIFY_PURGE_API_TOKEN
+    expect([netlifyPurgeReady(), netlifyPurgeReady({ token: TOKEN })]).toEqual([false, true])
     await netlifyPurge({ siteId: "site-1" })(["posts"], "expire", () => {})
     expect(calls).toEqual([])
   })
@@ -177,4 +181,47 @@ describe("vercel", () => {
     ).rejects.toThrow('server.cdnPurge.vercel.token reads env "VERCEL_TOKEN", which is not set')
     expect(calls).toEqual([])
   })
+})
+
+test("cdnPurgeState is none without a CDN that keeps answers, and tells whether the CDN of vercel and netlify can be purged", () => {
+  const handler = { fetch: async () => new Response() }
+  const saved = process.env.NETLIFY_PURGE_API_TOKEN
+  delete process.env.NETLIFY_PURGE_API_TOKEN
+  try {
+    expect(cdnPurgeState()).toBe("none")
+    vercel(handler)
+    expect(cdnPurgeState()).toBe("no-credentials")
+    vercel(handler, { cdnPurge: { projectId: "prj_1", token: TOKEN } })
+    expect(cdnPurgeState()).toBe("ready")
+    netlify(handler)
+    expect(cdnPurgeState()).toBe("no-credentials")
+    netlify(handler, { cdnPurge: { siteId: "site-1", token: TOKEN } })
+    expect(cdnPurgeState()).toBe("ready")
+    cloudflare(handler as unknown as Parameters<typeof cloudflare>[0], { cdnPurge: { zoneId: "zone-1", token: TOKEN } })
+    expect(cdnPurgeState()).toBe("none")
+  } finally {
+    setCdnPurge(undefined)
+    if (saved !== undefined) process.env.NETLIFY_PURGE_API_TOKEN = saved
+  }
+})
+
+test("in an app with tenants cdnPurgeState is none on netlify without credentials, and still no-credentials on vercel", () => {
+  const handler = { fetch: async () => new Response() }
+  const saved = process.env.NETLIFY_PURGE_API_TOKEN
+  delete process.env.NETLIFY_PURGE_API_TOKEN
+  try {
+    netlify(handler)
+    setTenantResolver({ active: false } as TenantResolver)
+    expect(cdnPurgeState()).toBe("no-credentials")
+    setTenantResolver({ active: true } as TenantResolver)
+    expect(cdnPurgeState()).toBe("none")
+    netlify(handler, { cdnPurge: { siteId: "site-1", token: TOKEN } })
+    expect(cdnPurgeState()).toBe("ready")
+    vercel(handler)
+    expect(cdnPurgeState()).toBe("no-credentials")
+  } finally {
+    setTenantResolver(undefined)
+    setCdnPurge(undefined)
+    if (saved !== undefined) process.env.NETLIFY_PURGE_API_TOKEN = saved
+  }
 })

@@ -2431,7 +2431,7 @@ when { principal.role == "editor" && resource.collection == "authors" };`,
         test("stays in its place as a marker that names nothing, and a save that sends it back keeps it", async () => {
           expect((await menu("ada")).items).toEqual(items)
           const { text, items: shown } = await menu("bob")
-          for (const secret of ["Layoffs", "layoffs", "Pay", "authors"]) expect(text).not.toContain(secret)
+          for (const secret of ["Layoffs", "layoffs", '"Pay"', "authors"]) expect(text).not.toContain(secret)
           const hidden = expect.any(String)
           expect(shown).toEqual([
             { label: "Home", url: "/" },

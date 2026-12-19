@@ -19,10 +19,6 @@
   ],
   "packages/adapter-qwik/src/optimize.ts": [
     {
-      "message": "`@hamur/adapter-qwik: ${path} imports ${name} from itself and does not export it`",
-      "reason": "fault"
-    },
-    {
       "message": "`@hamur/adapter-qwik: the optimizer emitted no module for ${path}`",
       "reason": "fault"
     }

@@ -117,7 +117,7 @@ test(
         {
           code: "HAMUR_E5103",
           message:
-            '@hamur/auth: single-use tokens need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite',
+            '@hamur/auth: consumeAuthToken needs an atomic increment for single-use tokens; the "session" mount uses cloudflare-kv on the cloudflare preset; set storage.session to dbStorage({{}}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage',
         },
         {},
       ),
@@ -131,7 +131,7 @@ test(
         {
           code: "HAMUR_E5103",
           message:
-            '@hamur/auth: single-use tokens need an atomic increment; the "session" mount has encrypt, whose increment is not atomic; mount storage.session on redis, db or sqlite',
+            '@hamur/auth: consumeAuthToken needs an atomic increment for single-use tokens; the "session" mount has encrypt, whose increment is not atomic; set storage.session to dbStorage({{}}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage',
         },
         {},
       ),
