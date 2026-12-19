@@ -2,6 +2,7 @@ import { setUserSession } from "@hamur/auth/server"
 import { createError, defineHandler, hashPassword, verifyPassword } from "hamur/server"
 import type { StandardSchemaV1 } from "hamur/server"
 import { findByEmail } from "./accounts.ts"
+import { accountLimit, addressLimit, guessLimit } from "./attempts.ts"
 
 const credentials: StandardSchemaV1<unknown, { email: string; password: string }> = {
   "~standard": {
@@ -21,6 +22,7 @@ let decoy: Promise<string> | undefined
 export const login = defineHandler({
   route: "/auth/login",
   method: "POST",
+  middleware: [addressLimit, guessLimit, accountLimit],
   input: credentials,
   async handler({ email, password }, { event }) {
     const account = await findByEmail(email)

@@ -1,4 +1,5 @@
 import { hashPassword } from "hamur/server"
+import { normalizeEmail } from "./utils/email.ts"
 
 export interface Account {
   id: string
@@ -21,5 +22,5 @@ function all(): Promise<Account[]> {
 }
 
 export const findByEmail = async (email: string) =>
-  (await all()).find((account) => account.email === email.trim().toLowerCase())
+  (await all()).find((account) => account.email === normalizeEmail(email))
 export const findById = async (id: string) => (await all()).find((account) => account.id === id)
