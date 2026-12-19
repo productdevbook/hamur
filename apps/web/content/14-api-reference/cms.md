@@ -237,18 +237,18 @@ A collection the site does not have, one of another site and one with `expose: f
 
 The same paths take writes, from a server with an [access token](/api-reference/auth#requireaccesstoken) of `@hamur/auth` or from a page of the site with the session of the signed-in user. They make the changes the admin makes, in the same [write batch](#publishing), with the same checks:
 
-| Route                                      | Body                                        | Answer                                                                  |
-| ------------------------------------------ | ------------------------------------------- | ----------------------------------------------------------------------- |
-| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }`      | 201 `{ id, version }`: a draft                                          |
-| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`          | 200 `{ version }`                                                       |
-| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                  | 200 `{ version, status }`; an `at` later than now schedules it          |
-| `POST …/<id>/unpublish`                    | `{ version }`                               | 200 `{ version, status }`                                               |
-| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                               | 200 `{ version }`: it is in the trash                                   |
-| `POST …/<id>/restore`                      | `{ version }`                               | 200 `{ version, status }`: it is out of the trash, in the status it had |
-| `DELETE …/<id>?purge=1`                    | `{ version }`                               | 200 `{ id }`: an entry that is in the trash already is gone             |
-| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, replaces? }` | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                |
-| `POST /api/_cms/media/<id>/complete`       | none                                        | 200 the file of the library                                             |
-| `POST /api/_cms/media/<id>/cancel`         | none                                        | 200 `{ id }`, for the user who reserved the upload                      |
+| Route                                      | Body                                              | Answer                                                                  |
+| ------------------------------------------ | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }`            | 201 `{ id, version }`: a draft                                          |
+| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`                | 200 `{ version }`                                                       |
+| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                        | 200 `{ version, status }`; an `at` later than now schedules it          |
+| `POST …/<id>/unpublish`                    | `{ version }`                                     | 200 `{ version, status }`                                               |
+| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                                     | 200 `{ version }`: it is in the trash                                   |
+| `POST …/<id>/restore`                      | `{ version }`                                     | 200 `{ version, status }`: it is out of the trash, in the status it had |
+| `DELETE …/<id>?purge=1`                    | `{ version }`                                     | 200 `{ id }`: an entry that is in the trash already is gone             |
+| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, alt?, replaces? }` | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                |
+| `POST /api/_cms/media/<id>/complete`       | none                                              | 200 the file of the library                                             |
+| `POST /api/_cms/media/<id>/cancel`         | none                                              | 200 `{ id }`, for the user who reserved the upload                      |
 
 `data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
 
@@ -281,7 +281,7 @@ Every route is in the document of [`server.openapi`](/server#turn-on-the-documen
 
 #### Drafts
 
-`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
+`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version, publishedAt? }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. `publishedAt` is when it was published or is to be; an unpublish keeps it, and an entry that never was has none. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
 
 It needs the token or the session a write needs, with the same 401 and 403. `Cms::readDrafts` is asked on each entry: a list leaves out those it forbids, so a member who may read none gets `[]`, and a single one answers 403 `{"message":"Forbidden"}`. A request for drafts is never answered with published content in their place, and any other value is a 400: `drafts must be 1 (got "yes")`. Every answer, a refusal too, carries `cache-control: private, no-store`, and no cache of a route rule keeps it.
 
@@ -700,7 +700,7 @@ A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant
 
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
-1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. `alt` is the alternative text of the new file. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
 2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
 3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names, [without its metadata](#what-is-removed-from-a-file), and puts the file in the library with its real type, width and height. Its `bytes` are those of the copy, which may be fewer than were sent.
 
@@ -1054,7 +1054,7 @@ A change writes two audit rows with the action `platform`: the base site's names
 
 ### Import from WordPress
 
-[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections` and `GET media`, set the alternative text of a file with `PATCH media/<id>` and add a redirect with `POST redirects`. Without it they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
+[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections` and `GET media`, and add a redirect with `POST redirects`, which for a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. Without it they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
 
 @include samples/cms/import-wordpress.sh
 
@@ -1072,13 +1072,13 @@ The posts go to the collection `posts` and the pages to `pages`; `--map <type>=<
 | images and files of the old site                                       | the [media library](#the-media-library), in the folder `wordpress/<host>/<year>/<month>`, with their alternative text                                                                          |
 | links to what is imported                                              | links to its new address, those such as `/?p=12` too                                                                                                                                           |
 
-`date` is in UTC. An export that leaves the UTC date of an entry out has the local one, which is read with the time difference of the entry nearest to it. An author is the name in the field `author`: no account is made and no mail is sent.
+`date` is in UTC, or for a field of `format: "date"` the day the old site showed. An export that leaves the UTC date of an entry out has the local one, which is read with the time difference of the entry nearest to it. An author is the name in the field `author`: no account is made and no mail is sent.
 
-**Old addresses.** A live entry whose address changes gets a [redirect](#redirects-and-slug-changes) from the old one. An address with a query, such as `/?p=12`, gets none, since a redirect answers a path; the report counts them.
+**Old addresses.** A live entry whose address changes gets a [redirect](#redirects-and-slug-changes) from the old one. An address with a query, such as `/?p=12`, gets none, since a redirect answers a path; the report counts them. Nor does one the new site answers already, with a page of the app, a public file, an entry or another redirect: before it adds one, the import asks the site for the old path as a visitor does, without the token, and goes on only after a 404 or a 410. It names each one it left out, `no redirect from /pricing: the site answers it already (200)`. A site that answers every path, with a sign-in page for one, gets no redirect this way.
 
-**What has no counterpart.** A shortcode stays in the text as it is written, `[contact-form id="1"]`, and a block that the server of WordPress draws becomes a paragraph that names it, `[acme/form title="Write to us"]`. Captions, galleries, embeds, players and saved blocks are converted. Scripts, style sheets, event handlers, unsafe links and form controls are taken out, and a frame becomes a link to its address. Comments, menus, custom fields and revisions are not imported. The report names each of these with its count and the first entry that has it.
+**What has no counterpart.** A shortcode stays in the text as it is written, `[contact-form id="1"]`, and a block that the server of WordPress draws becomes a paragraph that names it, `[acme/form title="Write to us"]`. Captions, galleries, embeds, players and saved blocks are converted. Scripts, style sheets, event handlers, unsafe links and form controls are taken out, and a frame becomes a link to its address. Comments, menus, custom fields and revisions are not imported. A link to an address that is not in the file stays as it is. An entry of more than 8 MB or 50 000 nodes, or whose saved blocks or galleries make it longer, is refused and named. The report names each of these with its count and the first entry that has it.
 
-**Run it again.** An entry and a file keep the same id or mark from run to run, so a second run passes over what is there, what you edited or put in the trash too, and one that was stopped goes on where it ended. Only an entry you deleted for good comes back. The last line sums it up:
+**Run it again.** An entry and a file keep the same id or mark from run to run, so a second run passes over what is there, what you edited, emptied or put in the trash too, and one that was stopped goes on where it ended. An entry whose files could not be fetched gets them in a later run, while its text is still the one the import wrote. Only an entry you deleted for good comes back. Start one import of a site at a time: two at once write no entry twice, but may upload a file twice. The last line sums it up:
 
 ```
 imported 412 posts, 23 pages, 1 210 media; skipped 3 (exists); 7 shortcodes left as text
@@ -1086,7 +1086,7 @@ imported 412 posts, 23 pages, 1 210 media; skipped 3 (exists); 7 shortcodes left
 
 An entry the site refuses, over the [plan](#plans-and-usage) of the site for one, is named with the answer, `not imported: "Hello" (post 12): …`, and the others go on; so is a file that cannot be fetched, whose old address then stays in the text. The exit code is 1 after either.
 
-**The file is not trusted.** It is read as a stream, as UTF-8, and refused with a document type declaration, so no entity of it names another file or grows. Files are fetched over `http` and `https` only, from no address of the machine or its network, after each redirect too, with at most 500 MB and 10 minutes for one, and kept only when their bytes are a picture, a video, audio or a PDF. The limits of the site's own [media library](#the-media-library) count as well.
+**The file is not trusted.** It is read as a stream, as UTF-8, and refused with a document type declaration, so no entity of it names another file or grows. Files are fetched over `http` and `https` only, from no address of the machine or its network, after each redirect too, with at most 500 MB and 10 minutes for one; a busy answer and a broken line are tried 4 times. They are kept only when their bytes are a picture, a video, audio or a PDF. What the command prints has the control characters of the file written out, such as `\u009b`. The limits of the site's own [media library](#the-media-library) count as well.
 
 ### Suspend, export and delete a site
 
