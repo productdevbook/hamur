@@ -5,6 +5,7 @@ import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator, NavigatorOptions } from "./index.ts"
 import { serverFunctionStub } from "../server-function-call.ts"
 import { asyncDataKey } from "../async-data.ts"
+import { startPreviewMode, type DraftPage } from "../preview.ts"
 import * as offlineRetryFeature from "../offline-retry.ts"
 import {
   actionSetup,
@@ -44,6 +45,33 @@ beforeEach(() =>
 afterEach(() => {
   uninstall(navigator)
   navigator = undefined
+})
+
+test("under draft mode a script of the page paints it again with other load data, with no request; a visitor's page leaves no way to", async () => {
+  const key = Symbol.for("hamur.draftPage")
+  const shared = () => (globalThis as Record<symbol, unknown>)[key] as DraftPage | undefined
+  try {
+    const respond = dataOr(() => answer({ type: "success", status: 200 }))
+    await actionSetup(respond).onTodos()
+    expect(shared()).toBeUndefined()
+    uninstall(navigator)
+    install()
+    const app = testApp()
+    startPreviewMode(app, true)
+    const { sent, updates, onTodos } = actionSetup(respond, { app })
+    await onTodos()
+    const data = { ...shared()!.data(), todos: { items: ["typed"] } }
+    shared()!.show(data)
+    await settle()
+    expect([sent.length, updates.at(-1)?.path, updates.at(-1)?.data, shared()!.data()]).toEqual([
+      0,
+      "/todos",
+      data,
+      data,
+    ])
+  } finally {
+    delete (globalThis as Record<symbol, unknown>)[key]
+  }
 })
 
 test("a refresh() asked while another is in flight, after its tick, runs once more when it ends, so data a later mutation changed is read", async () => {

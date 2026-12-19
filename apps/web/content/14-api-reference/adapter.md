@@ -984,6 +984,18 @@ Whether the server answered the first page as a draft request (the payload's `dr
 function previewDraft(app: AppContext): boolean
 ```
 
+### `DraftPage`
+
+What the browser runtime leaves at `globalThis[Symbol.for("hamur.draftPage")]` when the server answered the first page as a draft request, for a script that is not part of the app's bundle, such as the [live preview](/api-reference/cms#live-preview) of `@hamur/cms`. With it the script shows other data on the page without asking the server: `app.asyncData.setData(key, data)` for what `useAsyncData` read, `show(data)` for what `load` returned. A page a visitor gets has no such global, and neither has one without an app in the browser (`app.scripts: false`, a page of islands).
+
+```ts
+interface DraftPage {
+  app: AppContext
+  data(): Record<string, unknown> // the load data of the page on screen
+  show(data: Record<string, unknown>): void // paints the page again with it: no request, no history entry
+}
+```
+
 ### `createAppContext`, `CreateAppContextOptions`
 
 Makes the app context (`AppContext` of `hamur/app`): one per request on the server, one per page load in the browser.

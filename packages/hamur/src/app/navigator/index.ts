@@ -152,6 +152,7 @@ import { browserHistory, checkedState, createHistory, entryState, sameState, typ
 import { createSwap, sameParams } from "./swap.ts"
 import { createAssets, PREFETCHED_MARK } from "./assets.ts"
 import { setLayoutTarget } from "../page-layout.ts"
+import { previewDraft, shareDraftPage } from "../preview.ts"
 import {
   setNavigationHookTarget,
   setNavigationTiming,
@@ -1677,5 +1678,17 @@ export function createNavigator({
       )
     },
   })
+  if (previewDraft(app))
+    shareDraftPage({
+      app,
+      data: () => (state.shownPayload.data ?? {}) as Record<string, unknown>,
+      show(data) {
+        if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+        const next = (state.shownPayload = { ...state.shownPayload, data })
+        void repaint(() => next !== state.shownPayload || state.destroyed, next).catch((error) =>
+          logClient("error", error),
+        )
+      },
+    })
   return navigator
 }

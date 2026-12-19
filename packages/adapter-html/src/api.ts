@@ -86,7 +86,7 @@ import {
   registerSnapshot,
 } from "hamur/adapter"
 import type { LinkDefaults, LinkSlot, Navigation, ResolvedLinkDefaults, UseLinkOptions } from "hamur/adapter"
-import { diagnosticURL, noteOutlet, prehydrate } from "hamur/adapter"
+import { diagnosticURL, noteOutlet, prehydrate, previewDraft } from "hamur/adapter"
 import type { DiagnosticCode } from "hamur/adapter"
 import type {
   Settled,
@@ -1367,15 +1367,16 @@ interface Hold {
 let holds: Hold[] = []
 
 // Every key a paint read stays subscribed until a later paint has subscribed its own, so the store never purges an
-// entry the page still shows; the earlier paint's keys are let go only then, purged and their runs aborted.
-function holdForPaint(store: AsyncData, key: string, pending: boolean): void {
+// entry the page still shows; the earlier paint's keys are let go only then, purged and their runs aborted. A paint
+// that `follows` is painted again by every change of a settled entry, else only by the first value of one it waited for.
+function holdForPaint(store: AsyncData, key: string, pending: boolean, follows: boolean): void {
   const paint = paintCount()
   let hold = holds.find((item) => item.paint === paint && item.store === store && item.key === key)
   if (!hold) {
     const created: Hold = { paint, store, key, waiting: false, stop: () => {} }
     created.stop = store.subscribe(key, () => {
       const status = store.get(key)?.status
-      if (!created.waiting || status === "pending" || status === "idle") return
+      if (!(created.waiting || follows) || status === "pending" || status === "idle") return
       created.waiting = false
       queueMicrotask(() => repaintWithData(paint))
     })
@@ -1467,6 +1468,7 @@ function keyedAsyncData<T, R, K extends keyof T & string, D>(
       key,
       entry.status === "pending" ||
         (store.hydrating && server === false && immediate !== false && entry.status === "idle"),
+      previewDraft(app),
     )
   const read = () => store.get<T>(key) ?? entry
   const refresh = () => refreshCached(app, key, handler, settings, getCachedData, "refresh:manual")
