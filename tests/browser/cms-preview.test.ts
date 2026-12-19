@@ -188,7 +188,9 @@ browserDescribe("the live preview of the CMS", () => {
           await typeAfter("Inside", " :nope{}")
           await click(page, button("Save"))
           await shows(page, `${NOTICE}.startsWith("Not saved. Body: Line 4: Nope is no block of this site")`, true)
-          await page.evaluate(`${area}.value = ${area}.value.replace(" :nope{}", "")`)
+          await page.evaluate(
+            `((area) => { area.value = area.value.replace(" :nope{}", ""); area.dispatchEvent(new Event("input", { bubbles: true })) })(${area})`,
+          )
           expect(await saved(page)).toEqual([["p", {}, "Hello ", ["em", {}, "there"]], callout])
           await click(page, button("Markdown"))
           await shows(page, `${text("Hello there")} !== undefined`, true)
