@@ -298,7 +298,7 @@ describe("a tenant source", () => {
       })
       const handler = createAppHandler({
         routes: [route("index", "/")],
-        adapter: { render: async (ctx: RenderContext) => ({ body: JSON.stringify(await call(ctx.app.fetch)) }) },
+        adapter: { render: async (ctx: RenderContext) => ({ body: JSON.stringify(await call(ctx.app.fetch!)) }) },
         rootId: "r",
         runtime: { name: "bun" },
         asyncContext: () => new AsyncLocalStorage<RequestStore>(),

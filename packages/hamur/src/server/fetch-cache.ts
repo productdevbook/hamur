@@ -16,7 +16,7 @@ import { checkCacheTag, pathTag } from "./cache-tag.ts"
 import { shown } from "./cache-key.ts"
 import { requestStore } from "./context.ts"
 import { skipsCaches } from "./draft.ts"
-import { createEvent, eventInternals, reportError } from "./event.ts"
+import { createEvent, eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { sharedCredential, takeLive, type BufferedAnswer, type FetchCacheCall } from "./fetch.ts"
 import type { ServerCacheOptions } from "../shared/fetch.ts"
 

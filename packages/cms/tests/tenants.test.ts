@@ -610,7 +610,9 @@ const CONFIG = (runtime: Runtime, database: string) =>
     '  site: { url: "https://base.test", name: "Base", description: "The base site", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test", name: "Alpha" }] },',
     "  server: { graphql: true },",
     '  routeRules: { "/test/swr": { swr: 60 } },',
-    ...(runtime === "cloudflare" ? ['  storage: { "cache:tags": dbStorage({}), data: dbStorage({}) },'] : []),
+    ...(runtime === "cloudflare"
+      ? ['  storage: { "cache:tags": dbStorage({}), data: dbStorage({}), session: dbStorage({}) },']
+      : []),
     "  use: [",
     '    content({ api: { rest: true, graphql: true }, raw: true, llms: { title: "Base", description: "All of it", sections: [{ title: "Posts", collection: "posts" }] } }),',
     runtime === "cloudflare"
@@ -1018,15 +1020,22 @@ for (const runtime of RUNTIMES) {
 
       test("a cached answer holds the url and the indexable of its own site, also after its primary domain changed", async () => {
         const made = (url: string, indexable: boolean) => ({ url, name: "Sigma", indexable })
+        const second = at(S, "only-s.test")
         const primary = (host: string) => write(S, "PATCH", "domains/" + host, { primary: true }, 200)
+        await signIn(S.user, second.host)
         for (const round of [1, 2]) {
           expect([round, await body(at(S, "n.test"), "/test/site")]).toEqual([round, made("https://n.test", false)])
           expect([round, await body(M, "/test/site")]).toEqual([round, made("https://mu.test", true)])
           expect([round, await body(S, "/test/site")]).toEqual([round, made("https://s.test", true)])
         }
-        await primary("only-s.test")
-        expect(await body(S, "/test/site")).toEqual(made("https://only-s.test", true))
-        await primary("s.test")
+        try {
+          await primary(second.host)
+          expect(await body(S, "/test/site")).toEqual(made("https://only-s.test", true))
+          await primary(S.host)
+        } finally {
+          // from the primary host, so the tests after this one find the site as it was also when it fails
+          await call(second, admin("domains/" + S.host), { method: "PATCH", json: { primary: true } })
+        }
         expect(await body(S, "/test/site")).toEqual(made("https://s.test", true))
       })
 

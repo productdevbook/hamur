@@ -148,7 +148,7 @@ async function migrationsOf(dialect: Dialect) {
 const TABLES = ["tenants", "domains", "memberships", "menus", "entries", "revisions", "audit"].map(
   (name) => `cms_${name}`,
 )
-const taken = (slug: string) => [409, { message: `The address ${slug}.sites.example.com is taken` }]
+const taken = (slug: string): [number, unknown] => [409, { message: `The address ${slug}.sites.example.com is taken` }]
 const statusOf = async (id: string) =>
   (await db.first<{ status: string }>`select status from cms_tenants where id = ${id}`)?.status
 
@@ -441,7 +441,7 @@ function suite(
           },
         })
         expect(await lookup("www.shop.com")).toBeUndefined()
-        const none = [
+        const none: [number, unknown] = [
           409,
           {
             message: `No TXT record "${added.record.value}" at _hamur.www.shop.com yet; a change of DNS can take a while to show`,
@@ -911,7 +911,7 @@ function suite(
 
       test("another site's domain is not found, and only a member who may change the settings sees or writes one", async () => {
         await add("shop.com")
-        const none = [404, { message: 'no domain "shop.com" on this site' }]
+        const none: [number, unknown] = [404, { message: 'no domain "shop.com" on this site' }]
         expect(await check("shop.com", grace)).toEqual(none)
         expect(await domains("/shop.com", { ...grace, method: "DELETE" })).toEqual(none)
         expect(await domains("/shop.com", { ...grace, method: "PATCH", json: { primary: true } })).toEqual(none)
