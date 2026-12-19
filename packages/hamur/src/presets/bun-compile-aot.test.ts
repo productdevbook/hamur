@@ -46,7 +46,7 @@ interface Server {
 async function residentMb(pid: number): Promise<number | undefined> {
   if (process.platform === "win32") return undefined
   const ps = Bun.spawn(["ps", "-o", "rss=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" })
-  return Number((await ps.stdout.text()).trim()) / 1024
+  return Number((await new Response(ps.stdout).text()).trim()) / 1024
 }
 
 async function start(directory: string): Promise<Server> {
