@@ -97,6 +97,76 @@ test("an onResolve with a namespace runs for every import of a module in it and 
   expect(text).toContain("beside ran")
 })
 
+const ATTRIBUTES = {
+  "entry.ts": [
+    'import a from "./a.data" with { type: "text" }',
+    'import b from "./b.txt"',
+    'export { default as c } from "./c.data" with { type: "text" }',
+    'const load = () => import("./d.data", { with: { type: "text" } })',
+    "console.log(a, b, load)",
+    "",
+  ].join("\n"),
+  "a.data": "text a\n",
+  "b.txt": "text b\n",
+  "c.data": "text c\n",
+  "d.data": "text d\n",
+}
+const TYPES = { "./a.data": "text", "./b.txt": null, "./c.data": "text", "./d.data": "text" }
+
+test("an onResolve gets the attributes of each import in a build", async () => {
+  const root = await folder(ATTRIBUTES)
+  const types: Record<string, string | null> = {}
+  const result = await Bun.build({
+    entrypoints: [join(root, "entry.ts")],
+    throw: false,
+    plugins: [
+      {
+        name: "attributes",
+        setup(build) {
+          build.onResolve({ filter: /\.(?:data|txt)$/ }, (args) => {
+            types[args.path] = args.with?.type ?? null
+            return undefined
+          })
+        },
+      },
+    ],
+  })
+  expect(result.logs.map(String)).toEqual([])
+  expect(types).toEqual(TYPES)
+})
+
+test("an onResolve gets the attributes of each import in the dev bundler", async () => {
+  const server = await bunPage(ATTRIBUTES, {
+    plugin: `import { appendFileSync } from "node:fs"
+export default {
+  name: "attributes",
+  setup(build: Bun.PluginBuilder) {
+    build.onResolve({ filter: /\\.(?:data|txt)$/ }, (args) => {
+      appendFileSync(import.meta.dir + "/types.log", JSON.stringify([args.path, args.with?.type ?? null]) + "\\n")
+      return undefined
+    })
+  },
+}
+`,
+  })
+  cleanups.push(server.stop)
+  expect((await fetch(server.origin)).status).toBe(200)
+  const lines = (await Bun.file(join(server.root, "types.log")).text()).trim().split("\n")
+  expect(Object.fromEntries(lines.map((line) => JSON.parse(line) as [string, string | null]))).toEqual(TYPES)
+})
+
+test("a build loads one file as text and as a URL", async () => {
+  const root = await folder({
+    "entry.ts": 'import raw from "./a.svg" with { type: "text" }\nimport url from "./a.svg"\nconsole.log(raw, url)\n',
+    "a.svg": "<svg>marked</svg>\n",
+  })
+  const result = await Bun.build({ entrypoints: [join(root, "entry.ts")], throw: false })
+  expect(result.logs.map(String)).toEqual([])
+  const text = await result.outputs.find(({ kind }) => kind === "entry-point")!.text()
+  expect(text).toContain("<svg>marked</svg>")
+  expect(text).toMatch(/a-[a-z0-9]+\.svg/)
+})
+
 // oven-sh/bun#50662
 test("a stylesheet a plugin resolved is on the page again once it is fixed, when the page was asked for while it failed to build", async () => {
   const style = '@import "./base.css";\nbody { color: red; }\n'

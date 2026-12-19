@@ -230,14 +230,20 @@ test("a url() that does not resolve is left to Bun, which fails the build", asyn
 
 const SVG = `<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>`
 
-async function buildAll(files: Record<string, string>) {
-  const app = await createApp({
-    "app/a.svg": SVG,
-    "app/b.svg": `${SVG}<!--b-->`,
-    "app/c.svg": `${SVG}<!--c-->`,
-    ...files,
-  })
+async function buildAll(files: Record<string, string>, options?: string) {
+  const app = await createApp(
+    {
+      "app/a.svg": SVG,
+      "app/b.svg": `${SVG}<!--b-->`,
+      "app/c.svg": `${SVG}<!--c-->`,
+      ...files,
+    },
+    ...(options
+      ? [`import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => (${options}));`]
+      : []),
+  )
   apps.push(app)
+  if (options) await linkPackages(app.root)
   const hamur = await createContext({ rootDir: app.root })
   await buildOutput(hamur)
   const texts = async (dir: string, extension: RegExp) =>
@@ -274,18 +280,64 @@ test("a dynamic import with type text is Bun's too", async () => {
   expect(client).not.toMatch(/\/_hamur\/b-[a-z0-9]+\.svg/)
 })
 
-test("two importers giving one file different types fail the build", async () => {
-  const app = await createApp({
-    "app/a.svg": SVG,
-    "app/pages/index.ts": `import raw from "../a.svg" with { type: "text" };\nexport default () => raw;`,
-    "app/pages/about.ts": `import url from "../a.svg" with { type: "file" };\nexport default () => url;`,
-  })
-  apps.push(app)
-  const hamur = await createContext({ rootDir: app.root })
-  await expect(buildClient(hamur)).rejects.toThrow(
-    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; a file takes one type per build`,
+test("a file imported with type text and as a URL is both, from two importers and from one", async () => {
+  for (const files of [
+    {
+      "app/pages/index.ts": `import raw from "../a.svg" with { type: "text" };\nexport default () => raw;`,
+      "app/pages/about.ts": `import url from "../a.svg" with { type: "file" };\nexport default () => url;`,
+    },
+    {
+      "app/pages/index.ts": `import raw from "../a.svg" with { type: "text" };\nimport url from "../a.svg";\nexport default () => raw + url;`,
+    },
+  ]) {
+    const { client, server } = await buildAll(files)
+    for (const bundle of [client, server]) {
+      expect(bundle).toContain("<circle r=")
+      expect(bundle).toMatch(/\/_hamur\/a-[a-z0-9]+\.svg/)
+    }
+  }
+}, 30_000)
+
+test("a module a plugin makes imports an asset as text and as a URL", async () => {
+  const plugin = `{ name: "art", setup(build) {
+    build.onResolve({ filter: /^virtual:art$/ }, () => ({ path: "art", namespace: "art" }));
+    build.onLoad({ filter: /./, namespace: "art" }, () => ({
+      contents: 'import raw from "./a.svg" with { type: "text" };\\nimport url from "./b.svg";\\nexport default raw + url;',
+      loader: "js",
+      resolveDir: import.meta.dir + "/app",
+    }));
+  } }`
+  const { client, server } = await buildAll(
+    { "app/pages/index.ts": `import art from "virtual:art";\nexport default () => art;` },
+    `{ framework: "fake", build: { plugins: [${plugin}] } }`,
   )
-})
+  for (const bundle of [client, server]) {
+    expect(bundle).toContain("<circle r=")
+    expect(bundle).toMatch(/\/_hamur\/b-[a-z0-9]+\.svg/)
+    expect(bundle).not.toMatch(/\/_hamur\/a-[a-z0-9]+\.svg/)
+  }
+}, 30_000)
+
+test.each([
+  [
+    "vue",
+    `<script setup lang="ts">\nimport raw from "../a.svg" with { type: "text" };\nimport url from "../b.svg";\nconst load = () => import("../c.svg", { with: { type: "text" } });\n</script>\n\n<template>\n  <p @click="load">{{ raw }} {{ url }}</p>\n</template>\n`,
+  ],
+  [
+    "svelte",
+    `<script lang="ts">\n  import raw from "../a.svg" with { type: "text" };\n  import url from "../b.svg";\n  const load = () => import("../c.svg", { with: { type: "text" } });\n</script>\n\n<button type="button" onclick={load}>{raw} {url}</button>\n`,
+  ],
+])(
+  "the attribute of an import in a .%s file picks the loader",
+  async (framework, page) => {
+    const { client } = await buildAll({ [`app/pages/index.${framework}`]: page }, `{ framework: "${framework}" }`)
+    expect(client).toContain("<circle r=")
+    expect(client).toContain("<!--c-->")
+    expect(client).toMatch(/\/_hamur\/b-[a-z0-9]+\.svg/)
+    expect(client).not.toMatch(/\/_hamur\/[ac]-[a-z0-9]+\.svg/)
+  },
+  60_000,
+)
 
 test.each([
   [
@@ -342,18 +394,6 @@ test("a module plugin that loads .scss takes precedence over the preprocessor gu
     )
   ).join("\n")
   expect(css).toContain(".stubbed")
-})
-
-test("a file imported with type text and as a URL fails the build naming both types", async () => {
-  const app = await createApp({
-    "app/a.svg": SVG,
-    "app/pages/index.ts": `import raw from "../a.svg" with { type: "text" };\nimport url from "../a.svg";\nexport default () => raw + url;`,
-  })
-  apps.push(app)
-  const hamur = await createContext({ rootDir: app.root })
-  await expect(buildClient(hamur)).rejects.toThrow(
-    `HAMUR_E1424 app/a.svg is imported with type "text" and type "file"; a file takes one type per build`,
-  )
 })
 
 const text = (value: string): number[] => [...value].map((char) => char.charCodeAt(0))

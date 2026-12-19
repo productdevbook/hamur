@@ -1,5 +1,3 @@
-import { readFileSync, statSync } from "node:fs"
-
 const IMPORT_SPECIFIER =
   /(?:\bfrom\s*|\bimport\s*\(?\s*)(["'])([^"'\n]+)\1(?:\s*,\s*\{\s*with\s*:\s*\{\s*type\s*:\s*(["'])([\w-]+)\3|\s*(?:with|assert)\s*\{\s*type\s*:\s*(["'])([\w-]+)\5)?/g
 
@@ -31,21 +29,6 @@ export function importUses(source: string): Map<string, ImportUse[]> {
   return uses
 }
 
-/** The uses of a specifier in an importer file, parsed once per `mtimeMs`; undefined for an importer that is not a readable file. */
-export function createImportReader(): (importer: string, namespace: string, path: string) => ImportUse[] | undefined {
-  const importers = new Map<string, { mtimeMs: number; uses: Map<string, ImportUse[]> }>()
-  return (importer, namespace, path) => {
-    if (!importer || (namespace && namespace !== "file")) return undefined
-    try {
-      const mtimeMs = statSync(importer).mtimeMs
-      let entry = importers.get(importer)
-      if (!entry || entry.mtimeMs !== mtimeMs) {
-        entry = { mtimeMs, uses: importUses(readFileSync(importer, "utf8")) }
-        importers.set(importer, entry)
-      }
-      return entry.uses.get(path)
-    } catch {
-      return undefined
-    }
-  }
-}
+/** Whether an import's attributes name a loader of Bun; `"file"`, the URL an asset import gives anyway, does not count. */
+export const isTyped = (attributes: Record<string, string> | undefined): boolean =>
+  attributes?.type !== undefined && attributes.type !== "file"
