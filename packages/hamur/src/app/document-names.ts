@@ -9,8 +9,8 @@ export type ChunkStyles = Pick<typeof import("../runtime/preload.ts"), "cssURL" 
 interface DocumentBridge {
   /** The names the payload lists, whose stylesheets the document links. */
   names?: readonly string[]
-  /** Set by the list, once a module with a renderer ran: loads the files of `names`, or nothing when each is loaded. It rejects with a file that fails; with `optional` it resolves without it, and tries no file that failed before. */
-  load?: (names: readonly string[], optional?: boolean) => Promise<void> | undefined
+  /** Set by the list, once a module with a renderer ran: loads the files of `names`, or nothing when each is loaded. It rejects with a file that fails; with `optional` it resolves without it, and tries no file that failed before; with `link` it links their stylesheets too, which the document does not. */
+  load?: (names: readonly string[], optional?: boolean, link?: boolean) => Promise<void> | undefined
   styles?: () => ChunkStyles | Promise<ChunkStyles>
 }
 

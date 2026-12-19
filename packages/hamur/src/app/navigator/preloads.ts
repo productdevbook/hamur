@@ -98,13 +98,16 @@ export function createPreloads(context: PreloadsContext) {
       )
   }
 
-  /** Loads the component files a payload file names, so the page shows its documents whole; nothing while no module made their list. */
+  /** Loads the component files a payload file names and links their stylesheets, so the page shows its documents whole; nothing while no module made their list. */
   async function loadDocuments({ documentComponents }: DataResult & { type: "data" }): Promise<void> {
     if (!documentComponents) return
     const documents = (
-      globalThis as unknown as Record<string, { load?: (names: string[]) => Promise<void> | undefined } | undefined>
+      globalThis as unknown as Record<
+        string,
+        { load?: (names: string[], optional: boolean, link: boolean) => Promise<void> | undefined } | undefined
+      >
     )[appGlobal("_documents", appId)]
-    await documents?.load?.(documentComponents)?.catch(noop)
+    await documents?.load?.(documentComponents, false, true)?.catch(noop)
   }
 
   /** A target the navigator loads as a document is prefetched as one document, once per URL; a link the speculation rules select never gets here (`speculated`). */

@@ -169,7 +169,10 @@ export async function scanServerIslands({
   return [...found.values()]
 }
 
-/** The components under `componentsDir` with one of `extensions`, by name; two files with one name are an error. */
+/** The schema beside a component, which `fromComponent` of `@hamur/content` reads. */
+const PROPS_FILE = /\.props\.[^./\\]+$/
+
+/** The components under `componentsDir` with one of `extensions` but the `<Name>.props.<ext>` files, by name; two files with one name are an error. */
 export async function scanComponents({
   componentsDir,
   extensions,
@@ -183,7 +186,7 @@ export async function scanComponents({
   const found = new Map<string, ComponentEntry>()
   for (const rel of await listFiles(componentsDir, "", undefined, ignore)) {
     const extension = byLength.find((ext) => rel.endsWith(ext))
-    if (!extension) continue
+    if (!extension || PROPS_FILE.test(rel)) continue
     const name = componentName(rel.slice(0, -extension.length))
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) continue
     const file = join(componentsDir, rel)

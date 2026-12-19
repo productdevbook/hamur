@@ -1364,14 +1364,28 @@ export async function pageResponse(
           { timeout: streamTimeout, mask: maskRendered(event), signal: event.request.signal },
         )
       : undefined
+    const halted = new AbortController()
     const stop = () => {
       deferred?.stop()
       swaps?.stop()
+      halted.abort()
     }
     try {
       const sources = [
         ...(pending.length ? [resolveScripts(pageContext, event, app, nonce, deferred!, pending)] : []),
-        ...(swaps ? [swapScripts(pageContext, event, app, held, swaps, nonce)] : []),
+        ...(swaps
+          ? [
+              swapScripts(
+                pageContext,
+                event,
+                app,
+                held,
+                swaps,
+                nonce,
+                AbortSignal.any([event.request.signal, halted.signal]),
+              ),
+            ]
+          : []),
       ]
       return await respond(
         result,
@@ -1435,13 +1449,14 @@ function swapScripts(
   held: NonNullable<RenderResult["deferred"]>,
   swaps: SettlingValues,
   nonce: string | undefined,
+  signal: AbortSignal,
 ): () => Promise<string | undefined> {
   const { appId } = context
   const next = swaps.settling(held.map((_, index) => index))
   let defined = false
   return async () => {
     for (let index = await next(); index !== undefined; index = await next()) {
-      const html = await renderPart(context, event, app, held[index]!, swaps.promises[index]!)
+      const html = await renderPart(context, event, app, held[index]!, swaps.promises[index]!, signal)
       if (html === undefined) continue
       const script = swapScript(
         held[index]!.id,
@@ -1457,23 +1472,32 @@ function swapScripts(
   }
 }
 
-/** A deferred part's HTML for its settled value, rendered again while the files of its documents load; a throw is masked (and logged) and gives `undefined`. */
+/** A deferred part's HTML for its settled value, rendered again while the files of its documents load, each wait within `app.streamTimeout`; a throw is masked (and logged) and gives `undefined`, as an abort of `signal` does. */
 async function renderPart(
   context: PageRenderContext,
   event: HamurEvent,
   app: AppContext | undefined,
   part: NonNullable<RenderResult["deferred"]>[number],
   promise: Promise<unknown>,
+  signal: AbortSignal,
 ): Promise<string | undefined> {
-  const { maskRendered } = context
+  const { maskRendered, streamTimeout } = context
   const settled = settledOf(promise)!
   try {
     for (;;) {
       const html = part.render(settled.status === "fulfilled" ? { value: settled.value } : { error: settled.reason })
       const loading = app && documentsSettled(app)
       if (!loading) return html
-      // The next render throws the error of a file that failed.
-      await loading.catch(() => {})
+      // The next render throws the error of a file that failed, so this wait rejects for its timeout alone.
+      const wait = settleWithin([loading.catch(() => {})], {
+        timeout: streamTimeout,
+        mask: maskRendered(event),
+        signal,
+      })
+      await wait.all()
+      wait.stop()
+      if (signal.aborted) return undefined
+      await wait.promises[0]
     }
   } catch (error) {
     maskRendered(event)(error)
@@ -1499,10 +1523,12 @@ async function inPlace(
   } finally {
     waits.stop()
   }
-  event.request.signal.throwIfAborted()
+  const { signal } = event.request
+  signal.throwIfAborted()
   let html = body
   for (const [index, part] of held.entries()) {
-    const value = await renderPart(context, event, app, part, waits.promises[index]!)
+    const value = await renderPart(context, event, app, part, waits.promises[index]!, signal)
+    signal.throwIfAborted()
     if (value !== undefined) html = replaceDeferred(html, part.id, value, appId)
   }
   return html

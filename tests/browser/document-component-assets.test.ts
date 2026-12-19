@@ -59,6 +59,25 @@ export default function Viewer({ open }: { open: boolean }) {
 `,
   "app/pages/viewer-open.tsx": viewerPage("Open", "/viewer-closed", true),
   "app/pages/viewer-closed.tsx": viewerPage("Closed", "/viewer-open", false),
+  "app/pages/viewer-other.tsx": viewerPage("Other", "/viewer-closed", true),
+  "app/pages/viewer-none.tsx": `import { Island } from "@hamur/adapter-react"
+import Counter from "../islands/Counter.tsx"
+
+export const meta = { hydrate: "islands" }
+
+export default function Page() {
+  return (
+    <main>
+      <h1>None</h1>
+      <nav data-hamur-swap="">
+        <a href="/viewer-open">Open viewer</a> <a href="/viewer-closed">Closed viewer</a>{" "}
+        <a href="/viewer-other">Other viewer</a>
+      </nav>
+      <Island component={Counter} props={{ start: 0 }} on="load" />
+    </main>
+  )
+}
+`,
 }
 
 function viewerPage(title: string, next: string, open: boolean): string {
@@ -151,6 +170,49 @@ browserDescribe("the stylesheet and the chunk of a document's component", () => 
     expect(await padding(page)).toBe("13px")
     expect(page.documents).toHaveLength(1)
     expect(page.problems()).toEqual([])
+  })
+
+  /** `/viewer-none` with a swap to `/viewer-open` under way, whose component stylesheet is held back. */
+  const halfSwapped = async (page: Page) => {
+    const manifest = (await Bun.file(join(server.root, ".output/server/manifest.json")).json()) as {
+      documentComponents: Record<string, { css: string[] }>
+    }
+    const url = manifest.documentComponents.styled!.css[0]!
+    const requests = await page.holdRequests(url)
+    await page.gotoScriptFree("/viewer-none")
+    await press(page, "k70-counter", "K70 counter [1-9]")
+    await page.click("Open viewer")
+    await page.waitFor(
+      async () => requests.held(),
+      (held) => held > 0,
+      "the component's stylesheet to be requested",
+    )
+    return { ...requests, url }
+  }
+
+  browserTest(
+    "a swap another one replaced leaves no component stylesheet on the page that shows",
+    target,
+    async (page) => {
+      const { url, release } = await halfSwapped(page)
+      await page.click("Closed viewer")
+      await heading(page, "Closed")
+      expect(await page.evaluate<number>(`document.querySelectorAll('link[href$="${url}"]').length`)).toBe(0)
+      await release()
+      expect(page.documents).toHaveLength(1)
+    },
+  )
+
+  browserTest("a swap waits for a component stylesheet the swap it replaced had asked for", target, async (page) => {
+    const { release } = await halfSwapped(page)
+    await page.click("Other viewer")
+    // real clock: nothing tells that a swap keeps waiting, so the page gets time to show too early.
+    await Bun.sleep(500)
+    expect(await page.evaluate<string>(`document.querySelector("h1").textContent`)).toBe("None")
+    await release()
+    await heading(page, "Other")
+    expect(await padding(page)).toBe("13px")
+    expect(page.documents).toHaveLength(1)
   })
 
   browserTest(

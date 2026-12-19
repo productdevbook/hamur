@@ -266,6 +266,26 @@ describe("records of their own files and the chunk table", () => {
     expect(named([{ name: "alert", file: resolve("/app/components/content/Alert.ts") }])).toEqual({})
   })
 
+  test("a document component named constructor gets its stylesheet when the client holds no chunk of it", () => {
+    const file = resolve("/app/.hamur/server-styles/document-constructor.js")
+    const manifest = createManifest({
+      metafile: {
+        inputs: {},
+        outputs: {
+          "./entry.js": output([], CLIENT_ENTRY_INPUT),
+          "./app.js": output([], APP_MODULES_INPUT),
+          "./constructor.js": { ...output([], file), cssBundle: "./constructor.css" },
+        },
+      },
+      routes: [],
+      publicPath: "/_hamur/",
+      serverStyles: [{ kind: "document", name: "constructor", file }],
+    })
+    expect(Object.entries(manifest.documentComponents!)).toEqual([
+      ["constructor", { js: [], css: ["/_hamur/constructor.css"] }],
+    ])
+  })
+
   test("the app record lists, after the app chunk, each chunk the entry imports statically and no chunk the entry imports with import()", () => {
     const outputs: Outputs = {
       "./entry.js": output(

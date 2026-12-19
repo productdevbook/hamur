@@ -107,7 +107,7 @@ export function assetTags(
     ...once(css).map((url) => sheet(url)),
     ...once(islandCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
     ...once(routeCss.slice(0, layoutCss)).map((url) => sheet(url, " data-hamur-css")),
-    ...once(componentCss).map((url) => sheet(url)),
+    ...once(componentCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
     ...once(routeCss.slice(layoutCss)).map((url) => sheet(url, " data-hamur-css")),
   ]
 }
