@@ -5,6 +5,7 @@ import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
 import { HAMUR_E7127 } from "../diagnostics/HAMUR_E7127.ts"
 import type { AdminBlock } from "../server/admin/types.ts"
+import { referred } from "../server/schema-ref.ts"
 import { inputSchema } from "./admin.ts"
 
 const hexOf = (text: string): string => new Bun.CryptoHasher("sha256").update(text).digest("hex")
