@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { collectionInput } from "./collections.ts"
-import { jsonSchema, schemaProblem, typeOfSchema, type JsonSchema } from "./json-schema.ts"
+import { currentSchema, jsonSchema, schemaProblem, typeOfSchema, type JsonSchema } from "./json-schema.ts"
 
 const object = (properties: Record<string, unknown>, more: JsonSchema = {}): JsonSchema => ({
   type: "object",
@@ -177,6 +177,22 @@ describe("a rich text field", () => {
       'field: Expected a Markdown AST, ["root", {}, ...children] (got {"type":"root"})',
     ])
     expect(await issuesOf(rich, null)).toEqual(["field: Expected an array"])
+  })
+
+  test("stored with the type an earlier CMS gave it is read as an array, at any depth, and takes a document meanwhile", async () => {
+    const old = { type: "object", "x-hamur-cms": "markdown", title: "Text" }
+    const now = { ...old, type: "array" }
+    const of = (field: JsonSchema) =>
+      object({
+        field,
+        rows: { type: "array", items: object({ field }) },
+        any: { type: "object", additionalProperties: field },
+      })
+    expect(schemaProblem(of(old))).toBeDefined()
+    expect(currentSchema(of(old))).toEqual(of(now))
+    expect(schemaProblem(currentSchema(of(old)))).toBeUndefined()
+    expect(currentSchema(of(now))).toEqual(of(now))
+    expect(await issuesOf(old, root(["p", {}, "x"]))).toEqual([])
   })
 
   test("is checked wherever the schema has one", async () => {

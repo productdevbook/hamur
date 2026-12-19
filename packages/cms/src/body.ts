@@ -118,26 +118,30 @@ export const isComponent = isMarkdownComponent
 export const isKnownTag = (tag: string): boolean =>
   ELEMENTS.has(tag) || UNWRITTEN.has(tag) || tag === "root" || isComponent(tag)
 
+/** Lists by tag, without a prototype: a component may be named `constructor`. */
+const byTag = (lists: Record<string, readonly string[]>): Readonly<Record<string, readonly string[]>> =>
+  Object.assign(Object.create(null), lists)
+
 /** The attributes the editor and the outputs read as text. */
-const TEXT_PROPS: Readonly<Record<string, readonly string[]>> = {
+const TEXT_PROPS = byTag({
   a: ["href", "title"],
   img: ["src", "alt", "title"],
   pre: ["language", "filename", "meta"],
-}
+})
 /** What each part of a table holds, and the one element each of them stands in. */
-const TABLE_PARTS: Readonly<Record<string, readonly string[]>> = {
+const TABLE_PARTS = byTag({
   table: ["thead", "tbody"],
   thead: ["tr"],
   tbody: ["tr"],
   tr: ["th", "td"],
-}
-const PART_OF: Readonly<Record<string, readonly string[]>> = {
+})
+const PART_OF = byTag({
   thead: ["table"],
   tbody: ["table"],
   tr: ["thead", "tbody"],
   th: ["tr"],
   td: ["tr"],
-}
+})
 const listed = (names: readonly string[]) => names.map((name) => JSON.stringify(name)).join(" or ")
 
 /** What is wrong with a table, a part of one, an image, a link or a code block; `parent` is the tag of the element around it. */

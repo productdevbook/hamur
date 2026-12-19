@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
-import { DRAFT, pageSchemaProblem, schemaProblem, type JsonSchema } from "./json-schema.ts"
+import { currentSchema, DRAFT, pageSchemaProblem, schemaProblem, type JsonSchema } from "./json-schema.ts"
 import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import { SINGLETON_ID } from "./singletons.ts"
 
@@ -39,7 +39,7 @@ export async function listCollections(
       name,
       type,
       singleton: Number(singleton) === 1,
-      schema: readJson(db.dialect, definition) as JsonSchema,
+      schema: currentSchema(readJson(db.dialect, definition) as JsonSchema),
       version: Number(version),
     }))
 }

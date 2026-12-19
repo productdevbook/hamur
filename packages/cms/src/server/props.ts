@@ -14,6 +14,7 @@ import {
   isKnownTag,
   isRoot,
   outgrows,
+  ownFields,
   placeText,
   richTextProblem,
   richTexts,
@@ -319,7 +320,8 @@ function reader(blocks: AppBlocks, refused: Refused) {
     const entries = Object.entries(value)
     const isText = (one: unknown) => isRoot(one)
     const isOwn = (name: string) => BODIES.includes(name)
-    const isLarge = dataProblem(Object.fromEntries(entries.filter(([name]) => !isOwn(name))), isText) !== undefined
+    const data = Object.fromEntries(entries.filter(([name]) => !isOwn(name)))
+    const isLarge = dataProblem(ownFields(data), isText) !== undefined
     if (isLarge) refused(TOO_LARGE)
     let changed = false
     const checked: Array<[string, unknown]> = []

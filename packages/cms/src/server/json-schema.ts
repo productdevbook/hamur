@@ -274,7 +274,7 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
   const fail = (message: string, ...name: string[]) => {
     if (issues.length < ISSUES_MAX) issues.push({ message, path: [...path, ...name] })
   }
-  const { type } = schema
+  const { type } = schema["x-hamur-cms"] === "markdown" ? { type: "array" } : schema
   if (type !== undefined && !isOf(type, value)) return fail(`Expected ${NAMES[type as string]}`)
   if (schema["x-hamur-cms"] === "markdown") return
   if (Array.isArray(schema.enum) && !contents.listed(schema.enum, value))
@@ -341,6 +341,23 @@ export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
     },
   },
 })
+
+/** `schema` as it is stored now: an earlier CMS wrote a rich text field, always an array, with the type `"object"`, which `schemaProblem` refuses. */
+export function currentSchema(schema: JsonSchema): JsonSchema {
+  if (schema["x-hamur-cms"] === "markdown" && schema.type === "object")
+    return {
+      ...Object.fromEntries(Object.entries(schema).filter(([name]) => !KEYWORDS.object!.includes(name))),
+      type: "array",
+    }
+  const current = { ...schema }
+  for (const name of ["items", "additionalProperties"])
+    if (isRecord(schema[name])) current[name] = currentSchema(schema[name])
+  if (isRecord(schema.properties))
+    current.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, field]) => [name, isRecord(field) ? currentSchema(field) : field]),
+    )
+  return current
+}
 
 const key = (name: string): string => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name))
 

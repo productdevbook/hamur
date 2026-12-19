@@ -273,6 +273,15 @@ test("a refused value shows each issue beside the field it names, which it descr
     ["b", "No path", true],
   ])
   expect(form.element.lastElementChild!.textContent).toBe("other.0: Not a field here")
+  form.refuse([
+    { message: "No path", path: ["links", "1", "url"] },
+    { message: "Too many", path: ["links", "length"] },
+  ])
+  expect(refused()).toEqual([["b", "No path", true]])
+  expect([...doc.body.querySelectorAll(".cms-error")].map((line) => line.textContent).toSorted()).toEqual([
+    "No path",
+    "length: Too many",
+  ])
   form.refuse([{ message: "Not a path", path: ["links"] }])
   expect(refused()).toEqual([])
   expect([...doc.body.querySelectorAll(".cms-error")].map((line) => line.textContent)).toEqual(["Not a path"])

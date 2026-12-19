@@ -25,7 +25,7 @@ import { createCollectionReader } from "./collections.ts"
 import { createBlockCheck, type AppBlocks } from "./props.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
-const COLUMNS = { id: "id", path: "path", locale: "locale", body: "body" } as const
+const COLUMNS = { id: "id", collection: "collection", path: "path", locale: "locale", body: "body" } as const
 
 /** Columns of publishing and of the row itself, never fields of an entry: the request's gates read them. */
 const INTERNAL = new Set([

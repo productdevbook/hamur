@@ -92,6 +92,23 @@ describe("pasted HTML", () => {
     ).toEqual([p("a b"), p("c")])
   })
 
+  test("the line breaks at the ends of a text are dropped and those inside kept, however many there are", () => {
+    const many = "<br>".repeat(20_000)
+    const started = performance.now()
+    expect(paste(`${many}a<b> ${many}</b>`)).toEqual([p("a")])
+    expect(paste(`a${many}b`)[0]).toHaveLength(20_004)
+    // real clock: it took over a minute when each break copied the line
+    expect(performance.now() - started).toBeLessThan(10_000)
+  })
+
+  test("a table whose rows made as wide as the widest are more than a document holds is a paragraph for each row", () => {
+    const wide = `<tr>${"<td>a</td>".repeat(250)}</tr>`
+    const blocks = paste(`<table>${wide}${"<tr><td>b</td></tr>".repeat(250)}</table>`)
+    expect(blocks).toHaveLength(251)
+    expect(blocks[0]).toEqual(p(Array(250).fill("a").join(" ")))
+    expect(blocks[250]).toEqual(p("b"))
+  })
+
   test("nesting deeper than a document takes is read as its text", () => {
     const blocks = paste(`${"<blockquote>".repeat(300)}deep${"</blockquote>".repeat(300)}`)
     expect(stringifyMarkdown(["root", {}, ...blocks])).toContain("deep")

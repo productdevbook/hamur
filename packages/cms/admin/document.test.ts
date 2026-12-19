@@ -56,6 +56,7 @@ describe("a document read and written unchanged", () => {
       ["h2", { id: "hi" }, "Hi ", ["em", {}, "there"]],
       p("One", ["br", {}], "two ", ["a", { href: "/x" }, "link"]),
       p(["img", { src: "/a.png", alt: "A" }]),
+      ["p", { id: "x" }, ["img", { src: "/b.png", alt: "B" }]],
       ul(li("a", ul(li("b"))), ["li", { checked: true }, "done"]),
       ["ol", { start: 3 }, li(p("c"), p("d"))],
       ["blockquote", {}, p("quoted")],

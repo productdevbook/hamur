@@ -123,7 +123,7 @@ function pointAt(host: Node, at: number, drawn: Drawn): [Node, number] {
         if (left <= width) return [child, left]
       } else if (isAtom(drawn.get(child))) {
         if (left === 0) return [parent, index]
-      } else if (left <= width && child.hasChildNodes()) return find(child)
+      } else if (left <= width && child.hasChildNodes()) return find(child) ?? [parent, index + 1]
       left -= width
     }
     return undefined

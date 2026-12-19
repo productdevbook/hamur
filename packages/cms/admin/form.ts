@@ -36,9 +36,11 @@ const nextId = () => `cms-field-${++fields}`
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-/** The issues at `key`, as those of the value there. */
+/** The issues at `key`, as those of the value there; a schema may write the index of an item as a string. */
 export const issuesAt = (issues: readonly Issue[], key: string | number): Issue[] =>
-  issues.filter(({ path }) => path[0] === key).map(({ message, path }) => ({ message, path: path.slice(1) }))
+  issues
+    .filter(({ path }) => path.length > 0 && String(path[0]) === String(key))
+    .map(({ message, path }) => ({ message, path: path.slice(1) }))
 
 /** The `refuse` of a control that shows its issues in one line at the end of `host`, which describes `native`. */
 export function refusalLine(doc: Document, host: HTMLElement, native?: Element | null): Control["refuse"] {
@@ -285,7 +287,7 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
   const line = refusalLine(doc, element)
   const refuse = (issues: readonly Issue[]) => {
     for (const [index, one] of items.entries()) one.refuse(issuesAt(issues, index))
-    line(issues.filter(({ path }) => items[path[0] as number] === undefined))
+    line(issues.filter(({ path }) => !items.some((_, index) => String(index) === String(path[0]))))
   }
   return { element, value: () => items.map((one) => one.value()), refuse }
 }

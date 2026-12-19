@@ -56,6 +56,8 @@ export interface OutputOptions {
   answered?: Answered
   query(event: HamurEvent, collection: string): PageQuery
   database(): Database
+  /** `blocksFingerprint` of the build: what is written of a body is stored for the blocks it was checked with. */
+  blocksFingerprint?: string
   /** `app.baseURL`. */
   baseURL: string
   /** `cms.admin.path`. */
@@ -207,6 +209,7 @@ export function createOutputs({
   adminPath,
   llms,
   llmsFull,
+  blocksFingerprint = "",
 }: OutputOptions) {
   const leaveOut = createLeaveOut(database)
   const markdown = (body: unknown) => stringifyMarkdown(withoutHeadingLinks(body as MdRoot), { unwritten: "text" })
@@ -270,7 +273,8 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, path, collection) => JSON.stringify([tenant, origin, path, collection]),
+      getKey: (tenant, origin, path, collection) =>
+        JSON.stringify([tenant, origin, path, collection, blocksFingerprint]),
       tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection)],
     },
   )
@@ -336,7 +340,7 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
+      getKey: (tenant, origin) => JSON.stringify([tenant, origin, blocksFingerprint]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         ...[...dbSections, ...(await madePages(tenant)).map(({ name }) => name)].map((collection) =>
@@ -444,7 +448,7 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, settings) => JSON.stringify([tenant, origin, settings]),
+      getKey: (tenant, origin, settings) => JSON.stringify([tenant, origin, settings, blocksFingerprint]),
       tags: (tenant, _origin, { collections }) => [
         settingsTag(tenant),
         ...collections.map((collection) => collectionTag(tenant, collection)),

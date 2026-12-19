@@ -1,6 +1,6 @@
 import type { MdElement, MdNode } from "hamur/markdown"
 import { NODES_MAX } from "../src/body.ts"
-import { marked, replaceRange, widthOfNodes, type Mark } from "./inline.ts"
+import { marked, normalized, type Mark } from "./inline.ts"
 
 /** How deep the lists and quotes of a paste nest; what is deeper is read as its text. */
 const DEPTH_MAX = 12
@@ -75,7 +75,7 @@ export function pastedBlocks(body: Element): MdNode[] {
   const collect = (nodes: Iterable<Node>, depth: number): MdElement[] => {
     const blocks: MdElement[] = []
     let line: MdNode[] = []
-    const add = (nodes: MdNode[]) => void (line = [...line, ...nodes])
+    const add = (nodes: MdNode[]) => void line.push(...nodes)
     const flush = (tag = "p") => {
       const text = trimmed(line)
       line = []
@@ -135,8 +135,7 @@ export function pastedBlocks(body: Element): MdNode[] {
         return
       }
       if (tag === "TABLE") {
-        const table = tableOf(element, depth)
-        if (table) blocks.push(table)
+        for (const block of tableOf(element, depth)) blocks.push(block)
         return
       }
       inside()
@@ -169,13 +168,20 @@ export function pastedBlocks(body: Element): MdNode[] {
       : ["ul", {}, ...items]
   }
 
-  const tableOf = (element: Element, depth: number): MdElement | undefined => {
+  /** The table, its rows as wide as the widest; a paragraph for each row when that is more nodes than a document holds. */
+  const tableOf = (element: Element, depth: number): MdElement[] => {
     const rows = [element, ...elementsOf(element, "THEAD", "TBODY", "TFOOT")]
       .flatMap((part) => elementsOf(part, "TR"))
       .map((row) => elementsOf(row, "TH", "TD").map((cell) => inlineOf(collect(cell.childNodes, depth + 1))))
       .filter((row) => row.length)
-    const columns = Math.max(0, ...rows.map((row) => row.length))
-    if (!columns) return undefined
+    const columns = rows.reduce((most, row) => Math.max(most, row.length), 0)
+    if (!columns) return []
+    const size = (columns + 1) * rows.length
+    if (size > left)
+      return rows
+        .map((row): MdElement => ["p", {}, ...trimmed(row.flatMap((cell) => [...cell, " "]))])
+        .filter((row) => row.length > 2)
+    left -= size
     const rowOf = (cells: MdNode[][], tag: string): MdElement => [
       "tr",
       {},
@@ -183,10 +189,12 @@ export function pastedBlocks(body: Element): MdNode[] {
     ]
     const [head, ...rest] = rows
     return [
-      "table",
-      {},
-      ["thead", {}, rowOf(head!, "th")],
-      ...(rest.length ? [["tbody", {}, ...rest.map((row) => rowOf(row, "td"))] as MdElement] : []),
+      [
+        "table",
+        {},
+        ["thead", {}, rowOf(head!, "th")],
+        ...(rest.length ? [["tbody", {}, ...rest.map((row) => rowOf(row, "td"))] as MdElement] : []),
+      ],
     ]
   }
 
@@ -200,7 +208,6 @@ function titleOf(element: Element): { title?: string } {
 
 /** Inline nodes without the spaces and line breaks at their ends and without one space after another. */
 function trimmed(nodes: readonly MdNode[]): MdNode[] {
-  let out: MdNode[] = []
   let open = true
   const spaced = (list: readonly MdNode[]): MdNode[] =>
     list.map((node): MdNode => {
@@ -219,23 +226,25 @@ function trimmed(nodes: readonly MdNode[]): MdNode[] {
       }
       return [node[0], node[1], ...spaced(node.slice(2) as MdNode[])]
     })
-  out = replaceRange(spaced(nodes), 0, 0, [])
-  for (;;) {
-    const width = widthOfNodes(out)
-    const last = lastOf(out)
-    if (width && ((typeof last === "string" && last.endsWith(" ")) || (Array.isArray(last) && last[0] === "br")))
-      out = replaceRange(out, width - 1, width, [])
-    else break
-  }
-  while (Array.isArray(out[0]) && out[0][0] === "br") out = out.slice(1)
-  return out
+  const out = withoutEnd(normalized(spaced(nodes)))
+  const start = out.findIndex((node) => typeof node === "string" || node[0] !== "br")
+  return start === -1 ? [] : out.slice(start)
 }
 
-function lastOf(nodes: readonly MdNode[]): MdNode | undefined {
-  const last = nodes.at(-1)
-  return last === undefined || typeof last === "string" || last[0] === "br" || last[0] === "img" || last.length === 2
-    ? last
-    : lastOf(last.slice(2) as MdNode[])
+/** `nodes` without the spaces and line breaks they end in, inside their marks too. */
+function withoutEnd(nodes: readonly MdNode[]): MdNode[] {
+  for (let end = nodes.length; end > 0; end--) {
+    const last = nodes[end - 1]!
+    if (typeof last === "string") {
+      const text = last.replace(/ +$/, "")
+      if (text !== "") return [...nodes.slice(0, end - 1), text]
+    } else if (last[0] === "img") return nodes.slice(0, end)
+    else if (last[0] !== "br") {
+      const inside = withoutEnd(last.slice(2) as MdNode[])
+      if (inside.length) return [...nodes.slice(0, end - 1), [last[0], last[1], ...inside]]
+    }
+  }
+  return []
 }
 
 /** The text of blocks on one line, for a place that holds no block: a table cell, a heading. */

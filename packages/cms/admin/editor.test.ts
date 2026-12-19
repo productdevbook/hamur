@@ -16,6 +16,7 @@ import { useCmsPolicies } from "../../../tests/utils/cms-policies.ts"
 import { createApi } from "./api.ts"
 import { blockEditor } from "./blocks.ts"
 import { editorPage } from "./editor.ts"
+import { drawInline, selectIn, selectionIn, type Drawn } from "./text.ts"
 
 const { window } = new JSDOM("<!doctype html><body></body>", { url: "https://a.test/admin/c/posts/hello" })
 const doc = window.document as unknown as Document
@@ -298,6 +299,51 @@ describe("the block editor", () => {
     expect(nodes()).toEqual([p("see docs")])
   })
 
+  test("a link or an image whose text changed while its form was open is refused, and nothing changes", () => {
+    for (const [name, value] of [
+      ["Link", "/docs"],
+      ["Insert in text", "/a.png"],
+    ] as const) {
+      const { host, select, choose, type, press, all, fill, nodes } = editing(p("abc"))
+      select(host("abc"), 1, 2)
+      if (name !== "Link") choose("Block to insert", "img")
+      press(name)
+      fill(all<HTMLInputElement>(".cms-panel input")[0]!, value)
+      select(host("abc"), 0)
+      type("x")
+      press("Apply")
+      expect(all(".cms-panel [role=alert]")[0]!.textContent).toBe(
+        "The text changed since this was opened; select the place again",
+      )
+      expect(nodes()).toEqual([p("xabc")])
+    }
+  })
+
+  test("Remove of a component in a text leaves the text of its slots and blocks", () => {
+    const callout: MdNode = [
+      "callout",
+      { type: "tip" },
+      ["template", { slot: "footer" }, ["strong", {}, "Title"]],
+      "in",
+      ["ul", {}, ["li", {}, "one"], ["li", {}, "two"]],
+    ]
+    const { all, press, nodes } = editing(p("a ", callout, " b"))
+    all<HTMLElement>(".cms-atom")[0]!.click()
+    press("Remove")
+    expect(nodes()).toEqual([p("a ", ["strong", {}, "Title"], " in one two b")])
+  })
+
+  test("the caret after an image that ends a mark is right after the mark", () => {
+    const host = doc.createElement("div")
+    doc.body.replaceChildren(host)
+    const drawn: Drawn = new WeakMap()
+    drawInline(doc, host, ["a", ["strong", {}, ["img", { src: "/a.png", alt: "" }]], "b"], drawn, () => false)
+    selectIn(host, 2, 2, drawn)
+    expect(selectionIn(host, drawn)).toEqual({ start: 2, end: 2 })
+    const { startContainer, startOffset } = window.getSelection()!.getRangeAt(0)
+    expect([(startContainer as unknown) === host, startOffset]).toEqual([true, 2])
+  })
+
   test("a block from the components directory is inserted with the form of its props, and text inside it", () => {
     const { host, select, choose, press, all, fill, type, nodes } = editing(p("a"))
     select(host("a"), 1)
@@ -487,6 +533,10 @@ describe("the block editor", () => {
     ] as unknown as MdNode[][]) {
       const { editor, nodes } = editing(...body)
       expect(editor.element.textContent).toContain("Not edited here: children[0]")
+      expect([editor.element.getAttribute("role"), editor.element.getAttribute("aria-label")]).toEqual([
+        "group",
+        "Body",
+      ])
       expect(nodes()).toEqual(body)
     }
   })
@@ -613,6 +663,35 @@ test("a refused save shows each issue at its block, a prop's beside its field, u
   expect(errors().toSorted()).toEqual(["Required", "Too long", "type: Not here"])
   await save(200, { version: 2 })
   expect([doc.body.querySelector(".cms-notice")!.textContent, errors()]).toEqual(["Saved", []])
+})
+
+test("an image with an address it refuses stops Save, which names it, until the address is one it takes", async () => {
+  const sent: unknown[] = []
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) {
+      sent.push(JSON.parse(String(init.body)).body)
+      return Response.json({ version: 2 })
+    }
+    const body = ["root", {}, ["p", {}, ["img", { src: "/a.png", alt: "" }]]]
+    const entry = { id: "hello", collection: "posts", locale: "", path: "/hello", data: {}, body }
+    return Response.json({ entry, status: "draft", version: 1, trashed: false, page: "/hello" })
+  })
+  const collection = { name: "posts", type: "page" as const, schema: { type: "object", properties: {} } }
+  const page = editorPage({ doc, api, base: "/admin", collection, id: "hello", blocks: [], open: () => {} })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  const url = [...doc.body.querySelectorAll("input")].find((input) => input.value === "/a.png")!
+  const save = async (address: string) => {
+    url.value = address
+    url.dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+    byText("Save").click()
+    for (let i = 0; i < 5; i++) await settle()
+    return doc.body.querySelector(".cms-notice")!.textContent
+  }
+  expect(await save("javascript:alert(1)")).toBe("Not saved. Image URL: Enter a path, or a URL of http or https")
+  expect([doc.activeElement === url, sent]).toEqual([true, []])
+  expect(await save("/b.png")).toBe("Saved")
+  expect(sent).toEqual([["root", {}, ["p", {}, ["img", { src: "/b.png", alt: "" }]]]])
 })
 
 describe("an entry in the editor", () => {

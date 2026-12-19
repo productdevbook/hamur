@@ -166,6 +166,11 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       await readPage()
     }
     const save = async () => {
+      const refused = element.querySelector<HTMLElement>("[data-cms-refused]")
+      if (refused) {
+        notice.replaceChildren(`Not saved. ${refused.dataset.cmsRefused}`)
+        return refused.focus()
+      }
       if (id === undefined) return create()
       const sentBody = bodyText()
       const isSaved = await write(

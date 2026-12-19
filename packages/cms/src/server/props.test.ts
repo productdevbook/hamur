@@ -591,6 +591,13 @@ describe("a read", () => {
     ])
   })
 
+  test("the names an entry has itself are not counted in the bounds of a read", async () => {
+    const items = Array<number>(49_999).fill(1)
+    await put(root(p("x")), { items })
+    expect(await first()).toMatchObject({ items })
+    expect(lines).toEqual([])
+  })
+
   test("a name every entry has itself is never read from its data", async () => {
     await put(undefined, { title: "T", id: "b", collection: "x", path: "/x", locale: "x", body: root(p("data")) })
     expect(await first()).toEqual({ id: "a", collection: "posts", locale: "", title: "T" })

@@ -12,6 +12,7 @@ import {
   insert,
   insertInline,
   insertNodes,
+  INLINE,
   isCell,
   isList,
   join,
@@ -99,6 +100,25 @@ function withProp(props: MdProps, name: string, value: string): MdProps {
   return value === "" ? rest : { ...rest, [name]: value }
 }
 
+/** What the content of a component leaves in a text once the component is taken away: its inline nodes, and the text of its blocks and slots. */
+function textIn(nodes: readonly MdNode[]): MdNode[] {
+  const out: MdNode[] = []
+  let isApart = false
+  for (const node of nodes) {
+    const isInline = typeof node === "string" || INLINE.has(node[0]) || isComponent(node[0])
+    const own = isInline
+      ? [node]
+      : node[0] === "template" || node[0] === "p"
+        ? textIn(node.slice(2) as MdNode[])
+        : inlineOf([node])
+    if (!own.length) continue
+    if (out.length && (isApart || !isInline)) out.push(" ")
+    out.push(...own)
+    isApart = !isInline
+  }
+  return out
+}
+
 type Components = ReadonlyMap<string, AdminBlock & { props: string[] }>
 
 /** `node` with every component of `known` as `allowedBlock` leaves it, so a form holds what a save takes; the same node when nothing is left out. */
@@ -136,6 +156,8 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
   const problem = value === undefined || value === null ? undefined : documentProblem(value, [])
   const asCode = (reason: string): Control => {
     const control = codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${reason}`)
+    control.element.setAttribute("role", "group")
+    control.element.setAttribute("aria-label", label)
     return { ...control, refuse: refusalLine(ctx.doc, control.element) }
   }
   if (problem) return asCode(`${problem.path.length ? `${placeText(problem.path)}: ` : ""}${problem.message}`)
@@ -335,18 +357,19 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     at: Caret,
     fields: HTMLElement[],
     done: () => string | undefined,
-    removed?: () => void,
+    removed?: () => string | undefined,
   ) => {
     const error = el(doc, "p", { class: "cms-error", role: "alert" })
     const close = () => {
       closePanel()
       select(at)
     }
-    const take = () => {
-      const refused = done()
+    const finish = (run: () => string | undefined) => () => {
+      const refused = run()
       if (refused === undefined) closePanel()
       else error.textContent = refused
     }
+    const take = finish(done)
     panel.replaceChildren(
       el(doc, "fieldset", { class: "cms-group" }, [
         el(doc, "legend", {}, [legend]),
@@ -354,7 +377,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
         error,
         el(doc, "div", { class: "cms-actions" }, [
           button("Apply", take),
-          ...(removed ? [button("Remove", () => (closePanel(), removed()))] : []),
+          ...(removed ? [button("Remove", finish(removed))] : []),
           button("Cancel", close),
         ]),
       ]),
@@ -370,6 +393,13 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     panel.querySelector<HTMLElement>("input, textarea, select, button")?.focus()
   }
 
+  /** `run` while the text `id` is what it is now, since a panel keeps places in it; why not once it is another. */
+  const whileSame = (id: number, run: () => string | undefined) => {
+    const textNow = () => JSON.stringify(blockAt(id)?.inline)
+    const before = textNow()
+    return () => (textNow() === before ? run() : "The text changed since this was opened; select the place again")
+  }
+
   const openLink = () => {
     const text = selected()
     if (!text) return
@@ -377,15 +407,16 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     const range = link && text.start === text.end ? { ...text, start: link.start, end: link.end } : text
     const at: Caret = { id: text.id, start: range.start, end: range.end }
     const url = field(doc, "URL", typeof link?.props.href === "string" ? link.props.href : "")
-    const put = (inline: MdNode[], end: number) => {
+    const put = (inline: MdNode[], end: number): undefined => {
       apply({ root: change(root, at.id, (one) => [{ ...one, inline }]) })
       select({ id: at.id, start: at.start, end })
+      return undefined
     }
     openPanel(
       "Link",
       at,
       [url.element],
-      () => {
+      whileSame(at.id, () => {
         const href = url.input.value.trim()
         if (href === "" || !safeUrl(href)) return "Enter a path, or a URL of http, https, mailto, tel or sms"
         const now = blockAt(at.id)?.inline ?? []
@@ -394,9 +425,11 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
           apply(insertInline(root, at.id, at.start, at.end, marked(href, [mark])))
         } else put(setMark(now, at.start, at.end, mark, true), at.end)
         return undefined
-      },
+      }),
       link &&
-        (() => put(setMark(blockAt(at.id)?.inline ?? [], at.start, at.end, { tag: "a", props: {} }, false), at.end)),
+        whileSame(at.id, () =>
+          put(setMark(blockAt(at.id)?.inline ?? [], at.start, at.end, { tag: "a", props: {} }, false), at.end),
+        ),
     )
   }
 
@@ -418,11 +451,13 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     const inline = blockAt(id)?.inline
     if (!inline) return
     const at: Caret = { id, start: 0, end: 0 }
-    const put = (next: MdNode[]) =>
+    const put = (next: MdNode[]): undefined => {
       apply({
         root: change(root, id, (one) => [{ ...one, inline: replaceNode(one.inline!, node, next) }]),
         focus: { id, at: "end" },
       })
+      return undefined
+    }
     const [tag, props, ...children] = node
     if (tag === "img") {
       const fields = imageFields(props)
@@ -448,7 +483,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
         put([[tag, form.value() as MdProps, ...children]])
         return undefined
       },
-      () => put(children),
+      () => put(textIn(children)),
     )
   }
 
@@ -516,7 +551,13 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       const error = el(doc, "p", { class: "cms-error", role: "alert" })
       src.input.addEventListener("input", () => {
         const url = src.input.value.trim()
-        error.textContent = isImage(url) ? "" : IMAGE_REFUSED
+        if (isImage(url) || url === blockAt(id)?.props.src) {
+          error.textContent = ""
+          delete src.input.dataset.cmsRefused
+        } else {
+          error.textContent = IMAGE_REFUSED
+          src.input.dataset.cmsRefused = `Image URL: ${IMAGE_REFUSED}`
+        }
         if (isImage(url)) amend(id, (now) => ({ ...now, props: { ...now.props, src: url } }), `src:${id}`)
       })
       alt.input.addEventListener("input", () =>
@@ -699,13 +740,19 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       return openInline(text.id, node)
     }
     const fields = imageFields({})
-    openPanel("Image", text, [fields.src.element, fields.alt.element, fields.title.element], () => {
+    const insertImage = () => {
       const src = fields.src.input.value.trim()
       if (!isImage(src)) return IMAGE_REFUSED
       const props = withProp({ src, alt: fields.alt.input.value }, "title", fields.title.input.value)
       apply(insertInline(root, text.id, text.start, text.end, [["img", props]]))
       return undefined
-    })
+    }
+    openPanel(
+      "Image",
+      text,
+      [fields.src.element, fields.alt.element, fields.title.element],
+      whileSame(text.id, insertImage),
+    )
   })
   kind.addEventListener("change", () => refresh())
 

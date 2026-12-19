@@ -154,6 +154,15 @@ test('where status = "draft" is refused on every route with the same message', a
     await expect(queryStore(store, "posts", query, visitor)).rejects.toThrow("is not a field of the collection")
 })
 
+test("a query by the collection compares the column", async () => {
+  const of = (value: string): Parameters<typeof queryStore>[2] => ({
+    where: [{ join: "AND", field: "collection", operator: "=", value }],
+  })
+  expect(idsOf(await queryStore(store, "posts", of("posts"), visitor))).toEqual(["pub"])
+  expect(await queryStore(store, "posts", { ...of("posts"), count: true }, visitor)).toBe(1)
+  expect(idsOf(await queryStore(store, "posts", of("pages"), visitor))).toEqual([])
+})
+
 test("a page under an access rule the request does not pass is left out before skip, limit and count", async () => {
   for (const id of ["locked", "open", "zeta"]) await insert("a", id, { collection: "pages" })
   setFileAccess(createFileAccess({ "/locked": { basicAuth: { username: "admin", password: "secret" } } }))

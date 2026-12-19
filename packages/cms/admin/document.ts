@@ -14,6 +14,8 @@ export interface Block {
   code?: string
   blocks?: Block[]
   kept?: MdNode
+  /** The props of the paragraph around an image that is alone in it. */
+  around?: MdProps
   /** Text or an image without a paragraph around it, as in the item of a tight list. */
   bare?: true
   /** The code node it was read from, kept while its text is the same: its highlighted children stay. */
@@ -42,7 +44,19 @@ export const paragraph = (inline: MdNode[] = []): Block => block("p", {}, { inli
 const bare = (inline: MdNode[] = []): Block => block("p", {}, { inline, bare: true })
 
 const TEXT = /^(?:p|h[1-6])$/
-const INLINE = new Set(["em", "strong", "del", "u", "a", "img", "code", "br", "span", "math"])
+/** The Markdown elements that stand in a text. */
+export const INLINE: ReadonlySet<string> = new Set([
+  "em",
+  "strong",
+  "del",
+  "u",
+  "a",
+  "img",
+  "code",
+  "br",
+  "span",
+  "math",
+])
 export const isList = (one: Block | undefined): one is Block => one?.tag === "ul" || one?.tag === "ol"
 export const isCell = (one: Block | undefined): boolean => one?.tag === "th" || one?.tag === "td"
 /** A container that holds a text of its own while it has nothing else. */
@@ -86,7 +100,7 @@ function blockOf(node: MdElement, known: ReadonlySet<string>): Block {
   if (TEXT.test(tag)) {
     const [only] = children
     if (tag === "p" && children.length === 1 && typeof only !== "string" && only![0] === "img")
-      return block("img", only![1])
+      return block("img", only![1], Object.keys(props).length ? { around: props } : {})
     return block(tag, props, { inline: children })
   }
   if (tag === "th" || tag === "td") return block(tag, props, { inline: children })
@@ -138,7 +152,7 @@ function nodesOf(one: Block): MdNode[] {
     return [[one.tag, one.props, one.code === "" ? ["code", {}] : ["code", {}, `${one.code}\n`]]]
   }
   if (one.tag === "img" && one.props.src === "") return []
-  if (one.tag === "img") return one.bare ? [["img", one.props]] : [["p", {}, ["img", one.props]]]
+  if (one.tag === "img") return one.bare ? [["img", one.props]] : [["p", one.around ?? {}, ["img", one.props]]]
   return [[one.tag, one.props, ...(one.blocks ?? []).flatMap(nodesOf)]]
 }
 

@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs"
-import { extname } from "node:path"
+import { dirname, extname, isAbsolute } from "node:path"
 import { pathToFileURL } from "node:url"
 import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
@@ -14,7 +14,7 @@ export interface Block extends AdminBlock {
   /** The file that exports the schema. */
   file: string
   propsSchema: StandardSchemaV1
-  /** The SHA-256 of that file, in hex. */
+  /** `sourcesHash` of that file. */
   hash: string
 }
 
@@ -88,13 +88,45 @@ export async function readBlocks(hamur: HamurContext): Promise<Block[]> {
       props: declaredProps(schema),
       file,
       propsSchema,
-      hash: hexOf(await Bun.file(file).text()),
+      hash: await sourcesHash(file),
     })
   }
   return blocks.sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
-/** What tells the blocks of one build from those of another: the JSON Schema of each and the file of its `propsSchema`. */
+const PACKAGE = /^.*[\\/]node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+(?=[\\/])/
+
+/** The file `specifier` names in `from`; `undefined` for a module of the runtime and for what does not resolve. */
+function importedFile(specifier: string, from: string): string | undefined {
+  try {
+    const file = Bun.resolveSync(specifier, dirname(from))
+    return isAbsolute(file) && existsSync(file) ? file : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** The SHA-256 of the script `file` and of all it imports, in hex: each file of the app by its text, a package by its `package.json`. */
+export async function sourcesHash(file: string): Promise<string> {
+  const hashes = new Map<string, string>()
+  const read = async (path: string): Promise<void> => {
+    const inPackage = PACKAGE.exec(path)?.[0]
+    const source = inPackage === undefined ? path : `${inPackage}/package.json`
+    if (hashes.has(source)) return
+    const text = existsSync(source) ? await Bun.file(source).text() : ""
+    hashes.set(source, hexOf(text))
+    if (inPackage !== undefined || !SCRIPT.test(path)) return
+    const loader = /\.[cm]?ts$/.test(path) ? "ts" : /tsx$/.test(path) ? "tsx" : "jsx"
+    for (const { path: specifier } of new Bun.Transpiler({ loader }).scanImports(text)) {
+      const imported = importedFile(specifier, path)
+      if (imported !== undefined) await read(imported)
+    }
+  }
+  await read(file)
+  return hexOf([...hashes.values()].join())
+}
+
+/** What tells the blocks of one build from those of another: the JSON Schema of each and the sources of its `propsSchema`. */
 export const fingerprintOf = (blocks: readonly Block[]): string =>
   hexOf(JSON.stringify(blocks.map(({ name, schema, hash }) => [name, schema, hash])))
 

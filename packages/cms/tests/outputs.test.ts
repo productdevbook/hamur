@@ -154,6 +154,7 @@ interface Served {
   database?: () => Database
   /** Whether the app answers a path itself. */
   answered?: (path: string) => boolean
+  blocksFingerprint?: string
 }
 
 /** The admin's routes are asked by `ada`, any other as the `user` parameter says. */
@@ -169,6 +170,7 @@ function serve(
     draft = false,
     database = () => db,
     answered = () => false,
+    blocksFingerprint = "one",
   }: Served = {},
 ) {
   const lines: string[] = []
@@ -181,6 +183,7 @@ function serve(
     llmsFull: { "guide\0start": "# Start\n\nFrom the file.\n" },
     database,
     answered,
+    blocksFingerprint,
     query: (event, name) => createQuery((query) => queryStore(store, name, query, event)),
   })
   const entriesApi = createEntriesApi({ store, collections: createCollectionReader(() => db, APP), baseURL })
@@ -396,6 +399,22 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await read("http://a.com/llms.txt")).not.toContain("orchid")
       expect(await read("http://a.com/feed.xml")).toContain("<title>One</title>")
       expect(await read("http://a.com/feed.xml")).not.toContain("orchid")
+    })
+
+    test("what is stored of a body is not answered by a build with other blocks", async () => {
+      await published("a", "posts", "hello", { title: "Hello" })
+      await announce()
+      const before = serve()
+      const after = serve(LLMS, LOCKED, { blocksFingerprint: "two" })
+      for (const path of ["/hello.md", "/llms-full.txt"])
+        expect(await before.body(`http://a.com${path}`)).toContain("hello\n")
+      await db.run`${statement(
+        (bind, dialect) => `update cms_entries set body = ${bindJson(bind, dialect, md("changed"))} where id = 'hello'`,
+      )}`
+      for (const path of ["/hello.md", "/llms-full.txt"]) {
+        expect(await before.body(`http://a.com${path}`)).toContain("hello\n")
+        expect(await after.body(`http://a.com${path}`)).toContain("changed\n")
+      }
     })
 
     describe("a stored block its propsSchema refuses is left out", () => {
