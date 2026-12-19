@@ -2400,7 +2400,7 @@ when { context has role && context.role == "author" };`,
         const items = [
           { label: "Home", url: "/" },
           { label: "Layoffs", entry: "authors/layoffs", children: [{ label: "Post", entry: "posts/a" }] },
-          { label: "More", children: [{ label: "Pay", entry: "authors/pay" }] },
+          { label: "More", children: [{ label: "Pay & hours", entry: "authors/pay" }] },
         ]
         const key = process.env.HAMUR_KEY
         beforeAll(() => void (process.env.HAMUR_KEY = Buffer.alloc(32, 7).toString("base64")))
@@ -2441,7 +2441,8 @@ when { principal.role == "editor" && resource.collection == "authors" };`,
         test("stays in its place as a marker that names nothing, and a save that sends it back keeps it", async () => {
           expect((await menu("ada")).items).toEqual(items)
           const { text, items: shown } = await menu("bob")
-          for (const secret of ["Layoffs", "layoffs", "Pay", "authors"]) expect(text).not.toContain(secret)
+          // A marker is base64url, which can hold a word as short as "Pay" by chance but no space and no "&".
+          for (const secret of ["Layoffs", "layoffs", "Pay & hours", "authors"]) expect(text).not.toContain(secret)
           const hidden = expect.any(String)
           expect(shown).toEqual([
             { label: "Home", url: "/" },
