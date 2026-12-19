@@ -1,12 +1,12 @@
-# A contact form with the CMS
+# Forms
 
-Goal: an editor makes a form in the [admin](/api-reference/cms#the-admin) and puts it on a page, visitors send messages without a script, and each message is kept in the admin and mailed to you. You need a site with [`@hamur/cms`](/api-reference/cms) on a server preset.
+An editor makes a form in the admin and puts it on a page. A visitor needs no script to send it, and each message is kept in the admin and mailed to you. It needs a server, so not a static build.
 
 1. Add the block to the app, with the entry of your library (`@hamur/cms/react`, `vue`, `svelte` and so on; here html):
 
 @include samples/cms/app/components/content/CmsForm.ts
 
-2. Add `@hamur/mail` if the messages should reach your inbox, and tell Hamur about your proxy if there is one. The limit of five posts a minute is counted by the visitor's address:
+2. Add `@hamur/mail` if the messages should reach your inbox, and tell Hamur about your proxy if there is one. The limit of five posts a minute is counted by the visitor's address. Leave `server.requestIP` out when no proxy stands in front, or a visitor could claim any address:
 
 @include samples/cms/forms-config.ts
 
@@ -22,4 +22,4 @@ The form is a plain `<form class="cms-form">`, so style it with your own CSS. A 
 
 @include samples/cms/send-form.sh
 
-See also: [Forms](/api-reference/cms#forms), [Mail](/mail), [Caching](/caching-and-isr).
+Every limit and refusal is in [the reference](/api-reference/cms#forms). [Mail](/mail) shows how to send from your domain.

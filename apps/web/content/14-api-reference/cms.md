@@ -391,7 +391,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 ### Forms
 
-A form is a collection made in the admin whose schema says `"x-hamur-cms": "form"` beside its `type`. Its fields are the form's, and it has messages in place of entries. "New form" at `/collections` makes one with an email address and a message. [A contact form](/recipes/cms-form) goes through it step by step.
+A form is a collection made in the admin whose schema says `"x-hamur-cms": "form"` beside its `type`. Its fields are the form's, and it has messages in place of entries. "New form" at `/collections` makes one with an email address and a message. [Forms](/cms/forms) goes through it step by step.
 
 A form has the type `data` and is no singleton, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409. `forms` is the name of no collection, since `/api/_cms/forms` is the address of the posts: the admin answers 409, and a `store: "db"` collection of that name fails the build with [`HAMUR_E7128`](/errors/HAMUR_E7128).
 

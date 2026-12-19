@@ -25,5 +25,4 @@ A recipe is one job from start to finish: the goal, the steps, one working sampl
 | [pinia](/recipes/pinia)                                     | a Vue store whose server-set state is there after hydration                                          |
 | [zustand](/recipes/zustand)                                 | a store made for each request and carried to the browser                                             |
 | [Valibot with Hamur](/recipes/valibot)                      | every place Hamur takes a schema, written with Valibot                                               |
-| [A contact form with the CMS](/recipes/cms-form)            | a form made in the admin, its messages kept there and mailed to you                                  |
 | [Docs with Fumadocs](/recipes/docs-with-fumadocs)           | a docs site with `fumadocs-ui`, MDX, search and dark mode on React                                   |

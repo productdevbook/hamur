@@ -62,6 +62,7 @@
 /cms/admin
 /cms/collections
 /cms/components
+/cms/forms
 /cms/live-editing
 /cms/publishing
 /cms/rights
@@ -2197,7 +2198,6 @@
 /recipes
 /recipes/accessibility
 /recipes/auth-with-sessions
-/recipes/cms-form
 /recipes/custom-data-composable
 /recipes/database-sqlite
 /recipes/debugging
