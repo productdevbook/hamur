@@ -4,6 +4,7 @@ import type { AdminSettings } from "../src/server/admin/settings.ts"
 import type { ShownWebhook } from "../src/server/webhooks.ts"
 import type { AdminApi } from "./api.ts"
 import { button, el } from "./dom.ts"
+import { domainsSection } from "./domains.ts"
 import { fieldControl, type Control } from "./form.ts"
 import type { JsonSchema } from "./schema.ts"
 
@@ -13,6 +14,8 @@ export interface SettingsContext {
   /** Whether the user may save: `Cms::settings`. */
   editable: boolean
   collections: AdminCollection[]
+  /** Whether the site has domains of its own, which a user who may save sees. */
+  domains?: boolean
 }
 
 interface Row {
@@ -79,7 +82,7 @@ const webhookSchema = (saved: boolean): JsonSchema => ({
 /** A Standard Webhooks secret of 32 random bytes. */
 const newSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))}`
 
-/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal that names one shows on its row. */
+/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal that names one shows on its row. Its domains follow. */
 export function settingsPage(ctx: SettingsContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api } = ctx
   const pages = ctx.collections.filter(({ type }) => type === "page").map(({ name }) => name)
@@ -129,7 +132,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     const row = key === undefined ? undefined : sent[key as keyof typeof sent][Number(index)]
     ;(row?.error ?? notice).textContent = answer.message
   }
-  const loaded = api.get<AdminSettings>("settings").then((answer) => {
+  const feedsLoaded = api.get<AdminSettings>("settings").then((answer) => {
     if (!answer.ok) {
       element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
       return
@@ -159,6 +162,12 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       ]),
       notice,
     )
+  })
+  const loaded = feedsLoaded.then(() => {
+    if (!ctx.domains || !ctx.editable) return undefined
+    const domains = domainsSection(ctx)
+    element.append(domains.element)
+    return domains.loaded
   })
   return { element, loaded }
 }

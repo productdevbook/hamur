@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { isHamurError } from "../../app/error.ts"
-import { createEvent } from "../event.ts"
+import { createEvent, eventInternals } from "../event.ts"
+import type { TenantResolver } from "../tenant-source.ts"
 import { createMcpMetadata } from "./metadata.ts"
 import {
   isDynamicRoute,
@@ -48,6 +49,17 @@ describe("protected-resource metadata", () => {
     expect(metadata.challenge(eventOf("http://evil.test/mcp", forged), "/mcp", "/")).toBe(
       'Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp"',
     )
+  })
+
+  test("on netlify an app with tenants keeps the document from the CDN, which may not tell its hosts apart", () => {
+    const path = "/.well-known/oauth-protected-resource/mcp"
+    const event = createEvent(new Request("http://a.com" + path), {
+      origin: "https://mcp.example.com",
+      runtime: { name: "netlify" },
+    })
+    expect(metadata.serve(event, path, "/")!.headers.get("cache-control")).toBe("public, max-age=3600")
+    eventInternals(event).tenantResolver = { active: true } as TenantResolver
+    expect(metadata.serve(event, path, "/")!.headers.get("cache-control")).toBe("private, max-age=3600")
   })
 
   test("another method is 405 with Allow: GET, HEAD; the challenge names only the endpoint's path", () => {

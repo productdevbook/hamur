@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { useSiteConfig, type HamurEvent } from "hamur/server"
-import { isPrerender, unownedRequestHost } from "hamur/server/internal"
+import { isPrerender, sourceAnswers, unownedRequestHost } from "hamur/server/internal"
+import { domainOf } from "./dns.ts"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
 import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
@@ -77,14 +78,32 @@ export function servedPaths(adminPath: string, login: string, buildAssetsDir: st
 export const servesPath = (path: string | undefined, { roots, signIn }: ServedPaths): boolean =>
   path !== undefined && (path === signIn || roots.some((root) => inAdmin(path, root)))
 
+/** Below `app.baseURL`: what a TLS terminator asks before it requests a certificate for a host. */
+export const DOMAIN_CHECK = "/_hamur/cms/domains/check"
+
+const answer = (status: 200 | 404) => new Response(null, { status, headers: { "cache-control": "no-store" } })
+
 /**
- * The tenant source's gate, which answers before every stage of the request: a host nobody owns 404, a `suspended` tenant's
+ * `GET /_hamur/cms/domains/check?domain=<host>`: 200 for a verified domain of a site, else 404, with no body and no reason. The
+ * tenant source is asked, whose answers and misses are kept, bounded and shared as those of requests are.
+ */
+export async function answerDomainCheck(event: HamurEvent): Promise<Response> {
+  const { method } = event.request
+  const host = domainOf(event.url.searchParams.get("domain"))
+  if ((method !== "GET" && method !== "HEAD") || host === undefined) return answer(404)
+  return answer((await sourceAnswers(host).catch(() => false)) ? 200 : 404)
+}
+
+/**
+ * The tenant source's gate, which answers before every stage of the request: the domain check of a TLS terminator on any host, since
+ * it asks at the server's own address, a host nobody owns 404, a `suspended` tenant's
  * site 503, its admin aside. A preview link is read here, before every cache.
  */
 export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
   return async (event: HamurEvent): Promise<Response | undefined> => {
-    if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     const path = below(event.url.pathname, baseURL)
+    if (path === DOMAIN_CHECK) return answerDomainCheck(event)
+    if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
     await readPreviewLink(event)

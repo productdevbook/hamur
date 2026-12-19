@@ -30,6 +30,7 @@ import { clearMemo, memoized } from "./memo.ts"
 import { runtimePreset, useRuntimeEnv } from "./runtime-env.ts"
 import { hasHook, hookEach, type Hooks } from "../hooks/index.ts"
 import type { ServerHooks } from "./plugin.ts"
+import { linkTenant } from "./tenant-source.ts"
 import { linkRequest, peekRequestId, requestIdHeader } from "./telemetry/request-id.ts"
 import {
   callerTrace,
@@ -368,6 +369,10 @@ export function createFetch<R = HamurFetchRoutes>({
     const own = caller ? [] : [options.signal, app ? event?.request.signal : undefined]
     const linked = caller ?? event
     const origin = event?.url.origin ?? LOCAL_ORIGIN
+    const link = (request: Request) => {
+      if (linked) linkRequest(request, linked)
+      if (binding === undefined) linkTenant(request, caller ?? hookEvent)
+    }
 
     async function attempt(signal: AbortSignal | undefined): Promise<FetchAttempt> {
       let request: Request | undefined
@@ -378,7 +383,7 @@ export function createFetch<R = HamurFetchRoutes>({
           body: body ?? null,
           signal,
         })
-        if (linked) linkRequest(request, linked)
+        link(request)
         if (traced?.link) linkTrace(request, traced.link)
       } else if (serverHooks && URL.canParse(target)) {
         request = new Request(target, { method, headers, body: body ?? null, signal })
@@ -391,7 +396,7 @@ export function createFetch<R = HamurFetchRoutes>({
           const replaced = await hook({ request: request!, ...(hookEvent ? { event: hookEvent } : {}) })
           if (replaced instanceof Request) {
             request = signal ? new Request(replaced, { signal }) : replaced
-            if (app && linked) linkRequest(request, linked)
+            if (app) link(request)
             if (app && traced?.link) linkTrace(request, traced.link)
           }
         })
