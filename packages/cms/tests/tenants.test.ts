@@ -16,6 +16,18 @@ const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const ORIGIN = "https://base.test"
 const NOW = "2026-12-18T00:00:00.000Z"
 const PICTURE = png(8, 4)
+/** A photo of more than one part of an R2 upload, with the place it was taken, and the same without it. */
+const [PHOTO, CLEANED] = (() => {
+  const exif = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 24]), Buffer.from("Exif\0\0 41.0082N 28.9784E".slice(0, 22))])
+  const scan = Buffer.alloc(11_000_000, 0x5a)
+  for (let at = 0; at < scan.length; at += 256) scan.set([0xff, 0], at)
+  const rest = [
+    Buffer.from([0xff, 0xc0, 0, 11, 8, 0, 4, 0, 8, 1, 1, 0x11, 0, 0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0]),
+    ...[scan, Buffer.from([0xff, 0xd9])],
+  ]
+  const start = Buffer.from([0xff, 0xd8])
+  return [Buffer.concat([start, exif, ...rest, exif]), Buffer.concat([start, ...rest])] as const
+})()
 
 /** One site of the deployment: its host, the words only its data holds and the user who administers it. */
 interface Site {
@@ -1452,6 +1464,33 @@ for (const runtime of RUNTIMES) {
         }
         expect((await ask("a.test", "/hello.md")).status).toBe(200)
       })
+    })
+
+    describe("a photo of 11 MB", () => {
+      test(
+        "is served without the place it was taken",
+        async () => {
+          const { id, uploadURL } = await write(
+            BASE,
+            "POST",
+            "media",
+            { name: "photo.jpg", type: "image/jpeg", bytes: PHOTO.length },
+            201,
+          )
+          const sent = await fetch(server.origin + uploadURL, {
+            method: "PUT",
+            headers: { host: BASE.host, origin: "https://" + BASE.host, "content-type": "image/jpeg" },
+            body: PHOTO,
+          })
+          expect([sent.status, await sent.text()]).toEqual([204, ""])
+          const file = await write(BASE, "POST", "media/" + id + "/complete", {}, 200)
+          expect(file).toMatchObject({ type: "image/jpeg", bytes: CLEANED.length, width: 8, height: 4 })
+          const served = await fetch(server.origin + file.url, { headers: { host: BASE.host } })
+          const bytes = Buffer.from(await served.arrayBuffer())
+          expect([served.status, bytes.length, bytes.equals(CLEANED)]).toEqual([200, CLEANED.length, true])
+        },
+        TIMEOUT,
+      )
     })
 
     describe("a session copied to another site", () => {
