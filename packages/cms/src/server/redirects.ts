@@ -2,7 +2,7 @@ import { createError, type SqlFragment } from "hamur/server"
 import type { Database } from "@hamur/db"
 import { live } from "./live.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
-import { bindAs, iso, statement } from "./publish.ts"
+import { bindAs, bindJson, iso, statement, type Bind } from "./publish.ts"
 import { decodedPath, partsOf, resolvedPath, withoutSlash } from "./paths.ts"
 import { redirectTargetOf } from "./request.ts"
 
@@ -91,6 +91,8 @@ function fromPath(from: unknown): string {
 export interface RedirectSite {
   db: Database
   tenant: string
+  /** The user of the audit row. */
+  user?: string
   now?: Date
   files?: MixedFiles
   /** The output of the site at a path, such as `a feed`. */
@@ -136,6 +138,25 @@ async function loops(db: Database, tenant: string, from: string, to: string): Pr
   }
   return false
 }
+
+/** The audit row of a change of the redirect from `from`, for the row of `table` that `where` finds. */
+const audited = (
+  { tenant, user, now = new Date() }: Pick<RedirectSite, "tenant" | "user" | "now">,
+  { from, change }: { from: string; change: "save" | "delete" },
+  table: "cms_redirects" | "cms_redirect_sets",
+  where: (bind: Bind) => string,
+): SqlFragment =>
+  statement((bind, dialect) => {
+    const columns = [
+      "tenant_id",
+      bindAs(bind, dialect, crypto.randomUUID(), "text"),
+      bindAs(bind, dialect, now, "timestamptz"),
+      bindAs(bind, dialect, user ?? null, "text"),
+      "'redirect'",
+      bindJson(bind, dialect, { from, change }),
+    ]
+    return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail) SELECT ${columns.join(", ")} FROM ${table} WHERE tenant_id = ${bind(tenant)} AND ${where(bind)}`
+  })
 
 /**
  * A hand-made redirect, over any row of the path; its paths are stored as a browser asks for them, without a slash at their end. One from the path of a live entry or an output is refused with 409, and so is
@@ -185,6 +206,7 @@ export async function saveRedirect(
       db.run`${first}`,
       db.run`UPDATE cms_redirect_sets SET version = version + 1, write_id = ${writeId} WHERE tenant_id = ${tenant} AND version = ${version}`,
       db.run`${row}`,
+      db.run`${audited(site, { from, change: "save" }, "cms_redirect_sets", (bind) => `write_id = ${bind(writeId)}`)}`,
     ])
     if (taken.changes > 0) return { from, to, status }
   }
@@ -196,12 +218,18 @@ export async function saveRedirect(
 
 /** Deletes the redirect from a path; 404 without one. */
 export async function deleteRedirect(
-  { db, tenant }: { db: Database; tenant: string },
+  site: Pick<RedirectSite, "db" | "tenant" | "user" | "now">,
   from: unknown,
 ): Promise<{ from: string }> {
+  const { db, tenant } = site
   if (typeof from !== "string") throw bad(`from must be the path of a redirect (got ${JSON.stringify(from)})`)
-  const written =
-    await db.run`DELETE FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${withoutSlash(from)}`
+  const path = withoutSlash(from)
+  // Of two deletes at once the second waits here and finds no row, so it writes no audit row.
+  const [, , written] = await db.batch([
+    db.run`UPDATE cms_redirects SET status = status WHERE tenant_id = ${tenant} AND from_path = ${path}`,
+    db.run`${audited(site, { from: path, change: "delete" }, "cms_redirects", (bind) => `from_path = ${bind(path)}`)}`,
+    db.run`DELETE FROM cms_redirects WHERE tenant_id = ${tenant} AND from_path = ${path}`,
+  ])
   if (written.changes === 0)
     throw createError({ status: 404, message: `no redirect from ${JSON.stringify(from)} on this site` })
   return { from }

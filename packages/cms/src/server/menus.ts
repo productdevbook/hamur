@@ -12,7 +12,7 @@ import { isCacheFork } from "hamur/server/internal"
 import type { Database } from "@hamur/db"
 import type { CmsMenuItem } from "../types.ts"
 import { menusTag } from "./cache-tags.ts"
-import { bindJson, readJson, statement } from "./publish.ts"
+import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import type { AskRebuild } from "./rebuild.ts"
 
 /** The ids one query of entries names, below the 100 values a D1 statement binds. */
@@ -154,6 +154,8 @@ export interface MenuAnnouncement {
 export interface MenuWriter {
   db: Database
   tenant: string
+  /** The user of the audit row. */
+  user?: string
   now?: Date
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?(announcement: MenuAnnouncement): Promise<void>
@@ -234,6 +236,40 @@ async function announced({ tenant, announce }: MenuWriter, menus: string): Promi
   }
 }
 
+type MenuChange = "create" | "update" | "delete"
+
+const auditColumns = (
+  bind: Bind,
+  dialect: Dialect,
+  { user, now = new Date() }: MenuWriter,
+  name: string,
+  change: MenuChange,
+) => [
+  bindAs(bind, dialect, crypto.randomUUID(), "text"),
+  bindAs(bind, dialect, now, "timestamptz"),
+  bindAs(bind, dialect, user ?? null, "text"),
+  "'menu'",
+  bindJson(bind, dialect, { name, change }),
+]
+
+const AUDIT = "INSERT INTO cms_audit (tenant_id, id, at, user_id, action, detail, version)"
+
+/**
+ * The menu `name` at `version`, locked until the batch ends, then the audit row of the `change` the batch makes to it. Unlocked, a write
+ * that commits in between would leave an audit row of one that was refused.
+ */
+function audited(writer: MenuWriter, name: string, version: number, change: "update" | "delete") {
+  const at = (bind: Bind) => `tenant_id = ${bind(writer.tenant)} AND id = ${bind(name)} AND version = ${bind(version)}`
+  const { db } = writer
+  return [
+    db.run`${statement((bind) => `UPDATE cms_menus SET version = version WHERE ${at(bind)}`)}`,
+    db.run`${statement(
+      (bind, dialect) =>
+        `${AUDIT} SELECT tenant_id, ${auditColumns(bind, dialect, writer, name, change).join(", ")}, version${change === "update" ? " + 1" : ""} FROM cms_menus WHERE ${at(bind)}`,
+    )}`,
+  ] as const
+}
+
 /** A new menu at version 1, whose name is its id, so a site has one menu of a name; 409 for a taken one. */
 export async function createMenu(
   writer: MenuWriter,
@@ -247,7 +283,14 @@ export async function createMenu(
       `INSERT INTO cms_menus (tenant_id, id, name, items, version, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(name)}, ${bindJson(bind, dialect, items)}, 1, ${bind(now)})`,
   )
   try {
-    await db.batch([db.run`${insert}`, unannounced(db, tenant, writeId)])
+    await db.batch([
+      db.run`${insert}`,
+      db.run`${statement(
+        (bind, dialect) =>
+          `${AUDIT} VALUES (${bind(tenant)}, ${auditColumns(bind, dialect, writer, name, "create").join(", ")}, 1)`,
+      )}`,
+      unannounced(db, tenant, writeId),
+    ])
   } catch (error) {
     const taken = await db.first`SELECT id FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name}`
     throw taken ? createError({ status: 409, message: `the menu ${shown(name)} exists already` }) : error
@@ -290,7 +333,11 @@ export async function updateMenu(
     (bind, dialect) =>
       `UPDATE cms_menus SET items = ${bindJson(bind, dialect, items)}, version = version + 1, updated_at = ${bind(now)} WHERE tenant_id = ${bind(tenant)} AND id = ${bind(name)} AND version = ${bind(version)}`,
   )
-  const [written] = await db.batch([db.run`${update}`, unannounced(db, tenant, writeId)])
+  const [, , written] = await db.batch([
+    ...audited(writer, name, version, "update"),
+    db.run`${update}`,
+    unannounced(db, tenant, writeId),
+  ])
   if (written.changes === 0) throw await refusal(db, tenant, name, version)
   await announced(writer, writeId)
   return { name, version: version + 1 }
@@ -300,7 +347,8 @@ export async function updateMenu(
 export async function deleteMenu(writer: MenuWriter, name: string, { version }: { version: number }): Promise<void> {
   const { db, tenant } = writer
   const writeId = crypto.randomUUID()
-  const [written] = await db.batch([
+  const [, , written] = await db.batch([
+    ...audited(writer, name, version, "delete"),
     db.run`DELETE FROM cms_menus WHERE tenant_id = ${tenant} AND id = ${name} AND version = ${version}`,
     unannounced(db, tenant, writeId),
   ])

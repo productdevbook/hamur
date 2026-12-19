@@ -31,6 +31,7 @@ import {
   bindJson,
   createEntry,
   deleteEntry,
+  dropEdit,
   publishEntry,
   restoreEntry,
   runDue,
@@ -945,6 +946,51 @@ function suite(
       await db.run`update cms_revisions set end_announced = 0 where tenant_id = ${tenant}`
       await toldBy(sent, end)
       expect(JSON.stringify(sent[0])).toBe(JSON.stringify(first))
+    })
+
+    test("a dropped edit gives the file entry back to visitors, at the file's address, and is written in the history", async () => {
+      const sent: EntryWebhook[] = []
+      const by = announcingFiles(async (body) => void sent.push(body))
+      await updateEntry(by, "docs", "setup", { version: 0, path: "/start", data: { title: "Start" } })
+      await publishEntry(by, "docs", "setup", { version: 1 })
+      expect(await failure(dropEdit(by, "docs", "setup", { version: 1 }))).toEqual({
+        status: 409,
+        message: CHANGED(1, 2),
+      })
+      expect(await docRow("setup")).toMatchObject({ version: 2 })
+      expect(await toldBy(sent, () => dropEdit(by, "docs", "setup", { version: 2 }))).toEqual([
+        "cms.published",
+        "/setup",
+        ["/start"],
+      ])
+      expect(await docRow("setup")).toBeUndefined()
+      expect((await docs()).map(({ title }) => title)).toEqual(["Intro", "Setup"])
+      expect((await audit("setup")).at(-1)).toEqual(["delete", 3, "ada"])
+      expect((await revisions("setup")).map(({ version }) => version)).toEqual([1, 2, 3])
+      expect(await failure(dropEdit(by, "docs", "setup", { version: 3 }))).toEqual({
+        status: 409,
+        message: "docs/setup has no edit to drop",
+      })
+      await updateEntry(by, "docs", "intro", { version: 0, data: { title: "Edited" } })
+      await trashEntry(by, "docs", "intro", { version: 1 })
+      expect(await failure(dropEdit(by, "docs", "intro", { version: 2 }))).toEqual({
+        status: 409,
+        message: "docs/intro is in the trash; restore it first",
+      })
+    })
+
+    test("a save that restores a revision keeps a block whose component is gone, which any other save refuses", async () => {
+      const body = ["root", {}, ["callout", {}, "Note"]]
+      const blocks = { list: [{ name: "callout", schema: {}, props: [] }], schemas: {} }
+      await createEntry({ ...writer(), blocks }, "posts", { ...post("a"), body })
+      await updateEntry(writer(), "posts", "a", { version: 1, body: ["root", {}] })
+      const edit = { version: 2, data: { title: "a" }, body }
+      expect(await failure(updateEntry(writer(), "posts", "a", edit))).toMatchObject({ status: 422 })
+      expect(await updateEntry(writer(), "posts", "a", { ...edit, revision: 1 })).toEqual({ version: 3 })
+      const row = await db.first<{
+        detail: unknown
+      }>`select detail from cms_audit where tenant_id = ${tenant} and version = 3`
+      expect(typeof row!.detail === "string" ? JSON.parse(row!.detail) : row!.detail).toEqual({ revision: 1 })
     })
 
     test("the trash of a file entry that an edit moved names the address visitors read it at", async () => {
