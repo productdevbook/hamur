@@ -324,19 +324,19 @@ A list shows 50 entries a page, newest first by `updated` or `published` (an ent
 
 The form of an entry is built from the JSON Schema of its collection, as `content.config.ts` gives it (the schema's input, draft 2020-12):
 
-| Field     | JSON Schema                                                                  | Control                                       |
-| --------- | ---------------------------------------------------------------------------- | --------------------------------------------- |
-| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                      |
-| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                    |
-| rich text | `{ "type": "object", "x-hamur-cms": "markdown" }`                            | the Markdown AST as JSON                      |
-| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                |
-| boolean   | `{ "type": "boolean" }`                                                      | a switch                                      |
-| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                    |
-| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                   |
-| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | the id of a media file                        |
-| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries          |
-| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added |
-| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                    |
+| Field     | JSON Schema                                                                  | Control                                                      |
+| --------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| text      | `{ "type": "string" }` (`maxLength` up to 200)                               | an input                                                     |
+| long text | `{ "type": "string", "x-hamur-cms": "textarea" }`, or a `maxLength` past 200 | a textarea                                                   |
+| rich text | `{ "type": "object", "x-hamur-cms": "markdown" }`                            | the Markdown AST as JSON                                     |
+| number    | `{ "type": "number" }` or `"integer"`                                        | a number input                                               |
+| boolean   | `{ "type": "boolean" }`                                                      | a switch                                                     |
+| date      | `{ "type": "string", "format": "date-time" }` or `"date"`                    | a date and time, or a date                                   |
+| select    | `{ "enum": [...] }`; `{ "type": "array", "items": { "enum": [...] } }`       | a select; a multiple select                                  |
+| media     | `{ "type": "string", "x-hamur-cms": "media" }`                               | a file of the [media library](#the-media-library), by its id |
+| reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries                         |
+| repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added                |
+| group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                                   |
 
 A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
 
@@ -371,6 +371,16 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST menus`                         | `{ name, items }`                                          | 201 `{ name, version }`                                               |
 | `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                                   |
 | `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                            |
+| `GET media`                          | — (`text`, `folder`, `kind`, `trash`, `cursor`)            | `{ items, nextCursor }`, the [media library](#the-media-library)      |
+| `POST media`                         | `{ name, type, bytes, folder? }`                           | 201 `{ id, uploadURL }`                                               |
+| `GET media/folders`                  | —                                                          | `{ folders }`                                                         |
+| `GET media/<id>`                     | —                                                          | the file, with `usedBy`                                               |
+| `PATCH media/<id>`                   | `{ name?, folder?, alt?, focal? }`                         | the file                                                              |
+| `DELETE media/<id>`                  | `{ confirm? }`                                             | the file, to the trash                                                |
+| `POST media/<id>/complete`           | `{}`                                                       | the file                                                              |
+| `POST media/<id>/replace`            | `{ upload, version }`                                      | the file, at its next version                                         |
+| `POST media/<id>/restore`            | `{}`                                                       | the file                                                              |
+| `POST media/<id>/delete`             | `{ confirm? }`                                             | `{ id }`                                                              |
 | `GET redirects`                      | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page by `from`, described below         |
 | `POST redirects`                     | `{ from, to, status? }`                                    | 201 `{ from, to, status }`                                            |
 | `DELETE redirects`                   | `{ from }`                                                 | `{ from }`                                                            |
@@ -404,6 +414,43 @@ The `data` of a create or a save is validated against the collection's schema, i
 ```
 
 A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`.
+
+### The media library
+
+A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant>/media/`. Every request reads and writes those of its own site alone.
+
+An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
+
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`).
+2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL holds for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
+3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names and puts the file in the library with its real type, size, width and height.
+
+| Refused                                                           | Status | Message                                                                    |
+| ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
+| more bytes than announced; the file is deleted                    | 413    | `This file is 12.0 MB, more than the 10.0 MB announced; it was not kept.`  |
+| over the plan's `mediaBytes`, at the reservation or at `complete` | 413    | `This site's plan allows 1.0 GB of media. Delete some or change the plan.` |
+| a type the site does not take                                     | 415    | `image/svg+xml files are not accepted; add the type in settings`           |
+| bytes of no type the server knows, sent as one it does            | 415    | `The content of photo.png is not image/png; it was not kept.`              |
+| `complete` before the bytes are there                             | 409    | `photo.png has not been uploaded yet`                                      |
+
+Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. An upload never completed is dropped by the task `cms:due` a day later, and its reservation comes back.
+
+A file is `{ id, name, folder, type, bytes, width, height, alt, focal, version, url, thumb, uses, trashed, createdAt }`:
+
+- `folder` is `""` or names with `/` between them; `alt` is the alternative text; `focal` is `null` or `{ x, y }`, each from 0 to 1.
+- `uses` counts the entries whose fields or body name the file, by its id or its URL, and `usedBy` lists those the user may read, at most 50. Files written in the repository that nobody edited in the admin are not counted.
+- `url` is where the file is served, and `thumb` a small picture of it.
+
+`GET media` gives 50 files a page, the newest first: `text` is part of a name, `folder` one folder (`folder=` the top), `kind` is `image`, `video` or `audio`, and `trash=true` lists the trash.
+
+A **replace** puts the bytes of an upload not completed yet (its id as `upload`) in the place of a file: the id, the name and the entries that use it stay, `version` goes up by one, and `url` changes with it. A file that changed since `version` answers 409.
+
+A file in the **trash** answers 404 at every URL at once, and `restore` brings it back. `delete` takes a file of the trash away for good. Either answers 409 for a file that entries use, until the body has `confirm: true`. Copies that browsers and CDNs keep stay until they expire.
+
+#### Media URLs
+
+- With `@hamur/image` in `use`, on a preset where its endpoint runs, a JPEG, PNG or WebP image is served by it: `/_hamur/image/v_<version>/blob/<tenant>/media/<id>.png`, below `image.sources.blob.prefix`, which the CMS then needs (`@hamur/cms needs image.sources.blob.prefix when @hamur/image is in use (such as "/blob/")`). The CMS adds its library as the endpoint's store, so the prefix reads the library alone and no other blob of the app; only a complete file of the request's own site, not in the trash, is answered, and the answer is `private`.
+- Everything else, and every file without that endpoint, is `/_hamur/cms/media/<id>.<version>.<ext>`, with `cache-control: public, max-age=31536000, immutable`. The URL of an earlier version is a 302 to the current one. SVG, PDF and types the server does not know are sent with `content-disposition: attachment`, and every file with a policy that keeps it from running script on the site's origin.
 
 ### Roles and policies
 

@@ -130,6 +130,12 @@ test("presign checks expiresIn, the method, the pathname and the type before sig
       {},
     ),
   )
+  await expect(blob.presign("a", { method: "GET", contentLength: 5 })).rejects.toThrow(
+    diagnostic(
+      { code: "HAMUR_E5221", message: "presign contentLength is signed on a PUT only: a GET sends no body" },
+      {},
+    ),
+  )
   await expect(blob.presign("a", { method: "PUT", contentType: "text/plain;charset=utf-8" })).rejects.toThrow(
     diagnostic(
       {

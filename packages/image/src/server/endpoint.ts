@@ -299,8 +299,8 @@ export function createImageEndpoint(
   const blobIndexKey = async (key: string) => `image-blob:${(await sha256(encoder.encode(key))).slice(0, 16)}`
   const blobNotFound = (key: string) => refuse(404, `blob ${JSON.stringify(key)} not found`)
 
-  /** The tag is the hash of the bytes read, so a put between two reads can never file new bytes under an old tag. */
-  async function readBlob(store: ImageBlobStore, key: string): Promise<Found | ImageRefusal> {
+  /** The tag is the hash of the bytes read, so a put between two reads can never file new bytes under an old tag; `index` remembers it. */
+  async function readBlob(store: ImageBlobStore, key: string, index: string): Promise<Found | ImageRefusal> {
     const file = await store.get(key)
     if (file === undefined) return blobNotFound(key)
     if (file.size > endpoint.maxBytes) return refuse(413, "blob source is larger than image.maxBytes")
@@ -308,7 +308,7 @@ export function createImageEndpoint(
     const tag = `blob:${key}\n#${await sha256(bytes)}`
     if (!endpoint.dev) {
       try {
-        await env.cache().setItemRaw(await blobIndexKey(key), encoder.encode(JSON.stringify({ tag, at: Date.now() })))
+        await env.cache().setItemRaw(index, encoder.encode(JSON.stringify({ tag, at: Date.now() })))
       } catch {}
     }
     return {
@@ -320,16 +320,23 @@ export function createImageEndpoint(
     }
   }
 
-  async function findBlob(key: string, event: HamurEvent | undefined): Promise<Found | ImageRefusal> {
+  async function findBlob(
+    key: string,
+    event: HamurEvent | undefined,
+    v: string | undefined,
+  ): Promise<Found | ImageRefusal> {
     if (encoder.encode(key).length > MAX_BLOB_KEY_BYTES)
       return refuse(400, `blob key is longer than ${MAX_BLOB_KEY_BYTES} bytes`)
     const store = env.blob
     if (store === undefined || key.split("/").some((segment) => segment.startsWith("."))) return blobNotFound(key)
-    if (store.allow !== undefined && (event === undefined || !(await store.allow(key, event)))) return blobNotFound(key)
-    const known = await knownTag(await blobIndexKey(key), BLOB_FRESH)
-    if (known === undefined) return readBlob(store, key)
+    if (store.allow !== undefined && (event === undefined || !(await store.allow(key, event, v))))
+      return blobNotFound(key)
+    // A `v` the store allowed is remembered on its own, so a new version never finds the bytes of the one before.
+    const index = await blobIndexKey(store.allow === undefined || v === undefined ? key : `${key}\n${v}`)
+    const known = await knownTag(index, BLOB_FRESH)
+    if (known === undefined) return readBlob(store, key, index)
     let fresh: Promise<Found | ImageRefusal> | undefined
-    const reread = () => (fresh ??= readBlob(store, key))
+    const reread = () => (fresh ??= readBlob(store, key, index))
     const load = async () => {
       const found = await reread()
       return isRefusal(found) ? found : found.load()
@@ -349,7 +356,7 @@ export function createImageEndpoint(
     const shown = `/${path}`
     const notFound = refuse(404, `source ${JSON.stringify(shown)} not found`)
     if (endpoint.blobPrefix !== undefined && shown.startsWith(endpoint.blobPrefix))
-      return findBlob(shown.slice(endpoint.blobPrefix.length), event)
+      return findBlob(shown.slice(endpoint.blobPrefix.length), event, parsed.v)
     if (
       path.split("/").some((segment) => segment.startsWith(".")) ||
       path.startsWith(IMAGE_ROUTE) ||

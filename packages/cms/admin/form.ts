@@ -1,4 +1,6 @@
 import { checkedOf, el } from "./dom.ts"
+import type { MediaClient } from "./media-client.ts"
+import { mediaPicker } from "./media-picker.ts"
 import { emptyOf, fieldOf, type Field, type JsonSchema } from "./schema.ts"
 
 /** What a form reads beside its schema. */
@@ -6,6 +8,8 @@ export interface FormContext {
   doc: Document
   /** The entries a reference field may name. */
   references(collection: string): Promise<Array<{ id: string; title: string }>>
+  /** The library a media field chooses from; without it the field is the file's id. */
+  media?: MediaClient | undefined
 }
 
 /** One rendered field: its element and the value it holds now. */
@@ -279,7 +283,10 @@ export function fieldControl(
     case "number":
     case "date":
     case "media": {
-      const control = inputControl(ctx, id, field, schema, value, required)
+      const control =
+        field.kind === "media" && ctx.media
+          ? mediaPicker(ctx.doc, ctx.media, { id, value, required })
+          : inputControl(ctx, id, field, schema, value, required)
       return { element: labelled(ctx, id, label, schema, control.element), value: control.value }
     }
     default: {

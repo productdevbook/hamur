@@ -1655,14 +1655,15 @@ when { resource in principal.tenant && resource.collection == "posts" };
           return (JSON.parse(/id="hamur-cms-admin">(.*?)<\/script>/s.exec(page)![1]!) as { can: string[] }).can
         }
         expect(await can("ada")).toEqual([
+          "Cms::media",
           "Cms::menus",
           "Cms::redirects",
           "Cms::collections",
           "Cms::users",
           "Cms::settings",
         ])
-        expect(await can("bob")).toEqual(["Cms::menus", "Cms::redirects", "Cms::collections"])
-        expect(await can("dee")).toEqual([])
+        expect(await can("bob")).toEqual(["Cms::media", "Cms::menus", "Cms::redirects", "Cms::collections"])
+        expect(await can("dee")).toEqual(["Cms::media"])
       })
     })
 

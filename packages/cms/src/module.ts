@@ -1,6 +1,7 @@
 import { addAppEvents, createResolver, defineModule, type HamurContext } from "hamur/kit"
 import { requireModules } from "./build/modules.ts"
 import { checkSearchCollections, setupSearch } from "./build/search.ts"
+import { setupMedia } from "./build/media.ts"
 import { setupMigrations } from "./build/migrations.ts"
 import { setupEntries } from "./build/entries.ts"
 import { setupDoor } from "./build/door.ts"
@@ -36,6 +37,7 @@ export default defineModule<CmsOptions>({
     setupSearch(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)
+    await setupMedia(options, hamur)
     setupTypes(options, hamur)
     hamur.hooks.hook("modules:done", () => checkSearchCollections(hamur.options.rootDir, options.search.collections))
     hamur.hooks.hook("modules:done", () => checkAppSql(hamur))

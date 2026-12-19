@@ -3,6 +3,7 @@ import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, sch
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
+import { mediaFiles, mediaLibrary } from "../media-app.ts"
 import { appCollections } from "../site-api.ts"
 import { searchIndexes } from "../site-search.ts"
 import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
@@ -29,12 +30,16 @@ const deps: AdminDeps = {
   outputAt,
   answered: appAnswersAt,
   feedsSaved: outputs.forgetFeeds,
+  media: mediaLibrary,
   ...(localePath ? { localePath } : {}),
 }
 
 export const adminPage = (event: HamurEvent): Promise<Response> => answerAdminPage(event, deps)
 
 export const adminApi = (event: HamurEvent): Promise<Response> => answerAdminApi(event, deps)
+
+/** The files of the media library, for every visitor, and the bytes of an upload. */
+export const { answer: mediaFile, receive: mediaUpload } = mediaFiles
 
 /** Runs after the route rules wrote their headers, so the admin's policy joins the app's instead of replacing it. */
 export const adminFrames = definePlugin((server) => {

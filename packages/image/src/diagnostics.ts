@@ -280,4 +280,24 @@ export const DIAGNOSTICS = {
     cause: "A prerendered image has a query string, which a file cannot carry.",
     fix: "Use a provider for this source, or drop the query string.",
   },
+  HAMUR_E6045: {
+    title: "A second image blob store",
+    message: "image: an image blob store is already added by {by}; an app has one",
+    cause: "Two modules called `addImageBlobStore`, and the image endpoint reads one store.",
+    fix: "Remove one of the two modules from `use`, or set the option of one that keeps it from adding its store.",
+  },
+  HAMUR_E6046: {
+    title: "addImageBlobStore takes a file path",
+    message: "addImageBlobStore takes an absolute .ts, .js or .mjs path (got {shown})",
+    cause:
+      "`addImageBlobStore` was called with something other than the absolute path of a `.ts`, `.js` or `.mjs` file.",
+    fix: 'Pass the path through `createResolver(import.meta.url).resolve("./store.ts")`.',
+  },
+  HAMUR_E6047: {
+    title: "A module's image blob store needs a prefix",
+    message: '{by} needs image.sources.blob.prefix when @hamur/image is in use (such as "/blob/")',
+    cause:
+      "A module added an image blob store, and `image.sources.blob.prefix`, which says which `src` is a key of it, is not set.",
+    fix: 'Set `image: { sources: { blob: { prefix: "/blob/" } } }` in the options of `image()`.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

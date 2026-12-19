@@ -7,6 +7,8 @@ import { dashboardPage } from "./dashboard.ts"
 import { el } from "./dom.ts"
 import { editorPage } from "./editor.ts"
 import { listPage } from "./list.ts"
+import { createMediaClient } from "./media-client.ts"
+import { mediaPage } from "./media.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
 import { settingsPage } from "./settings.ts"
@@ -17,13 +19,14 @@ export type AdminPage =
   | { name: "list"; collection: string }
   | { name: "entry"; collection: string; id: string }
   | { name: "collections" }
+  | { name: "media" }
   | { name: "menus" }
   | { name: "redirects" }
   | { name: "settings" }
   | { name: "users" }
   | { name: "missing" }
 
-const PAGES = ["collections", "menus", "redirects", "users", "settings"] as const
+const PAGES = ["collections", "media", "menus", "redirects", "users", "settings"] as const
 
 /** The page of a URL path below `base`. */
 export function pageOf(base: string, pathname: string): AdminPage {
@@ -41,6 +44,7 @@ export function pageOf(base: string, pathname: string): AdminPage {
 export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): void {
   const view = doc.defaultView!
   const api = createApi(state.base, fetcher)
+  const media = state.can.includes("Cms::media") ? createMediaClient(api, fetcher) : undefined
   const main = el(doc, "main")
   const link = (label: string, path: string) => {
     const anchor = el(doc, "a", { href: `${state.base}${path}` }, [label])
@@ -55,6 +59,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       link("Dashboard", ""),
       ...state.collections.map((one) => link(collectionLabel(one), `/c/${encodeURIComponent(one.name)}`)),
       link("Collections", "/collections"),
+      ...(media ? [link("Media", "/media")] : []),
       ...(state.can.includes("Cms::menus") ? [link("Menus", "/menus")] : []),
       ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
       ...(state.can.includes("Cms::users") ? [link("Users", "/users")] : []),
@@ -104,24 +109,26 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
               saved,
               removed,
             }).element
-          : page.name === "menus"
-            ? menusPage(context).element
-            : page.name === "redirects"
-              ? redirectsPage(context).element
-              : page.name === "users"
-                ? usersPage({ ...context, noInvites: state.noInvites }).element
-                : page.name === "settings"
-                  ? settingsPage({
-                      doc,
-                      api,
-                      editable: state.can.includes("Cms::settings"),
-                      collections: state.collections,
-                    }).element
-                  : collection && page.name === "list"
-                    ? listPage({ ...context, collection }).element
-                    : collection && page.name === "entry"
-                      ? editorPage({ ...context, collection, id: page.id }).element
-                      : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
+          : page.name === "media" && media
+            ? mediaPage({ ...context, media }).element
+            : page.name === "menus"
+              ? menusPage(context).element
+              : page.name === "redirects"
+                ? redirectsPage(context).element
+                : page.name === "users"
+                  ? usersPage({ ...context, noInvites: state.noInvites }).element
+                  : page.name === "settings"
+                    ? settingsPage({
+                        doc,
+                        api,
+                        editable: state.can.includes("Cms::settings"),
+                        collections: state.collections,
+                      }).element
+                    : collection && page.name === "list"
+                      ? listPage({ ...context, collection }).element
+                      : collection && page.name === "entry"
+                        ? editorPage({ ...context, collection, id: page.id, media }).element
+                        : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }
   view.addEventListener("popstate", render)

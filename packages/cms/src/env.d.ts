@@ -11,6 +11,15 @@ declare module "#hamur/cms/publish" {
   export const connection: string
 }
 
+declare module "#hamur/cms/media" {
+  /** `mediaBytes` of each plan of `cms.plans` that has one. */
+  export const plans: Readonly<Record<string, number>>
+  /** Whether the blob driver signs upload URLs of its own. */
+  export const presigns: boolean
+  /** The image endpoint, where it runs. */
+  export const images: import("./server/media-url.ts").MediaImages | undefined
+}
+
 declare module "#hamur/cms/outputs" {
   /** The page collections with `store: "db"`, mixed ones too, in the order of `content.config.ts`. */
   export const pages: string[]

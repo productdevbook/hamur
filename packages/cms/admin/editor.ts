@@ -5,6 +5,7 @@ import { segment, type AdminApi, type Answer } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
 import { entryForm, type Control } from "./form.ts"
+import type { MediaClient } from "./media-client.ts"
 import type { JsonSchema } from "./schema.ts"
 
 export interface EditorContext {
@@ -13,6 +14,8 @@ export interface EditorContext {
   base: string
   collection: AdminCollection
   id: string
+  /** The media library, for a user who may use it. */
+  media?: MediaClient | undefined
   open(path: string): void
 }
 
@@ -62,7 +65,11 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     version = answer.data.version
     origin = stateText(answer.data.state)
     show(status, trashed)
-    form = entryForm({ doc, references: referencesOf(api) }, collection.schema as JsonSchema, entry.data)
+    form = entryForm(
+      { doc, references: referencesOf(api), media: ctx.media },
+      collection.schema as JsonSchema,
+      entry.data,
+    )
     const fields: Node[] = []
     if (collection.type === "page") {
       path = el(doc, "input", { id: "cms-entry-path", type: "text", value: entry.path ?? "" }) as HTMLInputElement

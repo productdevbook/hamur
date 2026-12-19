@@ -42,6 +42,7 @@ import {
   sendInvite,
   standingInvite,
 } from "./invites.ts"
+import { media } from "./media.ts"
 import { readSettings, saveFeeds } from "./settings.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminCollection, AdminDeps } from "./types.ts"
@@ -473,6 +474,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (first === "invites" && id === undefined) return invites(event, deps, tenant, access.user, collection, body)
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
+  if (first === "media")
+    return media(event, deps, { db, tenant, user: access.user }, [collection, id, action, ...more], body)
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
@@ -575,7 +578,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects, the invites and the settings of the
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the media library, the redirects, the invites and the settings of the
  * admin, for a member of the request's tenant whom the policies `allow` the route's action. Every write passes `refuseWrite` first
  * and is one write batch, whose 409 answers as it is thrown.
  */

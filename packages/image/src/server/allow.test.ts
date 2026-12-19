@@ -132,6 +132,19 @@ describe("ImageBlobStore.allow", () => {
     expect(open.headers.get("cache-control")).toBe("public, max-age=3600")
   })
 
+  test("allow gets the URL's version, and a new one never finds what is remembered of the one before", async () => {
+    const versions: (string | undefined)[] = []
+    const { get, reads } = setup((_key, _event, v) => {
+      versions.push(v)
+      return true
+    })
+    const at = (v: string) => `/_hamur/image/v_${v},w_64/blob/a/1.png.png`
+    for (const path of [at("00000001"), at("00000001"), at("00000002"), URL_OF])
+      expect((await get(path, eventOf("x"))).status).toBe(200)
+    expect(versions).toEqual(["00000001", "00000001", "00000002", undefined])
+    expect(reads).toHaveLength(3)
+  })
+
   test("a store without allow answers as it did", async () => {
     const { get, reads } = setup()
     const withEvent = await get(URL_OF, eventOf("x"))

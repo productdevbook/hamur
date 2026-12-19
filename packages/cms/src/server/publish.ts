@@ -26,6 +26,7 @@ import {
   type MixedState,
   type MixedWrite,
 } from "./mixed.ts"
+import { dropUsage, usageOf } from "./media-usage.ts"
 import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
@@ -172,6 +173,8 @@ interface Change {
   where?: string
   /** The paths a save that moves the entry takes it from. */
   left?: LeftPath[]
+  /** The fields and the body the entry has after the write, whose media files its usage names; left out, the usage stays. */
+  content?: unknown
   refused(row: Row, name: string): string
 }
 
@@ -269,11 +272,12 @@ async function commit(
   )
   const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
   const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
+  const usage = "content" in change ? usageOf({ tenant, collection, id, writeId }, change.content) : []
   const [, written] = await db.batch([
     db.run`${update}`,
     db.run`${revision!}`,
     db.run`${audit!}`,
-    ...redirects.map((fragment) => db.run`${fragment}`),
+    ...[...redirects, ...usage].map((fragment) => db.run`${fragment}`),
   ])
   if (written.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
   return version + 1
@@ -330,6 +334,8 @@ interface NewRow {
   body?: unknown
   /** A hidden row is `published` from now, so the file entry it removes is gone at once, as a trashed entry is. */
   hidden?: boolean
+  /** What visitors read of the entry, when the row holds only its changes from a file. */
+  content?: unknown
 }
 
 /** Whether `collection` is one the site made, whose row of `cms_collections` can go while an entry is added. */
@@ -385,11 +391,14 @@ async function insertRow(
   const auditId = crypto.randomUUID()
   const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
   const redirects = left.flatMap((from) => slugRedirect({ tenant, collection, id: row.id, writeId, now }, from))
+  const usage = row.hidden
+    ? []
+    : usageOf({ tenant, collection, id: row.id, writeId }, row.content ?? [row.data, row.body])
   const [, written] = await db.batch([
     db.run`${insert}`,
     db.run`${revision!}`,
     db.run`${audit!}`,
-    ...redirects.map((fragment) => db.run`${fragment}`),
+    ...[...redirects, ...usage].map((fragment) => db.run`${fragment}`),
   ])
   if (written.changes === 0) return undefined
   const created = await db.first<{
@@ -547,7 +556,7 @@ async function editFileEntry(
     const version = await insertRow(
       writer,
       collection,
-      { id, locale, path, data: row.data, body: row.body },
+      { id, locale, path, data: row.data, body: row.body, content: edited },
       "update",
       leftBy(path ?? filePath, null, filePath),
     )
@@ -560,6 +569,7 @@ async function editFileEntry(
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
     left: leftBy(path ?? filePath, stored.path ?? filePath, filePath),
+    content: edited,
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -610,6 +620,14 @@ export async function updateEntry(
         ...(edit.path === undefined ? [] : [`path = ${bind(edit.path)}`]),
       ].join(", ") || "status = status",
     left: leftBy(edit.path, stored?.path),
+    ...(stored && (edit.data !== undefined || edit.body !== undefined)
+      ? {
+          content: [
+            edit.data ?? readJson(db.dialect, stored.data),
+            edit.body === undefined ? readJson(db.dialect, stored.body) : edit.body,
+          ],
+        }
+      : {}),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -717,6 +735,7 @@ async function hideFileEntry(
     action: "hide",
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = NULL, path = ${bind(path)}, hidden = 1, status = 'published', published_at = ${bind(now)}, unpublish_at = NULL`,
+    content: undefined,
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -784,9 +803,9 @@ export async function deleteEntry(
       `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) SELECT tenant_id, collection, id, version, announced_version FROM cms_entries WHERE ${guard(bind)}`,
   )
   const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
-  const steps = [db.run`${audit}`, db.run`${pending}`, db.run`${remove}`]
+  const steps = [db.run`${audit}`, db.run`${pending}`, db.run`${remove}`, db.run`${dropUsage(tenant, collection, id)}`]
   const written = await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
-  if (written.at(-1)!.changes === 0)
+  if (written.at(-2)!.changes === 0)
     throw await refusal(
       db,
       tenant,

@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Answered } from "../feeds.ts"
+import type { MediaSite } from "../media.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { Announcement } from "../publish.ts"
@@ -64,6 +65,8 @@ export interface AdminDeps {
   answered?: Answered
   /** Called once the feeds of a site are saved. */
   feedsSaved?(tenant: string): void
+  /** The media library's store, plans and URLs. */
+  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

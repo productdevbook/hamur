@@ -220,9 +220,9 @@ export interface ImageEndpointOptions {
   maxAge?: number
 }
 
-/** Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */
+/** What the endpoint reads blob sources from. Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */
 export interface ImageBlobStore {
   get(pathname: string): Promise<Blob | undefined>
-  /** Called with the request's event before `get`; `false` answers 404 as a missing blob does. */
-  allow?(key: string, event: HamurEvent): boolean | Promise<boolean>
+  /** Called with the request's event, and the URL's `v` when it has one, before `get`; `false` answers 404 as a missing blob does. */
+  allow?(key: string, event: HamurEvent, v?: string): boolean | Promise<boolean>
 }

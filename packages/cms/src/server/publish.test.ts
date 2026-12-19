@@ -1194,14 +1194,14 @@ function suite(
     })
 
     if (options.batches)
-      test("every write is one batch of three statements, a delete too", async () => {
+      test("every write is one batch: the row, its revision and audit, and its media usage where the content changes", async () => {
         options.batches!.length = 0
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([3, 3, 3, 3, 3])
+        expect(options.batches).toEqual([4, 4, 4, 3, 4])
       })
   })
 }
