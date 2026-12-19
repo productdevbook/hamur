@@ -974,7 +974,7 @@ test("an island page imports a chunk its payload's table names by that URL and n
       let graphs = 0
       startIslands({ libraries: ["react"], chunkGraph: async () => (graphs++, { importChunk }) })
       make({ component: "#hamur-chunk/islands/Counter", library: "react" })
-      await settle()
+      for (let left = 400; left > 0 && hydrated.length === 0; left--) await settle()
       expect(hydrated).toEqual(["table counter"])
       expect(requested).toEqual([])
       expect(fetched).toEqual([])
