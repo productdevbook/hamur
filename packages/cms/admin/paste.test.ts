@@ -14,12 +14,18 @@ const paste = (html: string) => {
 }
 const p = (...children: MdNode[]): MdNode => ["p", {}, ...children]
 
-test("the attributes a policy of the page reports are taken out of the tags, and nothing else is", () => {
+test("the styles and handlers a policy of the page reports are taken out, and nothing else is", () => {
   const parsed = (html: string) => new window.DOMParser().parseFromString(html, "text/html").body.innerHTML
   const html = `<p style="color: red"class='a'>on a = 1, style="x"<b ONCLICK=x() title="1 > 0 onclick=y">b</b><a href=/on/style=1 onclick='a("b")'>c</a><br/style="x"></p>`
   expect(parsed(withoutInline(html))).toBe(
     parsed(`<p class="a">on a = 1, style="x"<b title="1 > 0 onclick=y">b</b><a href="/on/style=1">c</a><br></p>`),
   )
+  expect(
+    withoutInline(
+      '<STYLE type="a>b">p > a { color: red }\n</STYLE ><i title="<style>">a</i><style>b{}</style><p>c</p><style-x>d</style-x>',
+    ),
+  ).toBe('<i title="<style>">a</i><p>c</p><style-x>d</style-x>')
+  expect(withoutInline("<p>a</p><style>b")).toBe("<p>a</p><style>b")
 })
 
 describe("pasted HTML", () => {
