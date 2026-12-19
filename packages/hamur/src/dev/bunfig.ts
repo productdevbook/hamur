@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { dirname, isAbsolute, join, resolve } from "node:path"
+import { CSS_TARGET } from "../build/css-targets.ts"
 import { targetDefines } from "../build/defines.ts"
 import { loadEnv } from "../build/env.ts"
 import type { ResolvedConfig } from "../config/types.ts"
@@ -49,13 +50,14 @@ function serveStatic(
   )
   const merged = { ...define, ...(section.define as Record<string, string> | undefined) }
   return {
+    cssTarget: CSS_TARGET,
     ...section,
     plugins: [BRIDGE, ...plugins.filter((plugin) => !isBridge(plugin, appDir))],
     ...(Object.keys(merged).length ? { define: merged } : {}),
   }
 }
 
-/** The app's `bunfig.toml` with the bridge plugin first under `[serve.static] plugins` and `build.define` under `[serve.static] define`. */
+/** The app's `bunfig.toml` with the bridge plugin first under `[serve.static] plugins`, `build.define` under `define` and the build's browsers as `cssTarget`. */
 export function renderDevBunfig(
   appBunfig: string | undefined,
   appDir: string,
