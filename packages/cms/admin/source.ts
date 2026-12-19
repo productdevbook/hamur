@@ -3,7 +3,7 @@ import type { Answer } from "./api.ts"
 import { blockEditor } from "./blocks.ts"
 import { button, el } from "./dom.ts"
 import { refusalLine, type DocumentControl, type FormContext } from "./form.ts"
-import { mergedDocument, sourceOf } from "./merge.ts"
+import { markedSource, mergedDocument, sourceOf } from "./merge.ts"
 
 /** The pause in typing after which the source is read, so the live preview follows it. */
 const TYPING_PAUSE = 400
@@ -14,7 +14,7 @@ const READ_ONLY = "Read-only: Markdown is edited where the site's server runs on
 interface Source {
   text: string
   stored: MdRoot | undefined
-  /** `text` read back, which tells the nodes nobody edited. */
+  /** The `markedSource` of `stored` read back, which tells the nodes nobody edited. */
   back?: MdRoot
   read: string
   document: MdRoot | undefined
@@ -55,12 +55,18 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
   }
 
   const nodesOf = async (own: Source, text: string): Promise<Answer<{ body: MdRoot }>> => {
-    if (!own.back) {
-      const back = own.text === "" ? { ok: true as const, data: { body: EMPTY } } : await readMarkdown!(own.text)
-      if (!back.ok) return back
+    const next = await readMarkdown!(text)
+    if (!next.ok || own.back) return next
+    if (own.stored) {
+      const back = await readMarkdown!(markedSource(own.stored))
+      if (!back.ok)
+        return {
+          ...back,
+          message: `The document as it was does not read back, so an edit would change it: ${back.message}`,
+        }
       own.back = back.data.body
-    }
-    return readMarkdown!(text)
+    } else own.back = EMPTY
+    return next
   }
   const readNow = async () => {
     const own = source

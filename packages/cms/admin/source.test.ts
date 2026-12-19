@@ -132,6 +132,68 @@ describe("the source of a document", () => {
     expect(sent).toHaveLength(3)
   })
 
+  test("a source open in a component stays with a text that is refused: Apply says why, and Enter in its content leaves it", async () => {
+    const card: AdminBlock = {
+      name: "card",
+      schema: { type: "object", properties: { text: { type: "array", "x-hamur-cms": "markdown" } } },
+      props: ["text"],
+    }
+    const context: FormContext = {
+      doc,
+      references: async () => [],
+      blocks: [card],
+      sources: new Set(),
+      readMarkdown: async (markdown) => {
+        const { status, body } = await answer(markdown)
+        return body.body
+          ? { ok: true, status, data: { body: body.body } }
+          : { ok: false, status, message: body.message! }
+      },
+    }
+    const block: MdNode = ["card", {}, ["p", {}, "Inside"]]
+    const editor = documentEditor(context, "Body", ["root", {}, ["p", {}, "See ", ["card", {}, "this"]], block])
+    doc.body.replaceChildren(editor.element)
+    const within = (selector: string) => {
+      const one = doc.querySelector(selector)!
+      const press = (text: string) =>
+        [...one.querySelectorAll("button")].find((each) => each.textContent === text)!.click()
+      return { one, press, source: () => one.querySelector<HTMLTextAreaElement>(".cms-source") }
+    }
+
+    const atom = doc.querySelector(".cms-atom")!
+    const enter = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+    atom.dispatchEvent(enter as unknown as Event)
+    const panel = within(".cms-panel")
+    panel.press("Markdown")
+    await until(() => panel.source() !== null, "source in the panel")
+    panel.source()!.value = "::callout\nopen"
+    panel.press("Apply")
+    await until(() => panel.one.querySelector("[role=alert]")!.textContent !== "", "refusal of Apply")
+    expect(panel.one.querySelector("[role=alert]")!.textContent).toStartWith("text: Line 1: ::callout is not closed")
+    expect(panel.source()!.value).toBe("::callout\nopen")
+    panel.source()!.value = "Taken"
+    panel.press("Apply")
+    await until(() => (panel.one as HTMLElement).hidden, "closed panel")
+    const text = ["root", {}, ["p", {}, "Taken"]]
+    expect((editor.value() as MdRoot)[2]).toEqual(["p", {}, "See ", ["card", { text }, "this"]] as never)
+
+    const component = () => within(".cms-component")
+    component().press("Markdown")
+    await until(() => component().source() !== null, "source in the block")
+    component().source()!.value = "::callout\nopen"
+    component().press("Markdown")
+    await until(() => component().source()!.dataset.cmsRefused !== undefined, "refusal in the block")
+    const host = [...doc.querySelectorAll<HTMLElement>("[data-text]")].find((one) => one.textContent === "Inside")!
+    host.focus()
+    window.getSelection()!.collapse(host.firstChild as never, 2)
+    host.dispatchEvent(
+      new window.InputEvent("beforeinput", { inputType: "insertParagraph", bubbles: true, cancelable: true }) as never,
+    )
+    expect((editor.value() as MdRoot)[3]).toEqual(["card", {}, ["p", {}, "In"], ["p", {}, "side"]])
+    expect(component().source()!.value).toBe("::callout\nopen")
+    expect(component().source()!.dataset.cmsRefused).toStartWith("text: Line 1:")
+  })
+
   test("without a server on Bun it is read-only", async () => {
     const { turn } = editing(true)
     await turn("true")
@@ -179,7 +241,7 @@ test("a save reads the open source first, is kept from one that is refused, and 
   await until(() => area() !== null, "source")
   expect(page.isDirty()).toBe(false)
   const source = area()!.value
-  area()!.value = `${source}\n<b>x</b>`
+  area()!.value = `${source}\n<div>x</div>`
   expect(page.isDirty()).toBe(true)
   await save("Not saved. Body: Line ")
   expect(saves).toEqual([])

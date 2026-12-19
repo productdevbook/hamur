@@ -97,6 +97,7 @@ export function editorPage(ctx: EditorContext): {
     }
     showState()
     const sources: NonNullable<FormContext["sources"]> = new Set()
+    const isRead = () => [...sources].every((source) => source.isRead())
     const readSources = () => Promise.all([...sources].map((source) => source.read()))
     const forms: FormContext = {
       doc,
@@ -150,11 +151,7 @@ export function editorPage(ctx: EditorContext): {
     let clean = written()
     let isGone = false
     hasUnsaved = () =>
-      !isGone &&
-      (isBusy ||
-        element.querySelector("[data-cms-refused]") !== null ||
-        [...sources].some((source) => !source.isRead()) ||
-        written() !== clean)
+      !isGone && (isBusy || element.querySelector("[data-cms-refused]") !== null || !isRead() || written() !== clean)
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -181,7 +178,7 @@ export function editorPage(ctx: EditorContext): {
         await run()
         while (isSaveAsked) {
           isSaveAsked = false
-          await readSources()
+          if (!isRead()) await readSources()
           if (written() !== stored) await save()
         }
       } finally {
@@ -240,7 +237,8 @@ export function editorPage(ctx: EditorContext): {
       await readPage()
     }
     const save = async () => {
-      await readSources()
+      // The save takes the form as it is now, unless a source has text that is not read.
+      if (!isRead()) await readSources()
       const refused = element.querySelector<HTMLElement>("[data-cms-refused]")
       if (refused) {
         notice.replaceChildren(`Not saved. ${refused.dataset.cmsRefused}`)
