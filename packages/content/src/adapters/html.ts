@@ -21,7 +21,9 @@ export {
   ProseUl,
 } from "./html-prose.ts"
 export type { ProseProps } from "./html-prose.ts"
-import { MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-html"
+import { useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-html"
+import { MarkdownRenderer } from "@hamur/adapter-html/markdown"
+import { MarkdownTree } from "@hamur/adapter-html/markdown-tree"
 import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
@@ -44,7 +46,7 @@ export type { ContentPage, SearchHit, SearchOptions, SearchStatus, UseSearchColl
 export interface ContentRendererProps {
   /** A page entry, which renders its `body`, or a Markdown AST. */
   value: PageFields | MdRoot
-  /** Markdown components by kebab-case name and prose components by `Prose<Tag>` name, each called with the node's props and `children` as a string; `false` registers none. */
+  /** Markdown components by kebab-case name, each in place of its file in `app/components/content`, and prose components by `Prose<Tag>` name, each called with the node's props and `children` as a string; `false` registers none. */
   components?: Record<string, (props: ProseProps) => string> | false
   /** The wrapper element; `"div"` by default. */
   tag?: string
@@ -60,7 +62,10 @@ export function ContentRenderer({ value, components, tag = "div", excerpt, unwra
   return prepared
     ? element(tag, {
         ...(prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {}),
-        children: MarkdownRenderer({ value: prepared.root, components: prepared.components }),
+        children: (components === false ? MarkdownTree : MarkdownRenderer)({
+          value: prepared.root,
+          components: prepared.components,
+        }),
       })
     : ""
 }

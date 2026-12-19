@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import * as htmlProse from "../../../content/src/adapters/html-prose.ts"
-import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
+import { MarkdownTree } from "../../../adapter-html/src/markdown-tree.ts"
 import { markdownProse } from "../../../hamur/src/adapter/prose.ts"
 import { URL_ATTRIBUTES } from "../../../hamur/src/markdown/view.ts"
 import type { StandardSchemaV1 } from "hamur/server"
@@ -120,8 +120,8 @@ function expectSafe(entry: Record<string, unknown>, round: number): void {
     for (const given of [components, { ...prose, ...components }]) {
       const shown = markdownProse(text as never, given, { drop })
       for (const html of [
-        MarkdownRenderer({ value: text as never, components: given as never }),
-        MarkdownRenderer({ value: shown.value as never, components: shown.components as never }),
+        MarkdownTree({ value: text as never, components: given as never }),
+        MarkdownTree({ value: shown.value as never, components: shown.components as never }),
       ]) {
         const found = problems(html)
         if (found.length) expect({ round, field, text: JSON.stringify(text), html, found }).toBeUndefined()

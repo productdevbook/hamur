@@ -14,7 +14,14 @@ import type { Component } from "solid-js"
 import { enableServerComponentHydration, sharedConfig } from "solid-js/internal"
 import { dynamic, isServer } from "@solidjs/web"
 import type { JSX } from "@solidjs/web"
-import { HYDRATE_ELEMENT, hydrateOnAttribute, markWaiting, replayInteraction, whenTriggered } from "hamur/adapter"
+import {
+  HYDRATE_ELEMENT,
+  documentReady,
+  hydrateOnAttribute,
+  markWaiting,
+  replayInteraction,
+  whenTriggered,
+} from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 import { AppContext, NeverHydratedContext } from "./context.ts"
 
@@ -106,6 +113,7 @@ export function defineLazyHydrationComponent<P extends Props>(
     const [shown, setShown] = createSignal<Module<P> | undefined>(isHydrating() ? undefined : resolved)
     const controller = new AbortController()
     onCleanup(() => controller.abort())
+    const loadPart = () => load().then((loaded) => documentReady()?.then(() => loaded) ?? loaded)
     const show = (loaded: Module<P>) => {
       if (controller.signal.aborted) return
       setShown(() => loaded)
@@ -122,7 +130,9 @@ export function defineLazyHydrationComponent<P extends Props>(
           return
         }
         void (
-          served && wrapper ? whenTriggered(wrapper, on, { ...options, signal: controller.signal }).then(load) : load()
+          served && wrapper
+            ? whenTriggered(wrapper, on, { ...options, signal: controller.signal }).then(loadPart)
+            : loadPart()
         ).then(show)
       },
       { transparent: true },

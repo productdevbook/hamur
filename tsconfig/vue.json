@@ -24,6 +24,8 @@
       "@hamur/og-image/vue": ["../packages/og-image/src/adapters/vue.ts"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
+      "@hamur/adapter-vue/markdown": ["../packages/adapter-vue/src/markdown.ts"],
+      "@hamur/adapter-vue/markdown-tree": ["../packages/adapter-vue/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
       "vue": ["../packages/adapter-vue/node_modules/vue"],
       "vue/*": ["../packages/adapter-vue/node_modules/vue/*"]

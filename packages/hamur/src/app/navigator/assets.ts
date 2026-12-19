@@ -81,16 +81,16 @@ export function createAssets(context: AssetsContext) {
     return keys.every((key) => knownCss.has(key)) ? cssList(keys.map((key) => knownCss.get(key))) : undefined
   }
 
-  /** Whether `url` is the stylesheet of the root or of a layout, whose place is in front of the document components'. */
-  const aroundPage = (url: string): boolean =>
-    [...knownCss].some(([key, known]) => known === url && (key === "root" || key.startsWith("layout/")))
+  /** Whether `url` is the stylesheet of the root or of `layout`, the target's, whose place is in front of the document components'. */
+  const aroundPage = (url: string, layout: string | undefined): boolean =>
+    knownCss.get("root") === url || (layout !== undefined && knownCss.get(`layout/${layout}`) === url)
 
   function stylesheet(url: string): Element | undefined {
     return Array.from(document.querySelectorAll(STYLESHEETS)).find((sheet) => sheetURL(sheet) === url)
   }
 
-  /** Links each URL of `urls` the document lacks, in cascade order, and resolves with the added links once every one loaded or failed. */
-  async function addStyles(id: number, urls: string[]): Promise<Element[]> {
+  /** Links each URL of `urls`, those of a page in `layout`, the document lacks, in cascade order, and resolves with the added links once every one loaded or failed. */
+  async function addStyles(id: number, urls: string[], layout?: string): Promise<Element[]> {
     if (!cssURL) return []
     shown()
     wantedCss = { id, urls: new Set([...(wantedCss?.id === id ? wantedCss.urls : []), ...urls]) }
@@ -128,8 +128,9 @@ export function createAssets(context: AssetsContext) {
         .map(stylesheet)
         .find((element) => element !== undefined)
       const placed = Array.from(document.querySelectorAll(PLACED_SHEETS))
-      const component = aroundPage(url)
-        ? placed.find((sheet) => ofComponent(sheet) && sheet.getAttribute("data-hamur-css") === null)
+      const around = placed.findLastIndex((sheet) => aroundPage(sheetURL(sheet), layout))
+      const component = aroundPage(url, layout)
+        ? placed.find((sheet, index) => index > around && ofComponent(sheet))
         : undefined
       const last = placed.at(-1)
       if (component && !(next && placed.indexOf(next) >= 0 && placed.indexOf(next) < placed.indexOf(component)))

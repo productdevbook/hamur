@@ -912,17 +912,19 @@ export function createNavigate(context: NavigateState) {
     }
     let css: string[] = []
     let cssTargets: Promise<string[]>
+    let cssLayout: string | undefined
     try {
       const waiting = slotLoads(match).flatMap((slot) => {
         const first = slot.match.chain.find((record) => record.hasLoader)
         return first?.pending ? [`pending/${first.name}`] : []
       })
-      cssTargets = targetCss(match.chain, layoutName(route.meta, layouts), [...slotNames(match), ...waiting])
+      cssLayout = layoutName(route.meta, layouts)
+      cssTargets = targetCss(match.chain, cssLayout, [...slotNames(match), ...waiting])
     } catch {
       cssTargets = Promise.resolve([])
     }
     const cssLoad = cssTargets.then(
-      (urls): Element[] | Promise<Element[]> => (stale() ? [] : addStyles(id, (css = urls))),
+      (urls): Element[] | Promise<Element[]> => (stale() ? [] : addStyles(id, (css = urls), cssLayout)),
       (): Element[] => [],
     )
     const layoutStart = now()
@@ -1108,7 +1110,7 @@ export function createNavigate(context: NavigateState) {
       caught.failure = { index: shownAt, error }
     }
     if (data.documentComponents) {
-      await loadDocuments(data)
+      await loadDocuments(data, current.signal)
       if (stale()) return dropStyles(id, await cssLoad)
     }
 

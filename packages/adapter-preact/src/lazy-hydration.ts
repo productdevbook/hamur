@@ -2,7 +2,14 @@ import { createElement } from "preact"
 import type { ComponentChildren, ComponentType } from "preact"
 import { Suspense } from "preact/compat"
 import { useContext, useEffect, useRef, useState } from "preact/hooks"
-import { HYDRATE_ELEMENT, hydrateOnAttribute, markWaiting, replayInteraction, whenTriggered } from "hamur/adapter"
+import {
+  HYDRATE_ELEMENT,
+  documentReady,
+  hydrateOnAttribute,
+  markWaiting,
+  replayInteraction,
+  whenTriggered,
+} from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 import { AppContextContext, NeverHydratedContext } from "./context.ts"
 
@@ -63,7 +70,8 @@ export function defineLazyHydrationComponent<P extends object>(
       if (server) return { loading: server }
       let release!: () => void
       const triggered = new Promise<void>((resolve) => (release = resolve))
-      return { loading: track(triggered.then(loader)), release }
+      const loaded = triggered.then(loader).then((module) => documentReady()?.then(() => module) ?? module)
+      return { loading: track(loaded), release }
     })
     const [done] = useState(() => {
       let called = false

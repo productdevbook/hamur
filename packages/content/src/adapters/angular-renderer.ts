@@ -1,6 +1,7 @@
 import {
   ApplicationRef,
   Component,
+  DestroyRef,
   ElementRef,
   EnvironmentInjector,
   Injector,
@@ -11,9 +12,12 @@ import {
   inject,
   input,
   untracked,
+  type ComponentRef,
   type Type,
 } from "@angular/core"
-import { MarkdownRenderer, injectApp } from "@hamur/adapter-angular"
+import { injectApp } from "@hamur/adapter-angular"
+import { MarkdownRenderer } from "@hamur/adapter-angular/markdown"
+import { MarkdownTree } from "@hamur/adapter-angular/markdown-tree"
 import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { PageFields } from "../types.ts"
@@ -30,7 +34,7 @@ import { prepare } from "./prose.ts"
 export class ContentRenderer {
   /** A page entry, which renders its `body`, or a Markdown AST. */
   readonly value = input<PageFields | MdRoot>()
-  /** Markdown components by kebab-case name and prose components by `Prose<Tag>` name; `false` registers none. */
+  /** Markdown components by kebab-case name, each in place of its file in `app/components/content`, and prose components by `Prose<Tag>` name; `false` registers none. */
   readonly components = input<Record<string, Type<unknown>> | false>()
   /** The wrapper element; `"div"` by default. */
   readonly tag = input("div")
@@ -47,7 +51,16 @@ export class ContentRenderer {
   private readonly app = injectApp()
 
   constructor() {
-    effect((onCleanup) => {
+    let shown:
+      { tag: string; renderer: typeof MarkdownTree; wrapper: HTMLElement; ref: ComponentRef<MarkdownTree> } | undefined
+    const remove = () => {
+      if (!shown) return
+      shown.ref.destroy()
+      this.renderer.removeChild(this.host, shown.wrapper)
+      shown = undefined
+    }
+    inject(DestroyRef).onDestroy(remove)
+    effect(() => {
       const prepared = prepare<Type<unknown>>({
         value: this.value(),
         components: this.components(),
@@ -57,23 +70,29 @@ export class ContentRenderer {
         edit: previewDraft(this.app),
       })
       const tag = this.tag()
-      if (!prepared) return
+      const renderer = this.components() === false ? MarkdownTree : MarkdownRenderer
       untracked(() => {
-        const wrapper = this.renderer.createElement(tag)
+        if (!prepared) return remove()
+        // A new value keeps the renderer, which shows the old document until the files of the new one are loaded.
+        if (shown?.tag !== tag || shown.renderer !== renderer) remove()
+        const created = !shown
+        if (!shown) {
+          const wrapper = this.renderer.createElement(tag) as HTMLElement
+          const ref = createComponent(renderer, {
+            hostElement: wrapper,
+            environmentInjector: this.environment,
+            elementInjector: this.injector,
+          })
+          shown = { tag, renderer, wrapper, ref }
+        }
+        const { wrapper, ref } = shown
         if (prepared.edit) this.renderer.setAttribute(wrapper, EDIT_ATTRIBUTE, prepared.edit)
-        const ref = createComponent(MarkdownRenderer, {
-          hostElement: wrapper,
-          environmentInjector: this.environment,
-          elementInjector: this.injector,
-        })
+        else this.renderer.removeAttribute(wrapper, EDIT_ATTRIBUTE)
         ref.setInput("value", prepared.root)
         ref.setInput("components", prepared.components)
+        if (!created) return
         this.appRef.attachView(ref.hostView)
         this.renderer.appendChild(this.host, wrapper)
-        onCleanup(() => {
-          ref.destroy()
-          this.renderer.removeChild(this.host, wrapper)
-        })
       })
     })
   }
