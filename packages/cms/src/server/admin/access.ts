@@ -122,6 +122,16 @@ export const allowsEach = (
 export const mayInvite = (event: HamurEvent, tenant: string, user: string, role: AdminRole): Promise<boolean> =>
   canAs(event, { type: "Cms::User", id: user }, "Cms::users", siteRef(tenant), optionsOf({ role }))
 
+/** `allows` for `user`, who makes no request now, on one entry. */
+export const userMay = (
+  event: HamurEvent,
+  tenant: string,
+  user: string,
+  action: CmsAction,
+  entry: { collection: string; id: string },
+): Promise<boolean> =>
+  canAs(event, { type: "Cms::User", id: user }, action, resourceOf(tenant, entry), optionsOf(entry))
+
 /** The `SITE_ACTIONS` the request's user may do. */
 export async function siteActions(event: HamurEvent, tenant: string): Promise<CmsAction[]> {
   const allowed = await Promise.all(SITE_ACTIONS.map((action) => allows(event, tenant, action)))

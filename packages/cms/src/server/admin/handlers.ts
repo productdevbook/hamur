@@ -21,7 +21,7 @@ import { handoffURL } from "../handoff.ts"
 import { mediaFiles, mediaLibrary } from "../media-app.ts"
 import { appCollections } from "../site-api.ts"
 import { siteExports } from "../site-exports.ts"
-import { webhooks } from "../site-outgoing.ts"
+import { tellReview, webhooks } from "../site-outgoing.ts"
 import { searchIndexes } from "../site-search.ts"
 import { appAnswersAt, outputAt, outputs } from "../site-outputs.ts"
 import { refuseSuspended } from "../site-writes.ts"
@@ -56,6 +56,7 @@ export const deps: AdminDeps = {
   answered: appAnswersAt,
   feedsSaved: outputs.forgetFeeds,
   webhooks: webhooks !== undefined,
+  ...(tellReview ? { tellReview } : {}),
   media: mediaLibrary,
   limits,
   exports: siteExports,

@@ -1,17 +1,22 @@
 import type { AdminRow, Dashboard } from "../src/server/admin/entries.ts"
 import { segment, type AdminApi } from "./api.ts"
+import { shownZone } from "./dates.ts"
 import { el } from "./dom.ts"
+import { datesText } from "./list.ts"
 
 export interface DashboardContext {
   doc: Document
   api: AdminApi
   base: string
+  /** The site's time zone; UTC without one. */
+  timeZone?: string | undefined
   open(path: string): void
 }
 
 /** The entries edited last, those scheduled, those waiting for review, and the search indexes that could not be stored. */
 export function dashboardPage(ctx: DashboardContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc } = ctx
+  const zone = shownZone(ctx.timeZone)
   const element = el(doc, "section", { class: "cms-page" }, [el(doc, "h1", {}, ["Dashboard"])])
   const rows = (title: string, list: AdminRow[], empty: string) =>
     el(doc, "section", {}, [
@@ -28,11 +33,19 @@ export function dashboardPage(ctx: DashboardContext): { element: HTMLElement; lo
                 event.preventDefault()
                 ctx.open(target)
               })
-              const when = row.status === "scheduled" ? row.publishedAt : row.updatedAt
+              const isScheduled = row.status === "scheduled"
+              const when = isScheduled ? row.publishedAt : row.updatedAt
+              const dates = datesText(row, zone)
               return el(doc, "li", {}, [
                 link,
                 ` · ${row.collection} · ${row.status}`,
-                ...(when ? [" · ", el(doc, "time", { datetime: when }, [new Date(when).toLocaleString()])] : []),
+                ...(isScheduled || dates === "" ? [] : [` · ${dates}`]),
+                ...(when
+                  ? [
+                      " · ",
+                      el(doc, "time", { datetime: when }, [isScheduled ? dates : new Date(when).toLocaleString()]),
+                    ]
+                  : []),
               ])
             }),
           )

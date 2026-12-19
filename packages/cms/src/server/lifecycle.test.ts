@@ -347,6 +347,8 @@ function suite(
           [`collections/events${"a"}`, "DELETE", { version: 1 }],
           ["members/a-admin", "DELETE", {}],
           ["settings", "PATCH", { version: 0, feeds: [] }],
+          ["c/posts/one/schedule", "POST", { version: 1, until: null }],
+          ["c/posts/one/review", "POST", { version: 1, review: "requested" }],
           ["domains", "POST", { host: "shop.com" }],
           ["exports", "POST", {}],
           ["invites/accept", "POST", { token: "x" }],

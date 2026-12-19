@@ -81,11 +81,11 @@ export async function listRevisions(
       `SELECT r.version, ${statusIn(dialect)} AS status, r.author, r.created_at FROM cms_revisions r WHERE ${revisionsOf(bind, dialect, entry)}${after === undefined ? "" : ` AND r.version < ${bind(after)}`} ORDER BY r.version DESC LIMIT ${REVISION_PAGE + 1}`,
   )}`
   const page = rows.slice(0, REVISION_PAGE)
-  // The audit row of a write has its time, and the log is indexed by time, not by entry.
+  // The audit row of a write has its time, and the log is indexed by time, not by entry. A write that did the sweep's publish too has two, its own last.
   const audited = page.length
     ? await db.sql<{ version: number | string; action: string; detail: unknown }>`${statement(
         (bind) =>
-          `SELECT version, action, detail FROM cms_audit WHERE tenant_id = ${bind(entry.tenant)} AND at IN (${page.map(({ created_at }) => bind(new Date(created_at))).join(", ")}) AND collection = ${bind(entry.collection)} AND entry_id = ${bind(entry.id)}`,
+          `SELECT version, action, detail FROM cms_audit WHERE tenant_id = ${bind(entry.tenant)} AND at IN (${page.map(({ created_at }) => bind(new Date(created_at))).join(", ")}) AND collection = ${bind(entry.collection)} AND entry_id = ${bind(entry.id)} ORDER BY id`,
       )}`
     : []
   const actions = new Map(audited.map((row) => [Number(row.version), row]))

@@ -1,10 +1,12 @@
 /// <reference path="../env.d.ts" />
 import { connection, rebuildHook } from "#hamur/cms/publish"
+import { tellsReviews } from "#hamur/cms/reviews"
 import { loadNotify } from "#hamur/cms/webhooks"
 import { useDatabase } from "@hamur/db/server"
 import { useLogger, useStorage } from "hamur/server"
 import { readSecret } from "hamur/server/internal"
 import { createRebuild } from "./rebuild.ts"
+import { REVIEW_NOTIFICATION, type TellReview } from "./review-notice.ts"
 import { createWebhooks } from "./webhooks.ts"
 
 /** Unset without `@hamur/notifications`. */
@@ -15,6 +17,12 @@ export const webhooks = loadNotify
       log: () => useLogger().child({ name: "cms" }),
     })
   : undefined
+
+/** Unset in an app without the notification `cms:review`. */
+export const tellReview: TellReview | undefined =
+  loadNotify && tellsReviews
+    ? async (to, notice, options) => (await loadNotify!()).notify(to, REVIEW_NOTIFICATION, notice, options)
+    : undefined
 
 /** Set on the admin deployment of a static site that has `cms.rebuildHook`. */
 export const rebuild =

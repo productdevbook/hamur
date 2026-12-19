@@ -52,6 +52,11 @@ main {
   display: none;
 }
 
+/* The element sets its own `display: contents` inline, which `hidden` alone does not beat. */
+hamur-button[hidden] {
+  display: none !important;
+}
+
 .cms-list {
   width: 100%;
   border-collapse: collapse;
@@ -113,6 +118,17 @@ main {
   display: grid;
   gap: 0.25rem;
   margin-block: 0.75rem;
+}
+
+.cms-field[hidden],
+.cms-review:empty {
+  display: none;
+}
+
+.cms-review,
+.cms-when {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .cms-group {
