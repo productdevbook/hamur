@@ -160,91 +160,6 @@ test("a taken UDP port fails the start of an HTTP/3 server with EADDRINUSE", asy
   expect(error?.syscall).toBeString()
 })
 
-// oven-sh/bun#50076
-describe("a new HTTP/3 connection while the server drains", () => {
-  const CLIENT = `const [url, ms] = process.argv.slice(2)
-try {
-  const answer = await fetch(url!, {
-    protocol: "http3",
-    tls: { rejectUnauthorized: false },
-    signal: AbortSignal.timeout(Number(ms)),
-  })
-  console.log(answer.status)
-} catch (error) {
-  const { name, message } = error as Error
-  console.log(name + ": " + message)
-}
-process.exit(0)
-`
-  async function whileDraining(reusePort: boolean): Promise<Record<"before" | "reached" | "during" | "slow", string>> {
-    const root = await folder({ "client.ts": CLIENT })
-    const started = Promise.withResolvers<string>()
-    const release = Promise.withResolvers<void>()
-    const server = Bun.serve({
-      port: 0,
-      hostname: "127.0.0.1",
-      tls: await tls(),
-      http3: true,
-      reusePort,
-      idleTimeout: 60,
-      async fetch(request) {
-        if (new URL(request.url).pathname === "/slow") {
-          started.resolve("yes")
-          await release.promise
-        }
-        return new Response("ok")
-      },
-    })
-    cleanups.push(() => Promise.race([server.stop(true), Bun.sleep(2_000)]))
-    // A process each: a fetch of the same one takes the open connection.
-    const ask = async (path: string, ms: number) => {
-      const client = Bun.spawn([process.execPath, "client.ts", `https://127.0.0.1:${server.port}${path}`, String(ms)], {
-        cwd: root,
-        stdin: "ignore",
-        stdout: "pipe",
-        stderr: "pipe",
-        timeout: ms + 2_000,
-        killSignal: "SIGKILL",
-      })
-      const [out, err] = await Promise.all([client.stdout.text(), client.stderr.text(), client.exited])
-      const text = (out + err).trim()
-      return client.signalCode ? `no end after ${ms + 2_000} ms, killed: ${text}` : text
-    }
-    const before = await ask("/", 8_000)
-    const slow = ask("/slow", 20_000)
-    const reached = await Promise.race([started.promise, Bun.sleep(8_000).then(() => "no")])
-    // Not awaited: it waits for the connections of the clients that left, too.
-    void server.stop()
-    const during = await ask("/", 4_000)
-    release.resolve()
-    return { before, reached, during, slow: await slow }
-  }
-
-  test("is answered or refused before the client gives up", async () => {
-    const steps = await whileDraining(false)
-    expect(steps).toEqual({
-      before: "200",
-      reached: "yes",
-      during: expect.not.stringMatching(/TimeoutError|killed/),
-      slow: "200",
-    })
-  }, 60_000)
-
-  test.skipIf(process.platform !== "linux")(
-    "still gets no answer with reusePort",
-    async () => {
-      const steps = await whileDraining(true)
-      expect(steps).toEqual({
-        before: "200",
-        reached: "yes",
-        during: expect.stringMatching(/TimeoutError/),
-        slow: "200",
-      })
-    },
-    60_000,
-  )
-})
-
 // oven-sh/bun#50633
 test.skipIf(parse(homedir()).root === parse(process.cwd()).root)(
   "the metafile names an entry on another drive by a path that leads to it",
@@ -319,6 +234,86 @@ for await (const chunk of Bun.stdin.stream()) {
 }, 60_000)
 
 describe("what Bun still does wrong: when one fails, Bun has fixed it and our workaround or note goes", () => {
+  // oven-sh/bun#50076
+  describe("a new HTTP/3 connection while the server drains gets no answer, and no refusal", () => {
+    const CLIENT = `const [url, ms] = process.argv.slice(2)
+try {
+  const answer = await fetch(url!, {
+    protocol: "http3",
+    tls: { rejectUnauthorized: false },
+    signal: AbortSignal.timeout(Number(ms)),
+  })
+  console.log(answer.status)
+} catch (error) {
+  const { name, message } = error as Error
+  console.log(name + ": " + message)
+}
+process.exit(0)
+`
+    async function whileDraining(
+      reusePort: boolean,
+    ): Promise<Record<"before" | "reached" | "during" | "slow", string>> {
+      const root = await folder({ "client.ts": CLIENT })
+      const started = Promise.withResolvers<string>()
+      const release = Promise.withResolvers<void>()
+      const server = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        tls: await tls(),
+        http3: true,
+        reusePort,
+        idleTimeout: 60,
+        async fetch(request) {
+          if (new URL(request.url).pathname === "/slow") {
+            started.resolve("yes")
+            await release.promise
+          }
+          return new Response("ok")
+        },
+      })
+      cleanups.push(() => Promise.race([server.stop(true), Bun.sleep(2_000)]))
+      // A process each: a fetch of the same one takes the open connection.
+      const ask = async (path: string, ms: number) => {
+        const client = Bun.spawn(
+          [process.execPath, "client.ts", `https://127.0.0.1:${server.port}${path}`, String(ms)],
+          {
+            cwd: root,
+            stdin: "ignore",
+            stdout: "pipe",
+            stderr: "pipe",
+            timeout: ms + 2_000,
+            killSignal: "SIGKILL",
+          },
+        )
+        const [out, err] = await Promise.all([client.stdout.text(), client.stderr.text(), client.exited])
+        const text = (out + err).trim()
+        return client.signalCode ? `no end after ${ms + 2_000} ms, killed: ${text}` : text
+      }
+      const before = await ask("/", 8_000)
+      const slow = ask("/slow", 20_000)
+      const reached = await Promise.race([started.promise, Bun.sleep(8_000).then(() => "no")])
+      // Not awaited: it waits for the connections of the clients that left, too.
+      void server.stop()
+      const during = await ask("/", 4_000)
+      release.resolve()
+      return { before, reached, during, slow: await slow }
+    }
+
+    for (const reusePort of [false, true])
+      test.skipIf(reusePort && process.platform !== "linux")(
+        `with reusePort: ${reusePort}`,
+        async () => {
+          expect(await whileDraining(reusePort)).toEqual({
+            before: "200",
+            reached: "yes",
+            during: expect.stringMatching(/^TimeoutError/),
+            slow: "200",
+          })
+        },
+        60_000,
+      )
+  })
+
   // oven-sh/bun#6173
   test("the source map a plugin's onLoad returns is ignored", async () => {
     const original = 'export function hello() {\n  throw new Error("boom");\n}\nhello();\n'
