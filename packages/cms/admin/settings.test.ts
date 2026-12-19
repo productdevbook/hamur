@@ -14,11 +14,11 @@ const press = (text: string, at = 0) => {
     [at]!.click()
 }
 
-/** Each field marked as refused: its row, its value and the line that describes it, which stands in the same field. */
+/** Each field marked as refused: its row, its text or the options chosen in it, and the line that describes it, which stands in the same field. */
 const refused = () =>
   all<HTMLInputElement | HTMLSelectElement>("[aria-invalid=true]").map((native) => [
     all("li").indexOf(native.closest("li")!),
-    native.value,
+    "selectedOptions" in native ? [...native.selectedOptions].map(({ textContent }) => textContent) : native.value,
     native.closest(".cms-field")!.querySelector(`#${native.getAttribute("aria-describedby")}`)?.textContent,
   ])
 
@@ -91,7 +91,7 @@ test("a 422 shows beside the field of the feed it names, and a collection the si
   press("Save")
   await settle()
   expect(writes[0]!.body).toEqual({ version: 4, feeds })
-  expect(refused()).toEqual([[1, "gone", message]])
+  expect(refused()).toEqual([[1, ["gone"], message]])
 })
 
 test("a refusal is the notice and, of a whole row, the end of that row too, until the next answer", async () => {
