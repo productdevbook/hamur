@@ -95,8 +95,15 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     render()
   }
   let shows = 0
+  let leave: (() => void) | undefined
+  const editor = (opened: ReturnType<typeof editorPage>) => {
+    leave = opened.leave
+    return opened.element
+  }
   const render = () => {
     const own = ++shows
+    leave?.()
+    leave = undefined
     const page = pageOf(state.base, view.location.pathname)
     const collection =
       page.name === "list" || page.name === "entry" || page.name === "new"
@@ -136,16 +143,18 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                     : collection && page.name === "list"
                       ? listPage({ ...context, collection }).element
                       : collection && (page.name === "entry" || page.name === "new")
-                        ? editorPage({
-                            ...context,
-                            collection,
-                            blocks: state.blocks,
-                            media,
-                            ...(page.name === "entry" ? { id: page.id } : {}),
-                            created: (path) => {
-                              if (own === shows) view.history.replaceState(null, "", `${state.base}${path}`)
-                            },
-                          }).element
+                        ? editor(
+                            editorPage({
+                              ...context,
+                              collection,
+                              blocks: state.blocks,
+                              media,
+                              ...(page.name === "entry" ? { id: page.id } : {}),
+                              created: (path) => {
+                                if (own === shows) view.history.replaceState(null, "", `${state.base}${path}`)
+                              },
+                            }),
+                          )
                         : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }

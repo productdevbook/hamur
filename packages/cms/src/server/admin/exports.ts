@@ -1,5 +1,14 @@
 import { createError, verifySignedURL, type HamurEvent } from "hamur/server"
-import { askExport, exportFile, exportPurpose, exportsOf, isExportName, type ListedExports } from "../export.ts"
+import {
+  askExportOnce,
+  exportFile,
+  exportLink,
+  exportOfDelete,
+  exportPurpose,
+  exportsOf,
+  isExportName,
+  type ListedExports,
+} from "../export.ts"
 import { graceEnd, removalOf } from "../grace.ts"
 import { onBaseHost } from "./platform.ts"
 import { urlOf } from "./shell.ts"
@@ -11,7 +20,7 @@ export interface DeletedSite {
   name: string
   /** When its rows and media go. */
   removesAt: string
-  /** The signed link to the export made at the delete; unset until it is there. */
+  /** The signed link to the export made since the delete; unset until it is there. */
   exportURL?: string
 }
 
@@ -22,12 +31,9 @@ export const listExports = (event: HamurEvent, deps: AdminDeps): Promise<ListedE
   exportsOf(deps.exports!, deps.tenant(event), apiOf(deps))
 
 /** Asks for an archive of the request's site, one at a time. */
-export async function makeExport(event: HamurEvent, deps: AdminDeps): Promise<{ name: string }> {
-  const { pending } = await listExports(event, deps)
-  if (pending !== undefined)
-    throw createError({ status: 409, message: "An export of this site is being made; it is listed once it is done" })
-  return { name: await askExport(deps.exports!, deps.tenant(event)) }
-}
+export const makeExport = async (event: HamurEvent, deps: AdminDeps): Promise<{ name: string }> => ({
+  name: await askExportOnce(deps.exports!, deps.tenant(event)),
+})
 
 /** The bytes of an archive to whoever holds its link: on the host of its site, or on the base host, where a deleted site has its own. */
 export async function answerExport(
@@ -59,12 +65,12 @@ export async function deletedSites(deps: AdminDeps, user: string): Promise<Delet
     WHERE m.user_id = ${user} AND m.role = 'admin' AND t.status = 'deleting' AND t.deleted_at > ${end} ORDER BY t.id`
   return Promise.all(
     rows.map(async ({ id, name, deleted_at }) => {
-      const [newest] = (await exportsOf(exports, id, apiOf(deps))).items
+      const archive = await exportOfDelete(exports, id, deleted_at)
       return {
         id,
         name,
         removesAt: removalOf(deleted_at, tenancy.graceDays),
-        ...(newest ? { exportURL: newest.url } : {}),
+        ...(archive === undefined ? {} : { exportURL: await exportLink(apiOf(deps), { tenant: id, name: archive }) }),
       }
     }),
   )

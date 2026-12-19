@@ -2,7 +2,8 @@ import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
 import type { AdminState } from "../src/server/admin/shell.ts"
 import { mountAdmin, pageOf } from "./app.ts"
-import { createApi } from "./api.ts"
+import { createApi, type AdminApi } from "./api.ts"
+import { exportsSection } from "./exports.ts"
 import { mountInvite } from "./invite.ts"
 import { mountPlatform } from "./platform.ts"
 import { mountSignup } from "./signup.ts"
@@ -875,6 +876,24 @@ test("the settings page lists the exports of the site and asks for one at a time
   expect(doc.querySelector("main")!.textContent).toContain("The last export could not be made")
   const none = await mount("/admin/settings", answer, [], { exports: true })
   expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
+})
+
+test("a list of exports that comes after a newer one is not shown", async () => {
+  const { window } = new JSDOM("<!doctype html>", { url: "https://a.test/admin/settings" })
+  const answers: Array<(listed: object) => void> = []
+  const { element } = exportsSection({
+    doc: window.document as unknown as Document,
+    api: {
+      get: () => new Promise((resolve) => answers.push((data) => resolve({ ok: true, data } as never))),
+    } as unknown as AdminApi,
+  })
+  const press = [...element.querySelectorAll("button")].find(({ textContent }) => textContent === "Refresh")!
+  press.click()
+  answers[1]!({ items: [] })
+  await settle()
+  answers[0]!({ items: [], pending: "old" })
+  await settle()
+  expect(element.textContent).not.toContain("An export is being made")
 })
 
 test("a domain change whose CDN copies could not be purged says so on the settings page", async () => {

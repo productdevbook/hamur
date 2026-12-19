@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { FEATURE_CHUNKS } from "../features.ts"
 import type { Navigator } from "./index.ts"
+import { startPreviewMode, type DraftPage } from "../preview.ts"
 import {
+  actionSetup,
   assigned,
   bindNavigator,
   flaky,
@@ -10,6 +12,7 @@ import {
   routesAnswer,
   settle,
   setup,
+  testApp,
   uninstall,
 } from "./test-helpers.ts"
 
@@ -44,6 +47,24 @@ test("a navigator that does not navigate, prefetch or refresh loads no navigatio
     setup(async () => routesAnswer({}), LAZY)
     await settle()
     expect(loads()).toBe(0)
+  }))
+
+test("under draft mode the chunk loads with the page, whose load data leaves out what useAsyncData read", () =>
+  counted(async (loads) => {
+    const key = Symbol.for("hamur.draftPage")
+    const app = testApp()
+    startPreviewMode(app, true)
+    const data = { index: { title: "Home" }, $async: { list: { data: { title: "Home" } } } }
+    const payload = { route: "index", data, state: {}, config: {}, serverRendered: true }
+    try {
+      actionSetup(async () => routesAnswer({}), { ...LAZY, app, payload })
+      await settle()
+      expect(loads()).toBe(1)
+      const shared = (globalThis as Record<symbol, unknown>)[key] as DraftPage
+      expect(shared.data()).toEqual({ index: { title: "Home" } })
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[key]
+    }
   }))
 
 test("the first navigate() loads the navigation chunk once and navigates as with it installed", () =>

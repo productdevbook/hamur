@@ -98,8 +98,7 @@ export async function listTenants(deps: AdminDeps, after: string = ""): Promise<
       page.map(async ({ id, deleted_at }) => {
         const tenant = tenants.get(id)
         if (tenant?.removesAt === undefined) return
-        if ((await exportSince(exports, id, new Date(timeOf(deleted_at)), now)) === "missing")
-          tenant.exportFailed = true
+        if ((await exportSince(exports, id, deleted_at, now)) === "missing") tenant.exportFailed = true
       }),
     )
   if (tenants.size) {

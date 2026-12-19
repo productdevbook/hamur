@@ -177,6 +177,12 @@ test("every count is a positive integer", () => {
   expect(fails({ mixed: { maxRows: 0 } })).toBe(message("cms.mixed.maxRows", "0"))
   expect(fails({ search: { maxBytes: 1.5 } })).toBe(message("cms.search.maxBytes", "1.5"))
   expect(fails({ tenancy: { baseDomain: "a.com", graceDays: -1 } })).toBe(message("cms.tenancy.graceDays", "-1"))
+  expect(fails({ tenancy: { baseDomain: "a.com", graceDays: 3651 } })).toBe(
+    text("HAMUR_E7112", "cms.tenancy.graceDays must be at most 3650 (got 3651)"),
+  )
+  expect(resolveOptions({ tenancy: { baseDomain: "a.com", graceDays: 3650 } }).tenancy).toMatchObject({
+    graceDays: 3650,
+  })
   expect(fails({ retentionDays: "7" })).toBe(message("cms.retentionDays", '"7"'))
   for (const limit of ["entries", "mediaBytes", "users", "locales", "requests"])
     expect(fails({ plans: { free: { [limit]: 0 } } })).toBe(message(`cms.plans.free.${limit}`, "0"))

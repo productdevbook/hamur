@@ -85,6 +85,15 @@ function positive(subject: string, value: unknown, fallback?: number): number | 
   return value
 }
 
+/** Ten years; the end of the grace stays a date a database and `Date` can hold. */
+const GRACE_MAX = 3650
+
+function graceDays(value: unknown): number {
+  const days = positive("cms.tenancy.graceDays", value, 30)
+  if (days > GRACE_MAX) throw invalid("cms.tenancy.graceDays", `at most ${GRACE_MAX}`, value)
+  return days
+}
+
 function strings(subject: string, value: unknown): string[] {
   if (value === undefined) return []
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string"))
@@ -117,7 +126,7 @@ function resolveTenancy(input: Record<string, unknown>): ResolvedCmsOptions["ten
     isolation: isolation("cms.tenancy.isolation", value.isolation) ?? "rows",
     dataDir: (dataDir as string | undefined) ?? ".data/tenants",
     signup: (signup as boolean | undefined) ?? true,
-    graceDays: positive("cms.tenancy.graceDays", value.graceDays, 30),
+    graceDays: graceDays(value.graceDays),
     ...(dnsResolver === undefined ? {} : { dnsResolver: dnsResolver as string }),
   }
 }

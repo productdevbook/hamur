@@ -70,6 +70,7 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 | `tenancy.baseDomain`                                                                           | `cms.tenancy.baseDomain must be a host name in lower case, without a port or wildcard (got "*.a.com")`                                                                                                                                                                                                                         |
 | `tenancy.isolation`, `plans.<name>.isolation`                                                  | `cms.tenancy.isolation must be "rows" or "database" (got "x")`                                                                                                                                                                                                                                                                 |
 | `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                                                                                                                                         |
+| `tenancy.graceDays` over 3650                                                                  | `cms.tenancy.graceDays must be at most 3650 (got 30000)`                                                                                                                                                                                                                                                                       |
 | `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                                                                                                                                        |
 | `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser` |
 | any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                                                                                                                                             |
@@ -390,6 +391,24 @@ A link that is changed, expired, or opened at another path or on another tenant'
 
 On `netlify` the CDN answers a page under an `isr` rule before the server runs, so a preview link shows the published page there. On `vercel` it does too, unless the rule's `cache.allowQuery` is `true` or lists both `signature` and `expires`. Give such a page `swr` or `cache` instead.
 
+### Live preview
+
+"Live preview" in the editor opens the page that shows the entry in a frame beside the form, with what is in the form: each keystroke goes to the frame as a message, and nothing is stored and no data is requested. It is the page the field "Page that shows this entry" names, the one "Share preview" links to.
+
+- **Draft mode.** Opening it asks the server whether the member may read the entry (`Cms::readDrafts`) and turns on [draft mode](/api-reference/server#usedraftmode-draftmode-draftmodeoptions) in that browser, so the page shows the entry as it is stored, in any status, and writes the [edit markup](/api-reference/content#contentrenderer). A draft request reads and writes no cache. "Close preview" turns draft mode off; a member who leaves the editor without it keeps draft mode for at most a day. It holds for the site the member opened it on, no other tenant. Whatever else your app shows to a draft request (`useDraftMode(event).enabled`, `ctx.draft`) it shows to this member too, so check a permission where that matters.
+- **A click** on an element of the entry in the page goes to its field in the form. `ContentRenderer` marks the body and each of its blocks; mark any other field with [`editAttrs`](/api-reference/content#editattrs):
+
+@include samples/content/react/edit-attrs.tsx
+
+- **"Edit in place"** makes the element that is clicked editable on the page: a text or long text field, a paragraph or a heading of the body. Enter, Escape or a click elsewhere ends it. Any other field, and a text inside a list, a table or a component, is edited in the form. What is typed on the page comes back into the form as text or as Markdown nodes, never as HTML: of what is pasted the bold, italic, strikethrough, code, links and images stay, and a style or a handler never does. "Save" stores it, with the same checks, permissions and version as any other edit.
+- **After a save** the page in the frame loads again, so it shows what the server makes of the entry. A save that changes its `path` opens it at the new address.
+
+Until then the page shows an edit where it renders the entry itself: the entry of `useContentPage`, `useAsyncData` or `load`, which the UI library renders again, or, on a page without an app in the browser, the marked elements. What the server worked out from the entry, such as a table of contents, follows with the save. A component that is not on the page yet loads its script first; on a page without an app its content alone is shown until the save.
+
+The frame and the admin are on one address, and each drops a message of another origin or of another window. A page that answers on another address, such as a locale with a domain of its own, is refused with 409 and opens through "Share preview" instead. A page that its own headers keep out of a frame (`x-frame-options: DENY`, `frame-ancestors 'none'`) stays empty, and the panel says so: allow `'self'`. Under `server.csp.trustedTypes` an edit in place pastes plain text.
+
+A request without draft mode gets no edit markup and no script of `@hamur/cms`. The admin deployment of a static site has no live preview, as it renders no page.
+
 ### Outputs at run time
 
 On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, over the page collections of `content.config.ts` and those the site made in the admin, after its redirects, none of which hides one, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
@@ -508,6 +527,8 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | Method and path                             | Body                                                       | Answer                                                                                                                                                                |
 | ------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET dashboard`                             | —                                                          | `{ recent, scheduled, review, searchIndex }`                                                                                                                          |
+| `POST preview`                              | `{ collection, id, path? }`                                | `{ url }`, the page the [live preview](#live-preview) opens; turns draft mode on                                                                                      |
+| `DELETE preview`                            | `{}`                                                       | `{}`; turns draft mode off                                                                                                                                            |
 | `GET settings`                              | —                                                          | `{ version, feeds, webhooks?, usage? }`; `webhooks` for a member who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
 | `PATCH settings`                            | `{ version, feeds?, webhooks? }`, one or both, each whole  | as `GET settings`, without `usage`                                                                                                                                    |
 | `GET collections`                           | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`                                                                                                   |
@@ -878,7 +899,7 @@ What follows from it for your sign-in:
 - **An `app.buildAssetsDir` is served too, but not `"/"`**, which would be the whole site. Keep the build's files below a folder, or the sign-in page loads no scripts.
 - **Files of `public/` are not served.** Import the images of the sign-in page, which puts them below `/_hamur/`. A platform that answers public files from its CDN before the server runs (Cloudflare, Vercel, Netlify) still serves them.
 
-The site's pages do not render there, so the admin has no "Share preview".
+The site's pages do not render there, so the admin has no "Live preview" and no "Share preview".
 
 ### Tenants
 
@@ -964,7 +985,7 @@ A change writes two audit rows with the action `platform`: the base site's names
 
 ### Suspend, export and delete a site
 
-**Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too. `cms:due` publishes no scheduled entry of the site until it is active again.
+**Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too, and an upload whose bytes end after it is refused and not kept. `cms:due` publishes no scheduled entry of the site until it is active again.
 
 **Export.** A user who may change the settings makes an archive on the settings page, with `POST exports`, or with [`hamur cms export`](/cli). An [access token](/api-reference/auth) of theirs needs the scope `cms:export`, else `GET exports` and `POST exports` are a 403 `An access token exports a site only with the scope "cms:export"`. The task `cms:export` writes it to the blob store as `<tenant>/exports/<time>.tar.gz`, one per site at a time: a new one takes the place of the last. It holds:
 
@@ -976,13 +997,13 @@ A change writes two audit rows with the action `platform`: the base site's names
 
 The secrets of webhooks, the tokens of invites and those of domain checks are left out; users, their passwords and access tokens belong to `@hamur/auth` and are not in it. Members are there by user id, and form submissions and comments with what visitors wrote. A file the blob store does not have is left out and logged.
 
-`GET exports` answers `{ items, pending, failed }`: each item is `{ name, bytes, createdAt, url }`, `pending` is the name of an archive that is being made and `failed` the one whose run failed. `url` is signed for that archive, opens for 24 hours without a session, so share it as you would the archive, and then answers 403 `Invalid or expired link`. A second `POST exports` while one is made is a 409.
+`GET exports` answers `{ items, pending, failed }`: each item is `{ name, bytes, createdAt, url }`, `pending` is the name of an archive that is being made and `failed` the one whose run failed. Both are kept in the `data` storage mount, so every instance has to share it, with an atomic `increment`, as `cms:due` needs. `url` is signed for that archive, opens for 24 hours without a session, so share it as you would the archive, and then answers 403 `Invalid or expired link`. A second `POST exports` while one is made is a 409.
 
 **Delete.** The platform role alone deletes a site, on the platform page or with `DELETE platform/<id>`. From then on the site, its admin too, answers the 404 of a host nobody owns, an export of it is asked for, and its admins find the link to that export on the page of [their sites](#your-sites). For `cms.tenancy.graceDays` days, 30 by default, `removesAt` in the answer, the platform role can restore it to `active` or `suspended`.
 
 The task `cms:purge`, at `30 3 * * *` (UTC), then removes the site for good: every row of every `cms_*` table, in chunks, its files in the blob store below `<tenant>/.media/` and `<tenant>/search/`, then its export below `<tenant>/exports/`, and last its row of `cms_tenants`, with an audit row of the base site. From the first delete on nothing restores the site, and a run that stops is finished by the next. Download the export before `removesAt`. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
 
-It removes no site without an export made since the delete: it asks for one, and from `removesAt` on it warns each night, `cms: site "a" was deleted 30 days ago or more and is kept, since it has no export; cms:export is asked for one again. The platform page can remove it without one`. For a site whose export failed, such as one too large for a task of the platform it runs on, the platform page then offers "Remove without an export", `DELETE platform/<id>` with `{ "withoutExport": true }`. That is a 409 before `removesAt`; after it the next `cms:purge` removes the site, and the audit log of the base site and the server's log name the user.
+It removes no site without an export whose rows were read after the delete: it asks for one, and from `removesAt` on it warns each night, `cms: site "a" was deleted 30 days ago or more and is kept, since it has no export; cms:export is asked for one again. The platform page can remove it without one`. For a site whose export failed, such as one too large for a task of the platform it runs on, the platform page then offers "Remove without an export", `DELETE platform/<id>` with `{ "withoutExport": true }`. That is a 409 before `removesAt`; after it the next `cms:purge` removes the site, and the audit log of the base site and the server's log name the user.
 
 The id of a removed site, which is its address too, stays in `cms_removed_tenants`: a signup of it is the 409 of a taken address, so no later site gets what still names the old one, such as an access token, a session, a signed link or a row of your app. Do not give it to an entry of `site.tenants` either. What your app keeps of the site in tables of its own, the access tokens made there among them, or elsewhere in the blob store is yours to remove.
 
@@ -1145,7 +1166,7 @@ The default export of the file `cms.users` names: it gives the users of the ids 
 
 ## `@hamur/cms/client`
 
-Browser code of the live preview. Nothing is exported yet.
+The entry has no exports, and an app imports nothing from it. The browser code of the [live preview](#live-preview) is built ahead with the admin, and the module adds its script to a page in the frame itself.
 
 ## `@hamur/cms/cli`
 

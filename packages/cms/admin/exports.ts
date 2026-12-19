@@ -10,8 +10,11 @@ export function exportsSection({ doc, api }: { doc: Document; api: AdminApi }): 
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const list = el(doc, "ul", { class: "cms-exports" })
 
+  let asks = 0
   async function load(): Promise<void> {
+    const ask = ++asks
     const answer = await api.get<ListedExports>("exports")
+    if (ask !== asks) return
     if (!answer.ok) {
       notice.textContent = answer.message
       return

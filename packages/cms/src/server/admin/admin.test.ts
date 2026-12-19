@@ -3,6 +3,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
+import { flushSignedCookies } from "../../../../hamur/src/server/cookie.ts"
+import { DRAFT_COOKIE, readDraftMode } from "../../../../hamur/src/server/draft.ts"
 import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
 import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
@@ -1104,6 +1106,85 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await (await api("c/posts/theirs")).json()).toEqual({
           message: 'no entry "theirs" in collection "posts" on this site',
         })
+      })
+    })
+
+    describe("Live preview", () => {
+      const ask = async (init: Parameters<typeof request>[1], more: Partial<AdminDeps> = {}) => {
+        const event = request("/admin/api/preview", { user: "ada", ...init })
+        await readDraftMode(event, { buildId: "b1", dev: false, path: "/" })
+        const response = await answerAdminApi(event, { ...deps, ...more })
+        await flushSignedCookies(event)
+        const cookie = event.response.headers.getSetCookie().find((one) => one.startsWith(`${DRAFT_COOKIE}=`))
+        return { status: response.status, json: await response.json(), cookie }
+      }
+      const open = (json: object, more?: Partial<AdminDeps>, user = "ada") => ask({ method: "POST", json, user }, more)
+
+      test("turns draft mode on and answers the entry's page, or the one a path names; closing it turns draft mode off", async () => {
+        await insert("a b")
+        const own = await open({ collection: "posts", id: "a b" })
+        expect([own.status, own.json]).toEqual([200, { url: "/a%20b" }])
+        expect(own.cookie).toMatch(/=[^;]+;.*HttpOnly/i)
+        expect((await open({ collection: "posts", id: "a b", path: "/list?page=2" })).json).toEqual({
+          url: "/list?page=2",
+        })
+        const closed = await ask({ method: "DELETE", json: {} })
+        expect([closed.status, closed.json]).toEqual([200, {}])
+        expect(closed.cookie).toMatch(/^[^=]+=;/)
+      })
+
+      test("a refusal sets no cookie: no such entry, the trash, a page that is none of this address, a body that names no entry", async () => {
+        await insert("hello")
+        await insert("gone", { trashed_at: at(1) })
+        await insert("theirs", {}, "b")
+        const elsewhere = { localePath: () => "https://example.fr/hello" } as unknown as Partial<AdminDeps>
+        const refused = async (answer: ReturnType<typeof open>) => {
+          const { status, json, cookie } = await answer
+          return [status, (json as { message: string }).message, cookie]
+        }
+        expect(await refused(open({ collection: "posts", id: "theirs" }))).toEqual([
+          404,
+          'no entry "theirs" in collection "posts" on this site',
+          undefined,
+        ])
+        expect((await refused(open({ collection: "posts", id: "gone" })))[0]).toBe(409)
+        expect(await refused(open({ collection: "posts", id: "hello" }, elsewhere))).toEqual([
+          409,
+          'posts/hello is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"',
+          undefined,
+        ])
+        expect((await refused(open({ collection: "posts", id: "hello", path: "https://x.example/" })))[0]).toBe(400)
+        expect(await refused(open({ collection: "posts" }))).toEqual([
+          400,
+          "id must be a string (got undefined)",
+          undefined,
+        ])
+        expect(await refused(open({ id: "hello" }))).toEqual([
+          400,
+          "collection must be a string (got undefined)",
+          undefined,
+        ])
+        expect((await refused(open({ collection: "posts", id: "hello" }, {}, "grace")))[0]).toBe(403)
+        const separate = { admin: { ...admin, separate: true } }
+        expect(await refused(open({ collection: "posts", id: "hello" }, separate))).toEqual([
+          409,
+          NO_PREVIEW,
+          undefined,
+        ])
+        expect((await ask({ method: "GET" })).status).toBe(404)
+      })
+
+      test("a member whom a policy keeps from the draft gets no draft mode", async () => {
+        await insert("theirs")
+        await policies({
+          "closed.cedar": `@id("closed") forbid (principal, action == Cms::Action::"readDrafts", resource is Cms::Entry) when { resource.status == "draft" };`,
+        })
+        try {
+          const { status, json, cookie } = await open({ collection: "posts", id: "theirs" })
+          expect([status, json, cookie]).toEqual([403, FORBIDDEN, undefined])
+        } finally {
+          await policies()
+        }
       })
     })
 

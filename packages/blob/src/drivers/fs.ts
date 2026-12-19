@@ -13,6 +13,7 @@ import {
 } from "../runtime/driver.ts"
 import type { BlobDriver, BlobListItem, BlobObject, BlobUploadedPart, BlobWrite, ResolvedBlobDriver } from "../types.ts"
 import { HAMUR_E5214 } from "../diagnostics/HAMUR_E5214.ts"
+import { writeWhole } from "./write-whole.ts"
 
 interface Meta {
   /** The name of the object file this metadata describes; an object file is never written again after it is named. */
@@ -270,7 +271,7 @@ export const openFsDriver: OpenDriver<Extract<ResolvedBlobDriver, { driver: "fs"
           for await (const chunk of stream as ReadableStream<Uint8Array>) {
             hash.update(chunk)
             size += chunk.length
-            await handle.write(chunk)
+            await writeWhole(handle, chunk)
           }
         } finally {
           await handle.close()

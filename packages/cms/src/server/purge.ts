@@ -120,7 +120,7 @@ async function purgeTenant(
   const end = graceEnd(graceDays, now)
   const deletedAt = timeOf(deleted_at)
   if (!removalBegan(deleted_at)) {
-    const made = await exportSince(exports, tenant, new Date(deletedAt), now)
+    const made = await exportSince(exports, tenant, deleted_at, now)
     if (made !== "made") {
       if (deletedAt <= end.getTime())
         options.log.warn(
