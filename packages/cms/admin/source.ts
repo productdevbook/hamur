@@ -136,7 +136,11 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
     el(doc, "div", { class: "cms-actions" }, [toggle.element, status]),
     host,
   ])
-  ctx.sources?.add({ read, isRead: () => !element.isConnected || !source || source.read === area.value })
+  ctx.sources?.add({
+    read,
+    isRead: () =>
+      !element.isConnected || !source || (source.read === area.value && area.dataset.cmsRefused === undefined),
+  })
 
   return {
     element,
