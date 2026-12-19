@@ -409,7 +409,13 @@ function suite(
         await db.exec(`delete from ${table}`)
       const now = new Date()
       await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${now}), ('a', 'bob', 'editor', ${now}), ('a', 'cy', 'author', ${now}), ('a', 'dee', 'contributor', ${now}), ('b', 'grace', 'admin', ${now}), ('b', 'ada', 'contributor', ${now})`
-      setDbStore(createEntryStore({ database: () => db, app, ...(maxValues === undefined ? {} : { maxValues }) }))
+      setDbStore(
+        createEntryStore({
+          database: () => db,
+          app: store.collections,
+          ...(maxValues === undefined ? {} : { maxValues }),
+        }),
+      )
       await policies()
       fetchApp = serve(maxValues)
     })
