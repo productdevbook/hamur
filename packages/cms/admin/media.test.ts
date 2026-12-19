@@ -107,7 +107,11 @@ test("a refused upload says why, from the API or from the storage", async () => 
   const storage = await page(({ method }) => (method === "PUT" ? [403, {}] : undefined))
   await storage.choose("Upload files", PICTURE)
   expect(storage.doc.body.textContent).toContain("dog.png was not uploaded: the storage answered 403")
-  expect(writes(storage.calls)).toHaveLength(2)
+  expect(writes(storage.calls).slice(2)).toEqual([{ method: "POST", url: "/admin/api/media/up/cancel", body: {} }])
+  const refused = await page(({ url }) => (url.endsWith("/complete") ? [415, { message: "not an image" }] : undefined))
+  await refused.choose("Upload files", PICTURE)
+  expect(refused.doc.body.textContent).toContain("dog.png: not an image")
+  expect(writes(refused.calls).at(-1)!.url).toBe("/admin/api/media/up/cancel")
 })
 
 test("a file is edited, replaced at the version shown and moved to the trash with how many entries use it", async () => {
@@ -134,6 +138,12 @@ test("a file is edited, replaced at the version shown and moved to the trash wit
   sure = true
   await click("Move to trash")
   expect(questions[0]).toBe("Move cat.png to the trash? 3 entries use it and will show it as missing.")
+  expect(writes(calls).find(({ url }) => url.endsWith("/api/media"))!.body).toEqual({
+    name: "dog.png",
+    type: "image/png",
+    bytes: 10,
+    replaces: "m1",
+  })
   expect(writes(calls).filter(({ url }) => url.includes("/m1"))).toEqual([
     {
       method: "PATCH",

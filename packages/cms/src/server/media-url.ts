@@ -18,10 +18,14 @@ export interface MediaFile {
   bytes: number
   width: number | null
   height: number | null
+  /** A picture that moves, which a resized copy would not. */
+  asIs: boolean
   version: number
 }
 
 export interface MediaUrls {
+  /** Whether the image endpoint makes the file's pictures, by what the row says of it. */
+  made(file: MediaFile): boolean
   /** The image endpoint's URL of a picture it makes, else the CMS's own. */
   url(tenant: string, file: MediaFile): string
   /** `url` at 256 pixels where the endpoint makes it. */
@@ -43,24 +47,24 @@ export function createMediaUrls(baseURL: string, images?: MediaImages): MediaUrl
   const base = baseURL.replace(/\/+$/, "")
   const file: MediaUrls["file"] = ({ id, type, version }) =>
     `${base}${MEDIA_ROUTE}${id}.${version}.${extensionOf(type)}`
-  const made = (tenant: string, media: MediaFile, width?: number): string => {
-    const extension = MADE[media.type]
-    if (
-      !images ||
-      extension === undefined ||
-      media.width === null ||
-      media.height === null ||
-      media.bytes > images.maxBytes ||
-      media.width * media.height > images.maxPixels
-    )
-      return file(media)
+  const made: MediaUrls["made"] = ({ type, bytes, width, height, asIs }) =>
+    images !== undefined &&
+    Object.hasOwn(MADE, type) &&
+    !asIs &&
+    width !== null &&
+    height !== null &&
+    bytes <= images.maxBytes &&
+    width * height <= images.maxPixels
+  const pictured = (tenant: string, media: MediaFile, width?: number): string => {
+    if (!images || !made(media)) return file(media)
     const modifiers = `v_${versionTag(media.version)}${width === undefined ? "" : `,w_${width}`}`
     const key = [...images.prefix.split("/").filter(Boolean), encodeURIComponent(tenant), "media", media.id]
-    return `${images.route}${modifiers}/${key.map(encodeURIComponent).join("/")}.${extension}`
+    return `${images.route}${modifiers}/${key.map(encodeURIComponent).join("/")}.${MADE[media.type]}`
   }
   return {
-    url: (tenant, media) => made(tenant, media),
-    thumb: (tenant, media) => made(tenant, media, images?.widths.includes(THUMB) ? THUMB : undefined),
+    made,
+    url: (tenant, media) => pictured(tenant, media),
+    thumb: (tenant, media) => pictured(tenant, media, images?.widths.includes(THUMB) ? THUMB : undefined),
     file,
   }
 }

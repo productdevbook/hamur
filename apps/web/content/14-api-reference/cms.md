@@ -131,7 +131,7 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: eight files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes` and `0008_search_asks`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0008` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: nine files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks` and `0013_media_uploads`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0013` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
 Every table has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. `cms_domains` is keyed by `host`, which belongs to one tenant, and `cms_tenants` by `id`, the tenant id. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
@@ -139,7 +139,7 @@ Every table has `tenant_id`, first in its primary key and in each unique index, 
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `cms_tenants`, `cms_domains`, `cms_memberships`, `cms_invites`               | sites, their hosts, their members and invitations                        |
 | `cms_collections`, `cms_entries`, `cms_revisions`                            | admin collections, entries (one row each) and copies of earlier versions |
-| `cms_media`, `cms_media_usage`, `cms_menus`                                  | files, where an entry uses them, menus                                   |
+| `cms_media`, `cms_media_uploads`, `cms_media_usage`, `cms_menus`             | files, their signed upload URLs, where an entry uses them, menus         |
 | `cms_redirects`, `cms_audit`, `cms_usage`, `cms_submissions`, `cms_comments` | redirects, the audit log, counters, form submissions, comments           |
 | `cms_redirect_sets`, `cms_menu_writes`                                       | the version of a site's redirects; the menu write not announced yet      |
 | `cms_search_asks`                                                            | the search indexes that could not be asked for yet                       |
@@ -372,12 +372,13 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `PATCH menus/<name>`                 | `{ version, items }`                                       | `{ name, version }`                                                   |
 | `DELETE menus/<name>`                | `{ version }`                                              | `{ name }`                                                            |
 | `GET media`                          | — (`text`, `folder`, `kind`, `trash`, `cursor`)            | `{ items, nextCursor }`, the [media library](#the-media-library)      |
-| `POST media`                         | `{ name, type, bytes, folder? }`                           | 201 `{ id, uploadURL }`                                               |
+| `POST media`                         | `{ name, type, bytes, folder?, replaces? }`                | 201 `{ id, uploadURL }`                                               |
 | `GET media/folders`                  | —                                                          | `{ folders }`                                                         |
 | `GET media/<id>`                     | —                                                          | the file, with `usedBy`                                               |
 | `PATCH media/<id>`                   | `{ name?, folder?, alt?, focal? }`                         | the file                                                              |
 | `DELETE media/<id>`                  | `{ confirm? }`                                             | the file, to the trash                                                |
 | `POST media/<id>/complete`           | `{}`                                                       | the file                                                              |
+| `POST media/<id>/cancel`             | `{}`                                                       | `{ id }`                                                              |
 | `POST media/<id>/replace`            | `{ upload, version }`                                      | the file, at its next version                                         |
 | `POST media/<id>/restore`            | `{}`                                                       | the file                                                              |
 | `POST media/<id>/delete`             | `{ confirm? }`                                             | `{ id }`                                                              |
@@ -421,7 +422,7 @@ A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant
 
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
-1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`).
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
 2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL holds for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
 3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names and puts the file in the library with its real type, size, width and height.
 
@@ -429,11 +430,12 @@ An upload is three requests, so the bytes of a large file do not pass the app wh
 | ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
 | more bytes than announced; the file is deleted                    | 413    | `This file is 12.0 MB, more than the 10.0 MB announced; it was not kept.`  |
 | over the plan's `mediaBytes`, at the reservation or at `complete` | 413    | `This site's plan allows 1.0 GB of media. Delete some or change the plan.` |
+| more than 5 GB                                                    | 413    | `This file is 6.0 GB; a file holds at most 5.0 GB.`                        |
 | a type the site does not take                                     | 415    | `image/svg+xml files are not accepted; add the type in settings`           |
 | bytes of no type the server knows, sent as one it does            | 415    | `The content of photo.png is not image/png; it was not kept.`              |
 | `complete` before the bytes are there                             | 409    | `photo.png has not been uploaded yet`                                      |
 
-Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. An upload never completed is dropped by the task `cms:due` a day later, and its reservation comes back.
+Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. An upload's reservation ends with its URL: the task `cms:due` drops one that no `complete` followed in those 15 minutes, with its bytes. `POST media/<id>/cancel` ends it at once, for the user who reserved it, as the admin does when an upload fails. Whatever a bucket takes at a URL after its upload ended is deleted once the URL expired, and once more a day later.
 
 A file is `{ id, name, folder, type, bytes, width, height, alt, focal, version, url, thumb, uses, trashed, createdAt }`:
 
@@ -443,13 +445,13 @@ A file is `{ id, name, folder, type, bytes, width, height, alt, focal, version, 
 
 `GET media` gives 50 files a page, the newest first: `text` is part of a name, `folder` one folder (`folder=` the top), `kind` is `image`, `video` or `audio`, and `trash=true` lists the trash.
 
-A **replace** puts the bytes of an upload not completed yet (its id as `upload`) in the place of a file: the id, the name and the entries that use it stay, `version` goes up by one, and `url` changes with it. A file that changed since `version` answers 409.
+A **replace** puts the bytes of an upload not completed yet (its id as `upload`) in the place of a file: the id, the name and the entries that use it stay, `version` goes up by one, and `url` changes with it. An upload reserved with `replaces` counts against the plan only for what it has more than the file it replaces, and it completes nowhere else: 409 `new.png was uploaded for the place of another file; replace that file with it`. A file that changed since `version` answers 409.
 
 A file in the **trash** answers 404 at every URL at once, and `restore` brings it back. `delete` takes a file of the trash away for good. Either answers 409 for a file that entries use, until the body has `confirm: true`. Copies that browsers and CDNs keep stay until they expire.
 
 #### Media URLs
 
-- With `@hamur/image` in `use`, on a preset where its endpoint runs, a JPEG, PNG or WebP image is served by it: `/_hamur/image/v_<version>/blob/<tenant>/media/<id>.png`, below `image.sources.blob.prefix`, which the CMS then needs (`@hamur/cms needs image.sources.blob.prefix when @hamur/image is in use (such as "/blob/")`). The CMS adds its library as the endpoint's store, so the prefix reads the library alone and no other blob of the app; only a complete file of the request's own site, not in the trash, is answered, and the answer is `private`.
+- With `@hamur/image` in `use`, on a preset where its endpoint runs, a JPEG, PNG or WebP image that does not move, of a size the endpoint takes, is served by it: `/_hamur/image/v_<version>/blob/<tenant>/media/<id>.png`, below `image.sources.blob.prefix`, which the CMS then needs (`@hamur/cms needs image.sources.blob.prefix when @hamur/image is in use (such as "/blob/")`). The CMS adds its library as the endpoint's store, so the prefix reads the library alone and no other blob of the app; only a complete file of the request's own site, not in the trash, is answered, and the answer is `private`.
 - Everything else, and every file without that endpoint, is `/_hamur/cms/media/<id>.<version>.<ext>`, with `cache-control: public, max-age=31536000, immutable`. The URL of an earlier version is a 302 to the current one. SVG, PDF and types the server does not know are sent with `content-disposition: attachment`, and every file with a policy that keeps it from running script on the site's origin.
 
 ### Roles and policies

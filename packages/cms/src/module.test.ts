@@ -175,6 +175,7 @@ test(
         "cms:0006_redirect_rules.sql",
         "cms:0007_menu_writes.sql",
         "cms:0008_search_asks.sql",
+        "cms:0013_media_uploads.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -191,6 +192,7 @@ test(
         "cms:0006",
         "cms:0007",
         "cms:0008",
+        "cms:0013",
       ])
     } finally {
       await db.close()

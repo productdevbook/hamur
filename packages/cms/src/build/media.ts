@@ -22,7 +22,7 @@ export async function setupMedia({ plans }: Pick<ResolvedCmsOptions, "plans">, h
         'export const presigns = config?.driver === "s3";',
         `export const plans = ${JSON.stringify(Object.fromEntries(limits))};`,
         images
-          ? 'export const images = { route: `${options.baseURL}${options.path ?? "_hamur/image/"}`, prefix: endpoint.blobPrefix, maxBytes: endpoint.maxBytes, maxPixels: endpoint.maxPixels, widths: options.widths };'
+          ? 'export const images = () => ({ route: `${options.baseURL}${options.path ?? "_hamur/image/"}`, prefix: endpoint.blobPrefix, maxBytes: endpoint.maxBytes, maxPixels: endpoint.maxPixels, widths: options.widths });'
           : "export const images = undefined;",
         "",
       ].join("\n")

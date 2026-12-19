@@ -7,6 +7,7 @@ import { tenantBlobPath } from "./keys.ts"
 import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
+import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
 
 /** What an upload URL is signed for. */
@@ -68,6 +69,8 @@ interface Row {
   reserved_bytes: number | string
   width: number | null
   height: number | null
+  as_is: number | string
+  replaces: string | null
   alt: string | null
   focal_x: number | null
   focal_y: number | null
@@ -81,8 +84,14 @@ interface Row {
 export const MEDIA_PAGE = 50
 /** How many bytes of a file its type and size are read from. */
 const HEAD_BYTES = 1_048_576
-/** An upload no `complete` followed within this time is dropped. */
-export const UPLOAD_LIFETIME = 86_400_000
+/** How long the URL of an upload is signed for, in seconds. */
+export const UPLOAD_TTL = 900
+/** A reservation ends this long after its row, a minute past the URL, which is signed once the row is written. */
+const RESERVED_FOR = (UPLOAD_TTL + 60) * 1000
+/** A bucket checks a URL when a `PUT` starts, so what one started in time left behind is looked for once more this much later. */
+const LATE_PUT = 86_400_000
+/** The largest file of a library: what one `PUT` to a bucket takes. */
+const FILE_MAX = 5_000_000_000
 const TEXT_MAX = 255
 const ALT_MAX = 2000
 const NAME_TRIES = 5
@@ -117,7 +126,7 @@ const overReserved = (bytes: number, reserved: number) =>
 const column = (dialect: Dialect) => (dialect === "mysql" ? "`key`" : '"key"')
 
 const COLUMNS = (dialect: Dialect) =>
-  `m.id, m.${column(dialect)} AS ${column(dialect)}, m.name, m.folder, m.type, m.bytes, m.reserved_bytes, m.width, m.height, m.alt, m.focal_x, m.focal_y, m.version, m.status, m.trashed_at, m.created_at`
+  `m.id, m.${column(dialect)} AS ${column(dialect)}, m.name, m.folder, m.type, m.bytes, m.reserved_bytes, m.width, m.height, m.as_is, m.replaces, m.alt, m.focal_x, m.focal_y, m.version, m.status, m.trashed_at, m.created_at`
 
 const USES = "(SELECT COUNT(*) FROM cms_media_usage u WHERE u.tenant_id = m.tenant_id AND u.media_id = m.id) AS uses"
 
@@ -129,26 +138,28 @@ const fileOf = (row: Row): MediaFile => ({
   bytes: Number(row.bytes),
   width: row.width === null ? null : Number(row.width),
   height: row.height === null ? null : Number(row.height),
+  asIs: Number(row.as_is) !== 0,
   version: Number(row.version),
 })
 
 function adminMedia({ tenant, urls }: Pick<MediaSite, "tenant" | "urls">, row: Row): AdminMedia {
-  const file = fileOf(row)
+  const media = fileOf(row)
+  const { asIs: _, ...file } = media
   return {
     ...file,
     name: row.name,
     folder: row.folder,
     alt: row.alt,
     focal: row.focal_x === null || row.focal_y === null ? null : { x: Number(row.focal_x), y: Number(row.focal_y) },
-    url: urls.url(tenant, file),
-    thumb: urls.thumb(tenant, file),
+    url: urls.url(tenant, media),
+    thumb: urls.thumb(tenant, media),
     uses: Number(row.uses ?? 0),
     trashed: isTrashed(row),
     createdAt: iso(row.created_at)!,
   }
 }
 
-const rowAt = (db: Database, tenant: string, id: string): Promise<Row | undefined> =>
+const rowAt = async (db: Database, tenant: string, id: string): Promise<Row | undefined> =>
   db.first<Row>`${statement(
     (bind, dialect) =>
       `SELECT ${COLUMNS(dialect)}, ${USES} FROM cms_media m WHERE m.tenant_id = ${bind(tenant)} AND m.id = ${bind(id)}`,
@@ -196,15 +207,41 @@ const lockUsage = (tenant: string) =>
       `INSERT INTO cms_usage (tenant_id, metric, value) VALUES (${bind(tenant)}, ${METRIC}, 0) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE value = cms_usage.value" : "ON CONFLICT (tenant_id, metric) DO UPDATE SET value = cms_usage.value"}`,
   )
 
-/** The counter from the rows themselves, so a reservation is given back exactly when its row stops holding it. */
+const whole = (bind: Bind, dialect: Dialect, value: number) =>
+  dialect === "postgres" ? `CAST(${bind(value)} AS bigint)` : bind(value)
+
+/** What a write is about to do to the rows `heldBytes` sums. */
+interface HeldChange {
+  /** An upload added, for the file `file`: the one it replaces, else itself. */
+  added?: { file: string; bytes: number }
+  /** A file that holds `bytes` from now. */
+  stored?: { id: string; bytes: number }
+  /** An upload whose reservation ends. */
+  ended?: string
+}
+
+/**
+ * The bytes the site holds, from the rows themselves, so a reservation is given back exactly when its row stops holding it. A file and
+ * the uploads that are to replace it hold the larger of the two, since they never count together.
+ */
+function heldBytes(bind: Bind, dialect: Dialect, tenant: string, { added, stored, ended }: HeldChange = {}): string {
+  const bytes = stored
+    ? `CASE WHEN id = ${bind(stored.id)} THEN ${whole(bind, dialect, stored.bytes)} ELSE bytes END`
+    : "bytes"
+  const reserved =
+    ended === undefined ? "reserved_bytes" : `CASE WHEN id = ${bind(ended)} THEN 0 ELSE reserved_bytes END`
+  const rows = `SELECT COALESCE(replaces, id) AS file, ${bytes} AS b, ${reserved} AS r FROM cms_media WHERE tenant_id = ${bind(tenant)}`
+  const more = added
+    ? ` UNION ALL SELECT ${bindAs(bind, dialect, added.file, "text")}, 0, ${whole(bind, dialect, added.bytes)}`
+    : ""
+  return `(SELECT COALESCE(SUM(g.room), 0) FROM (SELECT CASE WHEN SUM(t.b) > SUM(t.r) THEN SUM(t.b) ELSE SUM(t.r) END AS room FROM (${rows}${more}) t GROUP BY t.file) g)`
+}
+
 const countUsage = (tenant: string) =>
   statement(
-    (bind) =>
-      `UPDATE cms_usage SET value = (SELECT COALESCE(SUM(bytes + reserved_bytes), 0) FROM cms_media WHERE tenant_id = ${bind(tenant)}) WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC}`,
+    (bind, dialect) =>
+      `UPDATE cms_usage SET value = ${heldBytes(bind, dialect, tenant)} WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC}`,
   )
-
-const held = (bind: Bind, tenant: string) =>
-  `(SELECT value FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC})`
 
 interface MediaWrite {
   action: string
@@ -257,25 +294,30 @@ function folderOf(value: unknown): string {
   return value as string
 }
 
+/** The first `length` characters of `text`, without half of one. */
+const cut = (text: string, length: number) => text.slice(0, Math.max(0, length)).replace(/[\ud800-\udbff]$/, "")
+
+/** Where the extension of `name` starts, its end for a name with none of a usual length. */
+function extensionAt(name: string): number {
+  const dot = name.lastIndexOf(".")
+  return dot > 0 && name.length - dot <= 20 ? dot : name.length
+}
+
 /** `photo.jpg` as `photo-2.jpg`, within the column. */
 function numbered(name: string, n: number): string {
   if (n < 2) return name
-  const dot = name.lastIndexOf(".")
-  const at = dot > 0 ? dot : name.length
+  const at = extensionAt(name)
   const end = `-${n}${name.slice(at)}`
-  return `${name.slice(0, Math.max(0, Math.min(at, TEXT_MAX - end.length)))}${end}`
+  return `${cut(name, Math.min(at, TEXT_MAX - end.length))}${end}`
 }
-
-/** `%`, `_` and `!` written literally, for `LIKE … ESCAPE '!'`. */
-const literal = (text: string) => text.replace(/[!%_]/g, (char) => `!${char}`)
 
 /** `name`, numbered when another file of the folder, one in the trash too, has it. */
 async function freeName({ db, tenant }: MediaSite, folder: string, name: string, self = ""): Promise<string> {
-  const dot = name.lastIndexOf(".")
-  const stem = name.slice(0, Math.min(dot > 0 ? dot : name.length, TEXT_MAX - 20))
+  const at = extensionAt(name)
+  const stem = cut(name, Math.min(at, TEXT_MAX - 20 - (name.length - at)))
   const rows = await db.sql<{ name: string }>`${statement(
-    (bind) =>
-      `SELECT name FROM cms_media WHERE tenant_id = ${bind(tenant)} AND folder = ${bind(folder)} AND id <> ${bind(self)} AND name LIKE ${bind(`${literal(stem)}%`)} ESCAPE '!'`,
+    (bind, dialect) =>
+      `SELECT name FROM cms_media WHERE tenant_id = ${bind(tenant)} AND folder = ${bind(folder)} AND id <> ${bind(self)} AND ${startsWith(bind, dialect, "name", stem)}`,
   )}`
   const taken = new Set(rows.map((row) => row.name))
   let n = 1
@@ -286,16 +328,18 @@ async function freeName({ db, tenant }: MediaSite, folder: string, name: string,
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/
 
 /**
- * An upload of `{ name, type, bytes, folder? }`: its row with `bytes` reserved against the plan, and the URL its bytes are sent to with
- * one `PUT` of exactly that type and size. The id and the blob path are the server's own; a taken name gets a number.
+ * An upload of `{ name, type, bytes, folder?, replaces? }`, `replaces` the id of the file whose place it is to take: its row with `bytes`
+ * reserved against the plan, and the URL its bytes are sent to with one `PUT` of exactly that type and size. The id and the blob path are
+ * the server's own; a taken name gets a number.
  */
 export async function reserveUpload(
   site: MediaSite,
   body: Record<string, unknown>,
 ): Promise<{ id: string; uploadURL: string }> {
   const { db, tenant } = site
-  const other = Object.keys(body).find((key) => !["name", "type", "bytes", "folder"].includes(key))
-  if (other !== undefined) throw bad(`an upload has no key ${shown(other)}; it takes name, type, bytes and folder`)
+  const other = Object.keys(body).find((key) => !["name", "type", "bytes", "folder", "replaces"].includes(key))
+  if (other !== undefined)
+    throw bad(`an upload has no key ${shown(other)}; it takes name, type, bytes, folder and replaces`)
   const name = nameOf(body.name)
   const folder = folderOf(body.folder)
   const type = typeof body.type === "string" ? body.type.toLowerCase() : ""
@@ -304,11 +348,21 @@ export async function reserveUpload(
   const { bytes } = body
   if (typeof bytes !== "number" || !Number.isSafeInteger(bytes) || bytes < 1)
     throw bad(`bytes must be the size of the file, an integer from 1 (got ${shown(bytes)})`)
+  if (bytes > FILE_MAX)
+    throw createError({
+      status: 413,
+      message: `This file is ${shownBytes(bytes)}; a file holds at most ${shownBytes(FILE_MAX)}.`,
+    })
+  const replaces = body.replaces === undefined ? null : body.replaces
+  if (replaces !== null && typeof replaces !== "string")
+    throw bad(`replaces must be the id of a file (got ${shown(replaces)})`)
+  if (replaces !== null) await liveRow(site, replaces)
   const { limit, types } = await rulesOf(site)
   if (!takesType(type, types)) throw notTaken(type)
   if (limit !== undefined && bytes > limit) throw overPlan(limit)
   const id = crypto.randomUUID()
   const key = tenantBlobPath(tenant, "media", id)
+  const now = site.now ?? new Date()
   for (let attempt = 1; ; attempt++) {
     const free = await freeName(site, folder, name)
     const insert = statement((bind, dialect) => {
@@ -316,20 +370,29 @@ export async function reserveUpload(
       const values = [
         ...[tenant, id, key, free, folder, type].map(text),
         "0",
-        dialect === "postgres" ? `CAST(${bind(bytes)} AS bigint)` : bind(bytes),
+        whole(bind, dialect, bytes),
         "'uploading'",
-        bindAs(bind, dialect, site.now ?? new Date(), "timestamptz"),
+        bindAs(bind, dialect, now, "timestamptz"),
+        bindAs(bind, dialect, replaces, "text"),
       ]
       const from = `FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC}`
-      const room = limit === undefined ? "" : ` AND value + ${bind(bytes)} <= ${bind(limit)}`
+      const added = { file: replaces ?? id, bytes }
+      const room =
+        limit === undefined
+          ? ""
+          : ` AND ${heldBytes(bind, dialect, tenant, { added })} <= ${whole(bind, dialect, limit)}`
       const conflict =
         dialect === "mysql" ? "ON DUPLICATE KEY UPDATE cms_media.id = cms_media.id" : "ON CONFLICT DO NOTHING"
-      return `INSERT INTO cms_media (tenant_id, id, ${column(dialect)}, name, folder, type, bytes, reserved_bytes, status, created_at) SELECT ${values.join(", ")} ${from}${room} ${conflict}`
+      return `INSERT INTO cms_media (tenant_id, id, ${column(dialect)}, name, folder, type, bytes, reserved_bytes, status, created_at, replaces) SELECT ${values.join(", ")} ${from}${room} ${conflict}`
     })
-    const [, , written] = await db.batch([
+    const signed = statement(
+      (bind, dialect) =>
+        `INSERT INTO cms_media_uploads (tenant_id, id, ${column(dialect)}, user_id, expires_at) SELECT tenant_id, id, ${column(dialect)}, ${bindAs(bind, dialect, site.user ?? null, "text")}, ${bindAs(bind, dialect, new Date(now.getTime() + RESERVED_FOR), "timestamptz")} FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)}`,
+    )
+    const [, written] = await db.batch([
       db.run`${lockUsage(tenant)}`,
-      db.run`${countUsage(tenant)}`,
       db.run`${insert}`,
+      db.run`${signed}`,
       db.run`${countUsage(tenant)}`,
     ])
     if (written.changes > 0) break
@@ -357,14 +420,31 @@ async function dropBlobs(
   }
 }
 
-/** Takes an upload away, its reservation with it, unless another request completed it meanwhile. */
-async function discard(site: Writing, id: string): Promise<void> {
+/**
+ * Takes an upload away, its reservation with it, unless another request completed it meanwhile: `false`. The row of its signed URL
+ * stays, since a bucket takes the bytes again until that expired.
+ */
+async function discard(
+  site: Writing,
+  id: string,
+  action = "media:refuse",
+  more?: (bind: Bind) => string,
+): Promise<boolean> {
   const gone = await writeRow(site, id, {
-    action: "media:refuse",
-    where: () => "status = 'uploading'",
+    action,
+    where: (bind) => `status = 'uploading'${more ? ` AND ${more(bind)}` : ""}`,
     run: () => "DELETE FROM cms_media",
   })
   if (gone) await dropBlobs(site, id)
+  return gone
+}
+
+/** Ends an upload the site's user reserved and will not complete, so its reservation does not wait for the URL to expire. */
+export async function cancelUpload(site: MediaSite, id: string): Promise<void> {
+  const { user } = site
+  const own = (bind: Bind) =>
+    `EXISTS (SELECT 1 FROM cms_media_uploads u WHERE u.tenant_id = cms_media.tenant_id AND u.id = cms_media.id AND u.user_id = ${bind(user!)})`
+  if (!user || !(await discard(site, id, "media:cancel", own))) throw noFile(id)
 }
 
 /** An upload whose bytes were read: where they are kept, and what they are. */
@@ -374,6 +454,7 @@ interface Judged {
   bytes: number
   width: number | null
   height: number | null
+  asIs: boolean
 }
 
 const PICTURES: Record<string, string> = {
@@ -385,10 +466,10 @@ const PICTURES: Record<string, string> = {
   "image/svg+xml": "svg",
 }
 
-/** The size of a picture from its first bytes; none for another file, and none for a PNG or WebP that moves, which is served as it is. */
+/** The size of a picture from its first bytes; none for another file. */
 function sizeOf(head: Uint8Array, type: string): { width: number; height: number } | undefined {
   const extension = PICTURES[type]
-  if (extension === undefined || isAnimated(head, type)) return undefined
+  if (extension === undefined) return undefined
   try {
     const { width, height } = readImageMeta(head, extension)
     return width > 0 && height > 0 ? { width: Math.round(width), height: Math.round(height) } : undefined
@@ -463,11 +544,11 @@ async function judge(site: MediaSite, id: string, row: Row, types: readonly stri
     throw error
   }
   const size = sizeOf(head, type)
-  return { key, type, bytes, width: size?.width ?? null, height: size?.height ?? null }
+  return { key, type, bytes, width: size?.width ?? null, height: size?.height ?? null, asIs: isAnimated(head, type) }
 }
 
 const kept = (bind: Bind, dialect: Dialect, judged: Judged) =>
-  `${column(dialect)} = ${bind(judged.key)}, type = ${bind(judged.type)}, bytes = ${bind(judged.bytes)}, reserved_bytes = 0, width = ${bind(judged.width)}, height = ${bind(judged.height)}`
+  `${column(dialect)} = ${bind(judged.key)}, type = ${bind(judged.type)}, bytes = ${bind(judged.bytes)}, reserved_bytes = 0, width = ${bind(judged.width)}, height = ${bind(judged.height)}, as_is = ${judged.asIs ? 1 : 0}`
 
 /** An upload of the site that waits for its `complete`. */
 async function uploadAt({ db, tenant }: MediaSite, id: string): Promise<Row> {
@@ -477,16 +558,22 @@ async function uploadAt({ db, tenant }: MediaSite, id: string): Promise<Row> {
   return row
 }
 
+const replacement = (name: string) =>
+  createError({ status: 409, message: `${name} was uploaded for the place of another file; replace that file with it` })
+
 /** Ends an upload: the bytes judged, then the row `ready` with what they are, under the plan as it is now. */
 export async function completeUpload(site: MediaSite, id: string): Promise<AdminMedia> {
-  const { db, tenant, store } = site
+  const { tenant, store } = site
   const row = await uploadAt(site, id)
+  if (row.replaces !== null) throw replacement(row.name)
   const { limit, types } = await rulesOf(site)
   const judged = await judge(site, id, row, types)
   const done = await writeRow(site, id, {
     action: "media:upload",
-    where: (bind) =>
-      `status = 'uploading' AND reserved_bytes >= ${bind(judged.bytes)}${limit === undefined ? "" : ` AND ${held(bind, tenant)} - reserved_bytes + ${bind(judged.bytes)} <= ${bind(limit)}`}`,
+    where: (bind, dialect) => {
+      const change = { stored: { id, bytes: judged.bytes }, ended: id }
+      return `status = 'uploading' AND reserved_bytes >= ${bind(judged.bytes)}${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
+    },
     run: (bind, dialect) => `UPDATE cms_media SET ${kept(bind, dialect, judged)}, status = 'ready'`,
   })
   if (!done) {
@@ -512,12 +599,12 @@ export async function replaceMedia(
   const before = await liveRow(site, id)
   if (Number(before.version) !== version) throw changedFile(before.name, version, Number(before.version))
   const row = await uploadAt(site, upload)
+  if (row.replaces !== null && row.replaces !== id) throw replacement(row.name)
   const { limit, types } = await rulesOf(site)
   const judged = await judge(site, id, row, types)
   // MySQL refuses a subquery on the table a write changes, but not one it has to store first, as an aggregate is.
   const waiting = (bind: Bind) =>
     `(SELECT w.held FROM (SELECT SUM(reserved_bytes) AS held FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(upload)} AND status = 'uploading') w)`
-  const room = (bind: Bind) => `${held(bind, tenant)} - ${waiting(bind)} - bytes + ${bind(judged.bytes)}`
   const ended = statement(
     (bind, dialect) =>
       `DELETE FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(upload)} AND status = 'uploading' AND (SELECT w.made FROM (SELECT COUNT(*) AS made FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)} AND ${column(dialect)} = ${bind(judged.key)}) w) = 1`,
@@ -527,8 +614,10 @@ export async function replaceMedia(
     id,
     {
       action: "media:replace",
-      where: (bind) =>
-        `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${limit === undefined ? `${waiting(bind)} IS NOT NULL` : `${room(bind)} <= ${bind(limit)}`}`,
+      where: (bind, dialect) => {
+        const change = { stored: { id, bytes: judged.bytes }, ended: upload }
+        return `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${waiting(bind)} IS NOT NULL${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
+      },
       run: (bind, dialect) => `UPDATE cms_media SET ${kept(bind, dialect, judged)}, version = version + 1`,
     },
     [ended],
@@ -755,9 +844,7 @@ export async function listMedia(
       `m.trashed_at IS ${query.trash ? "NOT " : ""}NULL`,
       ...(query.folder === undefined ? [] : [`m.folder = ${bind(query.folder)}`]),
       ...(query.kind === undefined ? [] : [`m.type LIKE ${bind(`${query.kind}/%`)}`]),
-      ...(query.text === undefined
-        ? []
-        : [`LOWER(m.name) LIKE ${bind(`%${literal(query.text.toLowerCase())}%`)} ESCAPE '!'`]),
+      ...(query.text === undefined ? [] : [contains(bind, dialect, "m.name", query.text)]),
     ]
     if (query.cursor) {
       const { at, id } = query.cursor
@@ -784,23 +871,31 @@ export async function mediaFolders({ db, tenant }: Pick<MediaSite, "db" | "tenan
   return rows.map(({ folder }) => folder)
 }
 
-/** Drops the uploads of every site that no `complete` followed within a day, each with its reservation and its bytes. */
+/**
+ * Of every site: ends the uploads no `complete` followed while their URL held, each with its reservation, and deletes what was sent to a
+ * URL once it expired, also after its upload was refused, cancelled or completed. A day later the path is cleared a last time, for a
+ * `PUT` that started before the end, and forgotten.
+ */
 export async function sweepUploads(
   db: Database,
   store: BlobStore,
   { now = new Date(), log }: { now?: Date; log?: { error(error: unknown, message: string): void } } = {},
 ): Promise<void> {
-  const before = new Date(now.getTime() - UPLOAD_LIFETIME)
-  const rows = await db.sql<{
-    tenant_id: string
-    id: string
-  }>`SELECT tenant_id, id FROM cms_media WHERE status = 'uploading' AND created_at < ${before} ORDER BY created_at LIMIT 100`
-  for (const { tenant_id: tenant, id } of rows) {
+  const late = new Date(now.getTime() - LATE_PUT)
+  const rows = await db.sql<{ tenant_id: string; id: string; key: string; swept: number | string }>`${statement(
+    (bind, dialect) =>
+      `SELECT tenant_id, id, ${column(dialect)} AS ${column(dialect)}, swept FROM cms_media_uploads WHERE (swept = 0 AND expires_at <= ${bind(now)}) OR (swept = 1 AND expires_at <= ${bind(late)}) ORDER BY expires_at LIMIT 100`,
+  )}`
+  for (const { tenant_id: tenant, id, key, swept } of rows) {
     try {
-      await discard({ db, tenant, store, now }, id)
+      const last = Number(swept) !== 0
+      if (!last) await discard({ db, tenant, store, now }, id, "media:expire")
+      await store.delete(key)
+      if (last) await db.run`DELETE FROM cms_media_uploads WHERE tenant_id = ${tenant} AND id = ${id}`
+      else await db.run`UPDATE cms_media_uploads SET swept = 1 WHERE tenant_id = ${tenant} AND id = ${id}`
     } catch (error) {
       const logger = log ?? useLogger().child({ name: "cms" })
-      logger.error(error, `cms: the abandoned upload ${id} of ${tenant} could not be dropped`)
+      logger.error(error, `cms: the ended upload ${id} of ${tenant} could not be dropped`)
     }
   }
 }

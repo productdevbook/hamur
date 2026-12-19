@@ -61,7 +61,7 @@ const filesWith = (presigns: boolean, over?: BlobStore) =>
     db: () => db,
     store: () => over ?? store,
     tenant,
-    urls: createMediaUrls("/", images),
+    urls: () => createMediaUrls("/", images),
     baseURL: "/",
     presigns,
   })
@@ -167,6 +167,11 @@ const held = async (site = "a") =>
     )?.value ?? 0,
   )
 const blobs = async (site = "a") => (await store.list({ prefix: `${site}/` })).blobs.map(({ pathname }) => pathname)
+/** The signed URLs whose paths are still to be cleared. */
+const signed = async () => Number((await db.first<{ n: number }>`SELECT COUNT(*) AS n FROM cms_media_uploads`)!.n)
+/** `cms:due` as it runs `seconds` from now. */
+const sweepIn = (seconds: number) => sweepUploads(db, store, { now: new Date(Date.now() + seconds * 1000) })
+const DAY = 86_400
 const rows = async () => Number((await db.first<{ n: number }>`SELECT COUNT(*) AS n FROM cms_media`)!.n)
 
 const writer = (site = "a"): Writer => ({ db, tenant: site, user: "ada", announce: async () => {} })
@@ -204,6 +209,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     beforeEach(async () => {
       for (const table of [
         "cms_media",
+        "cms_media_uploads",
         "cms_media_usage",
         "cms_usage",
         "cms_entries",
@@ -370,15 +376,68 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
     })
 
-    test("an abandoned upload is dropped after a day with its bytes, and its reservation comes back once", async () => {
+    test("an upload no one completed ends with its URL, its bytes with it, and its reservation comes back once", async () => {
       const made = await reserve("image/png", 1000)
       await store.put(`a/media/${made.body.id}`, PNG)
       const kept = await upload(PNG, { name: "kept.png" })
-      await sweepUploads(db, store, { now: new Date(Date.now() + 80_000_000) })
+      await sweepIn(900)
       expect(await rows()).toBe(2)
-      for (let n = 0; n < 2; n++) await sweepUploads(db, store, { now: new Date(Date.now() + 90_000_000) })
+      for (let n = 0; n < 2; n++) await sweepIn(1000)
       expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
       expect((await api(`/${kept.id}`)).status).toBe(200)
+      expect((await api(`/${made.body.id}/complete`, { json: {} })).status).toBe(404)
+    })
+
+    test("what a bucket takes again at a signed URL is deleted once it expired, however its upload ended", async () => {
+      const again = (id: string) => store.put(`a/media/${id}`, HTML, { contentType: "image/png" })
+      const refused = (await reserve("image/png", HTML.length)).body.id
+      await again(refused)
+      expect((await api(`/${refused}/complete`, { json: {} })).status).toBe(415)
+      const cancelled = (await reserve("image/png", HTML.length)).body.id
+      expect((await api(`/${cancelled}/cancel`, { json: {} })).status).toBe(200)
+      const kept = await upload(PNG, { name: "kept.png" })
+      const replacing = (await reserve("image/png", OTHER.length, { name: "new.png" })).body.id
+      await store.put(`a/media/${replacing}`, OTHER)
+      expect((await api(`/${kept.id}/replace`, { json: { upload: replacing, version: 1 } })).status).toBe(200)
+      const gone = await upload(PNG, { name: "gone.png" })
+      await api(`/${gone.id}`, { method: "DELETE" })
+      expect((await api(`/${gone.id}/delete`, { json: {} })).status).toBe(200)
+      const ids = [refused, cancelled, kept.id, replacing, gone.id]
+      for (const id of ids) await again(id)
+      expect([(await blobs()).length, await signed()]).toEqual([6, 5])
+      await sweepIn(900)
+      expect((await blobs()).length).toBe(6)
+      await sweepIn(1000)
+      expect([(await blobs()).length, await signed()]).toEqual([1, 5])
+      await again(refused)
+      await sweepIn(1000 + DAY)
+      expect([(await blobs()).length, await signed(), await held()]).toEqual([1, 0, OTHER.length])
+      expect((await get(`/_hamur/cms/media/${kept.id}.2.png`)).status).toBe(200)
+    })
+
+    test("the one who reserved an upload cancels it, once, and no file or other's upload", async () => {
+      await settings("a", "small")
+      const made = await reserve("image/png", 250, { user: "dee" })
+      const { id } = made.body
+      const cancel = (user: string, site = "a", file = id) => api(`/${file}/cancel`, { user, site, json: {} })
+      expect((await reserve("image/png", 100)).status).toBe(413)
+      expect([(await cancel("ada")).status, (await cancel("grace", "b")).status]).toEqual([404, 404])
+      expect(await held()).toBe(250)
+      expect((await cancel("dee")).status).toBe(200)
+      expect([await held(), await rows(), (await cancel("dee")).status]).toEqual([0, 0, 404])
+      const file = await upload(PNG, { user: "dee" })
+      expect((await cancel("dee", "a", file.id)).status).toBe(404)
+      expect((await get(`/_hamur/cms/media/${file.id}.1.png`)).status).toBe(200)
+    })
+
+    test("a file holds at most 5 GB, so no reservation is past what a sum holds", async () => {
+      for (const bytes of [5_000_000_001, Number.MAX_SAFE_INTEGER])
+        expect((await reserve("video/mp4", bytes)).status).toBe(413)
+      expect((await reserve("video/mp4", 6_000_000_000)).body.message).toBe(
+        "This file is 6.0 GB; a file holds at most 5.0 GB.",
+      )
+      expect((await reserve("video/mp4", 5_000_000_000)).status).toBe(201)
+      expect(await held()).toBe(5_000_000_000)
     })
 
     test("a replace is a new version with a new URL: the old one sends to it, and neither serves the other's bytes", async () => {
@@ -427,6 +486,83 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await store.put(`a/media/${made.body.id}`, Buffer.concat([OTHER, new Uint8Array(150 - OTHER.length)]))
       expect((await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })).status).toBe(200)
       expect(await held()).toBe(150)
+    })
+
+    test("an upload for the place of a file holds the larger of the two, and goes nowhere else", async () => {
+      await settings("a", "small")
+      const sized = (bytes: Uint8Array, size: number) => Buffer.concat([bytes, new Uint8Array(size - bytes.length)])
+      const file = await upload(sized(PNG, 200))
+      const other = await upload(PNG, { name: "other.png" })
+      const full = 200 + PNG.length
+      const asked = (replaces: string, bytes: number, user = "ada", site = "a") =>
+        api<{ id: string }>("", { user, site, json: { name: "new.png", type: "image/png", bytes, replaces } })
+      expect((await reserve("image/png", 200)).status).toBe(413)
+      expect((await asked(file.id, 200, "dee")).status).toBe(403)
+      expect((await asked(file.id, 200, "grace", "b")).status).toBe(404)
+      expect((await asked(file.id, 301)).status).toBe(413)
+      const made = await asked(file.id, 200)
+      expect([made.status, await held()]).toEqual([201, full])
+      expect((await asked(file.id, 200)).status).toBe(413)
+      await store.put(`a/media/${made.body.id}`, sized(OTHER, 200))
+      const ELSEWHERE = "new.png was uploaded for the place of another file; replace that file with it"
+      expect(await api(`/${made.body.id}/complete`, { json: {} })).toMatchObject({
+        status: 409,
+        body: { message: ELSEWHERE },
+      })
+      const wrong = await api(`/${other.id}/replace`, { json: { upload: made.body.id, version: 1 } })
+      expect([wrong.status, wrong.body.message]).toEqual([409, ELSEWHERE])
+      const done = await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })
+      expect([done.status, done.body.version, await held()]).toEqual([200, 2, full])
+    })
+
+    test("a name as long as a name may be is numbered, its letters whole", async () => {
+      const screenshot = "Screenshot 2026-12-19 at 10.15.32 in the 100% _meeting_ room.png"
+      expect((await upload(PNG, { name: screenshot })).name).toBe(screenshot)
+      expect((await upload(PNG, { name: screenshot })).name).toBe(screenshot.replace(".png", "-2.png"))
+      for (const name of [`${"😀".repeat(125)}.png`, `${"a".repeat(150)}.${"b".repeat(104)}`]) {
+        expect((await upload(PNG, { name })).name).toBe(name)
+        const { name: second } = await upload(PNG, { name })
+        expect([second === name, second.length <= 255, second.isWellFormed()]).toEqual([false, true, true])
+        expect((await upload(PNG, { name })).name).not.toBe(second)
+      }
+    })
+
+    test("a picture that moves has its size and is served as it is", async () => {
+      const moving = Buffer.concat([
+        PNG.subarray(0, 33),
+        new Uint8Array([0, 0, 0, 8, ...new TextEncoder().encode("acTL"), ...new Uint8Array(12)]),
+        PNG.subarray(33),
+      ])
+      const file = await upload(moving)
+      const own = `/_hamur/cms/media/${file.id}.1.png`
+      expect(file).toMatchObject({ width: 8, height: 4, url: own, thumb: own })
+      expect(Object.keys(file)).not.toContain("asIs")
+      expect(await files.images.allow(`a/media/${file.id}`, eventOf("/"))).toBe(false)
+    })
+
+    test("the image endpoint's store refuses a file it makes no picture of by its row, with no byte read", async () => {
+      const gets: string[] = []
+      const { images: own } = filesWith(false, {
+        ...store,
+        get: async (pathname) => {
+          gets.push(pathname)
+          return store.get(pathname)
+        },
+      })
+      const picture = await upload()
+      const video = await upload(new TextEncoder().encode("\0\0\0\x18ftypisom"), { type: "video/mp4", name: "a.mp4" })
+      expect(video.type).toBe("video/mp4")
+      const huge = await upload(PNG, { name: "huge.png" })
+      await db.run`UPDATE cms_media SET bytes = 1000001 WHERE id = ${huge.id}`
+      for (const { id } of [video, huge]) {
+        expect([await own.allow(`a/media/${id}`, eventOf("/")), await own.get(`a/media/${id}`)]).toEqual([
+          false,
+          undefined,
+        ])
+      }
+      expect(gets).toEqual([])
+      expect(await own.allow(`a/media/${picture.id}`, eventOf("/"))).toBe(true)
+      expect((await own.get(`a/media/${picture.id}`))?.size).toBe(PNG.length)
     })
 
     test("a file in the trash is 404 at once and comes back; a delete takes its row, bytes and usage", async () => {
@@ -488,6 +624,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await found("?text=RED")).toEqual(["Red.png", "red_one.png"])
       expect(await found("?text=d_")).toEqual(["red_one.png"])
       expect(await found("?text=%25")).toEqual([])
+      const named = await upload(PNG, { name: "Émile in a name of more than fifty bytes, as a camera writes.png" })
+      for (const text of ["Émile", "ÉMILE", named.name.toUpperCase()])
+        expect(await found(`?text=${encodeURIComponent(text)}`)).toEqual([named.name])
+      await api(`/${named.id}`, { method: "DELETE" })
       expect(await found("?folder=x/y")).toEqual(["blue.png"])
       expect(await found("?folder=")).toEqual(["Red.png", "red_one.png"])
       expect([await found("?kind=video"), (await found("?kind=image")).length]).toEqual([[], 3])

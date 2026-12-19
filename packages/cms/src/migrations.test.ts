@@ -88,7 +88,13 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
       "status",
       "trashed_at",
       "created_at",
+      "as_is",
+      "replaces",
     ],
+    primaryKey: ["tenant_id", "id"],
+  },
+  cms_media_uploads: {
+    columns: ["tenant_id", "id", "key", "user_id", "expires_at", "swept"],
     primaryKey: ["tenant_id", "id"],
   },
   cms_media_usage: {
@@ -143,6 +149,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: false, columns: ["tenant_id", "path"] },
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
+  cms_media_uploads: [{ unique: false, columns: ["expires_at"] }],
   cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
   cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],
   cms_submissions: [{ unique: false, columns: ["tenant_id", "form", "created_at"] }],

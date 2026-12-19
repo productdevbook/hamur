@@ -6,10 +6,12 @@ import { useBlob } from "@hamur/blob/server"
 import { useDatabase } from "@hamur/db/server"
 import { useSiteConfig } from "hamur/server"
 import { createMediaFiles } from "./media-files.ts"
-import { createMediaUrls } from "./media-url.ts"
+import { createMediaUrls, type MediaUrls } from "./media-url.ts"
 import type { MediaSite } from "./media.ts"
 
-const urls = createMediaUrls(baseURL, images)
+let made: MediaUrls | undefined
+/** Made at the first request: the image endpoint's module imports this one for its store, so its values are not there yet when this loads. */
+const urls = () => (made ??= createMediaUrls(baseURL, images?.()))
 
 /** The bytes of the app's media library. */
 export const mediaFiles = createMediaFiles({
@@ -25,6 +27,6 @@ export const mediaFiles = createMediaFiles({
 export const mediaLibrary = (): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL"> => ({
   store: useBlob(),
   plans,
-  urls,
+  urls: urls(),
   uploadURL: mediaFiles.uploadURL,
 })

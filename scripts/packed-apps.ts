@@ -29,6 +29,7 @@ const SITE = `
   `
 const MODULE_CALLS: Record<string, string> = {
   "@hamur/mail": '{ from: "packed@packed.example" }',
+  "@hamur/image": '{ sources: { blob: { prefix: "/blob/" } } }',
   "@hamur/i18n": '{ locales: ["en", "fr"], defaultLocale: "en" }',
 }
 const MODULE_FILES = {

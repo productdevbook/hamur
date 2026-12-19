@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, type HamurEvent } from "hamur/server"
 import {
+  cancelUpload,
   completeUpload,
   deleteMedia,
   editMedia,
@@ -43,11 +44,18 @@ export async function media(
   if (!deps.media || more.some((part) => part !== undefined)) return answerMessage(404, "Not Found")
   const { method } = event.request
   const site: MediaSite = { db, tenant, user, ...deps.media() }
-  if (id === undefined || action === "complete" || method === "GET") {
+  if (id === undefined || action === "complete" || action === "cancel" || method === "GET") {
     await allow(event, tenant, "Cms::media")
     if (id === undefined && method === "GET") return answer(await listMedia(site, mediaQuery(event.url.searchParams)))
-    if (id === undefined && method === "POST") return answer(await reserveUpload(site, body), 201)
+    if (id === undefined && method === "POST") {
+      if (typeof body.replaces === "string") await allow(event, tenant, "Cms::media", { media: body.replaces })
+      return answer(await reserveUpload(site, body), 201)
+    }
     if (id === undefined || (action !== undefined && method === "GET")) return answerMessage(404, "Not Found")
+    if (method === "POST" && action === "cancel") {
+      await cancelUpload(site, id)
+      return answer({ id })
+    }
     if (method === "POST") return answer(await completeUpload(site, id))
     if (method !== "GET") return answerMessage(404, "Not Found")
     if (id === "folders") return answer({ folders: await mediaFolders(site) })

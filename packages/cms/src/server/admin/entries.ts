@@ -5,6 +5,7 @@ import type { ContentEntry } from "@hamur/content"
 import { D1_MAX_VALUES } from "../d1.ts"
 import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
+import { contains } from "../text-match.ts"
 
 /** The rows one page of a list holds. */
 export const PAGE_SIZE = 50
@@ -105,9 +106,6 @@ function titleOf(dialect: Dialect): string {
 }
 
 const sortOf = (sort: ListQuery["sort"]) => (sort === "published" ? "COALESCE(published_at, created_at)" : "updated_at")
-
-/** `%`, `_` and `!` written literally, for `LIKE … ESCAPE '!'`. */
-const literal = (text: string) => text.replace(/[!%_]/g, (char) => `!${char}`)
 
 function rowOf(dialect: Dialect, row: StoredRow): AdminRow {
   const data = readJson(dialect, row.data) as Record<string, unknown> | null
@@ -308,8 +306,7 @@ export async function listEntries(
     if (query.status !== undefined && query.status !== "trash") where.push(`status = ${bind(query.status)}`)
     if (query.author !== undefined) where.push(`author = ${bind(query.author)}`)
     if (query.locale !== undefined) where.push(`locale = ${bind(query.locale)}`)
-    if (query.text !== undefined)
-      where.push(`LOWER(${titleOf(dialect)}) LIKE ${bind(`%${literal(query.text.toLowerCase())}%`)} ESCAPE '!'`)
+    if (query.text !== undefined) where.push(contains(bind, dialect, titleOf(dialect), query.text))
     if (after) {
       const at = new Date(after.at)
       where.push(`(${sort} < ${bind(at)} OR (${sort} = ${bind(at)} AND id < ${bind(after.id)}))`)

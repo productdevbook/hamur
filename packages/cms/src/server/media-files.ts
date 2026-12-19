@@ -4,13 +4,13 @@ import { createError, readBodyStream, signURL, verifySignedURL, type HamurEvent 
 import { tenantBlobPath } from "./keys.ts"
 import { extensionOf, showsInline } from "./media-type.ts"
 import { MEDIA_ROUTE, versionTag, type MediaUrls } from "./media-url.ts"
-import { servedMedia, stagedUpload, type StagedUpload } from "./media.ts"
+import { servedMedia, stagedUpload, UPLOAD_TTL, type StagedUpload } from "./media.ts"
 
 export interface MediaFiles {
   db(): Database
   store(): BlobStore
   tenant(event: HamurEvent): string
-  urls: MediaUrls
+  urls(): MediaUrls
   /** `app.baseURL`. */
   baseURL: string
   /** Whether the blob driver signs upload URLs of its own; without one the CMS's route takes the bytes. */
@@ -18,8 +18,6 @@ export interface MediaFiles {
 }
 
 const IMMUTABLE = "public, max-age=31536000, immutable"
-/** How long an upload may wait for its first byte. */
-const UPLOAD_TTL = 900
 const FILE = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\.([1-9]\d{0,14})\.([a-z0-9]+))?$/
 
 const notFound = () => createError({ status: 404, message: "Blob not found" })
@@ -61,7 +59,10 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       const version = Number(v)
       if (!file || version > file.version) throw notFound()
       if (version < file.version)
-        return new Response(null, { status: 302, headers: { location: urls.file(file), "cache-control": "no-store" } })
+        return new Response(null, {
+          status: 302,
+          headers: { location: urls().file(file), "cache-control": "no-store" },
+        })
       if (extension !== extensionOf(file.type)) throw notFound()
       const response = await store().serve(event, file.key, { cacheControl: IMMUTABLE })
       if (!showsInline(file.type)) response.headers.set("content-disposition", attachment(file.name))
@@ -88,18 +89,18 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
 
     /** The store the image endpoint reads, under `<tenant>/media/<id>`. */
     images: {
-      /** Only a file of the request's own site, complete and not in the trash; `v` is never a version it has not had. */
+      /** Only a picture the endpoint makes, judged by its row before any byte is read, of the request's own site, complete and not in the trash; `v` is never a version it has not had. */
       async allow(key: string, event: HamurEvent, v?: string): Promise<boolean> {
         const site = tenant(event)
         const id = key.split("/").at(-1)!
         if (key !== tenantBlobPath(site, "media", id)) return false
         const file = await servedMedia(db(), site, id)
-        return file !== undefined && (v === undefined || v <= versionTag(file.version))
+        return file !== undefined && urls().made(file) && (v === undefined || v <= versionTag(file.version))
       },
       async get(key: string): Promise<Blob | undefined> {
         const [site, , id] = key.split("/").map(decodeURIComponent)
         const file = await servedMedia(db(), site!, id!)
-        return file && store().get(file.key)
+        return file && urls().made(file) ? store().get(file.key) : undefined
       },
     },
   }

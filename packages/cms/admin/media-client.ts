@@ -33,13 +33,22 @@ export interface MediaClient {
 export function createMediaClient(api: AdminApi, fetcher: Fetcher): MediaClient {
   const at = (id: string, action?: string) => `media/${segment(id)}${action === undefined ? "" : `/${action}`}`
 
-  async function stage(file: File, folder: string): Promise<Answer<{ id: string }>> {
+  /** Gives back what an upload that did not end well still holds; one that is gone already answers 404, which changes nothing. */
+  const cancel = (id: string) => api.send("POST", at(id, "cancel"), {})
+
+  async function settled<T>(id: string, sent: Promise<Answer<T>>): Promise<Answer<T>> {
+    const answer = await sent
+    if (!answer.ok) await cancel(id)
+    return answer
+  }
+
+  async function stage(file: File, place: { folder: string } | { replaces: string }): Promise<Answer<{ id: string }>> {
     const type = file.type || "application/octet-stream"
     const made = await api.send<{ id: string; uploadURL: string }>("POST", "media", {
       name: file.name,
       type,
       bytes: file.size,
-      folder,
+      ...place,
     })
     if (!made.ok) return made
     const sent = await fetcher(made.data.uploadURL, {
@@ -48,6 +57,7 @@ export function createMediaClient(api: AdminApi, fetcher: Fetcher): MediaClient 
       body: file,
     }).catch(() => undefined)
     if (sent?.ok) return made
+    await cancel(made.data.id)
     const why = sent === undefined ? "the storage did not answer" : `the storage answered ${sent.status}`
     return { ok: false, status: sent?.status ?? 0, message: `${file.name} was not uploaded: ${why}` }
   }
@@ -65,12 +75,14 @@ export function createMediaClient(api: AdminApi, fetcher: Fetcher): MediaClient 
     },
     get: (id) => api.get(at(id)),
     async upload(file, folder = "") {
-      const staged = await stage(file, folder)
-      return staged.ok ? api.send("POST", at(staged.data.id, "complete"), {}) : staged
+      const staged = await stage(file, { folder })
+      if (!staged.ok) return staged
+      return settled(staged.data.id, api.send("POST", at(staged.data.id, "complete"), {}))
     },
     async replace({ id, version }, file) {
-      const staged = await stage(file, "")
-      return staged.ok ? api.send("POST", at(id, "replace"), { upload: staged.data.id, version }) : staged
+      const staged = await stage(file, { replaces: id })
+      if (!staged.ok) return staged
+      return settled(staged.data.id, api.send("POST", at(id, "replace"), { upload: staged.data.id, version }))
     },
     edit: (id, changes) => api.send("PATCH", at(id), changes),
     trash: (id, confirm) => api.send("DELETE", at(id), { confirm }),
