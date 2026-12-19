@@ -384,6 +384,22 @@ function suite(
         ])
       })
 
+      test("a redirect saved to keep what is there adds one, and leaves a hand-made one and one of a slug change", async () => {
+        const keep = { keep: true }
+        const made = { from: "/k", to: "/x", status: 301 }
+        for (let time = 0; time < 2; time++)
+          expect(await saveRedirect(site(), { from: "/k", to: "/x" }, keep)).toEqual(made)
+        await live("a")
+        await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
+        const before = await rows()
+        for (const from of ["/k", "/a"])
+          expect(await failure(saveRedirect(site(), { from, to: "/other" }, keep))).toEqual({
+            status: 409,
+            message: `${from} has a redirect already, which stays as it is`,
+          })
+        expect(await rows()).toEqual(before)
+      })
+
       test("a chain is followed to its last target in one hop, and to an entry that is live in its middle", async () => {
         await saveRedirect(site(), { from: "/a", to: "/b?b=1" })
         await saveRedirect(site(), { from: "/b", to: "/c#end" })

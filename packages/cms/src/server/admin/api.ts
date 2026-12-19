@@ -433,7 +433,6 @@ function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
 const IMPORTS = [
   ["GET", /^collections$/],
   ["GET", /^media$/],
-  ["PATCH", /^media\/[^/]+$/],
   ["POST", /^redirects$/],
 ] as const
 const IMPORT_SCOPE = "cms:import"
@@ -544,7 +543,9 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   }
   if (method === "POST") {
     const { from, to, status } = body
-    return answer(await saveRedirect(site, { from, to, status }), 201)
+    // What a token adds comes from a file nobody read, so it never takes the place of a redirect that is there.
+    const keep = scopesOf(event).scopes !== undefined
+    return answer(await saveRedirect(site, { from, to, status }, { keep }), 201)
   }
   if (method === "DELETE") return answer(await deleteRedirect(site, body.from))
   return answerMessage(404, "Not Found")

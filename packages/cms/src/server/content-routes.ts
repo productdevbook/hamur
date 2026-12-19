@@ -18,7 +18,11 @@ const ENTRY = {
   ...object({ id: STRING, path: STRING, locale: STRING, body: { description: "The Markdown AST" } }, ["id"]),
   additionalProperties: true,
 }
-const DRAFT = object({ entry: ENTRY, status: STATUS, version: VERSION })
+const DRAFT = object({ entry: ENTRY, status: STATUS, version: VERSION, publishedAt: STRING }, [
+  "entry",
+  "status",
+  "version",
+])
 const WRITTEN = object({ version: VERSION })
 const MOVED = object({ version: VERSION, status: STATUS })
 const ERROR = object({ message: STRING })
@@ -311,11 +315,17 @@ export const cmsMediaCreate = defineHandler({
     description: `Send the bytes to \`uploadURL\` with a \`PUT\` of the same \`Content-Type\`, then complete the upload. ${WRITE_AS}`,
     operationId: "createCmsMedia",
     requestBody: body(
-      object({ name: STRING, type: STRING, bytes: { type: "integer", minimum: 1 }, folder: STRING, replaces: STRING }, [
-        "name",
-        "type",
-        "bytes",
-      ]),
+      object(
+        {
+          name: STRING,
+          type: STRING,
+          bytes: { type: "integer", minimum: 1 },
+          folder: STRING,
+          alt: STRING,
+          replaces: STRING,
+        },
+        ["name", "type", "bytes"],
+      ),
     ),
     responses: {
       201: { description: "Reserved", ...content(object({ id: STRING, uploadURL: STRING })) },

@@ -8,13 +8,26 @@ import { sqlLimits } from "./d1.ts"
 import { readableDrafts } from "./drafts.ts"
 import { COLUMNS, entryGates, entryOf, refuseInternal } from "./entries.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
-import { changed, entryVersion, readJson, statement, type EntryStatus } from "./publish.ts"
+import { changed, entryVersion, iso, readJson, statement, type EntryStatus } from "./publish.ts"
 
 /** The latest row of an entry: its fields as a query reads them, and the `version` a change of it takes. */
 export interface DraftEntry {
   entry: ContentEntry
   status: EntryStatus
   version: number
+  /** When it was published or is to be; kept by an unpublish, and unset for one that never was. */
+  publishedAt?: string
+}
+
+type RowState = Omit<DraftEntry, "entry">
+
+const stateOf = (row: Row): RowState => {
+  const publishedAt = iso(row.published_at)
+  return {
+    status: row.status as EntryStatus,
+    version: Number(row.version),
+    ...(publishedAt === null ? {} : { publishedAt }),
+  }
 }
 
 export interface DraftSource {
@@ -41,15 +54,14 @@ async function rowsOf(
   const rows = await db.sql<Row>`${toSql(query, {
     name: "cms_entries",
     dialect: db.dialect,
-    columns: { ...COLUMNS, status: "status", version: "version" },
+    columns: { ...COLUMNS, status: "status", version: "version", published_at: "published_at" },
     data: "data",
     conditions: [entryGates(collection, { tenant, drafts: true, now: new Date() }), ...(readable ? [readable] : [])],
     ...sqlLimits(maxValues),
   })}`
   return rows.map((row) => ({
     entry: entryOf(db.dialect, collection, row),
-    status: row.status as EntryStatus,
-    version: Number(row.version),
+    ...stateOf(row),
   }))
 }
 
@@ -60,20 +72,20 @@ async function rowsOf(
 async function merged(
   { db, tenant, collection, files = [] }: DraftSource,
   { id, readable }: { id?: string; readable?: SqlFragment },
-): Promise<{ entries: ContentEntry[]; edited: Map<string, Pick<DraftEntry, "status" | "version">> }> {
+): Promise<{ entries: ContentEntry[]; edited: Map<string, RowState> }> {
   const stored = await db.sql<Row>`${statement((bind, _dialect, splice) =>
     [
-      `SELECT id, path, locale, data, body, status, version, hidden, trashed_at, CASE WHEN ${readable ? splice(readable) : "(1 = 1)"} THEN 1 ELSE 0 END AS readable`,
+      `SELECT id, path, locale, data, body, status, version, published_at, hidden, trashed_at, CASE WHEN ${readable ? splice(readable) : "(1 = 1)"} THEN 1 ELSE 0 END AS readable`,
       `FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)}${id === undefined ? "" : ` AND id = ${bind(id)}`} ORDER BY id`,
     ].join(" "),
   )}`
-  const edited = new Map<string, Pick<DraftEntry, "status" | "version">>()
+  const edited = new Map<string, RowState>()
   const rows = stored.map((row): MixedRow => {
     const out =
       Number(row.hidden) === 1 ||
       (row.trashed_at !== null && row.trashed_at !== undefined) ||
       Number(row.readable) !== 1
-    if (!out) edited.set(String(row.id), { status: row.status as EntryStatus, version: Number(row.version) })
+    if (!out) edited.set(String(row.id), stateOf(row))
     return {
       id: String(row.id),
       ...(typeof row.path === "string" ? { path: row.path } : {}),

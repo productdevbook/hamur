@@ -471,6 +471,24 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(new Uint8Array(await (await get(file.url)).arrayBuffer())).toEqual(tiff)
     })
 
+    test("a reservation takes the alternative text of a new file, not of one that replaces another", async () => {
+      const asked = (json: Record<string, unknown>) =>
+        api<{ id: string; uploadURL: string }>("", {
+          json: { name: "lake.png", type: "image/png", bytes: PNG.length, ...json },
+        })
+      const made = await asked({ alt: "A lake" })
+      await send(made.body.uploadURL, PNG, "image/png")
+      expect((await api(`/${made.body.id}/complete`, { json: {} })).body).toMatchObject({ alt: "A lake" })
+      expect(await asked({ alt: "x", replaces: made.body.id })).toMatchObject({
+        status: 400,
+        body: { message: "alt is for a new file; one that is replaced keeps its own" },
+      })
+      expect(await asked({ alt: "x".repeat(2001) })).toMatchObject({
+        status: 400,
+        body: { message: "alt must be null or a text of at most 2000 characters" },
+      })
+    })
+
     test("an upload names no id, key or tenant, and its name and folder stay names", async () => {
       for (const extra of [{ id: "x" }, { key: "b/.media/x" }, { tenant: "b" }])
         expect(
