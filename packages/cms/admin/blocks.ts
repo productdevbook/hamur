@@ -1,6 +1,7 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
 import { allowedBlock, componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
 import type { Issue } from "./api.ts"
+import type { DocumentControl } from "./form.ts"
 import { el } from "./dom.ts"
 import {
   astOf,
@@ -32,15 +33,7 @@ import {
   type Change,
   type Focus,
 } from "./document.ts"
-import {
-  codeControl,
-  entryForm,
-  issuesAt,
-  refusalLine,
-  type Control,
-  type DocumentControl,
-  type FormContext,
-} from "./form.ts"
+import { codeControl, entryForm, issuesAt, refusalLine, type Control, type FormContext } from "./form.ts"
 import {
   linkAt,
   MARKS as MARK_TAGS,
