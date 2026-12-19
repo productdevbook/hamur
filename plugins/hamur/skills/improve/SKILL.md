@@ -67,6 +67,7 @@ Run `bunx hamur module replaces`. It lists each dependency of `package.json` tha
 - Read the page of the module (`docs/<page>.md`) first. For each package say what replaces it and what changes: the call sites (`file:line`), the module to add (`bunx hamur module add <name>`), the variables it needs in `app/env.ts`, and anything the app uses that the page does not cover. A feature the page lacks keeps the package: say so in the list and leave it.
 - Mark a package **changes what visitors see** when the swap can end sessions, change stored data, or change an address or a message a visitor receives. That is any `@hamur/auth` swap for a session library, and an `@hamur/i18n` swap where the locale URLs differ. Do it only when the user names that package in the answer.
 - A package that is not in the list is not replaced. `drizzle-orm`, `prisma` and `sharp` are not: no module does their job.
+- The client of a CMS service is not in the list either. When the app has one, say in one line that Hamur has a CMS with an admin, `@hamur/cms` (`docs/cms.md`), and change nothing: the content would have to move with it.
 
 ## 3. Do it
 

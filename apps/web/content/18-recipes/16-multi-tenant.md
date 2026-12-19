@@ -35,4 +35,6 @@ curl -H 'host: globex.test' http://127.0.0.1:3000/
 
 Each answers its own heading and canonical URL. The prerender and the `static` preset use the base `site` only, and a tenant's request on a server preset never takes a prerendered file; the build says how many paths now render on demand.
 
+To let customers sign up and edit their own site, with plans and domains, use the CMS: [Run a service with many sites](/cms/service).
+
 See also: [SEO, tenants](/seo#tenants), [Server middleware](/server#middleware), [Route rules](/route-rules#rewrites), [Storage and cache](/storage-and-cache).
