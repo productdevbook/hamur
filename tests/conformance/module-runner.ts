@@ -30,6 +30,8 @@ export interface ConformanceCheck {
   headers?: Record<string, string>
   /** `contains` and `excludes` are matched against the page's CSS, the stylesheets it links and its `<style>` elements, not its HTML. */
   stylesheets?: boolean
+  /** The libraries the check runs on; every one by default. */
+  libraries?: readonly ModuleLibrary[]
 }
 
 /** What a file `tests/conformance/modules/<name>.ts` exports. */

@@ -922,6 +922,27 @@ export class Page {
     return { failed: () => failed }
   }
 
+  /** Holds the requests whose URL path is `path` until `release`; call it before the page sends them. */
+  async holdRequests(path: string): Promise<{ held(): number; release(): Promise<void> }> {
+    const ids: string[] = []
+    let released = false
+    const send = (requestId: string) => this.session.send("Fetch.continueRequest", { requestId }).catch(() => {})
+    this.listeners.push(
+      this.session.on("Fetch.requestPaused", (params) => {
+        if (released || new URL(params.request.url).pathname !== path) void send(params.requestId)
+        else ids.push(params.requestId)
+      }),
+    )
+    await this.session.send("Fetch.enable", { patterns: [{ urlPattern: `*${path}*` }] })
+    return {
+      held: () => ids.length,
+      release: async () => {
+        released = true
+        await Promise.all(ids.map(send))
+      },
+    }
+  }
+
   async viewport(width: number, height: number): Promise<void> {
     await this.session.send("Emulation.setDeviceMetricsOverride", {
       width,

@@ -45,7 +45,9 @@ for (const { def } of defs)
       }, 120_000)
       afterAll(() => closeModuleFixture(def, library))
 
-      for (const check of def.checks) test(`${check.path} · ${check.name}`, () => runCheck(def, library, check, app))
+      for (const check of def.checks)
+        if (check.libraries?.includes(library) ?? true)
+          test(`${check.path} · ${check.name}`, () => runCheck(def, library, check, app))
     })
   }
 

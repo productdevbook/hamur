@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
+import { join } from "node:path"
 import { diagnostic } from "hamur/kit"
 import { buildFixture, type Fixture } from "../../../tests/utils/app.ts"
 
@@ -150,6 +151,26 @@ test("a Catch of the app's own that catches after the awaited useAsyncData answe
   expect(html).toContain("App fallback: ")
   expect(textOf(html, "filler").length).toBeGreaterThan(20_000)
 })
+
+test.each([
+  ["/document", "direct", "Direct text"],
+  ["/document-data", "loaded", "Loaded text"],
+])(
+  "the first answer of a streamed %s links the stylesheet of the document's component in its head, in front of the page's",
+  async (path, name, text) => {
+    const { html } = await page(path)
+    expect(html).toContain(text)
+    const head = html.slice(0, html.indexOf("</head>"))
+    const links = [...head.matchAll(/<link\b[^>]*>/g)].flatMap(([tag]) =>
+      tag.includes('rel="stylesheet"') ? [/ href="([^"]+)"/.exec(tag)![1]!] : [],
+    )
+    const sheets = await Promise.all(links.map((href) => Bun.file(join(fixture.root, ".output/public", href)).text()))
+    expect(sheets.flatMap((css) => css.match(/\.(?:direct|loaded|document)\b/g) ?? [])).toEqual([
+      `.${name}`,
+      ".document",
+    ])
+  },
+)
 
 test("a streamed page that waits on no async data answers at Qwik's first flush, before the rest of its render", async () => {
   const response = await fixture.fetch("/no-data", { headers: { accept: "text/html" } })
