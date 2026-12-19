@@ -283,7 +283,7 @@ const value: MdRoot = ["root", {}, ["alert", {}, "Vue text"]]
 `,
         "app/pages/documents.tsx": `import { Island } from "@hamur/adapter-react"
 import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
-import VueDocument from "../islands/vue/Document.vue"
+import VueDocument from "#app/islands/vue/Document"
 
 export default function Documents() {
   return (

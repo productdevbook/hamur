@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { basename, join } from "node:path"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
+import type { ChunkGraph } from "../packages/hamur/src/runtime/preload.ts"
 import { buildFixture, writeDoorFiles, type Fixture } from "./utils/app.ts"
 import { staticGraph, type GraphFile } from "./utils/static-graph.ts"
 
@@ -114,6 +115,29 @@ describe("the components of documents an html app renders at run time", () => {
     expect(await linkedSheets(app, html)).toEqual(["alert", "page"])
   })
 
+  test("the page's own stylesheet holds no component's rules, and no chunk prefetches a component", async () => {
+    const { routes, importMap } = await readManifest(app)
+    const css = await Promise.all(
+      routes["document-alert"]!.css.map((url) => Bun.file(join(app.root, ".output/public", url)).text()),
+    )
+    expect(css.join("\n").match(/\.sheet-\w+/g)).toEqual([".sheet-page"])
+    const graph = (await Bun.file(
+      join(app.root, ".output/public", importMap!["#hamur-chunk/graph"]!),
+    ).json()) as ChunkGraph
+    const prefetched = Object.values(graph.dynamic ?? {}).flatMap((targets) => targets.map((at) => graph.keys[at]!))
+    expect(graph.keys.filter((key) => key.startsWith("component/"))).toEqual([
+      "component/alert",
+      "component/badge",
+      "component/note",
+    ])
+    expect(prefetched.filter((key) => key.startsWith("component/"))).toEqual([])
+  })
+
+  test("the entry that makes the component chunks leaves no file", () => {
+    const entries = Object.values(metafile.outputs).map((output) => output.entryPoint ?? "")
+    expect(entries.filter((entry) => entry.includes("component-chunks"))).toEqual([])
+  })
+
   test("an island page requests no component and links the stylesheets of the names alone", async () => {
     const html = await app.html("/document-still")
     expect(html).toContain(MARKS.alert)
@@ -139,8 +163,64 @@ test("an app with component files and no run-time renderer builds no list for th
   })
   try {
     expect(Object.keys(metafile!.inputs)).not.toContain(LIST)
+    const entries = Object.values(metafile!.outputs).map((output) => output.entryPoint ?? "")
+    expect(entries.filter((entry) => entry.includes("components/content/"))).toEqual([])
     expect(await app.html("/document-page")).toContain(MARKS.alert)
     expect(await linkedSheets(app, await app.html("/document-page"))).toContain("alert")
+  } finally {
+    await app.close()
+  }
+}, 240_000)
+
+test("a renderer that a plugin's module imports after its own wait gets the components", async () => {
+  const late: Bun.BunPlugin = {
+    name: "late-renderer",
+    setup(build) {
+      build.onLoad({ filter: /late-renderer\.ts$/ }, async (args) => {
+        await args.defer()
+        return { contents: await Bun.file(args.path).text(), loader: "ts" }
+      })
+    },
+  }
+  const app = await buildFixture("islands-html", {
+    prepare: (root) =>
+      writeDoorFiles(root, {
+        ...COMPONENTS,
+        "app/late-renderer.ts": 'export { MarkdownRenderer } from "@hamur/adapter-html/markdown"\n',
+        "app/pages/documents.css": PAGES["app/pages/documents.css"]!,
+        "app/pages/document-late.ts": page("alert").replace("@hamur/adapter-html/markdown", "../late-renderer.ts"),
+      }),
+    config: { hooks: { "build:client:config": (config) => void (config.plugins = [late, ...(config.plugins ?? [])]) } },
+  })
+  try {
+    const html = await app.html("/document-late")
+    expect(html).toContain(MARKS.alert)
+    expect(html).toContain('"documentComponents":["alert"]')
+    const code = (await staticGraph(app.root, html)).map((file) => file.code).join("\n")
+    expect(code).toContain(MARKS.alert)
+  } finally {
+    await app.close()
+  }
+}, 240_000)
+
+test("a page whose document names a component with an island of a library folder is in foreignIslands", async () => {
+  const app = await buildFixture("islands-host-html", {
+    prepare: (root) =>
+      writeDoorFiles(root, {
+        "app/components/content/Tally.ts": `import { island } from "@hamur/adapter-html"
+import Counter from "#app/islands/react/Counter"
+
+export default (): string => \`<aside>\${island(Counter, { start: 1, label: "Tally" })}</aside>\`
+`,
+        "app/pages/documents.css": PAGES["app/pages/documents.css"]!,
+        "app/pages/document-tally.ts": page("tally"),
+        "app/pages/plain.ts": 'export default (): string => "<p>plain</p>"\n',
+      }),
+  })
+  try {
+    const { foreignIslands } = await readManifest(app)
+    expect(foreignIslands).toContain("document-tally")
+    expect(foreignIslands).not.toContain("plain")
   } finally {
     await app.close()
   }
