@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, rateLimit, useLogger, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, configuredHost, forgetTenantHosts, listedTenantId, toBase64Url } from "hamur/server/internal"
 import type { AdminTenancy } from "../../types.ts"
-import { notePurge, purgeSite } from "../cdn.ts"
+import { dropPurge, notePurge, purgeSite } from "../cdn.ts"
 import { domainOf, privateLabel, txtRecords } from "../dns.ts"
 import { bindAs, bindJson, iso, statement, type Bind, type Dialect } from "../publish.ts"
 import type { AdminDeps } from "./types.ts"
@@ -304,7 +304,7 @@ export async function changeAddress<T>(
   write: () => Promise<T>,
 ): Promise<{ written: T; notice?: string }> {
   const before = await verifiedHosts(db, tenant)
-  await notePurge(event, tenant)
+  const noted = await notePurge(event, tenant)
   let written: T
   let notice: string | undefined
   try {
@@ -312,7 +312,7 @@ export async function changeAddress<T>(
   } finally {
     forgetTenantHosts(before)
     await forgetSite(event, db, tenant)
-    notice = await purgeSite(event, tenant)
+    notice = await purgeSite(event, tenant, noted)
   }
   return { written, ...noticed(notice) }
 }
@@ -347,13 +347,12 @@ export async function checkDomain(
       status: 409,
       message: `No TXT record "${value}" at ${name} yet; a change of DNS can take a while to show`,
     })
-  const held = () =>
-    createError({
+  if (holder && found.includes(recordOf(host, holder.token).value))
+    throw createError({
       status: 409,
       message: `${host} is the domain of another site, whose TXT record is still at ${name}; remove that record from the DNS, then check again`,
     })
-  if (holder && found.includes(recordOf(host, holder.token).value)) throw held()
-  if (holder) await notePurge(event, holder.tenant)
+  const noted = holder && (await notePurge(event, holder.tenant))
   let lost = false
   let failed: { error: unknown } | undefined
   try {
@@ -370,8 +369,8 @@ export async function checkDomain(
   // A batch that failed may have been committed
   if (holder && (lost || failed)) {
     await forgetSite(event, db, holder.tenant)
-    notice = await purgeSite(event, holder.tenant)
-  }
+    notice = await purgeSite(event, holder.tenant, noted)
+  } else await dropPurge(event, noted)
   const now = await ownDomain(db, tenant, host)
   if (now.verify_token !== token)
     throw createError({
@@ -381,7 +380,10 @@ export async function checkDomain(
   if (isVerified(now)) return { ...domainOfRow(now, tenancy), ...noticed(notice) }
   const other = await holderOf(db, tenancy, tenant, host)
   if (failed && (!other || other.token === holder?.token)) throw failed.error
-  throw held()
+  throw createError({
+    status: 409,
+    message: `Another site verified ${host} during the check; check again`,
+  })
 }
 
 /** Makes the verified domain `host` the primary one, the origin of the site's `url`. */
