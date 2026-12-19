@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { deflateSync } from "node:zlib"
 import type { HamurEvent } from "hamur/server"
 import type { ImageBlobStore } from "../types.ts"
-import { createImageEndpoint } from "./endpoint.ts"
+import { createImageEndpoint, type EndpointEnvironment } from "./endpoint.ts"
 
 function chunk(type: string, data: Uint8Array): Uint8Array {
   const out = new Uint8Array(12 + data.length)
@@ -41,7 +41,7 @@ function png(width: number, height: number): Uint8Array<ArrayBuffer> {
 const AVATAR = png(256, 128)
 const URL_OF = "/_hamur/image/w_64/blob/a/1.png.png"
 
-function setup(allow?: ImageBlobStore["allow"]) {
+function setup(allow?: ImageBlobStore["allow"], stores?: EndpointEnvironment["stores"]) {
   const reads: string[] = []
   const store: ImageBlobStore = {
     get: async (key) => {
@@ -65,6 +65,7 @@ function setup(allow?: ImageBlobStore["allow"]) {
     readSource: async () => undefined,
     readAsset: async () => undefined,
     blob: store,
+    ...(stores === undefined ? {} : { stores }),
     cache: () => ({
       getItemRaw: async (key) => cache.get(key),
       setItemRaw: async (key, value) => void cache.set(key, value),
@@ -130,6 +131,64 @@ describe("ImageBlobStore.allow", () => {
       "private, max-age=3600",
     ])
     expect(open.headers.get("cache-control")).toBe("public, max-age=3600")
+  })
+
+  test("a pathname allow answers is what get reads and what the image is kept under; the 404 names the key asked for", async () => {
+    let pathname: string | false = "a/1.png"
+    const { get, reads } = setup(() => pathname)
+    const at = (key: string) => `/_hamur/image/w_64/blob/${key}.png`
+    const first = await get(at("one.1.png"), eventOf("x"))
+    expect(first.status).toBe(200)
+    expect((await get(at("one.2.png"), eventOf("x"))).headers.get("etag")).toBe(first.headers.get("etag"))
+    expect(reads).toEqual(["a/1.png"])
+    pathname = "a/gone.png"
+    const gone = await get(at("one.1.png"), eventOf("x"))
+    expect([gone.status, await gone.text()]).toEqual([404, 'image: blob "one.1.png" not found'])
+    expect(reads).toEqual(["a/1.png", "a/gone.png"])
+    pathname = false
+    const refused = await get(at("one.1.png"), eventOf("x"))
+    expect([refused.status, await refused.text()]).toEqual([404, 'image: blob "one.1.png" not found'])
+  })
+
+  test("an image whose pathname allow answers is asked for again each time, so an account gets no copy of another's", async () => {
+    const { get } = setup((_key, event) => `${(event as unknown as { name: string }).name}/1.png`)
+    const url = "/_hamur/image/w_64/blob/me.png.png"
+    const first = await get(url, eventOf("a"))
+    const again = { headers: { "if-none-match": first.headers.get("etag")! } }
+    const repeat = await get(url, eventOf("a"), again)
+    expect([first.status, first.headers.get("cache-control")]).toEqual([200, "private, no-cache"])
+    expect([repeat.status, repeat.headers.get("cache-control")]).toEqual([304, "private, no-cache"])
+    const other = await get(url, eventOf("b"), again)
+    expect([other.status, await other.text()]).toEqual([404, 'image: blob "me.png" not found'])
+  })
+
+  test("an image allow calls public has the cache header of an image without allow, and allow is still asked on every request", async () => {
+    let open = true
+    const { get, reads } = setup(async () => open && { pathname: "a/1.png", public: true })
+    const url = "/_hamur/image/w_64/blob/one.1.png.png"
+    const first = await get(url, eventOf("x"))
+    const repeat = await get(url, eventOf("y"), { headers: { "if-none-match": first.headers.get("etag")! } })
+    expect([first.status, first.headers.get("cache-control")]).toEqual([200, "public, max-age=3600"])
+    expect([repeat.status, repeat.headers.get("cache-control")]).toEqual([304, "public, max-age=3600"])
+    expect(reads).toEqual(["a/1.png"])
+    open = false
+    const refused = await get(url, eventOf("x"))
+    expect([refused.status, await refused.text()]).toEqual([404, 'image: blob "one.1.png" not found'])
+  })
+
+  test("a module's store answers below its own prefix, and never with what the app's store remembers of the same pathname", async () => {
+    const own: string[] = []
+    const added: ImageBlobStore = {
+      get: async (key) => {
+        own.push(key)
+        return undefined
+      },
+    }
+    const { get, reads } = setup(undefined, [{ prefix: "/files/", store: () => added }])
+    expect((await get(URL_OF)).status).toBe(200)
+    const other = await get("/_hamur/image/w_64/files/a/1.png.png")
+    expect([other.status, await other.text()]).toEqual([404, 'image: blob "a/1.png" not found'])
+    expect([reads, own]).toEqual([["a/1.png"], ["a/1.png"]])
   })
 
   test("a store without allow answers as it did", async () => {

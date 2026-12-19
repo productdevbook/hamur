@@ -168,7 +168,7 @@ test("a remote source in image.domains keeps its query and has no v_; another is
 })
 
 test("where the hamur provider transforms at build, a src below the blob prefix is its own URL; elsewhere it is transformed", () => {
-  const kept = build({}, "/base/", {}, { blobUntransformed: { prefix: "/blob/", providers: ["hamur"] } })
+  const kept = build({}, "/base/", {}, { blobUntransformed: { prefixes: ["/blob/"], providers: ["hamur"] } })
   expect(url(kept, "/base/blob/avatars/1.png", { width: 64 })).toBe("/base/blob/avatars/1.png")
   expect(kept.api.getSizes("/base/blob/avatars/1.png", { width: 64 })).toEqual({
     src: "/base/blob/avatars/1.png",
@@ -183,7 +183,7 @@ test("where the hamur provider transforms at build, a src below the blob prefix 
     { alias: { "/blob/cdn": "https://cdn.example.com/x" } },
     "/",
     {},
-    { blobUntransformed: { prefix: "/blob/", providers: ["hamur"] } },
+    { blobUntransformed: { prefixes: ["/blob/"], providers: ["hamur"] } },
   )
   expect(url(aliased, "/blob/cdn/a.png", { width: 64 })).toBe("/_hamur/image/w_64/_https/cdn.example.com/x/a.png.webp")
   const run = build()

@@ -154,7 +154,7 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
   }
 
   function page(current: PrerenderPage): void {
-    const html = typeof current.body === "string" && (current.headers.get("content-type") ?? "").startsWith("text/html")
+    const html = (current.headers.get("content-type") ?? "").startsWith("text/html") && typeof current.body === "string"
     const ok = current.status >= 200 && current.status <= 299
     const seen =
       html && ok
