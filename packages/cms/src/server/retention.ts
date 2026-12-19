@@ -66,7 +66,7 @@ function after(bind: Bind, dialect: Dialect, { tenant, at, id }: Cursor): string
 }
 
 /** One page of the log as it is stored: a condition on the action or the time would read on past the page for a match. */
-const readLog = (db: Database, cursor: Cursor | null) =>
+const readLog = (db: Database, cursor: Cursor | undefined) =>
   db.sql<Logged>`${statement(
     (bind, dialect) =>
       `SELECT tenant_id, id, at, action, collection, entry_id FROM cms_audit${cursor ? ` WHERE ${after(bind, dialect, cursor)}` : ""} ORDER BY tenant_id, at, id LIMIT ${PAGE}`,
