@@ -3,7 +3,7 @@ import { createError, type CursorPage, type HamurEvent } from "hamur/server"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
 import { allow, allows } from "./access.ts"
 import { unlocked } from "./domains.ts"
-import { knownUsers, ROLES } from "./invites.ts"
+import { addressOf, knownUsers, ROLES } from "./invites.ts"
 import type { AdminDeps, AdminRole } from "./types.ts"
 
 /** The rows one page of the admin's list holds. */
@@ -70,11 +70,18 @@ async function readMember(db: Database, tenant: string, id: string): Promise<Mem
 const noMember = (id: string) => createError({ status: 404, message: `no member ${JSON.stringify(id)} on this site` })
 
 /**
- * Gives `member` the role `to`, or removes it without one, with its audit row as one `db.batch`. Every statement asks for the role the
- * policies were asked with, and one that takes an admin for another admin. The first takes the rows of the site's admins, so of two
- * that take an admin each at once the second sees what the first left.
+ * Gives `member` the role `to`, or removes it, then with the invites to `email`, and writes the audit row, as one `db.batch`. Every
+ * statement asks for the role the policies were asked with, and one that takes an admin for another admin. The locks take the rows of
+ * the site's admins, so of two that take an admin each at once the second sees what the first left, and before them the invites, in
+ * the order an accept takes them.
  */
-async function writeMember(db: Database, tenant: string, user: string, member: Member, to?: AdminRole): Promise<void> {
+async function writeMember(
+  db: Database,
+  tenant: string,
+  user: string,
+  member: Member,
+  { to, email }: { to?: AdminRole; email?: string },
+): Promise<void> {
   const takesAdmin = member.role === "admin" && to !== "admin"
   const held = (bind: Bind) => {
     const row = `tenant_id = ${bind(tenant)} AND user_id = ${bind(member.id)} AND role = ${bind(member.role)}`
@@ -83,6 +90,12 @@ async function writeMember(db: Database, tenant: string, user: string, member: M
       ? `${row} AND EXISTS (SELECT 1 FROM (SELECT DISTINCT user_id FROM cms_memberships WHERE tenant_id = ${bind(tenant)} AND role = 'admin' AND user_id <> ${bind(member.id)}) others)`
       : row
   }
+  const invites = (bind: Bind) => `tenant_id = ${bind(tenant)} AND email = ${bind(email!)}`
+  const lockInvites = statement((bind) => `UPDATE cms_invites SET expires_at = expires_at WHERE ${invites(bind)}`)
+  const uninvite = statement(
+    (bind) =>
+      `DELETE FROM cms_invites WHERE ${invites(bind)} AND EXISTS (SELECT 1 FROM cms_memberships WHERE ${held(bind)})`,
+  )
   const lock = statement(
     (bind) =>
       `UPDATE cms_memberships SET role = role WHERE tenant_id = ${bind(tenant)} AND (role = 'admin' OR user_id = ${bind(member.id)})`,
@@ -105,8 +118,9 @@ async function writeMember(db: Database, tenant: string, user: string, member: M
       ? `DELETE FROM cms_memberships WHERE ${held(bind)}`
       : `UPDATE cms_memberships SET role = ${bind(to)} WHERE ${held(bind)}`,
   )
-  const [, , written] = await unlocked(() => db.batch([db.run`${lock}`, db.run`${audit}`, db.run`${change}`]))
-  if (written.changes > 0) return
+  const steps = email === undefined ? [lock, audit, change] : [lockInvites, lock, audit, uninvite, change]
+  const written = await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
+  if (written.at(-1)!.changes > 0) return
   const now = await readMember(db, tenant, member.id)
   if (!now) throw noMember(member.id)
   throw createError({
@@ -130,11 +144,14 @@ export async function changeMember(
   await allow(event, tenant, "Cms::users", member ? { role: member.role } : {})
   await allow(event, tenant, "Cms::users", { role: to })
   if (!member) throw noMember(id)
-  if (member.role !== to) await writeMember(db, tenant, user, member, to)
+  if (member.role !== to) await writeMember(db, tenant, user, member, { to })
   return { id, role: to }
 }
 
-/** Takes the membership of `id` in the request's site away, once `Cms::users` allows the role the member has. */
+/**
+ * Takes the membership of `id` in the request's site away, once `Cms::users` allows the role the member has, and with it the invites to
+ * the address `cms.users` gives for the user, of every role, since each would undo the removal.
+ */
 export async function removeMember(
   event: HamurEvent,
   deps: AdminDeps,
@@ -146,6 +163,7 @@ export async function removeMember(
   const member = await readMember(db, tenant, id)
   await allow(event, tenant, "Cms::users", member ? { role: member.role } : {})
   if (!member) throw noMember(id)
-  await writeMember(db, tenant, user, member)
+  const email = (await knownUsers(deps, [id])).get(id)?.email
+  await writeMember(db, tenant, user, member, email === undefined ? {} : { email: addressOf(email) })
   return { id }
 }

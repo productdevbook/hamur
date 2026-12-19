@@ -43,7 +43,7 @@ const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
  * An address as `cms_invites` stores and compares it, ASCII letters in lower case: every other letter keeps its form, since Unicode
  * folds letters of different mailboxes together, such as the Kelvin sign and "k".
  */
-const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
+export const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
 
 /** The `email`, as it is stored, and `role` of an invite. */
 export function inviteOf({ email, role }: Record<string, unknown>): { email: string; role: AdminRole } {

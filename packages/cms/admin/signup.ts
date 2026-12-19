@@ -1,9 +1,9 @@
 import type { SignupState } from "../src/server/admin/shell.ts"
 import { createApi, type Fetcher } from "./api.ts"
 import { el } from "./dom.ts"
-import { sitesMenu } from "./sites.ts"
+import { allSitesLink } from "./sites.ts"
 
-/** The signup page of the base host: the new site's name and address, then `go` opens the link that signs its owner in there; and the sites the user has. */
+/** The signup page of the base host: the new site's name and address, then `go` opens the link that signs its owner in there; and the link to the sites the user has. */
 export function mountSignup(
   doc: Document,
   { base, signup }: SignupState,
@@ -39,7 +39,7 @@ export function mountSignup(
     .replaceChildren(
       el(doc, "main", {}, [
         el(doc, "section", { class: "cms-page" }, [el(doc, "h1", {}, ["Create a site"]), form, notice]),
-        sitesMenu(doc, api, go),
+        allSitesLink(doc, `${base}/sites`),
       ]),
     )
 }

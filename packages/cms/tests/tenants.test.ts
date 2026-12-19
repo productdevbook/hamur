@@ -459,19 +459,27 @@ const ROWS: Row[] = [
     refused: true,
   },
   {
-    route: "GET admin/api/sites",
+    route: "GET admin/api/sites on the host of a site",
     ask: () => ({ path: admin("sites") }),
     shared: true,
     hosts: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "GET admin/api/sites on the base host",
+    ask: () => ({ path: admin("sites") }),
+    shared: true,
+    hosts: true,
+    on: ["base"],
     shows: (s) => '"host":"' + s.host + '"',
   },
   {
-    route: "POST admin/api/sites/<own>/handoff",
+    route: "POST admin/api/sites/<own>/handoff on the host of a site",
     ask: (o) => ({ path: admin("sites/" + o.id + "/handoff"), method: "POST", json: {} }),
     hosts: true,
-    other: 404,
-    says: "that you may open",
-    shows: (s) => "https://" + s.host + "/admin/handoff?token=",
+    on: ["a", ...SIGNED_UP],
+    own: 404,
   },
   {
     route: "GET admin/api/platform on the host of a site",
@@ -1227,31 +1235,31 @@ for (const runtime of RUNTIMES) {
         expect([outside.status, jsonOf(outside)]).toEqual([403, { message: "You are not a member of this site." }])
       })
 
-      test("gus opens S from A and A from S with one link each, whose second use is a 400, and no site he is not in", async () => {
-        const as = (host: Site, method: string, path: string, json?: unknown) =>
+      test("gus opens A and S from the base host with one link each, whose second use is a 400, and nothing from a site", async () => {
+        const as = (host: Site, method: string, path: string, json?: unknown, user = "gus") =>
           send(A, host, {
             path: admin(path),
             method,
             ...(json === undefined ? {} : { json }),
             session: "user",
-            as: "gus",
+            as: user,
           })
         const USED = "This sign-in link is used or expired. Open the site's admin again from your account."
-        for (const [from, to, role] of [
-          [A, S, "author"],
-          [S, A, "editor"],
+        expect(jsonOf(await as(BASE, "GET", "sites"))).toEqual({
+          items: [
+            { id: "a", name: "Alpha", host: A.host, role: "editor" },
+            { id: "s", name: "Sigma", host: S.host, role: "author" },
+          ],
+        })
+        for (const [to, other] of [
+          [A, S],
+          [S, A],
         ] as const) {
-          const { items } = jsonOf(await as(from, "GET", "sites"))
-          expect((items as Array<{ id: string; current: boolean }>).map(({ id, current }) => [id, current])).toEqual([
-            ["a", from === A],
-            ["s", from === S],
-          ])
-          expect(items).toContainEqual(expect.objectContaining({ id: to.id, host: to.host, role, current: false }))
-          const link = new URL(jsonOf(await as(from, "POST", "sites/" + to.id + "/handoff", {})).url)
+          const link = new URL(jsonOf(await as(BASE, "POST", "sites/" + to.id + "/handoff", {})).url)
           expect(link.origin).toBe("https://" + to.host)
           const open = () =>
             fetch(server.origin + link.pathname + link.search, {
-              headers: { host: to.host, accept: "application/json" },
+              headers: { host: to.host, accept: "application/json", referer: "https://" + BASE.host + "/" },
               redirect: "manual",
             })
           const opened = await open()
@@ -1260,15 +1268,31 @@ for (const runtime of RUNTIMES) {
             .getSetCookie()
             .map((one) => one.split(";")[0])
             .join("; ")
-          const there = await fetch(server.origin + admin("sites"), { headers: { host: to.host, cookie } })
-          const own = ((await there.json()) as { items: unknown[] }).items
-          expect(own).toContainEqual(expect.objectContaining({ id: to.id, role, current: true }))
+          const there = (path: string, init: RequestInit = {}) =>
+            fetch(server.origin + path, {
+              ...init,
+              headers: { host: to.host, cookie, "content-type": "application/json" },
+            })
+          expect((await there(admin("dashboard"))).status).toBe(200)
+          const hop = { method: "POST", body: "{}" }
+          for (const answer of [await there(admin("sites")), await there(admin("sites/" + other.id + "/handoff"), hop)])
+            expect([answer.status, await answer.json()]).toEqual([404, { message: "Not Found" }])
+          const shell = await (await there("/admin")).text()
+          expect(shell).toContain('"allSites":"https://' + BASE.host + '/admin/sites"')
+          for (const secret of [other.host, other.mark]) expect(shell).not.toContain(secret)
           const again = await open()
           expect([again.status, (await again.text()).includes(USED)]).toEqual([400, true])
         }
-        for (const id of ["mu", "nowhere"]) {
-          const refused = await as(A, "POST", "sites/" + id + "/handoff", {})
-          expect([refused.status, jsonOf(refused)]).toEqual([
+        for (const [user, id] of [
+          ["gus", "mu"],
+          ["gus", "nowhere"],
+          ["gus", "base"],
+          ["bea", "s"],
+          ["pia", "s"],
+        ] as const) {
+          const refused = await as(BASE, "POST", "sites/" + id + "/handoff", {}, user)
+          expect([user, refused.status, jsonOf(refused)]).toEqual([
+            user,
             404,
             { message: 'no site "' + id + '" that you may open' },
           ])

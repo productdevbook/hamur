@@ -63,7 +63,7 @@ import {
   standingInvite,
 } from "./invites.ts"
 import { changeMember, listMembers, removeMember } from "./members.ts"
-import { changeTenant, listTenants, offersPlatform, requirePlatform } from "./platform.ts"
+import { changeTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import { offersSignup, signUp } from "./signup.ts"
 import { listSites, openSite } from "./sites.ts"
@@ -485,7 +485,7 @@ async function members(
   return answerMessage(404, "Not Found")
 }
 
-/** `sites` and `sites/<id>/handoff`, for any signed-in user: they tell of the user's own sites alone. */
+/** `sites` and `sites/<id>/handoff` of the base host, for any signed-in user: they tell of the user's own sites alone. */
 async function sites(
   event: HamurEvent,
   deps: AdminDeps,
@@ -493,7 +493,7 @@ async function sites(
   [id, action]: readonly [id: string | undefined, action: string | undefined],
 ): Promise<Response> {
   const { method } = event.request
-  if (id === undefined && method === "GET") return answer({ items: await listSites(event, deps, user) })
+  if (id === undefined && method === "GET") return answer({ items: await listSites(deps, user) })
   if (id === undefined || action !== "handoff" || method !== "POST") return answerMessage(404, "Not Found")
   await bodyOf(event)
   return answer(await openSite(event, deps, user, id))
@@ -581,9 +581,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     const { made, site } = await signUp(event, deps, access.user, await bodyOf(event))
     return answer(site, made ? 201 : 200)
   }
-  if (first === "sites" && deps.tenancy && action === undefined)
+  if (first === "sites" && action === undefined && onBaseHost(event, deps))
     return sites(event, deps, access.user, [collection, id])
-  if (first === "platform" && id === undefined && offersPlatform(event, deps))
+  if (first === "platform" && id === undefined && onBaseHost(event, deps))
     return platform(event, deps, access.user, collection)
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const body: Body = method === "GET" || method === "HEAD" ? {} : await bodyOf(event)
@@ -723,8 +723,8 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 
 /**
  * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects, the members, the invites,
- * the domains and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and for any signed-in
- * user the user's own sites and, on the base host, the signup and, with the platform role, the sites of the platform. Every write passes
+ * the domains and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
+ * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. Every write passes
  * `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {

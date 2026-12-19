@@ -1,52 +1,77 @@
+import type { SitesState } from "../src/server/admin/shell.ts"
 import type { AdminSite } from "../src/server/admin/sites.ts"
-import { segment, type AdminApi } from "./api.ts"
+import { createApi, segment, type Fetcher } from "./api.ts"
 import { button, el } from "./dom.ts"
 
-/** Opens a URL in place of the page. */
-export type Go = (url: string) => void
+/** The account menu: one link to the page of the user's sites on the base host, at `href`. */
+export const allSitesLink = (doc: Document, href: string): HTMLElement => el(doc, "a", { href }, ["All sites"])
 
-/** A button that opens the admin of site `id` on its own host, signed in by a link made at the press, since one works for a minute and once. */
-export function openButton(
+/**
+ * The page of the user's sites on the base host. The button of a site opens its admin, signed in by a link made at the press, since one
+ * works for a minute and once; the base site needs none.
+ */
+export function mountSites(
   doc: Document,
-  api: AdminApi,
-  { id, name }: { id: string; name: string },
-  { go, notice }: { go: Go; notice: HTMLElement },
-): HTMLElement {
-  const open = async (): Promise<void> => {
-    native.disabled = true
-    const answer = await api.send<{ url: string }>("POST", `sites/${segment(id)}/handoff`, {})
-    if (answer.ok) return go(answer.data.url)
-    notice.textContent = answer.message
-    native.disabled = false
-  }
-  const { element, native } = button(doc, "Open this site's admin", () => void open(), {
-    "aria-label": `Open the admin of ${name}`,
-  })
-  return element
-}
-
-/** The account menu: the sites the user is a member of, read when it opens, each but this one with its button. */
-export function sitesMenu(doc: Document, api: AdminApi, go: Go): HTMLElement {
+  { base }: SitesState,
+  fetcher: Fetcher,
+  go: (url: string) => void = (url) => doc.defaultView!.location.assign(url),
+): void {
+  const api = createApi(base, fetcher)
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
-  const list = el(doc, "ul", { hidden: "" })
+  const body = el(doc, "tbody")
+
+  function openButton({ id, name }: AdminSite): HTMLElement {
+    const open = async (): Promise<void> => {
+      native.disabled = true
+      const answer = await api.send<{ url: string }>("POST", `sites/${segment(id)}/handoff`, {})
+      if (answer.ok) return go(answer.data.url)
+      notice.textContent = answer.message
+      native.disabled = false
+    }
+    const { element, native } = button(doc, "Open this site's admin", () => void open(), {
+      "aria-label": `Open the admin of ${name}`,
+    })
+    return element
+  }
+
   const lineOf = (site: AdminSite) =>
-    el(doc, "li", {}, [
-      `${site.name} (${site.host}), ${site.role}${site.current ? ", this site" : ""} `,
-      ...(site.current ? [] : [openButton(doc, api, site, { go, notice })]),
+    el(doc, "tr", {}, [
+      el(doc, "td", {}, [site.name]),
+      el(doc, "td", {}, [site.host]),
+      el(doc, "td", {}, [site.role]),
+      el(doc, "td", {}, [
+        site.id === "base" ? el(doc, "a", { href: base }, ["Open this site's admin"]) : openButton(site),
+      ]),
     ])
-  async function toggle(): Promise<void> {
-    list.hidden = !list.hidden
-    native.setAttribute("aria-expanded", String(!list.hidden))
-    notice.textContent = ""
-    if (list.hidden) return
+
+  async function load(): Promise<void> {
     const answer = await api.get<{ items: AdminSite[] }>("sites")
     if (!answer.ok) {
       notice.textContent = answer.message
       return
     }
-    list.replaceChildren(...answer.data.items.map(lineOf))
+    body.replaceChildren(...answer.data.items.map(lineOf))
     if (!answer.data.items.length) notice.textContent = "You are a member of no site yet"
   }
-  const { element, native } = button(doc, "Your sites", () => void toggle(), { "aria-expanded": "false" })
-  return el(doc, "div", { class: "cms-account" }, [element, list, notice])
+
+  doc.getElementById("admin")!.replaceChildren(
+    el(doc, "main", {}, [
+      el(doc, "section", { class: "cms-page" }, [
+        el(doc, "h1", {}, ["Your sites"]),
+        notice,
+        el(doc, "table", { class: "cms-list" }, [
+          el(doc, "thead", {}, [
+            el(
+              doc,
+              "tr",
+              {},
+              ["Site", "Host", "Role", ""].map((text) => el(doc, "th", { scope: "col" }, [text])),
+            ),
+          ]),
+          body,
+        ]),
+      ]),
+    ]),
+  )
+  void load()
 }

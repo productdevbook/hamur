@@ -2,15 +2,10 @@ import type { ListedTenants, PlatformTenant } from "../src/server/admin/platform
 import type { PlatformState } from "../src/server/admin/shell.ts"
 import { createApi, segment, type Fetcher } from "./api.ts"
 import { button, el } from "./dom.ts"
-import { openButton, sitesMenu, type Go } from "./sites.ts"
+import { allSitesLink } from "./sites.ts"
 
 /** The platform page of the base host: the sites, 50 at a time, with plan, status, usage and domains, and nothing of what they hold. */
-export function mountPlatform(
-  doc: Document,
-  { base }: PlatformState,
-  fetcher: Fetcher,
-  go: Go = (url) => doc.defaultView!.location.assign(url),
-): void {
+export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: Fetcher): void {
   const api = createApi(base, fetcher)
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const body = el(doc, "tbody")
@@ -68,7 +63,16 @@ export function mountPlatform(
     }
     const line: HTMLElement = el(doc, "tr", {}, [
       el(doc, "td", {}, [`${name} (${id})`]),
-      el(doc, "td", {}, [domains.map(({ host, verified }) => (verified ? host : `${host} (not verified)`)).join(", ")]),
+      el(
+        doc,
+        "td",
+        {},
+        domains.flatMap(({ host, verified }, at) => [
+          ...(at ? [", "] : []),
+          // a customer's host, which a Referer of the base host would let send the visitor on to a link of its own
+          verified ? el(doc, "a", { href: `https://${host}`, rel: "noreferrer" }, [host]) : `${host} (not verified)`,
+        ]),
+      ),
       el(doc, "td", {}, [changes ? select : tenant.plan]),
       el(doc, "td", {}, [tenant.status]),
       el(doc, "td", {}, [
@@ -76,17 +80,7 @@ export function mountPlatform(
           .map(([metric, value]) => `${metric}: ${value}`)
           .join(", "),
       ]),
-      el(
-        doc,
-        "td",
-        {},
-        changes
-          ? [
-              button(doc, label, move, { "aria-label": `${label} ${name}` }).element,
-              openButton(doc, api, tenant, { go, notice }),
-            ]
-          : [],
-      ),
+      el(doc, "td", {}, changes ? [button(doc, label, move, { "aria-label": `${label} ${name}` }).element] : []),
     ])
     return line
   }
@@ -109,7 +103,7 @@ export function mountPlatform(
         ]),
         more.element,
       ]),
-      sitesMenu(doc, api, go),
+      allSitesLink(doc, `${base}/sites`),
     ]),
   )
   void load(null)

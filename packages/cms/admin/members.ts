@@ -2,11 +2,21 @@ import type { AdminMember, ListedMembers } from "../src/server/admin/members.ts"
 import { segment, type AdminApi, type Answer } from "./api.ts"
 import { button, el } from "./dom.ts"
 
-/** The members of the site, 50 at a time, each with a select of its role and a Remove button where the user may give and take that role. */
-export function membersSection({ doc, api, notice }: { doc: Document; api: AdminApi; notice: HTMLElement }): {
-  element: HTMLElement
-  loaded: Promise<void>
-} {
+/**
+ * The members of the site, 50 at a time, each with a select of its role and a Remove button where the user may give and take that role.
+ * `changed` runs after a write, which can close invites.
+ */
+export function membersSection({
+  doc,
+  api,
+  notice,
+  changed,
+}: {
+  doc: Document
+  api: AdminApi
+  notice: HTMLElement
+  changed: () => Promise<void>
+}): { element: HTMLElement; loaded: Promise<void> } {
   const body = el(doc, "tbody")
   let cursor: string | null = null
   const more = button(doc, "Load more", () => void load(cursor))
@@ -34,7 +44,7 @@ export function membersSection({ doc, api, notice }: { doc: Document; api: Admin
 
   async function run(write: Promise<Answer<unknown>>, done: string): Promise<void> {
     const answer = await write
-    await load(null)
+    await Promise.all([load(null), changed()])
     notice.textContent = answer.ok ? done : answer.message
   }
 

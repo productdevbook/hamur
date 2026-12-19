@@ -175,7 +175,7 @@ function suite(
     })
     beforeEach(async () => {
       asked = []
-      for (const table of ["tenants", "domains", "memberships", "usage", "audit"])
+      for (const table of ["tenants", "domains", "memberships", "invites", "usage", "audit"])
         await db.exec(`delete from cms_${table}`)
       await site("a")
       await site("b")
@@ -241,6 +241,42 @@ function suite(
         expect(await roles()).toEqual({ bob: "admin", cy: "author" })
       })
 
+      test("a removal deletes the invites to the member's address, whatever their role, and a refused one none", async () => {
+        const using: AdminDeps = {
+          ...deps,
+          users: () => [
+            { id: "cy", email: "Cy@Example.com", emailVerified: true },
+            { id: "ada", email: "ada@example.com", emailVerified: true },
+          ],
+        }
+        const invite = async (tenant: string, email: string, role: string, by: string) => {
+          const token = `${tenant}-${email}-${role}`
+          const hash = new Bun.CryptoHasher("sha256").update(token).digest("hex")
+          await db.run`insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values (${tenant}, ${hash}, ${email}, ${role}, ${by}, ${new Date(Date.now() + 3_600_000)})`
+          return token
+        }
+        const token = await invite("a", "cy@example.com", "admin", "ada")
+        await invite("a", "cy@example.com", "author", "ada")
+        await invite("a", "ada@example.com", "editor", "ada")
+        await invite("a", "new@example.com", "editor", "ada")
+        await invite("b", "cy@example.com", "editor", "grace")
+        const open = async (init: Init = {}) =>
+          (await call("invites", init))[1].items.map(({ email }: { email: string }) => email)
+        expect(await open()).toEqual(["ada@example.com", "cy@example.com", "cy@example.com", "new@example.com"])
+
+        expect(await remove("ada", { using })).toEqual(LAST)
+        expect(await open()).toHaveLength(4)
+        expect(await remove("cy", { using })).toEqual([200, { id: "cy" }])
+        expect(await open()).toEqual(["ada@example.com", "new@example.com"])
+        expect(await open({ user: "grace", tenant: "b" })).toEqual(["cy@example.com"])
+        expect(await call("invites/accept", { method: "POST", user: "cy", json: { token }, using })).toEqual([
+          400,
+          { message: "This invite is used, cancelled or expired. Ask for a new one." },
+        ])
+        expect(await roles()).toEqual({ ada: "admin", bob: "editor" })
+        expect(await audit()).toEqual([["a", "ada", "remove", { user: "cy", role: "author" }]])
+      })
+
       test("of two admins who take the role of each other at once one stays", async () => {
         for (let round = 0; round < 5; round++) {
           await db.run`update cms_memberships set role = 'admin' where tenant_id = 'a' and user_id in ('ada', 'bob')`
@@ -297,36 +333,75 @@ function suite(
     })
 
     describe("the sites of a user", () => {
-      test("lists each site of the user with its role, and leaves out one that has no address", async () => {
+      const tenant = "base"
+      const open = (id: string, init: Init = {}) => call(`sites/${id}/handoff`, { tenant, method: "POST", ...init })
+
+      test("the base host lists each with the role there, for a member of the base site or not, without one that has no address", async () => {
         await member("b", "ada", "author")
         await member("base", "ada", "contributor")
         await site("gone", "deleting")
         await member("gone", "ada", "admin")
         const items = [
-          { id: "a", name: "Site a", host: "a.sites.example.com", role: "admin", current: true },
-          { id: "b", name: "Site b", host: "b.sites.example.com", role: "author", current: false },
-          { id: "base", name: "Example", host: "example.com", role: "contributor", current: false },
+          { id: "a", name: "Site a", host: "a.sites.example.com", role: "admin" },
+          { id: "b", name: "Site b", host: "b.sites.example.com", role: "author" },
+          { id: "base", name: "Example", host: "example.com", role: "contributor" },
         ]
-        expect(await call("sites")).toEqual([200, { items }])
-        expect((await call("sites", { user: "grace" }))[1].items.map(({ id }: { id: string }) => id)).toEqual(["b"])
+        expect(await call("sites", { tenant })).toEqual([200, { items }])
+        expect(await call("sites", { tenant, user: "grace" })).toEqual([
+          200,
+          { items: [{ ...items[1], role: "admin" }] },
+        ])
+        expect(await stateOf(await page("/admin/sites", { tenant, user: "nobody" }))).toEqual({
+          base: "/admin",
+          sites: true,
+        })
       })
 
       test("a user opens a site of the user alone; one of another and one that does not exist are the same 404", async () => {
-        const open = (id: string, init: Init = {}) => call(`sites/${id}/handoff`, { method: "POST", ...init })
         expect(await open("a")).toEqual([200, { url: "https://a.sites.example.com/admin/handoff?token=t" }])
         for (const id of ["b", "nowhere"]) expect(await open(id)).toEqual(noSite(id))
         await member("b", "ada", "author")
         expect((await open("b"))[0]).toBe(200)
         await db.run`update cms_tenants set status = 'deleting' where id = 'b'`
         expect(await open("b")).toEqual(noSite("b"))
-        expect(await open("a", { user: "pia" })).toEqual(noSite("a"))
       })
 
-      test("without cms.tenancy there is no handoff, so no menu and no route", async () => {
+      test("on a site's host neither the list, the links, the platform nor the signup is there, for a member of both sites and for the platform role", async () => {
+        for (const user of ["ada", "pia"]) await member("b", user, "admin")
+        await member("a", "pia", "admin")
+        for (const user of ["ada", "pia"]) {
+          const none = [404, { message: "Not Found" }]
+          expect(await call("sites", { user })).toEqual(none)
+          expect(await open("b", { user, tenant: "a" })).toEqual(none)
+          expect(await call("platform", { user })).toEqual(none)
+          expect(await call("signup", { user, method: "POST", json: { name: "New", slug: "new" } })).toEqual(none)
+          const missing = await stateOf(await page("/admin/none", { user }))
+          for (const path of ["sites", "platform", "signup"])
+            expect([path, await stateOf(await page(`/admin/${path}`, { user }))]).toEqual([path, missing])
+          expect(JSON.stringify(missing)).not.toContain("b.sites.example.com")
+        }
+        expect(await call("sites", { user: "nobody" })).toEqual([403, { message: NOT_A_MEMBER }])
+      })
+
+      test("the account menu links the list at the base site's url, and nowhere while it has none", async () => {
+        await member("base", "ada", "admin")
+        const link = async (init: Init) => {
+          const state = await stateOf(await page("/admin", init))
+          return "allSites" in state ? state.allSites : undefined
+        }
+        expect(await link({})).toBe("https://example.com/admin/sites")
+        expect(await link({ tenant })).toBe("/admin/sites")
+        const using: AdminDeps = { ...deps, siteOf: async () => ({ name: "Example" }) }
+        expect(await link({ using })).toBeUndefined()
+        expect(await link({ tenant, using })).toBe("/admin/sites")
+      })
+
+      test("without cms.tenancy there is no handoff, so no link and no list", async () => {
+        await member("base", "ada", "admin")
         const { tenancy: _, ...using } = deps
-        expect((await call("sites", { using }))[0]).toBe(404)
-        expect(await stateOf(await page("/admin", { using }))).not.toHaveProperty("sites")
-        expect(await stateOf(await page("/admin"))).toHaveProperty("sites", true)
+        expect((await call("sites", { tenant, using }))[0]).toBe(404)
+        expect(await stateOf(await page("/admin", { using }))).not.toHaveProperty("allSites")
+        expect(await stateOf(await page("/admin/sites", { tenant, using }))).not.toHaveProperty("sites")
       })
     })
 
@@ -386,11 +461,11 @@ function suite(
         expect(await db.sql`select id from cms_tenants where status <> 'active'`).toEqual([])
       })
 
-      test("the role is no right on a site: without a membership its admin is 403, though the handoff opens it", async () => {
+      test("the role is no right on a site: without a membership its admin is 403 and no link opens it", async () => {
         for (const tenant of ["a", "base"])
           expect(await call("dashboard", { user: "pia", tenant })).toEqual([403, { message: NOT_A_MEMBER }])
-        expect((await call("sites/b/handoff", { ...pia, method: "POST" }))[0]).toBe(200)
-        expect(await call("sites/nowhere/handoff", { ...pia, method: "POST" })).toEqual(noSite("nowhere"))
+        for (const id of ["b", "nowhere"])
+          expect(await call(`sites/${id}/handoff`, { ...pia, method: "POST" })).toEqual(noSite(id))
         await member("base", "pia", "admin")
         expect(await stateOf(await page("/admin", pia))).toHaveProperty("platformRole", true)
         await member("base", "ada", "admin")

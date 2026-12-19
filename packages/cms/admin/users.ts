@@ -72,7 +72,7 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
     await load()
   })
 
-  const members = membersSection({ doc, api, notice })
+  const members = membersSection({ doc, api, notice, changed: load })
   const element = el(doc, "section", { class: "cms-page" }, [
     el(doc, "h1", {}, ["Users"]),
     noInvites === undefined ? form : el(doc, "p", { class: "cms-notice" }, [noInvites]),

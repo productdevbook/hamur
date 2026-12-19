@@ -33,8 +33,8 @@ export interface ListedTenants extends CursorPage<PlatformTenant> {
   plans: string[]
 }
 
-/** Whether the request is on the base site of an app with `cms.tenancy`, the one place the platform role is asked for. */
-export const offersPlatform = (event: HamurEvent, { tenancy, tenant }: AdminDeps): boolean =>
+/** Whether the request is on the base site of an app with `cms.tenancy`, the one host with the pages of the user's sites and of the platform. */
+export const onBaseHost = (event: HamurEvent, { tenancy, tenant }: AdminDeps): boolean =>
   tenancy !== undefined && tenant(event) === BASE_TENANT
 
 /** Whether the file of `cms.users` gives `user` the platform role now. */

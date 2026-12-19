@@ -6,6 +6,7 @@ import { createApi } from "./api.ts"
 import { mountInvite } from "./invite.ts"
 import { mountPlatform } from "./platform.ts"
 import { mountSignup } from "./signup.ts"
+import { mountSites } from "./sites.ts"
 import { usersPage } from "./users.ts"
 
 type Call = { method: string; url: string; body?: unknown }
@@ -18,7 +19,6 @@ async function mount(
   answer: (call: Call) => [number, unknown],
   can: AdminState["can"] = [],
   state: Partial<AdminState> = {},
-  go?: (url: string) => void,
 ) {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', { url: `https://a.test${path}` })
   const doc = window.document as unknown as Document
@@ -33,7 +33,7 @@ async function mount(
     const [status, body] = answer(call)
     return Response.json(body, { status })
   }
-  mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [], ...state }, fetcher, go)
+  mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [], ...state }, fetcher)
   await settle()
   const click = async (label: string, within: ParentNode = doc) => {
     const found = [...within.querySelectorAll("button")].find((button) => button.textContent === label)!
@@ -394,44 +394,74 @@ test("the users page lists the members, gives one another role and removes one, 
   doc.defaultView!.confirm = () => true
   await click("Remove", rows()[1]!)
   expect([status(), rows().length]).toEqual(["Removed u/2", 2])
+  expect(calls.filter(({ url }) => url.endsWith("/invites"))).toHaveLength(4)
   expect(calls.filter(({ method }) => method !== "GET")).toEqual([
     ...Array(2).fill({ method: "PATCH", url: "/admin/api/members/u%2F2", body: { role: "contributor" } }),
     { method: "DELETE", url: "/admin/api/members/u%2F2", body: {} },
   ])
 })
 
-test("the account menu lists the sites of the user when it opens, and opens another by a link made at the press", async () => {
-  const gone: string[] = []
-  const url = "https://b.test/admin/handoff?token=t"
-  const items = [
-    { id: "a", name: "Alpha", host: "a.test", role: "admin", current: true },
-    { id: "b", name: "Beta", host: "b.test", role: "author", current: false },
-  ]
-  let refuse = true
-  const answer = (call: Call): [number, unknown] => {
-    if (call.url.endsWith("/sites")) return [200, { items }]
-    if (call.method === "GET") return [200, { items: [] }]
-    return refuse ? [404, { message: 'no site "b" that you may open' }] : [200, { url }]
-  }
-  const { doc, calls, click } = await mount("/admin/none", answer, [], { sites: true }, (to) => gone.push(to))
-  const account = () => doc.querySelector("nav .cms-account")!
-  expect(calls).toEqual([])
-  await click("Your sites")
-  expect([...account().querySelectorAll("li")].map((line) => line.textContent)).toEqual([
-    "Alpha (a.test), admin, this site ",
-    "Beta (b.test), author Open this site's admin",
-  ])
-  await click("Open this site's admin")
-  expect([account().querySelector("[role=status]")!.textContent, gone]).toEqual(['no site "b" that you may open', []])
-  refuse = false
-  await click("Open this site's admin")
-  expect(gone).toEqual([url])
-  expect(calls.slice(1)).toEqual(Array(2).fill({ method: "POST", url: "/admin/api/sites/b/handoff", body: {} }))
-  await click("Your sites")
-  expect(account().querySelector("ul")!.hidden).toBe(true)
+test("the account menu is one link to the page of the user's sites, where the state has one", async () => {
+  const href = "https://base.test/admin/sites"
+  const { doc, calls } = await mount("/admin/none", () => [200, {}], [], { allSites: href })
+  const last = [...doc.querySelectorAll("nav a")].at(-1)!
+  expect([last.textContent, last.getAttribute("href"), calls]).toEqual(["All sites", href, []])
+  const without = await mount("/admin/none", () => [200, {}])
+  expect(without.doc.querySelector("nav")!.textContent).not.toContain("All sites")
+})
 
-  const without = await mount("/admin/none", answer)
-  expect(without.doc.querySelector(".cms-account")).toBeNull()
+test("the page of the user's sites opens each by a link made at the press, and the base site by a plain link", async () => {
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://base.test/admin/sites",
+  })
+  const doc = window.document as unknown as Document
+  const gone: string[] = []
+  const writes: unknown[] = []
+  const url = "https://b.test/admin/handoff?token=t"
+  let refuse = true
+  let items = [
+    { id: "b", name: "Beta", host: "b.test", role: "author" },
+    { id: "base", name: "Base", host: "base.test", role: "editor" },
+  ]
+  const open = async () => {
+    mountSites(
+      doc,
+      { base: "/admin", sites: true },
+      async (asked, init = {}) => {
+        if ((init.method ?? "GET") === "GET") return Response.json({ items })
+        writes.push([init.method, asked, JSON.parse(String(init.body))])
+        return refuse
+          ? Response.json({ message: 'no site "b" that you may open' }, { status: 404 })
+          : Response.json({ url })
+      },
+      (to) => gone.push(to),
+    )
+    await settle()
+  }
+  const status = () => doc.querySelector("[role=status]")!.textContent
+  const press = async () => {
+    doc.querySelector("button")!.click()
+    await settle()
+  }
+  await open()
+  expect([...doc.querySelectorAll("tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent))).toEqual(
+    [
+      ["Beta", "b.test", "author", "Open this site's admin"],
+      ["Base", "base.test", "editor", "Open this site's admin"],
+    ],
+  )
+  expect(doc.querySelectorAll("button")).toHaveLength(1)
+  expect(doc.querySelector("tbody a")!.getAttribute("href")).toBe("/admin")
+  expect(writes).toEqual([])
+  await press()
+  expect([status(), gone]).toEqual(['no site "b" that you may open', []])
+  refuse = false
+  await press()
+  expect(gone).toEqual([url])
+  expect(writes).toEqual(Array(2).fill(["POST", "/admin/api/sites/b/handoff", {}]))
+  items = []
+  await open()
+  expect(status()).toBe("You are a member of no site yet")
 })
 
 test("the navigation links the platform page for the platform role alone", async () => {
@@ -441,12 +471,11 @@ test("the navigation links the platform page for the platform role alone", async
   expect((await link({ platformRole: true }))!.textContent).toBe("Platform")
 })
 
-test("the platform page shows plan, status, usage and domains of each site, changes the first two and opens its admin", async () => {
+test("the platform page shows plan, status, usage and domains of each site, changes the first two and opens no admin", async () => {
   const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
     url: "https://base.test/admin/platform",
   })
   const doc = window.document as unknown as Document
-  const gone: string[] = []
   const writes: unknown[] = []
   const site = {
     id: "a",
@@ -461,20 +490,14 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     usage: { entries: 3, users: 2 },
   }
   const made = { ...site, id: "p", name: "Pi", status: "provisioning", domains: [], usage: {} }
-  mountPlatform(
-    doc,
-    { base: "/admin", platform: true },
-    async (url, init = {}) => {
-      if ((init.method ?? "GET") === "GET")
-        return Response.json({ items: [site, made], plans: ["free", "pro"], nextCursor: null })
-      const body = JSON.parse(String(init.body)) as Record<string, string>
-      writes.push([init.method, url, body])
-      if (init.method === "POST") return Response.json({ url: "https://a.test/admin/handoff?token=t" })
-      if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
-      return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
-    },
-    (to) => gone.push(to),
-  )
+  mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
+    if ((init.method ?? "GET") === "GET")
+      return Response.json({ items: [site, made], plans: ["free", "pro"], nextCursor: null })
+    const body = JSON.parse(String(init.body)) as Record<string, string>
+    writes.push([init.method, url, body])
+    if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
+    return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
+  })
   await settle()
   const rows = () => [...doc.querySelectorAll("tbody tr")]
   const cell = (row: number, at: number) => rows()[row]!.children[at]!
@@ -486,15 +509,14 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     select.dispatchEvent(new window.Event("change") as unknown as Event)
     await settle()
   }
-  const press = async (at: number) => {
-    rows()[0]!.querySelectorAll("button")[at]!.click()
-    await settle()
-  }
   expect([0, 1, 3, 4].map((at) => cell(0, at).textContent)).toEqual([
     "Alpha (a)",
     "a.test, b.test (not verified)",
     "active",
     "entries: 3, users: 2",
+  ])
+  expect([...cell(0, 1).querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.rel])).toEqual([
+    ["https://a.test", "noreferrer"],
   ])
   expect([...plan().options].map(({ value }) => value)).toEqual(["old", "free", "pro"])
   expect(rows()[1]!.querySelector("select, button")).toBeNull()
@@ -503,15 +525,14 @@ test("the platform page shows plan, status, usage and domains of each site, chan
   await choose("pro")
   expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
   window.confirm = () => true
-  await press(0)
+  expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["Suspend"])
+  rows()[0]!.querySelector("button")!.click()
+  await settle()
   expect(cell(0, 3).textContent).toBe("suspended")
-  await press(1)
-  expect(gone).toEqual(["https://a.test/admin/handoff?token=t"])
   expect(writes).toEqual([
     ["PATCH", "/admin/api/platform/a", { plan: "free" }],
     ["PATCH", "/admin/api/platform/a", { plan: "pro" }],
     ["PATCH", "/admin/api/platform/a", { status: "suspended" }],
-    ["POST", "/admin/api/sites/a/handoff", {}],
   ])
 })
 

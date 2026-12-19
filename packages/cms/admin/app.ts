@@ -10,7 +10,7 @@ import { listPage } from "./list.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
 import { settingsPage } from "./settings.ts"
-import { sitesMenu, type Go } from "./sites.ts"
+import { allSitesLink } from "./sites.ts"
 import { usersPage } from "./users.ts"
 
 export type AdminPage =
@@ -39,12 +39,7 @@ export function pageOf(base: string, pathname: string): AdminPage {
 }
 
 /** Renders the admin into `#admin` and follows its links without a reload. */
-export function mountAdmin(
-  doc: Document,
-  state: AdminState,
-  fetcher: Fetcher,
-  go: Go = (url) => doc.defaultView!.location.assign(url),
-): void {
+export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): void {
   const view = doc.defaultView!
   const api = createApi(state.base, fetcher)
   const main = el(doc, "main")
@@ -68,25 +63,25 @@ export function mountAdmin(
       ...(state.platformRole
         ? [el(doc, "li", {}, [el(doc, "a", { href: `${state.base}/platform` }, ["Platform"])])]
         : []),
+      ...(state.allSites === undefined ? [] : [el(doc, "li", {}, [allSitesLink(doc, state.allSites)])]),
     ])
-  const account = state.sites ? [sitesMenu(doc, api, go)] : []
-  const nav = el(doc, "nav", { "aria-label": "Admin" }, [links(), ...account])
+  const nav = el(doc, "nav", { "aria-label": "Admin" }, [links()])
   let writes = 0
   const saved = ({ app: _, version: __, ...collection }: ListedCollection) => {
     writes++
     const at = state.collections.findIndex(({ name }) => name === collection.name)
     state.collections.splice(at === -1 ? state.collections.length : at, at === -1 ? 0 : 1, collection)
-    nav.replaceChildren(links(), ...account)
+    nav.replaceChildren(links())
   }
   const listed = (items: readonly ListedCollection[]) => {
     state.collections = items.map(({ app: _, version: __, ...collection }) => collection)
-    nav.replaceChildren(links(), ...account)
+    nav.replaceChildren(links())
   }
   const removed = (gone: string) => {
     writes++
     const at = state.collections.findIndex(({ name }) => name === gone)
     if (at !== -1) state.collections.splice(at, 1)
-    nav.replaceChildren(links(), ...account)
+    nav.replaceChildren(links())
   }
   const open = (path: string) => {
     view.history.pushState(null, "", `${state.base}${path}`)
