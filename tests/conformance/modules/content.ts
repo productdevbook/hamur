@@ -66,6 +66,23 @@ const DOCUMENT = new RegExp(
   "i",
 )
 
+const FILE_COMPONENTS: ConformanceCheck = {
+  name: "ContentRenderer renders a component of app/components/content it was given no list for, with its named slot and another one in its default slot; MarkdownRenderer takes the one its components hold; an unknown name writes its slot",
+  path: "/run-time-components",
+  contains: [
+    "Run-time components",
+    /<div\b[^>]*\bdata-type="info"[^>]*>/,
+    new RegExp(`class="alert-title ?"[^]*${text("Heads up")}p>[^]*class="alert-body ?"`),
+    new RegExp(`Count[^]*<button\\b[^>]*\\bclass="tally ?"[^>]*>${GAP}Tally${GAP} ?${GAP}0${GAP}</button>[^]*here\\.`),
+    new RegExp(`Unknown${GAP}kept text${GAP}\\.`),
+    new RegExp(`Own[^]*<em\\b[^>]*\\bdata-own\\b[^>]*>[^]*?Mine[^]*?</em>`),
+  ],
+  excludes: ["data-color", /<(?:alert|tally|gone|badge)\b/],
+}
+
+/** Qwik resumes the document, so its payload names no component. */
+const HYDRATED: readonly ModuleLibrary[] = ["react", "vue", "preact", "svelte", "solid", "html", "angular"]
+
 export const checks: ConformanceCheck[] = [
   {
     name: "a two-file collection is in the store in source order, with paths without number prefixes and body ASTs",
@@ -97,6 +114,35 @@ export const checks: ConformanceCheck[] = [
     name: "K85 · the app's ProsePre gets the pre's filename and highlights as props",
     path: "/content-renderer",
     contains: [/<pre\b[^>]*\bdata-filename="a\.ts"[^>]*>/, /<pre\b[^>]*\bdata-highlights="1,3"[^>]*>/],
+  },
+  FILE_COMPONENTS,
+  { ...FILE_COMPONENTS, name: `on the second request too, ${FILE_COMPONENTS.name}` },
+  {
+    name: "a page links the stylesheet of a component its document names in front of its own",
+    path: "/run-time-components",
+    stylesheets: true,
+    contains: [/\.tally\s*\{[^}]*padding-left:\s*11px[^]*\.tally\s*\{[^}]*(?:#090807|rgb\(9,\s*8,\s*7\))/],
+  },
+  {
+    name: "the payload names each component the document took from a file, and not the one the page passes",
+    path: "/run-time-components",
+    libraries: HYDRATED,
+    contains: ['"documentComponents":["alert","tally"]', 'rel="modulepreload"'],
+  },
+  {
+    name: "the payload of a resumed page names no component",
+    path: "/run-time-components",
+    libraries: ["qwik"],
+    excludes: ["documentComponents"],
+  },
+  {
+    name: "another document of the page names its own component only",
+    path: "/run-time-components?doc=next",
+    libraries: HYDRATED,
+    contains: [
+      '"documentComponents":["badge"]',
+      new RegExp(`Next[^]*<span\\b[^>]*\\bdata-color="green"[^>]*>[^]*?New`),
+    ],
   },
   {
     name: "an entry renders as the page does without draft mode: no data-hamur-edit",

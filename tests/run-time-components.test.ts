@@ -1,0 +1,173 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { readdir } from "node:fs/promises"
+import { basename, join } from "node:path"
+import type { Manifest } from "../packages/hamur/src/build/context.ts"
+import { buildFixture, writeDoorFiles, type Fixture } from "./utils/app.ts"
+import { staticGraph } from "./utils/static-graph.ts"
+
+const LIST = "hamur-virtual:#hamur/markdown-components"
+const MARKS = {
+  alert: "HAMUR_ALERT_MARK",
+  badge: "HAMUR_BADGE_MARK",
+  note: "HAMUR_NOTE_MARK",
+  props: "HAMUR_PROPS_MARK",
+}
+
+const component = (name: string, mark: string) =>
+  `import "./${name}.css"\n\nexport default ({ children = "" }: { children?: string }): string => \`<aside data-mark="${mark}">\${children}</aside>\`\n`
+const sheet = (name: string) => `.sheet-${name} { color: red }\n`
+
+const COMPONENTS: Record<string, string> = {
+  "app/components/content/Alert.ts": component("alert", MARKS.alert),
+  "app/components/content/alert.css": sheet("alert"),
+  "app/components/content/Alert.props.ts": `export const props = { mark: "${MARKS.props}" }\n`,
+  "app/components/content/Badge.ts": component("badge", MARKS.badge),
+  "app/components/content/badge.css": sheet("badge"),
+  "app/components/content/Note.ts": component("note", MARKS.note),
+  "app/components/content/note.css": sheet("note"),
+}
+
+const page = (name: string, meta = "") => `import { MarkdownRenderer } from "@hamur/adapter-html/markdown"
+import "./documents.css"
+${meta}
+export default function Page(): string {
+  return \`<main>\${MarkdownRenderer({ value: ["root", {}, ["${name}", {}, "text"]] })}</main>\`
+}
+`
+
+const PAGES: Record<string, string> = {
+  "app/pages/documents.css": sheet("page"),
+  "app/pages/document-alert.ts": page("alert"),
+  "app/pages/document-badge.ts": page("badge"),
+  "app/pages/document-still.ts": page("alert", 'export const meta = { hydrate: "islands" }\n'),
+}
+
+const readManifest = async (app: Fixture): Promise<Manifest> =>
+  (await Bun.file(join(app.root, ".output/server/manifest.json")).json()) as Manifest
+
+/** The sheets the document links, each by the `.sheet-<name>` rules its file holds. */
+async function linkedSheets(app: Fixture, html: string): Promise<string[]> {
+  const urls = [
+    ...html.matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"|<link [^>]*href="([^"]+)"[^>]* rel="stylesheet"/g),
+  ]
+  const texts = await Promise.all(
+    urls.map((match) => Bun.file(join(app.root, ".output/public", match[1] ?? match[2]!)).text()),
+  )
+  return texts.flatMap((text) => [...text.matchAll(/\.sheet-(\w+)/g)].map((match) => match[1]!))
+}
+
+describe("the components of documents an html app renders at run time", () => {
+  let app: Fixture
+  let metafile: Bun.BuildMetafile
+
+  beforeAll(async () => {
+    app = await buildFixture("islands-html", {
+      prepare: (root) => writeDoorFiles(root, { ...COMPONENTS, ...PAGES }),
+      config: {
+        build: { minChunkSize: 0 },
+        hooks: { "build:done": ({ client }) => void (metafile = client.metafile!) },
+      },
+    })
+  }, 240_000)
+  afterAll(() => app?.close())
+
+  const marksOf = async (path: string) => {
+    const code = (await staticGraph(app.root, await app.html(path))).map((file) => file.code).join("\n")
+    return Object.entries(MARKS).flatMap(([name, mark]) => (code.includes(mark) ? [name] : []))
+  }
+
+  test("a page requests the chunk of each component its document names and of no other", async () => {
+    expect(await marksOf("/document-alert")).toEqual(["alert"])
+    expect(await marksOf("/document-badge")).toEqual(["badge"])
+  })
+
+  test("a page without a renderer requests neither the list nor a component", async () => {
+    const graph = await staticGraph(app.root, await app.html("/full"))
+    expect(graph.length).toBeGreaterThan(0)
+    const inputs = new Map(
+      Object.entries(metafile.outputs).map(([path, output]) => [basename(path), Object.keys(output.inputs)]),
+    )
+    const loaded = graph.flatMap(({ url }) => inputs.get(basename(url)) ?? [])
+    expect(loaded.filter((input) => input === LIST || input.endsWith("app/document-components.ts"))).toEqual([])
+    expect(await marksOf("/full")).toEqual([])
+    expect(await app.html("/full")).not.toContain("documentComponents")
+  })
+
+  test("the document preloads the component's chunk and links its stylesheet in front of the page's", async () => {
+    const { documentComponents } = await readManifest(app)
+    expect(Object.keys(documentComponents!).toSorted()).toEqual(["alert", "badge", "note"])
+    const html = await app.html("/document-alert")
+    for (const url of documentComponents!.alert!.js) expect(html).toContain(`<link rel="modulepreload" href="${url}"`)
+    expect(html).toContain('"documentComponents":["alert"]')
+    expect(await linkedSheets(app, html)).toEqual(["alert", "page"])
+  })
+
+  test("an island page requests no component and links the stylesheets of the names alone", async () => {
+    const html = await app.html("/document-still")
+    expect(html).toContain(MARKS.alert)
+    expect(await marksOf("/document-still")).toEqual([])
+    expect(html).not.toMatch(/rel="modulepreload" href="[^"]*[Aa]lert/)
+    expect(await linkedSheets(app, html)).toEqual(["alert", "page"])
+  })
+
+  test("no client file holds a .props file", async () => {
+    const root = join(app.root, ".output/public")
+    const scripts = (await readdir(root, { recursive: true })).filter((name) => name.endsWith(".js"))
+    const texts = await Promise.all(scripts.map((name) => Bun.file(join(root, name)).text()))
+    expect(texts.filter((text) => text.includes(MARKS.props))).toEqual([])
+  })
+})
+
+test("an app with component files and no run-time renderer builds no list for the browser", async () => {
+  let metafile: Bun.BuildMetafile | undefined
+  const app = await buildFixture("islands-html", {
+    prepare: (root) =>
+      writeDoorFiles(root, { ...COMPONENTS, "app/pages/document-page.md": "# Page\n\n::alert\ntext\n::\n" }),
+    config: { hooks: { "build:done": ({ client }) => void (metafile = client.metafile!) } },
+  })
+  try {
+    expect(Object.keys(metafile!.inputs)).not.toContain(LIST)
+    expect(await app.html("/document-page")).toContain(MARKS.alert)
+    expect(await linkedSheets(app, await app.html("/document-page"))).toContain("alert")
+  } finally {
+    await app.close()
+  }
+}, 240_000)
+
+test("a page that stays on the server renders a component that imports hamur/server, with its stylesheet", async () => {
+  const app = await buildFixture("server-only-pages-react", {
+    prepare: async (root) => {
+      await Bun.write(join(root, "app/heavy.ts"), 'export const HEAVY = "heavy"\n')
+      await writeDoorFiles(root, {
+        "app/components/content/Alert.tsx": `import { defineHandler } from "hamur/server"
+import "./alert.css"
+
+export default function Alert() {
+  return <aside>{\`${MARKS.alert} \${typeof defineHandler}\`}</aside>
+}
+`,
+        "app/components/content/alert.css": sheet("alert"),
+        "app/components/content/Badge.tsx":
+          'import "./badge.css"\n\nexport default function Badge() {\n  return <i>badge</i>\n}\n',
+        "app/components/content/badge.css": sheet("badge"),
+        "app/pages/document.tsx": `import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+
+export const meta = { serverOnly: true }
+
+export default function Page() {
+  return <MarkdownRenderer value={["root", {}, ["alert", {}]]} />
+}
+`,
+      })
+    },
+  })
+  try {
+    const html = await app.html("/document")
+    expect(html).toContain(`${MARKS.alert} function`)
+    expect(await linkedSheets(app, html)).toEqual(["alert"])
+    const code = (await staticGraph(app.root, html)).map((file) => file.code).join("\n")
+    expect(code).not.toContain(MARKS.alert)
+  } finally {
+    await app.close()
+  }
+}, 240_000)

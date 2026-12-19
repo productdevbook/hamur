@@ -1,3 +1,4 @@
+import { Link } from "@hamur/adapter-preact"
 import { ContentRenderer } from "@hamur/content/preact"
 import type { MdRoot } from "hamur/markdown"
 
@@ -14,6 +15,7 @@ export default function Page() {
     <main>
       <h1>Content renderer</h1>
       <ContentRenderer value={body} />
+      <Link to="/run-time-components">Run-time components</Link>
     </main>
   )
 }
