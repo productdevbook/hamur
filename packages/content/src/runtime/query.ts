@@ -43,6 +43,8 @@ export interface CollectionQuery {
   order?: Array<[field: string, direction: QueryDirection]>
   limit?: number
   skip?: number
+  /** The entries in this locale, of a collection with `store: "db"` read at run time. */
+  locale?: string
   /** Answers the number of matching entries; `select`, `order`, `skip` and `limit` do not apply. */
   count?: boolean
 }
@@ -66,7 +68,7 @@ const OPERATORS = new Set<string>([
   "LIKE",
   "NOT LIKE",
 ])
-const QUERY_KEYS = new Set(["where", "select", "order", "limit", "skip", "count"])
+const QUERY_KEYS = new Set(["where", "select", "order", "limit", "skip", "locale", "count"])
 const DATA_FIELDS = ["collection", "id", "stem", "extension"]
 const PAGE_FIELDS = [
   ...DATA_FIELDS,
@@ -185,6 +187,11 @@ const nonNegative = (value: unknown, name: string): void => {
   if (!Number.isSafeInteger(value) || (value as number) < 0) fail(`${name} must be a non-negative integer`)
 }
 
+const checkLocale = (value: unknown): string =>
+  typeof value === "string" && value !== "" && value.length <= QUERY_LIMITS.field
+    ? value
+    : fail(`locale must be the code of a locale (got ${shown(value)})`)
+
 /** The strict check of a query object, so a client cannot make an engine do unbounded work; without `fields` any field name passes. */
 export function checkQuery(
   value: unknown,
@@ -242,6 +249,7 @@ export function checkQuery(
   }
   if (query.limit !== undefined) nonNegative(query.limit, "limit")
   if (query.skip !== undefined) nonNegative(query.skip, "skip")
+  if (query.locale !== undefined) checkLocale(query.locale)
   if (query.count !== undefined && typeof query.count !== "boolean")
     fail(`count must be a boolean (got ${shown(query.count)})`)
   return query as CollectionQuery
@@ -462,6 +470,10 @@ export function runQuery(
   visible?: (entry: ContentEntry) => boolean,
 ): ContentEntry[] | Record<string, unknown>[] | number {
   const query = checkQuery(value, knownFields(collection.type, entries), name)
+  if (query.locale !== undefined)
+    fail(
+      `collection ${shown(name)} is read at build, and locale() needs store: "db" read at run time; use where("locale", "=", ${shown(query.locale)})`,
+    )
   const where = query.where ?? []
   const readable = visible ? entries.filter(visible) : entries
   const found = where.length ? readable.filter((entry) => passes(entry, where)) : [...readable]
@@ -510,10 +522,28 @@ export async function queryRows(
 const rowStore = (name: string): DbStore =>
   dbStore() ?? fail(`collection ${shown(name)} has store: "db", which @hamur/cms provides; add cms() to use`)
 
-/** The entries a query of a collection of files runs over; a mixed collection's have the rows of `event`'s tenant merged over them. */
-export async function entriesOf(store: ContentStore, name: string, event?: HamurEvent): Promise<ContentEntry[]> {
+/** The entries a query of a collection of files runs over; a mixed collection's have the rows of `event`'s tenant merged over them, those in `locale` alone when it is given. */
+export async function entriesOf(
+  store: ContentStore,
+  name: string,
+  event?: HamurEvent,
+  locale?: string,
+): Promise<ContentEntry[]> {
   const files = await store.entries(name)
-  return store.collections[name]!.mixed ? rowStore(name).merge(name, files, event) : files
+  return store.collections[name]!.mixed ? rowStore(name).merge(name, files, event, locale) : files
+}
+
+/** The entries `query` runs over, and what is left of it: a mixed collection's are read in its locale. */
+async function readFor(
+  store: ContentStore,
+  name: string,
+  query: unknown,
+  event?: HamurEvent,
+): Promise<{ entries: ContentEntry[]; query: unknown }> {
+  if (!store.collections[name]!.mixed || !isRecord(query) || query.locale === undefined)
+    return { entries: await entriesOf(store, name, event), query }
+  const { locale, ...rest } = query
+  return { entries: await entriesOf(store, name, event, checkLocale(locale)), query: rest }
 }
 
 /** The server's run of a query: any collection, exposed or not; `event` is the request a handler names. */
@@ -529,7 +559,8 @@ export async function queryStore(
   }
   const collection = store.collections[name]!
   if (collection.store === "db") return queryRows(name, collection, query, event)
-  return runQuery(name, collection, await entriesOf(store, name, event), query)
+  const read = await readFor(store, name, query, event)
+  return runQuery(name, collection, read.entries, read.query)
 }
 
 /** What `POST /_hamur/content/query` answers for its body `{ collection, query }`; a query for one page by its path is refused as the page is. */
@@ -549,11 +580,11 @@ export async function answerQuery(
     : fail(`unknown collection ${shown(name)}`)
   if (!meta.expose) fail(`collection ${shown(name)} is not exposed`)
   if (meta.store === "db") return queryRows(name, meta, query ?? {}, event, access)
-  const entries = await entriesOf(store, name, event)
-  if (!access || meta.type !== "page") return runQuery(name, meta, entries, query ?? {})
+  const { entries, query: asked } = await readFor(store, name, query ?? {}, event)
+  if (!access || meta.type !== "page") return runQuery(name, meta, entries, asked)
   const path = askedPath(query)
   if (path !== undefined) await access.enforce(path)
-  return runQuery(name, meta, entries, query ?? {}, await access.visible(entries))
+  return runQuery(name, meta, entries, asked, await access.visible(entries))
 }
 
 /** A field name of a collection or a dotted path that starts with one; `string` while no collection is typed. */
@@ -595,6 +626,11 @@ export interface CollectionQueryBuilder<T = ContentEntry, S extends string = nev
   select<F extends FieldPath<K>>(...fields: F[]): CollectionQueryBuilder<T, S | FieldHead<F>, K>
   /** Stacks: the first call sorts first. Without one, the collection's `order`, else source order. */
   order(field: FieldPath<K>, direction: QueryDirection): CollectionQueryBuilder<T, S, K>
+  /**
+   * The entries in a locale, of a collection with `store: "db"` read at run time. With `settings.localeFallback` of the site, an entry that
+   * has no translation in it is read in `i18n.defaultLocale`.
+   */
+  locale(code: string): CollectionQueryBuilder<T, S, K>
   limit(limit: number): CollectionQueryBuilder<T, S, K>
   skip(skip: number): CollectionQueryBuilder<T, S, K>
   all(): Promise<QueryResult<T, S>[]>
@@ -648,7 +684,13 @@ export function createQuery<T = ContentEntry, K extends string = string>(
   run: (query: CollectionQuery) => Promise<unknown>,
 ): CollectionQueryBuilder<T, never, K> {
   const where: QueryClause[] = []
-  const state: { select?: string[]; order?: Array<[string, QueryDirection]>; limit?: number; skip?: number } = {}
+  const state: {
+    select?: string[]
+    order?: Array<[string, QueryDirection]>
+    limit?: number
+    skip?: number
+    locale?: string
+  } = {}
   const execute = async (query: CollectionQuery): Promise<unknown> => {
     try {
       return await run(query)
@@ -675,6 +717,14 @@ export function createQuery<T = ContentEntry, K extends string = string>(
       ;(state.order ??= []).push([field, direction])
       return builder
     },
+    locale(code) {
+      try {
+        state.locale = checkLocale(code)
+      } catch (error) {
+        throw prefixed(error)
+      }
+      return builder
+    },
     limit(value) {
       paging(value, "limit")
       return builder
@@ -685,7 +735,12 @@ export function createQuery<T = ContentEntry, K extends string = string>(
     },
     all: () => execute(listed()) as Promise<T[]>,
     first: async () => ((await execute({ ...listed(), limit: 1 })) as T[])[0],
-    count: () => execute(where.length ? { where, count: true } : { count: true }) as Promise<number>,
+    count: () =>
+      execute({
+        ...(where.length ? { where } : {}),
+        ...(state.locale === undefined ? {} : { locale: state.locale }),
+        count: true,
+      }) as Promise<number>,
   }
   const chain = (add: ReturnType<typeof clauseAdder>): Chained<CollectionQueryBuilder<T>, string> =>
     ((field: never, operator?: QueryOperator, value?: unknown) => {

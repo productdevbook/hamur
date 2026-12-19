@@ -25,9 +25,15 @@ export interface DbStore {
   query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>
   /**
    * The file entries of a mixed collection with the rows of the request's tenant merged over them: a row overrides the entry of
-   * its `id` field by field (`body` whole), a hidden row removes it, the entries of rows alone follow the files. `event` as in `query`.
+   * its `id` field by field (`body` whole), a hidden row removes it, the entries of rows alone follow the files. `event` as in `query`;
+   * with `locale` the entries in it, as `query.locale` reads them.
    */
-  merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>
+  merge(
+    collection: string,
+    files: readonly ContentEntry[],
+    event?: HamurEvent,
+    locale?: string,
+  ): Promise<ContentEntry[]>
   /**
    * The collection `name` made at run time on the site of `event`, whose entries `query` finds; asked for a name
    * `content.config.ts` does not have, by `queryCollection(event, name)` alone.
