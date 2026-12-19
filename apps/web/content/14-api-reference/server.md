@@ -2619,16 +2619,6 @@ True when the event is a cache fork: the copy of the request that the `swr` and 
 function isCacheFork(event: HamurEvent): boolean
 ```
 
-### `cacheFork`
-
-The cache fork of an event: the copy of the request that a cached answer runs on, with an empty `context`, no cookie, `authorization` header or client address, and the tenant and runtime of the event it was made from. Code that must not depend on the visitor but has no cache fork to run on (a source that fills a list shared by every visitor, on a runtime without the request context) calls it to get the anonymous event. A fork made this way is tied to no cache entry, so `cacheTag(event, …)` on it tags nothing.
-
-```ts
-function cacheFork(event: HamurEvent, varies: string[]): HamurEvent
-```
-
-`varies` lists the request headers the fork keeps; `[]` keeps none.
-
 ### `memo`
 
 Runs an async function once per request for the same arguments. The returned function keys each call by the serialized arguments (`stringify(args, "args")`); a call that arrives while the first one runs joins it, and every caller gets the same value object, which they must not change. A rejection reaches every call that joined it and is then dropped, so the next call runs again. Outside a request (no request context) it calls `fn` every time. An argument the serializer refuses (an event, a function) rejects with the serializer's `TypeError`. The memo belongs to the request's event and goes with it; a cache fork has its own, empty memo, and an in-process call of a handler that is not `GET`, a request-bound fetch call that is not `GET` or `HEAD` (each before it runs and once it settles), or `refresh(event, fn, input)` clears it. In-process calls of `GET` handlers and the `GET` and `HEAD` calls of the request-bound fetch are memoized the same way without `memo`; see [Request memoization](/api-reference/storage-details#request-memoization).
@@ -3054,3 +3044,13 @@ function parseRange(header: string | null, size: number): { start: number; end: 
 ## `hamur/server/internal`
 
 For Hamur's own packages (`hamur` and `@hamur/*`, such as `@hamur/auth`), not for apps. It holds what those packages need and an app must not call, such as sealing under the purposes `seal` reserves for Hamur, `envValue(name)`, the value of an `app/env.ts` entry read at server start, `isEnvRef(value)`, and `readSecret(secret, where)`, which reads a `Secret` as a non-empty string and names `where` in its error (`auth.oauth.github.clientId reads env "GITHUB_CLIENT_ID", which is not set`). It also holds `signV4(input)` and `sha256Hex(data)`, the SigV4 signer of `signS3Request` for another AWS service (`@hamur/mail` signs `ses` with it). It also holds `diagnostic`, `DiagnosticError` and `DiagnosticCode` of `hamur/kit`, for an error a package's server code throws because of the app's config. It also holds `sqlFragment` and `createSqlFragment`, which make a `SqlFragment`, so only Hamur's packages can. It also holds `watchDecisions(fn)`, which calls `fn` with each authorization check the process makes after it, and `explainAs(event, principal, action, resource, context?)`, the `explain` of an event for `GET <baseURL>` with no cookies and `principal` in place of the resolver's, left out of `watchDecisions`; the devtools `authz` tab is their only caller. It also holds `canAs(event, principal, action, resource, options?)`, `can` for a principal the caller names instead of the request's, for a right someone who is not there must still have: `@hamur/cms` asks it for the sender of an invite. It also holds `clearMemo(event)`, which drops what the request keeps of its earlier calls, its authorization checks among them, so the next ones read anew: `@hamur/cms` calls it around each change of `cmsEntry`. It also holds `publishTopic(topic, data)`, the `publish` that takes topics starting `hamur:`. It makes no promise across minor releases: a name may change or go in any minor release of `hamur`, never in a patch, so a package that imports it is published with a `hamur` peer of `~<version>`. The server build of `hamur build` and the dev SSR build refuse it in a file whose nearest `package.json` is not named `hamur` or `@hamur/adapter-<name>`, an app file, a layer or another package included, with `hamur/server/internal is internal to Hamur and cannot be imported outside the hamur and @hamur/* packages: server/index.ts → server/auth.ts`; like every `hamur/server` subpath, it is refused in client code. What an app may use is on a public entry instead.
+
+### `cacheFork`
+
+The cache fork of an event: the copy of the request that a cached answer runs on, with an empty `context`, no cookie, `authorization` header or client address, and the tenant and runtime of the event it was made from. Code that must not depend on the visitor but has no cache fork to run on (a source that fills a list shared by every visitor, on a runtime without the request context) calls it to get the anonymous event. A fork made this way is tied to no cache entry, so `cacheTag(event, …)` on it tags nothing.
+
+```ts
+function cacheFork(event: HamurEvent, varies: string[]): HamurEvent
+```
+
+`varies` lists the request headers the fork keeps; `[]` keeps none.

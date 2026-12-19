@@ -465,9 +465,40 @@ function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   }
 }
 
-/** Whether a request of the admin's API is for the exports of the site. */
-export const asksExports = (event: HamurEvent, { admin }: AdminDeps): boolean =>
-  appPathOf(admin.baseURL, new URL(event.request.url).pathname) === `${admin.path}/api/exports`
+/** What an access token with the scope `IMPORT_SCOPE` asks of the admin's API, beside its writes in `/api/_cms`. */
+const IMPORTS = [
+  ["GET", /^collections$/],
+  ["GET", /^media$/],
+  ["POST", /^redirects$/],
+] as const
+const IMPORT_SCOPE = "cms:import"
+/** What an archive holds is more than a token made for something else may read. */
+const EXPORT_SCOPE = "cms:export"
+
+/** The scope an access token needs for a request of the admin's API; `undefined` for one that takes a session alone. */
+export function tokenScope(event: HamurEvent, { admin }: AdminDeps): string | undefined {
+  const path = appPathOf(admin.baseURL, new URL(event.request.url).pathname)
+  const start = `${admin.path}/api/`
+  if (!path.startsWith(start)) return undefined
+  const asked = path.slice(start.length)
+  if (asked === "exports") return EXPORT_SCOPE
+  const { method } = event.request
+  return IMPORTS.some(([verb, pattern]) => verb === method && pattern.test(asked)) ? IMPORT_SCOPE : undefined
+}
+
+/** Throws the 403 of an access token without the scope the request needs, so one made for something else does none of it. */
+function refuseScope(event: HamurEvent, deps: AdminDeps): void {
+  const { scopes } = scopesOf(event)
+  const needed = scopes && tokenScope(event, deps)
+  if (scopes && (needed === undefined || !scopes.includes(needed)))
+    throw createError({
+      status: 403,
+      message:
+        needed === EXPORT_SCOPE
+          ? `An access token exports a site only with the scope ${shown(EXPORT_SCOPE)}`
+          : `An access token asks this of the admin only with the scope ${shown(IMPORT_SCOPE)}`,
+    })
+}
 
 /** `menus` and `menus/<name>`. */
 async function menus(
@@ -548,7 +579,9 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   }
   if (method === "POST") {
     const { from, to, status } = body
-    return answer(await saveRedirect(site, { from, to, status }), 201)
+    // What a token adds comes from a file nobody read, so it never takes the place of a redirect that is there.
+    const keep = scopesOf(event).scopes !== undefined
+    return answer(await saveRedirect(site, { from, to, status }, { keep }), 201)
   }
   if (method === "DELETE") return answer(await deleteRedirect(site, body.from))
   return answerMessage(404, "Not Found")
@@ -662,19 +695,10 @@ async function platform(event: HamurEvent, deps: AdminDeps, user: string, id: st
   return answerMessage(404, "Not Found")
 }
 
-/** The scope of an access token that exports a site: what an archive holds is more than a token made for something else may read. */
-const EXPORT_SCOPE = "cms:export"
-
-/** `exports`: the archives of the site, for a member who may change its settings, with a token only under `EXPORT_SCOPE`. */
+/** `exports`: the archives of the site, for a member who may change its settings. */
 async function exportsOfSite(event: HamurEvent, deps: AdminDeps, tenant: string): Promise<Response> {
   const { method } = event.request
   if (!deps.exports || (method !== "GET" && method !== "POST")) return answerMessage(404, "Not Found")
-  const { scopes } = scopesOf(event)
-  if (scopes && !scopes.includes(EXPORT_SCOPE))
-    throw createError({
-      status: 403,
-      message: `An access token exports a site only with the scope ${shown(EXPORT_SCOPE)}`,
-    })
   await allow(event, tenant, "Cms::settings")
   return method === "GET" ? answer(await listExports(event, deps)) : answer(await makeExport(event, deps), 202)
 }
@@ -978,6 +1002,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (first === "platform" && id === undefined && onBaseHost(event, deps))
     return platform(event, deps, access.user, collection)
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
+  refuseScope(event, given)
   const body: Body = isRead ? {} : await bodyOf(event)
   const announce = deps.announce ? { announce: deps.announce } : {}
   const made = await listCollections(db, tenant, deps.appCollections)

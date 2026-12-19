@@ -4,6 +4,8 @@ The first-party CMS module: pages, posts, menus and media edited while the site 
 
 @include samples/cms/config.ts
 
+New to it? Start with the [CMS guide](/cms). This page is the reference.
+
 A new site starts from the `cms` starter: pages and posts in a layout with the main menu, an RSS feed, accounts with a sign-up and sign-in page, and one config for a server with SQLite and for Cloudflare with D1 and R2. Its `README.md` has the commands for both. On Cloudflare it needs the Workers Paid plan, since its accounts have a password: Workers Free stops a request after 10 ms of CPU time, and [one password hash takes about 0.6 s](/auth):
 
 @include samples/cms/starter.sh
@@ -245,20 +247,20 @@ A collection the site does not have, one of another site and one with `expose: f
 
 The same paths take writes, from a server with an [access token](/api-reference/auth#requireaccesstoken) of `@hamur/auth` or from a page of the site with the session of the signed-in user. They make the changes the admin makes, in the same [write batch](#publishing), with the same checks:
 
-| Route                                      | Body                                        | Answer                                                                      |
-| ------------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------- |
-| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }`      | 201 `{ id, version }`: a draft                                              |
-| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`          | 200 `{ version }`                                                           |
-| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                  | 200 `{ version, status }`; an `at` later than now schedules it              |
-| `POST …/<id>/unpublish`                    | `{ version }`                               | 200 `{ version, status }`                                                   |
-| `POST …/<id>/schedule`                     | `{ version, at?, until? }`                  | 200 `{ version, status }`: its [dates](#dates-and-the-time-zone) moved      |
-| `POST …/<id>/review`                       | `{ version, review, note? }`                | 200 `{ version, review }`, a [review](#review) asked or the entry sent back |
-| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                               | 200 `{ version }`: it is in the trash                                       |
-| `POST …/<id>/restore`                      | `{ version }`                               | 200 `{ version, status }`: it is out of the trash, in the status it had     |
-| `DELETE …/<id>?purge=1`                    | `{ version }`                               | 200 `{ id }`: an entry that is in the trash already is gone                 |
-| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, replaces? }` | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                    |
-| `POST /api/_cms/media/<id>/complete`       | none                                        | 200 the file of the library                                                 |
-| `POST /api/_cms/media/<id>/cancel`         | none                                        | 200 `{ id }`, for the user who reserved the upload                          |
+| Route                                      | Body                                              | Answer                                                                      |
+| ------------------------------------------ | ------------------------------------------------- | --------------------------------------------------------------------------- |
+| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }`            | 201 `{ id, version }`: a draft                                              |
+| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`                | 200 `{ version }`                                                           |
+| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`                        | 200 `{ version, status }`; an `at` later than now schedules it              |
+| `POST …/<id>/unpublish`                    | `{ version }`                                     | 200 `{ version, status }`                                                   |
+| `POST …/<id>/schedule`                     | `{ version, at?, until? }`                        | 200 `{ version, status }`: its [dates](#dates-and-the-time-zone) moved      |
+| `POST …/<id>/review`                       | `{ version, review, note? }`                      | 200 `{ version, review }`, a [review](#review) asked or the entry sent back |
+| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                                     | 200 `{ version }`: it is in the trash                                       |
+| `POST …/<id>/restore`                      | `{ version }`                                     | 200 `{ version, status }`: it is out of the trash, in the status it had     |
+| `DELETE …/<id>?purge=1`                    | `{ version }`                                     | 200 `{ id }`: an entry that is in the trash already is gone                 |
+| `POST /api/_cms/media`                     | `{ name, type, bytes, folder?, alt?, replaces? }` | 201 `{ id, uploadURL }`: an [upload](#the-media-library)                    |
+| `POST /api/_cms/media/<id>/complete`       | none                                              | 200 the file of the library                                                 |
+| `POST /api/_cms/media/<id>/cancel`         | none                                              | 200 `{ id }`, for the user who reserved the upload                          |
 
 `data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
 
@@ -291,7 +293,7 @@ Every route is in the document of [`server.openapi`](/server#turn-on-the-documen
 
 #### Drafts
 
-`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
+`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version, publishedAt? }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. `entry` is what is saved: the fields a visitor's read makes of a row, such as `seo`, `headings` and `toc`, are not added. `publishedAt` is when it was published or is to be; an unpublish keeps it, and an entry that never was has none. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
 
 It needs the token or the session a write needs, with the same 401 and 403. `Cms::readDrafts` is asked on each entry: a list leaves out those it forbids, so a member who may read none gets `[]`, and a single one answers 403 `{"message":"Forbidden"}`. A request for drafts is never answered with published content in their place, and any other value is a 400: `drafts must be 1 (got "yes")`. Every answer, a refusal too, carries `cache-control: private, no-store`, and no cache of a route rule keeps it.
 
@@ -698,7 +700,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST redirects`                            | `{ from, to, status? }`                                               | 201 `{ from, to, status }`                                                                                                                                                                                             |
 | `DELETE redirects`                          | `{ from }`                                                            | `{ from }`                                                                                                                                                                                                             |
 | `GET media`                                 | — (`text`, `folder`, `kind`, `trash`, `cursor`)                       | `{ items, nextCursor }`, the [media library](#the-media-library)                                                                                                                                                       |
-| `POST media`                                | `{ name, type, bytes, folder?, replaces? }`                           | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
+| `POST media`                                | `{ name, type, bytes, folder?, alt?, replaces? }`                     | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
 | `GET media/folders`                         | —                                                                     | `{ folders }`                                                                                                                                                                                                          |
 | `GET media/<id>`                            | —                                                                     | the file, with `usedBy`                                                                                                                                                                                                |
 | `PATCH media/<id>`                          | `{ name?, folder?, alt?, focal? }`                                    | the file                                                                                                                                                                                                               |
@@ -837,7 +839,7 @@ A site's files are rows of `cms_media` and blobs of `@hamur/blob` below `<tenant
 
 An upload is three requests, so the bytes of a large file do not pass the app where the storage signs URLs:
 
-1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
+1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. `alt` is the alternative text of the new file. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
 2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
 3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names, [without its metadata](#what-is-removed-from-a-file), and puts the file in the library with its real type, width and height. Its `bytes` are those of the copy, which may be fewer than were sent.
 
@@ -931,7 +933,7 @@ An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Te
 
 A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
 
-To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor:
+To change the rights, add a policy to `server/policies/`. It joins the shipped ones, and a `forbid` wins over any of them. Here an author's post waits for an editor, and so does a change to one that is published, since a save of a published entry is live at once:
 
 @include samples/cms/server/policies/posts.cedar
 
@@ -939,9 +941,9 @@ A collection that only admins see takes two policies, one on its entries and one
 
 @include samples/cms/server/policies/hr.cedar
 
-The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
+The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. `expose: false` keeps it out of the content API only; a page collection keeps its pages, their `<path>.md` and its lines in the sitemap. [Keep a collection private](/cms/rights#keep-a-collection-private) shows what closes all of them.
 
-Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives one scope a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
+Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives two scopes a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, and without `cms:import` it asks nothing of the admin that [an import](#import-from-wordpress) needs, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 
 @include samples/cms/server/policies/tokens.cedar
 
@@ -1189,6 +1191,42 @@ The page lists the sites made at run time, 50 a page by id, and shows nothing of
 
 A change writes two audit rows with the action `platform`: the base site's names the user, and the site's own names nobody.
 
+### Import from WordPress
+
+[`hamur cms import wxr <file>`](/cli) writes the file that "Tools → Export" of WordPress makes to a site, by the [write API](#the-write-api), so each entry passes the checks of a save and is in the audit log. It needs an [access token](/api-reference/auth) with the scope `cms:import`, of an editor or an admin of the site, and a policy of the app on the scopes of a token still counts. With the scope a token may do this in the admin, and nothing else: read `GET collections` and `GET media`, and add a redirect with `POST redirects`, which for a token never takes the place of one that is there: that is the 409 `/a has a redirect already, which stays as it is`. Without it they are a 403 `An access token asks this of the admin only with the scope "cms:import"`.
+
+@include samples/cms/import-wordpress.sh
+
+The posts go to the collection `posts` and the pages to `pages`; `--map <type>=<collection>` names another, also for a type of a plugin, such as `product`. The collections must be there, of the type `page` and [kept in the database](#collections-read-from-rows). Nothing is written when one is missing.
+
+| In WordPress                                                           | In the CMS                                                                                                                                                                                     |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a published post or page                                               | published, with its date                                                                                                                                                                       |
+| a scheduled one                                                        | [scheduled](#publishing) for the same moment; one whose time has passed is published                                                                                                           |
+| a draft, one that waits for review, a private one, one with a password | a draft                                                                                                                                                                                        |
+| one in the trash                                                       | in the trash                                                                                                                                                                                   |
+| its address                                                            | `/posts/<slug>`, and `/<parent>/<slug>` for a page; `--path posts=/blog` sets what the paths of a collection start with                                                                        |
+| title, excerpt, date, author, categories, tags, featured image         | the fields `title`, `description`, `date`, `author`, `categories`, `tags` and `image`, or the first media field of the schema; one that a closed schema does not have is left out and reported |
+| the text, of blocks or of the classic editor                           | the [document](#writes) of the entry                                                                                                                                                           |
+| images and files of the old site                                       | the [media library](#the-media-library), in the folder `wordpress/<host>/<year>/<month>`, with their alternative text                                                                          |
+| links to what is imported                                              | links to its new address, those such as `/?p=12` too                                                                                                                                           |
+
+`date` is in UTC, or for a field of `format: "date"` the day the old site showed. An export that leaves the UTC date of an entry out has the local one, which is read with the time difference of the entry nearest to it. An author is the name in the field `author`: no account is made and no mail is sent.
+
+**Old addresses.** A live entry whose address changes gets a [redirect](#redirects-and-slug-changes) from the old one. An address with a query, such as `/?p=12`, gets none, since a redirect answers a path; the report counts them. Nor does one the new site answers already, with a page of the app, a public file, an entry or another redirect: before it adds one, the import asks the site for the old path as a visitor does, without the token, and goes on only after a 404 or a 410. It names each one it left out, `no redirect from /pricing: the site answers it already (200)`. A site that answers every path, with a sign-in page for one, gets no redirect this way.
+
+**What has no counterpart.** A shortcode stays in the text as it is written, `[contact-form id="1"]`, and a block that the server of WordPress draws becomes a paragraph that names it, `[acme/form title="Write to us"]`. Captions, galleries, embeds, players and saved blocks are converted. Scripts, style sheets, event handlers, unsafe links and form controls are taken out, and a frame becomes a link to its address. Comments, menus, custom fields and revisions are not imported. A link to an address that is not in the file stays as it is. An entry of more than 8 MB or 50 000 nodes, or whose saved blocks or galleries make it longer, is refused and named. The report names each of these with its count and the first entry that has it.
+
+**Run it again.** An entry and a file keep the same id or mark from run to run, so a second run passes over what is there, what you edited, emptied or put in the trash too, and one that was stopped goes on where it ended. It publishes a draft of the run before only while it holds what that run wrote and nobody has saved it since: one that was edited, unpublished or in a [review](#review) is left to you. An entry whose files could not be fetched gets them in a later run, while its text is still the one the import wrote; its featured image only when nothing was saved in it since, the files of an earlier run among that. A file is known by the mark at the end of its name, so one you rename in the library is uploaded again beside it. Only an entry you deleted for good comes back. Start one import of a site at a time: two at once write no entry twice, but may upload a file twice. The last line sums it up:
+
+```
+imported 412 posts, 23 pages, 1 210 media; skipped 3 (exists); 7 shortcodes left as text
+```
+
+An entry the site refuses, over the [plan](#plans-and-usage) of the site for one, is named with the answer, `not imported: "Hello" (post 12): …`, and the others go on; so is a file that cannot be fetched, whose old address then stays in the text, and an entry of an earlier run that the site does not let its missing files into. The exit code is 1 after any of them. A link to an entry that was refused has its new address already, which answers once a later run writes it.
+
+**The file is not trusted.** It is read as a stream, as UTF-8, and refused with a document type declaration, so no entity of it names another file or grows. Files are fetched over `http` and `https` only, from no address of the machine or its network, after each redirect too, with at most 500 MB and 10 minutes for one; a busy answer and a broken line are tried 4 times. They are kept only when their bytes are a picture, a video, audio or a PDF. What the command prints has the control characters of the file written out, such as `\u009b`. The limits of the site's own [media library](#the-media-library) count as well.
+
 ### Suspend, export and delete a site
 
 **Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too, and an upload whose bytes end after it is refused and not kept. `cms:due` publishes no scheduled entry of the site until it is active again.
@@ -1260,6 +1298,90 @@ On `vercel` the CDN keeps the answers of a `swr` or `cache` rule too, by host an
 A domain is kept in lower case and an IDN as punycode, so `München.de` is `xn--mnchen-3ya.de`. Each change writes an audit row with the action `domain`; the one of a domain that was lost names no user. `record` is left out for the site's first address, and `lostAt` is the time the domain went to another site.
 
 `GET /_hamur/cms/domains/check?domain=<host>`, below `app.baseURL`, tells a TLS terminator whether to request a certificate, such as the `ask` of Caddy's on-demand TLS: 200 for a verified domain of a site that is `active` or `suspended`, whatever its suffix, 404 for anything else, both without a body. It answers on every host, since the terminator asks at the server's own address. It asks the tenant source, so an answer is kept 30 seconds and a miss 5. The host of the base site is not a site's domain and answers 404: give it a certificate of its own.
+
+### Messages of refused requests
+
+The messages the sections above do not show. Each answer is `{ "message" }` with the status. The values in them are examples.
+
+**Collections and their schemas.** A problem of a schema names its place, `schema.properties.title`:
+
+| Status | Message                                                                                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 400    | `name must start with a small letter and hold at most 64 letters and digits (got "Events")`                                                                                                      |
+| 400    | `type must be "page" or "data" (got "x")`, `singleton must be a boolean (got "yes")`, `a collection has no key "x"`                                                                              |
+| 409    | `posts is a collection of the app; choose another name`, `the collection "events" exists already`                                                                                                |
+| 409    | `This collection changed since you opened it (version 1, now 2). Reload to see the changes.`                                                                                                     |
+| 404    | `no collection "events" on this site`                                                                                                                                                            |
+| 422    | `schema must be a JSON Schema of type "object" (got "x")`, `schema.properties.a must be a JSON Schema object (got 1)`                                                                            |
+| 422    | `schema.properties.a must have a type or an enum`, `schema.properties.a.type must be one of string, number, integer, boolean, object, array (got "null")`                                        |
+| 422    | `schema.properties.a.type must be "array", the Markdown AST of x-hamur-cms "markdown" (got "object")`                                                                                            |
+| 422    | `schema.properties.a.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got "x")`                                                                           |
+| 422    | `schema.properties.a.format must be "date" or "date-time" (got "email")`                                                                                                                         |
+| 422    | `schema.properties.a.enum must list at least one value (got [])`, `schema.properties.a.enum lists 501 values; it takes at most 500`, `schema.properties.a.enum[3] is longer than 200 characters` |
+| 422    | `schema.required names "b", which is not in properties`, `schema.required names "a" twice`                                                                                                       |
+| 422    | `schema has a field "id", which every entry has; choose another name`, `schema has a field "toc", which every page has; choose another name`                                                     |
+| 422    | `schema has a field "a.b"; a field is 1 to 100 characters without ".", "[", "]" or "$"`                                                                                                          |
+| 422    | `schema has more than 500 fields`, and `… nests more than 8 deep` with the place                                                                                                                 |
+
+**The source of a document**, with the line where it is known:
+
+| Status | Message                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------ |
+| 422    | `Callout is no block of this site: a block is a component whose propsSchema gives a JSON Schema` |
+| 422    | `"x" is not a prop Callout declares`, `"style" cannot be the name of a slot of Callout`          |
+| 422    | `A link is a path, or a URL of http, https, mailto, tel or sms (got "javascript:x")`             |
+| 422    | `An image is a path, or a URL of http or https (got "data:x")`                                   |
+| 422    | `"onclick" cannot be an attribute of "a"`                                                        |
+
+**Entries, dates and reviews:**
+
+| Status | Message                                                                                                                                                                             |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `at or until must be sent: the date to move`, `at must be later than now (got 2026-01-02T03:04:05.000Z)`                                                                            |
+| 400    | `review must be "requested" or "changes" (got "x")`, `note must be a text of 1 to 2000 characters that says what to change`                                                         |
+| 400    | `from must be the version of a revision, or "file" (got "x")`, `to must be the version of a revision (got "x")`, `revision must be the version of a revision, an integer (got "x")` |
+| 400    | `cursor must be a cursor this API returned`, `entry must be a collection and an id, such as posts/a (got "x")`                                                                      |
+| 409    | `posts/a is not from a file`, for a comparison with the file                                                                                                                        |
+| 409    | `posts/a is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"`                                                                |
+
+**Media:**
+
+| Status | Message                                                                                                                                                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `name must be a file name of 1 to 255 characters, without "/" (got "a/b")`, `folder must be "" or names with "/" between them, such as "blog/2026" (got "/")`                                                   |
+| 400    | `type must be a media type such as "image/png" (got "png")`, `bytes must be the size of the file, an integer from 1 (got 0)`, `replaces must be the id of a file (got 1)`                                       |
+| 400    | `an upload has no key "x"; it takes name, type, bytes, folder and replaces`, `a file has no key "x" to change; it takes name, folder, alt and focal`                                                            |
+| 400    | `focal must be null or { x, y }, each from 0 to 1 (got {"x":2})`, `version must be the version of the file you opened, an integer (got "x")`, `upload must be the id of the upload that takes the file's place` |
+| 409    | `a.png was uploaded already`, `a.png is in the trash; restore it first`                                                                                                                                         |
+| 409    | `a.png changed since you opened it (version 1, now 2). Reload to see the changes.`                                                                                                                              |
+| 409    | `a.png is used by 3 entries; send confirm: true to move it to the trash`, or `to delete it`                                                                                                                     |
+
+**Menus, redirects, settings and sites:**
+
+| Status | Message                                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `items[0].label must be a string that is not empty (got "")`, `items[0].entry must be "<collection>/<id>" (got "a")`                  |
+| 409    | `This menu changed since you opened it (version 1, now 2). Reload to see the changes.`                                                |
+| 400    | `from must be a path on this site, one "/" first, at most 512 characters, without a query or fragment (got "a")`                      |
+| 404    | `no redirect from "/x" on this site`                                                                                                  |
+| 422    | `settings.timeZone must be the IANA name of a time zone, such as "Europe/Istanbul" (got "x")`                                         |
+| 400    | `settings has no key "x" this API saves`                                                                                              |
+| 409    | `An export of this site is being made; it is listed once it is done`                                                                  |
+| 400    | `a site has no key "x" this API changes`, `a delete has no key "x"; it takes withoutExport`, `withoutExport must be true (got false)` |
+| 409    | `Site "a" is active; only a deleted one is removed without an export`                                                                 |
+| 409    | `Site "a" can be restored until 2026-02-01T00:00:00.000Z; it is removed without an export only after that`                            |
+
+**Log lines** that ask nothing of you, since a later run heals them:
+
+| Line                                                                                                     | Healed by            |
+| -------------------------------------------------------------------------------------------------------- | -------------------- |
+| `cms: entry a of a was written but not announced; the next sweep announces it`                           | `cms:due`            |
+| `cms: a menu of a was written but not announced; the next sweep announces it`                            | `cms:due`            |
+| `cms: media file <id> of site a was changed but not announced; the next sweep announces it`              | `cms:due`            |
+| `cms: the settings of a were saved but not announced; cached answers that read them change within 600 s` | the age of the entry |
+| `cms: the requests of site a could not be counted; the next write adds them`                             | the next write       |
+| `cms: the entries of site "a" could not be counted; the next cms:purge counts them`                      | `cms:purge`          |
+| `cms: site "a" could not be removed; the next cms:purge goes on with it`                                 | `cms:purge`          |
 
 ## `@hamur/cms/server`
 
@@ -1411,17 +1533,22 @@ The entry has no exports, and an app imports nothing from it. The browser code o
 ```ts
 function runCmsCommand(
   args: {
-    command: "init" | "migrate" | "pull" | "export"
+    command: "init" | "migrate" | "pull" | "export" | "import"
     to?: string
     site?: string
     token?: string
+    format?: string
+    file?: string
+    map?: string[]
+    path?: string[]
+    dryRun?: boolean
     out(line: string): void
   },
   hamur: HamurContext,
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`; `import` writes the [WordPress export](#import-from-wordpress) `file`, whose `format` is `wxr`, to the site at `to`, with `map` and `path` as the options of the command give them. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

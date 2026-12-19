@@ -3,6 +3,7 @@ import { DiagnosticError } from "hamur/kit"
 import { HAMUR_E7130 } from "./diagnostics/HAMUR_E7130.ts"
 import { HAMUR_E7131 } from "./diagnostics/HAMUR_E7131.ts"
 import type { ListedExports } from "./server/export.ts"
+import { LOOPBACK, siteOf } from "./site-option.ts"
 
 export interface ExportCommand {
   /** The file the archive is written to. */
@@ -16,13 +17,6 @@ export interface ExportCommand {
 /** How often the site is asked whether its archive is there, and how long at most. */
 const POLL_MS = 2000
 const PATIENCE_MS = 3_600_000
-/** The hosts of this machine, which alone are asked over plain http. */
-const LOOPBACK = ["localhost", "127.0.0.1", "[::1]"]
-
-const siteOf = (site: string | undefined): URL | undefined => {
-  const url = site === undefined ? null : URL.parse(site)
-  return url && /^https?:$/.test(url.protocol) ? url : undefined
-}
 
 /** Writes an archive beside `to` and moves it there once all its bytes came, so one that broke off leaves the last good file. */
 async function download(

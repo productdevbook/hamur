@@ -59,7 +59,7 @@ export const FIRST_PARTY_MODULES: FirstPartyModule[] = [
   entry("alpine", "/alpine", "Alpine.js for html apps", ["html"]),
   entry("auth", "/auth", "Sessions, providers and guards"),
   entry("blob", "/blob", "File storage with drivers"),
-  entry("cms", "/api-reference/cms", "Pages, posts and media edited in an admin; needs content, db, auth and blob"),
+  entry("cms", "/cms", "Pages, posts and media edited in an admin; needs content, db, auth and blob"),
   entry(
     "content",
     "/content",

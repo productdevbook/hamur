@@ -2174,3 +2174,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_W7129](/errors/HAMUR_W7129) | A media file is left out of a static build |  |
 | [HAMUR_E7130](/errors/HAMUR_E7130) | hamur cms export lacks an option |  |
 | [HAMUR_E7131](/errors/HAMUR_E7131) | hamur cms export could not fetch the export |  |
+| [HAMUR_E7132](/errors/HAMUR_E7132) | hamur cms import wxr lacks an option |  |
+| [HAMUR_E7133](/errors/HAMUR_E7133) | hamur cms import cannot read the file |  |
+| [HAMUR_E7134](/errors/HAMUR_E7134) | hamur cms import was stopped by the site |  |
+| [HAMUR_E7135](/errors/HAMUR_E7135) | An option of hamur cms import has another form |  |

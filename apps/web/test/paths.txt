@@ -58,6 +58,15 @@
 /changelog
 /cli
 /cli-output
+/cms
+/cms/admin
+/cms/collections
+/cms/components
+/cms/live-editing
+/cms/publishing
+/cms/rights
+/cms/service
+/cms/write-api
 /configuration
 /content
 /contributing
@@ -1903,6 +1912,10 @@
 /errors/HAMUR_E7128
 /errors/HAMUR_E7130
 /errors/HAMUR_E7131
+/errors/HAMUR_E7132
+/errors/HAMUR_E7133
+/errors/HAMUR_E7134
+/errors/HAMUR_E7135
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

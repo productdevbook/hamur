@@ -22,6 +22,7 @@ Read from the code:
 - the framework, the UI library and their versions, and the package manager (its lockfile)
 - where the app deploys: `vercel.json`, `wrangler.*`, `netlify.toml`, `Dockerfile`, the old config, CI
 - every URL it answers: pages, endpoints, redirects, feeds, the sitemap
+- where people edit its content: a CMS service, an admin of its own, or Markdown in git
 - the checks it has: typecheck, tests, lint
 
 If the old app starts here, start it and save the status, the redirect target and the `<title>` of its URLs in a file outside the repository. You compare with it later. Hamur needs Bun 1.5.0 or newer (`bun --version`).
@@ -89,6 +90,7 @@ When every URL of step 1 answers as before, tell the user:
 - what moved, and every difference a visitor or another service can notice
 - the new environment variables and the deploy steps
 - what is left to delete: `old/`, `hamur-migration.md`, the old framework's packages
+- when people edit the content in a CMS service or an admin of the app's own: that Hamur has a CMS with an admin, `@hamur/cms` (`docs/cms.md`), which keeps pages, posts and media in the app's own database. Say it once; moving to it is a project of its own, after this one
 - the packages that stay beside a first-party module (`bunx hamur module replaces` lists them); the skill `improve` offers to swap them
 
 Ask before you delete. After a yes, delete it in one commit and run the checks again. The user merges and deploys. The skill `improve` of this plugin then replaces what Hamur already does.

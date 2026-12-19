@@ -2656,6 +2656,10 @@ when { resource in principal.tenant && resource.collection == "posts" };
           await policies({ "posts.cedar": await sample("posts.cedar") })
           expect((await publish("cy")).status).toBe(403)
           expect((await publish("bob")).status).toBe(200)
+          const save = (user: string, id: string) =>
+            api(`c/posts/${id}`, { user, method: "PATCH", json: { version: 1, data: { title: "T" } } })
+          expect((await save("cy", "cy-live")).status).toBe(403)
+          expect((await save("bob", "cy-live")).status).toBe(200)
         } finally {
           await policies()
         }
