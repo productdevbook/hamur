@@ -60,6 +60,7 @@ export function markdownText(node: MdNode): string {
   const parts: string[] = []
   const visit = (current: MdNode): void => {
     if (typeof current === "string") return void parts.push(current)
+    if (!isMdElement(current)) return
     if (current[0] === "pre" || current[0] === "html") return void parts.push(" ")
     const block = BLOCKS.has(current[0])
     if (block) parts.push(" ")

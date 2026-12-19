@@ -63,6 +63,8 @@ const TAKEN = new Set([
   "review",
   "translation_of",
 ])
+/** The fields of a page the build or a read makes from the entry itself, which its data cannot set. */
+const PAGE_TAKEN = ["stem", "extension", "excerpt", "headings", "toc", "readingTime", "navigationDirs"]
 const PROTOTYPE = new Set(["__proto__", "constructor", "prototype"])
 
 const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
@@ -75,6 +77,12 @@ function nameProblem(at: string, name: string, root: boolean): string | undefine
     return `${at} has a field ${shown(name)}; a field is 1 to ${NAME_MAX} characters without ".", "[", "]" or "$"`
   if (root && TAKEN.has(name)) return `${at} has a field ${shown(name)}, which every entry has; choose another name`
   return undefined
+}
+
+/** The problem of the first field of `schema`, one `schemaProblem` takes, that every page has itself. */
+export function pageSchemaProblem({ properties }: JsonSchema): string | undefined {
+  const name = PAGE_TAKEN.find((field) => isRecord(properties) && Object.hasOwn(properties, field))
+  return name === undefined ? undefined : `schema has a field ${shown(name)}, which every page has; choose another name`
 }
 
 /** The first problem of `value` as the schema at `at`, or `undefined`. */

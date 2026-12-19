@@ -709,6 +709,16 @@ describe("collections made in the admin, per tenant", () => {
       title: "The fair",
       locale: "",
       body: ["root", {}, ["p", {}, "The fair"]],
+      stem: "fair",
+      extension: "",
+      description: "The fair",
+      seo: { title: "The fair", description: "The fair" },
+      navigation: true,
+      draft: false,
+      excerpt: ["root", {}, ["p", {}, "The fair"]],
+      headings: [],
+      toc: [],
+      readingTime: 1,
     }
     const no = (message: string) => [404, { message }]
     for (let round = 0; round < 2; round++) {

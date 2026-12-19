@@ -1,6 +1,6 @@
 /// <reference path="../env.d.ts" />
 import { blocksFingerprint } from "#hamur/cms/blocks"
-import { store } from "#hamur/cms/files"
+import { markdown, store } from "#hamur/cms/files"
 import { connection } from "#hamur/cms/publish"
 import { accessFingerprint, collections, maxBytes, siteTenants, tenancy } from "#hamur/cms/search"
 import { baseURL } from "#hamur/cms/tenancy"
@@ -30,7 +30,14 @@ export const searchIndexes = createSearchIndexes({
   entries: async (tenant, collection) =>
     publishedEntries(
       useDatabase(connection),
-      { tenant, collection, now: new Date(), check: checkEntries },
+      {
+        tenant,
+        collection,
+        now: new Date(),
+        check: checkEntries,
+        // The link a heading gets is no text of it.
+        pages: { ...markdown, headingLinks: false },
+      },
       await mixedFiles(collection),
     ),
   enqueue: (run) => enqueue("cms:search" as TaskName, run as never),

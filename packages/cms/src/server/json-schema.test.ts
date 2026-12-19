@@ -20,6 +20,17 @@ function nested(depth: number, wrap = (value: unknown[]): unknown => value): unk
   return value
 }
 
+test.each(["stem", "extension", "excerpt", "headings", "toc", "readingTime", "navigationDirs"])(
+  "a page collection cannot have a field %s, which its pages have; a data collection can",
+  (name) => {
+    const schema = object({ [name]: { type: "string" } })
+    expect(() => collectionInput({ type: "page", schema }, "name")).toThrow(
+      `schema has a field "${name}", which every page has; choose another name`,
+    )
+    expect(collectionInput({ type: "data", schema }, "name")).toMatchObject({ type: "data" })
+  },
+)
+
 describe("schemaProblem", () => {
   const values = (count: number) => Array.from({ length: count }, (_, index) => `v${index}`)
 

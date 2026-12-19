@@ -680,11 +680,19 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `setDbStore`
 
-`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns. When the app has an access rule, a query of a page collection reaches the store without `skip`, `limit`, `count` and `select`, and `@hamur/content` applies them to the pages the request may read.
+`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns, whose fields may be getters, so a field no query asks for is never made. When the app has an access rule, a query of a page collection reaches the store without `skip`, `limit`, `count` and `select`, and `@hamur/content` applies them to the pages the request may read.
 
 ### `DbStore`
 
 `{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>; merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>; collection?(name: string, event: HamurEvent): Promise<QueriedCollection | undefined>; searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined }`. `query` answers the entries in the query's order, or their number with `count`. `merge` answers a mixed collection's file entries with the rows of the request's site merged over them, which `@hamur/content` then queries in memory. `collection` answers the collection `name` made at run time on the site of `event`, `undefined` without one; it is asked by `queryCollection(event, name)` for a name `content.config.ts` does not have. `searchIndex` answers what reads the search index of a collection for a request's site, `undefined` for a collection without one; `searchCollection` ranks with it. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+
+### `rowPage`
+
+`rowPage(entry: ContentEntry, markdown?: ParseMarkdownOptions, over?: RowFile): ContentEntry`: the entry of a page collection read from a row, with the fields of a [`PageEntry`](#pageentry) a file gives it, made by the same functions. A saved `title`, `description`, `seo`, `navigation` or `draft` counts as frontmatter; `body` with its heading ids, `excerpt`, `headings`, `toc` and `readingTime` come from the row's body, whatever is saved under those names, `stem` is the `id` and `extension` is `""`. Each is made when it is first read. `markdown` is the app's `markdown` config with `site.url` as `siteUrl`; code is not highlighted.
+
+### `RowFile`
+
+`{ file: ContentEntry; body: boolean }`: the file entry a row of a mixed collection is merged over, and whether the row holds a body. Without one the file's document stays; with one a title or a description the build read from the file's body is read from the row's. `stem`, `extension` and `navigationDirs` are the file's.
 
 ### `answerExposed`
 

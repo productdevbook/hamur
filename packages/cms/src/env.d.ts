@@ -81,6 +81,8 @@ declare module "#hamur/cms/files" {
     >
     entries(name: string): Promise<import("@hamur/content").ContentEntry[]>
   }
+  /** The `markdown` options of the app a row's body is read with, and its `site.url`. */
+  export const markdown: import("hamur/markdown").ParseMarkdownOptions
 }
 
 declare module "#hamur/cms/tenancy" {

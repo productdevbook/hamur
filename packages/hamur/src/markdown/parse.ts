@@ -1,27 +1,19 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1320 } from "../shared/diagnostics/build/HAMUR_E1320.ts"
 import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
-import {
-  childrenOf,
-  headingDepth,
-  markdownText,
-  textOf,
-  type MdElement,
-  type MdHeading,
-  type MdNode,
-  type MdRoot,
-} from "./ast.ts"
+import { childrenOf, textOf, type MdElement, type MdHeading, type MdNode, type MdRoot } from "./ast.ts"
 import { splitFrontmatter } from "./frontmatter.ts"
 import {
-  EXTERNAL_LINKS_DEFAULTS,
-  HEADING_LINK_DEPTH,
-  TOC_DEFAULTS,
-  WORDS_PER_MINUTE,
-  type ParseMarkdownOptions,
-} from "./options.ts"
+  addExternalLinks,
+  addHeadingLinks,
+  collectHeadings,
+  documentFields,
+  searchDepthOf,
+  setHeadingIds,
+} from "./document.ts"
+import type { ParseMarkdownOptions } from "./options.ts"
 import { createMarkdownFile, runMarkdownPlugins, type MarkdownPlugins } from "./plugins.ts"
-import { createSlugger } from "./slug.ts"
-import { toc, type TocLink } from "./toc.ts"
+import type { TocLink } from "./toc.ts"
 import { prepass, type PrepassBlock, type PrepassPart } from "./prepass.ts"
 import { highlightBlocks, type HighlightContext } from "./highlight/blocks.ts"
 import { MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
@@ -61,11 +53,9 @@ for (const tag of MARKER_TAGS) {
   MARKERS[tag] = marker
 }
 
-const MORE = "<!--more-->"
 const LABEL = `${INLINE_CLOSE} `
 /** A paragraph of U+FDD1 alone between a text and the definitions carried with it, so nothing on the definitions' side is kept. */
 const MARK = `\n\n${INLINE_CLOSE}\n\n`
-const WORD = /[\p{L}\p{N}]+/gu
 const REFERENCES = new Map<string, string>()
 const ABSOLUTE = /^(?:[a-z][a-z\d+.-]*:|\/|#)/i
 /** Nested lists and quotes have no limit in `Bun.markdown`; the AST is read by recursion, which a deeper tree overflows. */
@@ -170,7 +160,7 @@ export async function parseMarkdownWith(
 
   const file = createMarkdownFile(options.file, source, plugins?.warn ?? (() => {}))
   if (plugins?.remark.length) ast = await runMarkdownPlugins("remark", plugins.remark, ast, file)
-  const searchDepth = (options.toc === false ? undefined : options.toc?.searchDepth) ?? TOC_DEFAULTS.searchDepth
+  const searchDepth = searchDepthOf(options)
   let headings = setHeadingIds(ast, searchDepth)
   if (options.externalLinks) addExternalLinks(ast, options.externalLinks, options.siteUrl)
   if (plugins?.rehype.length) {
@@ -185,35 +175,14 @@ export async function parseMarkdownWith(
     ...(highlightLanguages ? { languages: highlightLanguages } : {}),
     ...(plugins ? { warn: plugins.warn } : {}),
   })
-  const more = ast.findIndex((node, index) => index > 1 && isMore(node))
-  const firstParagraph = ast.find((node, index) => index > 1 && typeof node !== "string" && node[0] === "p") as
-    MdNode | undefined
-  const excerpt: MdRoot | undefined =
-    more !== -1
-      ? ["root", {}, ...(ast.slice(2, more) as MdNode[])]
-      : firstParagraph === undefined
-        ? undefined
-        : ["root", {}, firstParagraph]
-  if (more !== -1) ast.splice(more, 1)
-
-  const firstH1 = options.contentHeading === false ? undefined : headings.find((heading) => heading.depth === 1)?.text
-  const firstP = childrenOf(ast).find((node) => typeof node !== "string" && node[0] === "p")
-  const text = markdownText(ast)
   const document: MarkdownDocument = {
     ast,
     frontmatter,
-    title: typeof frontmatter.title === "string" ? frontmatter.title : firstH1,
-    description:
-      typeof frontmatter.description === "string" ? frontmatter.description : firstP && textOf(firstP).trim(),
-    excerpt,
-    headings,
-    toc: options.toc === false ? [] : toc(headings, { depth: options.toc?.depth ?? TOC_DEFAULTS.depth }),
-    text,
-    readingTime: Math.max(1, Math.ceil((text.match(WORD)?.length ?? 0) / (options.wordsPerMinute ?? WORDS_PER_MINUTE))),
+    ...documentFields(ast, headings, frontmatter, options),
     components: componentNames(ast),
     assets: imageAssets(ast),
   }
-  if (options.headingLinks) addHeadingLinks(ast, options.headingLinks, options.headingLinkDepth ?? HEADING_LINK_DEPTH)
+  if (options.headingLinks) addHeadingLinks(ast, options.headingLinks, options.headingLinkDepth)
   return document
 }
 
@@ -230,73 +199,6 @@ function checkNesting(tree: unknown, file: string | undefined): void {
       throw new DiagnosticError(HAMUR_E1300, { depth: MAX_NESTING }, file ? { at: file } : undefined)
     stack.push([(node as { props?: { children?: unknown } }).props?.children, depth + 1])
   }
-}
-
-/** An `a` whose `href` is absolute `http(s)` with another origin than `siteUrl` (any, without it) gets `target` and `rel`. */
-function addExternalLinks(
-  ast: MdRoot,
-  options: { target?: string; rel?: string[] },
-  siteUrl: string | undefined,
-): void {
-  const target = options.target ?? EXTERNAL_LINKS_DEFAULTS.target
-  const rel = (options.rel ?? EXTERNAL_LINKS_DEFAULTS.rel).join(" ")
-  const origin = siteUrl === undefined ? undefined : new URL(siteUrl).origin
-  const visit = (node: MdNode): void => {
-    if (typeof node === "string") return
-    if (
-      node[0] === "a" &&
-      typeof node[1].href === "string" &&
-      /^https?:\/\//i.test(node[1].href) &&
-      URL.canParse(node[1].href) &&
-      new URL(node[1].href).origin !== origin
-    ) {
-      node[1] = { ...node[1], ...(target === "" ? {} : { target }), ...(rel === "" ? {} : { rel }) }
-    }
-    for (const child of childrenOf(node)) visit(child)
-  }
-  visit(ast)
-}
-
-/** Runs after `text` is read, so the `#` of a prepended anchor is not document text. */
-function addHeadingLinks(ast: MdRoot, mode: "prepend" | "wrap", depths: number[]): void {
-  const visit = (node: MdNode): void => {
-    if (typeof node === "string") return
-    const depth = headingDepth(node)
-    if (depth === undefined) return void childrenOf(node).forEach(visit)
-    if (!depths.includes(depth)) return
-    const href = `#${node[1].id}`
-    if (mode === "prepend") node.splice(2, 0, ["a", { class: "heading-anchor", href, "aria-hidden": "true" }, "#"])
-    else node.splice(2, node.length - 2, ["a", { href }, ...childrenOf(node)])
-  }
-  visit(ast)
-}
-
-function setHeadingIds(ast: MdRoot, searchDepth: number): MdHeading[] {
-  const unique = createSlugger()
-  return collectHeadings(ast, searchDepth, (heading, text) => (heading[1] = { ...heading[1], id: unique(text) }))
-}
-
-/** Every heading gets its id; `headings` lists those at most `searchDepth` component levels deep. */
-function collectHeadings(
-  ast: MdRoot,
-  searchDepth: number,
-  setId?: (heading: MdElement, text: string) => void,
-): MdHeading[] {
-  const headings: MdHeading[] = []
-  const visit = (node: MdNode, level: number): void => {
-    if (typeof node === "string") return
-    const depth = headingDepth(node)
-    if (depth !== undefined) {
-      const text = textOf(node).trim()
-      setId?.(node, text)
-      if (level <= searchDepth) headings.push({ depth, id: typeof node[1].id === "string" ? node[1].id : "", text })
-      return
-    }
-    const inner = MARKDOWN_TAGS.has(node[0]) ? level : level + 1
-    for (const child of childrenOf(node)) visit(child, inner)
-  }
-  visit(ast, 0)
-  return headings
 }
 
 function isMark(node: MdNode): boolean {
@@ -331,18 +233,6 @@ function label(nodes: MdNode[]): MdNode[] {
     else out[0] = rest
   }
   return out
-}
-
-/** `<!--more-->` is an `html` node, or with `markdown.html: false` a paragraph of exactly that text. */
-function isMore(node: MdNode | MdRoot[1]): boolean {
-  if (!Array.isArray(node)) return false
-  const element = node as MdElement
-  return (
-    (element[0] === "html" || element[0] === "p") &&
-    element.length === 3 &&
-    typeof element[2] === "string" &&
-    element[2].trim() === MORE
-  )
 }
 
 function imageAssets(ast: MdRoot): string[] {

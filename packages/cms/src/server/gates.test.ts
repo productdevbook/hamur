@@ -353,7 +353,7 @@ test("a query of a collection made in the admin reads its definition from the ca
     createEntryStore({
       database: () => db,
       request: async (event) => ({ tenant: "base", drafts: false, now: new Date(), event }),
-      app: ["posts"],
+      app: { posts: { type: "page" } },
     }),
   )
   try {
@@ -394,7 +394,7 @@ test("a cached answer that read the collection carries cms:<tenant>:<collection>
     createEntryStore({
       database: () => db,
       request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
-      app: ["posts"],
+      app: { posts: { type: "page" } },
     }),
   )
   try {

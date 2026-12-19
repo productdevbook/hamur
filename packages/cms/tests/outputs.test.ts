@@ -567,10 +567,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           `${guides}\n## What's on\n\n- [Fair](https://a.com/fair): In May\n`,
         )
         expect(await body("http://a.com/llms-full.txt")).toBe("# Start\n\nFrom the file.\n\n---\n\nfair\n")
-        expect(await body("http://b.com/llms.txt")).toEndWith("\n## shows\n\n- [Theirs](https://b.com/theirs)\n")
+        expect(await body("http://b.com/llms.txt")).toEndWith(
+          "\n## shows\n\n- [Theirs](https://b.com/theirs): theirs\n",
+        )
         await publishEntry(writer("a"), "shows", "soon", { version: 1 })
         await announce()
-        expect(await body("http://a.com/llms.txt")).toEndWith("\n## shows\n\n- [Soon](https://a.com/soon)\n")
+        expect(await body("http://a.com/llms.txt")).toEndWith("\n## shows\n\n- [Soon](https://a.com/soon): soon\n")
         const [events] = await listCollections(db, "a")
         await updateCollection(editor, events!, 1, { ...page, schema: { ...schema, title: " " } })
         expect(await body("http://a.com/llms.txt")).toContain("## events\n\n- [Fair]")

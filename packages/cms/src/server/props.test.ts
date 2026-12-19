@@ -463,7 +463,7 @@ describe("a read", () => {
     const store = createEntryStore({
       database: () => db,
       request: async () => ({ tenant: "a", drafts: true, now: new Date() }),
-      app: ["posts"],
+      app: { posts: { type: "data" } },
       check,
     })
     const read = async () => (await store.query("posts", {})) as Array<Record<string, unknown>>
@@ -489,7 +489,7 @@ describe("a read", () => {
     createEntryStore({
       database: () => db,
       request: async () => ({ tenant: "a", drafts: true, now: new Date() }),
-      app: ["posts"],
+      app: { posts: { type: "data" } },
       check,
       blocksFingerprint,
     })
@@ -609,7 +609,7 @@ describe("a read", () => {
       const store = createEntryStore({
         database: () => db,
         request: async () => ({ tenant: "a", drafts: false, now: new Date(), event }),
-        app: ["posts"],
+        app: { posts: { type: "data" } },
         check: createEntryCheck(() => db, list),
         blocksFingerprint: fingerprint,
       })

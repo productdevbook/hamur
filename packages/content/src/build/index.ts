@@ -13,6 +13,7 @@ import type { Logger, StandardSchemaV1 } from "hamur/server"
 import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
+import { descriptionOf, draftOf, navigationFieldOf, seoOf, titleOf } from "../runtime/page-fields.ts"
 import { dataModule } from "./data-module.ts"
 import { isMixed, mixedAtBuild, rowEntryIds, rowsAtBuild, rowsOnly, runTimeMixed, runTimeRows } from "./db.ts"
 import { entryImages, setupImages, withImages, type ImageOutput } from "./image.ts"
@@ -191,10 +192,8 @@ async function buildEntry(
   if (images.used) withImage.add(input.id)
   if (!page || !parsed)
     return { collection: "", id: input.id, stem, extension, ...without(data, ENTRY_FIELDS) } as DataEntry
-  const title = typeof data.title === "string" ? data.title : parsed.title
-  const description = typeof data.description === "string" ? data.description : parsed.description
-  const navigation =
-    data.navigation === false ? false : isObject(data.navigation) ? (data.navigation as PageEntry["navigation"]) : true
+  const title = titleOf(data, parsed)
+  const description = descriptionOf(data, parsed)
   return {
     collection: "",
     id: input.id,
@@ -203,13 +202,9 @@ async function buildEntry(
     path: typeof data.path === "string" && data.path.startsWith("/") ? data.path : (input.path ?? `/${input.id}`),
     title,
     description,
-    seo: {
-      ...(title === undefined ? {} : { title }),
-      ...(description === undefined ? {} : { description }),
-      ...(isObject(data.seo) ? data.seo : {}),
-    } as PageEntry["seo"],
-    navigation,
-    draft: data.draft === true,
+    seo: seoOf(data.seo, { title, description }),
+    navigation: navigationFieldOf(data),
+    draft: draftOf(data),
     ...(input.navigationDirs ? { navigationDirs: input.navigationDirs } : {}),
     ...without(data, PAGE_FIELDS),
     body: parsed.ast,

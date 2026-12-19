@@ -2,6 +2,7 @@ import { llmsFullText, llmsText, rawPath, type LlmsEntry } from "@hamur/content/
 import type { QueryCondition, QueryOperator } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { stringifyMarkdown, type MdRoot } from "hamur/markdown"
+import { withoutHeadingLinks } from "hamur/markdown/internal"
 import {
   cacheTag,
   defineCachedFunction,
@@ -27,6 +28,7 @@ import { settingsOf } from "./tenants.ts"
 export interface PageQuery {
   where(field: string, operator: QueryOperator, value?: unknown): PageQuery
   path(path: string): PageQuery
+  select(...fields: string[]): PageQuery
   all(): Promise<unknown[]>
   first(): Promise<unknown>
 }
@@ -137,6 +139,9 @@ export const pathOf = (entry: unknown): string | undefined => {
   return typeof path === "string" ? path : undefined
 }
 
+/** Whether a body holds nothing: an entry saved without one has an empty document. */
+const isEmpty = (body: unknown): boolean => !body || (Array.isArray(body) && body[0] === "root" && body.length === 2)
+
 /** The published rows of `collections` together from `offset`, newest first, then by collection and id, `limit` at most. */
 function feedRows(tenant: string, collections: readonly string[], now: Date, limit: number, offset: number) {
   return createSqlFragment((dialect, first) => {
@@ -204,7 +209,7 @@ export function createOutputs({
   llmsFull,
 }: OutputOptions) {
   const leaveOut = createLeaveOut(database)
-  const markdown = (body: unknown) => stringifyMarkdown(body as MdRoot, { unwritten: "text" })
+  const markdown = (body: unknown) => stringifyMarkdown(withoutHeadingLinks(body as MdRoot), { unwritten: "text" })
 
   /** The page collections the site made in the admin. */
   const madePages = async (tenant: string) => ((await made?.(tenant)) ?? []).filter(({ type }) => type === "page")
@@ -223,7 +228,7 @@ export function createOutputs({
       const lists = await Promise.all(
         (await pagesOf(tenant)).map(async (collection) => {
           const [entries, rows] = await Promise.all([
-            query(event, collection).all(),
+            query(event, collection).select("id", "path").all(),
             db.sql<{
               id: unknown
               published_at: unknown
@@ -259,7 +264,7 @@ export function createOutputs({
       fork: HamurEvent,
     ): Promise<string | null> {
       const entry = (await query(fillEvent(fork), collection).path(path).first()) as Record<string, unknown> | undefined
-      if (entry?.body === undefined || entry.body === null) return null
+      if (!entry || isEmpty(entry.body)) return null
       const part = { tenant, collection, id: String(entry.id) }
       return (await entryPart(leaveOut, part, rawPath(path), () => markdown(entry.body))) ?? null
     },
@@ -320,7 +325,7 @@ export function createOutputs({
         seen.add(key)
         const source = entry.built
           ? llmsFull[key]
-          : entry.body === undefined || entry.body === null
+          : isEmpty(entry.body)
             ? undefined
             : await entryPart(leaveOut, { tenant, collection: entry.collection, id: entry.id }, "/llms-full.txt", () =>
                 markdown(entry.body),
@@ -406,7 +411,9 @@ export function createOutputs({
       for (const collection of new Set(
         rows.filter(({ data }) => Object.hasOwn(data, FILE_HASH)).map((row) => row.collection),
       ))
-        for (const entry of (await query(event, collection).all()) as Array<{ id: unknown }>)
+        for (const entry of (await query(event, collection).select("id", "title", "description").all()) as Array<{
+          id: unknown
+        }>)
           merged.set(`${collection}\0${String(entry.id)}`, entry)
       const urlOf = (path: string) => new URL(`${origin}${base}${path}`).href
       const items: FeedInput["items"][number][] = []

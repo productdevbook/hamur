@@ -10,9 +10,10 @@ import {
   type SqlFragment,
 } from "hamur/server"
 import { createSqlFragment, declaresAction, isCacheFork, isPrerender, sqlFragment } from "hamur/server/internal"
-import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/db"
+import { QueryError, rowPage, toSql, type DbStore, type QueriedCollection, type SqlTable } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
+import type { ParseMarkdownOptions } from "hamur/markdown"
 import type { Database } from "@hamur/db"
 import { ownFields } from "../body.ts"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
@@ -92,8 +93,10 @@ export interface EntryStoreOptions {
   request?(event: HamurEvent | undefined, collection: string): Promise<EntryRequest>
   /** The most values one statement binds: `100` on a `d1` connection, none on the others. */
   maxValues?: number
-  /** Every collection of `content.config.ts`: a collection a site made in the admin never takes the name of one. */
-  app?: readonly string[]
+  /** Every collection of `content.config.ts`, by name: a collection a site made in the admin never takes the name of one. */
+  app?: Readonly<Record<string, Pick<QueriedCollection, "type">>>
+  /** The `markdown` options and `site.url` of the app, which the fields made from a row's body follow as a file's do. */
+  markdown?: ParseMarkdownOptions
   /** The check the rows are read through, `createEntryCheck`; none by default. */
   check?: EntryCheck
   /** `blocksFingerprint` of the build: the checked rows of a mixed collection are stored for the blocks they were checked with. */
@@ -222,27 +225,53 @@ async function checkedRows(
   })
 }
 
-/** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order; with `files`, those of a mixed collection, its rows merged over them. */
+/** `mergeRows` with the page fields, when `pages` are the options they are read with, in each entry a row changed or added; a file entry alone has them. */
+function mergedEntries(
+  collection: string,
+  files: readonly ContentEntry[],
+  rows: readonly MixedRow[],
+  pages: ParseMarkdownOptions | undefined,
+): ContentEntry[] {
+  const merged = mergeRows(collection, files, rows)
+  if (!pages) return merged
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const fileOf = new Map(files.map((file) => [file.id, file]))
+  return merged.map((entry) => {
+    const row = byId.get(entry.id)
+    const file = fileOf.get(entry.id)
+    return row ? rowPage(entry, pages, file && { file, body: row.body !== undefined }) : entry
+  })
+}
+
+/** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order, those of a page collection with the page fields `pages` gives; with `files`, those of a mixed collection, its rows merged over them. */
 export async function publishedEntries(
   db: Database,
-  { tenant, collection, now, check }: { tenant: string; collection: string; now: Date; check: EntryCheck },
+  {
+    tenant,
+    collection,
+    now,
+    check,
+    pages,
+  }: { tenant: string; collection: string; now: Date; check: EntryCheck; pages?: ParseMarkdownOptions },
   files?: readonly ContentEntry[],
 ): Promise<ContentEntry[]> {
   const asked: EntryRequest = { tenant, drafts: false, now }
   if (files)
-    return mergeRows(
+    return mergedEntries(
       collection,
       files,
       await checkedRows(check, tenant, collection, await mixedRows(db, collection, asked)),
+      pages,
     )
   const rows = await db.sql<
     Record<string, unknown>
   >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
-  return check(
+  const entries = await check(
     tenant,
     collection,
     rows.map((row) => entryOf(db.dialect, collection, row)),
   )
+  return pages ? entries.map((entry) => rowPage(entry, pages)) : entries
 }
 
 const epoch = (value: unknown): number | undefined =>
@@ -293,15 +322,19 @@ export function createEntryStore({
   database,
   request = fromRequest,
   maxValues,
-  app = [],
+  app = {},
+  markdown = {},
   check = async (_tenant, _collection, rows) => [...rows],
   blocksFingerprint = "",
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
-  const collections = createCollectionReader(database, app)
+  const collections = createCollectionReader(database, Object.keys(app))
+  const appCollection = (name: string) => (Object.hasOwn(app, name) ? app[name] : undefined)
+  const pagesOf = (collection: Pick<QueriedCollection, "type"> | undefined) =>
+    collection?.type === "page" ? markdown : undefined
   const made = async (tenant: string, name: string) =>
-    app.includes(name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
+    Object.hasOwn(app, name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
   const published = defineCachedFunction(
     async function cmsMixedRows(tenant: string, collection: string): Promise<PublishedRows> {
       const db = database()
@@ -334,7 +367,7 @@ export function createEntryStore({
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
           : await mixedOf(database(), name, asked)
-      return mergeRows(name, files, rows)
+      return mergedEntries(name, files, rows, pagesOf(appCollection(name)))
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -342,22 +375,19 @@ export function createEntryStore({
       const { tenant, event } = asked
       refusePrerender(name, asked)
       const db = database()
+      const own = await made(tenant, name)
+      const pages = pagesOf(appCollection(name) ?? own)
       const table: SqlTable = {
         name: "cms_entries",
         dialect: db.dialect,
-        columns: COLUMNS,
+        columns: pages ? { ...COLUMNS, stem: "id" } : COLUMNS,
         data: "data",
         conditions: [entryGates(name, asked)],
         ...(maxValues === undefined ? {} : { maxValues }),
       }
       const fragment = toSql(query, table)
       const tagged = event !== undefined && isCacheFork(event)
-      if (tagged)
-        await cacheTag(
-          event,
-          collectionTag(tenant, name),
-          ...((await made(tenant, name))?.singleton ? [settingsTag(tenant)] : []),
-        )
+      if (tagged) await cacheTag(event, collectionTag(tenant, name), ...(own?.singleton ? [settingsTag(tenant)] : []))
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
       const entries = await check(
@@ -367,7 +397,7 @@ export function createEntryStore({
       )
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
-      return entries
+      return pages ? entries.map((entry) => rowPage(entry, pages)) : entries
     },
   }
 }

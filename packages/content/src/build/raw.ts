@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { join } from "node:path"
 import { addTemplate, DiagnosticError, emitPublicAsset, hasModule, useLogger, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
+import { withoutHeadingLinks } from "hamur/markdown/internal"
 import { rawPath } from "../runtime/raw-path.ts"
 import { leftOut } from "./left-out.ts"
 import { llmsFullText, llmsText, pageUrl } from "../runtime/llms.ts"
@@ -107,7 +108,7 @@ export async function rawSource(
   index: Pick<ContentIndex, "file" | "body" | "fromRow">,
 ): Promise<string | undefined> {
   if (rowsOnly(collection) || index.fromRow(entry.collection, entry.id))
-    return stringifyMarkdown(entry.body, { unwritten: "text" })
+    return stringifyMarkdown(withoutHeadingLinks(entry.body), { unwritten: "text" })
   if (raw === "body") return index.body(entry.collection, entry.id)
   const file = index.file(entry.collection, entry.id)
   return file === undefined ? undefined : Bun.file(file).text()

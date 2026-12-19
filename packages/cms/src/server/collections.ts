@@ -1,7 +1,7 @@
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
-import { DRAFT, schemaProblem, type JsonSchema } from "./json-schema.ts"
+import { DRAFT, pageSchemaProblem, schemaProblem, type JsonSchema } from "./json-schema.ts"
 import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import { SINGLETON_ID } from "./singletons.ts"
 
@@ -88,7 +88,7 @@ export function collectionInput(body: Record<string, unknown>, own: string, curr
   const { type = current?.type, singleton = current?.singleton ?? false, schema = current?.schema } = body
   if (type !== "page" && type !== "data") throw bad(`type must be "page" or "data" (got ${shown(type)})`)
   if (typeof singleton !== "boolean") throw bad(`singleton must be a boolean (got ${shown(singleton)})`)
-  const problem = schemaProblem(schema)
+  const problem = schemaProblem(schema) ?? (type === "page" ? pageSchemaProblem(schema as JsonSchema) : undefined)
   if (problem !== undefined) throw createError({ status: 422, message: problem })
   return { type, singleton, schema: { $schema: DRAFT, ...(schema as JsonSchema) } }
 }
