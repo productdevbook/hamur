@@ -7,7 +7,8 @@ import { appRules } from "../../shared/route-rules.ts"
 import { runtimeName } from "../../presets/index.ts"
 import { bundlesOnce } from "../client-bundle.ts"
 import { REGISTER_SW, registrationMode } from "../service-worker.ts"
-import { serverIslandsImport, serverIslandsOption } from "../islands.ts"
+import { serverIslandsImport, serverIslandsOption, startDocumentsImport, startDocumentsOption } from "../islands.ts"
+import { documentStyleImports } from "../server-only-pages.ts"
 import { discoversLazily, partitionRoutes } from "../route-manifest.ts"
 import { scopedApp, globalAccess, appGlobal } from "../../shared/app-id.ts"
 import {
@@ -173,6 +174,8 @@ export default {
         ...reportsImport(hamur),
         ...webmcpImport(hamur),
         ...serverIslandsImport(hamur),
+        ...startDocumentsImport(hamur),
+        ...(bundlesOnce(hamur) ? documentStyleImports(hamur) : []),
         ...(bundlesOnce(hamur) && registrationMode(hamur) !== false ? [`import ${q(REGISTER_SW)};`] : []),
         ...featureImports(hamur),
         ...routerImports(hamur),
@@ -244,6 +247,7 @@ export default {
           ...reportsOption(hamur),
           ...webmcpOption(hamur),
           ...serverIslandsOption(hamur),
+          ...startDocumentsOption(hamur),
           ...offlineRetryOption(hamur),
           ...featureOption(hamur),
           ...appHeadOption(hamur),

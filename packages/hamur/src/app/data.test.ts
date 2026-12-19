@@ -188,6 +188,12 @@ test("fetchPayload returns the island keys a payload file names and drops a malf
   }
 })
 
+test("fetchPayload returns the document components a payload file names", async () => {
+  const file = (documentComponents: unknown) => answer({ route: "docs", data: {}, state: {}, documentComponents })
+  const read = await fetchPayload("/docs/_payload.json", undefined, file(["alert", 3, "my-card"]))
+  expect(read.type === "data" && read.documentComponents).toEqual(["alert", "my-card"])
+})
+
 test("a payload file of another build is a full load once the client knows its build id", async () => {
   const file = (buildId?: string) =>
     answer({ route: "about", data: { about: { v: 2 } }, state: {}, ...(buildId ? { buildId } : {}) })

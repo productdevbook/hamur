@@ -15,6 +15,9 @@ export const PREFETCHED_MARK = "data-hamur-prefetched"
 /** A stylesheet is a link or an inlined `<style data-hamur-href>`; route CSS carries `data-hamur-css` on either. */
 const STYLESHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
 const ROUTE_SHEETS = "link[data-hamur-css], style[data-hamur-css]"
+/** The stylesheets of document components stay for the document's life, in front of every page's. */
+const PLACED_SHEETS = `${ROUTE_SHEETS}, [data-hamur-component]`
+const ofComponent = (sheet: Element) => sheet.getAttribute("data-hamur-component") !== null
 const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href") ?? ""
 
 /** What the stylesheets and the head of a navigation read of `createNavigator`'s closure. */
@@ -78,6 +81,10 @@ export function createAssets(context: AssetsContext) {
     return keys.every((key) => knownCss.has(key)) ? cssList(keys.map((key) => knownCss.get(key))) : undefined
   }
 
+  /** Whether `url` is the stylesheet of the root or of a layout, whose place is in front of the document components'. */
+  const aroundPage = (url: string): boolean =>
+    [...knownCss].some(([key, known]) => known === url && (key === "root" || key.startsWith("layout/")))
+
   function stylesheet(url: string): Element | undefined {
     return Array.from(document.querySelectorAll(STYLESHEETS)).find((sheet) => sheetURL(sheet) === url)
   }
@@ -120,8 +127,14 @@ export function createAssets(context: AssetsContext) {
         .slice(at + 1)
         .map(stylesheet)
         .find((element) => element !== undefined)
-      const last = Array.from(document.querySelectorAll(ROUTE_SHEETS)).at(-1)
-      if (next) next.before(link)
+      const placed = Array.from(document.querySelectorAll(PLACED_SHEETS))
+      const component = aroundPage(url)
+        ? placed.find((sheet) => ofComponent(sheet) && sheet.getAttribute("data-hamur-css") === null)
+        : undefined
+      const last = placed.at(-1)
+      if (component && !(next && placed.indexOf(next) >= 0 && placed.indexOf(next) < placed.indexOf(component)))
+        component.before(link)
+      else if (next) next.before(link)
       else if (last) last.after(link)
       else document.head.append(link)
       added.push(link)
@@ -136,6 +149,7 @@ export function createAssets(context: AssetsContext) {
   /** A stopped navigation removes the links it added that the page on screen does not list. */
   function dropStyles(id: number, added: Element[]): void {
     for (const link of added) {
+      if (ofComponent(link)) continue
       const url = sheetURL(link)
       if (!shown().has(url) && !keptForNewer(id, url)) link.remove()
     }
@@ -146,6 +160,7 @@ export function createAssets(context: AssetsContext) {
     if (!cssURL) return
     const kept = (shownCss = new Set(urls))
     for (const link of document.querySelectorAll(ROUTE_SHEETS)) {
+      if (ofComponent(link)) continue
       const url = sheetURL(link)
       if (!kept.has(url) && !keptForNewer(id, url)) link.remove()
     }

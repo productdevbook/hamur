@@ -4,6 +4,8 @@ import type { LazyRoute } from "../../app/routes.ts"
 import { chunkClosure } from "../chunk-closure.ts"
 import {
   chunkTable,
+  clientDocumentComponents,
+  documentComponentAssets,
   islandAssets,
   islandModules,
   islandPayloadKeys,
@@ -132,6 +134,29 @@ test("an island page names the chunks of the island plugins it lists, and none o
   expect(table!["#shop-chunk/plugin01"]).toBe("/_hamur/plugin.js")
   expect(table!["#shop-chunk/side0001"]).toBeUndefined()
   expect(table!["#shop-chunk/islands/vue/Card"]).toBe("/_hamur/card.js")
+})
+
+test("the components a page's documents took bring their chunks and stylesheets, a chunk the client does not hold its stylesheet alone", () => {
+  const build: Manifest = {
+    ...manifest,
+    documentComponents: {
+      alert: { js: ["/_hamur/side.js"], css: ["/_hamur/alert.css"] },
+      secret: { js: [], css: ["/_hamur/secret.css"] },
+    },
+  }
+  const names = ["alert", "gone", "secret"]
+  const components = documentComponentAssets(build, names, true)
+  expect(components).toEqual({ js: ["/_hamur/side.js"], css: ["/_hamur/alert.css", "/_hamur/secret.css"] })
+  expect(documentComponentAssets(build, names, false).js).toEqual([])
+  expect(clientDocumentComponents(build, names)).toEqual(["alert"])
+  expect(clientDocumentComponents({ ...manifest, documentComponents: {} }, names)).toEqual([])
+  expect(clientDocumentComponents(manifest, names)).toEqual(names)
+  expect(documentComponentAssets(build, ["constructor"], true)).toEqual({ js: [], css: [] })
+  expect(clientDocumentComponents(build, ["constructor"])).toEqual([])
+  const assets = routeAssets(build, [route("docs")], undefined, false, [], components)
+  expect(assets.js).toContain("/_hamur/side.js")
+  expect(assets.componentCss).toEqual(components.css)
+  expect(routeAssets(build, [route("docs")]).js).not.toContain("/_hamur/side.js")
 })
 
 test("a build without chunk keys or islands writes no table", () => {

@@ -11,7 +11,9 @@ import { VIRTUAL_NAMESPACE, virtualKey, virtualKeys } from "./vfs.ts"
 export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
 export const APP_MODULES_INPUT = "hamur-virtual:#hamur/app-modules"
 export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
+export const COMPONENT_CHUNKS_INPUT = "hamur-virtual:#hamur/component-chunks"
 export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
+const MARKDOWN_COMPONENTS_INPUT = "hamur-virtual:#hamur/markdown-components"
 const ERROR_PAGE_INPUT = "hamur-virtual:#hamur/error-page"
 
 /** The error of a client build with no output for the virtual module `input`: the key its path is looked up by, and each entry point Bun reported with its key. */
@@ -42,8 +44,10 @@ export interface ManifestOptions {
   islands?: Array<{ key: string; file: string }>
   /** The libraries whose islands read the islands' app (`islandAppLibraries`). */
   islandAppLibraries?: string[]
-  /** The modules of server-only components and server islands whose stylesheets the endpoints answer, entries of the build with no code. */
-  serverStyles?: Array<{ kind: "component" | "island"; name: string; file: string }>
+  /** The modules of server-only components and server islands whose stylesheets the endpoints answer, and of the components a document links them for, entries of the build with no code. */
+  serverStyles?: Array<{ kind: "component" | "island" | "document"; name: string; file: string }>
+  /** The component files documents name, whose chunks exist when the build read their list. */
+  documentComponents?: Array<{ name: string; file: string }>
   /** The registration script, a file entry of the build beside the client entry. */
   registration?: string
   /** The app plugin files that run in the browser before the app mounts. */
@@ -77,6 +81,7 @@ export function createManifest({
   islands = [],
   islandAppLibraries = [],
   serverStyles = [],
+  documentComponents = [],
   registration,
   plugins = [],
   chunkURLs = {},
@@ -205,19 +210,30 @@ export function createManifest({
       appLibraries: islandAppLibraries,
     }
   }
+  const documents: NonNullable<Manifest["documentComponents"]> = {}
+  const documentChunks: string[] = []
+  if (metafile.inputs[MARKDOWN_COMPONENTS_INPUT])
+    for (const { name, file } of documentComponents) {
+      const chunk = byEntry.get(realPath(file))
+      if (!chunk) continue
+      documents[name] = assets(chunk)
+      documentChunks.push(chunk)
+    }
   if (serverStyles.length) {
     const found: NonNullable<Manifest["serverStyles"]> = { components: {}, islands: {} }
     for (const { kind, name, file } of serverStyles) {
       const chunk = byEntry.get(realPath(file))
+      const described = kind === "document" ? "Markdown component" : `server ${kind}`
       if (!chunk)
-        throw new Error(
-          `The client build produced no chunk for the stylesheets of the server ${kind} ${name} (${file}).`,
-        )
+        throw new Error(`The client build produced no chunk for the stylesheets of the ${described} ${name} (${file}).`)
       const bundle = outputs[chunk]!.cssBundle
-      if (bundle) (kind === "component" ? found.components : found.islands)[name] = [url(bundle)]
+      if (bundle && kind === "document") {
+        if (!Object.hasOwn(documents, name)) documents[name] = { js: [], css: [url(bundle)] }
+      } else if (bundle) (kind === "component" ? found.components : found.islands)[name] = [url(bundle)]
     }
     if (Object.keys(found.components).length || Object.keys(found.islands).length) manifest.serverStyles = found
   }
+  if (documentComponents.length || Object.keys(documents).length) manifest.documentComponents = documents
   if (registration) {
     const chunk = byEntry.get(realPath(registration))
     if (!chunk)
@@ -247,7 +263,10 @@ export function createManifest({
       [...byEntry].flatMap(([input, chunk]) => (input.startsWith("hamur-virtual:") ? [chunk] : [])),
     )
     // A dynamic import of a page or a layout is a navigation's, not this chunk's render; a generated module is held by what it serves.
-    const librariesOf = reachedValues(outputs, reference, new Set(components), generated)
+    // The list loads its components by their chunk keys, which no import of the metafile shows.
+    const listed = (path: string) =>
+      (outputs[path]?.inputs[MARKDOWN_COMPONENTS_INPUT]?.bytesInOutput ?? 0) > 0 ? documentChunks : []
+    const librariesOf = reachedValues(outputs, reference, new Set(components), generated, listed)
     const found = new Map<string, Set<string>>()
     const add = (key: string, file: string | undefined) => {
       const chunk = file === undefined ? undefined : byEntry.get(realPath(file))
@@ -288,12 +307,13 @@ export function createManifest({
   return manifest
 }
 
-/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically but for a chunk of `stops`, never through one of `walls`, sorted, each once. */
+/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically (those of `listed` too) but for a chunk of `stops`, never through one of `walls`, sorted, each once. */
 function reachedValues(
   outputs: Bun.BuildMetafile["outputs"],
   of: (input: string) => string | undefined,
   stops: ReadonlySet<string>,
   walls: ReadonlySet<string>,
+  listed: (chunk: string) => readonly string[],
 ): (chunk: string) => string[] {
   const own = new Map<string, string[]>()
   const ownValues = (path: string) => {
@@ -308,7 +328,8 @@ function reachedValues(
     const queue = [chunk]
     for (let at = 0; at < queue.length; at++) {
       for (const value of ownValues(queue[at]!)) found.add(value)
-      for (const dependency of outputs[queue[at]!]?.imports ?? [])
+      const loads = listed(queue[at]!).map((path) => ({ path, kind: "dynamic-import" as const }))
+      for (const dependency of [...(outputs[queue[at]!]?.imports ?? []), ...loads])
         if (
           !seen.has(dependency.path) &&
           !walls.has(dependency.path) &&
@@ -456,7 +477,7 @@ export async function inlineStyleTexts(
   return texts
 }
 
-/** The CSS key of the app modules, the root, each layout, route and route component that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
+/** The CSS key of the app modules, the root, each layout, route, route component and document component that has CSS, and the URL of its file: the chunk graph's `styles` and `css`. */
 export function cssKeys(manifest: Manifest): Record<string, string> {
   const imports: Record<string, string> = {}
   const add = (key: string, css: string[] | undefined) => {
@@ -473,6 +494,8 @@ export function cssKeys(manifest: Manifest): Record<string, string> {
   for (const [name, component] of Object.entries(manifest.outletNotFound ?? {}))
     add(`outlet-not-found/${name}`, component.css)
   for (const [name, component] of Object.entries(manifest.pending ?? {})) add(`pending/${name}`, component.css)
+  for (const [name, component] of Object.entries(manifest.documentComponents ?? {}))
+    add(`component/${name}`, component.css)
   return imports
 }
 

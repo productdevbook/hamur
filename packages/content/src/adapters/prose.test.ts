@@ -9,7 +9,7 @@ test("HAMUR_E5375 is the error of a ContentRenderer without a value in dev", () 
   expect(error.text).toBe("ContentRenderer: value is required")
 })
 
-const FILES = "#hamur/markdown-components"
+const FILES = "#hamur/markdown-prose"
 const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 const transpilers = { ts: new Bun.Transpiler({ loader: "ts" }), tsx: new Bun.Transpiler({ loader: "tsx" }) }
 

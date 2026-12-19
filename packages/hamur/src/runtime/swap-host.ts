@@ -3,6 +3,7 @@ import type { AppContext } from "../app/app.ts"
 import { logClient } from "../app/client-log.ts"
 import { islandPageConfig } from "../app/island-page.ts"
 import { islandFailed, noteIslandCall } from "../app/island-run.ts"
+import { appGlobal } from "../shared/app-id.ts"
 import { cdnURLOf, publicPathOf } from "../shared/public-url.ts"
 import { bounded, type SwapHost, type SwapRuntime } from "./islands.ts"
 
@@ -26,6 +27,9 @@ export function swapHost(runtime: SwapRuntime): SwapHost {
     viewTransition,
     adopt(text, sent) {
       const payload = runtime.adopt(text, sent)
+      const documents = (globalThis as Record<string, unknown>)[appGlobal("_documents")] as
+        { names?: readonly string[] } | undefined
+      if (documents) documents.names = payload.documentComponents ?? []
       const listed = payload.plugins ?? []
       const before = runtime.app(listed.length > 0)
       if (!before) return
