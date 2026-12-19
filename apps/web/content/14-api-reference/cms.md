@@ -861,7 +861,7 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 
 ### Your sites
 
-One user may be a member of many sites, with a role in each. With `cms.tenancy` the admin of every site, and the signup and the platform page, hold the link "All sites" to `<admin.path>/sites` on the base host, at the origin of `site.url`; without a `site.url` or `app.origin` a site shows no link. The page is open to every signed-in user, a member of the base site or not, and lists the user's sites with `GET sites`. A site that is neither `active` nor `suspended` is left out. "Open this site's admin" posts `sites/<id>/handoff` and goes to the link it answers, the handoff above, so the user needs no second sign-in. Each press makes a link of its own. The base site, for a member of it, is a plain link. A site the user is no member of and one that does not exist are the same 404, also for the platform role: `no site "b" that you may open`.
+One user may be a member of many sites, with a role in each. With `cms.tenancy` the admin of every site, and the signup and the platform page, hold the link "All sites" to `<admin.path>/sites` on the base host, at the origin of `site.url`; without a `site.url` or `app.origin` a site shows no link. The page is open to every signed-in user, a member of the base site or not, and lists the user's sites with `GET sites`. A site that is neither `active` nor `suspended` is left out of `items`; for an admin of a deleted one, until its days of grace are over, `deleted` holds `{ id, name, removesAt, exportURL }`, where `exportURL` is the signed link to its [export](#suspend-export-and-delete-a-site) once that is made. "Open this site's admin" posts `sites/<id>/handoff` and goes to the link it answers, the handoff above, so the user needs no second sign-in. Each press makes a link of its own. The base site, for a member of it, is a plain link. A site the user is no member of and one that does not exist are the same 404, also for the platform role: `no site "b" that you may open`.
 
 On a site's host `sites`, `platform` and `signup` are neither pages nor routes. The admin of a site controls the DNS of its domain and could take a visiting member's session cookie there, so a session of one site is worth that site alone. Three things are yours to keep:
 
@@ -873,20 +873,44 @@ On a site's host `sites`, `platform` and `signup` are neither pages nor routes. 
 
 `<admin.path>/platform` on the base host is for the platform role: the users for whom the file of [`cms.users`](#invites) says `platform: true`, asked at every request. Anyone else gets 403 `Only a user with the platform role may manage the sites.`, and on another host there is no such page. No policy gives the role or reads it, and it is no right on a site: the page opens no site's admin, and its verified domains are plain links to the sites. To edit a site, the user needs an invite of its admin.
 
-The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, status, createdAt, domains, usage }`, with `domains` as `{ host, verified, primary }` and `usage` the counts of `cms_usage` by metric. The base site and those of `site.tenants` are in the app's config and not in the list.
+The page lists the sites made at run time, 50 a page by id, and shows nothing of what they hold. Each item of `GET platform` is `{ id, name, plan, status, createdAt, domains, usage }`, with `domains` as `{ host, verified, primary }` and `usage` the counts of `cms_usage` by metric; a deleted site has `removesAt` too. The base site and those of `site.tenants` are in the app's config and not in the list.
 
-`PATCH platform/<id>` changes the plan to one of `cms.plans` and the status between `active` and `suspended`. A suspended site answers the 503 above at once in the instance that changed it and within 30 seconds in the others, and the copies a CDN keeps of it are purged as for a [domain](#custom-domains), with the same `notice` when they cannot be.
+`PATCH platform/<id>` changes the plan to one of `cms.plans` and the status between `active` and `suspended`. A suspended site answers the 503 above at once in the instance that changed it and within 30 seconds in the others, and the copies a CDN keeps of it are purged as for a [domain](#custom-domains), with the same `notice` when they cannot be. `DELETE platform/<id>` [deletes a site](#suspend-export-and-delete-a-site), and a `status` for a deleted one restores it.
 
-| Case                                      | Status | Message                                                                                              |
-| ----------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
-| `plan` is no plan of `cms.plans`          | 400    | `plan must be a plan of cms.plans: "free", "pro" (got "x")`                                          |
-| `status` is another one                   | 400    | `status must be "active" or "suspended" (got "deleting")`                                            |
-| the isolation of the plan is `"database"` | 501    | `Plan "pro" needs a database per site, which is not built yet; choose one whose isolation is "rows"` |
-| the site is `provisioning` or `deleting`  | 409    | `Site "a" is provisioning; only an active or a suspended one is changed`                             |
-| another change of the site came first     | 409    | `Site "a" changed meanwhile. Reload to see the change.`                                              |
-| the site does not exist                   | 404    | `no site "a"`                                                                                        |
+| Case                                                                | Status | Message                                                                                              |
+| ------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `plan` is no plan of `cms.plans`                                    | 400    | `plan must be a plan of cms.plans: "free", "pro" (got "x")`                                          |
+| `status` is another one                                             | 400    | `status must be "active" or "suspended" (got "deleting")`                                            |
+| the isolation of the plan is `"database"`                           | 501    | `Plan "pro" needs a database per site, which is not built yet; choose one whose isolation is "rows"` |
+| the site is `provisioning`, or `deleting` and only the plan is sent | 409    | `Site "a" is provisioning; only an active or a suspended one is changed`                             |
+| a delete of a site that is `provisioning` or `deleting`             | 409    | `Site "a" is deleting; only an active or a suspended one is deleted`                                 |
+| a restore after the days of grace                                   | 409    | `Site "a" was deleted 30 days ago or more; its data is being removed`                                |
+| another change of the site came first                               | 409    | `Site "a" changed meanwhile. Reload to see the change.`                                              |
+| the site does not exist                                             | 404    | `no site "a"`                                                                                        |
 
 A change writes two audit rows with the action `platform`: the base site's names the user, and the site's own names nobody.
+
+### Suspend, export and delete a site
+
+**Suspended.** The public site answers the 503 of [Tenants](#tenants). Its admin opens and reads, and every write there, in `/api/_cms` and through [`cmsEntry`](#cmsentry), is a 403 `This site is suspended; the admin is read-only.`, at once on every instance: the status is read by the batch that writes, so a write that began before the suspend is refused too. `cms:due` publishes no scheduled entry of the site until it is active again.
+
+**Export.** A user who may change the settings makes an archive on the settings page, with `POST exports`, or with [`hamur cms export`](/cli). The task `cms:export` writes it to the blob store as `<tenant>/exports/<time>.tar.gz`, one per site at a time: a new one takes the place of the last. It holds:
+
+| Path                           | What                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `tables/<table>.jsonl`         | every row of the site in every `cms_*` table, one JSON object a line, dates as ISO 8601 |
+| `media/<id>.<extension>`       | each ready file of the media library                                                    |
+| `entries/<collection>/<id>.md` | each entry as Markdown, its fields as frontmatter, drafts and the trash too             |
+
+The secrets of webhooks, the tokens of invites and those of domain checks are left out; users, their passwords and access tokens belong to `@hamur/auth` and are not in it. Members are there by user id, and form submissions and comments with what visitors wrote. A file the blob store does not have is left out and logged.
+
+`GET exports` answers `{ items, pending, failed }`: each item is `{ name, bytes, createdAt, url }`, `pending` is the name of an archive that is being made and `failed` the one whose run failed. `url` is signed for that archive, opens for 24 hours without a session, so share it as you would the archive, and then answers 403 `Invalid or expired link`. A second `POST exports` while one is made is a 409.
+
+**Delete.** The platform role alone deletes a site, on the platform page or with `DELETE platform/<id>`. From then on the site, its admin too, answers the 404 of a host nobody owns, an export of it is asked for, and its admins find the link to that export on the page of [their sites](#your-sites). For `cms.tenancy.graceDays` days, 30 by default, `removesAt` in the answer, the platform role can restore it to `active` or `suspended`.
+
+The task `cms:purge`, at `30 3 * * *` (UTC), then removes the site for good: its files in the blob store below `<tenant>/.media/`, `<tenant>/search/` and `<tenant>/exports/`, the export too, every row of every `cms_*` table, its domains, and last its row of `cms_tenants`, with an audit row of the base site. It removes no site without an export made since the delete, and asks for one instead. Each delete asks for the end of the grace again, and a run that stops is finished by the next. Download the export before `removesAt`. What your app keeps of the site in tables of its own or elsewhere in the blob store is yours to remove. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
+
+A suspend and a delete purge the copies a CDN keeps, at once and again by `cms:due` 35 seconds later, as for a [domain](#custom-domains).
 
 ### Signup
 
@@ -1053,12 +1077,18 @@ Browser code of the live preview. Nothing is exported yet.
 
 ```ts
 function runCmsCommand(
-  args: { command: "init" | "migrate" | "pull"; out(line: string): void },
+  args: {
+    command: "init" | "migrate" | "pull" | "export"
+    to?: string
+    site?: string
+    token?: string
+    out(line: string): void
+  },
   hamur: HamurContext,
 ): Promise<number>
 ```
 
-The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)). Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
+The body of `hamur cms`: the core CLI makes the context (the dev config, or the production one with `--prod`) and calls it, so the core holds no `@hamur/cms` code. `init` copies the [policies of the roles](#roles-and-policies), `cms.cedar`, to `server/policies/`, leaving a file that is there. `migrate` runs `hamur db migrate --connection <cms.connection>`; `pull` writes `.hamur/types/cms.d.ts` ([Collections made in the admin](#collections-made-in-the-admin)); `export` asks the site at `site` for an [archive](#suspend-export-and-delete-a-site) with the access token `token` and writes it to the file `to`. Without `cms()` in `use` it throws `hamur cms needs @hamur/cms: bun add @hamur/cms, then add cms() to use`.
 
 ## `@hamur/cms/diagnostics`
 

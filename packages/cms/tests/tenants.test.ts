@@ -816,6 +816,35 @@ const ROWS: Row[] = [
     own: 403,
   },
   {
+    route: "DELETE admin/api/platform/s on the host of a site",
+    ask: () => ({ path: admin("platform/s"), method: "DELETE", json: {} }),
+    shared: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "DELETE admin/api/platform/s as an admin of the base site",
+    ask: () => ({ path: admin("platform/s"), method: "DELETE", json: {} }),
+    shared: true,
+    on: ["base"],
+    own: 403,
+  },
+  { route: "GET admin/api/exports", ask: () => ({ path: admin("exports") }), shared: true },
+  {
+    route: "POST admin/api/exports as the owner's user signed in on this host",
+    ask: () => ({ path: admin("exports"), method: "POST", json: {}, session: "user" }),
+    other: 403,
+    says: "You are not a member of this site.",
+    refused: true,
+  },
+  {
+    route: "GET admin/api/exports/<own>/<name> without its signature",
+    ask: (o) => ({ path: admin("exports/" + o.id + "/2026-12-18T10-00-00-000Z.tar.gz") }),
+    on: ["a", ...SIGNED_UP],
+    own: 403,
+    other: 404,
+  },
+  {
     route: "POST admin/api/signup on the host of a site",
     ask: () => ({ path: admin("signup"), method: "POST", json: { name: "Taken", slug: "taken" } }),
     shared: true,
@@ -1740,6 +1769,18 @@ for (const runtime of RUNTIMES) {
           const suspended = await asPia("PATCH", "platform/mu", { status: "suspended" })
           expect([suspended.status, jsonOf(suspended)]).toMatchObject([200, { id: "mu", status: "suspended" }])
           expect([await visit(M), await visit(S)]).toEqual([503, 200])
+        } finally {
+          await asPia("PATCH", "platform/mu", { status: "active" })
+        }
+        expect(await visit(M)).toBe(200)
+      })
+
+      test("pia deletes M, whose visitors get the 404 while S answers, and restores it", async () => {
+        const visit = async (site: Site) => (await send(site, site, { path: "/test/posts" })).status
+        try {
+          const deleted = await asPia("DELETE", "platform/mu", {})
+          expect([deleted.status, jsonOf(deleted)]).toMatchObject([200, { id: "mu", status: "deleting" }])
+          expect([await visit(M), await visit(S)]).toEqual([404, 200])
         } finally {
           await asPia("PATCH", "platform/mu", { status: "active" })
         }

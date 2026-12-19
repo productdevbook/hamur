@@ -76,7 +76,7 @@ test("the module is named cms", () => {
 })
 
 test(
-  "the module adds cms:announce, cms:due and cms:search and runs cms:due every minute, after the app's own tasks of that expression",
+  "the module adds cms:announce, cms:due, cms:export and cms:search and runs cms:due every minute, after the app's own tasks of that expression",
   async () => {
     const app = await appOf(Object.values(CALLS), "cms()", {
       "server/tasks/ping.ts":
@@ -86,6 +86,7 @@ test(
     expect(plain.tasks.map(({ name }) => name).filter((name) => name.startsWith("cms:"))).toEqual([
       "cms:announce",
       "cms:due",
+      "cms:export",
       "cms:search",
     ])
     expect(plain.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
@@ -114,6 +115,23 @@ test(
       },
     ])
     expect(hamur.appEvents.listeners.map(({ name, on }) => [name, on])).toEqual([["notify", "cms.published"]])
+  },
+  TIMEOUT,
+)
+
+test(
+  "with cms.tenancy the module adds cms:purge, every night after the app's own tasks of that expression",
+  async () => {
+    const app = await appOf(Object.values(CALLS), TENANCY, {
+      "server/tasks/ping.ts":
+        'import { defineTask } from "hamur/server"\nexport default defineTask({ run: () => "pong" })\n',
+    })
+    const hamur = await createContext({
+      rootDir: app.root,
+      overrides: { scheduledTasks: { "30 3 * * *": ["ping"] } },
+    })
+    expect(hamur.tasks.map(({ name }) => name)).toContain("cms:purge")
+    expect(hamur.options.scheduledTasks).toEqual({ "30 3 * * *": ["ping", "cms:purge"], "* * * * *": ["cms:due"] })
   },
   TIMEOUT,
 )
@@ -547,7 +565,7 @@ test(
     expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
     expect(door).not.toContain("previewHook")
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain(
-      'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","plans":{"free":"rows"},"isolation":"rows"};',
+      'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","plans":{"free":"rows"},"isolation":"rows","graceDays":30};',
     )
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)

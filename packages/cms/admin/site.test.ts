@@ -543,6 +543,8 @@ test("the platform page shows plan, status, usage and domains of each site, chan
       return Response.json({ items: [site, made], plans: ["free", "pro"], nextCursor: null })
     const body = JSON.parse(String(init.body)) as Record<string, string>
     writes.push([init.method, url, body])
+    if (init.method === "DELETE")
+      return Response.json({ id: "a", plan: "pro", status: "deleting", removesAt: "2999-01-31T00:00:00.000Z" })
     if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
     return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
   })
@@ -573,14 +575,36 @@ test("the platform page shows plan, status, usage and domains of each site, chan
   await choose("pro")
   expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
   window.confirm = () => true
-  expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual(["Suspend"])
+  expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual([
+    "Suspend",
+    "Delete",
+  ])
   rows()[0]!.querySelector("button")!.click()
   await settle()
   expect(cell(0, 3).textContent).toBe("suspended")
+  const press = async (label: string) => {
+    const buttons = [...rows()[0]!.querySelectorAll("button")]
+    buttons.find(({ textContent }) => textContent === label)!.click()
+    await settle()
+  }
+  window.confirm = () => false
+  await press("Delete")
+  expect(cell(0, 3).textContent).toBe("suspended")
+  window.confirm = () => true
+  await press("Delete")
+  expect([cell(0, 3).textContent, status()]).toEqual([
+    "deleting, removed after 2999-01-31",
+    "Alpha is deleted; its data is removed after 2999-01-31",
+  ])
+  expect([...rows()[0]!.querySelectorAll("button, select")].map(({ textContent }) => textContent)).toEqual(["Restore"])
+  await press("Restore")
+  expect(cell(0, 3).textContent).toBe("active")
   expect(writes).toEqual([
     ["PATCH", "/admin/api/platform/a", { plan: "free" }],
     ["PATCH", "/admin/api/platform/a", { plan: "pro" }],
     ["PATCH", "/admin/api/platform/a", { status: "suspended" }],
+    ["DELETE", "/admin/api/platform/a", {}],
+    ["PATCH", "/admin/api/platform/a", { status: "active" }],
   ])
 })
 
@@ -764,6 +788,37 @@ test("the settings page lists the domains of a site that has them, with the reco
     const none = await mount("/admin/settings", answer, [...can], state)
     expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
   }
+})
+
+test("the settings page lists the exports of the site and asks for one at a time", async () => {
+  const item = {
+    name: "2026-12-18T10-00-00-000Z.tar.gz",
+    bytes: 2_500_000,
+    createdAt: "2026-12-18T10:00:05.000Z",
+    url: "/admin/api/exports/a/x",
+  }
+  let listed: object = { items: [item] }
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return [200, listed]
+    listed = { items: [item], pending: "next" }
+    return [202, { name: "next" }]
+  }
+  const { doc, calls, click } = await mount("/admin/settings", answer, ["Cms::settings"], { exports: true })
+  const lines = () => [...doc.querySelectorAll(".cms-exports > li")].map((line) => line.textContent)
+  expect(lines()).toEqual(["2026-12-18 10:00 UTC 2.5 MB"])
+  expect(doc.querySelector(".cms-exports a")!.getAttribute("href")).toBe(item.url)
+  await click("Make an export")
+  expect(doc.querySelector("main")!.textContent).toContain("An export is being made")
+  await click("Make an export")
+  expect(calls.filter(({ method }) => method === "POST")).toEqual([
+    { method: "POST", url: "/admin/api/exports", body: {} },
+  ])
+  listed = { items: [item], failed: "next" }
+  await click("Refresh")
+  expect(doc.querySelector("main")!.textContent).toContain("The last export could not be made")
+  const none = await mount("/admin/settings", answer, [], { exports: true })
+  expect(none.calls.map(({ url }) => url)).toEqual(["/admin/api/settings"])
 })
 
 test("a domain change whose CDN copies could not be purged says so on the settings page", async () => {
