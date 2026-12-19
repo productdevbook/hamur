@@ -96,6 +96,8 @@ export interface AdminDeps {
   limits?: PlanLimits
   /** The archives of the sites and how one is asked for. */
   exports?: SiteExports
+  /** The code the setup wizard asks for, the same on every instance; unset under `hamur dev`, which asks for none. */
+  setupCode?(): Promise<string>
   /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */
   tenancy?: AdminTenancy
   /** The site of `site.tenants` or the base site with id `tenant`, for the list of the user's sites and the link to it. */

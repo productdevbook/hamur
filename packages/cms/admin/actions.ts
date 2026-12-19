@@ -30,6 +30,7 @@ export const ACTIONS: Readonly<Record<string, string>> = {
   role: "Role changed",
   remove: "Member removed",
   signup: "Site made",
+  setup: "Site set up",
   platform: "Site changed by the platform",
 }
 

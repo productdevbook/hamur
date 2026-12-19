@@ -394,7 +394,7 @@ describe("auth", () => {
   const login = (email: string, password: string) =>
     app.fetch("/auth/login", { method: "POST", headers: json, body: JSON.stringify({ email, password }) })
 
-  test("a password login opens the account page and the data behind requireUser, and the sixth attempt is limited", async () => {
+  test("a password login opens the account page and the data behind requireUser, and the sixth attempt is limited, however the email is spelled", async () => {
     const home = await app.fetch("/", { headers: html })
     expect(home.status).toBe(200)
     expect(await text(home)).toContain("Logged out")
@@ -426,8 +426,9 @@ describe("auth", () => {
     const intoWindow = Date.now() % 60_000
     // rateLimit's 60 s window is aligned to the clock; six attempts that straddle a boundary would start a fresh count.
     if (intoWindow > 50_000) await Bun.sleep(60_000 - intoWindow + 100)
-    for (let attempt = 0; attempt < 5; attempt++) expect((await login("grace@example.com", "guess")).status).toBe(401)
-    expect((await login("grace@example.com", "guess")).status).toBe(429)
+    for (let attempt = 0; attempt < 5; attempt++)
+      expect((await login("grace@example.com" + " ".repeat(attempt), "guess")).status).toBe(401)
+    expect((await login(" Grace@example.com", "guess")).status).toBe(429)
   }, 60_000)
 
   test("GitHub signs a visitor in against a stub provider, and a redirect to another site lands on /", async () => {

@@ -101,6 +101,7 @@ import { shownUsage } from "../usage.ts"
 import { changeMember, listMembers, removeMember } from "./members.ts"
 import { changeTenant, deleteTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
 import { appPathOf, urlOf } from "./shell.ts"
+import { setUp } from "./setup.ts"
 import { offersSignup, signUp } from "./signup.ts"
 import { listSites, openSite } from "./sites.ts"
 import type { AdminCollection, AdminDeps } from "./types.ts"
@@ -961,6 +962,8 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     const { made, site } = await signUp(event, deps, access.user, await bodyOf(event))
     return answer(site, made ? 201 : 200)
   }
+  if (method === "POST" && first === "setup" && collection === undefined)
+    return answer(await setUp(event, deps, access.user), 201)
   if (first === "sites" && action === undefined && onBaseHost(event, deps))
     return sites(event, deps, access.user, [collection, id])
   if (first === "platform" && id === undefined && onBaseHost(event, deps))
@@ -1094,7 +1097,8 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
 /**
  * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the revisions, the trash, the audit log, the collections, the menus, the media library, the redirects, the members, the invites,
  * the domains, the exports and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
- * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. A signed link
+ * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. The setup of a base
+ * site without a row is open to whom `setupFor` lets in. A signed link
  * of an export needs no session. Every write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown; a
  * suspended site takes none.
  */
