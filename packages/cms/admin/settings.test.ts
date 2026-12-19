@@ -14,15 +14,25 @@ const press = (text: string, at = 0) => {
     [at]!.click()
 }
 
-async function mount(feeds: unknown[], editable = true, refuse?: string, webhooks?: unknown[]) {
+/** Each field marked as refused: its row, its value and the line that describes it, which stands in the same field. */
+const refused = () =>
+  all<HTMLInputElement | HTMLSelectElement>("[aria-invalid=true]").map((native) => [
+    all("li").indexOf(native.closest("li")!),
+    native.value,
+    native.closest(".cms-field")!.querySelector(`#${native.getAttribute("aria-describedby")}`)?.textContent,
+  ])
+
+async function mount(feeds: unknown[], editable = true, refuse?: string | string[], webhooks?: unknown[]) {
+  const messages = [refuse ?? []].flat()
   const writes: Array<{ method: string; url: string; type: string | null; body: unknown }> = []
   const api = createApi("/admin", async (url, init = {}) => {
     if (!init.method) return Response.json({ version: 4, feeds, webhooks })
     const body = JSON.parse(String(init.body)) as { version: number }
     writes.push({ method: init.method, url, type: new Headers(init.headers).get("content-type"), body })
-    return refuse === undefined
+    const message = messages.shift()
+    return message === undefined
       ? Response.json({ ...body, version: body.version + 1 })
-      : Response.json({ message: refuse }, { status: 422 })
+      : Response.json({ message }, { status: 422 })
   })
   const collections = [
     { name: "posts", type: "page" as const, schema: {} },
@@ -71,7 +81,7 @@ test("each feed is a row with the page collections; a save sends every feed as J
   expect(writes[1]!.body).toEqual({ version: 5, feeds: [{ path: "/news.xml", collections: ["news"] }] })
 })
 
-test("a 422 shows on the row of the feed it names, and a collection the site no longer has is sent, not dropped", async () => {
+test("a 422 shows beside the field of the feed it names, and a collection the site no longer has is sent, not dropped", async () => {
   const message = 'settings.feeds[1].collections[0] "gone" is not a page collection the CMS stores on this site'
   const feeds = [
     { path: "/a.xml", collections: ["posts"] },
@@ -81,7 +91,26 @@ test("a 422 shows on the row of the feed it names, and a collection the site no 
   press("Save")
   await settle()
   expect(writes[0]!.body).toEqual({ version: 4, feeds })
-  expect(all("li > .cms-error").map(({ textContent }) => textContent)).toEqual(["", message])
+  expect(refused()).toEqual([[1, "gone", message]])
+})
+
+test("a refusal is the notice and, of a whole row, the end of that row too, until the next answer", async () => {
+  const ofRow = 'settings.webhooks[1] has no key "x"'
+  const changed = "These settings changed since you opened them (version 4, now 5). Reload to see the changes."
+  const url = "https://a.example.com/"
+  const webhooks = ["w1", "w2"].map((id) => ({ id, url, events: ["deleted"] }))
+  await mount([], true, [ofRow, changed], webhooks)
+  const lines = () => all<HTMLElement>("li").map((row) => row.querySelector(".cms-error")?.textContent)
+  const notice = () => all('[role="status"]')[0]!.textContent
+  press("Save")
+  await settle()
+  expect([lines(), refused(), notice()]).toEqual([[undefined, ofRow], [], ofRow])
+  press("Save")
+  await settle()
+  expect([lines(), notice()]).toEqual([[undefined, undefined], changed])
+  press("Save")
+  await settle()
+  expect([lines(), notice()]).toEqual([[undefined, undefined], "Saved"])
 })
 
 test("a member the policies do not let save reads the feeds and has no save", async () => {
@@ -91,7 +120,7 @@ test("a member the policies do not let save reads the feeds and has no save", as
   expect(all("[inert]")).toHaveLength(1)
 })
 
-test("a saved webhook keeps its id and shows no secret; Generate fills the field, and a refusal shows on its row", async () => {
+test("a saved webhook keeps its id and shows no secret; Generate fills the field, and a refusal shows beside its field", async () => {
   const saved = { id: "w1", url: "https://a.example.com/", events: ["deleted"] }
   const message = "settings.webhooks[1].url cannot be used: http: is not https:"
   const writes = await mount([], true, message, [saved])
@@ -111,7 +140,7 @@ test("a saved webhook keeps its id and shows no secret; Generate fills the field
     feeds: [],
     webhooks: [saved, { url: "http://b.example.com/", secret: secret!.value, events: ["published"] }],
   })
-  expect(all("li > .cms-error").map(({ textContent }) => textContent)).toEqual(["", message])
+  expect(refused()).toEqual([[1, "http://b.example.com/", message]])
 })
 
 test("without webhooks in the answer an admin reads what they need, and a save sends none", async () => {
