@@ -5,7 +5,6 @@ import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { buildClient } from "./client.ts"
 import { createContext } from "./context.ts"
 import { APP_MODULES_INPUT, CLIENT_ENTRY_INPUT, createManifest, entryImports, noVirtualOutput } from "./manifest.ts"
-import { createVfs, virtualKey } from "./vfs.ts"
 import { chunkClosure } from "../runtime/chunk-closure.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { Manifest } from "./context.ts"
@@ -143,27 +142,17 @@ test.each([0, 16384])(
   },
 )
 
-test("a client build with no output for a virtual entry names the key it looked up and each entry point Bun reported", () => {
-  const root = resolve("/no-output-app")
-  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
-  vfs.set("#hamur/client-entry", "export {};")
-  const path = vfs.path("#hamur/client-entry", "client")
-  const elsewhere = resolve("/elsewhere/client-entry.ts")
+test("a client build with no output for a virtual entry names each entry point Bun reported", () => {
   const metafile = {
     inputs: {},
     outputs: {
-      "./a.js": { bytes: 1, inputs: {}, imports: [], exports: [], entryPoint: elsewhere },
+      "./a.js": { bytes: 1, inputs: {}, imports: [], exports: [], entryPoint: "app/registration.ts" },
       "./b.js": { bytes: 1, inputs: {}, imports: [], exports: [], entryPoint: "hamur-virtual:#hamur/route-chunks" },
       "./c.js": { bytes: 1, inputs: {}, imports: [], exports: [] },
     },
   } as unknown as Bun.BuildMetafile
-  const message = noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)
-  expect(message).toStartWith(
-    "The client build produced no output for #hamur/client-entry: no output has the entry point hamur-virtual:#hamur/client-entry, whose path has the key ",
-  )
-  expect(message).toContain(virtualKey(path))
-  expect(message).toEndWith(
-    `; Bun reported the entry points ${elsewhere} (key ${virtualKey(elsewhere)}), hamur-virtual:#hamur/route-chunks.`,
+  expect(noVirtualOutput(metafile, CLIENT_ENTRY_INPUT)).toBe(
+    "The client build produced no output for #hamur/client-entry: no output has the entry point hamur-virtual:#hamur/client-entry; Bun reported the entry points app/registration.ts, hamur-virtual:#hamur/route-chunks.",
   )
 })
 

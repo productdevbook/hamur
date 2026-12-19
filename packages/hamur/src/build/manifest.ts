@@ -5,7 +5,7 @@ import type { SriAlgorithm } from "../config/types.ts"
 import type { Layout, RouteRecord } from "../scan/types.ts"
 import type { Manifest } from "./context.ts"
 import { metafilePath, realPath } from "./paths.ts"
-import { VIRTUAL_NAMESPACE, virtualKey, virtualKeys } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 
 // Bun reports metafile input paths relative to the process cwd, not to the `root` option.
 export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
@@ -14,16 +14,11 @@ export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
 export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
 const ERROR_PAGE_INPUT = "hamur-virtual:#hamur/error-page"
 
-/** The error of a client build with no output for the virtual module `input`: the key its path is looked up by, and each entry point Bun reported with its key. */
+/** The error of a client build with no output for the virtual module `input`, and each entry point Bun reported. */
 export function noVirtualOutput(metafile: Bun.BuildMetafile, input: string): string {
   const id = input.slice(VIRTUAL_NAMESPACE.length + 1)
-  const keys = virtualKeys(id)
-  const reported = Object.values(metafile.outputs).flatMap(({ entryPoint }) =>
-    entryPoint === undefined
-      ? []
-      : [entryPoint.startsWith(`${VIRTUAL_NAMESPACE}:`) ? entryPoint : `${entryPoint} (key ${virtualKey(entryPoint)})`],
-  )
-  return `The client build produced no output for ${id}: no output has the entry point ${input}, whose path has the key ${keys.length ? keys.join(" or ") : "(none)"}; Bun reported the entry points ${reported.length ? reported.join(", ") : "(none)"}.`
+  const reported = Object.values(metafile.outputs).flatMap(({ entryPoint }) => entryPoint ?? [])
+  return `The client build produced no output for ${id}: no output has the entry point ${input}; Bun reported the entry points ${reported.length ? reported.join(", ") : "(none)"}.`
 }
 
 export interface ManifestOptions {

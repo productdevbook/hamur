@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { composeMappings, decodeInlineMap, splitInlineMap, type SourceMapV3 } from "../shared/sourcemap.ts"
 import { fromRealPath, realPath } from "./paths.ts"
-import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
+import type { BuildTarget } from "./vfs.ts"
 
 export interface TransformContext {
   /** The absolute path; `<namespace>:<path>` for a module of another namespace. */
@@ -342,13 +342,12 @@ export function chainPlugin(steps: readonly ChainStep[], plugin: BunPlugin, opti
               target.onLoad(constraints, async (args) => {
                 const result = (await callback(args)) as OnLoadResult
                 if (!result || !("contents" in result)) return result
-                const id = virtualId(args.path)
-                const namespace = id ? VIRTUAL_NAMESPACE : args.namespace || "file"
-                const path = id ?? args.path
+                const { path } = args
+                const namespace = args.namespace || "file"
                 if (VALUE_NAMESPACES.has(namespace)) return result
                 const seen = steps.filter((step) => step.sees(path, namespace, true))
                 if (!seen.length) return result
-                const loader = result.loader ?? scriptLoader(args.path) ?? args.loader
+                const loader = result.loader ?? scriptLoader(path) ?? args.loader
                 const contents = contentsText(result.contents, loader)
                 if (contents === undefined) return result
                 const out = await runChain(

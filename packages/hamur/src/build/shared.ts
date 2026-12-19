@@ -5,7 +5,7 @@ import { serverOnlyGuard } from "./import-guard.ts"
 import type { Adapter, AdapterBuildContext } from "../adapter/types.ts"
 import { bindPlugins, kitState } from "../kit/context.ts"
 import { withTransforms } from "./transforms.ts"
-import { virtualMetafile, type BuildTarget } from "./vfs.ts"
+import type { BuildTarget } from "./vfs.ts"
 import { importMapExternals } from "./import-map.ts"
 import { peerPlugin } from "./peers.ts"
 import { adapterRoots, libraryPlugins } from "./island-plugins.ts"
@@ -220,7 +220,6 @@ async function bundle(
       throw: false,
     }),
   )
-  if (result.metafile) result.metafile = virtualMetafile(result.metafile)
   if (!result.success) {
     const errors = result.logs.filter((log) => log.level === "error")
     const refusals = hamur ? errors.map((log) => missingDoorExport(hamur, log.message, log.position?.file)) : []

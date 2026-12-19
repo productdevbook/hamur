@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
-import { basename, join } from "node:path"
+import { basename, isAbsolute, join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import type { HamurConfig } from "../packages/hamur/src/config/types.ts"
@@ -97,6 +97,31 @@ test("an onResolve filter keeps the callback away from every other specifier", a
     { build: { plugins: [filtered] } },
   )
   expect([...asked]).toEqual(["virtual:answer"])
+})
+
+test("an onResolve without a namespace sees the imports of Hamur's virtual modules, one for files does not", async () => {
+  const seen = { any: new Set<string>(), file: new Set<string>(), loaded: new Set<string>() }
+  const folders = new Set<boolean>()
+  const watching: Bun.BunPlugin = {
+    name: "watching",
+    setup(builder) {
+      builder.onResolve({ filter: /^#hamur\// }, ({ importer, namespace, resolveDir }) => {
+        if (namespace !== "hamur-virtual") return undefined
+        seen.any.add(importer)
+        folders.add(isAbsolute(resolveDir))
+        return undefined
+      })
+      builder.onResolve({ filter: /^#hamur\//, namespace: "file" }, ({ importer }) => void seen.file.add(importer))
+      builder.onLoad({ filter: /.*/ }, ({ path }) => void seen.loaded.add(path))
+    },
+  }
+  await bundles({ "app/pages/index.ts": `export default () => "x";\n` }, { build: { plugins: [watching] } })
+  expect(seen.any.size).toBeGreaterThan(0)
+  expect([...seen.any].filter((importer) => !importer.startsWith("#hamur/"))).toEqual([])
+  expect([...folders]).toEqual([true])
+  expect(seen.loaded.size).toBeGreaterThan(0)
+  for (const paths of [seen.file, seen.loaded])
+    expect([...paths].filter((path) => path.startsWith("#hamur/"))).toEqual([])
 })
 
 test("defer() holds an onLoad until Bun has loaded every other module", async () => {

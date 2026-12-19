@@ -83,6 +83,11 @@ test("shownPath names a workspace package linked into node_modules by its name, 
   expect(shownPath(app, join(base, "packages/ui/src/x.ts"))).toBe("@acme/ui/src/x.ts")
 })
 
+test("shownPath keeps the name of a virtual module, from any working directory", () => {
+  expect(shownPath(app, "#hamur/routes")).toBe("#hamur/routes")
+  expect(shownPath(app, "hamur-virtual:#hamur/routes")).toBe("hamur-virtual:#hamur/routes")
+})
+
 test("shownPath names any other file from rootDir", () => {
   expect(shownPath(app, join(base, "shared/db.ts"))).toBe("../shared/db.ts")
 })
