@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, dirname, join, resolve } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -970,10 +970,12 @@ test("a virtual module's chunk key is computed from hamur-virtual:<id>, in any b
     ["a", "second"].map(async (name) => {
       const root = join(await mkdtemp(join(tmpdir(), "hamur-chunk-key-")), name)
       dirs.push(dirname(root))
+      await mkdir(root)
       const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
       vfs.set("#hamur/routes", "export default [];")
       const { metafile } = await Bun.build({
         entrypoints: ["#hamur/routes"],
+        root,
         metafile: true,
         plugins: [vfs.plugin("client")],
       })

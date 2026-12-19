@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test"
 import { readdir, readFile } from "node:fs/promises"
-import { basename, isAbsolute, join } from "node:path"
+import { basename, join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import type { HamurConfig } from "../packages/hamur/src/config/types.ts"
@@ -101,24 +101,31 @@ test("an onResolve filter keeps the callback away from every other specifier", a
 
 test("an onResolve without a namespace sees the imports of Hamur's virtual modules, one for files does not", async () => {
   const seen = { any: new Set<string>(), file: new Set<string>(), loaded: new Set<string>() }
-  const folders = new Set<boolean>()
+  const pages = new Set<string>()
   const watching: Bun.BunPlugin = {
     name: "watching",
     setup(builder) {
-      builder.onResolve({ filter: /^#hamur\// }, ({ importer, namespace, resolveDir }) => {
+      builder.onResolve({ filter: /\/pages\/index\.ts$/ }, ({ path, importer, namespace, resolveDir }) => {
         if (namespace !== "hamur-virtual") return undefined
         seen.any.add(importer)
-        folders.add(isAbsolute(resolveDir))
+        pages.add(Bun.resolveSync(path, resolveDir))
         return undefined
       })
-      builder.onResolve({ filter: /^#hamur\//, namespace: "file" }, ({ importer }) => void seen.file.add(importer))
+      builder.onResolve({ filter: /\.ts$/, namespace: "file" }, ({ importer }) => void seen.file.add(importer))
       builder.onLoad({ filter: /.*/ }, ({ path }) => void seen.loaded.add(path))
     },
   }
-  await bundles({ "app/pages/index.ts": `export default () => "x";\n` }, { build: { plugins: [watching] } })
+  await bundles(
+    {
+      "app/pages/index.ts": `import { note } from "../note.ts";\nexport default () => note;\n`,
+      "app/note.ts": `export const note = "x";\n`,
+    },
+    { build: { plugins: [watching] } },
+  )
   expect(seen.any.size).toBeGreaterThan(0)
   expect([...seen.any].filter((importer) => !importer.startsWith("#hamur/"))).toEqual([])
-  expect([...folders]).toEqual([true])
+  expect([...pages].map((page) => page.endsWith(join("app", "pages", "index.ts")))).toEqual([true])
+  expect(seen.file.size).toBeGreaterThan(0)
   expect(seen.loaded.size).toBeGreaterThan(0)
   for (const paths of [seen.file, seen.loaded])
     expect([...paths].filter((path) => path.startsWith("#hamur/"))).toEqual([])
