@@ -29,8 +29,8 @@ Until 1.0 only the latest `0.x` release gets fixes. Every package is released wi
 | Windows                          | Dev supported, CI best effort               |
 
 The latest minor of the current major gets fixes. When 2.0 ships, the last 1.x minor gets security fixes, and nothing else, for 6
-months. A runtime minimum, Bun or Node, rises only in a major. Windows is a best-effort platform: `hamur dev` and `hamur build` are
-supported there, and a Windows-only CI failure does not block a release.
+months. From 1.0 a runtime minimum, Bun or Node, rises only in a major; below 1.0 it rises in a minor. Windows is a best-effort
+platform: `hamur dev` and `hamur build` are supported there, and a Windows-only CI failure does not block a release.
 
 ## Scope
 
