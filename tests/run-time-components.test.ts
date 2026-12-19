@@ -4,7 +4,7 @@ import { basename, join } from "node:path"
 import type { Manifest } from "../packages/hamur/src/build/context.ts"
 import type { ChunkGraph } from "../packages/hamur/src/runtime/preload.ts"
 import { buildFixture, writeDoorFiles, type Fixture } from "./utils/app.ts"
-import { staticGraph, type GraphFile } from "./utils/static-graph.ts"
+import { gzipSizes, staticGraph, type GraphFile } from "./utils/static-graph.ts"
 
 const LIST = "hamur-virtual:#hamur/markdown-components"
 const MARKS = {
@@ -264,3 +264,64 @@ export default function Page() {
     await app.close()
   }
 }, 240_000)
+
+const REACT_APP: Record<string, string> = {
+  "app/components/content/Alert.tsx": `import type { ReactNode } from "react"
+import "./alert.css"
+
+export default function Alert({ children }: { children?: ReactNode }) {
+  return <aside data-mark="${MARKS.alert}">{children}</aside>
+}
+`,
+  "app/components/content/alert.css": sheet("alert"),
+  "app/pages/document.tsx": `import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+
+export default function Page() {
+  return <MarkdownRenderer value={["root", {}, ["alert", {}, "text"]]} />
+}
+`,
+  "app/pages/plain.tsx": "export default function Plain() {\n  return <p>plain</p>\n}\n",
+}
+
+test.each([
+  ["html", "islands-html", { ...COMPONENTS, ...PAGES }, ["/document-alert", "/full"]],
+  ["react", "server-only-pages-react", REACT_APP, ["/document", "/plain"]],
+] as const)(
+  "%s: the entry of the component chunks adds no code to a page, with and without a renderer",
+  async (library, fixture, files, paths) => {
+    /** The first files of each page; without the entry the list imports the components itself. */
+    const measured = async (entry: boolean) => {
+      const app = await buildFixture(fixture, {
+        prepare: (root) => writeDoorFiles(root, { ...files }),
+        config: {
+          hooks: {
+            "build:client:config": (config) => {
+              if (!entry) config.entrypoints = config.entrypoints.filter((id) => id !== "#hamur/component-chunks")
+            },
+          },
+        },
+      })
+      try {
+        return await Promise.all(
+          paths.map(async (path) => {
+            const sizes = gzipSizes(await staticGraph(app.root, await app.html(path)))
+            return { path, requests: sizes.length, bytes: sizes.reduce((sum, { bytes }) => sum + bytes, 0) }
+          }),
+        )
+      } finally {
+        await app.close()
+      }
+    }
+    const without = await measured(false)
+    const own = await measured(true)
+    for (const [at, { path, requests, bytes }] of own.entries()) {
+      const before = without[at]!
+      console.log(
+        `size: ${library} ${path}: ${before.requests} files, ${before.bytes} B gzipped without the entry; ${requests} files, ${bytes} B with it`,
+      )
+      // Each further file costs its own gzip header and import lines.
+      expect(bytes).toBeLessThan(before.bytes + 1024 * Math.max(1, requests - before.requests))
+    }
+  },
+  480_000,
+)
