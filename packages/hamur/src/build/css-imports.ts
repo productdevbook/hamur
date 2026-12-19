@@ -6,10 +6,10 @@ import { importPath, shownPath } from "./paths.ts"
 import { applyEdits, type Edit } from "./source-scan.ts"
 import type { ChainStep } from "./transform-chain.ts"
 
-export const TOKEN =
+const TOKEN =
   /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\\n])*"?|'(?:\\[\s\S]|[^'\\\n])*'?|\burl\((?!\s*["'])(?:\\[\s\S]|[^)\\])*\)|\\[\s\S]|[{}();]/gi
-export const COMMENT = /\/\*[\s\S]*?\*\//g
-export const STYLES = /\.(?:css|s[ac]ss|less|styl)$/
+const COMMENT = /\/\*[\s\S]*?\*\//g
+const STYLES = /\.(?:css|s[ac]ss|less|styl)$/
 const IMPORT_HEAD = /^@import\s*(?:url\(\s*)?$/i
 const IMPORT_URL_HEAD = /^@import\s*$/i
 const BARE_CSS = /^(?![./~#]|[a-zA-Z][a-zA-Z0-9+.-]*:).*\.css$/
