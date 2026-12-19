@@ -109,7 +109,9 @@ export const SlotsContext = createContext<{
 export const OutletValueContext = createContext<unknown>(undefined)
 export const LayoutContext = createContext<ReturnType<typeof layoutOf> | null>(null)
 /** `null` outside an app; `undefined` inside one when the page on screen is not a Markdown or MDX page. */
-export const MarkdownPageContext = createContext<RenderEntry["markdownPage"] | null>(null)
+export const MarkdownPageContext: Context<RenderEntry["markdownPage"] | null> = createContext<
+  RenderEntry["markdownPage"] | null
+>(null)
 
 export interface NavigationSource {
   get(): NavigationState

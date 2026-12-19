@@ -1,63 +1,30 @@
-import { Fragment, createElement, type ComponentType, type ReactNode } from "react"
-import { markdownLink, markdownProse, markdownView, type MdView } from "hamur/adapter"
-import type { MarkdownDocument, MdNode } from "hamur/markdown"
-import { Link } from "./index.ts"
+import { createElement, use, useContext, useDeferredValue, type ComponentType, type ReactNode } from "react"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
+import list from "#hamur/markdown-components"
+import { AppContextContext } from "./context.ts"
+import { renderAgainAfter } from "./lazy-hydration.ts"
+import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
-export interface MarkdownRendererProps {
-  /** A Markdown AST node, a list of nodes, or a document, which renders its `ast`. */
-  value: MdNode | MdNode[] | MarkdownDocument
-  /** Components by Markdown component name (kebab case); each gets the node's props as written, `children` and a prop per named slot. */
-  components?: Record<string, ComponentType<any>>
-  /** Renders `html` nodes, writing what it returns as their inner HTML; without it they are left out. A Markdown page under config `markdown.html` passes the core's Trusted Types writer. */
-  raw?: (html: string) => string
+export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "components"> {
+  /** Components by Markdown component name (kebab case), each in place of its file `app/components/content/<PascalName>.<ext>`; each gets the node's props as written, `children` and a prop per named slot. `false` renders with no component. */
+  components?: Record<string, ComponentType<any>> | false
 }
 
-type Components = Record<string, ComponentType<any>>
+const files = /* @__PURE__ */ documentFiles(list)
 
-const propsOf = (attrs: Record<string, string | true>): Record<string, unknown> => {
-  const { class: className, ...rest } = attrs
-  return className === undefined ? rest : { ...rest, className }
-}
-
-function render(view: MdView, raw: (html: string) => string, components: Components): ReactNode {
-  if (typeof view === "string") return view
-  if ("html" in view)
-    return createElement("hamur-html", {
-      style: { display: "contents" },
-      dangerouslySetInnerHTML: { __html: raw(view.html) },
-    })
-  const children = view.children.map((child) => render(child, raw, components))
-  if ("component" in view) {
-    const component = Object.hasOwn(components, view.component) ? components[view.component] : undefined
-    if (component) {
-      const slots = Object.fromEntries(
-        Object.entries(view.slots).map(([name, views]) => [
-          name,
-          createElement(Fragment, null, ...views.map((slot) => render(slot, raw, components))),
-        ]),
-      )
-      return createElement(component, { ...view.props, ...slots }, ...children)
-    }
-    return view.attrs
-      ? createElement(view.component, propsOf(view.attrs), ...children)
-      : createElement(Fragment, null, ...children)
+/** Renders the Markdown AST with the component files its names have, loaded before it renders; a new `value` keeps the document on screen until its files are loaded. */
+export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): ReactNode {
+  const app = useContext(AppContextContext) ?? undefined
+  const previous = useDeferredValue(value)
+  let shown = value
+  let { components, loading } = documentComponents(app, shown, files, given)
+  if (loading && previous !== value) {
+    shown = previous
+    ;({ components, loading } = documentComponents(app, shown, files, given))
   }
-  const link = markdownLink(view)
-  if (link)
-    return createElement(
-      Link as (props: Record<string, unknown>) => ReactNode,
-      { ...propsOf(link.attrs), to: link.to },
-      ...children,
-    )
-  return createElement(view.tag, propsOf(view.attrs), ...children)
-}
-
-/** Renders the Markdown AST as React elements, an internal link as `Link`, a component node as its component in `components`. */
-export function MarkdownRenderer({ value, components: given = {}, raw }: MarkdownRendererProps): ReactNode {
-  const { value: nodes, components } = markdownProse(value, given, { rename: { class: "className" } })
-  return createElement(
-    Fragment,
-    null,
-    ...markdownView(nodes, { html: raw !== undefined, components }).map((view) => render(view, raw!, components)),
-  )
+  if (loading) {
+    if (app) renderAgainAfter(app.asyncData, loading)
+    use(loading)
+  }
+  return createElement(MarkdownTree, { value: shown, components, raw })
 }
