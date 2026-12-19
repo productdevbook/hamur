@@ -319,6 +319,9 @@ describe("a release against a registry", () => {
   const stub = (manifest: Record<string, unknown>, files: Record<string, string>) =>
     publish(folder({ "package.json": json(manifest), ...files }))
 
+  const stubIcon = (source = "export const icon = 1\n") =>
+    stub({ name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } }, { "src/index.ts": source })
+
   function lines(log: ReturnType<typeof spyOn>): string[] {
     return log.mock.calls
       .map((call: unknown[]) => String(call[0]))
@@ -469,10 +472,7 @@ describe("a release against a registry", () => {
       },
       { "src/index.ts": "export const docs = 1\n" },
     )
-    await stub(
-      { name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } },
-      { "src/index.ts": "export const icon = 1\n" },
-    )
+    await stubIcon()
   }, 60_000)
 
   afterAll(async () => {
@@ -553,19 +553,17 @@ describe("a release against a registry", () => {
   }, 60_000)
 
   test("a patch that removes an export of any package is refused", async () => {
-    const published = registry.get("@hamur/icon")!
     try {
       registry.delete("@hamur/icon")
-      await stub(
-        { name: "@hamur/icon", version: "0.0.2", exports: { ".": "./src/index.ts" } },
-        { "src/index.ts": "export const icon = 1, gone = 2\n" },
-      )
+      await stubIcon("export const icon = 1, gone = 2\n")
       await expect(quietly(() => release(options("0.0.3")))).rejects.toThrow(
         "hamur 0.0.3 is a patch release, but @hamur/icon has a breaking change (removes @hamur/icon gone); release 0.1.0",
       )
       expect(read("packages/icon/package.json").version).toBe("0.0.2")
     } finally {
-      registry.set("@hamur/icon", published)
+      // A second 0.0.2 has the file name of the first one's tarball, so the first one is packed again.
+      registry.delete("@hamur/icon")
+      await stubIcon()
     }
   }, 180_000)
 
