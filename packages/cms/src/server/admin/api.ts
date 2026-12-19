@@ -68,6 +68,7 @@ import {
   listMixedEntries,
   listQuery,
   listTrash,
+  filesOf,
   readEntry,
   type AdminEntry,
   type StoredEntry,
@@ -146,15 +147,15 @@ function versionOf(body: Body, opened = "entry"): number {
   return version
 }
 
-/** A date and time with no offset, which `Date` reads in the zone of the server. */
-const ZONELESS = /T[\d:.]+$/i
+/** The texts `Date` reads the same on every server: an ISO date alone, which is UTC, and a time with its offset. */
+const ZONED = /^\d{4}(?:-\d\d){0,2}$|:\d\d(?:\.\d+)?\s*(?:Z|[+-]\d\d:?\d\d)$/i
 
 function dateOf(body: Body, key: "at" | "until"): Date | null | undefined {
   const value = body[key]
   if (value === undefined || (value === null && key === "until")) return value as null | undefined
   const date = typeof value === "string" ? new Date(value) : undefined
   if (!date || Number.isNaN(date.getTime())) throw bad(`${key} must be an ISO date (got ${shown(value)})`)
-  if (ZONELESS.test(value as string))
+  if (!ZONED.test(value as string))
     throw bad(`${key} must end in its offset, such as "2026-03-29T09:00:00Z" (got ${shown(value)})`)
   return date
 }
@@ -328,10 +329,6 @@ function sentPage({ admin }: AdminDeps, path: unknown): URL {
     throw bad(`path must be a path on this site, one "/" first and never "//" or a scheme (got ${shown(path)})`)
   return answeredAt(admin, url)
 }
-
-/** The file entries of a collection of files and rows, `undefined` for any other. */
-const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
-  mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
 
 /**
  * The entry `id` once `Cms::readDrafts` allows it, `undefined` when there is none. The check loads the row itself, so one that
@@ -742,6 +739,24 @@ async function allowSave(
   return version
 }
 
+/**
+ * The rights a new end asks beside `Cms::schedule`, since it does what they guard: a date on an entry visitors read takes it down then,
+ * and any new end of one whose end has passed makes it public again.
+ */
+async function allowEnd(
+  event: HamurEvent,
+  writer: Writer,
+  entry: { collection: string; id: string },
+  until: Date | null,
+): Promise<void> {
+  const state = await entryState(writer.db, writer.tenant, entry.collection, entry.id)
+  if (!state || (state.status !== "published" && state.status !== "scheduled")) return
+  const now = writer.now!
+  if (!state.publishedAt || state.publishedAt > now) return
+  if (state.unpublishAt && state.unpublishAt <= now) await allow(event, writer.tenant, "Cms::publish", entry)
+  else if (until) await allow(event, writer.tenant, "Cms::unpublish", entry)
+}
+
 /** A collection of the request's site a member changes the entries of. */
 export interface OpenCollection {
   event: HamurEvent
@@ -873,7 +888,7 @@ export const entryChanges = {
         event,
         deps,
         writer.user!,
-        { tenant: writer.tenant, collection, id, files: await filesOf(deps, collection) },
+        { tenant: writer.tenant, collection, id },
         { kind: "approved", version: result.version, publishAt: result.status === "scheduled" ? at! : undefined },
       )
     return result
@@ -884,6 +899,7 @@ export const entryChanges = {
     const at = dateOf(body, "at")
     const until = dateOf(body, "until")
     if (!at && until === undefined) throw bad("at or until must be sent: the date to move")
+    if (until !== undefined) await allowEnd(event, writer, { collection, id }, until)
     return written(
       writer,
       collection,
@@ -904,7 +920,7 @@ export const entryChanges = {
       event,
       deps,
       writer.user!,
-      { tenant: writer.tenant, collection, id, files: await filesOf(deps, collection) },
+      { tenant: writer.tenant, collection, id },
       {
         kind: asked.review,
         version: result.version,

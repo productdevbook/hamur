@@ -43,6 +43,12 @@ test("a zone is an IANA name, not an offset", () => {
   for (const zone of ["", "+03:00", "Mars/Base", 3, null, undefined]) expect(isTimeZone(zone)).toBe(false)
 })
 
+test("a time the clocks show twice is written with its offset, and the ones beside it are not", () => {
+  expect(zonedText("2026-10-25T00:30:00Z", "Europe/Berlin")).toBe("2026-10-25 02:30 Europe/Berlin (UTC+02:00)")
+  expect(zonedText("2026-10-25T01:30:00Z", "Europe/Berlin")).toBe("2026-10-25 02:30 Europe/Berlin (UTC+01:00)")
+  expect(zonedText("2026-10-25T02:30:00Z", "Europe/Berlin")).toBe("2026-10-25 03:30 Europe/Berlin")
+})
+
 test("a moment is written with its zone, west of UTC too", () => {
   expect(zonedText("2026-01-15T14:30:00.000Z", "America/New_York")).toBe("2026-01-15 09:30 America/New_York")
   expect(offsetText(new Date("2026-01-15T14:30:00Z"), "America/St_Johns")).toBe("UTC-03:30")

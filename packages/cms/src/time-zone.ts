@@ -61,6 +61,10 @@ export function offsetText(at: Date, zone: string): string {
   return `UTC${minutes < 0 ? "-" : "+"}${two(Math.floor(size / 60))}:${two(size % 60)}`
 }
 
-/** A moment as the admin and its mails show it: `2026-03-29 14:30 Europe/Istanbul`. */
-export const zonedText = (at: string | Date, zone: string): string =>
-  `${wallTime(new Date(at), zone).replace("T", " ")} ${zone}`
+/** A moment as the admin and its mails show it: `2026-03-29 14:30 Europe/Istanbul`, with the offset for a time the clocks show twice. */
+export function zonedText(at: string | Date, zone: string): string {
+  const moment = new Date(at)
+  const wall = wallTime(moment, zone)
+  const offset = momentsAt(wall, zone).length > 1 ? ` (${offsetText(moment, zone)})` : ""
+  return `${wall.replace("T", " ")} ${zone}${offset}`
+}

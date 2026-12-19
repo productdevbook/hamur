@@ -1,5 +1,4 @@
 import type { Database } from "@hamur/db"
-import type { ContentEntry } from "@hamur/content"
 import { useLogger, type HamurEvent } from "hamur/server"
 import { clearMemo } from "hamur/server/internal"
 import { DEFAULT_TIME_ZONE, zonedText } from "../../time-zone.ts"
@@ -7,7 +6,7 @@ import { mailFromOf } from "../keys.ts"
 import { entryState, iso, readJson, statement, type EntryReview } from "../publish.ts"
 import type { ReviewNotice } from "../review-notice.ts"
 import { userMay } from "./access.ts"
-import { readEntry } from "./entries.ts"
+import { filesOf, readEntry } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
 import { storedSettings, timeZoneOf } from "./settings.ts"
 import { urlOf } from "./shell.ts"
@@ -26,12 +25,11 @@ export interface AdminReview {
   note?: string
 }
 
-/** An entry of the request's site, with the file entries of a collection of files and rows. */
+/** An entry of the request's site. */
 export interface ReviewedEntry {
   tenant: string
   collection: string
   id: string
-  files?: readonly ContentEntry[] | undefined
 }
 
 const ACTION = { requested: "review", changes: "changes" } as const
@@ -95,7 +93,7 @@ export async function tellReview(
   }: Pick<ReviewNotice, "kind" | "version" | "note"> & { publishAt?: Date | undefined },
 ): Promise<void> {
   if (!deps.tellReview) return
-  const { tenant, collection, id, files } = entry
+  const { tenant, collection, id } = entry
   try {
     clearMemo(event)
     const db = deps.db()
@@ -103,7 +101,7 @@ export async function tellReview(
     if (!told.length) return
     const [known, read, { settings }] = await Promise.all([
       knownUsers(deps, [...told, user]),
-      readEntry(db, tenant, collection, id, files),
+      filesOf(deps, collection).then((files) => readEntry(db, tenant, collection, id, files)),
       storedSettings(db, tenant),
     ])
     const { origin, name: siteName } = deps.site(event)

@@ -5,7 +5,8 @@ import { join } from "node:path"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
 import { flushSignedCookies } from "../../../../hamur/src/server/cookie.ts"
 import { DRAFT_COOKIE, readDraftMode } from "../../../../hamur/src/server/draft.ts"
-import { createEvent, eventInternals } from "../../../../hamur/src/server/event.ts"
+import { createLogger } from "../../../../hamur/src/log/index.ts"
+import { createEvent, eventInternals, setServerLogger, useLogger } from "../../../../hamur/src/server/event.ts"
 import type { SiteConfig } from "../../../../hamur/src/shared/site.ts"
 import openBunSql from "../../../../db/src/connectors/bun-sql.ts"
 import openD1 from "../../../../db/src/connectors/d1.ts"
@@ -1690,6 +1691,53 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         }
       })
 
+      test("a write that is stored answers as stored when the files or the notification fail after it", async () => {
+        const lines: string[] = []
+        const previous = useLogger()
+        setServerLogger(createLogger({ sink: { write: ({ msg }) => void lines.push(msg) } }))
+        let isDown = false
+        const broken: AdminDeps = {
+          ...reviewing,
+          mixed: {
+            collections: ["posts"],
+            files: async () => {
+              if (isDown) throw new Error("the files cannot be read")
+              return []
+            },
+            maxRows: 50,
+          },
+          announce: async () => void (isDown = true),
+        }
+        const post = async (path: string, json: unknown, given: AdminDeps) => {
+          isDown = false
+          const { status } = await answerAdminApi(
+            request(`/admin/api/c/posts/d/${path}`, { user: "bob", method: "POST", json }),
+            given,
+          )
+          return status
+        }
+        const down: AdminDeps = { ...reviewing, tellReview: () => Promise.reject(new Error("the mail is down")) }
+        try {
+          await draft()
+          expect((await ask(1))[0]).toBe(200)
+          told = []
+          expect(await post("review", { version: 2, review: "changes", note: "No" }, broken)).toBe(200)
+          expect((await ask(3))[0]).toBe(200)
+          told = []
+          expect(await post("publish", { version: 4 }, down)).toBe(200)
+          expect(await post("unpublish", { version: 5 }, reviewing)).toBe(200)
+          expect((await ask(6))[0]).toBe(200)
+          told = []
+          expect(await post("publish", { version: 7 }, broken)).toBe(200)
+        } finally {
+          setServerLogger(previous)
+        }
+        expect(told).toEqual([])
+        expect(lines.filter((line) => line.startsWith("cms: the review"))).toEqual(
+          Array(3).fill("cms: the review of posts/d of a was written but nobody was told"),
+        )
+      })
+
       test("a review needs a state it knows and a note, word for word", async () => {
         await draft()
         expect(await send("bob", "c/posts/d/review", { version: 1, review: "approved" })).toEqual([
@@ -1724,10 +1772,11 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
         expect((await api("c/posts/e/publish", { method: "POST", json: { version: 1, at } })).status).toBe(200)
         expect(await move({ version: 2 })).toEqual([400, { message: "at or until must be sent: the date to move" }])
-        expect(await move({ version: 2, at: "2999-01-02T09:00" })).toEqual([
-          400,
-          { message: 'at must end in its offset, such as "2026-03-29T09:00:00Z" (got "2999-01-02T09:00")' },
-        ])
+        for (const local of ["2999-01-02T09:00", "2999-01-02 09:00", "2999-01-02 09:00:00.000", "Jan 2 2999 09:00"])
+          expect(await move({ version: 2, at: local })).toEqual([
+            400,
+            { message: `at must end in its offset, such as "2026-03-29T09:00:00Z" (got "${local}")` },
+          ])
         expect(await move({ version: 2, at: "2999-01-03T00:00:00+03:00" })).toEqual([
           200,
           { version: 3, status: "scheduled" },
@@ -1735,6 +1784,36 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await (await api("c/posts/e")).json()).toMatchObject({ publishedAt: "2999-01-02T21:00:00.000Z" })
         const { items } = (await (await api("c/posts")).json()) as { items: unknown[] }
         expect(items).toMatchObject([{ publishedAt: "2999-01-02T21:00:00.000Z", unpublishAt: null }])
+      })
+
+      test("an end on a live entry asks Cms::unpublish too, and a new one on an ended entry Cms::publish", async () => {
+        const until = "2999-01-01T00:00:00.000Z"
+        const ended = () => db.run`update cms_entries set unpublish_at = ${at(1)} where id = 'ended'`
+        const as = async (id: string, json: unknown) =>
+          (await api(`c/posts/${id}/schedule`, { user: "bob", method: "POST", json })).status
+        const without = (action: string) =>
+          policies({
+            "own.cedar": `@id("own") forbid (principal, action == Cms::Action::"${action}", resource) when { principal.role == "editor" };`,
+          })
+        await insert("live", { status: "published", published_at: at(0) })
+        await insert("due", { status: "scheduled", published_at: at(0) })
+        await insert("ended", { status: "published", published_at: at(0) })
+        await insert("later", { status: "scheduled", published_at: new Date("2998-01-01T00:00:00Z") })
+        await ended()
+        try {
+          await without("unpublish")
+          expect(await as("live", { version: 1, until })).toBe(403)
+          expect(await as("due", { version: 1, until })).toBe(403)
+          expect(await as("live", { version: 1, until: null })).toBe(200)
+          expect(await as("later", { version: 1, until })).toBe(200)
+          await without("publish")
+          expect(await as("ended", { version: 1, until: null })).toBe(403)
+          expect(await as("ended", { version: 1, until })).toBe(403)
+          expect(await as("live", { version: 2, until })).toBe(200)
+        } finally {
+          await policies()
+        }
+        expect(await as("ended", { version: 1, until })).toBe(200)
       })
 
       test("the end of a published entry moves, and one in the trash, another site's or changed meanwhile does not", async () => {

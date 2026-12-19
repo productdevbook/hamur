@@ -8,6 +8,11 @@ import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } fro
 import { iso, readJson, statement, type Dialect, type EntryReview, type EntryStatus } from "../publish.ts"
 import { contains } from "../text-match.ts"
 import type { AdminReview } from "./review.ts"
+import type { AdminDeps } from "./types.ts"
+
+/** The file entries of a collection of files and rows, `undefined` for any other. */
+export const filesOf = async ({ mixed }: AdminDeps, collection: string) =>
+  mixed?.collections.includes(collection) ? mixed.files(collection) : undefined
 
 /** The rows one page of a list holds. */
 export const PAGE_SIZE = 50

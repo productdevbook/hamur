@@ -833,19 +833,25 @@ function suite(
       expect(own.map(([name]) => name)).toEqual(["cms.published"])
     })
 
-    test("an end moved once the publish time has come publishes the entry in that write, and the sweep tells nothing more", async () => {
+    test("an end moved once the publish time has come writes the publish the sweep owes first, and the entry is told as published once", async () => {
       const now = new Date()
       const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
       const announce = (announcement: Announcement) => announceEntry(db, announcement)
       await createEntry(writer(now, announce), "posts", post("a"))
       await publishEntry(writer(now, announce), "posts", "a", { version: 1, at: on(1) })
       expect(await rescheduleEntry(writer(on(2), announce), "posts", "a", { version: 2, until: on(4) })).toEqual({
-        version: 3,
+        version: 4,
         status: "published",
       })
       await sweepDue(db, { now: on(3) })
+      expect(await audit("a")).toEqual([
+        ["create", 1, "ada"],
+        ["schedule", 2, "ada"],
+        ["publish", 3, null],
+        ["reschedule", 4, "ada"],
+      ])
       const own = emitted.filter(([, payload]) => payload.tenant === tenant)
-      expect(own.map(([name, payload]) => [name, payload.version])).toEqual([["cms.published", 3]])
+      expect(own.map(([name, payload]) => [name, payload.version])).toEqual([["cms.published", 4]])
     })
 
     test("a review is asked, sent back and asked again of a draft alone, and ends with its publish", async () => {
