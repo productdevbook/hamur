@@ -3,6 +3,8 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
+import { setServerRuntimeConfig } from "../../../hamur/src/server/config.ts"
+import { createFileAccess, setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
@@ -41,6 +43,7 @@ import {
   trashEntry,
   unpublishEntry,
   updateEntry,
+  type Announcement,
   type NewEntry,
   type Writer,
 } from "./publish.ts"
@@ -97,6 +100,25 @@ function localesOf(codes: string[], domains?: Record<string, string>): SiteLocal
 }
 const LOCALES = localesOf(["en", "fr", "tr"])
 
+/** The locales of an app with `strategy: "prefix"`, whose default one has a prefix too. */
+function prefixedLocales(): SiteLocales {
+  const server = createServerI18n({
+    locales: ["en", "fr"].map((code) => ({ code, language: code, dir: "ltr" as const, name: code })),
+    defaultLocale: "en",
+    strategy: "prefix",
+    cookie: false,
+    copies: ["en", "fr"],
+    routes: { page: { en: "/en/**:path", fr: "/fr/**:path" } },
+    baseURL: "/",
+  } as Parameters<typeof createServerI18n>[0])
+  return {
+    list: [{ code: "en" }, { code: "fr" }],
+    defaultLocale: "en",
+    isPrefixed: true,
+    localePath: async (event, path, code) => localePathOf(server, event, path, code as "en"),
+  }
+}
+
 const failure = (promise: Promise<unknown>) =>
   promise.then(
     () => undefined,
@@ -114,8 +136,15 @@ async function migrationsOf(dialect: Dialect): Promise<Migration[]> {
 }
 
 const silent = { dev: false, warn: () => {} }
-beforeAll(() => configureAppKey(btoa("k".repeat(32)), silent))
-afterAll(() => configureAppKey(undefined, silent))
+beforeAll(() => {
+  configureAppKey(btoa("k".repeat(32)), silent)
+  setServerRuntimeConfig({ public: {} })
+  setFileAccess(undefined)
+})
+afterAll(() => {
+  configureAppKey(undefined, silent)
+  setServerRuntimeConfig(undefined)
+})
 
 function suite(
   name: string,
@@ -136,7 +165,7 @@ function suite(
       user: "ada",
       now,
       locales: LOCALES,
-      pageIn: async (path, locale) => (await pagesFor(visit(), LOCALES, "/").at(path, locale)).path,
+      pageIn: async (path, locale) => (await pagesFor(visit(), LOCALES, "/").at(path, locale))?.path,
       mixed: { files: async (collection) => (collection === "docs" ? [welcome] : undefined), maxRows: 100 },
       announce: (announcement) => announceEntry(db, announcement),
       ...more,
@@ -220,7 +249,7 @@ function suite(
       tenant: () => tenant,
       site: () => ({ origin: SITE, name: "Site" }),
       login: "/login",
-      announce: (announcement) => announceEntry(db, announcement),
+      announce: (announcement) => announceEntry(db, announcement as Announcement),
       mixed: { ...files, maxRows: 100 },
       locales: LOCALES,
       ...more,
@@ -308,7 +337,13 @@ function suite(
         await make("hello")
         await make("bonjour", { locale: "fr", translationOf: "hello" })
         await trashEntry(writer(), "posts", "bonjour", { version: 1 })
+        expect((await translationsOf("c/posts/hello"))![1]).toEqual({
+          locale: "fr",
+          state: "missing",
+          trashed: { id: "bonjour", version: 2 },
+        })
         await make("salut", { locale: "fr", translationOf: "hello" })
+        expect((await translationsOf("c/posts/hello"))![1]).toEqual({ locale: "fr", state: "draft", id: "salut" })
         expect(await failure(restoreEntry(writer(), "posts", "bonjour", { version: 2 }))).toEqual([
           409,
           "posts/hello has an entry in fr already",
@@ -329,6 +364,23 @@ function suite(
           ["fr", "draft", "bonjour"],
           ["tr", "draft", "merhaba"],
         ])
+      })
+
+      test("the second of two translations at one path is told that the locale has an entry", async () => {
+        await make("hello")
+        const translated = { locale: "fr", translationOf: "hello", path: "/hello" }
+        const answers = await Promise.all(["bonjour", "salut"].map((id) => failure(make(id, translated))))
+        expect(answers.filter(Boolean)).toEqual([[409, "posts/hello has an entry in fr already"]])
+      })
+
+      test("a new entry with the id of a source that is gone is the source, in a locale no translation has", async () => {
+        await make("hello")
+        await make("bonjour", { locale: "fr", translationOf: "hello" })
+        await trashEntry(writer(), "posts", "hello", { version: 1 })
+        await deleteEntry(writer(), "posts", "hello", { version: 2 })
+        expect(await failure(make("hello", { locale: "fr" }))).toEqual([409, "posts/hello has an entry in fr already"])
+        await make("hello")
+        expect(await row("hello")).toEqual({ translation_of: null, locale: "" })
       })
 
       test("a file entry is translated by a row of its collection", async () => {
@@ -392,7 +444,7 @@ function suite(
         await updateEntry(writer(at(5)), "posts", "hello", { version: 5, data: { title: "Changed" } })
         await trashEntry(writer(at(6)), "posts", "hello", { version: 6 })
         expect(await translationsOf("c/posts/bonjour")).toEqual([
-          { locale: "en", state: "missing" },
+          { locale: "en", state: "missing", trashed: { id: "hello", version: 7 } },
           { locale: "fr", state: "draft", id: "bonjour" },
           { locale: "tr", state: "missing" },
         ])
@@ -527,6 +579,8 @@ function suite(
         return response && [response.status, response.headers.get("location")]
       }
       const readsAll = async (entries: readonly unknown[]) => entries.map(() => true)
+      const manual = (from: string) =>
+        db.run`insert into cms_redirects (tenant_id, from_path, to_path, status, source, created_at) values (${tenant}, ${from}, '/x', 301, 'manual', ${new Date()})`
 
       test("a translation that moves redirects between the paths of its locale, and leaves the other locale's alone", async () => {
         await live("about", { locale: "en" })
@@ -557,39 +611,83 @@ function suite(
         expect(await answer("/bonjour", domains, "https://example.fr")).toEqual([301, "/salut"])
         expect(await answer("/bonjour", domains)).toEqual([301, "https://example.fr/salut"])
       })
+
+      test("an entry without a locale holds its path on the domain of the default locale alone", async () => {
+        const domains = localesOf(["en", "fr"], { en: SITE, fr: "https://example.fr" })
+        await live("hello")
+        await manual("/hello")
+        expect(await answer("/hello", domains)).toBeUndefined()
+        expect(await answer("/hello", domains, "https://example.fr")).toEqual([301, "/x"])
+      })
+
+      test("an entry without a locale that moves redirects below the prefix of the default locale", async () => {
+        const prefixed = prefixedLocales()
+        const pageIn: NonNullable<Writer["pageIn"]> = async (path, locale) =>
+          (await pagesFor(visit(), prefixed, "/").at(path, locale))?.path
+        await live("hello")
+        await updateEntry(writer(at(1), { locales: prefixed, pageIn }), "posts", "hello", { version: 2, path: "/hi" })
+        expect(await answer("/en/hello", prefixed)).toEqual([301, "/en/hi"])
+        expect(await answer("/hello", prefixed)).toBeUndefined()
+      })
+
+      test("an entry in a locale the app no longer has holds no path, and no redirect leads to it", async () => {
+        await live("bonjour", { locale: "fr" })
+        await updateEntry(writer(), "posts", "bonjour", { version: 2, path: "/salut" })
+        await live("hallo", { locale: "tr" })
+        const english = localesOf(["en"])
+        await manual("/hallo")
+        expect(await answer("/fr/bonjour", english)).toBeUndefined()
+        expect(await answer("/hallo", english)).toEqual([301, "/x"])
+        const pages = pagesFor(visit(), english, "/")
+        expect((await listRedirects({ db, tenant, pages }, readsAll)).items).toMatchObject([
+          { from: "/fr/bonjour", to: null },
+          { from: "/hallo", heldBy: null },
+        ])
+      })
     })
+
+    const outputs = (locales: SiteLocales) =>
+      createOutputs({
+        pages: ["posts"],
+        query: ((event: HamurEvent, collection: string) =>
+          createQuery((query) => queryStore(store, collection, query, event))) as unknown as Parameters<
+          typeof createOutputs
+        >[0]["query"],
+        database: () => db,
+        locales,
+        baseURL: "/",
+        adminPath: "/admin",
+        llms: { raw: false, title: undefined, description: undefined, sections: [] },
+        llmsFull: {},
+      })
+    const sitemap = async (locales = LOCALES, origin = SITE) => {
+      mountStorage("cache", memoryDriver())
+      const { entries } = await outputs(locales).sitemap(visit("/", origin), { offset: 0, limit: 100 })
+      return entries
+        .map(({ loc, alternates }) => [loc, alternates?.map(({ hreflang, href }) => `${hreflang} ${href}`)])
+        .toSorted()
+    }
+    const feed = async (locales = LOCALES) => (await outputs(locales).answer(visit("/feed.xml")))!.text()
+    const withFeed = async (limit: number) =>
+      saveSettings(
+        db,
+        tenant,
+        "ada",
+        { feeds: [{ path: "/feed.xml", collections: ["posts"], limit }] },
+        await storedSettings(db, tenant),
+      )
 
     test("the sitemap has the page of each live entry in its locale, with the live ones of its group as alternates", async () => {
       await live("hello")
       await live("bonjour", { locale: "fr", translationOf: "hello" })
       await make("merhaba", { locale: "tr", translationOf: "hello" })
       await live("news")
-      const sitemap = async (locales = LOCALES) => {
-        const outputs = createOutputs({
-          pages: ["posts"],
-          query: ((event: HamurEvent, collection: string) =>
-            createQuery((query) => queryStore(store, collection, query, event))) as unknown as Parameters<
-            typeof createOutputs
-          >[0]["query"],
-          database: () => db,
-          locales,
-          baseURL: "/",
-          adminPath: "/admin",
-          llms: { raw: false, title: undefined, description: undefined, sections: [] },
-          llmsFull: {},
-        })
-        const { entries } = await outputs.sitemap(visit(), { offset: 0, limit: 100 })
-        return entries
-          .map(({ loc, alternates }) => [loc, alternates?.map(({ hreflang, href }) => `${hreflang} ${href}`)])
-          .toSorted()
-      }
       const group = ["en /hello", "fr /fr/bonjour", "x-default /hello"]
       expect(await sitemap()).toEqual([
         ["/fr/bonjour", group],
         ["/hello", group],
         ["/news", undefined],
       ])
-      mountStorage("cache", memoryDriver())
       const abroad = ["en /hello", "fr https://example.fr/bonjour", "x-default /hello"]
       expect(await sitemap(localesOf(["en", "fr"], { en: SITE, fr: "https://example.fr" }))).toEqual([
         ["/hello", abroad],
@@ -600,6 +698,46 @@ function suite(
         ["/hello", undefined],
         ["/news", undefined],
       ])
+    })
+
+    test("the sitemap has an entry without a locale as the page of the default one, on its domain and below its prefix", async () => {
+      await live("hello")
+      await live("bonjour", { locale: "fr", translationOf: "hello" })
+      const domains = localesOf(["en", "fr"], { en: SITE, fr: "https://example.fr" })
+      const onFrench = ["en https://a.test/hello", "fr /bonjour", "x-default https://a.test/hello"]
+      expect(await sitemap(domains, "https://example.fr")).toEqual([["/bonjour", onFrench]])
+      const group = ["en /en/hello", "fr /fr/bonjour", "x-default /en/hello"]
+      expect(await sitemap(prefixedLocales())).toEqual([
+        ["/en/hello", group],
+        ["/fr/bonjour", group],
+      ])
+    })
+
+    test("an entry in a locale the app no longer has is in no sitemap and no feed", async () => {
+      await live("hello")
+      await live("merhaba", { locale: "tr", path: "/hello" })
+      await withFeed(10)
+      expect(await feed()).toContain("merhaba")
+      mountStorage("cache", memoryDriver())
+      const without = localesOf(["en", "fr"])
+      const text = await feed(without)
+      expect(text).toContain("hello")
+      expect(text).not.toContain("merhaba")
+      expect(await sitemap(without)).toEqual([["/hello", undefined]])
+    })
+
+    test("a feed leaves out an entry whose page in its locale is protected, and reads on to its limit", async () => {
+      await live("a-plan", { locale: "fr", path: "/members/plan" })
+      await live("hello")
+      await withFeed(1)
+      setFileAccess(createFileAccess({ "/fr/members/**": { basicAuth: { username: "admin", password: "secret" } } }))
+      try {
+        const text = await feed()
+        expect(text).toContain("hello")
+        expect(text).not.toContain("plan")
+      } finally {
+        setFileAccess(undefined)
+      }
     })
   })
 }

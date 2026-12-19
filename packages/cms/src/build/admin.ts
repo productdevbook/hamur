@@ -136,9 +136,10 @@ export const localesModule = (i18n: string | undefined): string =>
   i18n === undefined
     ? "export const locales = undefined;\n"
     : [
-        'import { defaultLocale, locales as list } from "#hamur/i18n/options";',
+        'import { defaultLocale, locales as list, strategy } from "#hamur/i18n/options";',
+        'import { copies } from "#hamur/i18n/routes";',
         `import { localePath } from ${JSON.stringify(i18n)};`,
-        "export const locales = { list, defaultLocale, localePath };",
+        'export const locales = { list, defaultLocale, isPrefixed: strategy === "prefix" && copies.length > 0, localePath };',
         "",
       ].join("\n")
 

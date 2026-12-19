@@ -1364,7 +1364,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect((await at("c/posts/a%20b", { locales: prefixed })).page).toBe("/site/fr/a%20b")
         expect((await at("c/posts/fr%2Ffull", { locales: prefixed })).page).toBe("/site/fr/full")
         expect((await at("c/posts/home", { locales: prefixed })).page).toBe("/site/home")
-        expect((await at("c/posts/plain", { locales: prefixed })).page).toBe("/site/plain")
+        expect((await at("c/posts/plain", { locales: prefixed })).page).toBeNull()
         expect((await at("c/posts/a%20b", { locales: onDomain })).page).toBe("https://example.fr/site/a%20b")
         expect((await at("c/authors/x", { locales: prefixed })).page).toBeNull()
         const shared = async (locales: SiteLocales) => (await at("c/posts/a%20b/preview", { locales }, "POST")).url

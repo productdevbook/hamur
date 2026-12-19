@@ -94,8 +94,8 @@ export interface Writer {
   limits?: PlanLimits
   /** The locales of `@hamur/i18n`; without them no entry is linked as a translation, and any locale is taken. */
   locales?: WrittenLocales
-  /** The path visitors read a page of a locale at; default, the path as stored. */
-  pageIn?(path: string, locale: string): Promise<string>
+  /** The path visitors read a page of a locale at, `undefined` when they read none; default, the path as stored. */
+  pageIn?(path: string, locale: string): Promise<string | undefined>
 }
 
 /** What a write needs of the mixed collections of the app. */
@@ -265,8 +265,11 @@ function leftBy(
 }
 
 /** The paths an entry leaves as visitors asked for them. */
-const leftPages = ({ pageIn }: Writer, left: readonly LeftPath[]): Promise<LeftPath[]> =>
-  Promise.all(left.map(async (from) => ({ ...from, path: pageIn ? await pageIn(from.path, from.locale) : from.path })))
+async function leftPages({ pageIn }: Writer, left: readonly LeftPath[]): Promise<LeftPath[]> {
+  if (!pageIn) return [...left]
+  const pages = await Promise.all(left.map(async (from) => ({ ...from, path: await pageIn(from.path, from.locale) })))
+  return pages.filter((from): from is LeftPath => from.path !== undefined)
+}
 
 /** The version of an entry, `0` without a row, as a file entry no one edited. */
 export async function entryVersion(db: Database, tenant: string, collection: string, id: string): Promise<number> {
@@ -700,7 +703,9 @@ export async function createEntry(
       message: `locale must be one of i18n.locales, ${locales.list.map(({ code }) => code).join(", ")} (got ${JSON.stringify(locale)})`,
     })
   const place =
-    entry.translationOf === undefined ? undefined : await placeBeside(writer, collection, entry.translationOf, locale)
+    entry.translationOf !== undefined
+      ? await placeBeside(writer, collection, entry.translationOf, locale)
+      : locales && { tenant, collection, root: id, locales: spellingsOf(locale, locales.defaultLocale) }
   const plan = await localePlan(writer)
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
@@ -717,7 +722,7 @@ export async function createEntry(
       path,
       data: entry.data,
       body: entry.body,
-      ...(place ? { translationOf: place.root } : {}),
+      ...(place && place.root !== id ? { translationOf: place.root } : {}),
       fits: [
         ...(place ? [(bind: Bind) => placeFree(bind, place, id)] : []),
         ...(plan ? [(bind: Bind, dialect: Dialect) => localeFits(bind, dialect, { tenant, locale, ...plan })] : []),
@@ -731,11 +736,11 @@ export async function createEntry(
       await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
     const exists = createError({ status: 409, message: `${label(collection, id)} exists already` })
     if (taken) throw exists
+    const refused = await placeRefused(writer, id, locale, place, plan)
+    if (refused) throw refused
     const other = path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)
     if (other) throw other
     if (inserted.over) throw inserted.over
-    const refused = await placeRefused(writer, id, locale, place, plan)
-    if (refused) throw refused
     if (!madeBySite(writer, collection)) throw exists
     throw (await isSingleton(db, tenant, collection, writer.app))
       ? oneEntry()

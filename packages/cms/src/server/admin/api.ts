@@ -335,6 +335,7 @@ async function pageOf(event: HamurEvent, deps: AdminDeps, entry: AdminEntry["ent
   const path = urlPath(entry.path)
   if (!ON_SITE.test(path)) return undefined
   const located = await pageIn(event, deps.locales, path, entry.locale)
+  if (located === undefined) return undefined
   const url = new URL(located.startsWith("/") ? urlOf(deps.admin.baseURL, located) : located, HERE)
   return ON_SITE.test(url.pathname) ? answeredAt(deps.admin, url) : undefined
 }
@@ -788,7 +789,7 @@ export async function openCollection(
     ...(deps.announce ? { announce: deps.announce } : {}),
     ...(deps.limits ? { limits: deps.limits } : {}),
     ...(deps.locales ? { locales: deps.locales } : {}),
-    pageIn: async (path, locale) => (await pagesFor(event, deps.locales, deps.admin.baseURL).at(path, locale)).path,
+    pageIn: async (path, locale) => (await pagesFor(event, deps.locales, deps.admin.baseURL).at(path, locale))?.path,
     ...(mixed
       ? {
           mixed: {

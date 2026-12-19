@@ -97,6 +97,7 @@ export function editorPage(ctx: EditorContext): {
       href: (other) => `${ctx.base}/${list}/${segment(other)}`,
       open: (other) => ctx.open(`/${list}/${segment(other)}`),
       translate: (locale) => void once(() => translate(locale))(),
+      restore: (other, from) => void once(() => restoreTranslation(other, from))(),
     })
     const hasDates = () => (status === "scheduled" || status === "published") && origin !== "file"
     const publishes = button(doc, "Publish", () => void once(publish)())
@@ -427,12 +428,20 @@ export function editorPage(ctx: EditorContext): {
       note.value = ""
       await readPage()
     }
+    const isSaved = () => isRead() && written() === clean && !at.isChanged() && !until.isChanged()
+    const restoreTranslation = async (other: string, from: number) => {
+      if (!isSaved()) return notice.replaceChildren("Save the entry first; the restore opens the translation")
+      const answer = await api.send("POST", `${list}/${segment(other)}/restore`, { version: from })
+      if (!answer.ok) return failed(answer, "restore")
+      isSaveAsked = false
+      isGone = true
+      ctx.open(`/${list}/${segment(other)}`)
+    }
     const translate = async (locale: string) => {
-      if (!isRead() || written() !== clean || at.isChanged() || until.isChanged())
-        return notice.replaceChildren("Save the entry first; a translation starts from what is saved")
+      if (!isSaved()) return notice.replaceChildren("Save the entry first; a translation starts from what is saved")
       const source = await api.get<AdminEntry>(target())
       if (!source.ok) return failed(source, "translate")
-      const { data, body: text, path: at } = source.data.entry
+      const { data, body: text, path: storedPath } = source.data.entry
       const { additionalProperties } = schema
       const properties = (schema.properties ?? {}) as object
       const answer = await api.send<{ id: string }>("POST", list, {
@@ -443,7 +452,7 @@ export function editorPage(ctx: EditorContext): {
             ? Object.fromEntries(Object.entries(data).filter(([field]) => Object.hasOwn(properties, field)))
             : data,
         ...(text === null ? {} : { body: text }),
-        ...(at === null ? {} : { path: at }),
+        ...(storedPath === null ? {} : { path: storedPath }),
       })
       if (!answer.ok) return failed(answer, "translate")
       isSaveAsked = false

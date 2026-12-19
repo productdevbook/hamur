@@ -537,7 +537,7 @@ import { defineModule } from ${JSON.stringify(join(PACKAGES, "hamur/src/kit/inde
     }
     const calls = Object.values(CALLS)
     for (const source of [await sourceOf([...calls, i18n], "cms()"), await sourceOf(calls, `cms(), ${i18n}`)]) {
-      expect(source).toContain('import { defaultLocale, locales as list } from "#hamur/i18n/options";')
+      expect(source).toContain('import { defaultLocale, locales as list, strategy } from "#hamur/i18n/options";')
       expect(source).toMatch(/^import \{ localePath \} from ".*i18n\/src\/server\/index\.ts";$/m)
     }
     expect(await sourceOf(calls, "cms()")).toContain("export const locales = undefined;")

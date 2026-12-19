@@ -123,6 +123,7 @@ test("the translations of an entry: a link to each, its state, and a missing one
     { locale: "en", state: "published", id: "hello", source: true },
     { locale: "fr", state: "draft", id: "bonjour", outdated: true },
     { locale: "tr", state: "missing" },
+    { locale: "es", state: "missing", trashed: { id: "hola", version: 4 } },
     { locale: "de", state: "published", id: "hallo", removed: true },
   ]
   const schema = { type: "object", properties: { title: { type: "string" } }, additionalProperties: false }
@@ -149,11 +150,13 @@ test("the translations of an entry: a link to each, its state, and a missing one
     "en published · source",
     "fr draft · out of date",
     "tr missing Translate to tr",
+    "es in the trash Restore es",
     "de published · no longer a locale",
   ])
   expect(lines.map((line) => line.querySelector("a")?.getAttribute("href"))).toEqual([
     undefined,
     "/admin/c/posts/bonjour",
+    undefined,
     undefined,
     "/admin/c/posts/hallo",
   ])
@@ -170,6 +173,10 @@ test("the translations of an entry: a link to each, its state, and a missing one
     ["/admin/api/c/posts", { locale: "tr", translationOf: "hello", data: { title: "Hello" }, body, path: "/hello" }],
   ])
   expect(opened).toEqual(["/c/posts/merhaba"])
+  byText("Restore es").click()
+  for (let i = 0; i < 5; i++) await settle()
+  expect(calls.at(-1)).toEqual(["/admin/api/c/posts/hola/restore", { version: 4 }])
+  expect(opened.at(-1)).toBe("/c/posts/hola")
 })
 
 test("an app without locales shows no translations", async () => {

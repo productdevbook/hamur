@@ -282,7 +282,7 @@ export async function listRedirects(
     found.push({
       item: {
         from: row.from_path,
-        to: follows ? page && `${page.origin}${page.path}` : row.to_path,
+        to: follows ? (page ? `${page.origin}${page.path}` : null) : row.to_path,
         status: Number(row.status),
         source: row.source,
         createdAt: iso(row.created_at)!,

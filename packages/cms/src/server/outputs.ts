@@ -27,7 +27,7 @@ import type { CollectionReader } from "./collections.ts"
 import { feedPath, readFeeds, type Answered, type Feed } from "./feeds.ts"
 import { createLeaveOut, entryPart } from "./left-out.ts"
 import { liveTerms } from "./live.ts"
-import { localeOf, pagesFor, type SiteLocales } from "./locales.ts"
+import { localeOf, pagesFor, type PagePlace, type Pages, type SiteLocales } from "./locales.ts"
 import type { MixedFiles } from "./mixed-files.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
@@ -189,13 +189,20 @@ interface FeedRow {
   collection: string
   id: string
   path: string
-  locale: string
+  page: PagePlace
   data: Record<string, unknown>
   published_at: unknown
 }
 
-/** The `limit` latest published rows no access rule protects, read on past the protected ones to `FEED_ROWS_MAX` rows. */
-async function latestRows(db: Database, tenant: string, collections: readonly string[], now: Date, limit: number) {
+/** The `limit` latest published rows with a page no access rule protects, read on past the others to `FEED_ROWS_MAX` rows. */
+async function latestRows(
+  db: Database,
+  tenant: string,
+  collections: readonly string[],
+  now: Date,
+  limit: number,
+  pages: Pages,
+) {
   const open: FeedRow[] = []
   const seen = new Set<string>()
   let size = limit
@@ -206,8 +213,10 @@ async function latestRows(db: Database, tenant: string, collections: readonly st
       const key = `${collection}\0${id}`
       if (seen.has(key) || !isOpen(path)) continue
       seen.add(key)
+      const page = await pages.at(path, String(row.locale))
+      if (!page || !isOpen(page.path)) continue
       const data = (json(db, row.data) ?? {}) as Record<string, unknown>
-      open.push({ collection, id, path, locale: String(row.locale), data, published_at: row.published_at })
+      open.push({ collection, id, path, page, data, published_at: row.published_at })
     }
     if (rows.length < size) break
   }
@@ -253,7 +262,7 @@ export function createOutputs({
   const domainsOf = async (event: HamurEvent): Promise<string[]> => {
     if (!locales) return []
     const pages = pagesFor(event, locales, baseURL)
-    return Promise.all(locales.list.map(async ({ code }) => (await pages.at("/", code)).origin))
+    return Promise.all(locales.list.map(async ({ code }) => (await pages.at("/", code))?.origin ?? ""))
   }
 
   /** The open pages of one collection, those in a locale of another domain as alternates alone. */
@@ -273,10 +282,11 @@ export function createOutputs({
       entries.map(async ({ id, path }) => {
         const row = rows.get(id)
         const locale = row?.locale || fromFiles.get(id)
-        return { id, stored: path, locale, root: row?.source ?? id, row, place: await places.at(path, locale) }
+        const place = await places.at(path, locale)
+        return place && isOpen(path) && isOpen(place.path) ? [{ id, locale, root: row?.source ?? id, row, place }] : []
       }),
     )
-    const open = found.filter(({ stored, place }) => isOpen(stored) && isOpen(place.path))
+    const open = found.flat()
     const groups = Map.groupBy(open, ({ root }) => root)
     const alternatesOf = (root: string) => {
       const group = groups.get(root)!
@@ -404,9 +414,9 @@ export function createOutputs({
           const id = String(entry.id)
           const stored = pathOf(entry)
           const page = stored === undefined ? undefined : await pages.at(stored, text(entry.locale))
-          if (page?.origin) continue
+          if (!page || page.origin) continue
           const one = await entryPart(leaveOut, { tenant, collection, id }, "/llms.txt", (): Listed | undefined => {
-            if (stored === undefined || !page || !isOpen(stored) || !isOpen(page.path)) return undefined
+            if (stored === undefined || !isOpen(stored) || !isOpen(page.path)) return undefined
             const [title, description] = [text(entry.title), text(entry.description)]
             return { collection, id, path: page.path, title, description, body: entry.body, built: false }
           })
@@ -520,7 +530,7 @@ export function createOutputs({
       await cacheTag(event, ...collections.map((collection) => collectionTag(tenant, collection)))
       const now = new Date()
       const rows = collections.length
-        ? await latestRows(database(), tenant, collections, now, settings.limit ?? 50)
+        ? await latestRows(database(), tenant, collections, now, settings.limit ?? 50, pages)
         : []
       const merged = new Map<string, unknown>()
       for (const collection of new Set(
@@ -533,13 +543,12 @@ export function createOutputs({
       const urlOf = (path: string, on = origin) => new URL(`${on}${base}${path}`).href
       const items: FeedInput["items"][number][] = []
       for (const row of rows) {
-        const page = await pages.at(row.path, row.locale)
         const item = await entryPart(leaveOut, { ...row, tenant }, settings.path, () => {
           const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
           const description = text(fields.description)
           return {
             title: text(fields.title) ?? row.path,
-            link: urlOf(page.path, page.origin || origin),
+            link: urlOf(row.page.path, row.page.origin || origin),
             published: iso(row.published_at)!,
             ...(description ? { description } : {}),
           }

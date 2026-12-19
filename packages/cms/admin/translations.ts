@@ -8,6 +8,8 @@ export interface TranslationsContext {
   open(id: string): void
   /** Makes the translation of the open entry in a locale that has none. */
   translate(locale: string): void
+  /** Takes a translation out of the trash at its `version`. */
+  restore(id: string, version: number): void
 }
 
 /** The open entry as its last write left it. */
@@ -35,8 +37,14 @@ export function translationsList(ctx: TranslationsContext): {
   element.hidden = true
 
   const lineOf = (translation: AdminTranslation, open: OpenEntry) => {
-    const { locale, id } = translation
+    const { locale, id, trashed } = translation
     const name = el(doc, "strong", {}, [locale])
+    if (trashed)
+      return el(doc, "li", { "data-locale": locale }, [
+        name,
+        " in the trash ",
+        button(doc, `Restore ${locale}`, () => ctx.restore(trashed.id, trashed.version)).element,
+      ])
     if (translation.state === "missing")
       return el(doc, "li", { "data-locale": locale }, [
         name,

@@ -9,6 +9,8 @@ export interface SiteLocales {
   list: ReadonlyArray<{ code: string; language?: string | undefined }>
   /** `i18n.defaultLocale`. */
   defaultLocale: string
+  /** Whether a page is at no path without a locale: `i18n.strategy` is `"prefix"` and no locale has a domain. */
+  isPrefixed?: boolean
   /** `localePath` of `@hamur/i18n/server`: the path of a page in a locale of `list`, a URL when the locale has a domain of its own. */
   localePath(event: HamurEvent, path: string, code: string): Promise<string>
 }
@@ -23,14 +25,29 @@ export const spellingsOf = (locale: string, defaultLocale: string | undefined): 
 /** The locale an entry is in, the default one for an entry without any. */
 export const localeOf = (locale: string | undefined, defaultLocale: string): string => locale || defaultLocale
 
-/** The path visitors read the page of an entry at, its stored path in its locale; as stored without `@hamur/i18n` and for a locale that is not listed. */
+const startsWithLocale = ({ list }: SiteLocales, path: string): boolean => {
+  const first = path.split("/")[1]
+  return list.some(({ code }) => code === first)
+}
+
+/**
+ * The path visitors read the page of an entry at, its stored path in its locale: as stored without `@hamur/i18n`, and none for a locale
+ * that is not listed, as the app has no page in it.
+ */
 export async function pageIn(
   event: HamurEvent,
   locales: SiteLocales | undefined,
   path: string,
   locale: string | undefined,
-): Promise<string> {
-  return locales && locales.list.some(({ code }) => code === locale) ? locales.localePath(event, path, locale!) : path
+): Promise<string | undefined> {
+  if (!locales) return path
+  const own = localeOf(locale, locales.defaultLocale)
+  if (!locales.list.some(({ code }) => code === own)) return undefined
+  const page =
+    locales.isPrefixed && !startsWithLocale(locales, path)
+      ? `/${locales.defaultLocale}${path === "/" ? "" : path}`
+      : path
+  return locales.localePath(event, page, own)
 }
 
 /** Where visitors read a page: its path below `app.baseURL`, decoded, and the origin of a locale that has a domain of its own. */
@@ -41,8 +58,8 @@ export interface PagePlace {
 
 /** The pages of the entries in their locales, for one request. */
 export interface Pages {
-  /** Where the page of an entry is. */
-  at(path: string, locale: string | undefined): Promise<PagePlace>
+  /** Where the page of an entry is; nowhere in a locale the app does not have. */
+  at(path: string, locale: string | undefined): Promise<PagePlace | undefined>
   /** The stored paths whose page may be at `path` in some locale, which `at` then tells. */
   storedFor(path: string): Promise<string[]>
 }
@@ -57,15 +74,15 @@ export function pagesFor(event: HamurEvent, locales: SiteLocales | undefined, ba
     async at(path, locale) {
       const url = urlPath(path)
       const located = await pageIn(event, locales, url, locale)
+      if (located === undefined) return undefined
       return located === url ? { path, origin: "" } : placeOf(located)
     },
     async storedFor(path) {
       if (!locales) return [path]
       const plain = placeOf(await locales.localePath(event, urlPath(path), locales.defaultLocale)).path
-      const unprefixed = [path, plain].flatMap((one) => {
-        const [, first, ...rest] = one.split("/")
-        return locales.list.some(({ code }) => code === first) ? [`/${rest.join("/")}`] : []
-      })
+      const unprefixed = [path, plain].flatMap((one) =>
+        startsWithLocale(locales, one) ? [`/${one.split("/").slice(2).join("/")}`] : [],
+      )
       return [...new Set([path, plain, ...unprefixed])]
     },
   }

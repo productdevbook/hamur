@@ -220,8 +220,8 @@ export function createRequestStep({
         held === undefined && row.entry_path !== null
           ? { path: row.entry_path, locale: row.entry_locale ?? "" }
           : (held ?? null)
-      if (slug && entry === null) continue
-      const page = slug ? await pages.at(entry!.path, entry!.locale) : undefined
+      const page = slug && entry ? await pages.at(entry.path, entry.locale) : undefined
+      if (slug && !page) continue
       const target = redirectTargetOf(page ? urlPath(page.path) : row.to_path, row.status)
       if ("to" in target) return { to: target.to, status: Number(row.status), slug, origin: page?.origin ?? "" }
       warnSkipped(event, tenant, row.from_path, target.problem)

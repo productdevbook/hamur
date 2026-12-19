@@ -22,7 +22,7 @@ export async function entryAt(
   const stored = [...new Set((await Promise.all(paths.map((path) => pages.storedFor(path)))).flat())]
   const isAsked = async ({ path, locale }: StoredPlace) => {
     const page = await pages.at(path, locale)
-    return paths.includes(page.path) && (anywhere || page.origin === "")
+    return page !== undefined && paths.includes(page.path) && (anywhere || page.origin === "")
   }
   const rows = await db.sql<{ collection: string; id: string } & StoredPlace>`${statement(
     (bind) =>
