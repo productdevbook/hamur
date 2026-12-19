@@ -319,10 +319,8 @@ export class FormControl {
       this.sync()
       cleanups.push(() => {
         this.releaseRef?.()
-        this.releaseRef = this.refField = undefined
+        this.releaseRef = this.refField = this.latest = undefined
         this.link!.dispose()
-        // A root moved in the document binds again, and the watch above runs at once with no value written.
-        this.latest = undefined
       })
     }
     return () => {
