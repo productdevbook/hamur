@@ -9,6 +9,13 @@ declare module "#hamur/cms/tag-index" {
 declare module "#hamur/cms/publish" {
   /** `cms.connection`: the connection `cms:announce` and `cms:due` write to. */
   export const connection: string
+  /** `cms.rebuildHook` in a build with `cms.admin.deployment: "separate"`, else `undefined`. */
+  export const rebuildHook: import("hamur/server").Secret | undefined
+}
+
+declare module "#hamur/cms/webhooks" {
+  /** `@hamur/notifications/server`; `undefined` without the module. */
+  export const loadNotify: undefined | (() => Promise<{ notify: import("./server/webhooks.ts").Notify }>)
 }
 
 declare module "#hamur/cms/outputs" {
@@ -83,6 +90,8 @@ declare module "#hamur/cms/tenancy" {
   export const trailingSlash: string
   /** `cms.admin.path`. */
   export const adminPath: string
+  /** `app.buildAssetsDir`. */
+  export const buildAssetsDir: string
   /** The admin's path with `app.baseURL` before it. */
   export const admin: string
 }

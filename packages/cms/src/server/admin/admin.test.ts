@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test"
+import { createMenu } from "../menus.ts"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
@@ -22,7 +23,7 @@ import { bindJson, statement } from "../publish.ts"
 import { createRequestStep } from "../request.ts"
 import { settingsOf } from "../tenants.ts"
 import { SITE_ACTIONS, allows, type CmsAction, type CmsTarget } from "./access.ts"
-import { answerAdminApi } from "./api.ts"
+import { answerAdminApi, NO_PREVIEW, WEBHOOKS_NEED } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import type { AdminInvite } from "./invites.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
@@ -433,9 +434,16 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         await create(events)
         await create({ ...events, name: "facts", type: "data" })
         const save = async (collection: string) =>
-          (await api("settings", { method: "PATCH", json: { feeds: [{ path: "/f.xml", collections: [collection] }] } }))
-            .status
-        expect([await save("events"), await save("facts"), await save("gone")]).toEqual([200, 422, 422])
+          (
+            await api("settings", {
+              method: "PATCH",
+              json: { version, feeds: [{ path: "/f.xml", collections: [collection] }] },
+            })
+          ).status
+        let version = 0
+        expect(await save("events")).toBe(200)
+        version = 1
+        expect([await save("facts"), await save("gone")]).toEqual([422, 422])
       })
     })
 
@@ -563,16 +571,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const stored = async (id: string) =>
         settingsOf((await db.first<{ settings: unknown }>`select settings from cms_tenants where id = ${id}`)!.settings)
       const feeds = [{ path: "/feed.xml", collections: ["posts"], title: 'It\'s "new"', limit: 5 }]
+      const changed = (from: number, now: number) =>
+        `These settings changed since you opened them (version ${from}, now ${now}). Reload to see the changes.`
 
       test("an admin saves the feeds, which keeps the other settings and another site's, and writes an audit row", async () => {
         await site("a")
         await site("b")
-        expect(await (await api("settings")).json()).toEqual({ feeds: [] })
-        for (let round = 0; round < 2; round++) {
-          const saved = await api("settings", { method: "PATCH", json: { feeds } })
-          expect([saved.status, await saved.json()]).toEqual([200, { feeds }])
+        expect(await (await api("settings")).json()).toEqual({ version: 0, feeds: [] })
+        for (const version of [0, 1]) {
+          const saved = await api("settings", { method: "PATCH", json: { version, feeds } })
+          expect([saved.status, await saved.json()]).toEqual([200, { version: version + 1, feeds }])
         }
-        expect(await (await api("settings", { user: "bob" })).json()).toEqual({ feeds })
+        expect(await (await api("settings", { user: "bob" })).json()).toEqual({ version: 2, feeds })
         expect(await stored("a")).toEqual({ mailFrom: "a@a.test", feeds })
         expect(await stored("b")).toEqual({ mailFrom: "a@a.test" })
         const audit = await db.sql<{
@@ -588,8 +598,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
       test("a list checkFeeds refuses is its 422, another key 400, another role 403 and a site without a row 404; none writes", async () => {
         await site("a")
-        const patch = async (json: unknown, user = "ada") => {
-          const response = await api("settings", { method: "PATCH", json, user })
+        const patch = async (json: object, user = "ada") => {
+          const response = await api("settings", { method: "PATCH", json: { version: 0, ...json }, user })
           return [response.status, ((await response.json()) as { message: string }).message]
         }
         expect(await patch({ feeds: [{ ...feeds[0], limit: 0 }] })).toEqual([
@@ -602,6 +612,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
         expect((await patch({ feeds: [{ path: "/admin/f.xml", collections: ["posts"] }] }))[0]).toBe(422)
         expect(await patch({ feeds, plan: "pro" })).toEqual([400, 'settings has no key "plan" this API saves'])
+        for (const version of [undefined, null, "0", 0.5, -1])
+          expect(await patch({ feeds, version })).toEqual([
+            400,
+            `version must be the version of the settings you opened, an integer (got ${JSON.stringify(version)})`,
+          ])
+        expect(await patch({ feeds: "x", version: 3 })).toEqual([409, changed(3, 0)])
         for (const user of ["bob", "cy", "dee"]) expect(await patch({ feeds }, user)).toEqual([403, "Forbidden"])
         expect((await patch({ feeds }, "grace"))[0]).toBe(403)
         expect(await stored("a")).toEqual({ mailFrom: "a@a.test" })
@@ -610,10 +626,132 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await db.sql`select id from cms_audit`).toHaveLength(0)
       })
 
+      describe("webhooks", () => {
+        const SECRET = `whsec_${btoa("s".repeat(32))}`
+        const url = "https://hooks.example.com/t0ken"
+        const webhook = { url, secret: SECRET, events: ["published"] }
+        type Shown = {
+          version: number
+          feeds: unknown[]
+          webhooks: Array<{ id: string; url: string; events: string[] }>
+        }
+        const send = async (init: Parameters<typeof request>[1] = {}, as: AdminDeps = { ...deps, webhooks: true }) => {
+          const response = await answerAdminApi(request("/admin/api/settings", { user: "ada", ...init }), as)
+          return [response.status, (await response.json()) as Shown] as const
+        }
+        const patch = (version: number, json: object, user = "ada") =>
+          send({ method: "PATCH", json: { version, ...json }, user })
+
+        test("an admin saves them, and no answer holds a secret", async () => {
+          await site("a")
+          expect(await send()).toEqual([200, { version: 0, feeds: [], webhooks: [] }])
+          const [status, saved] = await patch(0, { webhooks: [webhook] })
+          const { id } = saved.webhooks[0]!
+          expect([status, saved]).toEqual([
+            200,
+            { version: 1, feeds: [], webhooks: [{ id, url, events: ["published"] }] },
+          ])
+          expect(await send()).toEqual([200, saved])
+          const kept = (await stored("a")) as { mailFrom: string; webhooks: Array<typeof webhook & { id: string }> }
+          expect(kept).toEqual({ mailFrom: "a@a.test", webhooks: [{ ...webhook, id, secret: expect.any(String) }] })
+          expect(JSON.stringify(kept)).not.toContain(SECRET)
+          const moved = { id, url, events: ["deleted"] }
+          expect(await patch(1, { feeds, webhooks: [moved] })).toEqual([200, { version: 2, feeds, webhooks: [moved] }])
+          expect(await stored("a")).toEqual({
+            mailFrom: "a@a.test",
+            feeds,
+            webhooks: [{ ...moved, secret: kept.webhooks[0]!.secret }],
+          })
+          expect(await db.sql`select id from cms_audit`).toHaveLength(2)
+        })
+
+        test("of two saves of one version the later is a 409 that writes nothing, so a replaced secret does not come back", async () => {
+          await site("a")
+          const [, { webhooks }] = await patch(0, { webhooks: [webhook] })
+          const { id } = webhooks[0]!
+          let replaced: unknown
+          const overtaken = new Proxy(db, {
+            get: (target, key) =>
+              key === "batch" && !replaced
+                ? async (statements: never) => {
+                    const secret = `whsec_${btoa("n".repeat(32))}`
+                    expect((await patch(1, { webhooks: [{ ...webhook, id, secret }] }))[0]).toBe(200)
+                    replaced = await stored("a")
+                    return target.batch(statements)
+                  }
+                : Reflect.get(target, key),
+          })
+          const late = { version: 1, feeds, webhooks: [{ id, url, events: ["published", "deleted"] }] }
+          expect(await send({ method: "PATCH", json: late }, { ...deps, webhooks: true, db: () => overtaken })).toEqual(
+            [409, { message: changed(1, 2) }] as never,
+          )
+          expect(await stored("a")).toEqual(replaced as never)
+          expect(await db.sql`select id from cms_audit`).toHaveLength(2)
+          expect((await patch(2, { webhooks: [] }))[0]).toBe(200)
+          expect(await patch(2, { webhooks: late.webhooks })).toEqual([409, { message: changed(2, 3) }] as never)
+        })
+
+        test("a save answers what it wrote, also when a later one has changed it by then", async () => {
+          await site("a")
+          let later: unknown
+          const followed = new Proxy(db, {
+            get: (target, key) =>
+              key === "batch"
+                ? async (statements: never) => {
+                    const written = await target.batch(statements)
+                    later = await patch(1, { feeds: [], webhooks: [] })
+                    return written
+                  }
+                : Reflect.get(target, key),
+          })
+          const [status, saved] = await send(
+            { method: "PATCH", json: { version: 0, feeds, webhooks: [webhook] } },
+            { ...deps, webhooks: true, db: () => followed },
+          )
+          expect([status, saved]).toEqual([
+            200,
+            { version: 1, feeds, webhooks: [{ id: expect.any(String), url, events: ["published"] }] },
+          ])
+          expect(later).toEqual([200, { version: 2, feeds: [], webhooks: [] }])
+        })
+
+        test("a member who is not an admin neither reads nor writes them; a refused save writes nothing", async () => {
+          await site("a")
+          expect(await send({ user: "bob" })).toEqual([200, { version: 0, feeds: [] }] as never)
+          expect(await patch(0, { webhooks: [webhook] }, "bob")).toEqual([403, FORBIDDEN] as never)
+          expect(await patch(0, { feeds, webhooks: [{ ...webhook, url: "http://a.example.com/t0ken" }] })).toEqual([
+            422,
+            { message: "settings.webhooks[0].url cannot be used: http: is not https:" },
+          ] as never)
+          expect(await stored("a")).toEqual({ mailFrom: "a@a.test" })
+        })
+
+        test("the id of another site's webhook is refused", async () => {
+          await site("a")
+          await site("b")
+          const [, { webhooks }] = await patch(0, { webhooks: [webhook] })
+          const headers = { "x-tenant": "b" }
+          const json = { version: 0, webhooks: [{ ...webhook, id: webhooks[0]!.id }] }
+          expect(await send({ method: "PATCH", json, user: "grace", headers })).toEqual([
+            422,
+            { message: "settings.webhooks[0].id is not a webhook of this site" },
+          ] as never)
+        })
+
+        test("without @hamur/notifications they are not read, and a save is 409", async () => {
+          await site("a")
+          expect(await send({}, deps)).toEqual([200, { version: 0, feeds: [] }] as never)
+          expect(await send({ method: "PATCH", json: { version: 0, webhooks: [] } }, deps)).toEqual([
+            409,
+            { message: WEBHOOKS_NEED },
+          ] as never)
+        })
+      })
+
       test("a save follows the write rules: another origin is 403, a form 415", async () => {
         await site("a")
         const send = (headers: Record<string, string>) =>
-          api("settings", { method: "PATCH", headers, body: JSON.stringify({ feeds }) })
+          api("settings", { method: "PATCH", headers, body: JSON.stringify({ version: 0, feeds }) })
         const json = { "content-type": "application/json" }
         expect((await send({ ...json, origin: "https://evil.test" })).status).toBe(403)
         expect((await send({ "content-type": "text/plain", origin: SITE })).status).toBe(415)
@@ -1111,6 +1249,15 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         ])
       })
 
+      test("on the admin deployment of a static site, which renders no page, it is 409", async () => {
+        await insert("hello")
+        const refused = await answerAdminApi(
+          request("/admin/api/c/posts/hello/preview", { method: "POST", user: "ada", json: {} }),
+          { ...deps, admin: { ...admin, separate: true } },
+        )
+        expect([refused.status, await refused.json()]).toEqual([409, { message: NO_PREVIEW }])
+      })
+
       test("another site's entry is 404, one in the trash 409, and one without a page of its own 400 until a path is sent", async () => {
         await insert("theirs", {}, "b")
         await insert("gone", { trashed_at: at(1) })
@@ -1584,7 +1731,7 @@ when { principal.role == "editor" && ["secret", "intro"].contains(resource.id) }
           route("POST", "collections", { name: "made", type: "data", schema: { type: "object" } }),
         ],
         ["invites and reads the invites", "ada", route("GET", "invites")],
-        ["saves the settings", "ada", route("PATCH", "settings", { feeds: [] })],
+        ["saves the settings", "ada", route("PATCH", "settings", { version: 0, feeds: [] })],
         ["uploads", all, (user) => can(request("/admin", { user }), "Cms::media", { type: "Cms::Tenant", id: "a" })],
         [
           "edits a file",
@@ -2237,6 +2384,121 @@ when { context has role && context.role == "author" };`,
         ).toEqual([400, { message: 'entry "gone/a": no collection "gone" on this site' }])
         expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 1 } })).status).toBe(409)
         expect((await api("menus/main%20nav", { method: "DELETE", json: { version: 2 } })).status).toBe(200)
+      })
+
+      describe("an item for an entry the member may not read", () => {
+        const items = [
+          { label: "Home", url: "/" },
+          { label: "Layoffs", entry: "authors/layoffs", children: [{ label: "Post", entry: "posts/a" }] },
+          { label: "More", children: [{ label: "Pay", entry: "authors/pay" }] },
+        ]
+        const key = process.env.HAMUR_KEY
+        beforeAll(() => void (process.env.HAMUR_KEY = Buffer.alloc(32, 7).toString("base64")))
+        afterAll(() => {
+          if (key === undefined) delete process.env.HAMUR_KEY
+          else process.env.HAMUR_KEY = key
+        })
+        beforeEach(async () => {
+          for (const id of ["layoffs", "pay"]) await insert(id, { collection: "authors" })
+          await insert("a")
+          for (const name of ["main", "foot"])
+            expect((await api("menus", { method: "POST", json: { name, items } })).status).toBe(201)
+          await policies({
+            "closed.cedar": `@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry)
+when { principal.role == "editor" && resource.collection == "authors" };`,
+          })
+        })
+        afterEach(async () => {
+          await policies()
+          await db.run`delete from cms_menus`
+        })
+        type Item = { label?: string; url?: string; entry?: string; hidden?: string; children?: Item[] }
+        const menu = async (user: string, name = "main") => {
+          const response = await api("menus", { user })
+          const text = await response.text()
+          const { items: found } = JSON.parse(text) as {
+            items: Array<{ name: string; version: number; items: Item[] }>
+          }
+          return { text, ...found.find((one) => one.name === name)! }
+        }
+        const save = async (version: number, sent: unknown) =>
+          json(await api("menus/main", { user: "bob", method: "PATCH", json: { version, items: sent } }))
+        const refused = (at: string) => [
+          400,
+          { message: `${at}.hidden stands for no item of this menu; reload the menu` },
+        ]
+
+        test("stays in its place as a marker that names nothing, and a save that sends it back keeps it", async () => {
+          expect((await menu("ada")).items).toEqual(items)
+          const { text, items: shown } = await menu("bob")
+          for (const secret of ["Layoffs", "layoffs", "Pay", "authors"]) expect(text).not.toContain(secret)
+          const hidden = expect.any(String)
+          expect(shown).toEqual([
+            { label: "Home", url: "/" },
+            { hidden, children: [{ label: "Post", entry: "posts/a" }] },
+            { label: "More", children: [{ hidden }] },
+          ] as never)
+          const [home, layoffs, more] = shown
+          expect(await save(1, [layoffs, { ...home, label: "Start" }, more])).toEqual([
+            200,
+            { name: "main", version: 2 },
+          ])
+          expect((await menu("ada")).items).toEqual([items[1], { label: "Start", url: "/" }, items[2]] as never)
+          expect(await save(2, [layoffs])).toEqual([200, { name: "main", version: 3 }])
+          expect((await menu("ada")).items).toEqual([items[1]] as never)
+        })
+
+        test("a marker made up, sent twice, of another menu or of an item that is gone is 400, and an old version 409", async () => {
+          const [, layoffs, more] = (await menu("bob")).items
+          const other = (await menu("bob", "foot")).items[1]
+          expect(await save(1, [{ hidden: "authors/layoffs" }])).toEqual(refused("items[0]"))
+          expect(await save(1, [{ hidden: 1 }])).toEqual(refused("items[0]"))
+          expect(await save(1, [layoffs, layoffs])).toEqual(refused("items[1]"))
+          expect(await save(1, [{ label: "X", children: [other] }])).toEqual(refused("items[0].children[0]"))
+          expect(await save(1, [{ ...layoffs, label: "X" }])).toEqual([
+            400,
+            { message: "items[0].label is not a field of a hidden item" },
+          ])
+          expect(
+            await json(await api("menus", { user: "bob", method: "POST", json: { name: "new", items: [layoffs] } })),
+          ).toEqual(refused("items[0]"))
+          expect(await save(1, [more])).toEqual([200, { name: "main", version: 2 }])
+          expect(await save(2, [layoffs])).toEqual(refused("items[0]"))
+          expect(await save(1, [more])).toEqual([
+            409,
+            { message: "This menu changed since you opened it (version 1, now 2). Reload to see the changes." },
+          ])
+          expect((await menu("ada")).items).toEqual([items[2]] as never)
+        })
+
+        test("a marker keeps one item, so of two alike each needs its own", async () => {
+          const pay = { label: "Pay", entry: "authors/pay" }
+          await createMenu({ db, tenant: "a", announce: async () => {} }, "twice", [pay, pay])
+          const [one, two] = (await menu("bob", "twice")).items
+          const send = async (version: number, sent: unknown) =>
+            json(await api("menus/twice", { user: "bob", method: "PATCH", json: { version, items: sent } }))
+          expect(await send(1, [one, one])).toEqual(refused("items[1]"))
+          expect(await send(1, [two, one])).toEqual([200, { name: "twice", version: 2 }])
+          expect(await send(2, [one])).toEqual([200, { name: "twice", version: 3 }])
+          expect((await menu("ada", "twice")).items).toEqual([pay])
+        })
+
+        test("a marker is as long for any label, and one stored before labels had a limit is kept", async () => {
+          const long = { label: "L".repeat(800_000), entry: "authors/pay" }
+          const short = { label: "S", entry: "authors/layoffs" }
+          await createMenu({ db, tenant: "a", announce: async () => {} }, "long", [long, short])
+          const { items: shown } = await menu("bob", "long")
+          expect(shown[0]!.hidden!.length).toBe(shown[1]!.hidden!.length)
+          expect(shown[0]!.hidden!.length).toBeLessThan(300)
+          const send = async (user: string, sent: unknown) =>
+            json(await api("menus/long", { user, method: "PATCH", json: { version: 1, items: sent } }))
+          expect(await send("ada", [{ ...long, label: "L".repeat(201) }])).toEqual([
+            422,
+            { message: "items[0].label must be at most 200 characters (got 201)" },
+          ])
+          expect(await send("bob", [shown[0]])).toEqual([200, { name: "long", version: 2 }])
+          expect((await menu("ada", "long")).items).toEqual([long])
+        })
       })
 
       test("a redirect from a live entry's path is the 409 word for word; another is listed and deleted", async () => {

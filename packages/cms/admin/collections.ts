@@ -11,6 +11,8 @@ export interface CollectionsContext {
   editable: boolean
   /** Called with the collections the site has, once they are read. */
   listed?(collections: readonly ListedCollection[]): void
+  /** How many collections were saved or deleted in this window; a list read while it changes is older than the write and is read again. */
+  writes?(): number
   /** Called with a collection once it is saved, for the navigation and the pages that list them. */
   saved?(collection: ListedCollection): void
   /** Called with the name of a collection once it is deleted. */
@@ -349,11 +351,15 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     ctx.saved?.(collection)
   })
 
-  const loaded = api.get<{ items: ListedCollection[] }>("collections").then((answer) => {
+  const load = async (): Promise<void> => {
+    const before = ctx.writes?.()
+    const answer = await api.get<{ items: ListedCollection[] }>("collections")
     if (!answer.ok) return void (notice.textContent = answer.message)
+    if (ctx.writes?.() !== before) return load()
     answer.data.items.forEach(show)
     ctx.listed?.(answer.data.items)
-  })
+  }
+  const loaded = load()
   return {
     element: el(doc, "section", { class: "cms-page" }, [
       el(doc, "h1", {}, ["Collections"]),

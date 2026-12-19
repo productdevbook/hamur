@@ -341,7 +341,7 @@ jobs:
       - nscloud-cache-allow-commit-from-main
       - nscloud-cache-size-20gb
       - nscloud-container-image-cache
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
       WRANGLER_VERSION: 4.152.0
       HAMUR_PUBLISHED_TYPES: "0"
@@ -370,6 +370,10 @@ jobs:
         run: bun scripts/published.ts bun test tests/workers-assets-dev.test.ts
       - name: access rules on Workers and Pages
         run: bun scripts/published.ts bun test tests/access-rules.test.ts -t cloudflare
+      - name: two tenants side by side on Workers with local D1
+        env:
+          HAMUR_TEST_WRANGLER_REQUIRED: 1
+        run: bun scripts/published.ts bun test --timeout 240000 packages/cms/tests/tenants.test.ts -t cloudflare
       - name: app.baseURL on Workers and Pages in Chrome
         env:
           CHROME_PATH: /usr/bin/google-chrome

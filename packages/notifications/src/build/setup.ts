@@ -13,6 +13,7 @@ import {
 import type { ResolvedNotificationsOptions } from "../options.ts"
 import { COLUMNS } from "../table.ts"
 import type { NotificationChannel } from "../types.ts"
+import { addedNotifications } from "./added.ts"
 import { notificationTypes, readNotifications, scanNotifications, type NotificationRecord } from "./scan.ts"
 
 const SERVER = "@hamur/notifications/server"
@@ -58,8 +59,8 @@ export function setupNotifications(options: ResolvedNotificationsOptions, hamur:
     const file = useInstalledModules().find(({ name }) => name === "db")?.file
     if (file !== undefined) dbDir = dirname(file)
   })
-  const read = (found = support): NotificationRecord[] =>
-    readNotifications(scanNotifications(serverDirs), rootDir, found)
+  const scan = () => scanNotifications(serverDirs, addedNotifications(hamur))
+  const read = (found = support): NotificationRecord[] => readNotifications(scan(), rootDir, found)
   hamur.hooks.hook("build:before", async () => {
     if (!uses(read(), "database")) return
     const { tableProblem } = (await import(Bun.resolveSync("@hamur/db/cli", dbDir))) as { tableProblem: TableProblem }
@@ -74,7 +75,7 @@ export function setupNotifications(options: ResolvedNotificationsOptions, hamur:
 
   addTypeTemplate({
     filename: "notifications.d.ts",
-    getContents: () => notificationTypes(scanNotifications(serverDirs), join(buildDir, "types")),
+    getContents: () => notificationTypes(scan(), join(buildDir, "types")),
   })
   addTemplate({
     filename: "notifications/database",

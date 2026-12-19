@@ -827,16 +827,16 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       test("a save of the feeds through the admin's API shows on the next request", async () => {
         await entries()
         const { get, body } = serve()
-        const save = (feeds: unknown) =>
+        const save = (version: number, feeds: unknown) =>
           get("http://a.com/admin/api/settings", {
             method: "PATCH",
             headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
-            body: JSON.stringify({ feeds }),
+            body: JSON.stringify({ version, feeds }),
           })
         expect(await body("http://a.com/feed.xml")).not.toContain("<title>Old</title>")
-        expect((await save([{ path: "/feed.xml", collections: ["posts"] }])).status).toBe(200)
+        expect((await save(0, [{ path: "/feed.xml", collections: ["posts"] }])).status).toBe(200)
         expect(await body("http://a.com/feed.xml")).toContain("<title>Old</title>")
-        expect((await save([{ path: "/new.xml", collections: ["posts"] }])).status).toBe(200)
+        expect((await save(1, [{ path: "/new.xml", collections: ["posts"] }])).status).toBe(200)
         expect((await get("http://a.com/feed.xml")).status).toBe(404)
         expect((await get("http://a.com/new.xml")).status).toBe(200)
       })
@@ -851,10 +851,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const saved = await get("http://a.com/admin/api/settings", {
           method: "PATCH",
           headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
-          body: JSON.stringify({ feeds: [{ path, collections: ["posts"] }] }),
+          body: JSON.stringify({ version: 0, feeds: [{ path, collections: ["posts"] }] }),
         })
         expect(saved.status).toBe(200)
-        expect(await saved.json()).toEqual({ feeds: [{ path: kept, collections: ["posts"] }] })
+        expect(await saved.json()).toEqual({ version: 1, feeds: [{ path: kept, collections: ["posts"] }] })
         expect(await body(`http://a.com${path}`)).toContain("<title>Old</title>")
         expect((await get(`http://a.com${kept}`)).status).toBe(200)
         const feeds = [{ path, collections: ["posts"] }]
@@ -894,7 +894,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const saved = await get("http://a.com/admin/api/settings", {
           method: "PATCH",
           headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
-          body: JSON.stringify({ feeds: [{ path: "/about", collections: ["posts"] }] }),
+          body: JSON.stringify({ version: 0, feeds: [{ path: "/about", collections: ["posts"] }] }),
         })
         expect([saved.status, ((await saved.json()) as { message: string }).message]).toEqual([
           422,
@@ -959,7 +959,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           await one.get("http://a.com/admin/api/settings", {
             method: "PATCH",
             headers: { "content-type": "application/json", "sec-fetch-site": "same-origin" },
-            body: JSON.stringify({ feeds: [{ path: "/new.xml", collections: ["posts"] }] }),
+            body: JSON.stringify({ version: 0, feeds: [{ path: "/new.xml", collections: ["posts"] }] }),
           })
           expect((await one.get("http://a.com/new.xml")).status).toBe(200)
           expect((await two.get("http://a.com/new.xml")).status).toBe(404)

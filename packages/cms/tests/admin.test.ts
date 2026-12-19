@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { Database } from "bun:sqlite"
 import { mkdir, readFile, readdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
+import { openSqlite } from "../../../tests/utils/sqlite.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { parse } from "../../hamur/src/shared/serialize.ts"
 
@@ -145,7 +145,7 @@ export default defineConfig(() => ({
   const migrating = await createContext({ rootDir: app.root })
   expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
   await migrating.hooks.callHook("close")
-  const sqlite = new Database(database)
+  const sqlite = openSqlite(database)
   const now = new Date().toISOString()
   const member = sqlite.prepare(
     "insert into cms_memberships (tenant_id, user_id, role, created_at) values (?, ?, ?, ?)",
@@ -157,11 +157,6 @@ export default defineConfig(() => ({
     ["b", "grace", "admin"],
   ])
     member.run(tenant, user, role, now)
-  sqlite
-    .prepare(
-      "insert into cms_entries (tenant_id, id, collection, locale, path, status, data, version, created_at, updated_at) values ('b', 'theirs', 'posts', '', '/theirs', 'draft', ?, 1, ?, ?)",
-    )
-    .run(JSON.stringify({ title: "Theirs" }), now, now)
   sqlite.close()
   await build(await createContext({ rootDir: app.root }))
   server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
@@ -289,7 +284,7 @@ describe("the admin as served", () => {
       { message: "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts" },
     ])
     const token = "t".repeat(43)
-    const sqlite = new Database(database)
+    const sqlite = openSqlite(database)
     sqlite
       .prepare(
         "insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values ('a', ?, 'new@a.test', 'editor', 'ada', ?)",
@@ -373,7 +368,7 @@ describe("the admin as served", () => {
           await call("a.test", "/admin/api/settings", {
             method: "PATCH",
             user: "ada",
-            json: { feeds: [{ path, collections: ["posts"] }] },
+            json: { version: 0, feeds: [{ path, collections: ["posts"] }] },
           }),
         )
       )[1]
@@ -423,58 +418,6 @@ describe("the admin as served", () => {
       expect([host, visitor.status]).toEqual([host, 200])
       expect([host, visitor.headers.get("cache-control")]).not.toEqual([host, "private, no-store"])
     }
-  })
-
-  test("across tenants: an admin of one site is no member of another, and an entry of another site is not found", async () => {
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/hi", {
-          method: "PATCH",
-          user: "grace",
-          json: { version: 1, data: { title: "Mine" } },
-        }),
-      ),
-    ).toEqual([403, { message: "You are not a member of this site." }])
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/theirs", {
-          method: "PATCH",
-          user: "ada",
-          json: { version: 1, data: { title: "Mine" } },
-        }),
-      ),
-    ).toEqual([404, { message: "posts/theirs does not exist" }])
-    expect(
-      await answer(
-        await call("a.test", "/admin/api/c/posts/theirs/publish", {
-          method: "POST",
-          user: "ada",
-          json: { version: 1 },
-        }),
-      ),
-    ).toEqual([404, { message: "posts/theirs does not exist" }])
-    expect(
-      await answer(
-        await call("b.test", "/admin/api/c/posts/theirs", {
-          method: "PATCH",
-          user: "grace",
-          json: { version: 1, data: { title: "Mine" } },
-          headers: { origin: "https://a.test" },
-        }),
-      ),
-    ).toEqual([403, { message: "Cross-origin request blocked" }])
-    const sqlite = new Database(database, { readonly: true })
-    try {
-      expect(
-        sqlite.query("select tenant_id, version, status, data from cms_entries where id = 'theirs'").all(),
-      ).toEqual([{ tenant_id: "b", version: 1, status: "draft", data: JSON.stringify({ title: "Theirs" }) }])
-    } finally {
-      sqlite.close()
-    }
-    expect(await answer(await call("b.test", "/admin/api/c/posts/theirs", { user: "grace" }))).toMatchObject([
-      200,
-      { version: 1 },
-    ])
   })
 })
 

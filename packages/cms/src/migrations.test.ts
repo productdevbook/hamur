@@ -17,7 +17,18 @@ const NAME = /^(\d{4,})_([a-z0-9_]+)\.sql$/
 
 const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   cms_tenants: {
-    columns: ["id", "slug", "name", "plan", "status", "settings", "created_at", "deleted_at"],
+    columns: [
+      "id",
+      "slug",
+      "name",
+      "plan",
+      "status",
+      "settings",
+      "created_at",
+      "deleted_at",
+      "settings_version",
+      "settings_write_id",
+    ],
     primaryKey: ["id"],
   },
   cms_domains: {
@@ -62,7 +73,7 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
     primaryKey: ["tenant_id", "collection", "id"],
   },
   cms_revisions: {
-    columns: ["tenant_id", "collection", "entry_id", "version", "entry", "author", "created_at"],
+    columns: ["tenant_id", "collection", "entry_id", "version", "entry", "author", "created_at", "end_announced"],
     primaryKey: ["tenant_id", "collection", "entry_id", "version"],
   },
   cms_deletes: {
@@ -106,6 +117,10 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   cms_redirect_sets: { columns: ["tenant_id", "version", "write_id"], primaryKey: ["tenant_id"] },
   cms_menu_writes: { columns: ["tenant_id", "write_id"], primaryKey: ["tenant_id"] },
   cms_search_asks: { columns: ["tenant_id", "collection", "write_id"], primaryKey: ["tenant_id", "collection"] },
+  cms_retries: {
+    columns: ["tenant_id", "id", "what", "body", "attempts", "next_at", "created_at"],
+    primaryKey: ["tenant_id", "id"],
+  },
   cms_audit: {
     columns: ["tenant_id", "id", "at", "user_id", "action", "collection", "entry_id", "version", "detail"],
     primaryKey: ["tenant_id", "id"],
@@ -144,6 +159,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
   cms_media_usage: [{ unique: false, columns: ["tenant_id", "collection", "entry_id"] }],
+  cms_retries: [{ unique: false, columns: ["next_at"] }],
   cms_audit: [{ unique: false, columns: ["tenant_id", "at"] }],
   cms_submissions: [{ unique: false, columns: ["tenant_id", "form", "created_at"] }],
   cms_comments: [{ unique: false, columns: ["tenant_id", "collection", "entry_id", "status"] }],

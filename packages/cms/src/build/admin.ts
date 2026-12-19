@@ -15,9 +15,16 @@ import {
 } from "hamur/kit"
 import type { StandardJSONSchemaV1 } from "hamur/server"
 import { HAMUR_E7125 } from "../diagnostics/HAMUR_E7125.ts"
+import { HAMUR_E7126 } from "../diagnostics/HAMUR_E7126.ts"
 import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
 import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
+
+const isStaticBuild = ({ options }: HamurContext) => runtimeName(options.preset) === "static" && !options.dev
+
+/** Whether this build is the admin deployment of a static site; `hamur dev` serves the site and its admin together. */
+export const isSeparate = ({ admin }: ResolvedCmsOptions, hamur: HamurContext): boolean =>
+  admin.deployment === "separate" && !hamur.options.dev && !isStaticBuild(hamur)
 
 /** The prebuilt admin `scripts/build-admin.ts` writes, which the release ships. */
 export const ADMIN_DIST = fileURLToPath(new URL("../../admin-dist", import.meta.url))
@@ -123,16 +130,21 @@ export function adminModule(
  * one app compile in both, as does what `cmsEntry` reads. Returns the path the door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
-  { admin, connection, mixed, users }: ResolvedCmsOptions,
+  options: ResolvedCmsOptions,
   hamur: HamurContext,
   manifest: AdminManifest | undefined = readAdminManifest(),
 ): string | undefined {
+  const { admin, connection, mixed, users } = options
   addPolicies(POLICIES_DIR, { lists: [{ action: "Cms::readDrafts", type: "Cms::Entry" }] })
   const { rootDir } = hamur.options
   const usersFile = users === undefined ? undefined : resolve(rootDir, users)
   if (usersFile !== undefined && !existsSync(usersFile))
     throw new DiagnosticError(HAMUR_E7125, { file: JSON.stringify(users) })
-  const isStatic = runtimeName(hamur.options.preset) === "static" && !hamur.options.dev
+  const isStatic = isStaticBuild(hamur)
+  if (isStatic && admin.deployment === "same")
+    hamur.hooks.hook("build:before", () => {
+      throw new DiagnosticError(HAMUR_E7126, {})
+    })
   const { baseURL, trailingSlash } = hamur.options.app
   if (!isStatic && manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
   else if (!isStatic) {
@@ -161,6 +173,7 @@ export function setupAdmin(
         trailingSlash,
         assets: adminAssets(baseURL, manifest),
         collections: await adminCollections(rootDir),
+        ...(isSeparate(options, hamur) ? { separate: true } : {}),
       }
       return adminModule(config, { connection, mixed }, module.importPath(join(rootDir, "content.config.ts")), {
         i18n: i18n && module.importPath(i18n),
