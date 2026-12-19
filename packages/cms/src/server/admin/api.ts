@@ -1,11 +1,21 @@
 import type { Database } from "@hamur/db"
-import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
-import { slashForm } from "hamur/server/internal"
+import {
+  isHamurError,
+  readBody,
+  createError,
+  revalidateTag,
+  useLogger,
+  type HamurEvent,
+  type StandardSchemaV1,
+} from "hamur/server"
+import { clearMemo, slashForm } from "hamur/server/internal"
 import {
   changed,
   createEntry,
+  deleteEntry,
   entryVersion,
   publishEntry,
+  restoreEntry,
   trashEntry,
   unpublishEntry,
   updateEntry,
@@ -21,6 +31,7 @@ import {
   updateCollection,
   type SiteCollection,
 } from "../collections.ts"
+import { collectionTag } from "../cache-tags.ts"
 import { jsonSchema } from "../json-schema.ts"
 import { createMenu, deleteMenu, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
@@ -75,10 +86,10 @@ export interface ListedCollection extends AdminCollection {
   version: number | null
 }
 
-const answer = (value: unknown, status = 200) =>
+export const answer = (value: unknown, status = 200) =>
   Response.json(value, { status, headers: { "cache-control": "private, no-store" } })
 
-const bad = (message: string) => createError({ status: 400, message })
+export const bad = (message: string) => createError({ status: 400, message })
 
 /** The refusal of "Share preview" on the admin deployment of a static site. */
 export const NO_PREVIEW = "This deployment serves the admin; a preview link needs a server that renders the site"
@@ -89,11 +100,11 @@ export const WEBHOOKS_NEED = "Webhooks need @hamur/notifications in the app"
 /** The fields `@hamur/content` gives every page entry, set or not. */
 const PAGE_FIELDS = ["title", "description", "seo", "navigation", "draft"]
 
-const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
+export const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
 
 const isObject = (value: unknown): value is Body => typeof value === "object" && value !== null && !Array.isArray(value)
 
-async function bodyOf(event: HamurEvent): Promise<Body> {
+export async function bodyOf(event: HamurEvent): Promise<Body> {
   const body = await readBody(event)
   if (!isObject(body)) throw bad("The body must be a JSON object")
   return body
@@ -172,6 +183,7 @@ const keyOf = (segment: PropertyKey | StandardSchemaV1.PathSegment) => {
 /** A collection the request writes to, what its `data` must pass, whether files are under its rows and whether the site made it. */
 interface Edited {
   name: string
+  type: "page" | "data"
   schema: StandardSchemaV1 | undefined
   form: AdminCollection["schema"]
   mixed: boolean
@@ -184,13 +196,23 @@ function editedOf(deps: AdminDeps, made: readonly SiteCollection[], name: string
   if (own)
     return {
       name,
+      type: own.type,
       schema: deps.schemas[name],
       form: own.schema,
       mixed: deps.mixed?.collections.includes(name) ?? false,
       made: false,
     }
   const found = made.find((collection) => collection.name === name)
-  return found && { name, schema: jsonSchema(found.schema), form: found.schema, mixed: false, made: true }
+  return (
+    found && {
+      name,
+      type: found.type,
+      schema: jsonSchema(found.schema),
+      form: found.schema,
+      mixed: false,
+      made: true,
+    }
+  )
 }
 
 /**
@@ -211,25 +233,18 @@ async function savedData(
   return Object.fromEntries(Object.entries(data).filter(([field]) => !isKept(field)))
 }
 
-/** The 422 of `data` the collection's schema refuses, with every issue; `undefined` when it passes or the collection has none. */
-async function refuseData(
-  edited: Edited,
-  id: string,
-  data: Record<string, unknown> | undefined,
-): Promise<Response | undefined> {
+/** Throws the 422 of `data` the collection's schema refuses, with every issue. */
+async function refuseData(edited: Edited, id: string, data: Record<string, unknown> | undefined): Promise<void> {
   const { schema, name: collection } = edited
-  if (data === undefined || !schema) return undefined
+  if (data === undefined || !schema) return
   const result = await schema["~standard"].validate(data)
-  if (!result.issues) return undefined
+  if (!result.issues) return
   const issues = result.issues.map(({ message, path }) => ({ message, path: (path ?? []).map(keyOf) }))
   const first = issues[0]
   const issue = first
     ? `${first.path.length ? `${first.path.join(".")}: ` : ""}${first.message}`
     : "data does not pass the schema"
-  return Response.json(
-    { message: `${collection}/${id}: ${issue}`, issues },
-    { status: 422, headers: { "cache-control": "private, no-store" } },
-  )
+  throw createError({ status: 422, message: `${collection}/${id}: ${issue}`, data: { issues } })
 }
 
 const noEntry = (collection: string, id: string) =>
@@ -500,7 +515,8 @@ async function domains(
 
 /**
  * `allow` of a change of an entry, and the version the write is guarded by. A version the entry did not have before the check is
- * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back.
+ * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back. The check
+ * reads the entry after that version, never as an earlier check of the request kept it.
  */
 async function allowChange(
   event: HamurEvent,
@@ -510,10 +526,127 @@ async function allowChange(
   body: Body,
 ): Promise<number> {
   const before = await entryVersion(db, tenant, entry.collection, entry.id)
+  clearMemo(event)
   await allow(event, tenant, action, entry)
   const version = versionOf(body)
   if (version > before) throw changed(version, before)
   return version
+}
+
+/** A collection of the request's site a member changes the entries of. */
+export interface OpenCollection {
+  event: HamurEvent
+  deps: AdminDeps
+  edited: Edited
+  writer: Writer
+}
+
+/** The collection `name` as `user`, a member of the request's site, writes it; throws the refusal of `Cms::read`, then the 404 of a name the site does not have. */
+export async function openCollection(
+  event: HamurEvent,
+  deps: AdminDeps,
+  user: string,
+  name: string,
+  made?: readonly SiteCollection[],
+): Promise<OpenCollection> {
+  const [db, tenant, { mixed }] = [deps.db(), deps.tenant(event), deps]
+  await allow(event, tenant, "Cms::read")
+  const edited = editedOf(deps, made ?? (await listCollections(db, tenant, deps.appCollections)), name)
+  if (!edited) throw createError({ status: 404, message: `no collection ${JSON.stringify(name)} on this site` })
+  const writer: Writer = {
+    db,
+    tenant,
+    user,
+    now: new Date(),
+    app: deps.appCollections,
+    ...(deps.announce ? { announce: deps.announce } : {}),
+    ...(mixed
+      ? {
+          mixed: {
+            maxRows: mixed.maxRows,
+            files: async (collection) => (mixed.collections.includes(collection) ? mixed.files(collection) : undefined),
+          },
+        }
+      : {}),
+  }
+  return { event, deps, edited, writer }
+}
+
+/** The answer of a write once what this process keeps of the collection is expired; a tag that cannot be is left to the announce. */
+async function written<T>({ tenant }: Writer, collection: string, write: Promise<T>): Promise<T> {
+  const result = await write
+  try {
+    await revalidateTag(collectionTag(tenant, collection), { mode: "expire" })
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(error, `cms: ${collection} of ${tenant} was written but not revalidated; its announce tries again`)
+  }
+  return result
+}
+
+/**
+ * The changes of an entry, the same for the admin, the write API and `cmsEntry`: each asks its action, checks the `body` sent against the
+ * version and the schema, writes one batch and answers it, or throws the refusal. What this process reads after it sees the write.
+ */
+export const entryChanges = {
+  async create({ event, edited, writer }: OpenCollection, body: Body) {
+    const collection = edited.name
+    await allow(event, writer.tenant, "Cms::create", { collection })
+    const entry = await newEntry(body, writer, collection)
+    await refuseData(edited, entry.id, entry.data)
+    return written(writer, collection, createEntry(writer, collection, entry))
+  },
+  async update({ event, deps, edited, writer }: OpenCollection, id: string, body: Body) {
+    const collection = edited.name
+    await allowChange(event, writer, "Cms::update", { collection, id }, body)
+    const edit = entryEdit(body)
+    const data = await savedData(edited, edit.data, async () =>
+      readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection)),
+    )
+    await refuseData(edited, id, data)
+    return written(writer, collection, updateEntry(writer, collection, id, edit))
+  },
+  async trash({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::trash", { collection, id }, body)
+    return written(writer, collection, trashEntry(writer, collection, id, { version }))
+  },
+  async restore({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::restore", { collection, id }, body)
+    return written(writer, collection, restoreEntry(writer, collection, id, { version }))
+  },
+  /** An entry in the trash for good. */
+  async purge({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::delete", { collection, id }, body)
+    await written(writer, collection, deleteEntry(writer, collection, id, { version }))
+    return { id }
+  },
+  async publish({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const at = dateOf(body, "at")
+    const asked = at && at > writer.now! ? "Cms::schedule" : "Cms::publish"
+    const version = await allowChange(event, writer, asked, { collection, id }, body)
+    const until = dateOf(body, "until")
+    return written(
+      writer,
+      collection,
+      publishEntry(writer, collection, id, {
+        version,
+        ...(at ? { at } : {}),
+        ...(until === undefined ? {} : { until }),
+      }),
+    )
+  },
+  async unpublish({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::unpublish", { collection, id }, body)
+    return written(writer, collection, unpublishEntry(writer, collection, id, { version }))
+  },
+}
+
+/** The answer of a refusal thrown, with the issues of `data` a schema refuses; any other error is thrown on. */
+export function answerRefusal(error: unknown): Response {
+  if (!isHamurError(error)) throw error
+  const { issues } = (error.data ?? {}) as { issues?: unknown }
+  return answer({ message: error.message, ...(issues === undefined ? {} : { issues }) }, error.status)
 }
 
 async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
@@ -578,27 +711,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     return answer(shownSettings(saved, read))
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
-  await allow(event, tenant, "Cms::read")
-  const edited = editedOf(deps, made, collection)
-  if (!edited) return answerMessage(404, `no collection ${JSON.stringify(collection)} on this site`)
-  const { mixed } = deps
-  const now = new Date()
-  const writer: Writer = {
-    db,
-    tenant,
-    user: access.user,
-    now,
-    app: deps.appCollections,
-    ...announce,
-    ...(mixed
-      ? {
-          mixed: {
-            maxRows: mixed.maxRows,
-            files: async (name) => (mixed.collections.includes(name) ? mixed.files(name) : undefined),
-          },
-        }
-      : {}),
-  }
+  const open = await openCollection(event, deps, access.user, collection, made)
   if (id === undefined) {
     if (method === "GET") {
       const query = listQuery(new URL(event.request.url).searchParams)
@@ -617,13 +730,7 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
           : await listEntries(db, tenant, collection, query, read),
       )
     }
-    if (method === "POST") {
-      await allow(event, tenant, "Cms::create", { collection })
-      const entry = await newEntry(body, writer, collection)
-      return (
-        (await refuseData(edited, entry.id, entry.data)) ?? answer(await createEntry(writer, collection, entry), 201)
-      )
-    }
+    if (method === "POST") return answer(await entryChanges.create(open, body), 201)
     return answerMessage(404, "Not Found")
   }
   if (action === undefined) {
@@ -633,37 +740,13 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
       const page = await pageOf(event, deps, entry.entry)
       return answer({ ...entry, page: page ? `${originOf(page)}${page.pathname}` : null } satisfies AdminEntry)
     }
-    if (method === "PATCH") {
-      await allowChange(event, writer, "Cms::update", { collection, id }, body)
-      const edit = entryEdit(body)
-      const data = await savedData(edited, edit.data, async () =>
-        readEntry(db, tenant, collection, id, await filesOf(deps, collection)),
-      )
-      return (await refuseData(edited, id, data)) ?? answer(await updateEntry(writer, collection, id, edit))
-    }
-    if (method === "DELETE") {
-      const version = await allowChange(event, writer, "Cms::trash", { collection, id }, body)
-      return answer(await trashEntry(writer, collection, id, { version }))
-    }
+    if (method === "PATCH") return answer(await entryChanges.update(open, id, body))
+    if (method === "DELETE") return answer(await entryChanges.trash(open, id, body))
     return answerMessage(404, "Not Found")
   }
   if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
   if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
-  if (action === "publish") {
-    const at = dateOf(body, "at")
-    const asked = at && at > now ? "Cms::schedule" : "Cms::publish"
-    const version = await allowChange(event, writer, asked, { collection, id }, body)
-    const until = dateOf(body, "until")
-    return answer(
-      await publishEntry(writer, collection, id, {
-        version,
-        ...(at ? { at } : {}),
-        ...(until === undefined ? {} : { until }),
-      }),
-    )
-  }
-  const version = await allowChange(event, writer, "Cms::unpublish", { collection, id }, body)
-  return answer(await unpublishEntry(writer, collection, id, { version }))
+  return answer(await entryChanges[action](open, id, body))
 }
 
 /**
@@ -677,7 +760,6 @@ export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promis
   try {
     return await route(event, deps)
   } catch (error) {
-    if (isHamurError(error)) return answerMessage(error.status, error.message)
-    throw error
+    return answerRefusal(error)
   }
 }

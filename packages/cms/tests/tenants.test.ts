@@ -77,8 +77,8 @@ interface Ask {
   json?: unknown
   /** "host" (the default under the admin) is the session of the host asked, "owner" the session of the site the request is made for, copied to another host, "user" the one of the owner's user as signed in on the host asked. */
   session?: "host" | "owner" | "user" | "none"
-  /** The access token of the owner. */
-  bearer?: true
+  /** An access token: the owner's, or with "host" the one of the host asked. */
+  bearer?: true | "host"
   /** Which host the "origin" header names: the owner's, as a page of the owner's site that was sent to another host would. */
   origin?: "owner"
   /** The user whose session "user" carries, when it is not the owner's. */
@@ -119,14 +119,176 @@ interface Row {
 const admin = (path: string) => "/admin/api/" + path
 /** Without the apostrophe, which an HTML error page escapes. */
 const BASE_ONLY = "admin is made on the base host only"
-const FOREIGN =
+const FOREIGN_LINK =
   "This link was not opened from your list of sites. Open the site's admin from there, or sign in on this site."
 const only = (site: Site) => "only-" + site.id
 
 /** The sites signup made, which have domains of their own. */
 const SIGNED_UP = ["s", "mu"]
 
+const API = "/api/_cms/"
+const FOREIGN = { token: "This token is not valid for this site", session: "This session is not valid for this site" }
+
+/** The writes of the API on what only the owner has, and what a host answers its own token and session. */
+const API_WRITES: Array<{ route: string; ask: (owner: Site) => Ask; says: string }> = [
+  {
+    route: "POST /api/_cms/events<own>",
+    ask: (o) => ({ path: API + "events" + o.id, method: "POST", json: { id: "taken", data: { title: "Taken" } } }),
+    says: "no collection",
+  },
+  {
+    route: "PATCH /api/_cms/posts/<own>",
+    ask: (o) => ({ path: API + "posts/" + only(o), method: "PATCH", json: { version: 2, data: { title: "Taken" } } }),
+    says: "does not exist",
+  },
+  ...(["publish", "unpublish", "restore"] as const).map((action) => ({
+    route: "POST /api/_cms/posts/<own>/" + action,
+    ask: (o: Site): Ask => ({ path: API + "posts/" + only(o) + "/" + action, method: "POST", json: { version: 2 } }),
+    says: "does not exist",
+  })),
+  ...["", "?purge=1"].map((query) => ({
+    route: "DELETE /api/_cms/posts/<own>" + query,
+    ask: (o: Site): Ask => ({ path: API + "posts/" + only(o) + query, method: "DELETE", json: { version: 2 } }),
+    says: "does not exist",
+  })),
+]
+
+const API_CREATE: (typeof API_WRITES)[number] = {
+  route: "POST /api/_cms/posts",
+  ask: () => ({ path: API + "posts", method: "POST", json: { id: "taken", data: { title: "Taken" } } }),
+  says: "",
+}
+
+/** Every write of the API with the owner's credentials on another host, and with that host's own for what only the owner has. */
+const API_WRITE_ROWS: Row[] = [
+  ...[API_CREATE, ...API_WRITES].flatMap(({ route, ask }): Row[] => [
+    {
+      route: route + " with the owner's token",
+      ask: (o) => ({ ...ask(o), bearer: true }),
+      other: 401,
+      says: FOREIGN.token,
+      refused: true,
+    },
+    {
+      route: route + " with the owner's token beside this host's session",
+      ask: (o) => ({ ...ask(o), bearer: true, session: "host" }),
+      other: 401,
+      says: FOREIGN.token,
+      refused: true,
+    },
+    {
+      route: route + " with the owner's session",
+      ask: (o) => ({ ...ask(o), session: "owner" }),
+      other: 401,
+      says: FOREIGN.session,
+      refused: true,
+    },
+    {
+      route: route + " as the owner's user signed in on this host",
+      ask: (o) => ({ ...ask(o), session: "user" }),
+      other: 403,
+      says: "You are not a member of this site.",
+      refused: true,
+    },
+    {
+      route: route + " from the owner's origin",
+      ask: (o) => ({ ...ask(o), session: "host", origin: "owner" }),
+      other: 403,
+      says: "Cross-origin request blocked",
+      refused: true,
+    },
+  ]),
+  ...API_WRITES.flatMap(({ route, ask, says }): Row[] => [
+    {
+      route: route + " with this host's token",
+      ask: (o) => ({ ...ask(o), bearer: "host" }),
+      other: 404,
+      says,
+      refused: true,
+    },
+    {
+      route: route + " with this host's session",
+      ask: (o) => ({ ...ask(o), session: "host" }),
+      other: 404,
+      says,
+      refused: true,
+    },
+  ]),
+]
+
+/** The reads of the API with ?drafts=1: what a host answers its own credentials, and the owner's on another host. */
+const API_DRAFT_ROWS: Row[] = [
+  ...["posts", "posts/hello", "posts/draft"].flatMap((path): Row[] => [
+    {
+      route: "GET /api/_cms/" + path + "?drafts=1 with this host's token",
+      ask: () => ({ path: API + path + "?drafts=1", bearer: "host" }),
+      shared: true,
+      shows: (s) => s.mark,
+    },
+    {
+      route: "GET /api/_cms/" + path + "?drafts=1 with this host's session",
+      ask: () => ({ path: API + path + "?drafts=1", session: "host" }),
+      shared: true,
+      shows: (s) => s.mark,
+    },
+    {
+      route: "GET /api/_cms/" + path + "?drafts=1 with the owner's token",
+      ask: () => ({ path: API + path + "?drafts=1", bearer: true }),
+      other: 401,
+      says: FOREIGN.token,
+      shows: (s) => s.mark,
+    },
+    {
+      route: "GET /api/_cms/" + path + "?drafts=1 with the owner's session",
+      ask: () => ({ path: API + path + "?drafts=1", session: "owner" }),
+      other: 401,
+      says: FOREIGN.session,
+      shows: (s) => s.mark,
+    },
+    {
+      route: "GET /api/_cms/" + path + "?drafts=1 as the owner's user signed in on this host",
+      ask: () => ({ path: API + path + "?drafts=1", session: "user" }),
+      other: 403,
+      says: "You are not a member of this site.",
+      shows: (s) => s.mark,
+    },
+    {
+      route: "GET /api/_cms/" + path + "?drafts=1 without a session",
+      ask: () => ({ path: API + path + "?drafts=1" }),
+      shared: true,
+      own: 401,
+    },
+  ]),
+  ...[
+    { name: "posts/<own>", path: (o: Site) => "posts/" + only(o), says: "no entry" },
+    { name: "events<own>", path: (o: Site) => "events" + o.id, says: "no collection" },
+    { name: "events<own>/hello", path: (o: Site) => "events" + o.id + "/hello", says: "no collection" },
+  ].flatMap(({ name, path, says }): Row[] => [
+    {
+      route: "GET /api/_cms/" + name + "?drafts=1 with this host's token",
+      ask: (o) => ({ path: API + path(o) + "?drafts=1", bearer: "host" }),
+      other: 404,
+      says,
+      shows: (s) => s.mark,
+    },
+    {
+      route: "GET /api/_cms/" + name + "?drafts=1 with the owner's token",
+      ask: (o) => ({ path: API + path(o) + "?drafts=1", bearer: true }),
+      other: 401,
+      says: FOREIGN.token,
+      shows: (s) => s.mark,
+    },
+  ]),
+  {
+    route: "GET /api/_cms/posts with the owner's token reads as a visitor",
+    ask: () => ({ path: API + "posts", bearer: true }),
+    shows: (s) => s.mark,
+  },
+]
+
 const ROWS: Row[] = [
+  ...API_WRITE_ROWS,
+  ...API_DRAFT_ROWS,
   { route: "GET admin/api/dashboard", ask: () => ({ path: admin("dashboard") }), shared: true, shows: (s) => s.mark },
   { route: "GET admin/api/c/posts", ask: () => ({ path: admin("c/posts") }), shared: true, shows: (s) => s.mark },
   {
@@ -739,7 +901,7 @@ for (const runtime of RUNTIMES) {
       if (mode === "owner") headers.cookie = cookies.get(owner.user + "@" + owner.host)!
       if (mode === "host") headers.cookie = cookies.get(host.user + "@" + host.host)!
       if (mode === "user") headers.cookie = cookies.get((ask.as ?? owner.user) + "@" + host.host)!
-      if (ask.bearer) headers.authorization = "Bearer " + owner.token
+      if (ask.bearer) headers.authorization = "Bearer " + (ask.bearer === "host" ? host : owner).token
       if (ask.json !== undefined) {
         headers["content-type"] = "application/json"
         headers.origin = "https://" + (ask.origin === "owner" ? owner.host : host.host)
@@ -1157,7 +1319,7 @@ for (const runtime of RUNTIMES) {
           expect(new URL(url).origin).toBe("https://" + S.host)
           const refused = await open(S.host, url, referer)
           expect([referer, refused.status, refused.headers.getSetCookie()]).toEqual([referer, 403, []])
-          expect(await refused.text()).toContain(FOREIGN)
+          expect(await refused.text()).toContain(FOREIGN_LINK)
           expect((await open(S.host, url)).status).toBe(400)
         }
         expect((await open(S.host, jsonOf(await link("s")).url)).status).toBe(303)
