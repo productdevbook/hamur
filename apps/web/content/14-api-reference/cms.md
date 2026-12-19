@@ -201,9 +201,56 @@ A server preset serves the published entries of a collection made in the admin, 
 | `/api/_cms/<collection>`      | a JSON array, with the query string of [`GET /api/_content/<collection>`](/api-reference/content#get-apicontentcollection) (`where`, `order`, `limit` up to 100, `skip`) and its 400s |
 | `/api/_cms/<collection>/<id>` | the entry                                                                                                                                                                             |
 
-Draft mode and a [preview link](#preview-links) change no answer here, and no policy is asked: an editor reads what a visitor does.
+The answer is the same for everyone. A session, an access token, draft mode and a [preview link](#preview-links) change nothing here, and no policy is asked: an editor reads what a visitor does, until it asks for [drafts](#drafts).
 
 A collection the site does not have, one of another site and one with `expose: false` answer 404 `{"message":"no collection \"x\" on this site"}`; an entry no visitor reads, one whose `path` an access rule protects included, 404 `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
+#### The write API
+
+The same paths take writes, from a server with an [access token](/api-reference/auth#requireaccesstoken) of `@hamur/auth` or from a page of the site with the session of the signed-in user. They make the changes the admin makes, in the same [write batch](#publishing), with the same checks:
+
+| Route                                      | Body                                   | Answer                                                                  |
+| ------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }` | 201 `{ id, version }`: a draft                                          |
+| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`     | 200 `{ version }`                                                       |
+| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`             | 200 `{ version, status }`; an `at` later than now schedules it          |
+| `POST …/<id>/unpublish`                    | `{ version }`                          | 200 `{ version, status }`                                               |
+| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                          | 200 `{ version }`: it is in the trash                                   |
+| `POST …/<id>/restore`                      | `{ version }`                          | 200 `{ version, status }`: it is out of the trash, in the status it had |
+| `DELETE …/<id>?purge=1`                    | `{ version }`                          | 200 `{ id }`: an entry that is in the trash already is gone             |
+
+`data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
+
+No read shows an entry in the trash, so keep the `version` the `DELETE` answered: the restore takes it. A published entry is public again at once, and a scheduled one whose time has passed is published by the next sweep. The delete of a file entry in a [collection of files and rows](#collections-of-files-and-rows) hides it and puts nothing in the trash, so its restore answers 409 `docs/a is not in the trash`. It comes back once its row is deleted from `cms_entries`, which no route of this API does.
+
+@include samples/cms/write-api.sh
+
+An app turns tokens on with [`auth.accessTokens`](/api-reference/auth) and makes one with `createAccessToken`. The caller is the token's user, and has the rights its membership gives it at that moment: a changed role, a removed member and a revoked token count on the next request. A request with an `Authorization: Bearer` header is the token's alone and needs no `Origin`; a session next to it is not used. Without the header the session is, and a write the browser sends from another origin is refused.
+
+| Refusal                                                                                                                                 | Status | Answer                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------- |
+| No session and no token, or a token that is unknown, expired or revoked                                                                 | 401    | `{"message":"Unauthorized"}`                          |
+| A token or a session of another site                                                                                                    | 401    | `{"message":"This token is not valid for this site"}` |
+| A user who is no member of the site                                                                                                     | 403    | `{"message":"You are not a member of this site."}`    |
+| What the [policies](#roles-and-policies) refuse                                                                                         | 403    | `{"message":"Forbidden"}`                             |
+| A session's write from another origin                                                                                                   | 403    | `{"message":"Cross-origin request blocked"}`          |
+| No such entry or collection                                                                                                             | 404    | `{"message":"posts/a does not exist"}`                |
+| Another version, an id or a path that is taken, a move the status refuses, or a purge or a restore of an entry that is not in the trash | 409    | `{"message"}` with the reason                         |
+| A body over `server.maxBodySize` or an entry over 1.9 MB                                                                                | 413    | `{"message"}`                                         |
+| A body that is not `application/json`                                                                                                   | 415    | `{"message":"CMS writes take application/json"}`      |
+| `data` the schema refuses                                                                                                               | 422    | `{"message","issues":[{"message","path"}]}`           |
+
+The API counts no requests of its own. Give it the limit your app needs with a [route rule](/route-rules), counted per site:
+
+@include samples/cms/write-limit-config.ts
+
+Every route is in the document of [`server.openapi`](/server#turn-on-the-document) with its body and its answers, and the module declares the security scheme `accessToken` they name, unless the app declares one of that name.
+
+#### Drafts
+
+`GET …?drafts=1` on both paths reads the latest rows in place of the published entries, so that the caller has the `version` of its next write: `{ entry, status, version }`, or an array of them, with the collection's order and `where`, `order`, `skip` and `limit` (100 at most, which is the default) as above. A file entry no one edited is `published` at version 0, and a hidden entry and one in the trash are as absent as one that never was. It reads a collection with `expose: false` too.
+
+It needs the token or the session a write needs, with the same 401 and 403. `Cms::readDrafts` is asked on each entry: a list leaves out those it forbids, so a member who may read none gets `[]`, and a single one answers 403 `{"message":"Forbidden"}`. A request for drafts is never answered with published content in their place, and any other value is a 400: `drafts must be 1 (got "yes")`. Every answer, a refusal too, carries `cache-control: private, no-store`, and no cache of a route rule keeps it.
 
 ### Collections of files and rows
 
@@ -261,6 +308,8 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 ### Singletons
 
 A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds 1 entry beside events/main; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+
+A write of the admin, the write API or [`cmsEntry`](#cmsentry) expires the tag `cms:<tenant>:<collection>` before it answers, so the next read of its process sees it; when that fails the write stands, the error is logged and the announce expires it.
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are told. Each step is safe to repeat, and only the tags and the database can fail an announce. What else fails is kept on its own and holds back nothing: a [search index](#search-at-run-time) that cannot be asked for as a row in `cms_search_asks`, which each sweep asks again until one succeeds; a [webhook](#webhooks) no queue took and an event a listener refused as rows in `cms_retries`; and the rebuild of [a static site](#the-admin-of-a-static-site) as the key `cms:rebuild` of the `data` storage.
 
@@ -481,7 +530,11 @@ A collection that only admins see takes two policies, one on its entries and one
 
 The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. Keep it from them with the collection's `expose: false` or an access rule of the app.
 
-`Cms::readDrafts` is asked on each entry wherever a row that is not live can show: the entry's page, the lists, the dashboard, and draft mode on the site, in `queryCollection`, the query door, REST and GraphQL. A row a policy forbids is left out of a list of the admin, a live one too, and a page of the list is still full; draft mode shows its live version, as a visitor sees it. A member who may read none gets an empty list. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so a policy that applies to `Cms::readDrafts` needs an SQL form, and the build refuses one without ([HAMUR_E1264](/errors/HAMUR_E1264)).
+Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives no scope a meaning: a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
+
+@include samples/cms/server/policies/tokens.cedar
+
+`Cms::readDrafts` is asked on each entry wherever a row that is not live can show: the entry's page, the lists, the dashboard, and `?drafts=1` of the [write API](#drafts), and draft mode on the site, in `queryCollection`, the query door, REST and GraphQL. A row a policy forbids is left out of a list of the admin, a live one too, and a page of the list is still full; draft mode shows its live version, as a visitor sees it. A member who may read none gets an empty list. The lists ask with [`authorizedWhere`](/api-reference/server#authorizedwhere), so a policy that applies to `Cms::readDrafts` needs an SQL form, and the build refuses one without ([HAMUR_E1264](/errors/HAMUR_E1264)).
 
 A `permit` adds a right. With this one an editor invites authors and contributors, and sees and cancels their invites only:
 
@@ -659,6 +712,50 @@ function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "
 ```
 
 The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
+
+### `cmsEntry`
+
+```ts
+function cmsEntry(event: HamurEvent, collection: string): CmsEntryWriter
+```
+
+The changes of the [write API](#the-write-api) for the app's own server code, on the request's site, with the same checks and no HTTP between. They are made for the user of the session or, under [`requireAccessToken`](/api-reference/auth#requireaccesstoken), of the token. A refusal is thrown as a `HamurError` with the status and the message of the table there; a 422 has its `issues` in `data`. The handler that calls it answers for the request's origin, as every handler of the app does.
+
+@include samples/cms/cms-entry.ts
+
+### `CmsEntryWriter`, `CmsEntryInput`
+
+```ts
+interface CmsEntryInput {
+  path?: string | null // an app path; null for none
+  data?: Record<string, unknown> // the whole form, which the collection's schema checks
+  body?: unknown // the Markdown AST
+}
+interface CmsEntryWriter {
+  create(
+    entry: CmsEntryInput & { id?: string; locale?: string; data: Record<string, unknown> },
+  ): Promise<{ id: string; version: number }>
+  update(id: string, change: CmsEntryInput & { version: number }): Promise<{ version: number }>
+  publish(
+    id: string,
+    options: { version: number; at?: Date | string; until?: Date | string | null },
+  ): Promise<{ version: number; status: "draft" | "scheduled" | "published" | "archived" }>
+  unpublish(
+    id: string,
+    options: { version: number },
+  ): Promise<{ version: number; status: "draft" | "scheduled" | "published" | "archived" }>
+  delete(id: string, options: { version: number; purge?: false }): Promise<{ version: number }> // to the trash
+  delete(id: string, options: { version: number; purge: true }): Promise<void> // one in the trash, for good
+  restore(
+    id: string,
+    options: { version: number },
+  ): Promise<{ version: number; status: "draft" | "scheduled" | "published" | "archived" }>
+}
+```
+
+What `cmsEntry` returns, and the fields of an entry it takes. `restore` takes the `version` that `delete` resolved.
+
+Once a call has resolved, the next read of the same process sees the write, in the same request too; other processes see it with its [announce](#publishing). An invalid `Date` anywhere in the argument throws a `TypeError` with its place before anything is written: `cmsEntry: until is an invalid Date`, or `data.startsAt` for a field. `until: null` stays "no end".
 
 ### `CmsUser`, `CmsUsers`
 
