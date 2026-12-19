@@ -150,7 +150,7 @@ export async function signUp(
   deps: AdminDeps,
   user: string,
   body: Record<string, unknown>,
-): Promise<{ made: boolean; site: { tenant: string; url: string } }> {
+): Promise<{ made: boolean; site: { tenant: string; url: string; notice?: string } }> {
   const { tenancy, admin } = deps
   if (tenancy!.isolation === "database") throw createError({ status: 501, message: NO_DATABASES })
   const site = newSite(body, tenancy!.baseDomain)
@@ -177,6 +177,8 @@ export async function signUp(
     useLogger()
       .child({ name: "cms" })
       .error(error, `cms: site ${JSON.stringify(site.slug)} is made, but its admin is not signed in there`)
-    return { made, site: { tenant: site.slug, url: `https://${site.host}${urlOf(admin.baseURL, admin.path)}` } }
+    const url = `https://${site.host}${urlOf(admin.baseURL, admin.path)}`
+    const notice = `Your site is ready, but you could not be signed in there. Press "Create site" again, or sign in at ${url}`
+    return { made, site: { tenant: site.slug, url, notice } }
   }
 }

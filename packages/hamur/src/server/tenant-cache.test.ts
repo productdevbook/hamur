@@ -135,6 +135,8 @@ test("purgeCdn tells whether the whole purge worked, and is false where nothing 
     expect(await purgeCdn(["a", "b"], "stale")).toBe(true)
     setCdnPurge(async (_tags, _mode, fail) => fail(new Error("Vercel answered 500")))
     expect(await purgeCdn(["a"], "expire")).toBe(false)
+    setCdnPurge(async () => false)
+    expect(await purgeCdn(["a"], "expire")).toBe(false)
     setCdnPurge(() => Promise.reject(new Error("no token")))
     expect(await purgeCdn(["a"], "expire")).toBe(false)
   } finally {

@@ -1,28 +1,35 @@
-import { useLogger, useStorage, type HamurEvent } from "hamur/server"
-import { cdnPurgeState, purgeCdn } from "hamur/server/internal"
+import { createError, useLogger, useStorage, type HamurEvent } from "hamur/server"
+import { cdnPurgeState, purgeCdn, tenantAnswerLife } from "hamur/server/internal"
 
 export const NO_PURGE =
   "The CDN could not be purged, since server.cdnPurge has no credentials: it may go on serving copies made before this change until they expire."
+const NOT_KEPT = "Nothing changed: the purge of the CDN's copies could not be kept in the data storage mount. Try again"
 
-/** Before `<tenant>:<uuid>`, one for each purge to come, so the end of one never drops a later one. */
+/** Before `<tenant>:<time>:<uuid>`, one for each purge to come, so the end of one never drops a later one, and no value is read to find those due. */
 const KEY = "cms:cdn:"
-/** How long another instance may answer with the tenant it looked up before the change, in ms. */
-const LOOKUP = 30_000
+/** The sites one purge names, as many tags as one request to Vercel takes. */
+const BATCH = 16
 
 type CdnLog = { error(error: unknown, message: string): void }
 
-const purge = (tenant: string) => purgeCdn([`hamur:tenant:${tenant}`], "expire")
+const tagOf = (tenant: string) => `hamur:tenant:${tenant}`
 
-const failed = (log: CdnLog, tenant: string, error: unknown) =>
-  log.error(error, `cms: the CDN copies of site ${JSON.stringify(tenant)} were not purged`)
+const logOf = (event: HamurEvent): CdnLog => useLogger(event).child({ name: "cms" })
 
-/** Leaves `cms:due` a purge of `tenant`. Before a change is written, it is there also when nothing after the write runs. */
+const mark = (tenant: string) =>
+  useStorage("data").setItem(`${KEY}${tenant}:${Date.now()}:${crypto.randomUUID()}`, true)
+
+/**
+ * Leaves `cms:due` a purge of `tenant` before a change of its address is written, so it is there also when nothing after the write
+ * runs. A 503 when it cannot be kept: the change must not be written then.
+ */
 export async function notePurge(event: HamurEvent, tenant: string): Promise<void> {
   if (cdnPurgeState() !== "ready") return
   try {
-    await useStorage("data").setItem(`${KEY}${tenant}:${crypto.randomUUID()}`, Date.now())
+    await mark(tenant)
   } catch (error) {
-    failed(useLogger(event).child({ name: "cms" }), tenant, error)
+    logOf(event).error(error, `cms: the purge of the CDN copies of site ${JSON.stringify(tenant)} could not be kept`)
+    throw createError({ status: 503, message: NOT_KEPT })
   }
 }
 
@@ -34,32 +41,42 @@ export async function notePurge(event: HamurEvent, tenant: string): Promise<void
 export async function purgeSite(event: HamurEvent, tenant: string): Promise<string | undefined> {
   const state = cdnPurgeState()
   if (state !== "ready") return state === "none" ? undefined : NO_PURGE
-  await notePurge(event, tenant)
-  event.waitUntil(purge(tenant))
+  try {
+    await mark(tenant)
+  } catch (error) {
+    logOf(event).error(
+      error,
+      `cms: the second purge of the CDN copies of site ${JSON.stringify(tenant)} could not be kept`,
+    )
+  }
+  event.waitUntil(purgeCdn([tagOf(tenant)], "expire"))
   return undefined
 }
 
-/** The purges `notePurge` left that are old enough, one for each site, until the time `until`; one that fails stays for the next call. */
+/**
+ * Runs the purges left behind that are due, the oldest first and `BATCH` sites at a time, until the time `until`. The marks of a batch
+ * go once it worked, so each call gets further, and those of one that failed stay for the next.
+ */
 export async function purgeAgain({ until, log }: { until: number; log: CdnLog }): Promise<void> {
   if (cdnPurgeState() !== "ready") return
   const storage = useStorage("data")
-  const due = new Map<string, string[]>()
-  for (const key of await storage.getKeys(KEY)) {
-    if (Date.now() >= until) return
-    const tenant = key.slice(KEY.length).split(":")[0]!
+  const before = Date.now() - tenantAnswerLife()
+  const due = (await storage.getKeys(KEY))
+    .map((key) => {
+      const [tenant, at] = key.slice(KEY.length).split(":")
+      return { key, tenant: tenant!, at: Number(at) }
+    })
+    .filter(({ at }) => at <= before)
+    .sort((one, two) => one.at - two.at)
+  const marks = Map.groupBy(due, ({ tenant }) => tenant)
+  const sites = [...marks.keys()]
+  for (let start = 0; start < sites.length && Date.now() < until; start += BATCH) {
+    const batch = sites.slice(start, start + BATCH)
     try {
-      const at = await storage.getItem<number>(key)
-      if (typeof at === "number" && Date.now() - at >= LOOKUP) due.set(tenant, [...(due.get(tenant) ?? []), key])
+      if (await purgeCdn(batch.map(tagOf), "expire"))
+        await Promise.all(batch.flatMap((site) => marks.get(site)!.map(({ key }) => storage.removeItem(key))))
     } catch (error) {
-      failed(log, tenant, error)
-    }
-  }
-  for (const [tenant, keys] of due) {
-    if (Date.now() >= until) return
-    try {
-      if (await purge(tenant)) for (const key of keys) await storage.removeItem(key)
-    } catch (error) {
-      failed(log, tenant, error)
+      log.error(error, `cms: the purges of the CDN copies of sites ${batch.join(", ")} could not be ended`)
     }
   }
 }

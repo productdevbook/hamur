@@ -24,6 +24,7 @@ import { createCmsTenantSource, createTenantReader, finishSignups, settingsOf } 
 import { setAuthz } from "../../../../hamur/src/server/authz/define.ts"
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
+import { notePurge, purgeAgain } from "../cdn.ts"
 import { runDue } from "../publish.ts"
 import { answerAdminApi } from "./api.ts"
 import { NO_RESOLVER, type AdminDomain } from "./domains.ts"
@@ -313,6 +314,20 @@ function suite(
         expect(await signup("ada", "u1")).toEqual(taken("ada"))
       })
 
+      test("a site whose sign-in link cannot be made is made, says so, and gives the link to the next signup", async () => {
+        const using: AdminDeps = { ...deps, handoff: () => Promise.reject(new Error("no session mount")) }
+        const url = "https://ada.sites.example.com/admin"
+        expect(await signup("ada", "u1", using)).toEqual([
+          201,
+          {
+            tenant: "ada",
+            url,
+            notice: `Your site is ready, but you could not be signed in there. Press "Create site" again, or sign in at ${url}`,
+          },
+        ])
+        expect((await signup("ada", "u1"))[1]).not.toHaveProperty("notice")
+      })
+
       test("a signup cut short after its batch is finished by its owner, by nobody else, and by the sweep", async () => {
         await signup("ada", "u1")
         await db.run`update cms_tenants set status = 'provisioning'`
@@ -419,11 +434,11 @@ function suite(
       }
 
       /** What the instance keeps of the tenant source, as requests read it. */
-      const instance = () => {
+      const instance = (maxAge?: number) => {
         const resolver = createTenantResolver({
           site: resolveSite(siteBase({ url: "https://example.com", name: "Example" }, "production"), {}, "bun"),
           tenants: new Map(),
-          source: { lookup },
+          source: { lookup, ...(maxAge === undefined ? {} : { maxAge }) },
           baseHosts: () => ["example.com"],
           warn() {},
           error() {},
@@ -655,7 +670,7 @@ function suite(
           await unmountStorage("data")
         })
 
-        test("another primary domain, a lost and a removed one purge their site's, at once and once by cms:due 30 seconds after each", async () => {
+        test("another primary domain, a lost and a removed one purge their site's, at once and once by cms:due 35 seconds after each", async () => {
           for (const host of ["shop.com", "www.shop.com"]) await verified(host)
           expect(purges).toEqual([])
           setSystemTime(new Date(at))
@@ -666,12 +681,12 @@ function suite(
           expect(purges).toEqual([])
           expect((await domains("/www.shop.com", { method: "DELETE" }))[0]).toBe(200)
           expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
-          setSystemTime(new Date(at + 49_000))
+          setSystemTime(new Date(at + 54_000))
           await runDue(db)
           await runDue(db)
           expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
           expect(await useStorage("data").getKeys("cms:cdn:")).not.toEqual([])
-          setSystemTime(new Date(at + 50_000))
+          setSystemTime(new Date(at + 55_000))
           await runDue(db)
           await runDue(db)
           expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
@@ -701,7 +716,7 @@ function suite(
           setSystemTime(new Date(at))
           expect((await domains("/shop.com", primary))[0]).toBe(200)
           expect(await primaries()).toContain("shop.com")
-          setSystemTime(new Date(at + 30_000))
+          setSystemTime(new Date(at + 35_000))
           await runDue(db)
           expect(await useStorage("data").getKeys("cms:cdn:")).not.toEqual([])
           failure = undefined
@@ -715,7 +730,7 @@ function suite(
           await verified("shop.com")
           setSystemTime(new Date(at))
           expect((await domains("/shop.com", primary))[0]).toBe(200)
-          setSystemTime(new Date(at + 30_000))
+          setSystemTime(new Date(at + 35_000))
           let changed: Promise<unknown> | undefined
           setCdnPurge(
             async () => void (await (changed ??= domains("/a.sites.example.com", primary))),
@@ -725,6 +740,93 @@ function suite(
           const left = await useStorage("data").getKeys("cms:cdn:")
           expect(left).not.toEqual([])
           expect(left.every((key) => key.startsWith("cms:cdn:a:"))).toBe(true)
+        })
+
+        test("the second purge waits for the maxAge of the tenant source and the time of a lookup", async () => {
+          await verified("shop.com")
+          instance(120)
+          setSystemTime(new Date(at))
+          expect((await domains("/shop.com", primary))[0]).toBe(200)
+          purges.length = 0
+          setSystemTime(new Date(at + 124_000))
+          await runDue(db)
+          expect(purges).toEqual([])
+          setSystemTime(new Date(at + 125_000))
+          await runDue(db)
+          expect(purges).toEqual([["hamur:tenant:a"]])
+        })
+
+        test("a change whose purge cannot be kept is not written; once it is written the change stands", async () => {
+          for (const host of ["shop.com", "www.shop.com"]) await verified(host)
+          records = {}
+          publish((await add("shop.com", grace))[1])
+          let kept = 0
+          const driver = memoryDriver()
+          mountStorage("data", {
+            ...driver,
+            setItem: async (...given: Parameters<typeof driver.setItem>) => {
+              if (kept-- <= 0) throw new Error("storage down")
+              return driver.setItem(...given)
+            },
+          })
+          const before = await db.sql`select * from cms_domains order by tenant_id, host`
+          const refused = {
+            message:
+              "Nothing changed: the purge of the CDN's copies could not be kept in the data storage mount. Try again",
+          }
+          expect(await domains("/shop.com", primary)).toEqual([503, refused])
+          expect(await domains("/www.shop.com", { method: "DELETE" })).toEqual([503, refused])
+          expect(await check("shop.com", grace)).toEqual([503, refused])
+          expect(await db.sql`select * from cms_domains order by tenant_id, host`).toEqual(before)
+          expect(purges).toEqual([])
+          kept = 1
+          expect((await check("shop.com", grace))[0]).toBe(200)
+          expect(purges).toEqual([["hamur:tenant:a"]])
+          expect(await useStorage("data").getKeys("cms:cdn:")).toHaveLength(1)
+        })
+
+        test("a long queue of purges gets shorter at each sweep, however slow a purge is", async () => {
+          setSystemTime(new Date(at))
+          const event = eventOf("/admin/api/domains", "ada", "a", "POST")
+          for (let site = 0; site < 40; site++) await notePurge(event, `s${site}`)
+          const sizes: number[] = []
+          setCdnPurge(
+            async (tags) => {
+              sizes.push(tags.length)
+              setSystemTime(new Date(Date.now() + 30_000))
+            },
+            () => state,
+          )
+          const log = { error() {} }
+          const left = async () => (await useStorage("data").getKeys("cms:cdn:")).length
+          setSystemTime(new Date(at + 35_000))
+          await purgeAgain({ until: Date.now() + 50_000, log })
+          expect([sizes, await left()]).toEqual([[16, 16], 8])
+          await purgeAgain({ until: Date.now() + 50_000, log })
+          expect([sizes, await left()]).toEqual([[16, 16, 8], 0])
+        })
+
+        test("a holder that lost the domain is purged also when the site that took it removes and adds it again at once", async () => {
+          await verified("shop.com")
+          records = {}
+          publish((await add("shop.com", grace))[1])
+          const using: AdminDeps = {
+            ...deps,
+            db: () =>
+              new Proxy(db, {
+                get: (target, key) =>
+                  key === "batch"
+                    ? async (statements: Parameters<Database["batch"]>[0]) => {
+                        const answer = await target.batch(statements)
+                        expect((await domains("/shop.com", { ...grace, method: "DELETE" }))[0]).toBe(200)
+                        expect((await add("shop.com", grace))[0]).toBe(201)
+                        return answer
+                      }
+                    : Reflect.get(target, key),
+              }),
+          }
+          expect((await check("shop.com", { ...grace, using }))[0]).toBe(409)
+          expect(purges).toContainEqual(["hamur:tenant:a"])
         })
 
         test("a change the database does not tell of after its batch purges its site at once and by cms:due", async () => {
@@ -744,7 +846,7 @@ function suite(
             await act().catch(() => {})
             expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
             expect(await urlOf("a.sites.example.com")).toBe(`https://${host}`)
-            setSystemTime(new Date((now += 30_000)))
+            setSystemTime(new Date((now += 35_000)))
             await runDue(db)
             expect(purges.splice(0)).toEqual([["hamur:tenant:a"]])
             expect(await useStorage("data").getKeys("cms:cdn:")).toEqual([])
@@ -768,11 +870,14 @@ function suite(
           { ...own, data: 5 },
           { ...own, data: '"hamur-verify=cut' },
           { ...own, data: 'hamur-verify="cut"' },
+          { ...own, data: '"\\256"' },
+          { ...own, data: '"\\10"' },
           { ...own, name: undefined, data: "x" },
           { ...own, type: "TXT", data: "x" },
         ]
         const answers = [
           ...broken.map((record) => () => Response.json({ Status: 0, Answer: [proof, record] })),
+          () => Response.json({ Status: 3, Answer: [proof] }),
           () => new Response("down", { status: 503 }),
           () => Response.json({ Status: 2 }),
           () => Response.json({ Status: 0, TC: true, Answer: [] }),
@@ -935,6 +1040,22 @@ function suite(
           },
         ])
         expect(await lookup("shop.com")).toBeUndefined()
+      })
+
+      test("a check does not answer for a domain added again meanwhile that another check verified", async () => {
+        const [, first] = await add("shop.com")
+        publish(first)
+        const using: AdminDeps = {
+          ...deps,
+          fetch: async (url, init) => {
+            const answer = await deps.fetch!(url, init)
+            await domains("/shop.com", { method: "DELETE" })
+            await verified("shop.com")
+            return answer
+          },
+        }
+        expect((await check("shop.com", { using }))[0]).toBe(409)
+        expect(await lookup("shop.com")).toMatchObject({ id: "a" })
       })
 
       test("a check whose batch the database broke as a deadlock runs it again, whichever field the client puts the code in", async () => {

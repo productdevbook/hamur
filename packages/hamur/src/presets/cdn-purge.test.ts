@@ -123,7 +123,7 @@ describe("netlify", () => {
   test("defaults to the function's SITE_ID and NETLIFY_PURGE_API_TOKEN, and sends nothing when either is missing", async () => {
     delete process.env.SITE_ID
     process.env.NETLIFY_PURGE_API_TOKEN = "token-from-netlify"
-    await netlifyPurge()(["posts"], "expire", () => {})
+    expect(await netlifyPurge()(["posts"], "expire", () => {})).toBe(false)
     expect(calls).toEqual([])
     process.env.SITE_ID = "site-from-netlify"
     await netlifyPurge()(["posts"], "stale", () => {})

@@ -26,6 +26,7 @@ export {
   listedTenantId,
   servesTenants,
   sourceAnswers,
+  tenantAnswerLife,
   unownedRequestHost,
 } from "./tenant-source.ts"
 export { BASE_TENANT } from "../shared/site.ts"

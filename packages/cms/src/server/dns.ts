@@ -40,12 +40,12 @@ const nameOf = (name: string) => name.toLowerCase().replace(/\.$/, "")
 
 /**
  * The text of a TXT record as `application/dns-json` gives it: quoted strings (RFC 1035 §5.1), which one record may hold many of, or
- * the text bare; `undefined` for what is neither.
+ * the text bare; `undefined` for what is neither, and for a `\DDD` that is no byte.
  */
 function textOf(data: unknown): string | undefined {
   if (typeof data !== "string") return undefined
   if (!data.includes('"')) return data
-  if (!/^\s*(?:"(?:[^"\\]|\\.)*"\s*)+$/s.test(data)) return undefined
+  if (!/^\s*(?:"(?:[^"\\]|\\(?:[01]\d\d|2[0-4]\d|25[0-5]|\D))*"\s*)+$/.test(data)) return undefined
   return [...data.matchAll(/"((?:[^"\\]|\\.)*)"/gs)]
     .map((match) =>
       match[1]!.replace(/\\(\d{3}|.)/gs, (_, held: string) =>
@@ -82,7 +82,7 @@ export async function txtRecords(resolver: string, name: string, fetcher: DnsFet
   if (status !== 0 && status !== NXDOMAIN) throw refuse(`DNS status ${String(status)}`)
   if (truncated !== undefined && truncated !== false) throw refuse("only a part of the records")
   if (!Array.isArray(answers)) throw refuse("no list of records")
-  return answers.flatMap((record: unknown) => {
+  const records = answers.flatMap((record: unknown) => {
     const { name: owner, type, data } = Object(record) as { name?: unknown; type?: unknown; data?: unknown }
     if (typeof owner !== "string" || typeof type !== "number") throw refuse("a record that cannot be read")
     if (type !== TXT || nameOf(owner) !== name) return []
@@ -90,4 +90,6 @@ export async function txtRecords(resolver: string, name: string, fetcher: DnsFet
     if (text === undefined) throw refuse("a TXT record that cannot be read")
     return text
   })
+  if (status === NXDOMAIN && records.length > 0) throw refuse("records of a name that does not exist")
+  return records
 }

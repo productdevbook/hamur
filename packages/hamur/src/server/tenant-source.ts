@@ -40,6 +40,8 @@ export interface TenantResolver {
   configured(host: string): "base" | "listed" | undefined
   /** Drops the source's kept answer or miss of each of `hosts`, so the next request of it asks again; a lookup that is running is not kept. */
   forget(hosts: readonly string[]): void
+  /** Milliseconds after a write for which an instance may still keep what the source answered before it. */
+  readonly answerLife: number
   /** Whether the config list holds tenant `id`, which the source's answers never take. */
   listed(id: string): boolean
   /** The tenant of `id`: the config list's entry, the base site for `"base"`, else the source's `byId` answer or, without `byId`, its answer for the primary host of an id this instance has served. Rejects with the source's error, which it logs. */
@@ -54,6 +56,7 @@ const KEPT_HOSTS = 10_000
 const MISSED_HOSTS = 1_000
 /** Milliseconds a lookup has to answer before it counts as failed. */
 const LOOKUP_TIMEOUT = 5_000
+const ANSWER_LIFE = LOOKUP_TIMEOUT + MAX_AGE * 1000
 
 const seconds = (value: unknown, fallback: number): number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback
@@ -257,6 +260,7 @@ export function createTenantResolver(options: {
         missed.delete(host)
       }
     },
+    answerLife: LOOKUP_TIMEOUT + maxAge,
     listed: (id) => ids.has(id),
     failed: Object.freeze({
       ...site,
@@ -316,6 +320,11 @@ export function configuredHost(host: string): "base" | "listed" | undefined {
 /** Whether the running app's tenant source answers `host` with a tenant, kept and bounded as for a request of that host. Rejects with the source's error, which is logged. */
 export async function sourceAnswers(host: string): Promise<boolean> {
   return (await runningAppTenants()?.answered(host)) !== undefined
+}
+
+/** Milliseconds after a write for which any instance may still serve a tenant the source answered before it: the time a lookup has, then `maxAge`. */
+export function tenantAnswerLife(): number {
+  return runningAppTenants()?.answerLife ?? ANSWER_LIFE
 }
 
 /** Drops what this instance keeps of `hosts` from the running app's tenant source, after a write moved one of them to another tenant; other instances keep theirs for `maxAge`. */

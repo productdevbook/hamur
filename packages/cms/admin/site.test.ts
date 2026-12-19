@@ -379,7 +379,8 @@ test("the signup page sends the name and the address, says why one is refused an
   const url = "https://ada.sites.example.com/admin/handoff?token=t"
   const answers = [
     Response.json({ message: "Taken" }, { status: 409 }),
-    Response.json({ tenant: "ada", url }, { status: 201 }),
+    Response.json({ tenant: "ada", url, notice: "No sign-in" }, { status: 201 }),
+    Response.json({ tenant: "ada", url }),
   ]
   mountSignup(
     doc,
@@ -401,7 +402,10 @@ test("the signup page sends the name and the address, says why one is refused an
   expect([doc.querySelector("[role=status]")!.textContent, gone]).toEqual(["Taken", []])
   expect(doc.querySelector("button")!.disabled).toBe(false)
   await send()
-  expect(calls).toEqual(Array(2).fill(["/admin/api/signup", { name: "Ada", slug: "ada" }]))
+  expect([doc.querySelector("[role=status]")!.textContent, gone]).toEqual(["No sign-in", []])
+  expect(doc.querySelector("button")!.disabled).toBe(false)
+  await send()
+  expect(calls).toEqual(Array(3).fill(["/admin/api/signup", { name: "Ada", slug: "ada" }]))
   expect(gone).toEqual([url])
 })
 
@@ -494,6 +498,35 @@ test("a domain change whose CDN copies could not be purged says so on the settin
   expect(status()).toBe(`b.com is the primary domain. ${notice}`)
   await click("Remove", doc.querySelectorAll(".cms-domains > li")[1])
   expect(status()).toBe(`Removed b.com. ${notice}`)
+})
+
+test("a domain change is followed by its own read of the list, and one that fails is said beside the change", async () => {
+  const record = { name: "_hamur", type: "TXT", value: "hamur-verify=t" }
+  const items = ["a.com", "b.com", "c.com"].map((host) => ({ host, verified: true, primary: host === "a.com", record }))
+  let broken = false
+  const answer = ({ method, url }: Call): [number, unknown] => {
+    if (url.endsWith("/settings")) return [200, { feeds: [] }]
+    if (method === "GET") return broken ? [503, { message: "No database" }] : [200, { items }]
+    return [200, { host: "d.com" }]
+  }
+  const { doc, calls, click } = await mount("/admin/settings", answer, ["Cms::settings"], { domains: true })
+  calls.length = 0
+  const [first, second] = [...doc.querySelectorAll("button")].filter((button) => button.textContent === "Make primary")
+  first!.click()
+  second!.click()
+  await settle()
+  expect(calls.map(({ method, url }) => `${method} ${url}`)).toEqual([
+    "PATCH /admin/api/domains/b.com",
+    "GET /admin/api/domains",
+    "PATCH /admin/api/domains/c.com",
+    "GET /admin/api/domains",
+  ])
+  const status = () => [...doc.querySelectorAll("main [role=status]")].at(-1)!.textContent
+  expect(status()).toBe("c.com is the primary domain")
+  broken = true
+  doc.querySelector<HTMLInputElement>("[name=host]")!.value = "D.com"
+  await click("Add domain")
+  expect(status()).toBe("Added d.com. The list could not be read again: No database")
 })
 
 test("a redirect that does not answer says why", async () => {

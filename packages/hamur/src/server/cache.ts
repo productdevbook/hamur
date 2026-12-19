@@ -794,15 +794,19 @@ export async function purgeCdn(tags: string[], mode: "expire" | "stale"): Promis
     report(error)
   }
   try {
-    await purge(tags, mode, fail)
+    if ((await purge(tags, mode, fail)) === false) purged = false
   } catch (error) {
     fail(error)
   }
   return purged
 }
 
-/** Sends `tags` to the host's purge API; `fail` reports a call that failed, which never fails the revalidation. */
-export type CdnPurge = (tags: string[], mode: "expire" | "stale", fail: (error: unknown) => void) => Promise<void>
+/** Sends `tags` to the host's purge API, `false` when it sent nothing; `fail` reports a call that failed, which never fails the revalidation. */
+export type CdnPurge = (
+  tags: string[],
+  mode: "expire" | "stale",
+  fail: (error: unknown) => void,
+) => Promise<void | false>
 
 /** Whether the preset's CDN keeps answers, and whether a purge of them has its credentials. */
 export type CdnPurgeState = "none" | "ready" | "no-credentials"
