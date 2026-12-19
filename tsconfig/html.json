@@ -10,6 +10,7 @@
       "@hamur/i18n/server": ["../packages/i18n/src/server/index.ts"],
       "@hamur/i18n/html": ["../packages/i18n/src/adapters/html.ts"],
       "@hamur/blob": ["../packages/blob/src/index.ts"],
+      "@hamur/blob/server": ["../packages/blob/src/server/index.ts"],
       "@hamur/auth": ["../packages/auth/src/index.ts"],
       "@hamur/auth/server": ["../packages/auth/src/server/index.ts"],
       "@hamur/auth/middleware": ["../packages/auth/src/middleware.ts"],

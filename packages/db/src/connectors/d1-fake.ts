@@ -15,6 +15,23 @@ function bindable(value: unknown): SQLQueryBindings {
   throw new Error(`D1_TYPE_ERROR: Type '${typeof value}' not supported for value '${String(value)}'`)
 }
 
+/** Throws as D1 does for a LIKE or GLOB pattern over 50 bytes, bound or written in the text; SQLite takes 50,000. */
+function checkPatterns(text: string, values: readonly SQLQueryBindings[]): void {
+  let next = 0
+  let pattern = false
+  for (const [token, number] of text.matchAll(/'(?:[^']|'')*'|"(?:[^"]|"")*"|--[^\n]*|\?(\d+)?|\w+|\S/g)) {
+    let value: unknown
+    if (token.startsWith("?")) {
+      const index = number ? Number(number) - 1 : next
+      next = index + 1
+      value = values[index]
+    } else if (token.startsWith("'")) value = token.slice(1, -1).replaceAll("''", "'")
+    if (pattern && typeof value === "string" && Buffer.byteLength(value) > 50)
+      throw new Error("D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR")
+    pattern = /^(?:like|glob)$/i.test(token)
+  }
+}
+
 /** D1 gives a blob back as an array of bytes. */
 const d1Row = (row: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value instanceof Uint8Array ? [...value] : value]))
@@ -35,6 +52,7 @@ class FakeStatement {
   }
 
   execute(): FakeResult {
+    checkPatterns(this.text, this.values)
     const statement = this.db.query<Record<string, unknown>, SQLQueryBindings[]>(this.text)
     if (statement.columnNames.length) {
       const results = statement.all(...this.values).map(d1Row)

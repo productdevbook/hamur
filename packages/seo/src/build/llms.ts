@@ -58,8 +58,8 @@ export function setupLlms(llms: ResolvedLlms | undefined, hamur: HamurContext): 
   hamur.hooks.hook("prerender:page", (page) => {
     if (
       page.status !== 200 ||
-      typeof page.body !== "string" ||
-      !(page.headers.get("content-type") ?? "").toLowerCase().startsWith("text/html")
+      !(page.headers.get("content-type") ?? "").toLowerCase().startsWith("text/html") ||
+      typeof page.body !== "string"
     )
       return
     if (excluded?.match(page.path).matches.length) return

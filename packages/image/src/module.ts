@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs"
 import { defineModule, hasModule } from "hamur/kit"
+import { checkBlobStores } from "./build/blob-store.ts"
 import { resolveProvider, setupEndpoint } from "./build/endpoint.ts"
 import { setupPlatform } from "./build/platform.ts"
 import { setupRuntime } from "./build/runtime.ts"
@@ -20,6 +21,7 @@ export default defineModule<ImageOptions>({
     })
     const options: ImageBuildOptions = { ...resolved, provider: resolveProvider(resolved.provider, hamur) }
     if (options.sources.blob && !hasModule("@hamur/blob")) throw new DiagnosticError(HAMUR_E6002, {})
+    hamur.hooks.hook("modules:done", () => checkBlobStores(options.sources.blob?.prefix, hamur))
     setupRuntime(options, hamur)
     setupEndpoint(options, hamur)
     setupVariants(options, hamur)
