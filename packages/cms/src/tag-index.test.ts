@@ -5,6 +5,8 @@ import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
+import { HAMUR_E5103 } from "../../auth/src/diagnostics/HAMUR_E5103.ts"
+import { HAMUR_E5122 } from "../../auth/src/diagnostics/HAMUR_E5122.ts"
 import { HAMUR_E7116 } from "./diagnostics/HAMUR_E7116.ts"
 import { HAMUR_E7118 } from "./diagnostics/HAMUR_E7118.ts"
 import { HAMUR_W7117 } from "./diagnostics/HAMUR_W7117.ts"
@@ -69,6 +71,7 @@ async function appOf(
     site?: string
     cms?: string
     migrate?: "start"
+    wrangler?: string
   } = {},
 ) {
   const { storage = "{}", routeRules = "{}", connections = CLIENT, site = "{}", cms = "cms()" } = options
@@ -93,7 +96,7 @@ export default defineConfig(() => ({
       "app/pages/index.ts": `export default () => "home";`,
       "content.config.ts": 'export default { collections: { blog: { type: "page", source: "blog/**/*.md" } } }',
       "server/db/client.ts": "export default {}",
-      "wrangler.json": '{ "r2_buckets": [{ "binding": "BLOB", "bucket_name": "x" }] }',
+      "wrangler.json": options.wrangler ?? '{ "r2_buckets": [{ "binding": "BLOB", "bucket_name": "x" }] }',
       "server/index.ts": 'export { page, publish } from "./routes.ts";\n',
       "server/routes.ts": ROUTES,
     },
@@ -173,10 +176,34 @@ test(
 test(
   "an isr rule fails a netlify build whose only tenants come from the CMS's tenant source",
   async () => {
-    const storage = '{ "cache:tags": dbStorage({}) }'
+    const storage = '{ "cache:tags": dbStorage({}), session: dbStorage({}) }'
     const routeRules = '{ "/blog/**": { isr: 60 } }'
     const cms = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
     expect(await buildError(await appOf("netlify", { storage, routeRules, cms }))).toBe(NETLIFY_ISR)
+  },
+  TIMEOUT,
+)
+
+test(
+  "with cms.tenancy the session mount must count the handoff's tokens, and without it the default mount builds",
+  async () => {
+    const cms = 'cms({ tenancy: { baseDomain: "sites.example.com" } })'
+    const tags = '"cache:tags": dbStorage({})'
+    const wrangler = JSON.stringify({
+      r2_buckets: [{ binding: "BLOB", bucket_name: "x" }],
+      kv_namespaces: [{ binding: "SESSION", id: "x" }],
+    })
+    const use = { name: "cms.tenancy", what: "tokens" }
+    expect(await buildError(await appOf("cloudflare", { storage: `{ ${tags} }`, cms, wrangler }))).toBe(
+      diagnostic(HAMUR_E5103, { ...use, reason: "uses cloudflare-kv on the cloudflare preset" }),
+    )
+    expect(await beforeBuild(await appOf("cloudflare", { storage: `{ ${tags} }`, wrangler }))).toBe("")
+    for (const preset of ["vercel", "netlify", "cloudflare"]) {
+      expect(await buildError(await appOf(preset, { storage: `{ ${tags} }`, cms }))).toBe(diagnostic(HAMUR_E5122, use))
+      expect(await beforeBuild(await appOf(preset, { storage: `{ ${tags}, session: dbStorage({}) }`, cms }))).toBe("")
+      expect(await beforeBuild(await appOf(preset, { storage: `{ ${tags} }` }))).toBe("")
+    }
+    expect(await beforeBuild(await appOf("bun", { cms }))).toBe("")
   },
   TIMEOUT,
 )

@@ -1,4 +1,5 @@
 import { addTemplate, addTenantSource, createResolver, type HamurContext } from "hamur/kit"
+import type {} from "@hamur/auth"
 import type { AdminTenancy, ResolvedCmsOptions } from "../types.ts"
 
 /** `cms.tenancy` as the admin reads it; a new site has the first plan of `cms.plans`. */
@@ -15,7 +16,7 @@ function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | un
   }
 }
 
-/** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants` and its gate; always, what the request step reads, the content store among it. */
+/** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants`, its gate and the handoff's single-use token; always, what the request step reads, the content store among it. */
 export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): void {
   const { tenancy, admin } = options
   const { baseURL, trailingSlash, buildAssetsDir } = hamur.options.app
@@ -36,5 +37,7 @@ export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): 
     filename: "cms/files",
     getContents: () => 'import store from "#hamur/content/store";\nexport { store };\n',
   })
-  if (tenancy !== false) addTenantSource(createResolver(import.meta.url).resolve("../server/tenant-source.ts"))
+  if (tenancy === false) return
+  addTenantSource(createResolver(import.meta.url).resolve("../server/tenant-source.ts"))
+  hamur.hooks.hook("auth:singleUse", (uses) => void uses.push("cms.tenancy"))
 }

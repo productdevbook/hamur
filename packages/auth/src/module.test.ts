@@ -6,6 +6,10 @@ import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type ServedOutput, type FakeApp } from "../../../tests/utils/app.ts"
 import module from "./index.ts"
 import { diagnostic } from "hamur/kit"
+import { cloudflareKV, planetscale, sqlite } from "hamur/storage"
+import { HAMUR_E5103 } from "./diagnostics/HAMUR_E5103.ts"
+import { HAMUR_E5122 } from "./diagnostics/HAMUR_E5122.ts"
+import { HAMUR_W5106 } from "./diagnostics/HAMUR_W5106.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../../hamur/src/config/use.ts"))
 
@@ -18,7 +22,7 @@ afterEach(async () => {
 })
 
 test("the module is named auth", () => {
-  expect(module.meta).toEqual({ name: "auth" })
+  expect(module.meta).toEqual({ name: "auth", hooks: ["auth:singleUse"] })
 })
 
 const ROUTES: Record<string, string> = {
@@ -397,6 +401,69 @@ test(
     try {
       const cookie = cookieOf(await fetch(`${server.origin}/login`, { method: "POST" }))
       expect((await (await fetch(`${server.origin}/me`, { headers: { cookie } })).json()).user).toEqual({ name: "ada" })
+    } finally {
+      await server.stop()
+    }
+  },
+  TIMEOUT,
+)
+
+const VOUCHERS = `hooks: { "auth:singleUse": (uses) => void uses.push("shop.vouchers") }`
+const REDEEM = `import { consumeAuthToken } from "@hamur/auth/server";
+export default (event) => consumeAuthToken(event, "", "redeem");`
+
+test(
+  "a use a module adds in auth:singleUse is checked against the session mount, after the names the app imports",
+  async () => {
+    const beforeBuild = async (config: string, files: Record<string, string> = {}): Promise<string> => {
+      const app = await createApp(
+        { "app/pages/index.ts": `export default () => "home";`, ...files },
+        `import auth from "@hamur/auth";
+import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", use: [auth()], ${config} }));`,
+      )
+      apps.push(app)
+      await linkPackages(app.root)
+      const hamur = await createContext({ rootDir: app.root })
+      return hamur.hooks.callHook("build:before").then(
+        () => "",
+        (error: Error) => error.message,
+      )
+    }
+    const kv = `preset: "cloudflare", storage: ${JSON.stringify({ session: cloudflareKV({ binding: "SESSION" }) })}`
+    const reason = "uses cloudflare-kv on the cloudflare preset"
+    const refused = (name: string) => diagnostic(HAMUR_E5103, { name, what: "tokens", reason })
+    const unmounted = (name: string) => diagnostic(HAMUR_E5122, { name, what: "tokens" })
+
+    expect(refused("shop.vouchers")).toContain(
+      '@hamur/auth: shop.vouchers needs an atomic increment for single-use tokens; the "session" mount uses cloudflare-kv on the cloudflare preset; set storage.session to dbStorage({}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage',
+    )
+    expect(await beforeBuild(kv)).toBe("")
+    expect(await beforeBuild(`${kv}, ${VOUCHERS}`)).toBe(refused("shop.vouchers"))
+    expect(await beforeBuild(`preset: "vercel", ${VOUCHERS}`)).toBe(unmounted("shop.vouchers"))
+    const redeem = { "server/redeem.ts": REDEEM }
+    expect(await beforeBuild(`${kv}, ${VOUCHERS}`, redeem)).toBe(refused("consumeAuthToken"))
+    expect(await beforeBuild(`preset: "vercel", ${VOUCHERS}`, redeem)).toBe(unmounted("consumeAuthToken"))
+
+    const ps = JSON.stringify({ session: planetscale({ url: "https://user:password@db.example.com" }) })
+    expect(await beforeBuild(`preset: "cloudflare", storage: ${ps}, ${VOUCHERS}`)).toBe("")
+    const file = JSON.stringify({ session: sqlite({ path: ".data/session.sqlite" }) })
+    expect(await beforeBuild(`preset: "bun", storage: ${file}, ${VOUCHERS}`)).toBe("")
+  },
+  TIMEOUT,
+)
+
+test(
+  "a bun server whose only single use comes from auth:singleUse warns at start that the fs mount counts in one process",
+  async () => {
+    const app = await builtApp(`preset: "bun", ${VOUCHERS}`, {})
+    const server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY })
+    try {
+      const logged = server
+        .output()
+        .split("\n")
+        .filter((line) => line.startsWith("{"))
+        .map((line) => (JSON.parse(line) as { msg: string }).msg)
+      expect(logged.filter((msg) => msg.startsWith("HAMUR_W5106"))).toEqual([diagnostic(HAMUR_W5106, { driver: "fs" })])
     } finally {
       await server.stop()
     }

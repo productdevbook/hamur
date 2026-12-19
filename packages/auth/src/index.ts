@@ -23,6 +23,13 @@ export interface AccessToken {
   scopes: string[]
 }
 
+declare module "hamur" {
+  interface HamurHooks {
+    /** A module that spends single-use tokens adds the option of its own that brings the use (`"cms.tenancy"`), so the build checks the `session` mount and names that option. */
+    "auth:singleUse": (uses: string[]) => void | Promise<void>
+  }
+}
+
 declare module "hamur/server" {
   interface HamurEventContext {
     /** Set by `requireAccessToken`, with the token's user as `user`. */
