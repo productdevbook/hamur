@@ -1664,6 +1664,7 @@ function suite(
           await sweep(1000)
           expect(steps).toEqual(["search", "search", "uploads"])
           expect(left).toBeGreaterThan(0)
+          // real clock: the search step moves it by 1000 ms, so a slow machine only lowers what is left
           expect(left).toBeLessThanOrEqual(49_000)
         } finally {
           setSystemTime()
