@@ -4,11 +4,19 @@ The first-party CMS module for [Hamur](https://github.com/productdevbook/hamur),
 
 ## Install
 
+A new site, with an admin, pages and posts:
+
 ```sh
-bun add @hamur/cms
+bunx hamur init my-site --template cms --framework html
 ```
 
-Add `cms()` to `use` in `hamur.config.ts`, after `content()`, `db()`, `auth()` and `blob()`, and pass its options.
+In an app you have:
+
+```sh
+bunx hamur module add content db auth blob cms
+```
+
+It adds `cms()` to `use` in `hamur.config.ts`, after the modules it needs; pass its options there.
 
 ## Docs
 

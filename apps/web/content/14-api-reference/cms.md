@@ -4,6 +4,14 @@ The first-party CMS module: pages, posts, menus and media edited while the site 
 
 @include samples/cms/config.ts
 
+A new site starts from the `cms` starter: pages and posts in a layout with the main menu, an RSS feed, accounts with a sign-up and sign-in page, and one config for a server with SQLite and for Cloudflare with D1 and R2. Its `README.md` has the commands for both:
+
+@include samples/cms/starter.sh
+
+In an app you have, add the module with the ones it needs, in this order:
+
+@include samples/cms/add.sh
+
 ### `default`
 
 The module, as `defineModule({ meta: { name: "cms" } })`. Its setup checks the options (a wrong value is a build error naming the option), fails the build when one of the modules it needs is not in `use`, and adds its SQL migrations to the folders `@hamur/db` applies to `cms.connection`.
@@ -465,6 +473,7 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | the settings: the site's feeds and [webhooks](#webhooks)                                                       | `/settings`             |
 | the sites of the user, on the base host with `cms.tenancy`                                                     | `/sites`                |
 | the sites made at run time, on the base host for the platform role                                             | `/platform`             |
+| [the setup](#the-first-setup) of a new site, 404 once it is done                                               | `/setup`                |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -499,7 +508,7 @@ A component is a block of the editor by its schema. The form of its props is bui
 
 @include samples/cms/app/components/content/Callout.ts
 
-The page that shows the entry passes each block to `ContentRenderer` under its name in kebab case (`callout`, `my-card` for `MyCard`), as for [every document rendered at run time](/markdown#markdown-components): the editor finds a block by its file, a page does not. A block the page does not pass shows its content without the component, and the server logs `[markdown] no component for "callout"` once:
+The page that shows the entry renders a block with the same file, found by its name in kebab case (`callout`, `my-card` for `MyCard`), as for [every document rendered at run time](/markdown#markdown-components), so `ContentRenderer` needs no list. `components` gives a name another component:
 
 @include samples/cms/page.ts
 
@@ -519,6 +528,23 @@ cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; 
 ```
 
 `/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+
+#### The first setup
+
+The base site of a fresh database has no row in `cms_tenants` and no member. Until it has, `<admin.path>` sends every signed-in user to `<admin.path>/setup`, which asks for the name of the site and offers sample content: a page at `/`, one entry in each other page collection whose schema takes a `title` alone, each published, and the menu `main`. The user who completes it is the site's `admin`. The account is one of your app: the wizard makes none, so `auth.redirect.login` has to lead to a page where a visitor can sign up or in.
+
+Whoever reaches a new site first could set it up, so outside `hamur dev` the page asks for a **setup code**. The server writes it to its log each time the page is opened, at most once a minute:
+
+```
+cms: this site is not set up yet; its setup code is 0f8e4c2ab97d4b6f8c31d05a7e92b4c6
+```
+
+- On a server, read the log of the process: the terminal, `journalctl`, `docker logs`.
+- On Cloudflare, run `bunx wrangler tail --config .output/wrangler.json` and open the page again, or read the Worker's logs in the dashboard.
+
+The code is made from `HAMUR_KEY`, so every instance asks for the same one and a restart does not change it; another key does. A user may try 10 codes an hour.
+
+Once the site has its row the page and `POST setup` are 404, and of two users who send the form at the same moment one becomes the admin. A setup that stops halfway is open to the same user again, without the code, and keeps what it wrote. A site that has members already, such as one seeded with SQL, sends nobody to the wizard: its admins, and the platform role of `cms.users`, may open `<admin.path>/setup` to give it its row, and anyone else gets 403 `This site has members already; only an admin of them may set it up.` The sites of `site.tenants` and of `cms.tenancy` have no wizard.
 
 #### Writes
 
@@ -547,6 +573,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST domains/<host>/check`                 | `{}`                                                       | `{ host, verified, primary, record?, notice? }`                                                                                                                       |
 | `PATCH domains/<host>`                      | `{ primary: true }`                                        | `{ host, verified, primary, record?, notice? }`                                                                                                                       |
 | `DELETE domains/<host>`                     | `{}`                                                       | `{ host, notice? }`                                                                                                                                                   |
+| `POST setup`, on the base site              | `{ name, code?, sample? }`, from a signed-in user          | 201 `{ url }`, the admin of the site; `sample: true` writes the sample content                                                                                        |
 | `POST signup`, on the base host             | `{ name, slug }`, from any signed-in user                  | 201 `{ tenant, url, notice? }`, the [handoff](#signup) to the new site; 200 when the user has it already                                                              |
 | `GET sites`, on the base host               | —, from any signed-in user                                 | `{ items }`, each `{ id, name, host, role }`, the [sites of the user](#your-sites)                                                                                    |
 | `POST sites/<id>/handoff`, on the base host | `{}`, from any signed-in user                              | `{ url }`, the link that opens the admin of a site of the user                                                                                                        |
@@ -623,7 +650,7 @@ What a block may not carry answers the same way: `block "Callout" at body.childr
 
 A component whose props cannot be checked may only be kept, with the same props and slots the entry already has: `block "Note" at body.children[2]: the component exports no propsSchema, so its props cannot be checked`, or `the propsSchema gives no JSON Schema, so the names of its props are not known`.
 
-A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`. It names the `version` it opened: without it the answer is 400 `version must be the version of the settings you opened, an integer (got undefined)`, and when another save came first it is 409 `These settings changed since you opened them (version 1, now 2). Reload to see the changes.` and nothing is written.
+A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`; the base site gets its row from [the first setup](#the-first-setup). A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`. It names the `version` it opened: without it the answer is 400 `version must be the version of the settings you opened, an integer (got undefined)`, and when another save came first it is 409 `These settings changed since you opened them (version 1, now 2). Reload to see the changes.` and nothing is written.
 
 ### The media library
 
