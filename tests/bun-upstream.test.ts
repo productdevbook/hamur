@@ -1,5 +1,40 @@
-import { expect, test } from "bun:test"
+import { afterEach, describe, expect, test } from "bun:test"
 import { createHmac } from "node:crypto"
+import { createSocket } from "node:dgram"
+import { mkdtemp, rm } from "node:fs/promises"
+import { homedir } from "node:os"
+import { join, parse } from "node:path"
+import { bunPage, tempFiles } from "./utils/bun-page.ts"
+
+const cleanups: Array<() => unknown> = []
+afterEach(async () => {
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup()
+})
+
+async function folder(files: Record<string, string>): Promise<string> {
+  const { root, remove } = await tempFiles(files)
+  cleanups.push(remove)
+  return root
+}
+
+async function run(cwd: string, ...args: string[]): Promise<{ code: number; text: string }> {
+  const child = Bun.spawn([process.execPath, ...args], { cwd, stdin: "ignore", stdout: "pipe", stderr: "pipe" })
+  const [out, err, code] = await Promise.all([child.stdout.text(), child.stderr.text(), child.exited])
+  return { code, text: out + err }
+}
+
+async function tls(): Promise<{ key: string; cert: string }> {
+  const root = await folder({})
+  const made = Bun.spawnSync(
+    [
+      ...["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost", "-days", "2"],
+      ...["-keyout", "key.pem", "-out", "cert.pem"],
+    ],
+    { cwd: root, stderr: "pipe" },
+  )
+  expect(made.exitCode, made.stderr.toString()).toBe(0)
+  return { key: await Bun.file(join(root, "key.pem")).text(), cert: await Bun.file(join(root, "cert.pem")).text() }
+}
 
 // oven-sh/bun#50064
 test("a keyed CryptoHasher after a refused EC key gives its digest", async () => {
@@ -10,4 +45,346 @@ test("a keyed CryptoHasher after a refused EC key gives its digest", async () =>
   expect(new Bun.CryptoHasher("sha256", "key").update("text").digest("hex")).toBe(
     createHmac("sha256", "key").update("text").digest("hex"),
   )
+})
+
+// oven-sh/bun#47325
+test("development.allowedHosts lets the dev server answer a name, and no other", async () => {
+  const page = await bunPage(
+    { "entry.ts": "export {}\n" },
+    { development: { allowedHosts: ["my-box.local", ".tunnel.example"] } },
+  )
+  cleanups.push(page.stop)
+  const status = async (host: string) => (await fetch(page.origin, { headers: { host } })).status
+  expect({
+    named: await status("my-box.local"),
+    subdomain: await status("app.tunnel.example"),
+    other: await status("other.example"),
+  }).toEqual({ named: 200, subdomain: 200, other: 403 })
+}, 60_000)
+
+// oven-sh/bun#50146
+test("an onResolve with a namespace runs for the imports of a module in it", async () => {
+  const importers: string[] = []
+  const result = await Bun.build({
+    entrypoints: ["virtual:entry"],
+    throw: false,
+    plugins: [
+      {
+        name: "virtual",
+        setup(build) {
+          build.onResolve({ filter: /^virtual:entry$/ }, () => ({ path: "entry", namespace: "virtual" }))
+          build.onResolve({ filter: /^virtual:dep$/, namespace: "virtual" }, ({ namespace }) => {
+            importers.push(namespace)
+            return { path: "dep", namespace: "virtual" }
+          })
+          build.onLoad({ filter: /^entry$/, namespace: "virtual" }, () => ({
+            contents: 'import "virtual:dep"',
+            loader: "js",
+          }))
+          build.onLoad({ filter: /^dep$/, namespace: "virtual" }, () => ({
+            contents: 'console.log("dep ran")',
+            loader: "js",
+          }))
+        },
+      },
+    ],
+  })
+  expect(result.logs.map(String)).toEqual([])
+  expect(new Set(importers)).toEqual(new Set(["virtual"]))
+  expect(await result.outputs[0]!.text()).toContain("dep ran")
+})
+
+// oven-sh/bun#8994
+test("a relative import of a virtual module resolves from the resolveDir its onLoad returns", async () => {
+  const root = await folder({ "sub/a.ts": 'export const a = "from resolveDir"\n' })
+  const result = await Bun.build({
+    entrypoints: ["virtual:entry"],
+    throw: false,
+    plugins: [
+      {
+        name: "virtual",
+        setup(build) {
+          build.onResolve({ filter: /^virtual:entry$/ }, () => ({ path: "entry", namespace: "virtual" }))
+          build.onLoad({ filter: /./, namespace: "virtual" }, () => ({
+            contents: 'import { a } from "./sub/a.ts"; console.log(a)',
+            loader: "ts",
+            resolveDir: root,
+          }))
+        },
+      },
+    ],
+  })
+  expect(result.logs.map(String)).toEqual([])
+  expect(await result.outputs[0]!.text()).toContain("from resolveDir")
+})
+
+// oven-sh/bun#50069
+test("two equal @supports blocks nested in one rule are both built", async () => {
+  const condition = "@supports (color: color-mix(in lab, red, red))"
+  const root = await folder({
+    "a.css": `.b {
+  background-color: rgb(0 0 0 / 0.5);
+  ${condition} { background-color: color-mix(in oklab, black 50%, transparent); }
+  border-color: rgb(0 0 0 / 0.5);
+  ${condition} { border-color: color-mix(in oklab, black 50%, transparent); }
+}
+`,
+  })
+  const text = await (await Bun.build({ entrypoints: [join(root, "a.css")] })).outputs[0]!.text()
+  const supported = text.slice(text.indexOf("@supports"))
+  expect(supported).toStartWith("@supports")
+  expect(supported).toContain("background-color:")
+  expect(supported).toContain("border-color:")
+})
+
+// oven-sh/bun#50077
+test("a taken UDP port fails the start of an HTTP/3 server with EADDRINUSE", async () => {
+  const pair = await tls()
+  const udp = createSocket("udp4")
+  cleanups.push(() => udp.close())
+  await new Promise<void>((resolve) => udp.bind(0, "127.0.0.1", resolve))
+  let error: NodeJS.ErrnoException | undefined
+  try {
+    const server = Bun.serve({
+      port: udp.address().port,
+      hostname: "127.0.0.1",
+      tls: pair,
+      http3: true,
+      fetch: () => new Response(),
+    })
+    cleanups.push(() => server.stop(true))
+  } catch (caught) {
+    error = caught as NodeJS.ErrnoException
+  }
+  expect(error?.code).toBe("EADDRINUSE")
+  expect(error?.syscall).toBeString()
+})
+
+// oven-sh/bun#50076
+describe("a new HTTP/3 connection while the server drains", () => {
+  const CLIENT = `const [url, ms] = process.argv.slice(2)
+try {
+  const answer = await fetch(url!, {
+    protocol: "http3",
+    tls: { rejectUnauthorized: false },
+    signal: AbortSignal.timeout(Number(ms)),
+  })
+  console.log(answer.status)
+} catch (error) {
+  console.log((error as Error).name)
+}
+process.exit(0)
+`
+  async function whileDraining(reusePort: boolean): Promise<string> {
+    const root = await folder({ "client.ts": CLIENT })
+    const started = Promise.withResolvers<void>()
+    const release = Promise.withResolvers<void>()
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      tls: await tls(),
+      http3: true,
+      reusePort,
+      idleTimeout: 60,
+      async fetch(request) {
+        if (new URL(request.url).pathname === "/slow") {
+          started.resolve()
+          await release.promise
+        }
+        return new Response("ok")
+      },
+    })
+    cleanups.push(() => server.stop(true))
+    // A process each: a fetch of the same one takes the open connection.
+    const ask = async (path: string, ms: number) =>
+      (await run(root, "client.ts", `https://127.0.0.1:${server.port}${path}`, String(ms))).text.trim()
+    expect(await ask("/", 10_000)).toBe("200")
+    const slow = ask("/slow", 30_000)
+    await started.promise
+    const stopped = server.stop()
+    const answer = await ask("/", 4_000)
+    release.resolve()
+    expect(await slow).toBe("200")
+    await stopped
+    return answer
+  }
+
+  test("is answered before the client gives up", async () => {
+    expect(await whileDraining(false)).not.toBe("TimeoutError")
+  }, 60_000)
+
+  test.skipIf(process.platform !== "linux")(
+    "still gets no answer with reusePort",
+    async () => {
+      expect(await whileDraining(true)).toBe("TimeoutError")
+    },
+    60_000,
+  )
+})
+
+// oven-sh/bun#50633
+test.skipIf(parse(homedir()).root === parse(process.cwd()).root)(
+  "the metafile names an entry on another drive by a path that leads to it",
+  async () => {
+    const root = await mkdtemp(join(homedir(), "hamur-bun-upstream-"))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    await Bun.write(join(root, "entry.ts"), "console.log(1)\n")
+    const { metafile } = await Bun.build({ entrypoints: [join(root, "entry.ts")], metafile: true })
+    const paths = [
+      ...Object.keys(metafile!.inputs),
+      ...Object.values(metafile!.outputs).flatMap(({ entryPoint }) => entryPoint ?? []),
+    ]
+    expect(paths).toHaveLength(2)
+    for (const path of paths) expect(path).not.toMatch(/\/[A-Za-z]:/)
+  },
+)
+
+// oven-sh/bun#46383
+test("bun check --runExternalCode checks a .vue file through a content mapper, and refuses it without the flag", async () => {
+  const root = await folder({
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: { strict: true, noEmit: true, module: "esnext", moduleResolution: "bundler", types: [] },
+      contentMappers: [{ package: "vue-mapper", extensions: [".vue"] }],
+      include: ["src/**/*.ts", "src/**/*.vue"],
+    }),
+    "src/App.vue": `<script lang="ts">
+export const count: number = "one"
+</script>
+<template><p>{{ count }}</p></template>
+`,
+    "node_modules/vue-mapper/package.json": JSON.stringify({
+      name: "vue-mapper",
+      version: "1.0.0",
+      type: "module",
+      typescript: { contentMapper: { exec: [process.execPath, "./mapper.ts"] } },
+    }),
+    "node_modules/vue-mapper/mapper.ts": `const OPEN = '<script lang="ts">'
+const results: Record<string, (params: { content: string }) => unknown> = {
+  initialize: () => ({ positionEncoding: "utf-16", diagnosticSource: "vue-mapper" }),
+  openProject: () => ({}),
+  transform: ({ content }) => {
+    const start = content.indexOf(OPEN) + OPEN.length
+    const text = content.slice(start, content.indexOf("</script>"))
+    return { text, extension: ".ts", mappings: [[0, text.length, start, text.length, 0]] }
+  },
+  closeProject: () => ({}),
+}
+let buffer = Buffer.alloc(0)
+for await (const chunk of Bun.stdin.stream()) {
+  buffer = Buffer.concat([buffer, chunk])
+  for (;;) {
+    const head = buffer.indexOf("\\r\\n\\r\\n")
+    if (head < 0) break
+    const length = Number(/Content-Length: *(\\d+)/i.exec(buffer.toString("latin1", 0, head))![1])
+    if (buffer.length < head + 4 + length) break
+    const { id, method, params } = JSON.parse(buffer.toString("utf8", head + 4, head + 4 + length))
+    buffer = buffer.subarray(head + 4 + length)
+    if (id === undefined) continue
+    const body = JSON.stringify({ jsonrpc: "2.0", id, result: results[method]!(params) })
+    process.stdout.write("Content-Length: " + Buffer.byteLength(body) + "\\r\\n\\r\\n" + body)
+  }
+}
+`,
+  })
+  const allowed = await run(root, "check", "--runExternalCode")
+  expect(allowed.text).toMatch(/App\.vue.2[,:]14\b/)
+  expect(allowed.text).toContain("TS2322")
+  expect(allowed.code).not.toBe(0)
+  const refused = await run(root, "check")
+  expect(refused.text).toContain("TS18068")
+  expect(refused.code).not.toBe(0)
+}, 60_000)
+
+describe("what Bun still does wrong: when one fails, Bun has fixed it and our workaround or note goes", () => {
+  // oven-sh/bun#6173
+  test("the source map a plugin's onLoad returns is ignored", async () => {
+    const original = 'export function hello() {\n  throw new Error("boom");\n}\nhello();\n'
+    const root = await folder({ "src.ts": original })
+    const map = {
+      version: 3,
+      sources: ["src.ts"],
+      sourcesContent: [original],
+      names: [],
+      mappings: ";;;AAAA;AACA;AACA;AACA",
+    }
+    const result = await Bun.build({
+      entrypoints: [join(root, "src.ts")],
+      outdir: join(root, "out"),
+      sourcemap: "external",
+      plugins: [
+        {
+          name: "three-lines-on-top",
+          setup(build) {
+            build.onLoad({ filter: /src\.ts$/ }, () => ({
+              contents: `// added 1\n// added 2\n// added 3\n${original}//# sourceMappingURL=data:application/json;base64,${btoa(JSON.stringify(map))}\n`,
+              loader: "ts",
+            }))
+          },
+        },
+      ],
+    })
+    const { sourcesContent } = await result.outputs.find(({ kind }) => kind === "entry-point")!.sourcemap!.json()
+    expect(sourcesContent[0]).toStartWith("// added 1\n")
+  })
+
+  // oven-sh/bun#50632
+  test("a CSS output has no source map", async () => {
+    const root = await folder({ "entry.ts": 'import "./a.css"\nconsole.log(1)\n', "a.css": ".a {\n  color: red;\n}\n" })
+    const { outputs } = await Bun.build({
+      entrypoints: [join(root, "entry.ts")],
+      outdir: join(root, "out"),
+      sourcemap: "linked",
+    })
+    const css = outputs.find(({ path }) => path.endsWith(".css"))!
+    expect(outputs.find(({ path }) => path.endsWith(".js"))!.sourcemap).not.toBeNull()
+    expect(css.sourcemap).toBeNull()
+    expect(await css.text()).not.toContain("sourceMappingURL")
+  })
+
+  // oven-sh/bun#50697
+  test("a tab inside a fenced code block becomes four spaces", () => {
+    const source = "```text\na\n\tb\n```\n"
+    let seen = ""
+    Bun.markdown.render(source, { code: (text) => (seen = text) })
+    expect(seen).toBe("a\n    b\n")
+    expect(Bun.markdown.html(source)).toContain("a\n    b\n")
+  })
+
+  // oven-sh/bun#50698
+  test("minify.syntax with splitting assigns to a binding another chunk exports", async () => {
+    const react = '"use strict";\nexports.version = "1.0.0";\n'
+    const root = await folder({
+      "node_modules/react/package.json": '{ "name": "react", "version": "1.0.0", "main": "index.js" }',
+      "node_modules/react/index.js": `"use strict";
+if (process.env.NODE_ENV === "production") {
+  module.exports = require("./prod.js");
+} else {
+  module.exports = require("./dev.js");
+}
+`,
+      "node_modules/react/prod.js": react,
+      "node_modules/react/dev.js": react,
+      "node_modules/user/package.json": '{ "name": "user", "version": "1.0.0", "main": "index.cjs" }',
+      "node_modules/user/index.cjs":
+        'let l = require("react");\nl = Object.assign({}, l);\nexports.version = () => l.version;\n',
+      "entry.js":
+        'import { version as v } from "react";\nconst { run } = await import("./page.js");\nconsole.log(v, run());\n',
+      "page.js": 'import { version } from "user";\nexport const run = () => version();\n',
+    })
+    const built = async (syntax: boolean) => {
+      const outdir = join(root, syntax ? "syntax" : "plain")
+      await Bun.build({
+        entrypoints: [join(root, "entry.js")],
+        outdir,
+        target: "node",
+        format: "esm",
+        splitting: true,
+        minify: { syntax },
+        define: { "process.env.NODE_ENV": '"production"' },
+      })
+      return (await run(root, join(outdir, "entry.js"))).text
+    }
+    expect(await built(false)).toBe("1.0.0 1.0.0\n")
+    expect(await built(true)).toContain("TypeError: Attempted to assign to readonly property")
+  })
 })
