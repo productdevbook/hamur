@@ -959,7 +959,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const atB = eventOf("/", { site: "b" })
       for (const key of [`${file.id}.1.png`, `a/.media/${file.id}`, `b/.media/${theirs.id}`, theirs.id, "x"])
         expect([key, await files.images.allow(key, atB)]).toEqual([key, false])
-      expect(await files.images.allow(`${theirs.id}.1.png`, atB)).toStartWith(`b/.media/${theirs.id}.`)
+      expect(await files.images.allow(`${theirs.id}.1.png`, atB)).toEqual({
+        pathname: expect.stringMatching(`^b/\\.media/${theirs.id}\\.`) as string,
+        public: true,
+      })
       expect([await held("a"), await held("b")]).toEqual([PNG.length * 2, PNG.length * 2])
     })
 
