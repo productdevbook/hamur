@@ -9,6 +9,7 @@ import type { CollectionReader } from "./collections.ts"
 import { listDrafts, readDraft, type DraftSource } from "./draft-entries.ts"
 import { segmentsOf } from "./entries-api.ts"
 import { MEDIA_NAME } from "./media-url.ts"
+import { usesToken } from "./request.ts"
 import { refuseSuspended, writeDeps } from "./site-writes.ts"
 
 export interface ContentApiOptions {
@@ -43,9 +44,6 @@ function asked(event: HamurEvent, name: "drafts" | "purge"): boolean {
   if (value !== "1") throw bad(`${name} must be 1 (got ${shown(value)})`)
   return true
 }
-
-const usesToken = ({ request }: HamurEvent) =>
-  /^bearer(?: |$)/i.test(request.headers.get("authorization")?.trim() ?? "")
 
 /** The `POST` actions on an entry. */
 const ACTIONS = ["publish", "unpublish", "restore"] as const
