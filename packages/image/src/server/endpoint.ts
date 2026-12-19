@@ -196,7 +196,7 @@ interface Found {
   load(): Promise<Uint8Array | ImageRefusal | undefined>
   /** Set when `tag` was remembered rather than read: what a cache miss or a width check reads instead. */
   reread?: () => Promise<Found | ImageRefusal>
-  /** The `cache-control` of a source read under a store's `allow`: no shared cache may keep the answer. */
+  /** The `cache-control` of a source read under a store's `allow` that did not answer `public`: no shared cache may keep the answer. */
   gated?: string | undefined
 }
 
@@ -345,8 +345,11 @@ export function createImageEndpoint(
     if (store.allow !== undefined) {
       const answer = event !== undefined && (await store.allow(key, event))
       if (!answer) return blobNotFound(key)
-      gated = typeof answer === "string" ? ASKED : kept
-      if (typeof answer === "string") pathname = answer
+      if (answer === true) gated = kept
+      else if (typeof answer === "string") {
+        gated = ASKED
+        pathname = answer
+      } else pathname = answer.pathname
     }
     const name = prefix === undefined ? pathname : `${prefix}\n${pathname}`
     const source: BlobSource = { store, key, pathname, name, index: await blobIndexKey(name), gated }

@@ -220,9 +220,15 @@ export interface ImageEndpointOptions {
   maxAge?: number
 }
 
+/** What `allow` of an `ImageBlobStore` answers. */
+export type ImageBlobAnswer = boolean | string | { pathname: string; public: true }
+
 /** What the endpoint reads blob sources from. Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */
 export interface ImageBlobStore {
   get(pathname: string): Promise<Blob | undefined>
-  /** Called with the request's event before `get`; `false` answers 404 as a missing blob does, and a string is the pathname `get` is called with in place of `key`. */
-  allow?(key: string, event: HamurEvent): boolean | string | Promise<boolean | string>
+  /**
+   * Called with the request's event before `get`; `false` answers 404 as a missing blob does, and a string is the pathname `get` is called
+   * with in place of `key`. `public: true` says that everyone who may read the URL gets the same image, so browsers and shared caches keep it.
+   */
+  allow?(key: string, event: HamurEvent): ImageBlobAnswer | Promise<ImageBlobAnswer>
 }
