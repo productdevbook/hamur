@@ -44,7 +44,7 @@ import {
   widthOfNodes,
   type Mark,
 } from "./inline.ts"
-import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl } from "./paste.ts"
+import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl, withoutInline } from "./paste.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import { drawInline, readInline, selectIn, selectionIn, type Drawn } from "./text.ts"
@@ -709,7 +709,13 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   })
   kind.addEventListener("change", () => refresh())
 
-  const toolbar = el(doc, "div", { class: "cms-toolbar", role: "toolbar", "aria-label": `Formatting of ${label}` }, [
+  const toolbarAttributes = {
+    class: "cms-toolbar",
+    role: "toolbar",
+    "aria-label": `Formatting of ${label}`,
+    "aria-keyshortcuts": "Alt+F10",
+  }
+  const toolbar = el(doc, "div", toolbarAttributes, [
     styles,
     ...marks.map(({ native }) => native),
     link,
@@ -735,6 +741,14 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   rove(tools[0]!)
   toolbar.addEventListener("focusin", (event) => rove(event.target as HTMLElement))
   toolbar.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault()
+      const text = selected()
+      const id = blockAt(current)?.id ?? textsOf(root)[0]?.id
+      if (text) select(text)
+      else if (id !== undefined) focusOn({ id, at: "end" })
+      return
+    }
     const at = tools.indexOf(event.target as HTMLElement)
     const places: Record<string, number> = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tools.length - 1 }
     const to = places[event.key]
@@ -810,6 +824,8 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   })
 
   element.addEventListener("input", (event) => {
+    // A select fires this before its change, whose listener reads the choice that `refresh` would put back.
+    if (toolbar.contains(event.target as Node)) return
     const host = hostAt(event.target)
     if (host) type(host)
     readForms()
@@ -870,7 +886,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     let nodes: MdNode[]
     try {
       const html = event.clipboardData.getData("text/html")
-      nodes = html === "" ? pastedText(plain) : pastedBlocks(parsedPaste(view, html))
+      nodes = html === "" ? pastedText(plain) : pastedBlocks(parsedPaste(view, withoutInline(html)))
     } catch {
       nodes = pastedText(plain)
     }
@@ -922,6 +938,8 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
       return
     }
     if (toolbar.contains(event.target) || panel.contains(event.target)) return
+    // Shift+Tab goes through every text before this one, and the tools act on the last one that had the focus.
+    if (altKey && key === "F10") return run(() => tools.find((tool) => tool.tabIndex === 0)!.focus())
     if (altKey && shiftKey) {
       const act = arrows[key]
       if (act) run(act)

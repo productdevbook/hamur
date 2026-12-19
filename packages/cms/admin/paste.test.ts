@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom"
 import { stringifyMarkdown } from "hamur/markdown"
 import type { MdNode } from "hamur/markdown"
 import { documentProblem } from "../src/body.ts"
-import { pastedBlocks, pastedText, safeUrl } from "./paste.ts"
+import { pastedBlocks, pastedText, safeUrl, withoutInline } from "./paste.ts"
 
 const { window } = new JSDOM("")
 const paste = (html: string) => {
@@ -13,6 +13,14 @@ const paste = (html: string) => {
   return blocks
 }
 const p = (...children: MdNode[]): MdNode => ["p", {}, ...children]
+
+test("the attributes a policy of the page reports are taken out of the tags, and nothing else is", () => {
+  const parsed = (html: string) => new window.DOMParser().parseFromString(html, "text/html").body.innerHTML
+  const html = `<p style="color: red"class='a'>on a = 1, style="x"<b ONCLICK=x() title="1 > 0 onclick=y">b</b><a href=/on/style=1 onclick='a("b")'>c</a><br/style="x"></p>`
+  expect(parsed(withoutInline(html))).toBe(
+    parsed(`<p class="a">on a = 1, style="x"<b title="1 > 0 onclick=y">b</b><a href="/on/style=1">c</a><br></p>`),
+  )
+})
 
 describe("pasted HTML", () => {
   test("keeps the elements a document has, with href, src, alt and title, and no other attribute", () => {

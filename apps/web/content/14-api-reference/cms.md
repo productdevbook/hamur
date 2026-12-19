@@ -347,7 +347,7 @@ The body of an entry of a `page` collection and every rich text field are edited
 
 - **Blocks**: paragraph, heading, bulleted, numbered and task list, quote, code, table, image, thematic break, and each Markdown component of `components/content/`, a layer's too, that exports a `propsSchema`.
 - **In a text**: bold, italic, strikethrough, code, links, images and components. A link is a path or an `http`, `https`, `mailto`, `tel` or `sms` URL, an image a path or an `http` or `https` one.
-- **Keys** (Command on a Mac where it says Control): Control+B, I, E and K for bold, italic, code and a link, Control+Shift+X for strikethrough, Control+Z and Control+Shift+Z to undo and redo, Alt+Shift with the up and down arrows to move a block and with the right and left ones to nest an item or take it out. Tab leaves the text, and the arrows move in the toolbar.
+- **Keys** (Command on a Mac where it says Control): Control+B, I, E and K for bold, italic, code and a link, Control+Shift+X for strikethrough, Control+Z and Control+Shift+Z to undo and redo, Alt+Shift with the up and down arrows to move a block and with the right and left ones to nest an item or take it out. Alt+F10 goes to the toolbar, whose tools act on the text or block you came from, the arrows move in it and Escape goes back. Tab leaves the text.
 - **Pasted HTML** keeps the elements listed here with their `href`, `src`, `alt` and `title`; of any other element its text stays, and a script or a style leaves nothing.
 
 A save the server refuses shows each of its issues beside the field it names: an input of the form, a prop in the form of its block, or the block itself.

@@ -13,6 +13,18 @@ export function safeUrl(url: string, schemes: readonly string[] = LINK_SCHEMES):
   return scheme === undefined || schemes.includes(scheme.toLowerCase())
 }
 
+const TAG = /<[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi
+const ATTRIBUTE = /[\s/]([^\s"'>/=]+)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/g
+
+/**
+ * Pasted `html` without its `style` and `on*` attributes. `pastedBlocks` reads neither, but a browser checks them against the page's
+ * `Content-Security-Policy` as it parses, in a document that runs nothing too, and reports each one.
+ */
+export const withoutInline = (html: string): string =>
+  html.replace(TAG, (tag) =>
+    tag.replace(ATTRIBUTE, (text, name: string) => (/^(?:on|style$)/i.test(name) ? " " : text)),
+  )
+
 const MARK_OF: Readonly<Record<string, string>> = {
   B: "strong",
   STRONG: "strong",

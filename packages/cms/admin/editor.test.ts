@@ -200,6 +200,7 @@ function editing(...nodes: MdNode[]) {
   const choose = (name: string, value: string) => {
     const field = all<HTMLSelectElement>("select").find((one) => one.getAttribute("aria-label") === name)!
     field.value = value
+    fire(new window.Event("input", { bubbles: true }), field)
     fire(new window.Event("change", { bubbles: true }), field)
   }
   const fill = (input: HTMLInputElement, value: string) => {
@@ -506,6 +507,26 @@ describe("the block editor", () => {
     const { all, fill, nodes } = editing(["callout", { type: "other", open: "yes", title: "a" }])
     fill(all<HTMLInputElement>(".cms-component input")[0]!, "b")
     expect(nodes()).toEqual([["callout", { type: "other", open: "yes", title: "b" }]])
+  })
+
+  test("Alt+F10 goes to the toolbar and Escape back, with the caret and the block the tools act on as they were", () => {
+    const { all, host, select, key, press, choose, nodes } = editing(p("one"), p("two"), ["hr", {}])
+    select(host("two"), 1)
+    key("F10", { altKey: true })
+    const tools = all<HTMLElement>("[role=toolbar] > *")
+    expect(doc.activeElement as unknown).toBe(tools[0])
+    key("Escape")
+    expect([doc.activeElement!.textContent, window.getSelection()!.anchorOffset]).toEqual(["two", 1])
+    const rule = all<HTMLElement>(".cms-break")[0]!
+    rule.focus()
+    key("F10", { altKey: true })
+    key("Escape")
+    expect(doc.activeElement as unknown).toBe(rule)
+    select(host("one"), 1)
+    key("F10", { altKey: true })
+    choose("Block to insert", "pre")
+    press("Insert block")
+    expect(nodes()).toEqual([p("one"), ["pre", {}, ["code", {}]], p("two"), ["hr", {}]])
   })
 
   test("every control has a name, and the toolbar is one stop of Tab that the arrows move in", () => {
