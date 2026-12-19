@@ -45,7 +45,44 @@ Refusals are `text/plain` with an `image:` message: 400 for a URL in another spe
 
 A remote source (`_https/<host>/<path>`, `_http/…` with a URL pattern, plus the route URL's query) is fetched only when `image.domains` or an alias target allows it. The host's addresses must not be loopback, private, link-local or unspecified, else 403 `image: remote host resolves to a private address`, and the request goes to the checked address. At most 3 redirects are followed, each target checked again (403 `image: remote redirect to evil.test is not allowed`). The fetch stops after 10 s (504 `image: remote source timed out after 10 s`) and after `image.maxBytes` bytes (413 `image: remote source is larger than image.maxBytes`). A non-2xx answer is 502 `image: remote source answered 404`. A remote result is cached by its URL and the upstream strong `etag` (else the hash of its bytes) and answered `public, max-age=<image.endpoint.maxAge>`; for that hour a repeat request asks the upstream nothing, and concurrent requests for one URL share one fetch.
 
-A source below `image.sources.blob.prefix` (`/_hamur/image/w_64/blob/avatars/1.png.png` with the prefix `/blob/`) is a `@hamur/blob` key, the rest of the decoded path (`avatars/1.png`), read with `useBlob()` and never looked up in `public/`. **Every key below the prefix is publicly readable** through `/_hamur/image/`: no guard the app puts around `useBlob().serve` applies, so keep private keys outside the prefix, unless the store `useBlob()` returns has `allow?(key, event): boolean | Promise<boolean>` (the store of `@hamur/blob` has none): it is called with the request's event before the store is read, also for a key whose hash is remembered or whose image is cached, and `false` answers 404 `image: blob "avatars/1.png" not found`, the answer of a missing blob; an image answered under `allow` is `private, max-age=<image.endpoint.maxAge>`, so no shared cache keeps it. A key with an empty segment, `..`, an encoded `/` or a `\` answers 400 `image: source path escapes the source dir`, one over 1024 bytes 400 `image: blob key is longer than 1024 bytes`; a missing blob, or a key with a segment starting with `.`, 404 `image: blob "avatars/1.png" not found`; one larger than `image.maxBytes` 413 `image: blob source is larger than image.maxBytes`. The cache key holds the hash of the blob's bytes, remembered for 60 s, so a repeat or a 304 within that minute does not read the store, and a blob put again is served at the latest a minute later; the answer is, without `allow`, `public, max-age=<image.endpoint.maxAge>`. Blob sources are transformed where the route runs (`bun`, `bun-compile`, `hamur dev`); on a preset that transforms at build the build warns `[image] image.sources.blob needs run-time transforms; the node preset transforms at build, so blob sources are served untransformed` and `getImage` and `getSizes` return such a `src` as it is.
+A source below `image.sources.blob.prefix` (`/_hamur/image/w_64/blob/avatars/1.png.png` with the prefix `/blob/`) is a `@hamur/blob` key, the rest of the decoded path (`avatars/1.png`), read with `useBlob()` and never looked up in `public/`. **Every key below the prefix is publicly readable** through `/_hamur/image/`, but one with a part that starts with a dot (`a/.media/1.png`), which is a 404: no guard the app puts around `useBlob().serve` applies, so keep private keys outside the prefix, unless the store `useBlob()` returns has an `allow` (the store of `@hamur/blob` has none; see [`ImageBlobStore`](#imageblobstore)): it is called before the store is read, also for a key whose hash is remembered or whose image is cached, and `false` answers 404 `image: blob "avatars/1.png" not found`, the answer of a missing blob; an image answered under `allow` is `private, max-age=<image.endpoint.maxAge>`, so no shared cache keeps it, or what [`ImageBlobAnswer`](#imageblobanswer) lists for a pathname. A key with an empty segment, `..`, an encoded `/` or a `\` answers 400 `image: source path escapes the source dir`, one over 1024 bytes 400 `image: blob key is longer than 1024 bytes`; a missing blob, or a key with a segment starting with `.`, 404 `image: blob "avatars/1.png" not found`; one larger than `image.maxBytes` 413 `image: blob source is larger than image.maxBytes`. The cache key holds the hash of the blob's bytes, remembered for 60 s, so a repeat or a 304 within that minute does not read the store, and a blob put again is served at the latest a minute later; the answer is, without `allow`, `public, max-age=<image.endpoint.maxAge>`. Blob sources are transformed where the route runs (`bun`, `bun-compile`, `hamur dev`); on a preset that transforms at build the build warns `[image] image.sources.blob needs run-time transforms; the node preset transforms at build, so blob sources are served untransformed` and `getImage` and `getSizes` return such a `src` as it is.
+
+### `addImageBlobStore`
+
+```ts
+function addImageBlobStore(path: string, prefix: string): void
+```
+
+Called in a module's setup. It gives the endpoint a store for every `src` below `prefix`, beside `image.sources.blob.prefix`, which stays the app's own. `path` is the absolute path of a `.ts`, `.js` or `.mjs` file whose default export is an `ImageBlobStore`; anything else throws `addImageBlobStore takes an absolute .ts, .js or .mjs path (got "store.ts")`. A `prefix` that does not start and end with `/` throws `addImageBlobStore takes a prefix that starts and ends with "/" and is not below "/_http/" or "/_https/" (got "avatars")`; those two are the paths of remote sources.
+
+@include samples/image/blob-store-module.ts
+
+`image.sources.blob.prefix` is not needed for it. A `src` is the key of one store, so two prefixes of which one is below the other fail the load with `image: "/blob/avatars/" of avatars and "/blob/" of image.sources.blob.prefix overlap; give each blob store its own prefix`. On a preset that transforms at build such a `src` is returned as it is, so the module serves that path itself.
+
+### `ImageBlobStore`
+
+```ts
+interface ImageBlobStore {
+  get(pathname: string): Promise<Blob | undefined>
+  allow?(key: string, event: HamurEvent): ImageBlobAnswer | Promise<ImageBlobAnswer>
+}
+```
+
+`key` is the decoded path below the prefix. `allow` is asked before every read, with the request's event: `true` reads the blob at `key`, a string or `pathname` the blob at that pathname, and `false` answers the 404 of a missing blob, which names the key and never the pathname. An image answered under `allow` is remembered and cached by its pathname. What `allow` answers sets the `cache-control` ([`ImageBlobAnswer`](#imageblobanswer)).
+
+@include samples/image/blob-store.ts
+
+### `ImageBlobAnswer`
+
+```ts
+type ImageBlobAnswer = boolean | string | { pathname: string; public: true }
+```
+
+| `allow` answers              | `cache-control`                            | For                                                                                                                                                                           |
+| ---------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `true`                       | `private, max-age=<image.endpoint.maxAge>` | the browser shows its copy for that time without asking                                                                                                                       |
+| a string                     | `private, no-cache`                        | a pathname that may be another one for another account at the same URL: the browser asks each time, and after `allow` it gets a 304 when its copy is still the image          |
+| `{ pathname, public: true }` | `public, max-age=<image.endpoint.maxAge>`  | an image that is the same for everyone who may read the URL, as without `allow`: browsers and shared caches keep it, and a later `false` shows once their copy is out of date |
 
 ### `ImageOptions`
 

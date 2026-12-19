@@ -19,12 +19,12 @@ Grid (APG date picker grid), the gridcell as the focus holder
 
 ## Accessibility
 
-| Part   | Sets                                                                                        | So that                                                                                                                   |
-| ------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Root   | `role="group"`, `data-range`                                                                | the range calendar is one named control                                                                                   |
-| Grid   | `role="grid"`, `aria-multiselectable="true"`                                                | the days of the range are read as several selected cells                                                                  |
-| Cell   | `aria-selected="true"` on every day from the start to the end; the preview is not selection | a screen reader reads the committed range, not the pending one                                                            |
-| Root   | a visually hidden `role="status"` after the root                                            | "From Tuesday, November 10, 2026, choose the end date", the commit and the cancel are announced once, not every arrow key |
+| Part | Sets                                                                                        | So that                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Root | `role="group"`, `data-range`                                                                | the range calendar is one named control                                                                                   |
+| Grid | `role="grid"`, `aria-multiselectable="true"`                                                | the days of the range are read as several selected cells                                                                  |
+| Cell | `aria-selected="true"` on every day from the start to the end; the preview is not selection | a screen reader reads the committed range, not the pending one                                                            |
+| Root | a visually hidden `role="status"` after the root                                            | "From Tuesday, November 10, 2026, choose the end date", the commit and the cancel are announced once, not every arrow key |
 
 - `locale` defaults to `'en-US'` and `today` is read after mount unless you pass it; the example pins `locale="en-US"` and `today="2026-11-07"`, so the server render and the client agree.
 - Target size: the day cells are 36 by 36 CSS px and Previous and Next 32 by 32, above the 24 by 24 of WCAG 2.5.8.
@@ -47,9 +47,11 @@ Grid (APG date picker grid), the gridcell as the focus holder
 
 ## Examples
 
-| Example | How                                                                                                                                                                                              |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `hero`  | A stay from November 10 to 13 by `defaultValue`; a press sets the check-in, hovering or the arrow keys preview, a second press commits, and the readout shows the range `onValueChange` reports. |
+| Example       | How                                                                                                                                                                                                  |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`        | A stay from November 10 to 13 by `defaultValue`; a press sets the check-in, hovering or the arrow keys preview, a second press commits, and the readout shows the range `onValueChange` reports.     |
+| `two-months`  | `visibleMonths={2}` with a Heading and a Grid per `offset`; Previous and Next move both months, and a trip can start in November and end in December.                                                |
+| `unavailable` | `isDateUnavailable(date, anchor)` books November 17 and 18 and, once a start is set, refuses the days past them, so a stay cannot cross a booked night; booked days take focus but cannot be chosen. |
 
 ## Animation
 

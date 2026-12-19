@@ -36,9 +36,10 @@ Pick by what the number means.
 
 ## Examples
 
-| Example | How                                                 |
-| ------- | --------------------------------------------------- |
-| `hero`  | A labeled export bar that fills as the value grows. |
+| Example  | How                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A labeled export bar that fills as the value grows.                                                                                               |
+| `upload` | A file upload that a timer advances by 10 every 250 ms: Start, Pause, Resume and Restart on one button, `data-complete` at 100 and a status line. |
 
 ## Animation
 

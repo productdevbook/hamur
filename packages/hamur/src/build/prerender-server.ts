@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs"
-import { copyFile, cp, rm, symlink } from "node:fs/promises"
+import { copyFile, cp, mkdir, open, rm, symlink } from "node:fs/promises"
 import { dirname, join, sep } from "node:path"
 import { pathToFileURL } from "node:url"
 import {
@@ -49,6 +49,8 @@ export interface PrerenderAsk {
   errorPage?: number
   redirectPage?: RedirectPageProps
   entries?: EntriesAsk
+  /** Where the body of an answer that is no text is written as it comes, so no file is held whole. */
+  bodyDir?: string
   routes?: boolean
   islands?: boolean
   shell?: boolean
@@ -62,6 +64,8 @@ export interface PrerenderAnswer {
   headers: [string, string][]
   /** The text of a text, JSON, XML or JavaScript answer, the bytes of any other; empty when the body was not read. */
   body: string | Uint8Array
+  /** The file in `bodyDir` that holds the body, then empty here. */
+  file?: string
   middlewareRedirect: boolean
   nonce: boolean
   routes: string[]
@@ -188,6 +192,22 @@ export async function loadServer({ entry, sharedData }: ServerEntry): Promise<Pr
   return sharedData ? (request) => loaded.fetch(markSharedData(request, shared)) : (request) => loaded.fetch(request)
 }
 
+/** Writes `body` to a file of its own in `dir`, a chunk at a time, each on disk before the next is read. */
+async function writeBody(dir: string, body: ReadableStream<Uint8Array>): Promise<string> {
+  await mkdir(dir, { recursive: true })
+  const path = join(dir, crypto.randomUUID())
+  const file = await open(path, "w")
+  try {
+    for await (const chunk of body) {
+      const bytes = Buffer.from(chunk)
+      for (let at = 0; at < bytes.length;) at += (await file.write(bytes, at)).bytesWritten
+    }
+  } finally {
+    await file.close()
+  }
+  return path
+}
+
 /** The one answering step, run in process with one worker and inside each worker with several. */
 export async function answer(fetch: PrerenderFetch, base: string, ask: PrerenderAsk): Promise<PrerenderAnswer> {
   const request = markPrerender(
@@ -211,15 +231,17 @@ export async function answer(fetch: PrerenderFetch, base: string, ask: Prerender
   const nonce = hasNonce(response)
   const refused = islands.length > 0 || staticReads.length > 0 || shell?.refused !== undefined
   let body: string | Uint8Array = ""
-  if (!refused && (ask.anyStatus || response.ok))
-    body = isTextual(response.headers.get("content-type") ?? "")
-      ? await response.text()
-      : new Uint8Array(await response.arrayBuffer())
-  else await response.body?.cancel()
+  let file: string | undefined
+  if (!refused && (ask.anyStatus || response.ok)) {
+    if (isTextual(response.headers.get("content-type") ?? "")) body = await response.text()
+    else if (ask.bodyDir !== undefined && response.body) file = await writeBody(ask.bodyDir, response.body)
+    else body = new Uint8Array(await response.arrayBuffer())
+  } else await response.body?.cancel()
   return {
     status: response.status,
     headers: [...response.headers],
     body,
+    ...(file === undefined ? {} : { file }),
     middlewareRedirect: isMiddlewareRedirect(response),
     nonce,
     routes: [...routes],

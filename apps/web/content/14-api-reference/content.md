@@ -692,7 +692,7 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `RowFile`
 
-`{ file: ContentEntry; body: boolean }`: the file entry a row of a mixed collection is merged over, and whether the row holds a body. Without one the file's document stays; with one a title or a description the build read from the file's body is read from the row's. `stem`, `extension` and `navigationDirs` are the file's.
+`{ file: ContentEntry; row: { data: Readonly<Record<string, unknown>>; body?: unknown } }`: the file entry a row of a mixed collection is merged over, and the row: the fields it writes and its body. Without a body the file's document stays; with one a title or a description the build read from the file's body is read from the row's, while a title, a description or a field of `seo` the file's frontmatter writes stays, also when it equals the one the build would make. `file` is the entry `merge` was given: the build keeps which fields it made beside the entry, so in a copy of it every field counts as written by the file. `stem`, `extension` and `navigationDirs` are the file's.
 
 ### `answerExposed`
 

@@ -27,6 +27,29 @@ test("withoutHeadingLinks takes out the links of headingLinks and no link of the
   expect(withoutHeadingLinks(own)).toEqual(own)
 })
 
+test("a link an author wrote in a heading to the heading itself stays, whatever it looks like", async () => {
+  const { ast } = await parseMarkdown('## [A](#a "Keep")\n\n## [B](#b)\n')
+  const anchor: MdNode = [
+    "h2",
+    { id: "c" },
+    ["a", { class: "heading-anchor", href: "#c", "aria-hidden": "true" }, "#"],
+    "C",
+  ]
+  ast.push(anchor)
+  expect(ast.slice(2)).toEqual([
+    ["h2", { id: "a" }, ["a", { href: "#a", title: "Keep" }, "A"]],
+    ["h2", { id: "b" }, ["a", { href: "#b" }, "B"]],
+    anchor,
+  ])
+  expect(withoutHeadingLinks(ast)).toEqual(ast)
+  ast.pop()
+  for (const headingLinks of ["prepend", "wrap"] as const) {
+    const linked = storedDocument(ast, { headingLinks }).ast
+    expect(linked).not.toEqual(ast)
+    expect(withoutHeadingLinks(JSON.parse(JSON.stringify(linked)))).toEqual(ast)
+  }
+})
+
 test("storedDocument passes over what is no node", () => {
   const odd = [null, 3, ["h2"], ["p", null, "x"], ["h2", {}, "Part", null]] as unknown as MdNode[]
   expect(storedDocument(["root", {}, ...odd])).toMatchObject({

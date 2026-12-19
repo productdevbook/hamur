@@ -51,9 +51,10 @@ Grid (APG date picker grid) of months with a range selection, the gridcell as th
 
 ## Examples
 
-| Example | How                                                                                                                                           |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | A lease from March to June 2026 in `defaultValue`: two presses commit a new range, the pointer and the arrow keys preview it, Escape cancels. |
+| Example  | How                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A lease from March to June 2026 in `defaultValue`: two presses commit a new range, the pointer and the arrow keys preview it, Escape cancels.                                                         |
+| `limits` | `min` and `max` disable the months outside November 2026 to October 2027 and the year buttons at the bounds; `isMonthUnavailable` closes December, which takes focus but cannot start or end a range. |
 
 ## Animation
 

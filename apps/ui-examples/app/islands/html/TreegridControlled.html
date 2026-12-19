@@ -1,0 +1,94 @@
+<div class="stack">
+  <div class="row">
+    <button type="button" class="button" id="expand-all">Expand all</button>
+    <button type="button" class="button" id="collapse-all">Collapse all</button>
+  </div>
+  <hamur-treegrid class="treegrid" id="files">
+    <table>
+      <caption data-slot="treegrid-caption" class="treegrid-caption">
+        Source files
+      </caption>
+      <thead data-slot="treegrid-header">
+        <tr data-slot="treegrid-row">
+          <th data-slot="treegrid-column-header" class="treegrid-head">Name</th>
+          <th data-slot="treegrid-column-header" class="treegrid-head treegrid-number">Size</th>
+          <th data-slot="treegrid-column-header" class="treegrid-head">Modified</th>
+        </tr>
+      </thead>
+      <tbody data-slot="treegrid-body"></tbody>
+    </table>
+    <template id="file-row">
+      <tr data-slot="treegrid-row" class="treegrid-row">
+        <th data-slot="treegrid-row-header" class="treegrid-cell">
+          <span class="treegrid-name">
+            <hamur-treegrid-row-toggle keep-mounted class="treegrid-toggle"
+              ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path d="M6 4l4 4-4 4" /></svg
+            ></hamur-treegrid-row-toggle>
+            <span data-name></span>
+          </span>
+        </th>
+        <td data-slot="treegrid-cell" class="treegrid-cell treegrid-number" data-size></td>
+        <td data-slot="treegrid-cell" class="treegrid-cell" data-modified></td>
+      </tr>
+    </template>
+  </hamur-treegrid>
+  <p class="muted" id="open">Open folders: 1 of 3</p>
+</div>
+
+<style>
+  hamur-treegrid {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/treegrid'
+
+  const entries = {
+    app: { name: 'app', size: '--', modified: 'Dec 2', children: ['routes', 'layout'] },
+    routes: { name: 'routes', size: '--', modified: 'Dec 1', children: ['home', 'about'] },
+    home: { name: 'home.tsx', size: '3.1 KB', modified: 'Dec 1' },
+    about: { name: 'about.tsx', size: '1.8 KB', modified: 'Nov 29' },
+    layout: { name: 'layout.tsx', size: '2.4 KB', modified: 'Dec 2' },
+    content: { name: 'content', size: '--', modified: 'Nov 30', children: ['intro'] },
+    intro: { name: 'intro.md', size: '5.2 KB', modified: 'Nov 30' },
+    readme: { name: 'README.md', size: '3.6 KB', modified: 'Nov 2' },
+  }
+  const folders = ['app', 'routes', 'content']
+
+  const grid = document.querySelector('#files')
+  const template = document.querySelector('#file-row')
+
+  // The items are any values, so the tree is given as properties.
+  grid.items = ['app', 'content', 'readme']
+  grid.getItemChildren = (item) => entries[item].children
+  grid.itemToStringLabel = (item) => entries[item].name
+  grid.expanded = ['app']
+
+  grid.querySelector('tbody').renderRow = (row) => {
+    const file = entries[row.value]
+    const element = template.content.firstElementChild.cloneNode(true)
+    element.querySelector('[data-name]').textContent = file.name
+    element.querySelector('[data-size]').textContent = file.size
+    element.querySelector('[data-modified]').textContent = file.modified
+    return element
+  }
+
+  const show = (expanded) => {
+    document.querySelector('#open').textContent =
+      'Open folders: ' + expanded.length + ' of ' + folders.length
+  }
+  grid.addEventListener('expandedchange', (event) => {
+    grid.expanded = event.detail.value
+    show(event.detail.value)
+  })
+  document.querySelector('#expand-all').addEventListener('click', () => {
+    grid.expanded = [...folders]
+    show(folders)
+  })
+  document.querySelector('#collapse-all').addEventListener('click', () => {
+    grid.expanded = []
+    show([])
+  })
+</script>

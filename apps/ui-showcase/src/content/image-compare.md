@@ -12,26 +12,26 @@ Slider (a native range input over two overlapping layers)
 
 ## Keyboard
 
-| Keys                      | Does                                                              | Part   | Test                                                                                                           |
-| ------------------------- | ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
-| `ArrowRight`, `ArrowUp`   | Shows more of Before by `step`                                     | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"            |
-| `ArrowLeft`, `ArrowDown`  | Shows less of Before by `step`                                     | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"            |
-| `Shift` with an arrow     | Moves by `largeStep` (10 by default)                               | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"            |
-| `PageUp`, `PageDown`      | Moves by `largeStep`                                               | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"            |
-| `Home`, `End`             | Shows only After (0) or only Before (100)                          | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"            |
-| `ArrowLeft`, `ArrowRight` | Mirrored in a right-to-left page                                   | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "mirrors Left and Right in a right-to-left direction" |
-| `ArrowDown`, `ArrowUp`    | When vertical, Down moves the divider down and shows more of Before | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves down with Down when vertical"               |
+| Keys                      | Does                                                                | Part   | Test                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- |
+| `ArrowRight`, `ArrowUp`   | Shows more of Before by `step`                                      | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"               |
+| `ArrowLeft`, `ArrowDown`  | Shows less of Before by `step`                                      | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"               |
+| `Shift` with an arrow     | Moves by `largeStep` (10 by default)                                | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"               |
+| `PageUp`, `PageDown`      | Moves by `largeStep`                                                | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"               |
+| `Home`, `End`             | Shows only After (0) or only Before (100)                           | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves to $next on $name, then commits"               |
+| `ArrowLeft`, `ArrowRight` | Mirrored in a right-to-left page                                    | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "mirrors Left and Right in a right-to-left direction" |
+| `ArrowDown`, `ArrowUp`    | When vertical, Down moves the divider down and shows more of Before | Handle | `../behavior-tests/src/image-compare/ImageCompare.test.tsx` "moves down with Down when vertical"                  |
 
 ## Accessibility
 
-| Part    | Sets                                                                                      | So that                                                                           |
-| ------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Handle  | a nested `<input type="range">` with `min="0"`, `max="100"`, `step` and the value         | the comparison is read as a slider with its value, and works with every reader     |
-| Handle  | `aria-valuetext` with the long unit, or from `aria-valuetext` or `getAriaValueText`       | the value is read as "50 percent", or as the app words it                          |
-| Handle  | `aria-controls` to the Before and After layers                                            | the slider says what it changes                                                    |
-| Handle  | `aria-orientation="vertical"` when vertical                                               | the reader says which keys move it                                                 |
-| Handle  | `aria-label` or `aria-labelledby` moved to the input; a development warning without either | the slider has a name, such as the id of a `<figcaption>`                         |
-| Divider | `aria-hidden="true"`                                                                      | the line is drawn only; the slider already says where it is                        |
+| Part    | Sets                                                                                       | So that                                                                        |
+| ------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Handle  | a nested `<input type="range">` with `min="0"`, `max="100"`, `step` and the value          | the comparison is read as a slider with its value, and works with every reader |
+| Handle  | `aria-valuetext` with the long unit, or from `aria-valuetext` or `getAriaValueText`        | the value is read as "50 percent", or as the app words it                      |
+| Handle  | `aria-controls` to the Before and After layers                                             | the slider says what it changes                                                |
+| Handle  | `aria-orientation="vertical"` when vertical                                                | the reader says which keys move it                                             |
+| Handle  | `aria-label` or `aria-labelledby` moved to the input; a development warning without either | the slider has a name, such as the id of a `<figcaption>`                      |
+| Divider | `aria-hidden="true"`                                                                       | the line is drawn only; the slider already says where it is                    |
 
 - The Root has no role: it is the press surface. Wrap it in a `<figure>` with a `<figcaption>` to name the comparison.
 - Give each image its own `alt`: both layers stay in the page, so a reader can reach both.
@@ -46,16 +46,18 @@ Slider (a native range input over two overlapping layers)
 
 Pick by what is compared.
 
-| Component        | Pick it when                                                      |
-| ---------------- | ----------------------------------------------------------------- |
-| [Slider](slider) | the value is a number to pick, not a view over two layers         |
+| Component        | Pick it when                                                     |
+| ---------------- | ---------------------------------------------------------------- |
+| [Slider](slider) | the value is a number to pick, not a view over two layers        |
 | [Tabs](tabs)     | the two versions should be shown one at a time, not side by side |
 
 ## Examples
 
-| Example | How                                                                                       |
-| ------- | ----------------------------------------------------------------------------------------- |
-| `hero`  | One photo in both layers, greyed in Before, a white Divider and a round Handle with arrows. |
+| Example      | How                                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hero`       | One photo in both layers, greyed in Before, a white Divider and a round Handle with arrows.                                                            |
+| `vertical`   | `orientation="vertical"`: Before above After, a horizontal Divider, the Handle reports `aria-orientation`, and Down shows more of Before.              |
+| `controlled` | `value` and `onValueChange` held by the page: three buttons set 0, 50 or 100, a drag or a key writes back, and the text under it reads the same state. |
 
 ## Animation
 

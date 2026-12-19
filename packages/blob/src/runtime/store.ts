@@ -175,7 +175,7 @@ export function createBlobStore(driver: () => Promise<BlobDriver>): BlobStore {
     serve,
     async presign(pathname, options) {
       const path = checkPathname(pathname)
-      const { method, expiresIn = 3600, contentType } = options
+      const { method, expiresIn = 3600, contentType, contentLength } = options
       if (method !== "GET" && method !== "PUT")
         throw new DiagnosticError(HAMUR_E5207, {
           subject: "presign method",
@@ -183,7 +183,8 @@ export function createBlobStore(driver: () => Promise<BlobDriver>): BlobStore {
           shown: JSON.stringify(method),
         })
       if (method === "GET") {
-        if (contentType !== undefined) throw new DiagnosticError(HAMUR_E5221, {})
+        const option = contentType !== undefined ? "contentType" : contentLength !== undefined && "contentLength"
+        if (option) throw new DiagnosticError(HAMUR_E5221, { option })
         return (await driver()).presign(path, { method, expiresIn })
       }
       if (contentType !== undefined && checkContentType(contentType) !== contentType) {
@@ -192,7 +193,12 @@ export function createBlobStore(driver: () => Promise<BlobDriver>): BlobStore {
           checkContentTypeContentType: JSON.stringify(checkContentType(contentType)),
         })
       }
-      return (await driver()).presign(path, { method, expiresIn, contentType: contentType ?? defaultContentType(path) })
+      return (await driver()).presign(path, {
+        method,
+        expiresIn,
+        contentType: contentType ?? defaultContentType(path),
+        ...(contentLength === undefined ? {} : { contentLength }),
+      })
     },
   }
 }

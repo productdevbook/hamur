@@ -51,9 +51,11 @@ Radio group (APG, roving tabindex)
 
 ## Examples
 
-| Example | How                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | Six design tokens from Danger to Brand, each swatch named by its token, in a group labelled "Accent token", with the chosen token under it. |
+| Example | How                                                                                                                                            |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`  | Six design tokens from Danger to Brand, each swatch named by its token, in a group labelled "Accent token", with the chosen token under it.    |
+| `form`  | A required picker in a [Field](field) of a [Form](form): Save without a choice shows the Field error, a chosen token submits `accent=#46a758`. |
+| `grid`  | Twelve swatches in a grid with `loopFocus={false}` and Yellow `disabled`: the arrows skip Yellow and stop at the last swatch.                  |
 
 ## Animation
 

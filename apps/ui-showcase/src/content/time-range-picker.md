@@ -12,20 +12,20 @@ Date picker dialog (APG) holding a listbox of times, two time fields
 
 ## Keyboard
 
-| Keys             | Does                                                                         | Part  | Test                                                                                                                                   |
-| ---------------- | ---------------------------------------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `Enter`, `Space` | On a time: the first pick sets the start, the second commits the range and closes | List  | `../behavior-tests/src/time-range-picker/TimeRangePicker.test.tsx` "picks the start, then the end from the times after it, and commits the range once" |
+| Keys             | Does                                                                              | Part | Test                                                                                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Enter`, `Space` | On a time: the first pick sets the start, the second commits the range and closes | List | `../behavior-tests/src/time-range-picker/TimeRangePicker.test.tsx` "picks the start, then the end from the times after it, and commits the range once" |
 
 The keys of the segments are the [TimeField](time-field)'s and those of the list the [TimePicker](time-picker)'s.
 
 ## Accessibility
 
-| Part      | Sets                                                                            | So that                                  |
-| --------- | ------------------------------------------------------------------------------- | ---------------------------------------- |
-| Control   | `role="group"` named by the Field label; the Field's validity                   | the pair is announced as one control     |
-| Input     | `role="group"` named "Start time" or "End time" (from `labels`)                  | each end is found and named on its own   |
-| Trigger   | `aria-label` "Choose times" or "Change times, 9:00 AM to 5:00 PM"               | the button says what the range is now    |
-| Separator | `aria-hidden`                                                                   | the dash is not read                     |
+| Part      | Sets                                                              | So that                                |
+| --------- | ----------------------------------------------------------------- | -------------------------------------- |
+| Control   | `role="group"` named by the Field label; the Field's validity     | the pair is announced as one control   |
+| Input     | `role="group"` named "Start time" or "End time" (from `labels`)   | each end is found and named on its own |
+| Trigger   | `aria-label` "Choose times" or "Change times, 9:00 AM to 5:00 PM" | the button says what the range is now  |
+| Separator | `aria-hidden`                                                     | the dash is not read                   |
 
 - Forms: each input renders its own visually hidden `input type="time"`, named `name-start` and `name-end`.
 - Everything else (modality, focus return, `closeOnSelect`, `labels`) is as in [TimePicker](time-picker).
@@ -38,16 +38,17 @@ The keys of the segments are the [TimeField](time-field)'s and those of the list
 
 ## Or something else
 
-| Component                            | Pick it when                   |
-| ------------------------------------ | ------------------------------ |
-| [TimePicker](time-picker)            | the value is one time          |
-| [DateRangePicker](date-range-picker) | the range is of days           |
+| Component                            | Pick it when          |
+| ------------------------------------ | --------------------- |
+| [TimePicker](time-picker)            | the value is one time |
+| [DateRangePicker](date-range-picker) | the range is of days  |
 
 ## Examples
 
-| Example | How                                                                                              |
-| ------- | ------------------------------------------------------------------------------------------------ |
-| `hero`  | A night shift from 10:00 PM to 6:00 AM with `overnight`, from a list of times every hour.         |
+| Example  | How                                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A night shift from 10:00 PM to 6:00 AM with `overnight`, from a list of times every hour.                         |
+| `limits` | `min` and `max` limit the list to 9:00 AM to 5:00 PM every half hour; the end list starts after the chosen start. |
 
 ## Animation
 
