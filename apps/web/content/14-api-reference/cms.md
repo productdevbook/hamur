@@ -735,7 +735,7 @@ A delete for good takes the entry from `cms_entries` at once. The text of its ve
 
 The row of the delete stays in `cms_audit`. It names the collection, the id, the version, the user and the time, and holds no field of the entry.
 
-A run deletes at most 100 versions a batch and goes on where the last one stopped, so the first night on a large table needs no care. A site that fails is logged, `cms: the revisions of the deleted entries of site "a" could not be removed; the next cms:purge goes on with them`, and holds back no other. The versions of a delete that `cms:announce` has not told yet wait for it. The task runs under `withLock("cms:purge")`, so it needs the `data` storage mount `cms:due` needs. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
+A run reads the audit log 500 rows at a time and deletes at most 100 versions a batch. It keeps its place in the `data` storage mount, so one that fails or is cut short, as the first on a large table may be, is gone on with the next night; a run that reached the end starts over. A site that fails is logged, `cms: the revisions of the deleted entries of site "a" could not be removed; a later cms:purge removes them`, and holds back no other. The versions of a delete that `cms:announce` has not told yet wait for it. The task runs under `withLock("cms:purge")`, so it needs the `data` storage mount `cms:due` needs. On a preset that runs no scheduled tasks call `runTask("cms:purge")` from a cron of your own.
 
 To remove the text at once, for a request to erase it, delete the entry for good and then its versions on the `cms.connection` database. The tenant of an app without `cms.tenancy` is `base`:
 

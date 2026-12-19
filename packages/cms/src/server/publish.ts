@@ -1093,9 +1093,14 @@ export async function deleteEntry(
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)} AND trashed_at IS NOT NULL`
   // Postgres reads an INSERT ... SELECT from the snapshot its statement started with: unlocked, a restore that commits before the DELETE leaves a delete audited and the entry live.
   const lock = statement((bind) => `SELECT id FROM cms_entries WHERE ${guard(bind)} FOR UPDATE`)
+  // Another instance's clock may be ahead: a delete dated before the last write would leave its revision out of what `cms:purge` removes.
+  const deletedAt = (bind: Bind, dialect: Dialect) => {
+    const time = () => bindAs(bind, dialect, now, "timestamptz")
+    return `CASE WHEN updated_at > ${time()} THEN updated_at ELSE ${time()} END`
+  }
   const audit = statement(
     (bind, dialect) =>
-      `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, 'delete', collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
+      `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${deletedAt(bind, dialect)}, ${bindAs(bind, dialect, user, "text")}, 'delete', collection, id, version FROM cms_entries WHERE ${guard(bind)}`,
   )
   const pending = statement(
     (bind) =>
@@ -1133,9 +1138,10 @@ export async function dropEdit(
   if (!file) throw createError({ status: 409, message: `${name} is not from a file, so it has no edit to drop` })
   const stored = await db.first<{
     path: string | null
-  }>`SELECT path FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+    updated_at: unknown
+  }>`SELECT path, updated_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   if (!stored) throw createError({ status: 409, message: `${name} has no edit to drop` })
-  const now = writer.now ?? new Date()
+  const now = new Date(Math.max((writer.now ?? new Date()).getTime(), timeOf(stored.updated_at)))
   const writeId = crypto.randomUUID()
   const auditId = crypto.randomUUID()
   const own = (bind: Bind) => `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)}`

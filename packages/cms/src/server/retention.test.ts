@@ -12,7 +12,7 @@ import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
-import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
+import { mountStorage, unmountStorage, useStorage } from "../../../hamur/src/server/storage/index.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import {
   announceEntry,
@@ -51,7 +51,6 @@ const purge = (now: Date, over: { db?: Database; signal?: AbortSignal } = {}) =>
   purgeRevisions({
     db,
     retentionDays: KEPT,
-    listed: ["listed"],
     now,
     log: { error: (error, line) => void errors.push(`${line}: ${String(error)}`) },
     ...over,
@@ -118,6 +117,7 @@ function suite(
     })
     beforeEach(async () => {
       errors.length = 0
+      await useStorage("data").clear()
       for (const table of ["cms_tenants", "cms_entries", "cms_revisions", "cms_audit", "cms_deletes", "cms_usage"])
         await db.exec(`delete from ${table}`)
     })
@@ -207,6 +207,72 @@ function suite(
       expect(await versions("setup")).toEqual([3])
     })
 
+    test("a delete on an instance whose clock is behind is dated no earlier than the last write, and takes its revision along", async () => {
+      await create("a", at(0))
+      await trashEntry(writer(at(0, 200)), "posts", "a", { version: 1 })
+      await deleteEntry(writer(at(0, 100)), "posts", "a", { version: 2 })
+      const edit = { version: 0, data: { title: "Edit" } }
+      await updateEntry(writer(at(0, 200)), "docs", "setup", edit)
+      await dropEdit(writer(at(0, 100)), "docs", "setup", { version: 1 })
+      await announced()
+      const deletes = await db.sql<{
+        entry_id: string
+        at: string | Date
+      }>`select entry_id, at from cms_audit where action = 'delete' order by entry_id`
+      expect(deletes.map((row) => [row.entry_id, new Date(row.at)])).toEqual([
+        ["a", at(0, 200)],
+        ["setup", at(0, 200)],
+      ])
+      await purge(at(KEPT, 200))
+      expect([await versions("a"), await versions("setup")]).toEqual([[], []])
+    })
+
+    test("the audit log is read 500 rows at a time, and a run that fails is gone on with from the last page it finished", async () => {
+      for (const [tenant, rows] of [
+        ["base", 1100],
+        ["listed", 10],
+      ] as const)
+        await db.batch(
+          Array.from(
+            { length: rows },
+            (_, index) =>
+              db.run`insert into cms_audit (tenant_id, id, at, action, collection, entry_id, version) values (${tenant}, ${`u${index}`}, ${at(0, Math.floor(index / 700))}, 'update', 'posts', 'live', 1)`,
+          ),
+        )
+      await createAndDelete("gone", at(5))
+      await createAndDelete("gone", at(5), "listed")
+      await createAndDelete("recent", at(60))
+      await announced()
+      const pages: number[] = []
+      const reading = (most: number): Database => ({
+        ...db,
+        sql: ((strings: TemplateStringsArray, ...values: never[]) => {
+          const query = db.sql(strings, ...values)
+          if (!query.text.includes("ORDER BY tenant_id, at, id")) return query
+          if (pages.length === most) throw new Error("too many queries")
+          return query.then((rows) => {
+            pages.push(rows.length)
+            return rows
+          })
+        }) as unknown as Database["sql"],
+      })
+      await purge(at(5 + KEPT), { db: reading(1) })
+      expect(pages.splice(0)).toEqual([500])
+      expect(errors.splice(0)).toEqual([
+        "cms: the search for the revisions of deleted entries stopped; the next cms:purge goes on from there: Error: too many queries",
+      ])
+      expect(await versions("gone")).toEqual([1, 2])
+      await purge(at(5 + KEPT), { db: reading(9) })
+      expect(pages.splice(0)).toEqual([500, 119])
+      expect([await versions("gone"), await versions("gone", "listed"), await versions("recent")]).toEqual([
+        [],
+        [],
+        [1, 2],
+      ])
+      await purge(at(5 + KEPT), { db: reading(9) })
+      expect([pages, errors]).toEqual([[500, 500, 119], []])
+    })
+
     test("every site is held to it: the base site, one of site.tenants, a suspended one and a deleted one that has its rows", async () => {
       for (const [id, status] of [
         ["active", "active"],
@@ -268,7 +334,7 @@ function suite(
       }
       await purge(at(KEPT), { db: failing })
       expect(errors.splice(0)).toEqual([
-        'cms: the revisions of the deleted entries of site "base" could not be removed; the next cms:purge goes on with them: Error: stopped',
+        'cms: the revisions of the deleted entries of site "base" could not be removed; a later cms:purge removes them: Error: stopped',
       ])
       expect([await versions("gone"), await versions("gone", "listed")]).toEqual([[1, 2], []])
       await purge(at(KEPT))
@@ -281,7 +347,6 @@ function suite(
       await purgeRevisions({
         db,
         retentionDays: Number.MAX_SAFE_INTEGER,
-        listed: [],
         now: at(KEPT),
         log: { error: (error) => void errors.push(String(error)) },
       })

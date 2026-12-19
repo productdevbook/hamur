@@ -58,22 +58,15 @@ const COUNTERS: ReadonlyArray<{
   { metric: "media_bytes", held: heldBySite, count: countUsage },
 ]
 
-/** The sites of the app's config, then those made at run time by id, a page at a time; with `deleting` those that wait for their removal too. */
-export async function* pagesOf(
-  db: Database,
-  listed: readonly string[],
-  { deleting = false }: { deleting?: boolean } = {},
-): AsyncGenerator<Site[]> {
+/** The sites of the app's config, then those made at run time by id, a page at a time; a deleted one is left to its removal. */
+async function* pagesOf(db: Database, listed: readonly string[]): AsyncGenerator<Site[]> {
   const own = [BASE_TENANT, ...listed]
   for (let at = 0; at < own.length; at += PAGE) yield own.slice(at, at + PAGE).map((id) => ({ id }))
   for (let after = ""; ;) {
     const rows = await db.sql<{
       id: string
       plan: string
-    }>`${statement(
-      (bind) =>
-        `SELECT id, plan FROM cms_tenants WHERE id > ${bind(after)}${deleting ? "" : " AND status <> 'deleting'"} ORDER BY id LIMIT ${PAGE}`,
-    )}`
+    }>`SELECT id, plan FROM cms_tenants WHERE id > ${after} AND status <> 'deleting' ORDER BY id LIMIT ${PAGE}`
     const made = rows.filter(({ id }) => !own.includes(id))
     if (made.length) yield made
     if (rows.length < PAGE) return

@@ -24,7 +24,7 @@ export default defineTask({
           await purgeTenants({ ...run, exports: siteExports, graceDays: tenancy.graceDays })
           await recountUsage({ ...run, limits, listed: siteTenants })
         }
-        await purgeRevisions({ ...run, retentionDays, listed: siteTenants })
+        await purgeRevisions({ ...run, retentionDays })
       },
       { ttl: LEASE },
     )
