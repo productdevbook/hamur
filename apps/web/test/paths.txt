@@ -2184,6 +2184,7 @@
 /recipes
 /recipes/accessibility
 /recipes/auth-with-sessions
+/recipes/cms-form
 /recipes/custom-data-composable
 /recipes/database-sqlite
 /recipes/debugging
