@@ -9,7 +9,7 @@ import { HAMUR_E1264 } from "../../shared/diagnostics/texts/build.ts"
 import type { HamurEvent } from "../event.ts"
 import { createSqlFragment, type SqlFragment } from "../sql-fragment.ts"
 import { candidatesOf, checkAction, checkResourceType, contextOf } from "./check.ts"
-import { authzModules, getPrincipal, type AuthzSet } from "./define.ts"
+import { entityDefinitions, principalFor, type AuthzSet } from "./define.ts"
 import { requestEntities } from "./entities.ts"
 import { linkedPolicies } from "./links.ts"
 import { checkIdentifier, SqlWriter, tableOf, type TableSource } from "./table.ts"
@@ -155,6 +155,7 @@ class ConditionWriter {
         return [condition.test, condition.then, condition.else].every((part) => this.#neverErrs(part))
       case "true":
       case "compare":
+      case "one":
       case "like":
         return this.#resource.attributes.get(condition.attr)!.required
       default:
@@ -166,10 +167,13 @@ class ConditionWriter {
     return `CAST(${this.#sql.bind(value)} AS ${LONG_TYPES[this.#sql.dialect]})`
   }
 
-  #isOne(column: string, values: ReadonlyArray<string | bigint>): string {
-    const longs = values.filter((value) => typeof value === "bigint")
-    if (!longs.length) return this.#sql.isText(column, values as readonly string[])
-    return `${this.#sql.long(column)} IN (${longs.map((value) => this.#long(value)).join(", ")})`
+  /** `value`, the text of a column or the number `SqlWriter.long` reads from it, is one of `values`. */
+  #isOne(value: string, values: ReadonlyArray<string | bigint>): string {
+    const longs = values.filter((one) => typeof one === "bigint")
+    if (!longs.length) return this.#sql.isText(value, values as readonly string[])
+    if (this.#sql.dialect !== "sqlite" || longs.length === 1)
+      return `${value} IN (${longs.map((long) => this.#long(long)).join(", ")})`
+    return `${value} IN (SELECT CAST(value AS INTEGER) FROM json_each(${this.#sql.bind(JSON.stringify(longs.map(String)))}))`
   }
 
   /** `EXISTS` over the rows of `table` whose `key` is the resource's id. */
@@ -241,18 +245,23 @@ class ConditionWriter {
         if (typeof value === "string") return `(${this.#sql.isText(column, [value])})`
         return `(${column} ${op} ${this.#long(value)})`
       }
+      case "one":
+        return `(${this.#isOne(this.#attribute(condition.attr), condition.values)})`
       case "like":
         return `(${this.#like(condition.attr, condition.pattern)})`
       case "some": {
         const { table, key, value } = this.#table.attributes.get(condition.attr)!.join!
         const { values } = condition
         const { type } = this.#resource.attributes.get(condition.attr)!
-        if (type.kind === "set" && type.element.kind === "long")
+        const long = type.kind === "set" && type.element.kind === "long"
+        if (long)
           this.guards.add(
             `NOT ${this.#exists(table, key, (column) => `${column(value)} IS NOT NULL AND ${this.#sql.long(column(value))} IS NULL`)}`,
           )
         return this.#exists(table, key, (column) =>
-          values ? this.#isOne(column(value), values) : `${column(value)} IS NOT NULL`,
+          values
+            ? this.#isOne(long ? this.#sql.long(column(value)) : column(value), values)
+            : `${column(value)} IS NOT NULL`,
         )
       }
       case "id":
@@ -303,13 +312,14 @@ export async function where(
   options: { context?: unknown; alias?: string },
 ): Promise<SqlFragment> {
   const call = `authorizedWhere(${JSON.stringify(action)}, ${JSON.stringify(resourceType)})`
-  const { default: definition } = await authzModules().entities()
-  const sources = definition.sources as Record<string, unknown>
-  const table = Object.hasOwn(sources, resourceType) ? tableOf(sources[resourceType]) : undefined
+  const holder = (await entityDefinitions())
+    .map(({ sources }) => sources as Record<string, unknown>)
+    .find((sources) => Object.hasOwn(sources, resourceType))
+  const table = holder && tableOf(holder[resourceType])
   if (!table) throw new DiagnosticError(HAMUR_E2310, { call, type: resourceType })
   const alias = checkIdentifier(options.alias ?? table.table, `${call}: alias`)
 
-  const principal = await getPrincipal(event)
+  const principal = await principalFor(event, action)
   if (!principal) return constant("(1 = 0)")
   const entities = await requestEntities(event)
   const { set } = entities

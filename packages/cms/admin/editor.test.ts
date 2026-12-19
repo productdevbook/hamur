@@ -11,6 +11,8 @@ import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
 import type { AdminBlock, AdminDeps } from "../src/server/admin/types.ts"
 import { jsonSchema } from "../src/server/json-schema.ts"
+import { setAuthz } from "../../hamur/src/server/authz/define.ts"
+import { useCmsPolicies } from "../../../tests/utils/cms-policies.ts"
 import { createApi } from "./api.ts"
 import { blockEditor } from "./blocks.ts"
 import { editorPage } from "./editor.ts"
@@ -556,8 +558,12 @@ describe("an entry in the editor", () => {
     const dir = join(MIGRATIONS_DIR, "sqlite")
     for (const name of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, name)).text())
     await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+    await useCmsPolicies({ database: () => db, user: deps.user, tenant: deps.tenant, files: deps.mixed! })
   })
-  afterAll(() => db.close())
+  afterAll(async () => {
+    setAuthz(undefined)
+    await db.close()
+  })
 
   async function opened(id?: string) {
     const sent: Array<[string, string, Record<string, unknown>]> = []

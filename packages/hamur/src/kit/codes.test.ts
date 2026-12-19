@@ -54,6 +54,14 @@ test("the context functions say when they are called out of place", async () => 
   expect(await inModule(() => kit.resetDevRuntimeConfig(), { dev: true })).toBe("HAMUR_E1271")
 })
 
+test("addPolicies in a hook that runs after the policies were compiled, or that a test's authorizer does not run", async () => {
+  const add = (hook: "pages:extend" | "server:extend" | "templates:extend" | "modules:done") =>
+    inModule((hamur) => void hamur.hooks.hook(hook, () => kit.addPolicies("policies")))
+  for (const hook of ["pages:extend", "server:extend", "templates:extend"] as const)
+    expect([hook, await add(hook)]).toEqual([hook, "HAMUR_E1268"])
+  expect(await add("modules:done")).toBe("HAMUR_E1275")
+})
+
 test("a public file emitted after the files were written, twice with other bytes, or from two sources", async () => {
   const app = await createApp({ ...page, "extra/a.txt": "dir" })
   apps.push(app)
@@ -100,6 +108,7 @@ test("names, paths and options of a kit call are checked", async () => {
     }),
   ).toBe("HAMUR_E1274")
   expect(await inModule(() => kit.addTool({ src: "a.ts" }))).toBe("HAMUR_E1275")
+  expect(await inModule(() => kit.addPolicies("policies"))).toBe("HAMUR_E1275")
   expect(await inModule(() => kit.setLogSink("./sink.ts"))).toBe("HAMUR_E1276")
   expect(await inModule(() => kit.addPublicAssets({ dir: "missing" }))).toBe("HAMUR_E1278")
   expect(await inModule(() => kit.addPublicAssets({ dir: ".", baseURL: "/x" }))).toBe("HAMUR_E1279")

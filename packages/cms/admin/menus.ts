@@ -1,21 +1,26 @@
-import type { AdminMenu } from "../src/server/menus.ts"
+import type { AdminMenu, AdminMenuItem } from "../src/server/menus.ts"
 import type { CmsMenuItem } from "../src/types.ts"
 import { segment } from "./api.ts"
 import type { DashboardContext } from "./dashboard.ts"
 import { button, el } from "./dom.ts"
 
-/** The items of one level and their children, each with its label and either an entry or a URL. */
-function itemsEditor(doc: Document, items: readonly CmsMenuItem[]): { element: HTMLElement; value(): CmsMenuItem[] } {
-  type Line = { element: HTMLElement; value(): CmsMenuItem }
+/** The items of one level and their children, each with its label and either an entry or a URL; a hidden one can be moved and removed. */
+function itemsEditor(
+  doc: Document,
+  items: readonly AdminMenuItem[],
+): { element: HTMLElement; value(): AdminMenuItem[] } {
+  type Line = { element: HTMLElement; value(): AdminMenuItem }
   const lines: Line[] = []
   const list = el(doc, "ol", { class: "cms-menu" })
   const draw = () => list.replaceChildren(...lines.map((line) => line.element))
-  const add = (item: CmsMenuItem): void => {
+  const add = (item: AdminMenuItem): void => {
     const field = (label: string, value: string | undefined, placeholder: string) =>
       el(doc, "input", { type: "text", "aria-label": label, placeholder, value }) as HTMLInputElement
-    const label = field("Label", item.label, "Label")
-    const entry = field("Entry", item.entry, "Entry, such as posts/a")
-    const url = field("URL", item.url, "or a URL")
+    const { hidden } = item
+    const shown: Pick<CmsMenuItem, "label" | "entry" | "url"> = item.hidden === undefined ? item : { label: "" }
+    const label = field("Label", shown.label, "Label")
+    const entry = field("Entry", shown.entry, "Entry, such as posts/a")
+    const url = field("URL", shown.url, "or a URL")
     const children = itemsEditor(doc, item.children ?? [])
     const move = (by: number) => {
       const at = lines.indexOf(line)
@@ -27,7 +32,9 @@ function itemsEditor(doc: Document, items: readonly CmsMenuItem[]): { element: H
     const line: Line = {
       element: el(doc, "li", {}, [
         el(doc, "div", { class: "cms-actions" }, [
-          ...[label, entry, url].map((input) => el(doc, "hamur-input", {}, [input])),
+          ...(hidden === undefined
+            ? [label, entry, url].map((input) => el(doc, "hamur-input", {}, [input]))
+            : ["An item for an entry you may not read"]),
           button(doc, "Up", () => move(-1)).element,
           button(doc, "Down", () => move(1)).element,
           button(doc, "Remove", () => {
@@ -39,6 +46,7 @@ function itemsEditor(doc: Document, items: readonly CmsMenuItem[]): { element: H
       ]),
       value: () => {
         const below = children.value()
+        if (hidden !== undefined) return { hidden, ...(below.length ? { children: below } : {}) }
         return {
           label: label.value,
           ...(entry.value === "" ? {} : { entry: entry.value }),

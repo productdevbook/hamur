@@ -35,6 +35,8 @@ export interface CmsOptions {
     /** `"separate"`: this deployment is the admin of a site built on the static preset; default `"same"`. */
     deployment?: "same" | "separate"
   }
+  /** The path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`; without it nobody can be invited. */
+  users?: string
   /** `POST`ed by `cms:announce` on the admin deployment of a static site. */
   rebuildHook?: Secret
   /** `false`: one site, the base site, id `"base"`. */
@@ -62,6 +64,7 @@ export interface CmsOptions {
 export interface ResolvedCmsOptions {
   connection: string
   admin: { path: string; deployment: "same" | "separate" }
+  users?: string
   rebuildHook?: Secret
   tenancy: false | (Required<Omit<CmsTenancy, "dnsResolver">> & { dnsResolver?: string })
   mixed: { maxRows: number }
@@ -71,6 +74,20 @@ export interface ResolvedCmsOptions {
   themes: string[]
   retentionDays: number
 }
+
+/** A user of the app, as the file of `cms.users` gives it. */
+export interface CmsUser {
+  id: string
+  name?: string
+  email?: string
+  /** Whether the app has made sure that the email is the user's: a mailed link or code, or a provider that says so. */
+  emailVerified?: boolean
+  /** The platform role. */
+  platform?: boolean
+}
+
+/** The default export of the file of `cms.users`: the users with `ids`; one it leaves out has no email. */
+export type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | Iterable<CmsUser>
 
 /**
  * An entry of a collection made in the admin as a query returns it: the fields of its `data`, checked against the collection's schema when it

@@ -20,6 +20,8 @@ import { createEntryCheck, createEntryStore, publishedEntries } from "./entries.
 import { mergeRows } from "./mixed.ts"
 import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
+import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
+import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 
 /** A callout's props: `type` is tip or warning, `meta` a nested one. */
 const callout: StandardSchemaV1 = {
@@ -95,12 +97,16 @@ beforeAll(async () => {
   const dir = join(MIGRATIONS_DIR, "sqlite")
   for (const file of (await readdir(dir)).sort()) await db.exec(await Bun.file(join(dir, file)).text())
   await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+  await useCmsPolicies({ database: () => db, user: async () => "ada", tenant: () => "a" })
 })
 beforeEach(async () => {
   await db.run`delete from cms_entries`
   await db.run`delete from cms_revisions`
 })
-afterAll(() => db.close())
+afterAll(async () => {
+  setAuthz(undefined)
+  await db.close()
+})
 
 describe("a save", () => {
   test("of a block whose props its propsSchema refuses is 422 with the block, its place and every issue, and writes nothing", async () => {

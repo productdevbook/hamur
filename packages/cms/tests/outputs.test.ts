@@ -12,15 +12,12 @@ import { createDatabase } from "../../db/src/runtime/database.ts"
 import { migrate } from "../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../db/src/types.ts"
 import { eventInternals } from "../../hamur/src/server/event.ts"
-import { defineEntities, setAuthz, type AuthzSet } from "../../hamur/src/server/authz/define.ts"
-import { parsePolicies } from "../../hamur/src/authz/parse.ts"
-import { parseSchema } from "../../hamur/src/authz/schema.ts"
-import { resolveSchema } from "../../hamur/src/authz/validate.ts"
+import { setAuthz } from "../../hamur/src/server/authz/define.ts"
 import { setDbStore } from "../../content/src/runtime/server-store.ts"
 import { createStore } from "../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../content/src/runtime/query.ts"
 import type { ContentEntry } from "@hamur/content"
-import { defineMiddleware, revalidateTag, useSiteConfig } from "hamur/server"
+import { defineMiddleware, revalidateTag, useSiteConfig, type HamurEvent } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
@@ -31,6 +28,7 @@ import {
   listCollections,
   updateCollection,
 } from "../src/server/collections.ts"
+import { createEntriesApi } from "../src/server/entries-api.ts"
 import { createEntryCheck, createEntryStore } from "../src/server/entries.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
 import { checkFeeds, isPublicFile } from "../src/server/feeds.ts"
@@ -50,6 +48,7 @@ import {
   type Announcement,
   type Writer,
 } from "../src/server/publish.ts"
+import { useCmsPolicies } from "../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../tests/utils/own-database.ts"
 
 let db: Database
@@ -157,6 +156,10 @@ interface Served {
   answered?: (path: string) => boolean
 }
 
+/** The admin's routes are asked by `ada`, any other as the `user` parameter says. */
+const signedIn = async (event: HamurEvent) =>
+  event.url.pathname.includes("/admin/") ? "ada" : (event.url.searchParams.get("user") ?? undefined)
+
 function serve(
   llms: LlmsTemplate = LLMS,
   routeRules: Record<string, unknown> = LOCKED,
@@ -180,6 +183,7 @@ function serve(
     answered,
     query: (event, name) => createQuery((query) => queryStore(store, name, query, event)),
   })
+  const entriesApi = createEntriesApi({ store, collections: createCollectionReader(() => db, APP), baseURL })
   const handler = createAppHandler({
     routes: [],
     adapter: { render: async () => ({ body: "<p>page</p>" }) },
@@ -227,8 +231,9 @@ function serve(
                   answered,
                   feedsSaved: outputs.forgetFeeds,
                   db: () => db,
-                  user: async () => "ada",
+                  user: signedIn,
                   tenant: (asked) => useSiteConfig(asked).tenant,
+                  site: (asked) => ({ origin: new URL(asked.request.url).origin, name: "Site" }),
                   login: "/login",
                 }),
               ),
@@ -236,9 +241,12 @@ function serve(
             {
               route: "/_own",
               handler: defineMiddleware(async ({ event }) =>
-                Response.json(await queryStore(store, "posts", {}, event)),
+                Response.json(await queryStore(store, event.url.searchParams.get("of") ?? "posts", {}, event)),
               ),
             },
+            defineMiddleware(({ event }) =>
+              event.url.pathname.startsWith("/api/_cms/") ? entriesApi(event) : undefined,
+            ),
             {
               route: "/_sitemap",
               handler: defineMiddleware(async ({ event }) => {
@@ -282,10 +290,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       db = createDatabase("default", dialect, open)
       if (dialect !== "sqlite") await drop()
       await migrate(db, await migrationsOf(dialect))
-      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()})`
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()}), ('a', 'editor', 'editor', ${new Date()})`
+      await useCmsPolicies({ database: () => db, user: signedIn, tenant: (event) => useSiteConfig(event).tenant })
       setDbStore(createEntryStore({ database: () => db, check: createEntryCheck(() => db, blocks) }))
     })
     afterAll(async () => {
+      setAuthz(undefined)
       if (dialect !== "sqlite") await drop()
       await db.close()
     })
@@ -386,6 +396,58 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await read("http://a.com/llms.txt")).not.toContain("orchid")
       expect(await read("http://a.com/feed.xml")).toContain("<title>One</title>")
       expect(await read("http://a.com/feed.xml")).not.toContain("orchid")
+    })
+
+    describe("a stored block its propsSchema refuses is left out", () => {
+      const body = ["root", {}, ["callout", { type: "tip" }, "tulip"], ["callout", { type: "note" }, "orchid"]]
+      const before = process.env.HAMUR_KEY
+      beforeAll(() => void (process.env.HAMUR_KEY = btoa("k".repeat(32))))
+      afterAll(() => {
+        if (before === undefined) delete process.env.HAMUR_KEY
+        else process.env.HAMUR_KEY = before
+      })
+      const draft = async (collection: string) => {
+        const { id } = await createEntry(writer("a"), collection, {
+          id: `in-${collection}`,
+          path: `/in-${collection}`,
+          data: { title: "One", intro: body },
+          body,
+        })
+        return id
+      }
+
+      test("of GET /api/_cms/<collection> and /<id>, of a collection made in the admin too", async () => {
+        await createCollection({ db, tenant: "a", user: "ada", app: APP }, "events", {
+          type: "page",
+          singleton: false,
+          schema: { type: "object" },
+        })
+        for (const collection of ["posts", "events"])
+          await publishEntry(writer("a"), collection, await draft(collection), { version: 1 })
+        await announce()
+        const { body: read } = serve()
+        for (const path of ["posts", "posts/in-posts", "events", "events/in-events"]) {
+          const text = await read(`http://a.com/api/_cms/${path}`)
+          expect(text, path).toContain("tulip")
+          expect(text, path).not.toContain("orchid")
+        }
+      })
+
+      test("of a draft an editor reads in draft mode, and of one a preview link opens", async () => {
+        for (const collection of ["posts", "docs"]) {
+          const id = await draft(collection)
+          const editor = serve(LLMS, LOCKED, { draft: true })
+          const link = await previewLink(`/_own?of=${collection}`, { tenant: "a", collection, id })
+          for (const text of [
+            await editor.body(`http://a.com/_own?of=${collection}&user=editor`),
+            await serve().body(`http://a.com${link}`),
+          ]) {
+            expect(text, collection).toContain("tulip")
+            expect(text, collection).not.toContain("orchid")
+          }
+          expect(await serve().body(`http://a.com/_own?of=${collection}`)).not.toContain("tulip")
+        }
+      })
     })
 
     describe("one entry never fails an output", () => {
@@ -546,63 +608,24 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
 
     describe("in draft mode", () => {
-      const ALLOWED = parsePolicies(
-        `@id("drafts")
-permit (principal == User::"editor", action == Action::"cms:readDrafts", resource is Tenant);`,
-        "server/policies/cms.cedar",
-      )
-      const SCHEMA = resolveSchema([
-        parseSchema(
-          `entity User;
-entity Tenant;
-action "cms:readDrafts" appliesTo { principal: [User], resource: [Tenant] };`,
-          "server/policies/cms.cedarschema",
-        ),
-      ]).schema
-      const set: AuthzSet = {
-        policies: ALLOWED.map((policy) => ({ id: "drafts", source: "cms.cedar:1", policy })),
-        index: { "cms:readDrafts|User|Tenant": [0] },
-        contexts: { "cms:readDrafts": { kind: "record" as const, attributes: new Map() } },
-        entityTypes: SCHEMA.entityTypes,
-        actions: { "cms:readDrafts": { type: "Action", id: "cms:readDrafts", groups: [] } },
-      }
-      const known = (ids: readonly string[]) => ids.map((id) => ({ id, attrs: {} }))
-
       test("no output holds a draft, for an editor whose own query reads them too", async () => {
-        setAuthz({
-          engine: () => import("../../hamur/src/server/authz/check.ts"),
-          policies: async () => ({ default: set }),
-          entities: async () => ({
-            default: defineEntities({
-              principal: (event) => {
-                const id = event.url.searchParams.get("user")
-                return id === null ? null : { type: "User", id }
-              },
-              sources: { User: known, Tenant: known },
-            }),
-          }),
+        await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"] }] })
+        await published("a", "posts", "open", { title: "Open" })
+        await createEntry(writer("a"), "posts", {
+          id: "secret",
+          path: "/secret",
+          data: { title: "Secret" },
+          body: md("s"),
         })
-        try {
-          await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts"] }] })
-          await published("a", "posts", "open", { title: "Open" })
-          await createEntry(writer("a"), "posts", {
-            id: "secret",
-            path: "/secret",
-            data: { title: "Secret" },
-            body: md("s"),
-          })
-          await announce()
-          const { body, get } = serve(LLMS, LOCKED, { draft: true })
-          expect(await body("http://a.com/_own?user=editor")).toContain("Secret")
-          for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml", "/open.md"]) {
-            const answer = await body(`http://a.com${path}?user=editor`)
-            expect(answer, path).toMatch(/open/i)
-            expect(answer, path).not.toMatch(/secret/i)
-          }
-          expect((await get("http://a.com/secret.md?user=editor")).status).toBe(404)
-        } finally {
-          setAuthz(undefined)
+        await announce()
+        const { body, get } = serve(LLMS, LOCKED, { draft: true })
+        expect(await body("http://a.com/_own?user=editor")).toContain("Secret")
+        for (const path of ["/llms.txt", "/llms-full.txt", "/_sitemap", "/feed.xml", "/open.md"]) {
+          const answer = await body(`http://a.com${path}?user=editor`)
+          expect(answer, path).toMatch(/open/i)
+          expect(answer, path).not.toMatch(/secret/i)
         }
+        expect((await get("http://a.com/secret.md?user=editor")).status).toBe(404)
       })
     })
 

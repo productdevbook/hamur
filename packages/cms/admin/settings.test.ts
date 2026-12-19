@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
-import type { AdminRole } from "../src/server/admin/types.ts"
 import { createApi } from "./api.ts"
 import { pageOf } from "./app.ts"
 import { settingsPage } from "./settings.ts"
@@ -15,7 +14,7 @@ const press = (text: string, at = 0) => {
     [at]!.click()
 }
 
-async function mount(feeds: unknown[], role: AdminRole = "admin", refuse?: string) {
+async function mount(feeds: unknown[], editable = true, refuse?: string) {
   const writes: Array<{ method: string; url: string; type: string | null; body: unknown }> = []
   const api = createApi("/admin", async (url, init = {}) => {
     if (!init.method) return Response.json({ feeds })
@@ -28,7 +27,7 @@ async function mount(feeds: unknown[], role: AdminRole = "admin", refuse?: strin
     { name: "news", type: "page" as const, schema: { title: "The news" } },
     { name: "authors", type: "data" as const, schema: {} },
   ]
-  const page = settingsPage({ doc, api, role, collections })
+  const page = settingsPage({ doc, api, editable, collections })
   doc.body.replaceChildren(page.element)
   await page.loaded
   return writes
@@ -75,15 +74,15 @@ test("a 422 shows on the row of the feed it names, and a collection the site no 
     { path: "/a.xml", collections: ["posts"] },
     { path: "/b.xml", collections: ["gone"] },
   ]
-  const writes = await mount(feeds, "admin", message)
+  const writes = await mount(feeds, true, message)
   press("Save")
   await settle()
   expect(writes[0]!.body).toEqual({ feeds })
   expect(all("li > .cms-error").map(({ textContent }) => textContent)).toEqual(["", message])
 })
 
-test("a member who is not an admin reads the feeds and has no save", async () => {
-  await mount([{ path: "/feed.xml", collections: ["posts"] }], "editor")
+test("a member the policies do not let save reads the feeds and has no save", async () => {
+  await mount([{ path: "/feed.xml", collections: ["posts"] }], false)
   expect(all<HTMLInputElement>("li input")[0]!.value).toBe("/feed.xml")
   expect(all("button").map(({ textContent }) => textContent)).not.toContain("Save")
   expect(all("[inert]")).toHaveLength(1)

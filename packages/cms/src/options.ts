@@ -14,6 +14,7 @@ import { HAMUR_E7112 } from "./diagnostics/HAMUR_E7112.ts"
 const KEYS = [
   "connection",
   "admin",
+  "users",
   "rebuildHook",
   "tenancy",
   "mixed",
@@ -163,6 +164,9 @@ export function resolveOptions(input: CmsOptions | undefined): ResolvedCmsOption
   if (deployment !== "same" && deployment !== "separate")
     throw new DiagnosticError(HAMUR_E7104, { shown: shown(deployment) })
 
+  const { users } = options
+  if (users !== undefined && (typeof users !== "string" || users === "")) throw invalid("cms.users", "a path", users)
+
   const { rebuildHook } = options
   if (rebuildHook !== undefined) {
     if (!isEnvRef(rebuildHook) && !isHttps(rebuildHook))
@@ -184,6 +188,7 @@ export function resolveOptions(input: CmsOptions | undefined): ResolvedCmsOption
   return {
     connection,
     admin: { path, deployment },
+    ...(users === undefined ? {} : { users: users as string }),
     ...(rebuildHook === undefined ? {} : { rebuildHook: rebuildHook as ResolvedCmsOptions["rebuildHook"] }),
     tenancy,
     mixed: { maxRows },

@@ -2,7 +2,6 @@ import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import { schemaProblem } from "../src/server/json-schema.ts"
-import type { AdminRole } from "../src/server/admin/types.ts"
 import { createApi } from "./api.ts"
 import { pageOf } from "./app.ts"
 import { collectionsPage } from "./collections.ts"
@@ -38,7 +37,7 @@ const events: ListedCollection = {
 }
 const posts: ListedCollection = { ...events, name: "posts", app: true, version: null }
 
-async function mount(items: ListedCollection[], role: AdminRole = "admin", refuse?: string, sure = true) {
+async function mount(items: ListedCollection[], editable = true, refuse?: string, sure = true) {
   const writes: Array<{ method: string; url: string; body: Record<string, unknown> }> = []
   const saved: ListedCollection[] = []
   const removed: string[] = []
@@ -53,7 +52,7 @@ async function mount(items: ListedCollection[], role: AdminRole = "admin", refus
   const page = collectionsPage({
     doc,
     api,
-    role,
+    editable,
     saved: (collection) => void saved.push(collection),
     removed: (name) => void removed.push(name),
     confirm: (question) => {
@@ -124,7 +123,7 @@ test("a request that fails is said where it was made, and the page goes on", asy
     if (init.method && down) throw new TypeError("Failed to fetch")
     return Response.json(init.method ? { name: "events", version: 4 } : { items: [events] })
   })
-  const page = collectionsPage({ doc, api, role: "admin", confirm: () => true })
+  const page = collectionsPage({ doc, api, editable: true, confirm: () => true })
   doc.body.replaceChildren(page.element)
   await page.loaded
   const message = "The server did not answer; check the connection and try again"
@@ -138,7 +137,7 @@ test("a request that fails is said where it was made, and the page goes on", asy
   down = false
   await press(section("events"), "Save")
   expect(section("events").textContent).toContain("Saved")
-  const list = collectionsPage({ doc, api: createApi("/admin", () => Promise.reject(new TypeError())), role: "admin" })
+  const list = collectionsPage({ doc, api: createApi("/admin", () => Promise.reject(new TypeError())), editable: true })
   await list.loaded
   expect(list.element.textContent).toContain(message)
 })
@@ -151,7 +150,7 @@ test("what is typed while a request runs is kept for the next one", async () => 
     await open.promise
     return Response.json(init.method ? { name: bodies.at(-1)!.name ?? "events", version: 4 } : { items: [events] })
   })
-  const page = collectionsPage({ doc, api, role: "admin" })
+  const page = collectionsPage({ doc, api, editable: true })
   doc.body.replaceChildren(page.element)
   const name = labelled(doc.body, "Collection name")[0]!
   name.value = "fairs"
@@ -189,7 +188,7 @@ test("a collection made while the list loads is shown once", async () => {
     await answer.promise
     return Response.json({ items: stored })
   })
-  const page = collectionsPage({ doc, api, role: "admin" })
+  const page = collectionsPage({ doc, api, editable: true })
   doc.body.replaceChildren(page.element)
   submit()
   await settle()
@@ -233,17 +232,17 @@ test("a field without a name, or a name used twice, is not sent; a refusal shows
   await press(section("events"), "Save")
   expect(section("events").textContent).toContain('Two fields are named "title"')
   expect(first.writes).toEqual([])
-  await mount([events], "admin", "This collection changed")
+  await mount([events], true, "This collection changed")
   await press(section("events"), "Save")
   expect(section("events").textContent).toContain("This collection changed")
 })
 
-test("a collection of the app is shown only, and another role than admin changes none", async () => {
+test("a collection of the app is shown only, and a user who may not change collections changes none", async () => {
   await mount([posts])
   expect(section("posts").textContent).toContain("defined in content.config.ts")
   expect(section("posts").querySelector("[inert]")).not.toBeNull()
   expect([...section("posts").querySelectorAll("button")].map((button) => button.textContent)).not.toContain("Save")
-  await mount([events], "editor")
+  await mount([events], false)
   expect(section("events").querySelector("[inert]")).not.toBeNull()
   expect(doc.body.querySelector("form")).toBeNull()
 })
@@ -264,11 +263,11 @@ test("the heading is the label with the name beside it; a new label is the schem
 })
 
 test("Delete asks first, sends the version and takes the section away; a refusal keeps it", async () => {
-  const unsure = await mount([events], "admin", undefined, false)
+  const unsure = await mount([events], true, undefined, false)
   await press(section("events"), "Delete")
   expect(unsure.asked).toEqual(["Delete the collection events? Its entries must be gone already."])
   expect(unsure.writes).toEqual([])
-  const refused = await mount([events], "admin", "the collection holds 1 entry")
+  const refused = await mount([events], true, "the collection holds 1 entry")
   await press(section("events"), "Delete")
   expect(section("events").textContent).toContain("the collection holds 1 entry")
   expect(refused.removed).toEqual([])

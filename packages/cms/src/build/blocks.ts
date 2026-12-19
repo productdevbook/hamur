@@ -3,7 +3,7 @@ import { extname } from "node:path"
 import { pathToFileURL } from "node:url"
 import { addTemplate, DiagnosticError, type HamurContext } from "hamur/kit"
 import type { StandardSchemaV1 } from "hamur/server"
-import { HAMUR_E7125 } from "../diagnostics/HAMUR_E7125.ts"
+import { HAMUR_E7127 } from "../diagnostics/HAMUR_E7127.ts"
 import type { AdminBlock } from "../server/admin/types.ts"
 import { inputSchema } from "./admin.ts"
 
@@ -80,7 +80,7 @@ export async function readBlocks(hamur: HamurContext): Promise<Block[]> {
       propsSchema?: unknown
     }
     const propsSchema = loaded.propsSchema as StandardSchemaV1 | undefined
-    if (typeof propsSchema?.["~standard"]?.validate !== "function") throw new DiagnosticError(HAMUR_E7125, { file })
+    if (typeof propsSchema?.["~standard"]?.validate !== "function") throw new DiagnosticError(HAMUR_E7127, { file })
     const schema = inputSchema(propsSchema)
     blocks.push({
       name: JSON.parse(name!) as string,

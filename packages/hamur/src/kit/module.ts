@@ -556,6 +556,12 @@ export function moduleInstalled(hamur: HamurContext, name: string): boolean {
   return install.byName.has(name) || install.byPackage.has(name)
 }
 
+/** The module of `meta.name` `name` as messages name it: its package when that is named after it, `@hamur/cms` for `cms`. */
+export function moduleShown(hamur: HamurContext, name: string): string {
+  const packageName = installOf(hamur).byName.get(name)?.packageName
+  return packageName?.endsWith(`/${name}`) ? packageName : name
+}
+
 /** `meta.version`, else the version of the module's package; `undefined` for an unknown name. */
 export function getModuleVersion(name: string): string | undefined {
   const install = installOf(useHamur())

@@ -1,8 +1,9 @@
 import type { Database } from "@hamur/db"
-import { createError, type CursorPage } from "hamur/server"
-import { fromBase64Url, toBase64Url } from "hamur/server/internal"
+import { createError, type CursorPage, type SqlFragment } from "hamur/server"
+import { fromBase64Url, sqlFragment, toBase64Url } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import { ownFields } from "../../body.ts"
+import { D1_MAX_VALUES } from "../d1.ts"
 import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } from "../mixed.ts"
 import { iso, readJson, statement, type Dialect, type EntryStatus } from "../publish.ts"
 
@@ -167,7 +168,7 @@ export function listQuery(params: URLSearchParams): ListQuery {
   return query
 }
 
-type MixedStored = StoredRow & { hidden: number | string }
+type MixedStored = StoredRow & { hidden: number | string; readable: number | string }
 
 const mixedRowOf = (
   dialect: Dialect,
@@ -194,7 +195,8 @@ function listed(entry: ContentEntry): Pick<AdminRow, "id" | "locale" | "path" | 
 
 /**
  * One page of a collection of files and rows, merged as a query reads it: the rows in the order of `listEntries`, then the file
- * entries no row changed, by id, which have no date. The rows of one site are bounded by `cms.mixed.maxRows`.
+ * entries no row changed, by id, which have no date: the rows `readable` holds for and the files `readableFiles` answers `true` for. A
+ * row it leaves out takes its file with it. The rows of one site are bounded by `cms.mixed.maxRows`.
  */
 export async function listMixedEntries(
   db: Database,
@@ -202,11 +204,13 @@ export async function listMixedEntries(
   collection: string,
   query: ListQuery,
   files: readonly ContentEntry[],
+  readable: SqlFragment,
+  readableFiles: (ids: readonly string[]) => Promise<boolean[]>,
 ): Promise<CursorPage<AdminRow>> {
   const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor)
   const stored = await db.sql<MixedStored>`${statement(
-    (bind) =>
-      `SELECT ${COLUMNS}, hidden FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)}`,
+    (bind, _dialect, splice) =>
+      `SELECT CASE WHEN ${splice(readable)} THEN 1 ELSE 0 END AS readable, ${COLUMNS}, hidden FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)}`,
   )}`
   const byId = new Map(files.map((file) => [file.id, file]))
   const text = query.text?.toLowerCase()
@@ -219,7 +223,7 @@ export async function listMixedEntries(
   }
   const rows = stored
     .filter((row) => {
-      if (Number(row.hidden) === 1) return false
+      if (Number(row.hidden) === 1 || Number(row.readable) !== 1) return false
       const trashed = row.trashed_at !== null && row.trashed_at !== undefined
       if (trashed !== (query.status === "trash")) return false
       if (query.status !== undefined && query.status !== "trash" && row.status !== query.status) return false
@@ -254,7 +258,14 @@ export async function listMixedEntries(
       state: (await mixedState(file, mixed))!,
     })),
   )
-  for (const file of tail.slice(0, PAGE_SIZE - items.length))
+  const left = PAGE_SIZE - items.length
+  const open: ContentEntry[] = []
+  for (let from = 0; rest.length <= PAGE_SIZE && from < tail.length && open.length <= left; from += PAGE_SIZE) {
+    const batch = tail.slice(from, from + PAGE_SIZE)
+    const allowed = await readableFiles(batch.map(({ id }) => id))
+    open.push(...batch.filter((_, index) => allowed[index]))
+  }
+  for (const file of open.slice(0, left))
     items.push({
       collection,
       ...listed(file),
@@ -268,28 +279,30 @@ export async function listMixedEntries(
       state: { state: "file" },
     })
   const last = items.at(-1)
-  const more = rest.length + tail.length > items.length && last
+  const more = (rest.length > PAGE_SIZE || open.length > left) && last
   return {
     items,
     nextCursor: more ? encodeCursor(last.state?.state === "file" ? null : rest[items.length - 1]!.at, last.id) : null,
   }
 }
 
-/** One page of a collection's entries of `tenant`, newest first, with the cursor of the next. */
+/** One page of a collection's entries of `tenant` that `readable` holds for, newest first, with the cursor of the next. */
 export async function listEntries(
   db: Database,
   tenant: string,
   collection: string,
   query: ListQuery,
+  readable: SqlFragment,
 ): Promise<CursorPage<AdminRow>> {
   const decoded = query.cursor === undefined ? undefined : decodeCursor(query.cursor)
   if (decoded?.at === null) throw bad("cursor must be a cursor this API returned")
   const after = decoded as { at: string; id: string } | undefined
   const sort = sortOf(query.sort)
-  const rows = await db.sql<StoredRow>`${statement((bind, dialect) => {
+  const rows = await db.sql<StoredRow>`${statement((bind, dialect, splice) => {
     const where = [
       `tenant_id = ${bind(tenant)}`,
       `collection = ${bind(collection)}`,
+      splice(readable),
       "hidden = 0",
       query.status === "trash" ? "trashed_at IS NOT NULL" : "trashed_at IS NULL",
     ]
@@ -316,29 +329,50 @@ export async function listEntries(
   return { items: page.map((row) => rowOf(db.dialect, row)), nextCursor }
 }
 
+/** Newest first by `updated_at`, then `id`, as the statement of the dashboard orders them. */
+const byUpdate = (one: AdminRow, two: AdminRow) => {
+  const [first, second] = [one.updatedAt ?? "", two.updatedAt ?? ""]
+  return first === second ? (one.id < two.id ? 1 : -1) : first < second ? 1 : -1
+}
+
+/** Soonest first by `published_at`, then `id`. */
+const byPublish = (one: AdminRow, two: AdminRow) => {
+  const [first, second] = [one.publishedAt ?? "", two.publishedAt ?? ""]
+  return first === second ? (one.id < two.id ? -1 : 1) : first < second ? -1 : 1
+}
+
 /**
- * The dashboard of `tenant` over `collections`: the entries edited last, those scheduled, soonest first, those waiting for review,
- * and `searchIndex` as it is given.
+ * The dashboard of `tenant` over `collections`, of the entries `readable` holds for: the entries edited last, those scheduled, soonest
+ * first, those waiting for review, and `searchIndex` as it is given. Each statement names as many collections as D1 has values for.
  */
 export async function dashboard(
   db: Database,
   tenant: string,
   collections: readonly string[],
+  readable: (collections: readonly string[]) => SqlFragment,
   searchIndex: Dashboard["searchIndex"] = [],
 ): Promise<Dashboard> {
-  if (!collections.length) return { recent: [], scheduled: [], review: [], searchIndex }
-  const rows = (condition: string, order: string) =>
-    db.sql<StoredRow>`${statement(
-      (bind) =>
-        `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection IN (${collections.map((name) => bind(name)).join(", ")}) AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
-    )}`
+  const page = (names: readonly string[], condition: string, order: string) =>
+    statement(
+      (bind, _dialect, splice) =>
+        `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND ${splice(readable(names))} AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
+    )
+  const others = page([""], "", "id")[sqlFragment](db.dialect, 1).values.length - 1
+  const size = Math.max(D1_MAX_VALUES - others, 1)
+  const parts = Array.from({ length: Math.ceil(collections.length / size) }, (_, index) =>
+    collections.slice(index * size, (index + 1) * size),
+  )
+  const rows = async (condition: string, order: string, compare: (one: AdminRow, two: AdminRow) => number) => {
+    const found = await Promise.all(parts.map((names) => db.sql<StoredRow>`${page(names, condition, order)}`))
+    const all = found.flat().map((row) => rowOf(db.dialect, row))
+    return parts.length > 1 ? all.sort(compare).slice(0, DASHBOARD_SIZE) : all
+  }
   const [recent, scheduled, review] = await Promise.all([
-    rows("", "updated_at DESC, id DESC"),
-    rows(" AND status = 'scheduled'", "published_at ASC, id ASC"),
-    rows(" AND review = 'requested'", "updated_at DESC, id DESC"),
+    rows("", "updated_at DESC, id DESC", byUpdate),
+    rows(" AND status = 'scheduled'", "published_at ASC, id ASC", byPublish),
+    rows(" AND review = 'requested'", "updated_at DESC, id DESC", byUpdate),
   ])
-  const rowsOf = (list: StoredRow[]) => list.map((row) => rowOf(db.dialect, row))
-  return { recent: rowsOf(recent), scheduled: rowsOf(scheduled), review: rowsOf(review), searchIndex }
+  return { recent, scheduled, review, searchIndex }
 }
 
 /** `entry`, a whole entry of a collection of files and rows, as the editor opens it. */

@@ -94,6 +94,7 @@ const IDENTIFIER = /^[_a-zA-Z][_a-zA-Z0-9]*$/
 
 const at = (loc: Loc) => `${loc.file}:${loc.line}:${loc.column}`
 const qualify = (namespace: string, name: string) => (namespace ? `${namespace}::${name}` : name)
+const rootOf = (name: string) => name.split("::", 1)[0]!
 const uidText = (type: string, id: string) => `${type}::${JSON.stringify(id)}`
 const isActionTypeName = (name: string) => name === "Action" || name.endsWith("::Action")
 const attrName = (name: string) => (IDENTIFIER.test(name) ? name : JSON.stringify(name))
@@ -158,10 +159,19 @@ interface Declared<T> {
   readonly loc: Loc
 }
 
-export function resolveSchema(schemas: readonly Schema[]): {
+/** A name in one of `modules`, the namespaces modules own, is looked up there and among Cedar's own types, never outside it. */
+export function resolveSchema(
+  schemas: readonly Schema[],
+  modules: ReadonlySet<string> = new Set(),
+): {
   schema: ResolvedSchema
   errors: CedarValidationError[]
 } {
+  /** Whether a name written in `namespace` may mean what is declared under `name` as a whole. */
+  const sees = (namespace: string, name: string) => {
+    const root = rootOf(namespace)
+    return !modules.has(root) || name.startsWith(`${root}::`)
+  }
   const errors: CedarValidationError[] = []
   const fail = (loc: Loc, reason: string) => errors.push(new CedarValidationError(loc, reason))
   const entityDecls = new Map<string, Declared<EntityDecl>>()
@@ -209,7 +219,10 @@ export function resolveSchema(schemas: readonly Schema[]): {
   for (const [key, entry] of externalEntities) if (!entityDecls.has(key)) entityDecls.set(key, entry)
   for (const [key, entry] of externalActions) if (!actionDecls.has(key)) actionDecls.set(key, entry)
 
-  const candidates = (namespace: string, name: string) => (namespace ? [qualify(namespace, name), name] : [name])
+  const candidates = (namespace: string, name: string) => [
+    ...(namespace ? [qualify(namespace, name)] : []),
+    ...(sees(namespace, name) ? [name] : []),
+  ]
 
   const findEntityType = (namespace: string, name: string) =>
     candidates(namespace, name).find((candidate) => entityDecls.has(candidate)) ?? null
@@ -293,7 +306,7 @@ export function resolveSchema(schemas: readonly Schema[]): {
     for (const parent of decl.parents) {
       const parentType = parent.type === null || parent.type === "Action" ? qualify(namespace, "Action") : parent.type
       const uid = uidText(parentType, parent.id)
-      if (actionDecls.has(uid)) parents.push(uid)
+      if (actionDecls.has(uid) && sees(namespace, parentType)) parents.push(uid)
       else fail(parent.loc, `unknown action ${uid} in the parents of ${key}`)
     }
     actionParents.set(key, parents)

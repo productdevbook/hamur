@@ -163,6 +163,12 @@ export const DIAGNOSTICS = {
     fix: "Read the entries as `CmsEntry`, the type `queryCollection(event, name)` gives them without the command.",
   },
   HAMUR_E7125: {
+    title: "The file of cms.users is missing",
+    message: "Cannot find cms.users {file}",
+    cause: "`cms.users` names a file that does not exist under the app's root.",
+    fix: 'Set `cms.users` to the path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`.',
+  },
+  HAMUR_E7127: {
     title: "The propsSchema of a block is not a Standard Schema",
     message: "propsSchema of {file} must be a Standard Schema; the CMS admin builds the form of the block from it",
     cause:

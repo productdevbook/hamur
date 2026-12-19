@@ -8,6 +8,8 @@ import type { CmsMenuItem, CmsTenant } from "../types.ts"
 import { createMenuReader, type EntryPaths } from "./menus.ts"
 import { createTenantReader } from "./tenants.ts"
 
+export type { CmsUser, CmsUsers } from "../types.ts"
+
 const database = () => useDatabase(connection)
 
 /** An item may name a collection the app no longer has: its entries are gone. */

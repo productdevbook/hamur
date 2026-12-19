@@ -102,6 +102,10 @@ const SETS = [
    permit (principal, action, resource) when { resource == Document::"d8" || resource == Document::"D9" };
    permit (principal == User::"eve", action, resource is Document);
    forbid (principal, action, resource == Document::"d10");`,
+  `permit (principal, action, resource) when { ["Report", "é", "[z]"].contains(resource.title) || [5, 7].contains(resource.size) };
+   permit (principal, action, resource) when { [User::"eve", principal].contains(resource.owner) && !([1, 2].contains(resource.rank)) };
+   permit (principal, action, resource) when { [Document::"d7", Document::"d8"].contains(resource) };
+   forbid (principal, action, resource) when { !(["x", "y"].contains(resource.note)) && [true].contains(resource.locked) };`,
   `permit (principal, action, resource);`,
   `forbid (principal, action, resource);`,
   `permit (principal, action, resource);

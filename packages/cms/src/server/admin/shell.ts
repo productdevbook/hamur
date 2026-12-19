@@ -1,7 +1,8 @@
 import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
 import { listCollections } from "../collections.ts"
-import { NOT_A_MEMBER, adminAccess } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allows, siteActions, type CmsAction } from "./access.ts"
+import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
@@ -9,10 +10,20 @@ export interface AdminState {
   /** The URL path of `cms.admin.path`, `app.baseURL` included. */
   base: string
   user: string
-  role: AdminRole
+  /** The site-wide actions the policies let the user do; the API asks them again. */
+  can: CmsAction[]
+  /** None for a user the policies refuse `Cms::read`. */
   collections: AdminCollection[]
   /** The components the editor inserts as blocks. */
   blocks: readonly AdminBlock[]
+  /** Why no one can be invited, shown in place of the form. */
+  noInvites?: string
+}
+
+/** What the prebuilt script reads on the page of an invite: its button posts the token of the page's URL. */
+export interface InviteState {
+  base: string
+  invite: { site: string; role: AdminRole }
 }
 
 const PRIVATE = { "cache-control": "private, no-store" }
@@ -44,7 +55,8 @@ export async function editedCollections(
 }
 
 /** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. */
-export function adminShell(admin: AdminConfig, state: AdminState, nonce?: string): string {
+export function adminShell(admin: AdminConfig, state: AdminState | InviteState, nonce?: string): string {
+  const title = "invite" in state ? `Join ${state.invite.site} as ${state.invite.role}` : "Admin"
   const json = JSON.stringify(state).replace(/</g, "\\u003c")
   return html`<!doctype html>
 <html lang="en">
@@ -52,7 +64,7 @@ export function adminShell(admin: AdminConfig, state: AdminState, nonce?: string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Admin</title>
+<title>${title}</title>
 ${admin.assets.styles.map((href) => html`<link rel="stylesheet" href="${href}">`)}
 <script type="application/json" id="hamur-cms-admin">${unsafeHTML(json)}</script>
 ${admin.assets.script === undefined ? "" : html`<script type="module" src="${admin.assets.script}"${nonce === undefined ? "" : html` nonce="${nonce}"`}></script>`}
@@ -64,9 +76,13 @@ ${admin.assets.script === undefined ? "" : html`<script type="module" src="${adm
 `.value
 }
 
+const refused = (status: number, message: string) =>
+  new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8", ...PRIVATE } })
+
 /**
  * An admin page: without a session, a 302 to `<admin.path>/sign-in`, which sends to the app's sign-in page and back; a user who is
- * no member of the request's tenant, 403; a member, the shell.
+ * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` answers the user its link was mailed to the page
+ * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too.
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
@@ -81,27 +97,37 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
         : urlOf(admin.baseURL, back),
     )
   }
+  const token = path === `${admin.path}/invite` ? (url.searchParams.get("token") ?? "") : undefined
+  if (token !== undefined) {
+    const open = await openInvite(event, deps, token)
+    if (!("invite" in open)) return refused(open.status, open.message)
+  }
   if (user === undefined)
     return found(
       `${urlOf(admin.baseURL, `${admin.path}/sign-in`)}?redirect=${encodeURIComponent(`${path}${url.search}`)}`,
     )
+  const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
+  const shell = (state: AdminState | InviteState) =>
+    new Response(adminShell(admin, state, nonce), {
+      headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
+    })
+  const base = urlOf(admin.baseURL, admin.path)
+  if (token !== undefined) {
+    const checked = await inviteFor(event, deps, token, user)
+    if (!("invite" in checked)) return refused(checked.status, checked.message)
+    return shell({ base, invite: { site: deps.site(event).name, role: checked.invite.role } })
+  }
   const db = deps.db()
   const tenant = deps.tenant(event)
   const access = await adminAccess(db, tenant, user)
-  if (access.state !== "member")
-    return new Response(NOT_A_MEMBER, {
-      status: 403,
-      headers: { "content-type": "text/plain; charset=utf-8", ...PRIVATE },
-    })
-  const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
-  const state: AdminState = {
-    base: urlOf(admin.baseURL, admin.path),
+  if (access.state !== "member") return refused(403, NOT_A_MEMBER)
+  const missing = noInvites(event, deps)
+  return shell({
+    base,
     user: access.user,
-    role: access.role,
-    collections: await editedCollections(deps, db, tenant),
+    can: await siteActions(event, tenant),
+    collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
+    ...(missing === undefined ? {} : { noInvites: missing }),
     blocks: deps.blocks?.list ?? [],
-  }
-  return new Response(adminShell(admin, state, nonce), {
-    headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
   })
 }

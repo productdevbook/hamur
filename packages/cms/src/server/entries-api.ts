@@ -3,6 +3,7 @@ import { answerExposed, restQuery, type QueriedCollection } from "@hamur/content
 import { getQuery, useSiteConfig, type HamurEvent } from "hamur/server"
 import { answerMessage } from "./admin/write.ts"
 import type { CollectionReader } from "./collections.ts"
+import { readAsVisitor } from "./entries.ts"
 import { below } from "./request.ts"
 
 /** The app path of the route, as the door registers it. */
@@ -44,7 +45,8 @@ function segmentsOf(event: HamurEvent, baseURL: string): string[] | undefined {
 
 /**
  * `GET /api/_cms/<collection>` and `/<id>`: the entries a visitor may read of a collection the site made in the admin, or of an exposed
- * one of `content.config.ts` with `store: "db"`, asked with the query string of `GET /api/_content/<collection>`.
+ * one of `content.config.ts` with `store: "db"`, asked with the query string of `GET /api/_content/<collection>`. Draft mode and a
+ * preview link change no answer.
  */
 export function createEntriesApi({
   store,
@@ -65,6 +67,7 @@ export function createEntriesApi({
     if (name === undefined) return answerMessage(404, "Not Found")
     const collection = await storedAs(event, name)
     if (!collection) return answerMessage(404, `no collection ${JSON.stringify(name)} on this site`)
+    readAsVisitor(event)
     const found = await answerExposed(
       { collections: { [name]: collection }, entries: store.entries },
       name,

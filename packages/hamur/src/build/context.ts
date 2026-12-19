@@ -645,10 +645,11 @@ export async function loadStylePlugins(rootDir: string): Promise<Bun.BunPlugin[]
   return resolved.build.plugins.filter((plugin) => plugin.name === "hamur-css")
 }
 
-/** The compiled policies of `rootDir` and its layers, from the config alone; no scan, no write. */
+/** The compiled policies of `rootDir`, its layers and its modules, `modules:done` included, as `createContext` compiles them; no scan. */
 export async function loadAuthz(rootDir: string): Promise<AuthzState | undefined> {
-  const { resolved } = await resolveConfig({ rootDir })
-  return compileAuthz(resolved)
+  const { hamur, hooks, resolved } = await resolveConfig({ rootDir })
+  await hooks.callHook("modules:done")
+  return compileAuthz(resolved, kitState(hamur).policies)
 }
 
 /** The modules that run for `rootDir`, in install order with their versions, and the adapters they registered, for `hamur info`; no scan, no write. */
@@ -805,7 +806,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
           for (const warning of checkFormTools({ rootDir: resolved.rootDir, routes, layouts, appRoot, tools }))
             buildLogger("hamur").warn(diagnostic("HAMUR_W1203", warning))
         await writeDoorTemplates(hamur)
-        hamur.authz = await compileAuthz(resolved)
+        hamur.authz = await compileAuthz(resolved, kitState(hamur).policies)
         const serverRoutes = handlerRouteRecords(hamur)
         await hooks.callHook("server:extend", serverRoutes)
         checkRoutes(hamur, serverRoutes)

@@ -788,6 +788,28 @@ Adds the app's tenant source: `path` is an absolute `.ts`, `.js` or `.mjs` serve
 function addTenantSource(path: string): void
 ```
 
+### `addPolicies`
+
+Adds a module's folder of [policies](/authorization#policies-of-a-module), with the schema and the entity sources of the module's own actions. `dir` is an absolute path, and the folder holds:
+
+| File                                | Holds                                                                                                                                    |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `*.cedarschema`, at least one       | entity types and actions inside one namespace, `namespace Cms { … }`, or below it, `namespace Cms::Media { … }`                          |
+| `<name>.cedar`, `<name>/**/*.cedar` | the policies; `<name>` is the namespace in lower case, and their action scope names actions of the namespace                             |
+| `entities.ts` (`.js`, `.mjs`)       | `defineEntities({ principal, sources })` with the full names of the types as keys, `"Cms::User"`; `links` belong to the app's file alone |
+
+The namespace is the module's: the app, its layers and other modules declare nothing in it, compared without case, and the module declares nothing outside it. A name in its schema is looked up in the namespace and among Cedar's built-ins, never among the app's types, so the app may have a `User` beside `Cms::User`. In code the action is `Cms::publish`, as in `authorize(event, "Cms::publish", { type: "Cms::Entry", id })`, and the check acts as what the module's `principal(event)` returns.
+
+Every schema and every policy joins one set. A file of the app or a layer at the same path below `server/policies/` as a `.cedar` file of the module replaces that file, which is how an app edits a shipped policy; nothing replaces the module's schema or its `entities.ts`.
+
+`lists` names the pairs of action and entity type the module's code passes to [`authorizedWhere`](/api-reference/server#authorizedwhere). The build then checks every policy that can apply to one, the app's too, for an SQL form: `Cedar policy "hr" (hr.cedar:2) uses resource.labels.containsAll(…), which has no SQL form; @hamur/cms lists "Cms::Entry" for "Cms::readDrafts" in SQL, so compare one attribute at a time with ==, !=, in, has or like, or a list of values with contains` ([HAMUR_E1264](/errors/HAMUR_E1264)).
+
+A folder that breaks a rule fails the build with its place ([HAMUR_E1256](/errors/HAMUR_E1256), [HAMUR_E1257](/errors/HAMUR_E1257), [HAMUR_E1258](/errors/HAMUR_E1258), [HAMUR_E1262](/errors/HAMUR_E1262), [HAMUR_E1263](/errors/HAMUR_E1263), [HAMUR_E1491](/errors/HAMUR_E1491)). A relative path throws `hamur/kit: addPolicies dir "./policies" must be an absolute path`. Call it in `setup` or in `modules:done`: in `pages:extend`, `server:extend`, `templates:extend` and `prepare:types`, and from `build:before` on, it throws ([HAMUR_E1268](/errors/HAMUR_E1268)), since the build and `createAuthorizer` have read the policies.
+
+```ts
+function addPolicies(dir: string, options?: { lists?: ReadonlyArray<{ action: string; type: string }> }): void
+```
+
 ### `servesTenants`
 
 True when the app has tenants to serve: `site.tenants` lists one, or a module added a tenant source with `addTenantSource`. A module that needs a tenant column in its tables checks it with this at `build:before` or later, when the config is final, and not with `site.tenants` alone. `@hamur/auth` checks the `tenant_id` column of its access token table with it.
