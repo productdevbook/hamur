@@ -3,7 +3,8 @@ import type { CollectionItem } from "../index.ts"
 import { rawPath } from "../runtime/raw-path.ts"
 import { pageSource } from "../runtime/page-source.ts"
 import type { PageEntry, PageFields } from "../types.ts"
-import { DiagnosticError, loadDocument } from "hamur/adapter"
+import { DiagnosticError } from "hamur/adapter"
+import { loadDocument } from "hamur/adapter/documents"
 import { HAMUR_E5374 } from "../diagnostics/HAMUR_E5374.ts"
 
 /** What `useContentPage(N)` finds: the page fields of the collection's item type, `PageEntry` while typegen has written none. */

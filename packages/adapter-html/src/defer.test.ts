@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
-import { documentComponents, documentFiles } from "hamur/adapter"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import { currentState } from "./context.ts"
 import { Await, ErrorBoundary, onPrehydrate, useData } from "./index.ts"
 import { render } from "./runtime/server.ts"

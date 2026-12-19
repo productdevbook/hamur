@@ -19,8 +19,6 @@ export {
 } from "./async-data.ts"
 export { setAdapterInstance } from "./instance.ts"
 export { markWaiting, renderInPasses } from "./passes.ts"
-export { documentComponents, documentFiles, loadDocument } from "../app/document-components.ts"
-export type { DocumentComponents, DocumentFiles } from "../app/document-components.ts"
 export { documentReady } from "../app/document-names.ts"
 export { noteOutlet } from "./outlet.ts"
 export { svgCode } from "./svg.ts"

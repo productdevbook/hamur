@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { documentFiles } from "hamur/adapter"
+import { documentFiles } from "hamur/adapter/documents"
 import type { HamurError } from "hamur/app"
 import { noProseFiles } from "./test/support.ts"
 

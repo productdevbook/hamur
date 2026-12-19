@@ -320,7 +320,9 @@ function markdownProse<Component>(
 ): { value: MdNode | MdNode[] | { ast: MdRoot }; components: Record<string, Component> }
 ```
 
-### `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`
+### `hamur/adapter/documents`, `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`
+
+Import from `hamur/adapter/documents`, a separate entry so that only a page that renders a document holds this code: a module `hamur/adapter` exports is in the browser's first files once one page of the app uses it.
 
 How an adapter's `MarkdownRenderer` finds the components a document names. `#hamur/markdown-components` default-exports a `DocumentFiles`: a loader for each `app/components/content/<PascalName>.<ext>` of the app and its layers, by Markdown name. The adapter's `./markdown` module imports it and calls `documentFiles(list)` once, marked `/* @__PURE__ */`; it returns the list, which the documents load from until another one is given. An adapter of an island library gets an empty list: its islands take components from the `components` prop.
 
