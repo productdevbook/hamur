@@ -1,0 +1,87 @@
+<div class="field">
+  <span id="color-series-label" class="color-swatch-picker-label">Series color</span>
+  <hamur-color-swatch-picker
+    class="color-swatch-picker color-swatch-picker-grid"
+    id="series"
+    aria-labelledby="color-series-label"
+    value="#0090ff"
+    loop-focus="false"
+  >
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#e5484d"
+      aria-label="Red"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#f76b15"
+      aria-label="Orange"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#ffe629"
+      aria-label="Yellow"
+      disabled
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#bdee63"
+      aria-label="Lime"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#46a758"
+      aria-label="Green"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#12a594"
+      aria-label="Teal"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#05a2c2"
+      aria-label="Cyan"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#0090ff"
+      aria-label="Blue"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#3e63dd"
+      aria-label="Indigo"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#8e4ec6"
+      aria-label="Purple"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#d6409f"
+      aria-label="Pink"
+    ></hamur-color-swatch-picker-item>
+    <hamur-color-swatch-picker-item
+      class="color-swatch-picker-item"
+      value="#8b8d98"
+      aria-label="Gray"
+    ></hamur-color-swatch-picker-item>
+  </hamur-color-swatch-picker>
+  <p class="muted"><span id="series-name">Selected: Blue (#0090ff)</span></p>
+  <p class="muted">Yellow is unavailable: the arrow keys skip it and stop at the ends.</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/color-swatch-picker'
+
+  const picker = document.querySelector('#series')
+  picker.addEventListener('valuechange', (event) => {
+    const value = event.detail.value
+    const item = picker.querySelector(`[value="${value}"]`)
+    document.querySelector('#series-name').textContent = item
+      ? `Selected: ${item.getAttribute('aria-label')} (${value})`
+      : 'Selected: none'
+  })
+</script>

@@ -1,0 +1,27 @@
+<hamur-form id="event">
+  <form class="stack">
+    <hamur-field name="starts" class="field">
+      <hamur-field-label><label>Starts at</label></hamur-field-label>
+      <hamur-date-time-field class="date-field" locale="en-US" today="2026-11-07" required>
+        <hamur-date-time-field-input class="date-field-input"></hamur-date-time-field-input>
+      </hamur-date-time-field>
+      <hamur-field-error class="error"></hamur-field-error>
+    </hamur-field>
+    <button class="button" type="submit">Save</button>
+    <div id="result"></div>
+  </form>
+</hamur-form>
+
+<script type="module">
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/date-time-field'
+
+  document.querySelector('#event').onFormSubmit = (_values, details) => {
+    const form = details.event.target
+    const output = document.createElement('pre')
+    output.className = 'output'
+    output.textContent = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+    document.querySelector('#result').replaceChildren(output)
+  }
+</script>

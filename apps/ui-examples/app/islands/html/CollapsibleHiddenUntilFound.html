@@ -1,0 +1,31 @@
+<div class="stack">
+  <hamur-collapsible class="collapsible" id="billing">
+    <hamur-collapsible-trigger>
+      <button type="button" class="button">Billing details</button>
+    </hamur-collapsible-trigger>
+    <hamur-collapsible-panel class="collapsible-panel" hidden-until-found>
+      <p class="collapsible-note">
+        Invoices are issued on the first of each month and are due within 14 days. Pay by card or
+        bank transfer.
+      </p>
+    </hamur-collapsible-panel>
+  </hamur-collapsible>
+  <p class="muted">
+    Panel is <span id="state">closed</span>. Search the page for “bank transfer” and it opens.
+  </p>
+</div>
+
+<style>
+  hamur-collapsible,
+  hamur-collapsible-panel {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/collapsible'
+
+  document.querySelector('#billing').addEventListener('openchange', (event) => {
+    document.querySelector('#state').textContent = event.detail.value ? 'open' : 'closed'
+  })
+</script>

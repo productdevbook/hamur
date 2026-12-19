@@ -49,9 +49,12 @@ The keys of the segments are the [YearField](year-field)'s and those of the grid
 
 ## Examples
 
-| Example | How                                                                                                     |
-| ------- | ------------------------------------------------------------------------------------------------------- |
-| `hero`  | Publication years in a Field with `max`: two presses commit a range, a backwards one is ordered; Close. |
+| Example  | How                                                                                                            |
+| -------- | -------------------------------------------------------------------------------------------------------------- |
+| `hero`   | Publication years in a Field with `max`: two presses commit a range, a backwards one is ordered; Close.        |
+| `limits` | `min` and `max` start the page at 2012 and disable the years after 2020: two presses commit a range inside it. |
+
+## Coming from @base-ui/react
 
 ## Coming from @base-ui/react
 

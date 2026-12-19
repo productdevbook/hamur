@@ -1,0 +1,73 @@
+<div class="stack">
+  <hamur-range-calendar
+    class="calendar"
+    locale="en-US"
+    today="2026-11-07"
+    aria-label="Trip"
+    visible-months="2"
+  >
+    <div class="calendar-header">
+      <hamur-range-calendar-prev-button
+        ><button class="calendar-nav">‹</button></hamur-range-calendar-prev-button
+      >
+      <hamur-range-calendar-next-button
+        ><button class="calendar-nav">›</button></hamur-range-calendar-next-button
+      >
+    </div>
+    <div class="calendar-months">
+      <div class="calendar-month">
+        <hamur-range-calendar-heading
+          offset="0"
+          class="calendar-heading"
+        ></hamur-range-calendar-heading>
+        <hamur-range-calendar-grid offset="0"
+          ><table class="calendar-grid"></table
+        ></hamur-range-calendar-grid>
+      </div>
+      <div class="calendar-month">
+        <hamur-range-calendar-heading
+          offset="1"
+          class="calendar-heading"
+        ></hamur-range-calendar-heading>
+        <hamur-range-calendar-grid offset="1"
+          ><table class="calendar-grid"></table
+        ></hamur-range-calendar-grid>
+      </div>
+    </div>
+  </hamur-range-calendar>
+  <p class="muted" id="readout"></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/range-calendar'
+
+  // The grid renders its own rows; the example's classes go on the elements it renders.
+  const CLASSES = {
+    'range-calendar-header-cell': 'calendar-weekday',
+    'range-calendar-cell': 'calendar-cell',
+    'range-calendar-day': 'calendar-day',
+  }
+  const root = document.querySelector('hamur-range-calendar')
+  const style = () => {
+    for (const [slot, names] of Object.entries(CLASSES))
+      for (const part of root.querySelectorAll(`[data-slot="${slot}"]`))
+        part.classList.add(...names.split(' '))
+  }
+  new MutationObserver(style).observe(root, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-slot'],
+  })
+  style()
+
+  // A range is a property: an object has no attribute spelling.
+  const readout = document.querySelector('#readout')
+  const show = (value) => {
+    readout.textContent = `Trip: ${value.start} to ${value.end}`
+  }
+  root.addEventListener('valuechange', (event) => {
+    if (event.detail.value) show(event.detail.value)
+  })
+  root.value = { start: '2026-11-26', end: '2026-12-03' }
+  show(root.value)
+</script>

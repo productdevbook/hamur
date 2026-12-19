@@ -63,7 +63,7 @@ async function fileEntry(text: string): Promise<ContentEntry> {
       log: () => {},
     },
   )
-  return JSON.parse(JSON.stringify(entry)) as ContentEntry
+  return entry!
 }
 
 /** Each page as a file, and as the admin saves it: the front matter as `data`, the body as its AST without what a build adds to it. */

@@ -1,0 +1,25 @@
+<hamur-image-compare class="image-compare" orientation="vertical">
+  <hamur-image-compare-before class="image-compare-layer image-compare-before">
+    <img
+      src="../../assets/image-cropper-photo.jpg"
+      alt="The lake photo before editing, in muted grey"
+    />
+    <span class="image-compare-label">Before</span>
+  </hamur-image-compare-before>
+  <hamur-image-compare-after class="image-compare-layer image-compare-after">
+    <img
+      src="../../assets/image-cropper-photo.jpg"
+      alt="The lake photo after editing, in full color"
+    />
+    <span class="image-compare-label">After</span>
+  </hamur-image-compare-after>
+  <hamur-image-compare-divider class="image-compare-divider"></hamur-image-compare-divider>
+  <hamur-image-compare-handle
+    class="image-compare-handle"
+    aria-label="Photo before and after editing, divided top to bottom"
+  ></hamur-image-compare-handle>
+</hamur-image-compare>
+
+<script type="module">
+  import '@hamur/ui-web/image-compare'
+</script>

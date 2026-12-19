@@ -23,6 +23,8 @@ import { toc } from "./toc.ts"
 const MORE = "<!--more-->"
 const WORD = /[\p{L}\p{N}]+/gu
 const ANCHOR = "heading-anchor"
+/** The prop that marks a link of `headingLinks`, its value the mode: no source gives a link a prop, and no renderer writes one of this name. */
+const HEADING_LINK = "$headingLink"
 
 /** What `parseMarkdown` reads from the AST of a document. */
 export type DocumentFields = Pick<
@@ -112,13 +114,14 @@ export function addHeadingLinks(ast: MdRoot, mode: "prepend" | "wrap", depths: n
     if (depth === undefined) return void childrenOf(node).forEach(visit)
     if (!depths.includes(depth)) return
     const href = `#${node[1].id}`
-    if (mode === "prepend") node.splice(2, 0, ["a", { class: ANCHOR, href, "aria-hidden": "true" }, "#"])
-    else node.splice(2, node.length - 2, ["a", { href }, ...childrenOf(node)])
+    if (mode === "prepend")
+      node.splice(2, 0, ["a", { class: ANCHOR, href, "aria-hidden": "true", [HEADING_LINK]: mode }, "#"])
+    else node.splice(2, node.length - 2, ["a", { href, [HEADING_LINK]: mode }, ...childrenOf(node)])
   }
   visit(ast)
 }
 
-/** A copy of `ast` without the links `addHeadingLinks` put in its headings. */
+/** A copy of `ast` without the links `addHeadingLinks` put in its headings; a link of the author stays, also one to its own heading. */
 export function withoutHeadingLinks(ast: MdRoot): MdRoot {
   const copy = structuredClone(ast)
   const visit = (node: MdNode): void => {
@@ -126,8 +129,8 @@ export function withoutHeadingLinks(ast: MdRoot): MdRoot {
     if (headingDepth(node) === undefined) return void childrenOf(node).forEach(visit)
     const link = node[2]
     if (link === undefined || !isMdElement(link) || link[0] !== "a" || link[1].href !== `#${node[1].id}`) return
-    if (link[1].class === ANCHOR) node.splice(2, 1)
-    else if (node.length === 3) node.splice(2, 1, ...childrenOf(link))
+    if (link[1][HEADING_LINK] === "prepend") node.splice(2, 1)
+    else if (link[1][HEADING_LINK] === "wrap") node.splice(2, 1, ...childrenOf(link))
   }
   visit(copy)
   return copy

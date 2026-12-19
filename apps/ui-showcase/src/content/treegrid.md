@@ -72,9 +72,10 @@ Treegrid, a grid whose rows nest
 
 ## Examples
 
-| Example | How                                                                                                                                                                                           |
-| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | Project files with Name, Size and Modified: nested folders, `docs` loaded when it first opens, `selectable`, `multiple` and `cascade` with a `RowCheckbox` per row and a `SelectAllCheckbox`. |
+| Example      | How                                                                                                                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`       | Project files with Name, Size and Modified: nested folders, `docs` loaded when it first opens, `selectable`, `multiple` and `cascade` with a `RowCheckbox` per row and a `SelectAllCheckbox`.   |
+| `controlled` | `expanded` and `onExpandedChange` hold the open folders in the app: Expand all and Collapse all set them, a toggle or an arrow key reports the new list, and a readout counts the open folders. |
 
 ## Animation
 

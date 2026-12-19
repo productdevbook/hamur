@@ -239,7 +239,7 @@ function mergedEntries(
   return merged.map((entry) => {
     const row = byId.get(entry.id)
     const file = fileOf.get(entry.id)
-    return row ? rowPage(entry, pages, file && { file, body: row.body !== undefined }) : entry
+    return row ? rowPage(entry, pages, file && { file, row }) : entry
   })
 }
 

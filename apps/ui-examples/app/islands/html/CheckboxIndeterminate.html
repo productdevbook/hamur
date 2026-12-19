@@ -1,0 +1,63 @@
+<div class="stack">
+  <div class="checkbox-tree">
+    <label class="row">
+      <hamur-checkbox aria-label="Select all" class="checkbox" id="all">
+        <hamur-checkbox-indicator class="checkbox-indicator">
+          <span class="checkbox-check">✓</span>
+          <span class="checkbox-dash">–</span>
+        </hamur-checkbox-indicator>
+      </hamur-checkbox>
+      Select all
+    </label>
+    <label class="row nested">
+      <hamur-checkbox aria-label="report.pdf" class="checkbox" data-file="report.pdf">
+        <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+      </hamur-checkbox>
+      report.pdf
+    </label>
+    <label class="row nested">
+      <hamur-checkbox aria-label="budget.xlsx" class="checkbox" data-file="budget.xlsx" checked>
+        <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+      </hamur-checkbox>
+      budget.xlsx
+    </label>
+    <label class="row nested">
+      <hamur-checkbox aria-label="notes.txt" class="checkbox" data-file="notes.txt">
+        <hamur-checkbox-indicator class="checkbox-indicator">✓</hamur-checkbox-indicator>
+      </hamur-checkbox>
+      notes.txt
+    </label>
+  </div>
+  <p class="muted"><span id="count">1</span> of 3 selected</p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/checkbox'
+
+  const all = document.querySelector('#all')
+  const boxes = [...document.querySelectorAll('[data-file]')]
+  const selected = new Set(['budget.xlsx'])
+
+  function sync() {
+    all.checked = selected.size === boxes.length
+    all.indeterminate = selected.size > 0 && selected.size < boxes.length
+    document.querySelector('#count').textContent = selected.size
+  }
+
+  all.addEventListener('checkedchange', (event) => {
+    for (const box of boxes) {
+      box.checked = event.detail.value
+      if (event.detail.value) selected.add(box.dataset.file)
+      else selected.delete(box.dataset.file)
+    }
+    sync()
+  })
+  for (const box of boxes) {
+    box.addEventListener('checkedchange', (event) => {
+      if (event.detail.value) selected.add(box.dataset.file)
+      else selected.delete(box.dataset.file)
+      sync()
+    })
+  }
+  sync()
+</script>

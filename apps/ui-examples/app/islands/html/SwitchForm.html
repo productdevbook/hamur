@@ -1,0 +1,35 @@
+<form class="stack" id="settings">
+  <label class="row">
+    <hamur-switch
+      aria-label="Security alerts"
+      class="switch"
+      name="alerts"
+      value="on"
+      unchecked-value="off"
+      checked
+    >
+      <hamur-switch-thumb class="thumb"></hamur-switch-thumb>
+    </hamur-switch>
+    Security alerts
+  </label>
+  <label class="row">
+    <hamur-switch aria-label="Weekly digest" class="switch" name="digest" value="weekly">
+      <hamur-switch-thumb class="thumb"></hamur-switch-thumb>
+    </hamur-switch>
+    Weekly digest
+  </label>
+  <button class="button" type="submit">Save</button>
+  <pre class="output" id="output" hidden></pre>
+</form>
+
+<script type="module">
+  import '@hamur/ui-web/switch'
+
+  const form = document.querySelector('#settings')
+  const output = document.querySelector('#output')
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    output.textContent = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+    output.hidden = false
+  })
+</script>

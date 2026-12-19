@@ -73,7 +73,10 @@ const frameworks = [
 ] as const
 const components = [
   'Switch',
+  'SwitchForm',
+  'SwitchAction',
   'Field',
+  'FieldAsyncValidation',
   'Form',
   'FormAction',
   'FormZod',
@@ -101,6 +104,7 @@ const components = [
   'ContextMenu',
   'ContextMenuSubmenu',
   'Menubar',
+  'MenubarCheckboxItems',
   'AlertDialog',
   'AlertDialogDetachedTriggersSimple',
   'AlertDialogDetachedTriggersControlled',
@@ -115,14 +119,19 @@ const components = [
   'TooltipDetachedTriggersControlled',
   'TooltipDetachedTriggersFull',
   'Separator',
+  'SeparatorLabelled',
   'Button',
   'ButtonLoading',
   'Clipboard',
   'ClipboardLink',
   'ClipboardGenerated',
   'Input',
+  'InputStates',
   'Toggle',
+  'ToggleControlled',
+  'ToggleAction',
   'Avatar',
+  'AvatarGroup',
   'QRCode',
   'QRCodeLogo',
   'QRCodeDownload',
@@ -145,18 +154,26 @@ const components = [
   'SchedulerAgenda',
   'SchedulerUnavailable',
   'Progress',
+  'ProgressUpload',
   'Meter',
+  'MeterFormat',
   'MeterGroup',
   'MeterGroupOverflow',
   'ProgressGroup',
   'ProgressGroupIndeterminate',
   'Collapsible',
+  'CollapsibleControlled',
+  'CollapsibleHiddenUntilFound',
   'Checkbox',
+  'CheckboxIndeterminate',
+  'CheckboxForm',
   'CheckboxGroup',
   'CheckboxGroupParent',
   'CheckboxGroupNested',
   'Radio',
   'RadioGroup',
+  'RadioGroupCards',
+  'RadioGroupForm',
   'ToggleGroup',
   'ToggleGroupMultiple',
   'SegmentGroup',
@@ -165,6 +182,8 @@ const components = [
   'SegmentGroupControlled',
   'SegmentGroupForm',
   'NumberField',
+  'NumberFieldFormat',
+  'NumberFieldSteps',
   'Slider',
   'SliderRangeSlider',
   'SliderSteps',
@@ -205,6 +224,8 @@ const components = [
   'Tabs',
   'TabsAnimatedPanels',
   'Toolbar',
+  'ToolbarVertical',
+  'ToolbarMenu',
   'ScrollArea',
   'ScrollAreaBoth',
   'ScrollAreaScrollFade',
@@ -285,6 +306,8 @@ const components = [
   'Popconfirm',
   'PopconfirmAsync',
   'Spotlight',
+  'SpotlightActions',
+  'SpotlightAsync',
   'JsonTreeView',
   'JsonTreeViewToolbar',
   'JsonTreeViewSearch',
@@ -300,6 +323,8 @@ const components = [
   'CalendarLocale',
   'CalendarControlledMonth',
   'RangeCalendar',
+  'RangeCalendarTwoMonths',
+  'RangeCalendarUnavailable',
   'WeekCalendar',
   'WeekCalendarIso',
   'WeekCalendarLimits',
@@ -315,7 +340,10 @@ const components = [
   'TimePicker',
   'TimePickerColumns',
   'TimeRangePicker',
+  'TimeRangePickerLimits',
   'DateTimeField',
+  'DateTimeFieldForm',
+  'DateTimeField24hSeconds',
   'DatePicker',
   'DatePickerLimits',
   'DatePickerForm',
@@ -326,14 +354,23 @@ const components = [
   'MonthCalendarMultiple',
   'MonthCalendarLimits',
   'MonthRangeCalendar',
+  'MonthRangeCalendarLimits',
   'YearCalendar',
+  'YearCalendarMultiple',
   'YearRangeCalendar',
+  'YearRangeCalendarControlled',
   'MonthField',
+  'MonthFieldForm',
   'YearField',
+  'YearFieldLimits',
   'MonthPicker',
+  'MonthPickerLimits',
   'MonthRangePicker',
+  'MonthRangePickerLimits',
   'YearPicker',
+  'YearPickerPages',
   'YearRangePicker',
+  'YearRangePickerLimits',
   'CalendarViews',
   'DatePickerViews',
   'CalendarMonthSelect',
@@ -351,6 +388,8 @@ const components = [
   'RatingReadOnly',
   'RatingCustom',
   'RatingDisplay',
+  'RatingDisplayHalves',
+  'DirectionProvider',
   'FileUpload',
   'FileUploadImages',
   'FileUploadForm',
@@ -362,7 +401,10 @@ const components = [
   'ColorPickerChannels',
   'ColorPickerForm',
   'ColorSwatch',
+  'ColorSwatchLabels',
   'ColorSwatchPicker',
+  'ColorSwatchPickerForm',
+  'ColorSwatchPickerGrid',
   'Tree',
   'TreeCheckbox',
   'TreeLazy',
@@ -384,6 +426,7 @@ const components = [
   'DataTablePagination',
   'DataTableVirtualized',
   'Treegrid',
+  'TreegridControlled',
   'Stepper',
   'StepperTabs',
   'StepperForm',
@@ -415,8 +458,16 @@ const components = [
   'CascaderSearch',
   'CascaderLazy',
   'ImageCompare',
+  'ImageCompareVertical',
+  'ImageCompareControlled',
   'PhoneInput',
+  'PhoneInputForm',
+  'PhoneInputCountries',
   'BottomNavigation',
+  'BottomNavigationRouter',
+  'BottomNavigationMore',
+  'BottomNavigationFloating',
+  'BottomNavigationChat',
   'ImageCropper',
   'ImageCropperAvatar',
   'ImageCropperControlled',
@@ -4005,6 +4056,94 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return `aria-checked ${before} -> ${await root.getAttribute('aria-checked')}`
   },
+  async SwitchForm(page) {
+    const switches = page.locator('.host [role=switch]')
+    if ((await switches.count()) !== 2)
+      throw new Error(`${await switches.count()} switches, expected 2`)
+    const [alerts, digest] = [switches.nth(0), switches.nth(1)]
+    const output = page.locator('.host .output')
+    const save = page.locator('.host button[type=submit]')
+    await attributeIs(alerts, 'aria-checked', 'true', 'on mount')
+    await attributeIs(digest, 'aria-checked', 'false', 'on mount')
+    await save.click()
+    await textIs(output, 'alerts=on', 'Save with the defaults')
+    await alerts.click()
+    await digest.click()
+    await save.click()
+    await textIs(output, 'alerts=off&digest=weekly', 'Save with both flipped')
+    await digest.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(digest, 'aria-checked', 'false', 'Space on the digest')
+    await save.click()
+    await textIs(output, 'alerts=off', 'Save with the digest off')
+    return 'on sends alerts=on, off sends alerts=off, the digest sends weekly only when on, Space flips it'
+  },
+  async SwitchAction(page) {
+    const switches = page.locator('.host [role=switch]')
+    if ((await switches.count()) !== 2)
+      throw new Error(`${await switches.count()} switches, expected 2`)
+    const [email, sms] = [switches.nth(0), switches.nth(1)]
+    const status = page.locator('.host [role=status]')
+    const error = page.locator('.host [role=alert]:visible')
+    const pending = (el: Scope) => el.evaluate((node) => node.hasAttribute('data-pending'))
+    await attributeIs(email, 'aria-checked', 'true', 'on mount')
+    await attributeIs(sms, 'aria-checked', 'false', 'on mount')
+    await email.click()
+    await attributeIs(email, 'aria-checked', 'false', 'Email pressed, saving')
+    await until(
+      page,
+      () => pending(email),
+      true,
+      () => 'Email pressed: no data-pending while saving',
+    )
+    await until(
+      page,
+      () => pending(email.locator('.thumb')),
+      true,
+      () => 'Email pressed: the thumb has no data-pending while saving',
+    )
+    await textIs(status, 'Saving Email alerts…', 'Email pressed')
+    await textIs(status, 'Email alerts saved', 'Email saved')
+    await until(
+      page,
+      () => pending(email),
+      false,
+      () => 'Email saved: data-pending stayed',
+    )
+    await attributeIs(email, 'aria-checked', 'false', 'Email saved')
+    await sms.click()
+    await attributeIs(sms, 'aria-checked', 'true', 'SMS pressed, saving')
+    await until(
+      page,
+      () => pending(sms),
+      true,
+      () => 'SMS pressed: no data-pending while saving',
+    )
+    await textIs(status, 'SMS alerts not saved', 'SMS failed')
+    await attributeIs(sms, 'aria-checked', 'false', 'SMS failed: the switch did not go back')
+    await until(
+      page,
+      () => pending(sms),
+      false,
+      () => 'SMS failed: data-pending stayed',
+    )
+    await textIs(
+      error,
+      'Could not save SMS alerts. The switch is back to its last saved value.',
+      'SMS failed',
+    )
+    await email.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(email, 'aria-checked', 'true', 'Space on Email')
+    await textIs(status, 'Email alerts saved', 'Email saved by keyboard')
+    await until(
+      page,
+      () => error.count(),
+      0,
+      () => 'a new save left the error showing',
+    )
+    return 'a switch shows its new value with data-pending while saving, keeps it when saved, goes back with an alert when the save fails'
+  },
   async Field(page) {
     const input = page.locator('.host input[type=email]')
     await input.fill('not an email')
@@ -4013,6 +4152,24 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     const text = (await page.locator('.host .error').first().textContent())?.trim()
     if (!text) throw new Error('the error did not show')
     return `error "${text}"`
+  },
+  async FieldAsyncValidation(page) {
+    const input = page.locator('.host input')
+    await attributeIs(input, 'aria-invalid', null, 'on mount')
+    await input.click()
+    await page.keyboard.type('ab')
+    await errorShows(page, 'Use at least 3 characters.', 'typing ab')
+    await attributeIs(input, 'aria-invalid', 'true', 'typing ab')
+    await page.keyboard.type('a')
+    await maskedErrorsAre(page, [], 'typing aba')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('ada')
+    await errorShows(page, '"ada" is taken. Try another name.', 'typing ada')
+    await attributeIs(input, 'aria-invalid', 'true', 'typing ada')
+    await page.keyboard.type('2')
+    await maskedErrorsAre(page, [], 'typing ada2')
+    await attributeIs(input, 'aria-invalid', null, 'typing ada2')
+    return 'ab says at least 3 characters, aba passes, ada waits for the async check and says it is taken with aria-invalid, ada2 clears the error'
   },
   async Form(page) {
     await page.locator('.host input').first().fill('Ada')
@@ -4486,6 +4643,32 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await menu.getByRole('menuitem', { name: 'Undo' }).waitFor({ timeout: 3000 })
     return `${count} triggers, arrow focus, hover hand-off File -> Edit`
   },
+  async MenubarCheckboxItems(page) {
+    const host = page.locator('.host')
+    const bar = host.locator('[role=menubar]')
+    await bar.waitFor({ timeout: 3000 })
+    const summary = host.locator('.muted')
+    await textIs(summary, 'Shown: Status bar, Line numbers', 'on mount')
+    await bar.getByRole('menuitem', { name: 'View' }).click()
+    const menu = page.locator('[role=menu]')
+    const wrap = menu.getByRole('menuitemcheckbox', { name: 'Word wrap' })
+    const statusBar = menu.getByRole('menuitemcheckbox', { name: 'Status bar' })
+    await wrap.waitFor({ timeout: 3000 })
+    await attributeIs(wrap, 'aria-checked', 'false', 'before the click')
+    await attributeIs(statusBar, 'aria-checked', 'true', 'before the click')
+    await wrap.click()
+    await attributeIs(wrap, 'aria-checked', 'true', 'a click on Word wrap')
+    await textIs(summary, 'Shown: Status bar, Line numbers, Word wrap', 'a click on Word wrap')
+    if (!(await menu.count())) throw new Error('the menu closed on a checkbox item')
+    await statusBar.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(statusBar, 'aria-checked', 'false', 'Space on Status bar')
+    await textIs(summary, 'Shown: Line numbers, Word wrap', 'Space on Status bar')
+    if (!(await menu.count())) throw new Error('the menu closed on Space')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    return 'a View menu of three checkbox items: a click and Space toggle aria-checked and the Shown line, the menu stays open until Escape'
+  },
   async AlertDialog(page) {
     await page.locator('.host button.button').first().click()
     await page.waitForSelector('[role=alertdialog]', { timeout: 3000 })
@@ -4859,6 +5042,187 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await attributeIs(trigger, 'aria-keyshortcuts', attribute, 'after the last close')
     return `${attribute} opens and closes the palette (defaultPrevented), the first command is highlighted, "go" lists 3 and the count settles to "3 results", Enter, a click, Escape and Close each close it`
   },
+  async SpotlightActions(page) {
+    const trigger = page.getByRole('button', { name: 'Open actions', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Actions' })
+    const input = dialog.getByRole('combobox', { name: 'Search actions' })
+    const options = dialog.getByRole('option')
+    await trigger.waitFor({ timeout: 3000 })
+    await readoutShows(page, 'Font size: 16 px', 'on mount')
+    await readoutShows(page, 'Last command: none', 'on mount')
+    const stillOpen = async (step: string) => {
+      await page.waitForTimeout(400)
+      if ((await dialog.count()) !== 1) throw new Error(`${step}: the palette closed`)
+    }
+    const closed = (step: string) =>
+      dialog.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {
+        throw new Error(`${step}: the palette is still open`)
+      })
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => options.allTextContents().then((texts) => texts.map((text) => text.trim())),
+      ['Increase font size', 'Decrease font size', 'Reset font size', 'Copy link'],
+      (got) => `the actions are ${got.join()}`,
+    )
+    await dialog.getByRole('option', { name: 'Increase font size' }).click()
+    await readoutShows(page, 'Font size: 18 px', 'a press on Increase font size')
+    await readoutShows(page, 'Last command: Increase font size', 'a press on Increase font size')
+    await stillOpen('after a press on Increase font size')
+    await dialog.getByRole('option', { name: 'Increase font size' }).click()
+    await readoutShows(page, 'Font size: 20 px', 'a second press on Increase font size')
+    await dialog.getByRole('option', { name: 'Decrease font size' }).click()
+    await readoutShows(page, 'Font size: 18 px', 'a press on Decrease font size')
+    await stillOpen('after a press on Decrease font size')
+
+    await dialog.getByRole('option', { name: 'Reset font size' }).click()
+    await closed('after a press on Reset font size')
+    await readoutShows(page, 'Font size: 16 px', 'a press on Reset font size')
+    await readoutShows(page, 'Last command: Reset font size', 'a press on Reset font size')
+    await until(
+      page,
+      () => trigger.evaluate((el) => el === document.activeElement),
+      true,
+      () => 'focus is not on the Trigger after Reset font size',
+    )
+
+    await page.keyboard.press('Enter')
+    await dialog.waitFor({ timeout: 3000 })
+    await input.pressSequentially('decrease', { delay: 30 })
+    await until(
+      page,
+      () => options.count(),
+      1,
+      (got) => `${got} actions match "decrease", expected 1`,
+    )
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Font size: 14 px', 'Enter on Decrease font size')
+    await stillOpen('after Enter on Decrease font size')
+    await page.keyboard.press('Escape')
+    await closed('after Escape')
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await input.pressSequentially('copy', { delay: 30 })
+    await until(
+      page,
+      () => options.count(),
+      1,
+      (got) => `${got} actions match "copy", expected 1`,
+    )
+    await page.keyboard.press('Enter')
+    await closed('after Enter on Copy link')
+    await readoutShows(page, 'Last command: Copy link', 'Enter on Copy link')
+    await readoutShows(page, 'Font size: 14 px', 'Enter on Copy link')
+    return 'Increase and Decrease font size run on a press and on Enter and leave the palette open; Reset font size and Copy link run and close it, returning focus to the Trigger'
+  },
+  async SpotlightAsync(page) {
+    const trigger = page.getByRole('button', { name: 'Search pages', exact: true })
+    const dialog = page.getByRole('dialog', { name: 'Search pages' })
+    const input = dialog.getByRole('combobox', { name: 'Search pages' })
+    const options = dialog.getByRole('option')
+    const searching = dialog.locator('.spotlight-searching')
+    const texts = async () => (await options.allTextContents()).map((text) => text.trim())
+    await trigger.waitFor({ timeout: 3000 })
+    await readoutShows(page, 'Opened: none', 'on mount')
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => options.count(),
+      8,
+      (got) => `${got} pages on open, expected 8`,
+    )
+    await until(
+      page,
+      () => searching.textContent(),
+      '',
+      (got) => `on open the line reads "${got}"`,
+    )
+
+    await input.pressSequentially('dia', { delay: 30 })
+    await until(
+      page,
+      () => searching.textContent(),
+      'Searching…',
+      (got) => `after typing the line reads "${got}", expected Searching…`,
+    )
+    if ((await options.count()) !== 8)
+      throw new Error(
+        `${await options.count()} pages while searching, the list should wait for the server`,
+      )
+    await until(page, texts, ['Dialog'], (got) => `the results for "dia" are ${got.join()}`)
+    await until(
+      page,
+      () => searching.textContent(),
+      '',
+      (got) => `the line reads "${got}" after the results`,
+    )
+    await dialog
+      .locator('.combobox-status', { hasText: '1 result' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('the Status does not read "1 result"')
+      })
+
+    await input.fill('')
+    await until(
+      page,
+      () => options.count(),
+      8,
+      (got) => `${got} pages after clearing, expected 8`,
+    )
+    await input.pressSequentially('access', { delay: 60 })
+    await until(
+      page,
+      texts,
+      ['Accessibility'],
+      (got) => `the results for "access" are ${got.join()}, an earlier search answered late`,
+    )
+
+    await input.fill('')
+    await input.pressSequentially('zzz', { delay: 30 })
+    await until(
+      page,
+      () => options.count(),
+      0,
+      (got) => `${got} pages for "zzz", expected 0`,
+    )
+    await dialog
+      .locator('.combobox-empty', { hasText: 'No pages match your search.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('the Empty does not read: No pages match your search.')
+      })
+
+    await input.fill('')
+    await input.pressSequentially('pop', { delay: 30 })
+    await until(page, texts, ['Popover'], (got) => `the results for "pop" are ${got.join()}`)
+    await page.keyboard.press('Enter')
+    await dialog.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {
+      throw new Error('Enter on Popover did not close the palette')
+    })
+    await readoutShows(page, 'Opened: Popover', 'Enter on Popover')
+
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () => input.inputValue(),
+      '',
+      (got) => `the Input reads "${got}" after reopening`,
+    )
+    await until(
+      page,
+      () => options.count(),
+      8,
+      (got) => `${got} pages after reopening, expected 8`,
+    )
+    return 'typing shows Searching… while the old list waits for the server, then the matching pages, an Empty and a Status; a keystroke aborts the earlier search; Enter opens the page and closes; reopening starts from every page'
+  },
   async PopoverOpenOnHover(page) {
     const trigger = page.locator('.host button.button', { hasText: 'Notifications' })
     await trigger.hover()
@@ -4997,6 +5361,35 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (!box || box.height < 8 || box.width > 3)
       throw new Error('the vertical separator has no size')
     return `${count} separators, orientations ${orientations.join('/')}, not focusable`
+  },
+  async SeparatorLabelled(page) {
+    const separators = page.locator('.host [role=separator]')
+    const count = await separators.count()
+    if (count !== 2) throw new Error(`${count} separators, expected 2`)
+    for (let i = 0; i < 2; i++) {
+      const orientation = await separators.nth(i).getAttribute('data-orientation')
+      if (orientation !== 'horizontal') throw new Error(`separator ${i} is ${orientation}`)
+    }
+    const word = page.locator('.host .separator-or .muted')
+    if ((await word.textContent())?.trim() !== 'or') throw new Error('the word between is not "or"')
+    const [first, middle, last] = await Promise.all([
+      separators.nth(0).boundingBox(),
+      word.boundingBox(),
+      separators.nth(1).boundingBox(),
+    ])
+    if (!first || !middle || !last) throw new Error('a separator or the word has no box')
+    if (first.width < 40 || last.width < 40) throw new Error('a line is shorter than 40px')
+    if (Math.abs(first.width - last.width) > 2) throw new Error('the two lines differ in length')
+    if (first.x + first.width > middle.x || middle.x + middle.width > last.x)
+      throw new Error('the lines are not on either side of the word')
+    if (Math.abs(first.y - (middle.y + middle.height / 2)) > 4)
+      throw new Error('the lines are not centred on the word')
+    // Tab goes from one button to the next and skips both separators.
+    await page.locator('.host button', { hasText: 'Sign in with a passkey' }).focus()
+    await page.keyboard.press('Tab')
+    const focused = await page.evaluate(() => document.activeElement?.textContent?.trim())
+    if (focused !== 'Send a sign-in link') throw new Error(`Tab reached "${focused}"`)
+    return 'two horizontal separators of equal length either side of "or", centred on it, skipped by Tab'
   },
   async Button(page) {
     const buttons = page.locator('.host button.button')
@@ -5149,6 +5542,29 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('the disabled input has no data-disabled')
     return `typed "${await input.inputValue()}", disabled input is not editable`
   },
+  async InputStates(page) {
+    const input = page.locator('.host input')
+    const filled = page.locator('.host .input-state-filled')
+    const lit = async () => (await computed(filled, 'backgroundColor')) !== 'rgba(0, 0, 0, 0)'
+    for (const name of ['data-focused', 'data-filled', 'data-touched', 'data-dirty'])
+      await attributeIs(input, name, null, `on mount ${name}`)
+    if (await lit()) throw new Error('the Filled badge is lit on mount')
+    await input.click()
+    await attributeIs(input, 'data-focused', '', 'clicking the input')
+    await page.keyboard.type('Ada')
+    await attributeIs(input, 'data-filled', '', 'typing')
+    await attributeIs(input, 'data-dirty', '', 'typing')
+    await until(page, lit, true, () => 'typing: the Filled badge is not lit')
+    await page.keyboard.press('Tab')
+    await attributeIs(input, 'data-touched', '', 'leaving the input')
+    await attributeIs(input, 'data-focused', null, 'leaving the input')
+    await input.focus()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.press('Backspace')
+    await attributeIs(input, 'data-filled', null, 'clearing')
+    await until(page, lit, false, () => 'clearing: the Filled badge is still lit')
+    return 'focus, filled and dirty show while typing and light their badges, touched shows after Tab, clearing the text removes filled'
+  },
   async Toggle(page) {
     const bold = page.locator('.host button[aria-label=Bold]')
     const before = await bold.getAttribute('aria-pressed')
@@ -5166,6 +5582,65 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if ((await italic.getAttribute('aria-pressed')) !== 'false')
       throw new Error('the disabled toggle was pressed')
     return `aria-pressed ${before} -> true by click, false by Space, true by Enter; disabled ignored`
+  },
+  async ToggleControlled(page) {
+    const host = page.locator('.host')
+    const mute = host.getByRole('button', { name: 'Mute', exact: true })
+    const unmute = host.getByRole('button', { name: 'Unmute', exact: true })
+    const notifications = (want: string) =>
+      host.filter({ hasText: `Notifications are ${want}` }).waitFor({ timeout: 3000 })
+    await attributeIs(mute, 'aria-pressed', 'false', 'on mount')
+    await notifications('on')
+    await mute.click()
+    await attributeIs(mute, 'aria-pressed', 'true', 'Mute pressed')
+    await notifications('muted')
+    await unmute.click()
+    await attributeIs(mute, 'aria-pressed', 'false', 'Unmute pressed')
+    await notifications('on')
+    await mute.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(mute, 'aria-pressed', 'true', 'Space on Mute')
+    await notifications('muted')
+    await page.keyboard.press('Enter')
+    await attributeIs(mute, 'aria-pressed', 'false', 'Enter on Mute')
+    await notifications('on')
+    return 'Mute presses and releases by pointer and keyboard, and the Unmute button releases the controlled toggle'
+  },
+  async ToggleAction(page) {
+    const follow = page.locator('.host').getByRole('button', { name: 'Follow', exact: true })
+    const status = page.locator('.host [role=status]')
+    const error = page.locator('.host [role=alert]:visible')
+    const pending = () => follow.evaluate((node) => node.hasAttribute('data-pending'))
+    await attributeIs(follow, 'aria-pressed', 'false', 'on mount')
+    await follow.click()
+    await attributeIs(follow, 'aria-pressed', 'true', 'first press, saving')
+    await until(page, pending, true, () => 'first press: no data-pending while saving')
+    await textIs(status, 'Saving…', 'first press')
+    await textIs(status, 'Saved', 'first save')
+    await until(page, pending, false, () => 'first save: data-pending stayed')
+    await attributeIs(follow, 'aria-pressed', 'true', 'first save')
+    await follow.click()
+    await attributeIs(follow, 'aria-pressed', 'false', 'second press, saving')
+    await until(page, pending, true, () => 'second press: no data-pending while saving')
+    await textIs(status, 'Not saved', 'second save')
+    await attributeIs(follow, 'aria-pressed', 'true', 'second save: the toggle did not go back')
+    await until(page, pending, false, () => 'second save: data-pending stayed')
+    await textIs(
+      error,
+      'Could not save. The toggle is back to its last saved state.',
+      'second save',
+    )
+    await follow.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(follow, 'aria-pressed', 'false', 'Space on Follow')
+    await textIs(status, 'Saved', 'third save')
+    await until(
+      page,
+      () => error.count(),
+      0,
+      () => 'a new save left the error showing',
+    )
+    return 'pressed with data-pending while saving, kept when saved, back to pressed with an alert when the save fails'
   },
   async Avatar(page) {
     const avatars = page.locator('.host .profile')
@@ -5196,6 +5671,43 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     // The third has no image and shows its initials once the delay has passed.
     await avatars.nth(2).getByText('KJ').waitFor({ timeout: 3000 })
     return 'image shown without initials, failed image shows "GH", "KJ" shows after its 600 ms delay'
+  },
+  async AvatarGroup(page) {
+    const group = page.locator('.host [role=group]')
+    if ((await group.getAttribute('aria-label')) !== 'Project members')
+      throw new Error('the group is not named Project members')
+    const avatars = group.locator('.profile')
+    const count = await avatars.count()
+    if (count !== 4) throw new Error(`${count} avatars, expected 4`)
+    await page.waitForFunction(
+      () => {
+        const img = document.querySelector<HTMLImageElement>('.host .profile img')
+        return !!img && img.complete && img.naturalWidth > 0
+      },
+      undefined,
+      { timeout: 3000 },
+    )
+    if (await avatars.nth(0).getByText('AL').count()) throw new Error('"AL" shows beside the image')
+    for (const [index, text] of [
+      [1, 'GH'],
+      [2, 'KJ'],
+      [3, '+2'],
+    ] as const)
+      await avatars.nth(index).getByText(text).waitFor({ timeout: 3000 })
+    const boxes = await avatars.evaluateAll((els) =>
+      els.map((el) => {
+        const box = el.getBoundingClientRect()
+        return { x: box.x, width: box.width, height: box.height }
+      }),
+    )
+    for (const [index, box] of boxes.entries()) {
+      if (Math.round(box.width) !== 44 || Math.round(box.height) !== 44)
+        throw new Error(`avatar ${index} is ${box.width}x${box.height}`)
+      const before = boxes[index - 1]
+      if (before && !(box.x > before.x && box.x < before.x + before.width))
+        throw new Error(`avatar ${index} does not overlap the one before it`)
+    }
+    return 'four 44px avatars in a named group, each overlapping the one before; the image replaces "AL", initials and "+2" show'
   },
   async QRCode(page) {
     const frame = await qrCodeFrameIs(page, 'https://example.com/r/42', 33, 'on mount')
@@ -6024,6 +6536,68 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     return 'aria-valuenow 20 -> 40 by click, 100 after five quick clicks (data-complete), indeterminate without a value, 20 by Enter on Reset'
   },
+  async ProgressUpload(page) {
+    const bar = page.locator('.host [role=progressbar]')
+    const now = async () => Number(await bar.getAttribute('aria-valuenow'))
+    const button = page.locator('.host .row button')
+    const status = page.locator('.host [role=status]')
+    const text = async (el: typeof button) => (await el.textContent())?.trim()
+    if ((await now()) !== 0) throw new Error(`starts at ${await now()}`)
+    if ((await text(button)) !== 'Start') throw new Error(`the button reads ${await text(button)}`)
+    if ((await text(status)) !== 'Ready to upload')
+      throw new Error('the status is not Ready to upload')
+    await button.click()
+    await page.waitForFunction(
+      () =>
+        Number(document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow')) >
+        0,
+      undefined,
+      { timeout: 3000 },
+    )
+    if ((await text(button)) !== 'Pause')
+      throw new Error('the button does not read Pause while running')
+    if ((await text(status)) !== 'Uploading…') throw new Error('the status is not Uploading…')
+    // Pause by keyboard: the value stops where it is.
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await page.locator('.host .row button', { hasText: 'Resume' }).waitFor({ timeout: 3000 })
+    await page.waitForTimeout(100)
+    const held = await now()
+    await page.waitForTimeout(800)
+    if ((await now()) !== held)
+      throw new Error(`the value moved from ${held} to ${await now()} while paused`)
+    if ((await text(status)) !== 'Paused') throw new Error('the status is not Paused')
+    await button.click()
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.host [role=progressbar]')?.getAttribute('aria-valuenow') === '100',
+      undefined,
+      { timeout: 8000 },
+    )
+    if ((await bar.getAttribute('data-complete')) === null)
+      throw new Error('no data-complete at 100')
+    const width = await page
+      .locator('.host .range-fill')
+      .evaluate((el) => (el as HTMLElement).style.width)
+    if (width !== '100%') throw new Error(`the indicator is ${width} wide at 100`)
+    if ((await text(status)) !== 'Upload complete')
+      throw new Error('the status is not Upload complete')
+    if ((await text(button)) !== 'Restart') throw new Error('the button does not read Restart')
+    await button.focus()
+    await page.keyboard.press('Space')
+    await page.waitForFunction(
+      () => {
+        const value = document
+          .querySelector('.host [role=progressbar]')
+          ?.getAttribute('aria-valuenow')
+        return value !== null && value !== undefined && Number(value) < 100
+      },
+      undefined,
+      { timeout: 3000 },
+    )
+    if ((await text(button)) !== 'Pause') throw new Error('Restart does not run the upload again')
+    return 'Start runs the value up, Enter pauses it (held for 800 ms), a click resumes to 100 (data-complete, "Upload complete"), Space on Restart runs it again'
+  },
   async Meter(page) {
     const meter = page.locator('.host [role=meter]')
     const now = () => meter.getAttribute('aria-valuenow')
@@ -6060,6 +6634,43 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       { timeout: 3000 },
     )
     return 'aria-valuenow 24 -> 34 (labelled, "34%", indicator 34%), 0 after five quick clicks, 10 by Space'
+  },
+  async MeterFormat(page) {
+    const meters = page.locator('.host [role=meter]')
+    await meters.first().waitFor({ timeout: 3000 })
+    const count = await meters.count()
+    if (count !== 2) throw new Error(`${count} meters, expected 2`)
+    const read = (n: number) =>
+      meters.nth(n).evaluate((el) => ({
+        now: el.getAttribute('aria-valuenow'),
+        min: el.getAttribute('aria-valuemin'),
+        max: el.getAttribute('aria-valuemax'),
+        text: el.getAttribute('aria-valuetext'),
+        label: document
+          .getElementById(el.getAttribute('aria-labelledby') ?? '')
+          ?.textContent?.trim(),
+      }))
+    const temperature = await read(0)
+    if (temperature.label !== 'Room temperature')
+      throw new Error(`first meter is "${temperature.label}"`)
+    if (temperature.now !== '21' || temperature.min !== '10' || temperature.max !== '30')
+      throw new Error(`the scale is ${temperature.min}..${temperature.max} at ${temperature.now}`)
+    if (!/^21\s?°C$/.test(temperature.text ?? ''))
+      throw new Error(`aria-valuetext "${temperature.text}"`)
+    const budget = await read(1)
+    if (budget.label !== 'Budget spent') throw new Error(`second meter is "${budget.label}"`)
+    if (budget.now !== '340' || budget.min !== '0' || budget.max !== '500')
+      throw new Error(`the scale is ${budget.min}..${budget.max} at ${budget.now}`)
+    if (budget.text !== '$340') throw new Error(`aria-valuetext "${budget.text}"`)
+    const shown = await page.locator('.host .range-head .muted').allTextContents()
+    if (shown[0]?.trim() !== temperature.text || shown[1]?.trim() !== budget.text)
+      throw new Error(`the visible values read ${shown.join(' / ')}`)
+    const widths = await page
+      .locator('.host .range-fill')
+      .evaluateAll((els) => els.map((el) => (el as HTMLElement).style.width))
+    if (widths.join() !== '55%,68%')
+      throw new Error(`the indicators are ${widths.join(' / ')} wide`)
+    return `"${temperature.text}" on 10..30 (indicator 55%) and "${budget.text}" on 0..500 (indicator 68%), as aria-valuetext and as visible text`
   },
   async MeterGroup(page) {
     await groupLabelIs(page, 'Storage used')
@@ -6208,6 +6819,64 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('three Enter presses did not leave the panel open')
     return 'closed panel absent, opened and closed by click, open after three quick Enter presses'
   },
+  async CollapsibleControlled(page) {
+    const trigger = page.locator('.host button', { hasText: 'Delivery notes' })
+    const note = page.locator('.host').getByText('Leave the parcel')
+    const button = (name: string) =>
+      page.locator('.host').getByRole('button', { name, exact: true })
+    const state = (word: string) =>
+      page.locator('.host', { hasText: `Panel is ${word}` }).waitFor({ timeout: 3000 })
+    const expanded = () => trigger.getAttribute('aria-expanded')
+    if ((await expanded()) !== 'false')
+      throw new Error(`starts with aria-expanded ${await expanded()}`)
+    if (await note.count()) throw new Error('the closed panel shows its text')
+    // A button outside the panel opens it.
+    await button('Open').click()
+    await state('open')
+    await note.waitFor({ timeout: 3000 })
+    if ((await expanded()) !== 'true') throw new Error('Open left aria-expanded false')
+    // A button inside it closes it.
+    await button('Done').click()
+    await state('closed')
+    await note.waitFor({ state: 'detached', timeout: 3000 })
+    if ((await expanded()) !== 'false') throw new Error('Done left aria-expanded true')
+    // The trigger still works, and the Close button outside closes it by keyboard.
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+    await state('open')
+    await note.waitFor({ timeout: 3000 })
+    await button('Close').focus()
+    await page.keyboard.press('Space')
+    await state('closed')
+    await note.waitFor({ state: 'detached', timeout: 3000 })
+    if ((await expanded()) !== 'false') throw new Error('Close left aria-expanded true')
+    return 'Open, Done, Enter on the trigger and Space on Close each change the state the text reads and aria-expanded'
+  },
+  async CollapsibleHiddenUntilFound(page) {
+    const trigger = page.locator('.host button', { hasText: 'Billing details' })
+    const panel = page.locator('.host .collapsible-panel')
+    const expanded = () => trigger.getAttribute('aria-expanded')
+    if ((await panel.getAttribute('hidden')) !== 'until-found')
+      throw new Error(`the closed panel is hidden="${await panel.getAttribute('hidden')}"`)
+    if ((await expanded()) !== 'false') throw new Error('the panel starts open')
+    if (!(await panel.getByText('bank transfer').count()))
+      throw new Error('the closed panel is not in the page')
+    // A find-in-page match fires beforematch on the panel, which opens it.
+    await panel.evaluate((el) => el.dispatchEvent(new Event('beforematch', { bubbles: true })))
+    await page.locator('.host', { hasText: 'Panel is open' }).waitFor({ timeout: 3000 })
+    if ((await expanded()) !== 'true') throw new Error('a match left aria-expanded false')
+    if ((await panel.getAttribute('hidden')) !== null) throw new Error('the found panel is hidden')
+    await trigger.click()
+    await page.locator('.host', { hasText: 'Panel is closed' }).waitFor({ timeout: 3000 })
+    await page.waitForFunction(
+      () =>
+        document.querySelector('.host .collapsible-panel')?.getAttribute('hidden') ===
+        'until-found',
+      undefined,
+      { timeout: 3000 },
+    )
+    return 'closed panel is hidden="until-found" and in the page, a match opened it, the trigger closed it back to hidden="until-found"'
+  },
   async Checkbox(page) {
     const boxes = page.locator('.host [role=checkbox]')
     if ((await boxes.count()) !== 3)
@@ -6247,6 +6916,70 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
       throw new Error('the disabled checkbox was ticked or has no data-disabled')
     return 'ticked and unticked by click, label ticks, three quick clicks, disabled ignored'
+  },
+  async CheckboxIndeterminate(page) {
+    const boxes = page.locator('.host [role=checkbox]')
+    if ((await boxes.count()) !== 4)
+      throw new Error(`${await boxes.count()} checkboxes, expected 4`)
+    const [all, report, budget, notes] = [0, 1, 2, 3].map((i) => boxes.nth(i))
+    const states = (want: string, step: string) =>
+      until(
+        page,
+        () =>
+          boxes.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        want,
+        (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
+      )
+    const selected = (want: string, step: string) =>
+      textIs(page.locator('.host .muted'), `${want} of 3 selected`, step)
+    await states('mixed false true false', 'on mount')
+    await selected('1', 'on mount')
+    await report.click()
+    await states('mixed true true false', 'report ticked')
+    await selected('2', 'report ticked')
+    await notes.click()
+    await states('true true true true', 'notes ticked')
+    await selected('3', 'notes ticked')
+    await all.click()
+    await states('false false false false', 'Select all unticked')
+    await selected('0', 'Select all unticked')
+    await budget.click()
+    await states('mixed false true false', 'budget ticked')
+    await all.click()
+    await states('true true true true', 'Select all pressed while mixed')
+    await selected('3', 'Select all pressed while mixed')
+    await budget.focus()
+    await page.keyboard.press('Space')
+    await states('mixed true false true', 'Space on budget')
+    await selected('2', 'Space on budget')
+    return 'Select all is mixed while some are ticked, ticks all from mixed, clears all from ticked, and follows each file'
+  },
+  async CheckboxForm(page) {
+    const boxes = page.locator('.host [role=checkbox]')
+    if ((await boxes.count()) !== 3)
+      throw new Error(`${await boxes.count()} checkboxes, expected 3`)
+    const [releases, security, events] = [boxes.nth(0), boxes.nth(1), boxes.nth(2)]
+    const output = page.locator('.host .output')
+    const save = page.locator('.host button[type=submit]')
+    await attributeIs(releases, 'aria-checked', 'true', 'on mount')
+    await attributeIs(security, 'aria-checked', 'true', 'on mount')
+    await attributeIs(events, 'aria-checked', 'false', 'on mount')
+    await save.click()
+    await textIs(output, 'topics=releases&topics=security', 'Subscribe with the defaults')
+    await security.click()
+    await events.click()
+    await save.click()
+    await textIs(output, 'topics=releases&topics=events', 'Subscribe after swapping two')
+    await releases.click()
+    await events.click()
+    await save.click()
+    await textIs(output, 'no topics', 'Subscribe with none ticked')
+    await releases.focus()
+    await page.keyboard.press('Space')
+    await attributeIs(releases, 'aria-checked', 'true', 'Space on releases')
+    await save.click()
+    await textIs(output, 'topics=releases', 'Subscribe with releases only')
+    return 'each ticked box sends topics=value, unticked ones send nothing, Space ticks'
   },
   async CheckboxGroup(page) {
     const boxes = page.locator('.host [role=checkbox]')
@@ -6423,6 +7156,77 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await free.click()
     await page.locator('.host', { hasText: 'Plan: free' }).waitFor({ timeout: 3000 })
     return 'click changes the value, named inputs, read-only keeps it, quick clicks end on the last'
+  },
+  async RadioGroupCards(page) {
+    const radios = page.locator('.host [role=radio]')
+    if ((await radios.count()) !== 3) throw new Error(`${await radios.count()} radios, expected 3`)
+    const cards = page.locator('.host .radio-card')
+    const states = (want: string, step: string) =>
+      until(
+        page,
+        () =>
+          radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        want,
+        (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
+      )
+    const borders = () =>
+      cards.evaluateAll((nodes) => nodes.map((n) => getComputedStyle(n).borderTopColor))
+    const marked = async (index: number, step: string) => {
+      const colors = await borders()
+      const others = colors.filter((_, i) => i !== index)
+      if (others.some((color) => color === colors[index]) || new Set(others).size !== 1)
+        throw new Error(
+          `${step}: the card borders read ${JSON.stringify(colors)}, card ${index} should stand out`,
+        )
+    }
+    await textIs(page.locator('.host .muted').last(), 'Delivery: standard', 'on mount')
+    await states('true false false', 'on mount')
+    await marked(0, 'on mount')
+    await page.locator('.host').getByText('Express', { exact: true }).click()
+    await textIs(page.locator('.host .muted').last(), 'Delivery: express', 'Express card pressed')
+    await states('false true false', 'Express card pressed')
+    await marked(1, 'Express card pressed')
+    await radios.nth(1).focus()
+    await page.keyboard.press('ArrowDown')
+    await textIs(page.locator('.host .muted').last(), 'Delivery: overnight', 'ArrowDown')
+    await states('false false true', 'ArrowDown')
+    await marked(2, 'ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await states('false true false', 'ArrowUp')
+    return 'the whole card checks its radio, the checked card has its own border, the arrow keys move the choice'
+  },
+  async RadioGroupForm(page) {
+    const radios = page.locator('.host [role=radio]')
+    if ((await radios.count()) !== 4) throw new Error(`${await radios.count()} radios, expected 4`)
+    const [large, extra] = [radios.nth(2), radios.nth(3)]
+    const states = (want: string, step: string) =>
+      until(
+        page,
+        () =>
+          radios.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-checked')).join(' ')),
+        want,
+        (got) => `${step}: aria-checked reads "${got}", expected "${want}"`,
+      )
+    const output = page.locator('.host .output')
+    const order = page.locator('.host button[type=submit]')
+    await states('false true false false', 'on mount')
+    await order.click()
+    await textIs(output, 'size=m', 'Order with the default')
+    await large.click()
+    await states('false false true false', 'Large pressed')
+    await order.click()
+    await textIs(output, 'size=l', 'Order with Large')
+    await extra.click({ force: true })
+    await page.waitForTimeout(150)
+    await states('false false true false', 'the sold out size pressed')
+    if ((await extra.getAttribute('data-disabled')) === null)
+      throw new Error('the sold out radio has no data-disabled')
+    await large.focus()
+    await page.keyboard.press('ArrowDown')
+    await states('true false false false', 'ArrowDown past the disabled radio')
+    await order.click()
+    await textIs(output, 'size=s', 'Order with Small')
+    return 'the group submits size=value, the disabled radio is ignored by click and by the arrow keys'
   },
   // Upstream's Toggle Group demo.
   async ToggleGroupMultiple(page) {
@@ -6625,6 +7429,63 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     if ((await page.locator('.host .scrub').count()) !== 1) throw new Error('no scrub area')
     return 'steppers step, minimum and maximum clamp, typed value commits on blur, currency format steps by 0.5'
+  },
+  async NumberFieldFormat(page) {
+    const inputs = page.locator('.host input.nf-input')
+    const temperature = inputs.nth(0)
+    const discount = inputs.nth(1)
+    const compact = (el: typeof temperature) => el.inputValue().then((v) => v.replace(/\s/g, ''))
+    const shows = (el: typeof temperature, want: string, step: string) =>
+      until(
+        page,
+        () => compact(el),
+        want,
+        (got) => `${step}: reads "${got}", expected "${want}"`,
+      )
+    await shows(temperature, '21°C', 'on mount')
+    await shows(discount, '15%', 'on mount')
+    await temperature.focus()
+    await page.keyboard.press('ArrowUp')
+    await shows(temperature, '21.5°C', 'ArrowUp')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('99')
+    await page.keyboard.press('Tab')
+    await shows(temperature, '45°C', 'typing 99 past the maximum')
+    await page.getByRole('button', { name: 'Decrease temperature', exact: true }).click()
+    await shows(temperature, '44.5°C', 'Decrease temperature')
+    await discount.focus()
+    await page.keyboard.press('ArrowUp')
+    await shows(discount, '16%', 'ArrowUp on the percent')
+    await page.keyboard.press('End')
+    await shows(discount, '100%', 'End')
+    return 'celsius reads 21°C and steps by 0.5, 99 is clamped to 45°C; the percent reads 15%, steps by 1% and End jumps to 100%'
+  },
+  async NumberFieldSteps(page) {
+    const input = page.locator('.host input.nf-input')
+    const volumeIs = (n: number, step: string) =>
+      page
+        .locator('.host', { hasText: `Volume is ${n}` })
+        .waitFor({ timeout: 3000 })
+        .catch(async () => {
+          const shown = await page.locator('.host p.muted').last().textContent()
+          throw new Error(`${step}: the volume is not ${n}, the page says "${shown}"`)
+        })
+    await volumeIs(40, 'on mount')
+    await input.focus()
+    await page.keyboard.press('ArrowUp')
+    await volumeIs(45, 'ArrowUp')
+    await page.keyboard.press('Shift+ArrowUp')
+    await volumeIs(50, 'Shift+ArrowUp')
+    await page.keyboard.press('Alt+ArrowUp')
+    await volumeIs(51, 'Alt+ArrowUp')
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('42')
+    await page.keyboard.press('Tab')
+    await volumeIs(42, 'typing 42')
+    await input.focus()
+    await page.keyboard.press('ArrowUp')
+    await volumeIs(45, 'ArrowUp from the typed 42')
+    return 'ArrowUp steps by 5, Shift goes from 45 to the next multiple of 25, Alt steps by 1, and a typed 42 becomes 45 on the next ArrowUp'
   },
   async Slider(page) {
     const thumbs = page.locator('.host input[type=range]')
@@ -6877,6 +7738,54 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (separators.join() !== 'vertical,vertical')
       throw new Error(`separator orientations ${separators.join()}`)
     return 'one tab stop, click presses, disabled ignored'
+  },
+  async ToolbarVertical(page) {
+    const bar = page.locator('.host [role=toolbar]')
+    await bar.waitFor({ timeout: 3000 })
+    await attributeIs(bar, 'aria-orientation', 'vertical', 'the Root')
+    if ((await compositeStops(bar)) !== 1) throw new Error('not one tab stop')
+    const separators = await bar
+      .locator('[role=separator]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('aria-orientation')))
+    if (separators.join() !== 'horizontal')
+      throw new Error(`separator orientations ${separators.join()}`)
+    await bar.getByRole('button', { name: 'Select' }).focus()
+    const down = await compositePath(page, Array(5).fill('ArrowDown'))
+    if (down !== 'Pen,Eraser,Zoom in,Zoom out,Select') throw new Error(`ArrowDown visited ${down}`)
+    const up = await compositePath(page, ['ArrowUp', 'ArrowRight', 'ArrowLeft'])
+    if (up !== 'Zoom out,Zoom out,Zoom out')
+      throw new Error(`ArrowUp, ArrowRight, ArrowLeft visited ${up}`)
+    const pen = bar.getByRole('button', { name: 'Pen' })
+    await pen.click()
+    await compositeShows(page, 'Last pressed: Pen', 'a click on Pen')
+    await attributeIs(pen, 'tabindex', '0', 'the click')
+    if ((await compositeStops(bar)) !== 1) throw new Error('not one tab stop after the click')
+    return 'a vertical toolbar named Drawing tools with one tab stop and horizontal separators; ArrowDown and ArrowUp move through the buttons and loop, ArrowRight and ArrowLeft leave focus where it is; a click presses and moves the tab stop'
+  },
+  async ToolbarMenu(page) {
+    const bar = page.locator('.host [role=toolbar]')
+    await bar.waitFor({ timeout: 3000 })
+    const insert = bar.getByRole('button', { name: 'Insert' })
+    await attributeIs(insert, 'aria-haspopup', 'menu', 'the Insert button')
+    if ((await compositeStops(bar)) !== 1) throw new Error('not one tab stop')
+    await bar.getByRole('button', { name: 'Bold' }).focus()
+    const right = await compositePath(page, Array(3).fill('ArrowRight'))
+    if (right !== 'Italic,Insert,Bold') throw new Error(`ArrowRight visited ${right}`)
+    await insert.focus()
+    await page.keyboard.press('Enter')
+    const menu = page.locator('[role=menu]')
+    await menu.getByRole('menuitem', { name: 'Image' }).waitFor({ timeout: 3000 })
+    await countIs(menu.getByRole('menuitem'), 3, 'the menu')
+    await menu.getByRole('menuitem', { name: 'Image' }).click()
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await compositeShows(page, 'Last pressed: Insert Image', 'the Image item')
+    await focusIs(insert, true, 'the menu closing')
+    await insert.click()
+    await menu.getByRole('menuitem', { name: 'Table' }).waitFor({ timeout: 3000 })
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await focusIs(insert, true, 'Escape')
+    return 'the Insert button is a Toolbar Button and a Menu trigger in the single tab stop and the arrow order; Enter opens the menu of three items, Image presses "Insert Image" and Escape and a choice both return focus to Insert'
   },
   async Tabs(page) {
     const tabs = page.locator('.host [role=tab]')
@@ -10203,6 +11112,80 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await cellAttribute(page, '2026-11-19', 'data-in-range', '', 'the committed range')
     return 'click, hover preview and click commit'
   },
+  async RangeCalendarTwoMonths(page) {
+    await headingsAre(page, ['November 2026', 'December 2026'], 'on mount')
+    await readoutShows(page, 'Trip: 2026-11-26 to 2026-12-03', 'on mount')
+    if ((await page.locator('.host [role=grid]').count()) !== 2)
+      throw new Error('the calendar has no two grids')
+    await cellAttribute(
+      page,
+      '2026-11-30',
+      'data-in-range',
+      '',
+      'on mount, the last day of November',
+    )
+    await cellAttribute(
+      page,
+      '2026-12-01',
+      'data-in-range',
+      '',
+      'on mount, the first day of December',
+    )
+    // A start in the first grid and an end in the second.
+    await calendarCell(page, '2026-11-20').click()
+    await calendarCell(page, '2026-12-05').click()
+    await readoutShows(page, 'Trip: 2026-11-20 to 2026-12-05', 'a range across the two grids')
+    await cellAttribute(page, '2026-12-01', 'data-in-range', '', 'the committed range')
+    await cellAttribute(page, '2026-12-05', 'data-range-end', '', 'the committed range')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Trip: 2026-12-05 to 2026-12-06', 'Enter, ArrowRight, Enter')
+    await calendarNav(page, 'Next month').click()
+    await headingsAre(page, ['January 2027', 'February 2027'], 'Next month')
+    return 'two grids, a range committed across the month end by click and by keyboard, Next moves both'
+  },
+  async RangeCalendarUnavailable(page) {
+    await headingsAre(page, ['November 2026'], 'on mount')
+    await readoutShows(page, 'Stay: none', 'on mount')
+    const described = await page
+      .locator('.host [role=group][aria-label="Stay"]')
+      .getAttribute('aria-describedby')
+    if (described !== 'range-calendar-unavailable-rule')
+      throw new Error(`the calendar is described by ${described}`)
+    await cellAttribute(page, '2026-11-17', 'data-unavailable', '', 'a booked night')
+    await cellAttribute(page, '2026-11-20', 'data-unavailable', null, 'before a start is set')
+    await calendarCell(page, '2026-11-10').click()
+    await cellAttribute(page, '2026-11-20', 'data-unavailable', '', 'past the booked nights')
+    await cellAttribute(page, '2026-11-15', 'data-unavailable', null, 'before the booked nights')
+    await calendarCell(page, '2026-11-20').click({ force: true })
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Stay: none', 'a press past the booked nights')
+    await cellAttribute(page, '2026-11-10', 'data-preview-start', '', 'the start stays')
+    await calendarCell(page, '2026-11-15').click()
+    await readoutShows(page, 'Stay: 2026-11-10 to 2026-11-15', 'a press before the booked nights')
+    await cellAttribute(page, '2026-11-20', 'data-unavailable', null, 'after the commit')
+    // From November 16 the booked nights take focus but cannot end the stay.
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await focusedDateIs(page, '2026-11-17', 'ArrowRight onto a booked night')
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Stay: 2026-11-10 to 2026-11-15', 'Enter on a booked night')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await cellAttribute(
+      page,
+      '2026-11-19',
+      'data-unavailable',
+      '',
+      'past the booked nights from November 16',
+    )
+    await page.keyboard.press('Escape')
+    await cellAttribute(page, '2026-11-19', 'data-unavailable', null, 'Escape')
+    return 'described by the rule, booked nights unavailable, days past them refused once a start is set, a click and Enter on them do nothing, a stay before them commits'
+  },
   async CalendarForm(page) {
     const group = page.locator('.host .calendar[role=group]')
     await group.waitFor({ timeout: 3000 })
@@ -10725,6 +11708,41 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Shift: none', 'Clear')
     return 'trigger "Change times, 10:00 PM to 6:00 AM"; the start keeps the popup open, the end times run from after it through midnight, 11:00 PM to 7:00 AM commits overnight and closes; Clear empties it'
   },
+  async TimeRangePickerLimits(page) {
+    await fieldNamedBy(page, 'Opening hours')
+    await readoutShows(page, 'Hours: none', 'on mount')
+    const options = page.locator('[role=dialog] [role=listbox][aria-label="Times"] [role=option]')
+    const time = (text: string) => options.filter({ hasText: new RegExp(`^\\s*${text}\\s*$`) })
+    const texts = async () => (await options.allTextContents()).map((t) => t.trim())
+    await openPicker(page, 'the trigger')
+    await until(
+      page,
+      async () => {
+        const all = await texts()
+        return [all.length, all[0], all[all.length - 1]]
+      },
+      [17, '9:00 AM', '5:00 PM'],
+      (got) => `the start times are ${got.join(', ')}, not 17 from 9:00 AM to 5:00 PM`,
+    )
+    await time('10:00 AM').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the start closed the popup')
+    await until(
+      page,
+      async () => {
+        const all = await texts()
+        return [all[0], all[all.length - 1]]
+      },
+      ['10:30 AM', '5:00 PM'],
+      (got) => `the end times run ${got.join(' to ')}, not 10:30 AM to 5:00 PM`,
+    )
+    await time('12:30 PM').click()
+    await pickerClosed(page, 'the end')
+    await readoutShows(page, 'Hours: 10:00 to 12:30', 'picking 10:00 AM then 12:30 PM')
+    await page.locator('.host .date-field-clear').click()
+    await readoutShows(page, 'Hours: none', 'Clear')
+    return 'the start list holds 17 times from 9:00 AM to 5:00 PM, the end list runs from 10:30 AM to 5:00 PM after a 10:00 AM start, 10:00 to 12:30 commits and closes; Clear empties it'
+  },
   async DateTimeField(page) {
     await fieldNamedBy(page, 'Meeting')
     const types = await editableTypes(page)
@@ -10744,6 +11762,46 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.keyboard.press('Backspace')
     await readoutShows(page, 'Value: none', 'Backspace on the day period')
     return 'six segments of 24x32px or more, no value while partial, 2026-11-12T14:30 commits, clearing a segment reports none'
+  },
+  async DateTimeFieldForm(page) {
+    await fieldNamedBy(page, 'Starts at')
+    const submit = page.locator('.host button[type=submit]')
+    await submit.click()
+    await page.locator('.host .error').filter({ hasText: /\S/ }).waitFor({ timeout: 3000 })
+    if (await page.locator('.host .output').count()) throw new Error('submitted without a date')
+    await fieldSegment(page, 'month').click()
+    await page.keyboard.type('11')
+    await submit.click()
+    await page
+      .locator('.host .error', { hasText: 'Please fill in every part of the value.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('a partial date and time shows no incomplete message')
+      })
+    if (await page.locator('.host .output').count()) throw new Error('submitted a partial value')
+    await fieldSegment(page, 'day').click()
+    await page.keyboard.type('1220260230p')
+    await submit.click()
+    const output = page.locator('.host .output')
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'starts=2026-11-12T14:30') throw new Error(`submitted ${text}`)
+    return 'required blocks an empty and a partial date and time with their messages, submits starts=2026-11-12T14:30'
+  },
+  async DateTimeField24hSeconds(page) {
+    await fieldNamedBy(page, 'Departure')
+    const types = await editableTypes(page)
+    if (types.join() !== 'day,month,year,hour,minute,second')
+      throw new Error(`segments are ${types.join()}`)
+    await segmentTargetsOk(page)
+    await readoutShows(page, 'Value: none', 'on mount')
+    await fieldSegment(page, 'day').click()
+    await page.keyboard.type('12112026143015')
+    await segmentValuesAre(page, ['12', '11', '2026', '14', '30', '15'], 'typing 12112026143015')
+    await readoutShows(page, 'Value: 2026-11-12T14:30:15', 'typing 12112026143015')
+    await page.keyboard.press('PageUp')
+    await readoutShows(page, 'Value: 2026-11-12T14:30:30', 'PageUp on the second')
+    return 'day, month, year, hour, minute and second in en-GB with 24 hours, 2026-11-12T14:30:15 commits, PageUp adds 15 seconds'
   },
   async DatePicker(page) {
     await fieldSegment(page, 'month').waitFor({ timeout: 3000 })
@@ -11067,6 +12125,43 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Lease: 2026-05 to 2026-08', 'Enter, ArrowLeft x3, Enter')
     return 'the range marked start, in range and end, click, hover preview and click commit, Escape cancels, a backwards range is ordered'
   },
+  async MonthRangeCalendarLimits(page) {
+    await headingsAre(page, ['2026'], 'on mount')
+    await readoutShows(page, 'Lease: none', 'on mount')
+    const described = await page
+      .locator('.host [role=group][aria-label="Lease"]')
+      .getAttribute('aria-describedby')
+    if (described !== 'month-range-calendar-limits-rule')
+      throw new Error(`the calendar is described by ${described}`)
+    await cellAttribute(page, '2026-10', 'aria-disabled', 'true', 'before min')
+    if ((await calendarNav(page, 'Previous year').getAttribute('aria-disabled')) !== 'true')
+      throw new Error('Previous year is not aria-disabled at min')
+    await cellAttribute(page, '2026-12', 'data-unavailable', '', 'December')
+    await calendarCell(page, '2026-12').click({ force: true })
+    await page.waitForTimeout(100)
+    await cellAttribute(
+      page,
+      '2026-12',
+      'data-preview-start',
+      null,
+      'a press on the closed December',
+    )
+    await readoutShows(page, 'Lease: none', 'a press on the closed December')
+    await calendarNav(page, 'Next year').click()
+    await headingsAre(page, ['2027'], 'Next year')
+    await cellAttribute(page, '2027-11', 'aria-disabled', 'true', 'after max')
+    if ((await calendarNav(page, 'Next year').getAttribute('aria-disabled')) !== 'true')
+      throw new Error('Next year is not aria-disabled at max')
+    await calendarCell(page, '2027-02').click()
+    await calendarCell(page, '2027-05').click()
+    await readoutShows(page, 'Lease: 2027-02 to 2027-05', 'two presses')
+    await cellAttribute(page, '2027-03', 'data-in-range', '', 'the committed range')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Lease: 2027-05 to 2027-06', 'Enter, ArrowRight, Enter')
+    return 'described by the rule, months outside min and max disabled, the buttons aria-disabled at the bounds, a press on the closed December starts nothing, two presses and the keyboard commit a range'
+  },
   async YearCalendar(page) {
     await headingsAre(page, ['2015 – 2026'], 'on mount (the page ends at max)')
     await labelIs(calendarNav(page, 'Previous years'), 'Previous years', 'Previous', page)
@@ -11090,6 +12185,26 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await headingsAre(page, ['2003 – 2014'], 'Previous years')
     return 'a page of twelve years ending at max, Next years aria-disabled, this year marked, a click and Enter set the hidden input, Previous years moves a page'
   },
+  async YearCalendarMultiple(page) {
+    if ((await page.locator('.host [role=grid]').getAttribute('aria-multiselectable')) !== 'true')
+      throw new Error('the grid is not multiselectable')
+    await headingsAre(page, ['2020 – 2031'], 'on mount')
+    await readoutShows(page, 'Selected (2 of 3): 2022, 2024', 'on mount')
+    await calendarCell(page, '2026').click()
+    await readoutShows(page, 'Selected (3 of 3): 2022, 2024, 2026', 'a click on 2026')
+    await calendarCell(page, '2020').click()
+    await page.waitForTimeout(100)
+    await cellAttribute(page, '2020', 'aria-selected', 'false', 'a click past maxSelected')
+    await readoutShows(page, 'Selected (3 of 3): 2022, 2024, 2026', 'a click past maxSelected')
+    await calendarCell(page, '2022').click()
+    await readoutShows(page, 'Selected (2 of 3): 2024, 2026', 'a click on 2022')
+    await calendarCell(page, '2020').click()
+    await readoutShows(page, 'Selected (3 of 3): 2020, 2024, 2026', 'a click on 2020')
+    await page.keyboard.press('Space')
+    await readoutShows(page, 'Selected (2 of 3): 2024, 2026', 'Space')
+    await cellAttribute(page, '2020', 'aria-selected', 'false', 'Space')
+    return 'multiselectable, a click adds in ascending order, a fourth year past maxSelected is not added, Space toggles off'
+  },
   async YearRangeCalendar(page) {
     await headingsAre(page, ['2020 – 2031'], 'on mount')
     await readoutShows(page, 'Model years: 2021 to 2024', 'on mount')
@@ -11101,6 +12216,25 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await readoutShows(page, 'Model years: 2026 to 2029', 'a backwards range')
     await cellAttribute(page, '2027', 'data-in-range', '', 'the committed range')
     return 'the range marked start, in range and end, two presses commit, a backwards range is ordered'
+  },
+  async YearRangeCalendarControlled(page) {
+    await readoutShows(page, 'Model years: 2021 to 2024', 'on mount')
+    await cellAttribute(page, '2021', 'data-range-start', '', 'on mount')
+    await page.locator('.host .button', { hasText: '2024 to 2026' }).click()
+    await readoutShows(page, 'Model years: 2024 to 2026', 'the 2024 to 2026 button')
+    await cellAttribute(page, '2025', 'data-in-range', '', 'the 2024 to 2026 button')
+    await cellAttribute(page, '2021', 'data-range-start', null, 'the 2024 to 2026 button')
+    await page.locator('.host .button', { hasText: 'Clear' }).click()
+    await readoutShows(page, 'Model years: none', 'the Clear button')
+    await cellAttribute(page, '2024', 'aria-selected', 'false', 'the Clear button')
+    await calendarCell(page, '2021').click()
+    await calendarCell(page, '2023').click()
+    await readoutShows(page, 'Model years: 2021 to 2023', 'two presses')
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Enter')
+    await readoutShows(page, 'Model years: 2022 to 2023', 'Enter, ArrowLeft, Enter')
+    return 'the buttons set and clear the value, two presses and the keyboard commit a range into the state'
   },
   async MonthField(page) {
     await fieldNamedBy(page, 'Expiry date')
@@ -11131,6 +12265,31 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await hiddenValueIs(page, '', 'Clear')
     return 'named by Field.Label, month and year segments of 24x32px or more with cc-exp-month, typing 12 advances and 2027 sets 2027-12 in a type="month" input, ArrowUp wraps, a month before min is invalid, Clear'
   },
+  async MonthFieldForm(page) {
+    await fieldNamedBy(page, 'Card expiry')
+    const submit = page.locator('.host button[type=submit]')
+    await submit.click()
+    await page.locator('.host .error').filter({ hasText: /\S/ }).waitFor({ timeout: 3000 })
+    if (await page.locator('.host .output').count()) throw new Error('submitted without a month')
+    await fieldSegment(page, 'month').click()
+    await page.keyboard.type('11')
+    await submit.click()
+    await page
+      .locator('.host .error', { hasText: 'Please fill in every part of the value.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('a partial month shows no incomplete message')
+      })
+    if (await page.locator('.host .output').count()) throw new Error('submitted a partial month')
+    await fieldSegment(page, 'year').click()
+    await page.keyboard.type('2029')
+    await submit.click()
+    const output = page.locator('.host .output')
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'expiry=2029-11') throw new Error(`submitted ${text}`)
+    return 'required blocks an empty and a partial month with their messages, submits expiry=2029-11'
+  },
   async YearField(page) {
     await fieldNamedBy(page, 'Birth year')
     if (JSON.stringify(await editableTypes(page)) !== JSON.stringify(['year']))
@@ -11156,6 +12315,57 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host .date-field-clear').click()
     await hiddenValueIs(page, '', 'Clear')
     return 'named by Field.Label, one year segment of 24x32px or more with bday-year, a type="number" input, typing, a year after max is invalid, Clear'
+  },
+  async YearFieldLimits(page) {
+    await fieldNamedBy(page, 'Founding year')
+    const described = await textsOf(
+      page,
+      await fieldSegment(page, 'year').getAttribute('aria-describedby'),
+    )
+    if (!described.some((t) => t.includes('From 1990 to 2026')))
+      throw new Error(`the segment is described by ${described.join(' + ') || 'nothing'}`)
+    const errors = page.locator('.host .error').filter({ hasText: /\S/ })
+    const selectAll = () =>
+      fieldSegment(page, 'year').evaluate((el) =>
+        (el as unknown as { setSelectionRange(a: number, b: number): void }).setSelectionRange(
+          0,
+          4,
+        ),
+      )
+    await fieldSegment(page, 'year').click()
+    await page.keyboard.type('1985')
+    await hiddenValueIs(page, '1985', 'typing 1985')
+    await errors.waitFor({ timeout: 3000 }).catch(() => {
+      throw new Error('1985 shows no error')
+    })
+    const below = (await errors.first().textContent())?.trim()
+    if ((await fieldSegment(page, 'year').getAttribute('aria-invalid')) !== 'true')
+      throw new Error('the segment is not aria-invalid before min')
+    await selectAll()
+    await page.keyboard.type('2030')
+    await hiddenValueIs(page, '2030', 'typing 2030')
+    await until(
+      page,
+      async () => (await errors.first().textContent())?.trim() !== below,
+      true,
+      () => 'the message after max is the one from before min',
+    )
+    await selectAll()
+    await page.keyboard.type('2010')
+    await hiddenValueIs(page, '2010', 'typing 2010')
+    await until(
+      page,
+      () => errors.count(),
+      0,
+      () => '2010 still shows an error',
+    )
+    await until(
+      page,
+      () => fieldSegment(page, 'year').getAttribute('aria-invalid'),
+      null,
+      () => 'the segment stays aria-invalid inside the range',
+    )
+    return 'the rule describes the segment, a year before min and after max shows its Field.Error and aria-invalid, inside the range clears them'
   },
   async MonthPicker(page) {
     await fieldNamedBy(page, 'Statement month')
@@ -11189,6 +12399,39 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('.host .date-field-clear').click()
     await hiddenValueIs(page, '', 'Clear')
     return 'named by Field.Label, trigger and popup "Choose month", opens on this month, Enter commits 2026-12 and names the trigger, the year view keeps the popup open, a month press commits, Close and Clear'
+  },
+  async MonthPickerLimits(page) {
+    await fieldNamedBy(page, 'Invoice month')
+    await openPicker(page, 'the trigger')
+    await pickerHeadingsAre(page, ['2026'], 'on open')
+    await until(
+      page,
+      () => page.locator('[role=dialog] .calendar-nav[data-disabled]').count(),
+      1,
+      (got) => `${got} navigation buttons are disabled in 2026, expected only Previous`,
+    )
+    await pickerCellAttribute(page, '2026-02', 'aria-disabled', 'true', 'before min')
+    await pickerCell(page, '2026-02').click({ force: true })
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('a press on February closed the popup')
+    await hiddenValueIs(page, '', 'a press on February')
+    await page.locator('[role=dialog] .calendar-nav').last().click()
+    await pickerHeadingsAre(page, ['2027'], 'Next')
+    await pickerCellAttribute(page, '2027-03', 'aria-disabled', 'true', 'after max')
+    await pickerCell(page, '2027-02').click()
+    await pickerClosed(page, 'a press on February 2027')
+    await hiddenValueIs(page, '2027-02', 'a press on February 2027')
+    await fieldSegment(page, 'month').click()
+    await page.keyboard.type('012026')
+    await hiddenValueIs(page, '2026-01', 'typing 01/2026')
+    await until(
+      page,
+      async () =>
+        (await page.locator('.host .date-field-input input[aria-invalid="true"]').count()) > 0,
+      true,
+      () => 'a typed month before min is not aria-invalid',
+    )
+    return 'min and max disable the months outside March 2026 to February 2027 and Previous at the first year, a press on a disabled month keeps the popup open, Next reaches the last month, a typed month before min is invalid'
   },
   async MonthRangePicker(page) {
     await fieldNamedBy(page, 'Reporting period')
@@ -11225,6 +12468,30 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await rangeValuesAre(page, 'End month', ['', ''], 'Clear')
     return 'inputs "Start month" and "End month", trigger "Choose months", This quarter and Last 6 months set from today and close, a backwards range is ordered and names the trigger, Clear empties both'
   },
+  async MonthRangePickerLimits(page) {
+    await fieldNamedBy(page, 'Planning window')
+    await readoutShows(page, 'Window: none', 'on mount')
+    await openPicker(page, 'the trigger')
+    await pickerHeadingsAre(page, ['2026'], 'on open')
+    await until(
+      page,
+      () => page.locator('[role=dialog] .calendar-nav[data-disabled]').count(),
+      2,
+      (got) => `${got} navigation buttons are disabled, expected both`,
+    )
+    await pickerCellAttribute(page, '2026-01', 'aria-disabled', 'true', 'before min')
+    await pickerCellAttribute(page, '2026-11', 'aria-disabled', 'true', 'after max')
+    await pickerCell(page, '2026-01').click({ force: true })
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Window: none', 'a press on January')
+    await pickerCell(page, '2026-03').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the first press closed the popup')
+    await pickerCell(page, '2026-06').click()
+    await pickerClosed(page, 'the second press')
+    await readoutShows(page, 'Window: 2026-03 to 2026-06', 'March to June')
+    return 'min and max disable January and November and both navigation buttons in the one year, a press on a disabled month does not start a range, March to June commits'
+  },
   async YearPicker(page) {
     await fieldNamedBy(page, 'Model year')
     await segmentTargetsOk(page)
@@ -11243,6 +12510,41 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('[role=dialog] .date-picker-close').click()
     await pickerClosed(page, 'Close')
     return 'named by Field.Label, trigger "Choose year", opens on this year in a page ending at max, Enter commits 2025 and names the trigger, Previous years and Close keep the value'
+  },
+  async YearPickerPages(page) {
+    await fieldNamedBy(page, 'Graduation year')
+    await openPicker(page, 'the trigger')
+    const span = async () => {
+      const heading =
+        (await page.locator('[role=dialog] .calendar-heading').first().textContent()) ?? ''
+      const [from, to] = heading.split('–').map((part) => Number(part.trim()))
+      return [from, to]
+    }
+    const [from, to] = await span()
+    if (to! - from! !== 5) throw new Error(`a page spans ${from} to ${to}, expected 6 years`)
+    await until(
+      page,
+      () => page.locator('[role=dialog] [role=gridcell]:not([aria-hidden])').count(),
+      6,
+      (got) => `the page shows ${got} years, expected 6`,
+    )
+    await until(
+      page,
+      () => page.locator('[role=dialog] table tr').count(),
+      2,
+      (got) => `the page has ${got} rows of 3, expected 2`,
+    )
+    await page.locator('[role=dialog] button[aria-label="Next years"]').click()
+    await until(
+      page,
+      async () => (await span())[0],
+      from! + 6,
+      (got) => `Next years starts at ${got}, expected ${from! + 6}`,
+    )
+    await pickerCell(page, String(from! + 8)).click()
+    await pickerClosed(page, 'a press on a year')
+    await hiddenValueIs(page, String(from! + 8), 'a press on a year')
+    return 'a page holds 6 years in 2 rows of 3, Next years moves by 6, a press commits the year'
   },
   async YearRangePicker(page) {
     await fieldNamedBy(page, 'Published')
@@ -11264,6 +12566,25 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.locator('[role=dialog] .date-picker-close').click()
     await pickerClosed(page, 'Close')
     return 'inputs "Start year" and "End year", trigger "Choose years", a page ending at max, a backwards range is ordered, Close'
+  },
+  async YearRangePickerLimits(page) {
+    await fieldNamedBy(page, 'Fiscal years')
+    await readoutShows(page, 'Fiscal years: none', 'on mount')
+    await openPicker(page, 'the trigger')
+    await pickerHeadingsAre(page, ['2012 – 2023'], 'on open')
+    await pickerCellAttribute(page, '2021', 'aria-disabled', 'true', 'after max')
+    await pickerCell(page, '2021').click({ force: true })
+    await page.waitForTimeout(100)
+    await readoutShows(page, 'Fiscal years: none', 'a press on 2021')
+    await pickerCell(page, '2014').click()
+    await page.waitForTimeout(100)
+    if (!(await pickerDialog(page).count())) throw new Error('the first press closed the popup')
+    await pickerCell(page, '2018').click()
+    await pickerClosed(page, 'the second press')
+    await readoutShows(page, 'Fiscal years: 2014 to 2018', '2014 to 2018')
+    await rangeValuesAre(page, 'Start year', ['2014'], '2014 to 2018')
+    await rangeValuesAre(page, 'End year', ['2018'], '2014 to 2018')
+    return 'min and max start the page at 2012 and disable the years after 2020, a press on a disabled year does not start a range, 2014 to 2018 commits'
   },
   async CalendarViews(page) {
     await readoutShows(page, 'View: day. Date: 2026-11-12', 'on mount')
@@ -11804,6 +13125,76 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       )
     if (!/70%/.test(clip)) throw new Error(`the fifth star's fill is clipped at ${clip}`)
     return 'one image named Rated 4.3 out of 5, four full stars and the fifth partial at 30% (clipped at 70% from the end), nothing focusable or with a role inside'
+  },
+  async RatingDisplayHalves(page) {
+    const roots = page.locator('.host [role=img]')
+    await roots.first().waitFor({ timeout: 3000 })
+    const count = await roots.count()
+    if (count !== 3) throw new Error(`${count} ratings, expected 3`)
+    const names = await roots.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))
+    if (names.join() !== 'Rated 4.5 out of 5,Rated 3.5 out of 5,Rated 2 out of 3')
+      throw new Error(`the ratings are named ${names.join(' / ')}`)
+    const want = [
+      'full full full full partial:50%',
+      'full full full partial:50% empty',
+      'full full empty',
+    ]
+    for (const [index, expected] of want.entries()) {
+      const fills = (
+        await roots
+          .nth(index)
+          .locator('.rating-item')
+          .evaluateAll((els) =>
+            els.map((el) => {
+              const fill = el.getAttribute('data-fill')
+              return fill === 'partial'
+                ? `partial:${(el as HTMLElement).style.getPropertyValue('--rating-item-fill')}`
+                : fill
+            }),
+          )
+      ).join(' ')
+      if (fills !== expected)
+        throw new Error(`rating ${index} fills ${fills}, expected ${expected}`)
+    }
+    await ratingTargetsOk(page)
+    return 'three images named Rated 4.5 out of 5, 3.5 out of 5 and 2 out of 3; the halves fill 50% of the partial item and the scale of three has three items'
+  },
+  async DirectionProvider(page) {
+    const thumb = page.locator('.host input[type=range]')
+    await thumb.waitFor({ timeout: 3000 })
+    const now = () => thumb.getAttribute('aria-valuenow')
+    const waitNow = (want: string) =>
+      page.waitForFunction(
+        (expected) =>
+          document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow') ===
+          expected,
+        want,
+        { timeout: 3000 },
+      )
+    if ((await now()) !== '30') throw new Error(`starts at ${await now()}`)
+    const track = (await page.locator('.host .slider-track').boundingBox())!
+    const fill = (await page.locator('.host .slider-indicator').boundingBox())!
+    if (Math.abs(fill.x + fill.width - (track.x + track.width)) > 2)
+      throw new Error('the fill does not end at the right edge of the track')
+    if (fill.width < track.width * 0.2 || fill.width > track.width * 0.4)
+      throw new Error(`the fill is ${fill.width} of ${track.width} wide at 30`)
+    // ArrowLeft raises the value in right-to-left.
+    await thumb.focus()
+    await page.keyboard.press('ArrowLeft')
+    await waitNow('31')
+    await page.keyboard.press('ArrowRight')
+    await waitNow('30')
+    // A click near the left end is a high value.
+    const control = (await page.locator('.host .slider-control').boundingBox())!
+    await page.mouse.click(control.x + control.width * 0.2, control.y + control.height / 2)
+    await page.waitForFunction(
+      () =>
+        Number(document.querySelector('.host input[type=range]')?.getAttribute('aria-valuenow')) >
+        70,
+      undefined,
+      { timeout: 3000 },
+    )
+    return 'the fill ends at the right edge, ArrowLeft raises 30 to 31 and ArrowRight lowers it, a click at 20% from the left gives a value above 70'
   },
   async FileUpload(page) {
     const dropzone = page.locator('.host .file-upload-dropzone')
@@ -13314,6 +14705,67 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       throw new Error('the checked swatch has no ring')
     return 'a radio group named Accent token of six 32px swatches named by their tokens, Info checked and the one Tab stop; a press checks Success, which has a ring'
   },
+  async ColorSwatchPickerForm(page) {
+    const group = page.locator('.host [role=radiogroup]')
+    await group.waitFor({ timeout: 3000 })
+    if (
+      (await textsOf(page, await group.getAttribute('aria-labelledby'))).join(' ') !==
+      'Accent token'
+    )
+      throw new Error('the group is not named by the Field label')
+    await colorTargetsOk(page)
+    const submit = page.locator('.host button[type=submit]')
+    await submit.click()
+    await page
+      .locator('.host .error', { hasText: 'Choose an accent token before you save.' })
+      .waitFor({ timeout: 3000 })
+      .catch(() => {
+        throw new Error('Save without a token shows no message')
+      })
+    if (await page.locator('.host .output').count()) throw new Error('submitted without a token')
+    await group.locator('[role=radio][aria-label="Success"]').click()
+    await checkedSwatchIs(group, 'Success', 'a press on Success')
+    await submit.click()
+    const output = page.locator('.host .output')
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'accent=#46a758') throw new Error(`submitted ${text}`)
+    await until(
+      page,
+      () => page.locator('.host .error', { hasText: /\S/ }).count(),
+      0,
+      () => 'the message stays after a save with a token',
+    )
+    return 'a group named Accent token; Save without a token shows the message and submits nothing; Success checked submits accent=#46a758 and the message goes'
+  },
+  async ColorSwatchPickerGrid(page) {
+    const group = page.locator('.host [role=radiogroup]')
+    await group.waitFor({ timeout: 3000 })
+    const radio = (name: string) => group.locator(`[role=radio][aria-label="${name}"]`)
+    await colorTargetsOk(page)
+    await checkedSwatchIs(group, 'Blue', 'on mount')
+    await attributeIs(radio('Yellow'), 'aria-disabled', 'true', 'on mount')
+    const rows = await group
+      .locator('[role=radio]')
+      .evaluateAll(
+        (els) =>
+          new Set((els as unknown as SegmentNode[]).map((el) => el.getBoundingClientRect().top))
+            .size,
+      )
+    if (rows !== 2) throw new Error(`the swatches are on ${rows} rows, expected 2`)
+    await radio('Yellow').click({ force: true })
+    await checkedSwatchIs(group, 'Blue', 'a press on the disabled Yellow')
+    await radio('Orange').click()
+    await checkedSwatchIs(group, 'Orange', 'a press on Orange')
+    await page.keyboard.press('ArrowRight')
+    await checkedSwatchIs(group, 'Lime', 'ArrowRight on Orange skips Yellow')
+    await readoutShows(page, 'Selected: Lime (#bdee63)', 'ArrowRight on Orange')
+    await radio('Gray').click()
+    await checkedSwatchIs(group, 'Gray', 'a press on Gray')
+    await page.keyboard.press('ArrowRight')
+    await checkedSwatchIs(group, 'Gray', 'ArrowRight on the last swatch')
+    return 'twelve swatches on two rows, Blue checked; the disabled Yellow ignores a press and ArrowRight from Orange lands on Lime; ArrowRight on Gray stays on Gray'
+  },
   async Tree(page) {
     const tree = page.locator('.host [role=tree]')
     await tree.waitFor({ timeout: 3000 })
@@ -13921,6 +15373,51 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
       'a press on the public checkbox',
     )
     return 'nine rows with level, position and size, Button.tsx indented past components; Left closes src and Right opens it; docs loads guide.md and api.md when it first opens; the public checkbox checks'
+  },
+  async TreegridControlled(page) {
+    const grid = page.locator('.host [role=treegrid]')
+    await grid.waitFor({ timeout: 3000 })
+    if ((await page.getByRole('treegrid', { name: 'Source files' }).count()) !== 1)
+      throw new Error('the treegrid is not named by its caption')
+    const row = (name: string) => grid.locator('tbody tr', { hasText: name })
+    const names = () =>
+      grid
+        .locator('tbody tr')
+        .evaluateAll((rows) =>
+          rows.map((el) => (el.querySelector('[role=rowheader]')?.textContent ?? '').trim()),
+        )
+    const rowsAre = (want: string[], step: string) =>
+      until(page, names, want, (got) => `${step}: the rows are ${got.join()}`)
+    await rowsAre(['app', 'routes', 'layout.tsx', 'content', 'README.md'], 'on mount')
+    await readoutShows(page, 'Open folders: 1 of 3', 'on mount')
+
+    await page.getByRole('button', { name: 'Expand all', exact: true }).click()
+    await rowsAre(
+      ['app', 'routes', 'home.tsx', 'about.tsx', 'layout.tsx', 'content', 'intro.md', 'README.md'],
+      'a press on Expand all',
+    )
+    await readoutShows(page, 'Open folders: 3 of 3', 'a press on Expand all')
+    await treeAttributeIs(row('routes'), 'aria-expanded', 'true', 'a press on Expand all')
+
+    await page.getByRole('button', { name: 'Collapse all', exact: true }).click()
+    await rowsAre(['app', 'content', 'README.md'], 'a press on Collapse all')
+    await readoutShows(page, 'Open folders: 0 of 3', 'a press on Collapse all')
+    await treeAttributeIs(row('app'), 'aria-expanded', 'false', 'a press on Collapse all')
+
+    await row('content').focus()
+    await page.keyboard.press('ArrowRight')
+    await treeAttributeIs(row('content'), 'aria-expanded', 'true', 'ArrowRight on content')
+    await rowsAre(['app', 'content', 'intro.md', 'README.md'], 'ArrowRight on content')
+    await readoutShows(page, 'Open folders: 1 of 3', 'ArrowRight on content')
+
+    await row('app').locator('.treegrid-toggle').click()
+    await treeAttributeIs(row('app'), 'aria-expanded', 'true', 'a press on the app toggle')
+    await rowsAre(
+      ['app', 'routes', 'layout.tsx', 'content', 'intro.md', 'README.md'],
+      'a press on the app toggle',
+    )
+    await readoutShows(page, 'Open folders: 2 of 3', 'a press on the app toggle')
+    return 'only app is open on mount; Expand all opens the three folders and Collapse all closes them, each with the readout counting them; ArrowRight and a toggle press open a folder and the readout follows'
   },
   async DataTableSelection(page) {
     const table = page.getByRole('table', { name: 'Recipients' })
@@ -15156,6 +16653,60 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await page.mouse.up()
     return 'named "Photo before and after editing", 50 ("50 percent"); Home 0, Shift+ArrowRight 10; a press at three quarters sets 75 and focuses; a drag from the Handle to a quarter 25'
   },
+  async ImageCompareVertical(page) {
+    const input = page.locator('.host input[type=range]')
+    const root = page.locator('.host .image-compare')
+    const divider = page.locator('.host .image-compare-divider')
+    await attributeIs(root, 'data-orientation', 'vertical', 'on mount')
+    await attributeIs(input, 'aria-orientation', 'vertical', 'on mount')
+    await inputValueIs(input, '50', 'on mount')
+    await input.focus()
+    await page.keyboard.press('ArrowDown')
+    await inputValueIs(input, '51', 'ArrowDown')
+    await page.keyboard.press('ArrowUp')
+    await inputValueIs(input, '50', 'ArrowUp')
+    await page.keyboard.press('Home')
+    await inputValueIs(input, '0', 'Home')
+    await pressAt(root, 0.5, 0.75)
+    await inputValueIs(input, '75', 'a press at three quarters of the height')
+    const at = await root.evaluate((el) =>
+      (el as unknown as AngleNode).style.getPropertyValue('--image-compare-position'),
+    )
+    if (at !== '75%') throw new Error(`75 writes --image-compare-position ${at}`)
+    const line = (await divider.boundingBox())!
+    const frame = (await root.boundingBox())!
+    if (line.width < line.height * 10) throw new Error('the divider is not a horizontal line')
+    const middle = line.y + line.height / 2 - frame.y
+    if (Math.abs(middle - frame.height * 0.75) > 3)
+      throw new Error(
+        `the divider is ${Math.round(middle)}px down a frame ${Math.round(frame.height)}px high`,
+      )
+    return 'a vertical comparison: data-orientation and aria-orientation vertical; ArrowDown 51, ArrowUp 50, Home 0; a press at three quarters of the height sets 75 and puts a horizontal Divider there'
+  },
+  async ImageCompareControlled(page) {
+    const input = page.locator('.host input[type=range]')
+    const root = page.locator('.host .image-compare')
+    const showing = (n: number, step: string) => readoutShows(page, `Showing ${n}% of Before`, step)
+    await inputValueIs(input, '50', 'on mount')
+    await showing(50, 'on mount')
+    await page.locator('.host button', { hasText: 'Before only' }).click()
+    await inputValueIs(input, '100', 'Before only')
+    await showing(100, 'Before only')
+    await page.locator('.host button', { hasText: 'After only' }).click()
+    await inputValueIs(input, '0', 'After only')
+    await showing(0, 'After only')
+    await page.locator('.host button', { hasText: 'Split' }).click()
+    await inputValueIs(input, '50', 'Split')
+    await showing(50, 'Split')
+    await pressAt(root, 0.25, 0.5)
+    await inputValueIs(input, '25', 'a press at a quarter')
+    await showing(25, 'a press at a quarter')
+    await input.focus()
+    await page.keyboard.press('End')
+    await inputValueIs(input, '100', 'End')
+    await showing(100, 'End')
+    return 'three buttons set the position to 100, 0 and 50 and the text follows; a press at a quarter sets 25 and End sets 100, and the text follows each'
+  },
   async PhoneInput(page) {
     const root = page.locator('.host .phone-input')
     const input = page.locator('.host .phone-input-input')
@@ -15207,6 +16758,62 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     )
     if (!back) throw new Error('focus did not return to the Trigger')
     return 'a group with a tel Input and a combobox Trigger that opens a dialog; 5551234567 gives +15551234567 in the United States; +49 30 123456 moves the country to DE; the picker lists 12 countries, "turk" leaves Türkiye, which keeps the digits (+9030123456) and returns focus to the Trigger'
+  },
+  async PhoneInputForm(page) {
+    const input = page.locator('.host .phone-input-input')
+    const submit = page.locator('.host button[type=submit]')
+    const output = page.locator('.host .output')
+    const errorIs = (text: string, step: string) =>
+      page
+        .locator('.host .error', { hasText: text })
+        .waitFor({ timeout: 3000 })
+        .catch(() => {
+          throw new Error(`${step}: no message "${text}"`)
+        })
+    await attributeIs(input, 'type', 'tel', 'on mount')
+    await submit.click()
+    await errorIs('Enter a phone number before you send.', 'Send without a number')
+    if (await output.count()) throw new Error('submitted without a number')
+    await input.click()
+    await page.keyboard.type('555')
+    await submit.click()
+    await errorIs('That number is too short or too long for the country.', 'Send with 555')
+    if (await output.count()) throw new Error('submitted a short number')
+    await input.click()
+    await page.keyboard.press('ControlOrMeta+A')
+    await page.keyboard.type('5551234567')
+    await submit.click()
+    await output.waitFor({ timeout: 3000 })
+    const text = (await output.textContent())?.trim()
+    if (text !== 'phone=+15551234567') throw new Error(`submitted ${text}`)
+    await until(
+      page,
+      () => page.locator('.host .error', { hasText: /\S/ }).count(),
+      0,
+      () => 'a message stays after a send with a full number',
+    )
+    return 'Send without a number shows "Enter a phone number before you send."; 555 shows the length message; 5551234567 submits phone=+15551234567 and the messages go'
+  },
+  async PhoneInputCountries(page) {
+    const root = page.locator('.host .phone-input')
+    const input = page.locator('.host .phone-input-input')
+    const trigger = page.locator('.host .phone-input-trigger')
+    const dialog = page.locator('[role=dialog]')
+    await attributeIs(root, 'data-country', 'FR', 'on mount')
+    await trigger.click()
+    await dialog.waitFor({ timeout: 3000 })
+    const names = await dialog
+      .locator('[role=option] .phone-input-name')
+      .evaluateAll((els) => (els as unknown as SegmentNode[]).map((el) => el.textContent))
+    if (names.join() !== 'Germany,France,Spain,Italy')
+      throw new Error(`the picker lists ${names.join() || 'nothing'}`)
+    await page.locator('[role=option]', { hasText: 'Spain' }).click()
+    await dialog.waitFor({ state: 'detached', timeout: 3000 })
+    await attributeIs(root, 'data-country', 'ES', 'choosing Spain')
+    await input.click()
+    await page.keyboard.insertText('+39 06 1234567')
+    await attributeIs(root, 'data-country', 'IT', 'inserting +39 06 1234567')
+    return 'France chosen on mount; the picker lists Germany, France, Spain, Italy in that order; choosing Spain sets ES and +39 moves the country to IT'
   },
   async BottomNavigation(page) {
     const nav = page.locator('.host .bottom-navigation')
@@ -15274,6 +16881,190 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     await links.nth(2).focus()
     await attributeIs(nav, 'data-collapsed', null, 'focus entering the bar')
     return 'named "Main", Home current with the height written in px; ArrowRight, End and Home move focus without wrapping; a scroll down sets data-collapsed with the height and the four links kept, a scroll back and focus entering the bar clear it'
+  },
+  async BottomNavigationRouter(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.bottom-navigation-link')
+    const title = host.locator('.bottom-navigation-title')
+    const address = host.locator('.bottom-navigation-address')
+    const url = page.url()
+    await countIs(links, 4, 'the Links')
+    await attributeIs(links.nth(0), 'aria-current', 'page', 'on mount')
+    await textIs(title, 'Home', 'on mount')
+    await textIs(address, '/home', 'on mount')
+    await links.nth(1).click()
+    await textIs(title, 'Search', 'a click on Search')
+    await textIs(address, '/search', 'a click on Search')
+    await attributeIs(links.nth(1), 'aria-current', 'page', 'a click on Search')
+    await attributeIs(links.nth(0), 'aria-current', null, 'a click on Search')
+    if (page.url() !== url) throw new Error(`a click navigated the page to ${page.url()}`)
+    await links.nth(2).focus()
+    await page.keyboard.press('Enter')
+    await textIs(title, 'Inbox', 'Enter on Inbox')
+    await textIs(address, '/inbox', 'Enter on Inbox')
+    await attributeIs(links.nth(2), 'aria-current', 'page', 'Enter on Inbox')
+    await attributeIs(links.nth(1), 'aria-current', null, 'Enter on Inbox')
+    if (page.url() !== url) throw new Error(`Enter navigated the page to ${page.url()}`)
+    return 'four hrefs that never navigate: a click on Search and Enter on Inbox change the address, the heading and the one aria-current Link while the page URL stays'
+  },
+  async BottomNavigationMore(page) {
+    const host = page.locator('.host')
+    const links = host.locator('a.bottom-navigation-link')
+    const more = host.getByRole('button', { name: 'More' })
+    const opened = host.locator('.bottom-navigation-card')
+    const menu = page.locator('[role=menu]')
+    await countIs(links, 4, 'the Links')
+    await textIs(opened, 'Last opened from More: nothing yet', 'on mount')
+    await links.nth(3).focus()
+    await page.keyboard.press('ArrowRight')
+    await focusIs(more, true, 'ArrowRight from Profile')
+    await page.keyboard.press('ArrowRight')
+    await focusIs(more, true, 'ArrowRight at the end')
+    await page.keyboard.press('ArrowLeft')
+    await focusIs(links.nth(3), true, 'ArrowLeft from More')
+    await more.focus()
+    await page.keyboard.press('Enter')
+    await menu.getByRole('menuitem', { name: 'Downloads' }).waitFor({ timeout: 3000 })
+    await countIs(menu.getByRole('menuitem'), 3, 'the menu')
+    await page.keyboard.press('Escape')
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await focusIs(more, true, 'Escape')
+    await more.click()
+    await menu.getByRole('menuitem', { name: 'Settings' }).click()
+    await page.waitForSelector('[role=menu]', { state: 'detached', timeout: 3000 })
+    await textIs(opened, 'Last opened from More: Settings', 'the Settings item')
+    return 'four Links and a More button in the fifth Item: the arrow keys reach it from Profile and come back, Enter opens a menu of three, Escape returns focus to More, and Settings is reported'
+  },
+  async BottomNavigationFloating(page) {
+    const host = page.locator('.host')
+    const phone = host.locator('.bottom-navigation-phone')
+    const nav = host.locator('.bottom-navigation')
+    const labels = host.locator('.bottom-navigation-label')
+    const scroller = host.locator('.bottom-navigation-page')
+    const gaps = async () => {
+      const [outer, bar] = await Promise.all([phone.boundingBox(), nav.boundingBox()])
+      if (!outer || !bar) throw new Error('the bar or the phone has no box')
+      return {
+        left: bar.x - outer.x,
+        right: outer.x + outer.width - bar.x - bar.width,
+        bottom: outer.y + outer.height - bar.y - bar.height,
+      }
+    }
+    const near = (value: number) => value >= 10 && value <= 15
+    const scrollTo = (share: number) =>
+      scroller.evaluate((el, at) => {
+        const box = el as unknown as {
+          scrollTop: number
+          scrollHeight: number
+          clientHeight: number
+        }
+        box.scrollTop = Math.round((box.scrollHeight - box.clientHeight) * at)
+      }, share)
+    const labelOpacity = () =>
+      labels
+        .first()
+        .evaluate(
+          (el) =>
+            (
+              globalThis as unknown as { getComputedStyle(e: unknown): { opacity: string } }
+            ).getComputedStyle(el).opacity,
+        )
+    const before = await gaps()
+    if (!near(before.left) || !near(before.right) || !near(before.bottom))
+      throw new Error(`the bar is not inside a 12px gap: ${JSON.stringify(before)}`)
+    const radius = await nav.evaluate((el) =>
+      parseFloat(
+        (
+          globalThis as unknown as { getComputedStyle(e: unknown): { borderTopLeftRadius: string } }
+        ).getComputedStyle(el).borderTopLeftRadius,
+      ),
+    )
+    if (radius < 20) throw new Error(`the bar's radius is ${radius}px`)
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    await until(page, labelOpacity, '1', (got) => `the labels are at opacity ${got} on mount`)
+    await scrollTo(0.8)
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll down')
+    await until(page, labelOpacity, '0', (got) => `the collapsed labels are at opacity ${got}`)
+    await countIs(host.locator('.bottom-navigation-link'), 4, 'the collapsed Links')
+    const collapsed = await gaps()
+    if (!near(collapsed.left) || !near(collapsed.bottom))
+      throw new Error(`the collapsed bar left its gap: ${JSON.stringify(collapsed)}`)
+    await scrollTo(1)
+    await attributeIs(nav, 'data-collapsed', null, 'the end of the page')
+    await until(
+      page,
+      async () => {
+        const [card, bar] = await Promise.all([
+          host.locator('.bottom-navigation-card').last().boundingBox(),
+          nav.boundingBox(),
+        ])
+        return !!card && !!bar && card.y + card.height <= bar.y + 1
+      },
+      true,
+      () => 'the last card is under the bar at the end of the page',
+    )
+    return 'a rounded bar 12px from both sides and the bottom; a scroll down fades the labels to icons and keeps the gap, the four Links and the end of the page clears the bar by the height plus the gap'
+  },
+  async BottomNavigationChat(page) {
+    const host = page.locator('.host')
+    const nav = host.locator('.bottom-navigation')
+    const scroller = host.locator('.bottom-navigation-messages')
+    const messages = host.locator('.bottom-navigation-message')
+    const input = host.getByLabel('Message', { exact: true })
+    const lastIsVisible = () =>
+      until(
+        page,
+        async () => {
+          const [last, list] = await Promise.all([
+            messages.last().boundingBox(),
+            scroller.boundingBox(),
+          ])
+          return (
+            !!last && !!list && last.y + last.height <= list.y + list.height + 1 && last.y >= list.y
+          )
+        },
+        true,
+        () => 'the last message is not in view at the bottom of the list',
+      )
+    await countIs(messages, 14, 'the messages')
+    await lastIsVisible()
+    await attributeIs(nav, 'data-collapsed', null, 'on mount')
+    const room = await scroller.evaluate((el) => {
+      const box = el as unknown as { scrollHeight: number; clientHeight: number }
+      return box.scrollHeight - box.clientHeight
+    })
+    if (room < 120) throw new Error(`the list scrolls ${room}px, too little to test`)
+    await scroller.evaluate((el) => {
+      const box = el as unknown as { scrollTop: number; scrollHeight: number; clientHeight: number }
+      box.scrollTop = -Math.round((box.scrollHeight - box.clientHeight) * 0.5)
+    })
+    await attributeIs(nav, 'data-collapsed', '', 'a scroll up')
+    await scroller.evaluate((el) => {
+      ;(el as unknown as { scrollTop: number }).scrollTop = 0
+    })
+    await attributeIs(nav, 'data-collapsed', null, 'a scroll back to the bottom')
+    await input.fill('On my way')
+    await input.press('Enter')
+    await countIs(messages, 15, 'the messages after Send')
+    await textIs(messages.last(), 'On my way', 'the sent message')
+    await inputValueIs(input, '', 'the input after Send')
+    await lastIsVisible()
+    const size = page.viewportSize()
+    if (!size) throw new Error('the page has no viewport size')
+    await input.focus()
+    await attributeIs(nav, 'data-keyboard-open', null, 'focus in the input with no keyboard')
+    await page.setViewportSize({ width: size.width, height: size.height - 300 })
+    await attributeIs(nav, 'data-keyboard-open', '', 'a shorter viewport with the input focused')
+    if (await nav.isVisible()) throw new Error('the bar stays visible while the keyboard is open')
+    await page.setViewportSize(size)
+    await attributeIs(nav, 'data-keyboard-open', null, 'the viewport back to its size')
+    await until(
+      page,
+      () => nav.isVisible(),
+      true,
+      () => 'the bar did not come back',
+    )
+    return 'fourteen messages from the bottom of a column-reverse list; a scroll up collapses the bar and a scroll back expands it; Enter sends and the new message stays in view; a shorter viewport with the input focused sets data-keyboard-open and hides the bar, and the original size brings it back'
   },
   async ImageCropper(page) {
     const host = page.locator('.host')
@@ -15986,6 +17777,27 @@ const interactions: Record<string, (page: Page) => Promise<string>> = {
     if (color !== 'rgb(102 153 204)') throw new Error(`--color is ${color}`)
     if (await page.locator('.host [tabindex]').count()) throw new Error('a swatch is focusable')
     return 'three images named blue, red, 50% transparent (data-transparent) and No color (data-empty), --color rgb(102 153 204), none focusable'
+  },
+  async ColorSwatchLabels(page) {
+    const swatches = page.locator('.host [role=img]')
+    await swatches.first().waitFor({ timeout: 3000 })
+    await until(
+      page,
+      () =>
+        swatches.evaluateAll((els) =>
+          (els as unknown as SegmentNode[]).map((el) => el.getAttribute('aria-label')).join('|'),
+        ),
+      'sky|red, 50% see-through|Not set',
+      (got) => `the swatches are named ${got}`,
+    )
+    if ((await swatches.nth(1).getAttribute('data-transparent')) === null)
+      throw new Error('the transparent swatch has no data-transparent')
+    if ((await swatches.nth(2).getAttribute('data-empty')) === null)
+      throw new Error('the empty swatch has no data-empty')
+    const captions = await page.locator('.host .muted').allTextContents()
+    if (captions.join('|') !== 'sky|red, 50% see-through|Not set')
+      throw new Error(`the captions are ${captions.join('|')}`)
+    return 'three images named by labels: sky, "red, 50% see-through" (data-transparent) and Not set (data-empty), each as its caption'
   },
   async Combobox(page) {
     const input = page.locator('.host .combobox-input')
