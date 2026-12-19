@@ -13,7 +13,7 @@ export default defineConfig(() => ({
 
 ### `default`
 
-The module, as `defineModule({ meta: { name: "auth" } })`. Its setup checks the options (a wrong value is a build error naming the key), refuses `@hamur/auth/server` in client code, adds the session endpoint and its hooks, and checks `auth.session.storage` against the mounts of the build's preset.
+The module, as `defineModule({ meta: { name: "auth", hooks: ["auth:singleUse"] } })`. Its setup checks the options (a wrong value is a build error naming the key), refuses `@hamur/auth/server` in client code, adds the session endpoint and its hooks, and checks `auth.session.storage` against the mounts of the build's preset.
 
 The session is sealed with the app key `HAMUR_KEY`. A built server without one does not start: `@hamur/auth needs HAMUR_KEY (run hamur create-key --env, or set it in the deployment)`. On cloudflare, vercel and netlify, where the server plugins run at the first request, that request answers the error. Under `hamur dev`, with no `HAMUR_KEY` in the environment and no line of `<rootDir>/.env` that sets it to a value, the module writes a new key to `.env` (in place of an empty `HAMUR_KEY=`, else appended) and logs `Wrote HAMUR_KEY to .env` once; when git does not ignore `.env` it also warns `.env holds HAMUR_KEY and is not ignored by git; add .env to .gitignore`. `auth.session.password` replaces the app key for the user session only (the check at start is then skipped).
 
@@ -114,6 +114,29 @@ export default definePlugin((server) => {
 })
 ```
 
+### `auth:singleUse`
+
+A build hook, typed on `HamurHooks` when the module is installed:
+
+```ts
+"auth:singleUse": (uses: string[]) => void | Promise<void>;
+```
+
+The build finds `consumeAuthToken`, `verifyTotp` and the passkey handlers in the server files of the app and its layers, not in a module. A module that spends a token itself adds the option of its own that brings the use, the one a person finds in the config, so the build checks the `session` mount for it and names that option:
+
+```ts
+import { defineModule } from "hamur/kit"
+
+export default defineModule<{ vouchers?: boolean }>({
+  meta: { name: "shop" },
+  setup(options, hamur) {
+    if (options.vouchers) hamur.hooks.hook("auth:singleUse", (uses) => void uses.push("shop.vouchers"))
+  },
+})
+```
+
+It runs at `build:before`, after the names the app itself uses; the first name is in the message: `@hamur/auth: shop.vouchers needs the session storage mount for single-use tokens; set storage.session`. The warning at start for `memory` and `fs` covers these uses too. `@hamur/cms` adds `cms.tenancy`.
+
 ### `<baseURL>_hamur/auth/session`
 
 `GET` answers the public session as JSON (`{}` when there is none), with `cache-control: private, no-store` and `Vary: Cookie`. `DELETE` calls `clearUserSession` and answers 204 with the cookie deleted. `DELETE` is under the origin check: a cross-site request answers 403 `Cross-origin request blocked`, so another site cannot log a user out.
@@ -188,7 +211,7 @@ function consumeAuthToken<T = unknown>(event: HamurEvent, token: string, purpose
 
 Tokens for email verification and magic links. `createAuthToken` seals `data` (with the app key, so it cannot be read or changed) for one `purpose` (1 to 111 visible ASCII characters) and `ttl` seconds (a positive integer, default 900); the token is base64url with dots, safe in a URL. `consumeAuthToken` returns `data` once, and spends the token before it returns, so call it only when the request is ready to finish (on the POST, not the GET a link opens): a token that is malformed, changed, expired, already used or made for another purpose throws the same 400 `Token expired or already used`, so the answer tells nothing more. A `verify-email` token does not open as `magic-link`. A bad `purpose` or `ttl` is a `TypeError`.
 
-Single use counts on the `session` storage mount (`increment` of `auth-token:<id>`), under the same rule as the passkey handlers: `redis`, `db` or `sqlite` without `encrypt`, or `memory` or `fs` on bun and node, where the server logs the one-process warning at start. An app with a server file that imports `consumeAuthToken` from `@hamur/auth/server` fails the build otherwise: `@hamur/auth: single-use tokens need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite` (`…; the "session" mount has encrypt, whose increment is not atomic; …`), and without a mount `@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session`. A mount made at run time is checked at the first call (a 500 with the same message). On cloudflare, mount `storage.session` on `db` over D1.
+Single use counts on the `session` storage mount (`increment` of `auth-token:<id>`), under the same rule as the passkey handlers: `redis`, `db`, `planetscale` or `sqlite` without `encrypt`, or `memory` or `fs` on bun and node, where the server logs the one-process warning at start. An app with a server file that imports `consumeAuthToken` from `@hamur/auth/server` fails the build otherwise: `@hamur/auth: consumeAuthToken needs an atomic increment for single-use tokens; the "session" mount uses cloudflare-kv on the cloudflare preset; set storage.session to dbStorage({}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage` (`…; the "session" mount has encrypt, whose increment is not atomic; …`), and without a mount `@hamur/auth: consumeAuthToken needs the session storage mount for single-use tokens; set storage.session`. A mount made at run time is checked at the first call (a 500 with the same message). On cloudflare, mount `storage.session` on `db` over D1.
 
 [`sendAuthLink`](#sendauthlink) mails such a token through `@hamur/mail`. A magic link with your own mailer:
 
@@ -636,7 +659,7 @@ export const passkey = defineHandler({
 - **Options.** A 32-byte challenge, the algorithms EdDSA (-8), Ed25519 (-19), ES256 (-7) and RS256 (-257), `attestation: "none"`, a 60 s timeout and `residentKey: "preferred"`. Registration needs `user: { userName, displayName? }` (strings of 1 to 256 characters); sign-in takes `user: { userName }` to offer that account's `allowCredentials`, or nothing for a discoverable sign-in.
 - **Who may add a passkey.** `user.id`, the user handle, is `getUserHandle`'s answer for an existing account (so one account keeps one handle), else 32 random bytes. The `userName` comes from the browser, so `getUserHandle` and `excludeCredentials` are called only after `validateUser` returned: for an existing account it must throw unless the request's user session is that account, and for a new account when the name is taken. `getUserHandle` without `validateUser` throws when the handler is made. `onSuccess` gets the handle from the sealed challenge, never from the browser.
 - **The challenge** is sealed in the flow cookie `__Host-hamur-webauthn-<h>` (`/auth/passkey` is `__Host-hamur-webauthn-5b4e7758ae274a7b`): `Max-Age=300; Path=/; HttpOnly; Secure; SameSite=Strict`, no `Domain`, read by that name only (under `hamur dev` on http, `hamur-webauthn-<h>` without `Secure`). Each challenge verifies once: the verify step counts it with `increment` on the `session` storage mount, so a captured cookie and response cannot be replayed.
-- **The `session` mount** must give an atomic increment: `redis`, `db` or `sqlite` without `encrypt`, or `memory` or `fs` on bun and node (one process: the server logs `@hamur/auth: single-use tokens and challenges count on the "session" mount (fs) in this process only; run one process, or mount storage.session on redis, db or sqlite` at start). Otherwise the build fails, and a mount made at run time fails the first call (a 500): `@hamur/auth: single-use challenges need an atomic increment; the "session" mount uses cloudflare-kv on the cloudflare preset; mount storage.session on redis, db or sqlite`, `…; the "session" mount has encrypt, whose increment is not atomic; …`, and without a mount `@hamur/auth: webAuthnAuthenticate needs the session storage mount for single-use challenges; set storage.session`.
+- **The `session` mount** must give an atomic increment: `redis`, `db`, `planetscale` or `sqlite` without `encrypt`, or `memory` or `fs` on bun and node (one process: the server logs `@hamur/auth: single-use tokens and challenges count on the "session" mount (fs) in this process only; run one process, or mount storage.session on redis, db or sqlite` at start). Otherwise the build fails, and a mount made at run time fails the first call (a 500): `@hamur/auth: webAuthnAuthenticate needs an atomic increment for single-use challenges; the "session" mount uses cloudflare-kv on the cloudflare preset; set storage.session to dbStorage({}) of @hamur/db/storage, or to redis, planetscale or sqlite of hamur/storage`, `…; the "session" mount has encrypt, whose increment is not atomic; …`, and without a mount `@hamur/auth: webAuthnAuthenticate needs the session storage mount for single-use challenges; set storage.session`.
 - **Verify** answers 400 `WebAuthn verification failed: <check>` naming the first check that failed: `type`, `challenge`, `origin` (also for `crossOrigin: true` or a `topOrigin`), `attestation`, `rpIdHash`, `userPresence`, `userVerification` (when `"required"`), `backupState`, `credentialId` (registration: no attested credential, or its id is not `rawId`), `algorithm`, `credential` (sign-in: not in the `allowCredentials` sent, or `getCredential` found none), `userHandle` (another account's, or none in a discoverable sign-in), `signature`, `signCount` (the counter did not grow; two zeros pass). Attestation `none` and `packed` self attestation are checked; any other format is taken as `none`. Sign-in also fails `backupState` when the BE flag differs from the stored `backupEligible`. Store `counter` and `backedUp` from sign-in's `onSuccess` in the credential. `excludeCredentials` needs `validateUser` (else a `TypeError` when the handler is made). The `transports` sent and stored keep only `usb`, `nfc`, `ble`, `smart-card`, `hybrid` and `internal`.
 
 ## `@hamur/auth/route-middleware`

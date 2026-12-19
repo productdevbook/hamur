@@ -2,20 +2,18 @@ import { describe, expect, test } from "bun:test"
 import { protectCssDir, restoreCssDir } from "./css-dir.ts"
 import { CSS_TARGET } from "./css-targets.ts"
 
-async function bundle(css: string, minify = false): Promise<string> {
+async function bundle(css: string, minify = false, cssTarget = CSS_TARGET): Promise<string> {
   const result = await Bun.build({
     entrypoints: ["/a/a.css"],
     files: { "/a/a.css": css },
     minify,
-    cssTarget: CSS_TARGET,
+    ...(cssTarget.length ? { cssTarget } : {}),
   })
   return (await result.outputs[0]!.text()).trim()
 }
 
-/** Every form Bun 1.4.5 lowers to `:lang()` rules, measured one declaration at a time. */
+/** Every form Bun lowers to `:lang()` rules for `CSS_TARGET`, measured one declaration at a time. */
 const LOWERED = [
-  ".x:dir(ltr){top:0}",
-  ".x:dir(rtl){top:0}",
   ".x{inset-inline:1px 2px}",
   ".x{inset-inline-start:1px}",
   ".x{inset-inline-end:1px}",
@@ -30,7 +28,7 @@ const LOWERED = [
   ".x{transition-property:inset-inline-end}",
 ]
 
-/** Logical properties Bun 1.4.5 writes as they are. */
+/** Logical properties Bun writes as they are. */
 const KEPT = [
   "inset-inline:1px",
   "inset-block:1px 2px",
@@ -64,16 +62,30 @@ const KEPT = [
   "transition-property:border-start-start-radius",
 ]
 
-const keeps = (css: string) => css.includes(":dir(")
-
-describe("Bun on its own lowers the logical forms to :lang() and keeps :dir() (oven-sh/bun#40361)", () => {
-  for (const css of LOWERED)
-    test(`${css} is ${keeps(css) ? "kept" : "lowered"}`, async () => {
-      expect((await bundle(css)).includes(":lang(")).toBe(!keeps(css))
-    })
+describe("Bun lowers the logical forms to :lang() for CSS_TARGET: when one fails, it goes from css-dir.ts", () => {
+  for (const css of LOWERED) test(css, async () => expect(await bundle(css)).toContain(":lang("))
 })
 
-describe("Bun still writes these logical properties as they are: when one fails, add it to css-dir.ts and LOWERED", () => {
+describe("Bun keeps the logical forms for its own targets (oven-sh/bun#40361)", () => {
+  for (const css of LOWERED) test(css, async () => expect(await bundle(css, false, [])).not.toContain(":lang("))
+})
+
+describe("Bun on its own keeps :dir()", () => {
+  for (const css of [
+    ".x:dir(ltr){top:0}",
+    ".x:dir(rtl){top:0}",
+    ".x:is(:dir(rtl),.y){top:0}",
+    ".x:not(:dir(ltr)){top:0}",
+  ])
+    for (const minify of [false, true])
+      test(`${css}${minify ? ", minified" : ""}`, async () => {
+        const text = await bundle(css, minify)
+        expect(text).not.toContain(":lang(")
+        expect(text.replace(/\s/g, "")).toContain(css.slice(0, css.indexOf("{")))
+      })
+})
+
+describe("Bun writes these logical properties as they are for CSS_TARGET too: when one fails, add it to css-dir.ts and LOWERED", () => {
   for (const declaration of KEPT)
     test(declaration, async () => {
       const text = await bundle(`.x{${declaration}}`)
@@ -85,12 +97,10 @@ describe("a protected stylesheet comes back as written", () => {
   for (const css of LOWERED)
     test(css, async () => {
       const held = protectCssDir(css)
-      expect(held).not.toMatch(
-        /:dir\(|(?<![\w-])(?:inset-inline-(?:start|end)|border-(?:start|end)-(?:start|end)-radius)/,
-      )
+      expect(held).not.toMatch(/(?<![\w-])(?:inset-inline-(?:start|end)|border-(?:start|end)-(?:start|end)-radius)/)
       const text = restoreCssDir(await bundle(held, true))
       expect(text).not.toContain(":lang(")
-      expect(text).not.toMatch(/-hamur-(?:inset|border)|:dirx-/)
+      expect(text).not.toMatch(/-hamur-(?:inset|border)/)
       expect(text.replace(/\s|;(?=})/g, "")).toBe(css.replace(/\s|;(?=})/g, "").replace(/([:,])\s+/g, "$1"))
     })
 

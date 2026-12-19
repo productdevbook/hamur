@@ -415,13 +415,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
   const virtual = (name: string) =>
     name.startsWith("#hamur/") || inside(name, buildDir) !== undefined || virtualId(name) !== undefined
 
-  // Bun 1.4.4's dev bundler loads a module again on each hot update once an onResolve matched its specifier, and keeps an HTML <script src> it matched unresolved.
-  const scanLoads = dev && target === "client"
-
-  /**
-   * What `check` refuses or redirects by the specifier alone. The `RegExp` deny entries have an `onResolve` each;
-   * the dev client leaves out the redirects, which Bun's dev bundler breaks (oven-sh/bun#19951).
-   */
+  /** What `check` refuses or redirects by the specifier alone. The `RegExp` deny entries have an `onResolve` each. */
   function resolveFilter(): RegExp {
     const named = [
       ...SERVER_MARKERS,
@@ -431,14 +425,12 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       ...(target === "client" ? [...serverTemplates(), AUTHZ_POLICIES_MODULE] : []),
       ...deny.filter((entry) => typeof entry === "string"),
     ].map((name) => `${escape(name)}(?:/|$)`)
-    const files = scanLoads
-      ? []
-      : [
-          ...(hamur.adapter?.serverComponent ? componentFiles().keys() : []),
-          ...(target === "server"
-            ? [...islandFiles().keys(), ...internalFiles()]
-            : [...islandFiles().values()].filter(({ library }) => library !== undefined).map(({ file }) => file)),
-        ]
+    const files = [
+      ...(hamur.adapter?.serverComponent ? componentFiles().keys() : []),
+      ...(target === "server"
+        ? [...islandFiles().keys(), ...internalFiles()]
+        : [...islandFiles().values()].filter(({ library }) => library !== undefined).map(({ file }) => file)),
+    ]
     const redirected = [
       ...(target === "server" || hamur.adapter?.clientComponent ? [`.*\\.client(?:\\.[^./\\\\]+)?$`] : []),
       ...(files.length ? [importTargets(hamur, files, target)] : []),
@@ -995,8 +987,6 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       if (real !== undefined && inside(real, clientComponentDir) !== undefined) return { path: file! }
       return { path: clientComponentModule(clientComponent) }
     }
-    // The dev client matches every `.client` specifier by its text (a new file appears while it runs); Bun leaves a match that resolves to nothing unresolved (oven-sh/bun#19951).
-    if (scanLoads && file && hamur.adapter?.clientComponent && clientFile.test(file)) return { path: file }
     const island = file ? islandFiles().get(file) : undefined
     const crossing = islandOutside(file, importer, real)
     if (crossing && target === "server") {
@@ -1145,7 +1135,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       scanned.add(importer)
       if (lasting) forget(importer)
       for (const { path: specifier } of imports) link(importer, { specifier, resolveDir })
-      if (scanLoads && file && inside(importer, buildDir) !== undefined) return undefined
+      if (dev && target === "client" && file && inside(importer, buildDir) !== undefined) return undefined
       const graph = target === "server" && file && inComponentGraph(importer)
       if (target === "server" && !graph) return undefined
       const facts = lexical()

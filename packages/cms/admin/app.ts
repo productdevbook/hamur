@@ -10,6 +10,7 @@ import { listPage } from "./list.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
 import { settingsPage } from "./settings.ts"
+import { allSitesLink } from "./sites.ts"
 import { usersPage } from "./users.ts"
 
 export type AdminPage =
@@ -59,6 +60,10 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
       ...(state.can.includes("Cms::users") ? [link("Users", "/users")] : []),
       link("Settings", "/settings"),
+      ...(state.platformRole
+        ? [el(doc, "li", {}, [el(doc, "a", { href: `${state.base}/platform` }, ["Platform"])])]
+        : []),
+      ...(state.allSites === undefined ? [] : [el(doc, "li", {}, [allSitesLink(doc, state.allSites)])]),
     ])
   const nav = el(doc, "nav", { "aria-label": "Admin" }, [links()])
   let writes = 0
@@ -116,6 +121,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                       api,
                       editable: state.can.includes("Cms::settings"),
                       collections: state.collections,
+                      domains: state.domains === true,
                     }).element
                   : collection && page.name === "list"
                     ? listPage({ ...context, collection }).element

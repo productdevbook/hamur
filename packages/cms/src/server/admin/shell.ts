@@ -1,8 +1,12 @@
 import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
+import { BASE_TENANT } from "hamur/server/internal"
 import { listCollections } from "../collections.ts"
 import { NOT_A_MEMBER, adminAccess, allows, siteActions, type CmsAction } from "./access.ts"
+import { hasDomains } from "./domains.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
+import { isPlatform, onBaseHost, PLATFORM_ONLY } from "./platform.ts"
+import { NO_DATABASES, offersSignup } from "./signup.ts"
 import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
@@ -18,6 +22,33 @@ export interface AdminState {
   separate?: boolean
   /** Why no one can be invited, shown in place of the form. */
   noInvites?: string
+  /** Set on a site with domains of its own, which the settings page then lists. */
+  domains?: true
+  /** With `cms.tenancy`, the page of the user's sites on the base host; unset on a site while the base site has no `url`. */
+  allSites?: string
+  /** Set on the base host for a user with the platform role, whose navigation links the platform page. */
+  platformRole?: true
+}
+
+/** What the prebuilt script reads on the platform page of the base host; the sites come from the API. */
+export interface PlatformState {
+  base: string
+  platform: true
+}
+
+/** What the prebuilt script reads on the page of the user's sites of the base host; the sites come from the API. */
+export interface SitesState {
+  base: string
+  sites: true
+}
+
+/** The state of each page the shell answers. */
+export type ShellState = AdminState | InviteState | SignupState | SitesState | PlatformState
+
+/** What the prebuilt script reads on the signup page of the base host. */
+export interface SignupState {
+  base: string
+  signup: { baseDomain: string }
 }
 
 /** What the prebuilt script reads on the page of an invite: its button posts the token of the page's URL. */
@@ -54,9 +85,21 @@ export async function editedCollections(
   return [...admin.collections, ...made.map(({ version: _, ...collection }) => collection)]
 }
 
-/** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. */
-export function adminShell(admin: AdminConfig, state: AdminState | InviteState, nonce?: string): string {
-  const title = "invite" in state ? `Join ${state.invite.site} as ${state.invite.role}` : "Admin"
+/**
+ * The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. Its referrer policy goes
+ * before the app's `Referrer-Policy` header, since a handoff opens only with the `Referer` of this host.
+ */
+export function adminShell(admin: AdminConfig, state: ShellState, nonce?: string): string {
+  const title =
+    "invite" in state
+      ? `Join ${state.invite.site} as ${state.invite.role}`
+      : "signup" in state
+        ? "Create a site"
+        : "platform" in state
+          ? "Sites"
+          : "sites" in state
+            ? "Your sites"
+            : "Admin"
   const json = JSON.stringify(state).replace(/</g, "\\u003c")
   return html`<!doctype html>
 <html lang="en">
@@ -64,6 +107,7 @@ export function adminShell(admin: AdminConfig, state: AdminState | InviteState, 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${title}</title>
 ${admin.assets.styles.map((href) => html`<link rel="stylesheet" href="${href}">`)}
 <script type="application/json" id="hamur-cms-admin">${unsafeHTML(json)}</script>
@@ -76,13 +120,23 @@ ${admin.assets.script === undefined ? "" : html`<script type="module" src="${adm
 `.value
 }
 
+/** The page of the user's sites: a path on the base host, and elsewhere on the origin of the base site's `url`, never a request's Host. */
+async function allSitesURL({ tenancy, siteOf }: AdminDeps, base: string, atBase: boolean): Promise<string | undefined> {
+  if (atBase) return `${base}/sites`
+  const url = tenancy && (await siteOf?.(BASE_TENANT))?.url
+  return url ? `${new URL(url).origin}${base}/sites` : undefined
+}
+
 const refused = (status: number, message: string) =>
   new Response(message, { status, headers: { "content-type": "text/plain; charset=utf-8", ...PRIVATE } })
 
 /**
  * An admin page: without a session, a 302 to `<admin.path>/sign-in`, which sends to the app's sign-in page and back; a user who is
  * no member of the request's tenant, 403; a member, the shell. `<admin.path>/invite` answers the user its link was mailed to the page
- * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too.
+ * whose button accepts, and anyone else a refusal; it writes nothing, since mail scanners open links too. `<admin.path>/signup`
+ * of the base host is open to every signed-in user with `cms.tenancy.signup`, `<admin.path>/sites` there to every signed-in user and
+ * `<admin.path>/platform` to the platform role, a member of the base site or not; anyone else gets 403. On another host the three are
+ * paths like any the admin does not have.
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
@@ -107,7 +161,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
       `${urlOf(admin.baseURL, `${admin.path}/sign-in`)}?redirect=${encodeURIComponent(`${path}${url.search}`)}`,
     )
   const nonce = typeof event.context.nonce === "string" ? event.context.nonce : undefined
-  const shell = (state: AdminState | InviteState) =>
+  const shell = (state: ShellState) =>
     new Response(adminShell(admin, state, nonce), {
       headers: { "content-type": "text/html; charset=utf-8", ...PRIVATE },
     })
@@ -117,17 +171,29 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     if (!("invite" in checked)) return refused(checked.status, checked.message)
     return shell({ base, invite: { site: deps.site(event).name, role: checked.invite.role } })
   }
+  if (path === `${admin.path}/signup` && offersSignup(event, deps)) {
+    if (deps.tenancy!.isolation === "database") return refused(501, NO_DATABASES)
+    return shell({ base, signup: { baseDomain: deps.tenancy!.baseDomain } })
+  }
+  const atBase = onBaseHost(event, deps)
+  if (path === `${admin.path}/sites` && atBase) return shell({ base, sites: true })
+  if (path === `${admin.path}/platform` && atBase)
+    return (await isPlatform(deps, user)) ? shell({ base, platform: true }) : refused(403, PLATFORM_ONLY)
   const db = deps.db()
   const tenant = deps.tenant(event)
   const access = await adminAccess(db, tenant, user)
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const missing = noInvites(event, deps)
+  const allSites = await allSitesURL(deps, base, atBase)
   return shell({
     base,
     user: access.user,
     can: await siteActions(event, tenant),
     collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
+    ...(hasDomains(event, deps) ? { domains: true as const } : {}),
+    ...(allSites === undefined ? {} : { allSites }),
+    ...(atBase && (await isPlatform(deps, user)) ? { platformRole: true as const } : {}),
     ...(admin.separate ? { separate: true } : {}),
   })
 }

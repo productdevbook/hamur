@@ -341,6 +341,28 @@ export default {
   })
 })
 
+test("a production setup returns only the imports the template reads, so one that only server code uses can go", async () => {
+  const source = `<script setup>
+import { serverOnly } from "hamur/app";
+import { db, dbName } from "./db.ts";
+import Card from "./card.ts";
+const read = serverOnly(() => db.all());
+let count = 1;
+</script>
+<template><Card>{{ dbName }}{{ count }}{{ read }}</Card></template>
+`
+  for (const target of ["client", "server"] as const) {
+    const returned = (await devClient(source, target, false))
+      .split("\n")
+      .find((line) => line.includes("__returned__ ="))!
+    expect(returned.match(/get [\w$]+/g)!.toSorted()).toEqual(["get Card", "get count", "get dbName"])
+    expect(
+      Object.keys(new Function("dbName", "Card", "read", "count", `${returned}; return __returned__`)()),
+    ).toContain("read")
+  }
+  expect(await devClient(source)).toContain("get db() { return db }")
+})
+
 describe("DevOnly in a production build", () => {
   const source = `<script setup lang="ts">\nimport { DevOnly as Dev } from "@hamur/adapter-vue";\n</script>\n\n<template>\n  <Dev>\n    <p>DEVONLY_MARKER_C610</p>\n    <template #fallback><p>dev-fallback</p></template>\n  </Dev>\n</template>\n`
 

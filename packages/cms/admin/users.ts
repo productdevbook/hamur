@@ -2,13 +2,14 @@ import type { AdminInvite } from "../src/server/admin/invites.ts"
 import type { DashboardContext } from "./dashboard.ts"
 import { segment } from "./api.ts"
 import { button, el } from "./dom.ts"
+import { membersSection } from "./members.ts"
 
 export interface UsersContext extends DashboardContext {
   /** Why no one can be invited, shown in place of the form. */
   noInvites?: string | undefined
 }
 
-/** The invites of the site that wait for an answer, each with its Cancel button, and the form that mails one. */
+/** The members of the site, the invites that wait for an answer, each with its Cancel button, and the form that mails one. */
 export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTMLElement; loaded: Promise<void> } {
   const email = el(doc, "input", {
     name: "email",
@@ -71,12 +72,14 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
     await load()
   })
 
+  const members = membersSection({ doc, api, notice, changed: load })
   const element = el(doc, "section", { class: "cms-page" }, [
     el(doc, "h1", {}, ["Users"]),
     noInvites === undefined ? form : el(doc, "p", { class: "cms-notice" }, [noInvites]),
     notice,
+    members.element,
     el(doc, "h2", {}, ["Pending invites"]),
-    el(doc, "table", { class: "cms-list" }, [
+    el(doc, "table", { class: "cms-list cms-invites" }, [
       el(doc, "thead", {}, [
         el(
           doc,
@@ -88,5 +91,5 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
       body,
     ]),
   ])
-  return { element, loaded: load() }
+  return { element, loaded: Promise.all([load(), members.loaded]).then(() => {}) }
 }

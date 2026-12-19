@@ -4,7 +4,8 @@ import type { Answered } from "../feeds.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { Announcement } from "../publish.ts"
-import type { CmsUsers } from "../../types.ts"
+import type { DnsFetch } from "../dns.ts"
+import type { AdminTenancy, CmsUsers } from "../../types.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
 export interface AdminCollection {
@@ -68,6 +69,14 @@ export interface AdminDeps {
   feedsSaved?(tenant: string): void
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
+  /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */
+  tenancy?: AdminTenancy
+  /** The site of `site.tenants` or the base site with id `tenant`, for the list of the user's sites and the link to it. */
+  siteOf?(tenant: string): Promise<{ name?: string | undefined; url?: string | undefined } | undefined>
+  /** The address that signs the session's user in to the admin of `tenant`, for a signup and the list of the user's sites; made on the base host only. */
+  handoff?(event: HamurEvent, tenant: string): Promise<string>
+  /** How `cms.tenancy.dnsResolver` is asked; default `fetch`. */
+  fetch?: DnsFetch
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

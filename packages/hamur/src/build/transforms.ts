@@ -7,13 +7,13 @@ import { adapterLabel } from "../adapter/load.ts"
 import { adapterLabelOf, adapterPackageOf, kitState } from "../kit/context.ts"
 import { isInside } from "../dev/watch.ts"
 import { runtimeName } from "../presets/index.ts"
-import { sqliteGuardStep } from "./assets.ts"
+import { oneTypeStep, sqliteGuardStep } from "./assets.ts"
 import { assetUrlStep } from "./asset-url.ts"
 import { asyncDataHandlerStep } from "./async-data-handlers.ts"
 import { callSiteStep, type CallSiteScope } from "./call-sites.ts"
 import type { HamurContext } from "./context.ts"
 import { cssDirStep } from "./css-dir.ts"
-import { cssImportsStep, cssRulesStep } from "./css-rules.ts"
+import { cssImportsStep } from "./css-imports.ts"
 import { dynamicImportStep } from "./dynamic-import.ts"
 import { envReadsStep } from "./env-reads.ts"
 import { featuresStep } from "./features.ts"
@@ -175,7 +175,7 @@ export function dropCachedTransforms(hamur: HamurContext, file: string): void {
  * The transform chain on `plugins` for one build side: (0) the loader steps (`hamur:functions`, `hamur:mdx`, `hamur:island-only`
  * in a server build, the adapters' transforms), (1) `enforce: "pre"` transforms, (2) transforms without `enforce`, (3) the core transforms
  * (`hamur:features` and `hamur:island-hot` in the dev client, `hamur:load-headers` on the client side, `hamur:dynamic-import`, `hamur:glob`, `hamur:worker`
- * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:css-rules` on the client side, (6) the checks, each group in registration order.
+ * on the client side, `hamur:asset-url`, `hamur:async-data-handlers` in a static client build), (4) call sites, (5) `enforce: "post"` transforms, `hamur:css-imports` and `hamur:css-dir` on the client side, (6) the checks, each group in registration order.
  */
 export function withTransforms(
   hamur: HamurContext,
@@ -200,7 +200,7 @@ export function withTransforms(
     hamur.options.build.extractAsyncDataHandlers &&
     runtimeName(hamur.options.preset) === "static"
   const checks = [
-    ...(client && !hamur.options.dev ? [sqliteGuardStep(hamur)] : []),
+    ...(client ? [hamur.options.dev ? oneTypeStep(hamur) : sqliteGuardStep(hamur)] : []),
     ...(warn ? [envReadsStep(hamur.options.rootDir, warn)] : []),
     ...(foreignIslands(hamur).length ? [islandImportsStep(hamur)] : []),
     guard.importScan,
@@ -221,7 +221,7 @@ export function withTransforms(
     ...(extract ? [asyncDataHandlerStep(hamur)] : []),
     callSiteStep(callSiteScope(hamur, target)),
     ...group("post"),
-    ...(client ? [cssImportsStep(hamur.options.rootDir), cssDirStep, cssRulesStep] : []),
+    ...(client ? [cssImportsStep(hamur.options.rootDir), cssDirStep] : []),
     ...checks,
   ]
   let cache: ChainCache | undefined

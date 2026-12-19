@@ -11,11 +11,12 @@ import {
   SKIPPED,
   type CachedResponse,
 } from "./cache.ts"
+import { cacheSite } from "./utils.ts"
 import { checkCacheTag, pathTag } from "./cache-tag.ts"
 import { shown } from "./cache-key.ts"
 import { requestStore } from "./context.ts"
 import { skipsCaches } from "./draft.ts"
-import { createEvent, reportError } from "./event.ts"
+import { createEvent, eventInternals, reportError, type HamurEvent } from "./event.ts"
 import { sharedCredential, takeLive, type BufferedAnswer, type FetchCacheCall } from "./fetch.ts"
 import type { ServerCacheOptions } from "../shared/fetch.ts"
 
@@ -82,7 +83,14 @@ async function filled(response: Response, signal: AbortSignal | undefined, tiers
   return { status: response.status, statusText: response.statusText, headers: [...response.headers], body: read }
 }
 
-/** The `serverCache` of a `$fetch` `GET` or `HEAD` call, keyed `fetch:<sha256(method, URL, varies)>`. */
+/** The event of a call made by no request, for its cache fork. */
+function noRequest(url: string): HamurEvent {
+  const event = createEvent(new Request(url))
+  eventInternals(event).client = null
+  return event
+}
+
+/** The `serverCache` of a `$fetch` `GET` or `HEAD` call, keyed `fetch:<sha256(method, URL, varies)>`; an in-process call of an app with tenants has `cacheSite` in front, since the answer is its tenant's. */
 export async function cacheFetch({
   options,
   method,
@@ -102,16 +110,14 @@ export async function cacheFetch({
   const current = event ?? requestStore()?.event
   if (skipsCaches(current)) return run()
   const implicit = path === undefined ? undefined : pathTag(path)
-  const key = [`${method} ${url}`, ...varies.map((name) => `${name}: ${headers.get(name) ?? ""}`)].join("\n")
+  const site =
+    path === undefined || !current || eventInternals(current).tenant === undefined ? [] : [cacheSite(current)]
+  const key = [...site, `${method} ${url}`, ...varies.map((name) => `${name}: ${headers.get(name) ?? ""}`)].join("\n")
   const stored = await entries.get(
     [key],
     // the in-process request runs below a fork carrying the fill, so the tags of the caches it reads join this entry
     async (signal, fill) =>
-      filled(
-        await run(signal, cacheFork(current ?? createEvent(new Request(url)), [], signal, fill)),
-        signal,
-        entries.tiers(),
-      ),
+      filled(await run(signal, cacheFork(current ?? noRequest(url), [], signal, fill)), signal, entries.tiers()),
     current ? (promise) => current.waitUntil(promise) : () => {},
     (error) => void reportError(current, error, "cache", { handled: false }),
     storable,

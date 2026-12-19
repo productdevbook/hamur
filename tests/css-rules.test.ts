@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import { createApp, linkPackages } from "./utils/app.ts"
+import { LOST } from "./utils/css-cases.ts"
 import { devFixture, outputText } from "./utils/vite-compat.ts"
 
 const cleanups: Array<() => Promise<void>> = []
@@ -12,14 +13,27 @@ afterAll(async () => {
 })
 
 const css = (name: string) => `.d{--${name}-one:1}.x{color:red}.d{--${name}-two:1}`
-const names = (name: string) => [`--${name}-one`, `--${name}-two`]
+const PROPERTY = /--(?=[a-z]:\d)/g
+/** Each stylesheet of `LOST` with custom properties no other has. */
+const cases = (kind: string) =>
+  LOST.map(([, text], index) => text.replace(PROPERTY, `--${kind}${index}-`)).filter((text) =>
+    text.includes(`--${kind}`),
+  )
+const names = (kind: string) => cases(kind).flatMap((text) => text.match(/--\w+-[a-z](?=:)/g)!)
 
 test("hamur build keeps the custom properties of a selector written twice, in a stylesheet, a CSS module and ?inline", async () => {
+  const files = (kind: string, suffix: string) =>
+    Object.fromEntries(cases(kind).map((text, index) => [`app/pages/${kind}${index}${suffix}`, text]))
+  const imports = cases("page").map(
+    (_, index) =>
+      `import "./page${index}.css";\nimport part${index} from "./part${index}.module.css";\nimport text${index} from "./text${index}.css?inline";\n`,
+  )
+  const used = imports.flatMap((_, index) => [`part${index}.d`, `text${index}`])
   const app = await createApp({
-    "app/pages/page.css": css("page"),
-    "app/pages/part.module.css": css("part"),
-    "app/pages/text.css": css("text"),
-    "app/pages/index.ts": `import "./page.css";\nimport part from "./part.module.css";\nimport text from "./text.css?inline";\nexport default () => part.d + text;\n`,
+    ...files("page", ".css"),
+    ...files("part", ".module.css"),
+    ...files("text", ".css"),
+    "app/pages/index.ts": `${imports.join("")}export default () => [${used.join(", ")}].join("");\n`,
   })
   cleanups.push(app.cleanup)
   await linkPackages(app.root)
@@ -28,9 +42,9 @@ test("hamur build keeps the custom properties of a selector written twice, in a 
   for (const name of [...names("page"), ...names("part"), ...names("text")]) expect(text).toContain(name)
 }, 60_000)
 
-test("hamur dev keeps them in a stylesheet PostCSS wrote", async () => {
+test("hamur dev keeps them, and :dir(), in a stylesheet PostCSS wrote", async () => {
   const dev = await devFixture("css-postcss", "Local:", async (root) => {
-    await writeFile(join(root, "app/kept.css"), css("dev"))
+    await writeFile(join(root, "app/kept.css"), `${css("dev")}.side:dir(rtl){top:0}`)
     await writeFile(
       join(root, "app/pages/kept.tsx"),
       `import "../kept.css";\n\nexport default function Kept() {\n  return <main>kept</main>;\n}\n`,
@@ -47,4 +61,5 @@ test("hamur dev keeps them in a stylesheet PostCSS wrote", async () => {
     "the stylesheet",
   )
   expect(text).toContain("--dev-one")
+  expect(text.replace(/\s/g, "")).toContain(".side:dir(rtl){top:0")
 }, 90_000)

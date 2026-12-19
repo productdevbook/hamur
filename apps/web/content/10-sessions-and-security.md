@@ -164,7 +164,7 @@ The route rule `cors` does the same for every path under a pattern, ahead of ser
 
 The count is only as good as two settings:
 
-- **The client address.** `getRequestIP` is the address the platform reports. Behind a proxy that you control, set `server.requestIP: { xForwardedFor: true, trustedHops: <the number of proxies> }`, or every request is the proxy's. One setting serves `rateLimit`, `ipRestriction`, the fingerprint and Turnstile. A request without a readable address counts under one key and logs a warning once.
+- **The client address.** `getRequestIP` is the address the platform reports. Behind a proxy that you control, set `server.requestIP: { xForwardedFor: true, trustedHops: <the number of proxies> }`, or every request is the proxy's. One setting serves `rateLimit`, `ipRestriction`, the fingerprint and Turnstile. A request without a readable address counts under one key and logs a warning once. `rateLimit` with the key `"ip"` or `"fingerprint"` counts an in-process `$fetch` under the address of the request that made it, and does not count one that no request made, such as a task's.
 - **The storage.** Counts live on the storage mount `ratelimit`, in memory when the config mounts none, so each process counts alone (each isolate, on Workers). Mount `storage.ratelimit` on `redis`, `db` or `sqlite` to count across instances; the cloudflare, vercel and netlify builds warn while it is in memory.
 
 @include samples/security/limits-config.ts

@@ -179,6 +179,12 @@ const STYLESHEET = /(?:^|\s)stylesheet(?:\s|$)/i
 const isStylesheet = (element: Element): boolean =>
   element.localName === "style" || (element.localName === "link" && STYLESHEET.test(element.getAttribute("rel") ?? ""))
 
+/** The element of `present` in front of which the missing stylesheet `keys[at]` of the next page goes: that of the first key after it. */
+export function followingSheet<T>(keys: readonly string[], at: number, present: ReadonlyMap<string, T>): T | undefined {
+  const key = keys.slice(at + 1).find((later) => present.has(later))
+  return key === undefined ? undefined : present.get(key)
+}
+
 /** On the stylesheet of a document's component, which stays for the life of the document. */
 const COMPONENT_SHEET = "data-hamur-component"
 
@@ -333,11 +339,12 @@ export default function startSwaps(host: SwapHost): void {
       present.set(key, element)
       keys.set(element, key)
     }
-    const wanted = new Set<string>()
-    for (const element of [...next.head.children]) {
-      if (!isStylesheet(element)) continue
-      const key = stylesheetKey(element, next.baseURI)
-      wanted.add(key)
+    const { baseURI } = next
+    const sheets = [...next.head.children].filter(isStylesheet)
+    const order = sheets.map((element) => stylesheetKey(element, baseURI))
+    const wanted = new Set(order)
+    for (const [at, element] of sheets.entries()) {
+      const key = order[at]!
       const have = present.get(key)
       if (have) {
         if (owners.has(have)) {
@@ -353,12 +360,14 @@ export default function startSwaps(host: SwapHost): void {
         components.push(copy)
       }
       if (copy.localName === "link") {
-        copy.setAttribute("href", new URL(element.getAttribute("href") ?? "", next.baseURI).href)
+        copy.setAttribute("href", new URL(element.getAttribute("href") ?? "", baseURI).href)
         linkLoads.set(copy, loaded(copy))
       }
       owners.set(copy, signal)
       added.push(copy)
-      document.head.append(copy)
+      const following = followingSheet(order, at, present)
+      if (following) following.before(copy)
+      else document.head.append(copy)
       present.set(key, copy)
     }
     await Promise.race([Promise.all(added.map((element) => linkLoads.get(element))), aborted(signal)])

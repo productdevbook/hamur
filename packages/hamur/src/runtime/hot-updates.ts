@@ -87,9 +87,10 @@ const shape = (module: unknown): string[] | undefined =>
     : undefined
 
 /**
- * Bun's dev bundler can report a module it did not change in the first update after a page loads, which runs it again and
- * makes a component that compares its imports remount. A module with the code the page has, written in `bundle` (the text
- * of the script the page loaded) or sent by an earlier update, is left out of the update; until `bundle` is read, none is.
+ * A request for a page whose build failed makes Bun's dev server build the whole page again and send the open pages every module
+ * that did not fail, also those nobody changed, which would run the framework and the UI library a second time. A module with
+ * the code the page has, written in `bundle` (the text of the script the page loaded) or sent by an earlier update, is left
+ * out of the update; until `bundle` is read, none is. See oven-sh/bun#51235.
  */
 export function skipUnchangedModules(bundle: Promise<string>): { stop(): void } {
   let initial: string | undefined

@@ -10,6 +10,7 @@ import { adoptIslandChunks, hydrateElement, type SharedIslandContext } from "./i
 import startSwaps, {
   executesScript,
   fetchDocument,
+  followingSheet,
   hashEntry,
   keepAnnouncer,
   persistedOf,
@@ -223,6 +224,18 @@ test("a stylesheet is the same across documents by its resolved href and media, 
   expect(stylesheetKey(style("p{}"), "https://example.test/")).not.toBe(
     stylesheetKey(style("a{}"), "https://example.test/"),
   )
+})
+
+test("a missing stylesheet goes in front of the first later one of the next page that is there, else last", () => {
+  const present = new Map([
+    ["global", 0],
+    ["component", 1],
+    ["old-page", 2],
+  ])
+  const order = ["global", "layout", "component", "page"]
+  expect(followingSheet(order, 1, present)).toBe(1)
+  expect(followingSheet(order, 3, present)).toBeUndefined()
+  expect(followingSheet(["first", "gone", "global"], 0, present)).toBe(0)
 })
 
 /** A parsed document with an import map and a payload, enough for `sameBuild`. */

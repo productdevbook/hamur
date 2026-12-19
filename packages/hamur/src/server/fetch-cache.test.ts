@@ -8,6 +8,8 @@ import { createEvent, eventInternals, type HamurEvent } from "./event.ts"
 import { createFetch, setFetchCache, type AppFetch } from "./fetch.ts"
 import { FetchError } from "../shared/fetch.ts"
 import { cacheFetch } from "./fetch-cache.ts"
+import { resolveSite, siteBase, type SiteTenant } from "../shared/site.ts"
+import { createTenantResolver, resolveRequestTenant } from "./tenant-source.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import type { ServerHooks } from "./plugin.ts"
 import { mountStorage, unmountStorage, useStorage } from "./storage/index.ts"
@@ -73,6 +75,33 @@ test("a serverCache call forwards no visitor cookie or authorization, and two vi
     }),
   ).toEqual({ n: 2 })
   expect(calls()).toBe(2)
+})
+
+test("an in-process call has an entry per tenant, also when a proxy sends every host to one", async () => {
+  const { app } = upstream()
+  const site = resolveSite(siteBase({ url: "https://example.com" }, "production"), {}, "bun")
+  const answers: Record<string, SiteTenant & { id: string }> = {
+    "a.com": { id: "a", hosts: ["a.com"], url: "https://a.com" },
+    "b.com": { id: "b", hosts: ["b.com"], url: "https://b.com" },
+  }
+  const ask = async (host: string) => {
+    const event = createEvent(new Request("http://internal:3000/page", { headers: { "x-forwarded-host": host } }), {
+      trustProxy: true,
+    })
+    const resolver = createTenantResolver({
+      site,
+      tenants: new Map(),
+      source: { lookup: async (name) => answers[name] },
+      baseHosts: () => ["example.com"],
+      warn() {},
+      error() {},
+    })
+    await resolveRequestTenant(resolver, event)
+    return createFetch({ local: () => app, event })("/api/x", { serverCache: { maxAge: 60 } })
+  }
+  expect([await ask("a.com"), await ask("b.com"), await ask("a.com")]).toEqual([{ n: 1 }, { n: 2 }, { n: 1 }])
+  answers["a.com"] = { ...answers["a.com"]!, url: "https://new.com" }
+  expect(await ask("a.com")).toEqual({ n: 3 })
 })
 
 test("a serverCache call hands no set-cookie to the page, and an answer with set-cookie is not stored", async () => {

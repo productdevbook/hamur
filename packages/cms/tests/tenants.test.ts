@@ -58,9 +58,17 @@ const TABLES = [
 const hookHost = (site: Site) => "hook-" + site.id + ".test"
 const hookSecret = (id: string) => "whsec_" + btoa(("key-of-" + id).padEnd(32, "k"))
 
-/** What no answer of a site's host may hold of another site: its words, its ids, its collection and its webhook. */
+/** What no answer of a site's host may hold of another site: its words, its ids, its collection, the token of its domains and its webhook. */
 const secretsOf = (site: Site) =>
-  [site.mark, "only-" + site.id, "events" + site.id, site.hash, hookHost(site), site.hook].filter(Boolean)
+  [
+    site.mark,
+    "only-" + site.id,
+    "events" + site.id,
+    "claim-of-" + site.id,
+    site.hash,
+    hookHost(site),
+    site.hook,
+  ].filter(Boolean)
 
 /** A request, and whose credentials it carries when it is sent to a host that is not the one they were made on. */
 interface Ask {
@@ -90,6 +98,8 @@ interface Row {
   /** The request that names the owner's data. A row that is shared names none, so every host gets the same one. */
   ask: (owner: Site) => Ask
   shared?: boolean
+  /** The ids of the sites the row asks and is asked for, where the others have no such route. Default every site. */
+  on?: string[]
   /** The status the owner's host answers (every host's, when the row is shared). Default 200. */
   own?: number
   /** The status another host answers to the owner's request. Default the same as "own". */
@@ -107,7 +117,14 @@ interface Row {
 }
 
 const admin = (path: string) => "/admin/api/" + path
+/** Without the apostrophe, which an HTML error page escapes. */
+const BASE_ONLY = "admin is made on the base host only"
+const FOREIGN_LINK =
+  "This link was not opened from your list of sites. Open the site's admin from there, or sign in on this site."
 const only = (site: Site) => "only-" + site.id
+
+/** The sites signup made, which have domains of their own. */
+const SIGNED_UP = ["s", "mu"]
 
 const API = "/api/_cms/"
 const FOREIGN = { token: "This token is not valid for this site", session: "This session is not valid for this site" }
@@ -533,6 +550,170 @@ const ROWS: Row[] = [
     shows: (s) => only(s),
   },
   {
+    route: "GET admin/api/domains",
+    ask: () => ({ path: admin("domains") }),
+    shared: true,
+    on: SIGNED_UP,
+    shows: (s) => "hamur-verify=claim-of-" + s.id,
+  },
+  {
+    route: "GET admin/api/domains of a site that has none of its own",
+    ask: () => ({ path: admin("domains") }),
+    shared: true,
+    on: ["a", "base"],
+    own: 404,
+  },
+  {
+    route: "POST admin/api/domains/<own>/check of a domain both sites added",
+    ask: (o) => ({ path: admin("domains/" + o.host + "/check"), method: "POST", json: {} }),
+    on: SIGNED_UP,
+    other: 409,
+    says: "is the domain of another site, whose TXT record is still at",
+    refused: true,
+  },
+  {
+    route: "PATCH admin/api/domains/only-<own>.test",
+    ask: (o) => ({ path: admin("domains/" + only(o) + ".test"), method: "PATCH", json: { primary: true } }),
+    on: SIGNED_UP,
+    other: 404,
+    says: "on this site",
+    refused: true,
+  },
+  {
+    route: "DELETE admin/api/domains/only-<own>.test",
+    ask: (o) => ({ path: admin("domains/" + only(o) + ".test"), method: "DELETE", json: {} }),
+    on: SIGNED_UP,
+    other: 404,
+    says: "on this site",
+    refused: true,
+  },
+  {
+    route: "GET /_hamur/cms/domains/check of the owner's domain",
+    ask: (o) => ({ path: "/_hamur/cms/domains/check?domain=" + only(o) + ".test" }),
+    on: SIGNED_UP,
+  },
+  {
+    route: "GET /_hamur/cms/domains/check of a domain that is added and not verified",
+    ask: () => ({ path: "/_hamur/cms/domains/check?domain=added.test" }),
+    shared: true,
+    own: 404,
+  },
+  {
+    route: "GET admin/api/members",
+    ask: () => ({ path: admin("members") }),
+    shared: true,
+    shows: (s) => '"id":"' + s.user + '"',
+  },
+  {
+    route: "GET admin/api/members as the owner's user signed in on this host",
+    ask: () => ({ path: admin("members"), session: "user" }),
+    other: 403,
+    says: "You are not a member of this site.",
+  },
+  {
+    route: "PATCH admin/api/members/<the owner's user>",
+    ask: (o) => ({ path: admin("members/" + o.user), method: "PATCH", json: { role: "editor" } }),
+    other: 404,
+    says: "no member",
+    refused: true,
+  },
+  {
+    route: "DELETE admin/api/members/<the owner's user>",
+    ask: (o) => ({ path: admin("members/" + o.user), method: "DELETE", json: {} }),
+    other: 404,
+    says: "no member",
+    refused: true,
+  },
+  {
+    route: "GET admin/api/sites on the host of a site",
+    ask: () => ({ path: admin("sites") }),
+    shared: true,
+    hosts: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "GET admin/api/sites on the base host",
+    ask: () => ({ path: admin("sites") }),
+    shared: true,
+    hosts: true,
+    on: ["base"],
+    shows: (s) => '"host":"' + s.host + '"',
+  },
+  {
+    route: "POST admin/api/sites/<own>/handoff on the host of a site",
+    ask: (o) => ({ path: admin("sites/" + o.id + "/handoff"), method: "POST", json: {} }),
+    hosts: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "GET admin/api/platform on the host of a site",
+    ask: () => ({ path: admin("platform") }),
+    shared: true,
+    hosts: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "GET admin/api/platform as an admin of the base site",
+    ask: () => ({ path: admin("platform") }),
+    shared: true,
+    hosts: true,
+    on: ["base"],
+    own: 403,
+  },
+  {
+    route: "PATCH admin/api/platform/s on the host of a site",
+    ask: () => ({ path: admin("platform/s"), method: "PATCH", json: { status: "suspended" } }),
+    shared: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "PATCH admin/api/platform/s as an admin of the base site",
+    ask: () => ({ path: admin("platform/s"), method: "PATCH", json: { status: "suspended" } }),
+    shared: true,
+    on: ["base"],
+    own: 403,
+  },
+  {
+    route: "POST admin/api/signup on the host of a site",
+    ask: () => ({ path: admin("signup"), method: "POST", json: { name: "Taken", slug: "taken" } }),
+    shared: true,
+    on: ["a", ...SIGNED_UP],
+    own: 404,
+  },
+  {
+    route: "handoffURL on the host of a site, with a session made there",
+    ask: (o) => ({ path: "/test/handoff", method: "POST", json: { to: o.id }, session: "owner" }),
+    on: ["a", ...SIGNED_UP],
+    own: 403,
+    says: BASE_ONLY,
+    shows: () => BASE_ONLY,
+  },
+  { route: "$fetch in a server route", ask: () => ({ path: "/test/inner" }), shared: true, shows: (s) => s.mark },
+  {
+    route: "$fetch with serverCache in a server route",
+    ask: () => ({ path: "/test/inner-cached" }),
+    shared: true,
+    shows: (s) => s.mark,
+  },
+  {
+    route: "the url, name and indexable of the site in a handler with cache",
+    ask: () => ({ path: "/test/site" }),
+    shared: true,
+    hosts: true,
+    shows: (s) => '"url":"https://' + s.host + '"',
+  },
+  {
+    route: "the CDN tag of a site's answer",
+    ask: () => ({ path: "/test/swr" }),
+    shared: true,
+    shows: (s) => (s.id === "base" ? s.mark : "hamur:tenant:" + s.id),
+    skipped: { bun: "no CDN reads a tag", cloudflare: "no CDN reads a tag" },
+  },
+  {
     route: "a preview link of the owner's draft",
     ask: (o) => ({ path: o.preview, session: "none" }),
     other: 204,
@@ -557,21 +738,53 @@ const CONTENT_CONFIG = lines(
   'export default defineContentConfig({ collections: { posts: defineCollection({ type: "page", store: "db", expose: true, schema }) } })',
 )
 
+/** The tokens in the TXT records of each name: "moved.test" is in the hands of "mu" now, and "s.test" and "mu.test" show those of both sites. */
+const RECORDS: Record<string, string[]> = {
+  "_hamur.s.test": ["claim-of-s", "claim-of-mu"],
+  "_hamur.mu.test": ["claim-of-mu", "claim-of-s"],
+  "_hamur.only-s.test": ["claim-of-s"],
+  "_hamur.moved.test": ["claim-of-mu"],
+}
+
 const SERVER_FILES: Record<string, string> = {
   "server/index.ts": lines(
-    'export { login, me, rows, seen, token, whoami } from "./session.ts"',
-    'export { cached, menu, posts, swr, view } from "./content.ts"',
+    'import { defineServer } from "hamur/server"',
+    'import { resolver } from "./resolver.ts"',
+    'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
+    'export { cached, inner, innerCached, menu, posts, site, swr, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
+    "export default defineServer({ plugins: [resolver] })",
+  ),
+  // the DNS-over-HTTPS resolver of the config, which holds the TXT records of RECORDS
+  "server/resolver.ts": lines(
+    'import { definePlugin } from "hamur/server"',
+    "const records = " + JSON.stringify(RECORDS),
+    "export const resolver = definePlugin(() => {",
+    "  const real = globalThis.fetch",
+    "  globalThis.fetch = (input, init) => {",
+    "    const url = new URL(input instanceof Request ? input.url : String(input))",
+    '    if (url.host !== "dns.test") return real(input, init)',
+    '    const name = url.searchParams.get("name")',
+    "    const found = records[name]",
+    "    const answers = (found ?? []).map((token) => ({ name, type: 16, data: JSON.stringify('hamur-verify=' + token) }))",
+    "    return Promise.resolve(Response.json({ Status: found ? 0 : 3, Answer: answers }))",
+    "  }",
+    "})",
   ),
   "server/session.ts": lines(
     'import { requireAccessToken } from "@hamur/auth/middleware"',
     'import { createAccessToken, getUserSession, setUserSession } from "@hamur/auth/server"',
+    'import { handoffURL } from "@hamur/cms/server"',
     'import { useDatabase } from "@hamur/db/server"',
     'import { defineHandler, getRequestURL, useSiteConfig } from "hamur/server"',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
     "  await setUserSession(event, { user: { id: user } })",
     "  return { user }",
+    "} })",
+    'export const handoff = defineHandler({ route: "/test/handoff", method: "POST", raw: true, async handler(_, { event }) {',
+    "  const { to } = await event.request.json()",
+    "  return { url: await handoffURL(event, to) }",
     "} })",
     'export const seen = defineHandler({ route: "/test/seen", method: "GET", handler: (_, { event }) => ({',
     '  origin: getRequestURL(event).origin, url: event.request.url, host: event.request.headers.get("host"),',
@@ -594,10 +807,16 @@ const SERVER_FILES: Record<string, string> = {
   "server/content.ts": lines(
     'import { queryCollection } from "@hamur/content/server"',
     'import { useMenu } from "@hamur/cms/server"',
-    'import { defineHandler } from "hamur/server"',
+    'import { $fetch, defineHandler, useSiteConfig } from "hamur/server"',
     'const titles = async (event) => (await queryCollection(event, "posts").select("title").all()).map((entry) => entry.title).sort()',
     'export const posts = defineHandler({ route: "/test/posts", method: "GET", handler: (_, { event }) => titles(event) })',
     'export const cached = defineHandler({ route: "/test/cached", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => titles(event) })',
+    'export const inner = defineHandler({ route: "/test/inner", method: "GET", handler: () => $fetch("/test/posts") })',
+    'export const innerCached = defineHandler({ route: "/test/inner-cached", method: "GET", handler: () => $fetch("/test/posts", { serverCache: { maxAge: 60 } }) })',
+    'export const site = defineHandler({ route: "/test/site", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => {',
+    "  const { url, name, indexable } = useSiteConfig(event)",
+    "  return { url, name, indexable }",
+    "} })",
     'export const menu = defineHandler({ route: "/test/menu", method: "GET", handler: (_, { event }) => useMenu(event, "main") })',
     'export const swr = defineHandler({ route: "/test/swr", method: "GET", handler: (_, { event }) => titles(event) })',
     'export const view = defineHandler({ route: "/test/view", method: "GET", handler: async (_, { event }) =>',
@@ -624,7 +843,7 @@ const SERVER_FILES: Record<string, string> = {
   ),
   "server/cms-users.ts": lines(
     'import type { CmsUsers } from "@hamur/cms/server"',
-    'export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true }))) satisfies CmsUsers',
+    'export default ((ids) => ids.map((id) => ({ id, email: id + "@a.test", emailVerified: true, platform: id === "pia" }))) satisfies CmsUsers',
   ),
   "server/token-user.ts": lines('export default async (id) => ({ id, role: "member" })'),
   "server/db/migrations/0001_access_tokens.sql": lines(
@@ -649,7 +868,9 @@ const CONFIG = (runtime: Runtime, database: string) =>
     '  site: { url: "https://base.test", name: "Base", description: "The base site", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test", name: "Alpha" }] },',
     "  server: { graphql: true },",
     '  routeRules: { "/test/swr": { swr: 60 } },',
-    ...(runtime === "cloudflare" ? ['  storage: { "cache:tags": dbStorage({}), data: dbStorage({}) },'] : []),
+    ...(runtime === "cloudflare"
+      ? ['  storage: { "cache:tags": dbStorage({}), data: dbStorage({}), session: dbStorage({}) },']
+      : []),
     "  use: [",
     '    content({ api: { rest: true, graphql: true }, raw: true, llms: { title: "Base", description: "All of it", sections: [{ title: "Posts", collection: "posts" }] } }),',
     runtime === "cloudflare"
@@ -659,7 +880,7 @@ const CONFIG = (runtime: Runtime, database: string) =>
     "    blob(),",
     "    seo(),",
     "    notifications(),",
-    '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, tenancy: { baseDomain: "sites.test", signup: false } }),',
+    '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, tenancy: { baseDomain: "sites.test", dnsResolver: "https://dns.test/query" } }),',
     "  ],",
     "}))",
   )
@@ -674,29 +895,42 @@ const quoted = (value: string) => "'" + value.replaceAll("'", "''") + "'"
 /** The rows no admin request writes: the sites of the CMS's own tables, the members, and one invite for each site. */
 function seedSql(sites: Site[]): string {
   const rows: string[] = []
-  for (const [id, name, status] of [
-    ["a", "Alpha", "active"],
-    ["s", "Sigma", "active"],
-    ["base", "Base", "active"],
-    ["z", "Zeta", "suspended"],
-  ])
+  for (const [id, name, status, settings] of [
+    ["a", "Alpha", "active", "{}"],
+    ["s", "Sigma", "active", "{}"],
+    ["mu", "Sigma", "active", "{}"],
+    ["n", "Sigma", "active", '{"indexable":false}'],
+    ["base", "Base", "active", "{}"],
+    ["z", "Zeta", "suspended", "{}"],
+  ] as const)
     rows.push(
       "insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (" +
-        [id, id, name, "free", status, "{}", NOW].map(quoted).join(", ") +
+        [id, id, name, "free", status, settings, NOW].map(quoted).join(", ") +
         ");",
     )
-  for (const [host, id] of [
-    ["s.test", "s"],
-    ["z.test", "z"],
-  ])
+  for (const [host, id, state] of [
+    ["s.test", "s", "primary"],
+    ["mu.test", "mu", "primary"],
+    ["n.test", "n", "primary"],
+    ["z.test", "z", "primary"],
+    ["only-s.test", "s", "verified"],
+    ["only-mu.test", "mu", "verified"],
+    ["moved.test", "s", "verified"],
+    ["moved.test", "mu", "added"],
+    ["mu.test", "s", "added"],
+    ["s.test", "mu", "added"],
+    ["added.test", "s", "added"],
+  ] as const)
     rows.push(
       "insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary) values (" +
-        [host, id, "token", NOW].map(quoted).join(", ") +
-        ", 1);",
+        [host, id, "claim-of-" + id].map(quoted).join(", ") +
+        (state === "added" ? ", null" : ", " + quoted(NOW)) +
+        (state === "primary" ? ", 1);" : ", 0);"),
     )
   for (const [id, user, role] of [
     ["a", "ada", "admin"],
     ["s", "sam", "admin"],
+    ["mu", "mia", "admin"],
     ["base", "bea", "admin"],
     ["a", "gus", "editor"],
     ["s", "gus", "author"],
@@ -726,11 +960,12 @@ else if (process.env.HAMUR_TEST_WRANGLER_REQUIRED === "1")
 
 for (const runtime of RUNTIMES) {
   describe(runtime, () => {
-    /** A is on the config list, S is a row of the CMS's own tables as a signup writes it, and BASE is the site no tenant owns. */
+    /** A is on the config list, S and M are rows of the CMS's own tables as a signup writes them, and BASE is the site no tenant owns. */
     const A = site("a", "a.test", "alphamark", "ada")
     const S = site("s", "s.test", "sigmamark", "sam")
+    const M = site("mu", "mu.test", "muonmark", "mia")
     const BASE = site("base", "base.test", "basemark", "bea")
-    const SITES = [A, S, BASE]
+    const SITES = [A, S, M, BASE]
     for (const site of SITES) site.invite = (site.id + "-").padEnd(43, "t")
 
     let app: FakeApp
@@ -949,6 +1184,7 @@ for (const runtime of RUNTIMES) {
       }
       for (const site of SITES) for (const host of SITES) await signIn(site.user, host.host)
       for (const site of SITES) await signIn("gus", site.host)
+      await signIn("pia", BASE.host)
       for (const site of SITES) await seed(site)
       expect(((await stored()) as unknown[][])[0]!.length).toBeGreaterThan(0)
       const hashes = await Promise.all(SITES.map(searchHash))
@@ -977,10 +1213,11 @@ for (const runtime of RUNTIMES) {
         const reason = row.skipped?.[runtime]
         const it = reason ? test.skip : test
         it(reason ? row.route + " (" + runtime + ": " + reason + ")" : row.route, async () => {
+          const sites = SITES.filter(({ id }) => row.on?.includes(id) ?? true)
           const before = row.refused ? await stored() : undefined
           for (const round of [1, 2])
-            for (const owner of row.shared ? [A] : SITES)
-              for (const host of SITES) {
+            for (const owner of row.shared ? sites.slice(0, 1) : sites)
+              for (const host of sites) {
                 const ask = row.ask(owner)
                 const mine = row.shared || host === owner
                 if (mine && row.refused) continue
@@ -1036,6 +1273,139 @@ for (const runtime of RUNTIMES) {
       })
     })
 
+    describe("the domains of a site", () => {
+      const at = (site: Site, host: string): Site => ({ ...site, host })
+      const body = async (host: Site, path: string) => jsonOf(await send(host, host, { path }))
+
+      test("a cached answer holds the url and the indexable of its own site, also after its primary domain changed", async () => {
+        const made = (url: string, indexable: boolean) => ({ url, name: "Sigma", indexable })
+        const second = at(S, "only-s.test")
+        const primary = (host: string) => write(S, "PATCH", "domains/" + host, { primary: true }, 200)
+        await signIn(S.user, second.host)
+        for (const round of [1, 2]) {
+          expect([round, await body(at(S, "n.test"), "/test/site")]).toEqual([round, made("https://n.test", false)])
+          expect([round, await body(M, "/test/site")]).toEqual([round, made("https://mu.test", true)])
+          expect([round, await body(S, "/test/site")]).toEqual([round, made("https://s.test", true)])
+        }
+        try {
+          await primary(second.host)
+          expect(await body(S, "/test/site")).toEqual(made("https://only-s.test", true))
+          await primary(S.host)
+        } finally {
+          // from the primary host, so the tests after this one find the site as it was also when it fails
+          await call(second, admin("domains/" + S.host), { method: "PATCH", json: { primary: true } })
+        }
+        expect(await body(S, "/test/site")).toEqual(made("https://s.test", true))
+      })
+
+      test("another site may add a domain and gets a token of its own, while the domain stays with the site it is verified for", async () => {
+        const added = await call(M, admin("domains"), { method: "POST", json: { host: "only-s.test" } })
+        expect([added.status, jsonOf(added)]).toMatchObject([201, { host: "only-s.test", verified: false }])
+        const checked = await call(M, admin("domains/only-s.test/check"), { method: "POST", json: {} })
+        expect(checked.status).toBe(409)
+        expect(jsonOf(checked).message).toContain("No TXT record")
+        for (const { text } of [added, checked])
+          for (const secret of secretsOf(S).filter((one) => one !== only(S))) expect(text).not.toContain(secret)
+        expect((await send(S, at(S, "only-s.test"), { path: "/test/posts" })).text).toContain(S.mark)
+        await write(M, "DELETE", "domains/only-s.test", {}, 200)
+        expect((await send(S, at(S, "only-s.test"), { path: "/test/posts" })).text).toContain(S.mark)
+      })
+
+      test("a domain that moved serves its new site alone, from no cache of the old one and for no session of it", async () => {
+        const before = at(S, "moved.test")
+        const paths = ["/test/posts", "/test/cached", "/test/swr", "/test/inner-cached", "/hello.md", "/api/_cms/posts"]
+        await signIn(S.user, before.host)
+        for (const path of paths) expect((await send(S, before, { path })).text, path).toContain(S.mark)
+        expect((await send(S, before, { path: "/test/me", session: "host" })).status).toBe(200)
+
+        const moved = await write(M, "POST", "domains/moved.test/check", {}, 200)
+        expect(moved).toMatchObject({ host: "moved.test", verified: true, primary: false })
+        for (const path of paths) {
+          const { text } = await send(S, before, { path })
+          expect(text, path).toContain(M.mark)
+          for (const secret of secretsOf(S)) expect(text, path).not.toContain(secret)
+        }
+        expect((await send(S, before, { path: "/test/me", session: "host" })).status).toBe(401)
+        const { items } = await write(S, "GET", "domains", undefined, 200)
+        const lost = (items as Array<{ host: string; verified: boolean; lostAt?: string }>).find(
+          ({ host }) => host === "moved.test",
+        )!
+        expect([lost.verified, typeof lost.lostAt]).toEqual([false, "string"])
+        expect((await send(S, S, { path: "/test/posts" })).text).toContain(S.mark)
+      })
+    })
+
+    describe("signup", () => {
+      const FRESH = "fresh.sites.test"
+      const signUp = (user: string, slug: string) =>
+        send(A, BASE, {
+          path: admin("signup"),
+          method: "POST",
+          json: { name: "Fresh site", slug },
+          session: "user",
+          as: user,
+        })
+      const open = (host: string, link: string, referer: string | undefined = "https://" + BASE.host + "/") => {
+        const { pathname, search } = new URL(link)
+        const headers = { host, accept: "application/json", ...(referer ? { referer } : {}) }
+        return fetch(server.origin + pathname + search, { headers, redirect: "manual" })
+      }
+
+      test("a user who is no member makes a site, its retry answers the same one, and no one else gets it", async () => {
+        const made = await signUp("ada", "fresh")
+        expect([made.status, jsonOf(made).tenant]).toEqual([201, "fresh"])
+        const again = await signUp("ada", "fresh")
+        expect([again.status, jsonOf(again).tenant]).toEqual([200, "fresh"])
+        for (const [user, slug, status] of [
+          ["sam", "fresh", 409],
+          ["ada", "mu", 409],
+          ["sam", "s", 409],
+          ["ada", "a", 422],
+        ] as const)
+          expect([user, slug, (await signUp(user, slug)).status]).toEqual([user, slug, status])
+
+        const posts = await (await open(FRESH, "https://x.test/test/posts")).text()
+        expect(JSON.parse(posts)).toEqual(["Fresh site"])
+
+        const links = [jsonOf(made).url as string, jsonOf(again).url as string]
+        for (const link of links) expect(new URL(link).origin).toBe("https://" + FRESH)
+        expect((await open(S.host, links[0]!)).status).toBe(400)
+        expect((await open(FRESH, links[0]!)).status).toBe(400)
+        const opened = await open(FRESH, links[1]!)
+        expect(opened.status).toBe(303)
+        expect((await open(FRESH, links[1]!)).status).toBe(400)
+
+        const cookie = opened.headers
+          .getSetCookie()
+          .map((one) => one.split(";")[0])
+          .join("; ")
+        const dashboard = (host: string) =>
+          fetch(server.origin + admin("dashboard"), { headers: { host, cookie }, redirect: "manual" })
+        const own = await dashboard(FRESH)
+        const text = await own.text()
+        expect([own.status, SITES.flatMap(secretsOf).filter((secret) => text.includes(secret))]).toEqual([200, []])
+        expect((await dashboard(S.host)).status).toBe(401)
+      })
+
+      test("a link is made from the session of the base host, and opens only from a page of it", async () => {
+        const link = async (to: string) => {
+          const json = { to }
+          return send(A, BASE, { path: "/test/handoff", method: "POST", json, session: "user", as: "ada" })
+        }
+        for (const to of ["base", "gone"]) expect([to, (await link(to)).status]).toEqual([to, 404])
+        expect((await send(A, BASE, { path: "/test/handoff", method: "POST", json: { to: "s" } })).status).toBe(401)
+        for (const referer of ["", "https://s.test/", "https://a.test/admin"]) {
+          const { url } = jsonOf(await link("s")) as { url: string }
+          expect(new URL(url).origin).toBe("https://" + S.host)
+          const refused = await open(S.host, url, referer)
+          expect([referer, refused.status, refused.headers.getSetCookie()]).toEqual([referer, 403, []])
+          expect(await refused.text()).toContain(FOREIGN_LINK)
+          expect((await open(S.host, url)).status).toBe(400)
+        }
+        expect((await open(S.host, jsonOf(await link("s")).url)).status).toBe(303)
+      })
+    })
+
     describe("one user, two sites", () => {
       test("gus is an editor of A and an author of S: he edits an entry of another user on A and not on S", async () => {
         const as = (host: Site, method: string, path: string, json?: unknown) =>
@@ -1061,6 +1431,166 @@ for (const runtime of RUNTIMES) {
         expect([refused.status, jsonOf(refused)]).toEqual([403, { message: "Forbidden" }])
         const outside = await as(BASE, "GET", "dashboard")
         expect([outside.status, jsonOf(outside)]).toEqual([403, { message: "You are not a member of this site." }])
+      })
+
+      test("gus opens A and S from the base host with one link each, whose second use is a 400, and nothing from a site", async () => {
+        const as = (host: Site, method: string, path: string, json?: unknown, user = "gus") =>
+          send(A, host, {
+            path: admin(path),
+            method,
+            ...(json === undefined ? {} : { json }),
+            session: "user",
+            as: user,
+          })
+        const USED = "This sign-in link is used or expired. Open the site's admin again from your account."
+        expect(jsonOf(await as(BASE, "GET", "sites"))).toEqual({
+          items: [
+            { id: "a", name: "Alpha", host: A.host, role: "editor" },
+            { id: "s", name: "Sigma", host: S.host, role: "author" },
+          ],
+        })
+        for (const [to, other] of [
+          [A, S],
+          [S, A],
+        ] as const) {
+          const link = new URL(jsonOf(await as(BASE, "POST", "sites/" + to.id + "/handoff", {})).url)
+          expect(link.origin).toBe("https://" + to.host)
+          const open = () =>
+            fetch(server.origin + link.pathname + link.search, {
+              headers: { host: to.host, accept: "application/json", referer: "https://" + BASE.host + "/" },
+              redirect: "manual",
+            })
+          const opened = await open()
+          expect([opened.status, opened.headers.get("location")]).toEqual([303, "/admin"])
+          const cookie = opened.headers
+            .getSetCookie()
+            .map((one) => one.split(";")[0])
+            .join("; ")
+          const there = (path: string, init: RequestInit = {}) =>
+            fetch(server.origin + path, {
+              ...init,
+              headers: { host: to.host, cookie, "content-type": "application/json" },
+            })
+          expect((await there(admin("dashboard"))).status).toBe(200)
+          const hop = { method: "POST", body: "{}" }
+          for (const answer of [await there(admin("sites")), await there(admin("sites/" + other.id + "/handoff"), hop)])
+            expect([answer.status, await answer.json()]).toEqual([404, { message: "Not Found" }])
+          const shell = await (await there("/admin")).text()
+          expect(shell).toContain('"allSites":"https://' + BASE.host + '/admin/sites"')
+          for (const secret of [other.host, other.mark]) expect(shell).not.toContain(secret)
+          const again = await open()
+          expect([again.status, (await again.text()).includes(USED)]).toEqual([400, true])
+        }
+        for (const [user, id] of [
+          ["gus", "mu"],
+          ["gus", "nowhere"],
+          ["gus", "base"],
+          ["bea", "base"],
+          ["bea", "s"],
+          ["pia", "s"],
+        ] as const) {
+          const refused = await as(BASE, "POST", "sites/" + id + "/handoff", {}, user)
+          expect([user, refused.status, jsonOf(refused)]).toEqual([
+            user,
+            404,
+            { message: 'no site "' + id + '" that you may open' },
+          ])
+        }
+      })
+    })
+
+    describe("a link of the list of sites", () => {
+      const asGus = (host: Site, path: string, json?: unknown) =>
+        send(A, host, {
+          path,
+          ...(json === undefined ? {} : { method: "POST", json }),
+          session: "user",
+          as: "gus",
+        })
+
+      test("opens from the page of the list alone: without a Referer, or with a site's, it is a 403, spent, and the session there stays", async () => {
+        const shell = await send(A, BASE, { path: "/admin/sites", session: "user", as: "gus", html: true })
+        expect([shell.status, shell.text.includes('{"base":"/admin","sites":true}')]).toEqual([200, true])
+        expect(shell.text.split('<meta name="referrer" content="strict-origin-when-cross-origin">')).toHaveLength(2)
+        const open = (url: string, referer?: string) => {
+          const { pathname, search } = new URL(url)
+          const headers = {
+            host: S.host,
+            accept: "application/json",
+            cookie: cookies.get("gus@" + S.host)!,
+            ...(referer === undefined ? {} : { referer }),
+          }
+          return fetch(server.origin + pathname + search, { headers, redirect: "manual" })
+        }
+        const list = "https://" + BASE.host + "/admin/sites"
+        const link = async () => jsonOf(await asGus(BASE, admin("sites/s/handoff"), {})).url as string
+        for (const referer of [undefined, "https://a.test/admin/sites", "https://s.test/", "https://mu.test/"]) {
+          const url = await link()
+          const refused = await open(url, referer)
+          expect([referer, refused.status, refused.headers.getSetCookie()]).toEqual([referer, 403, []])
+          expect(((await refused.json()) as { message: string }).message).toBe(FOREIGN_LINK)
+          expect((await open(url, list)).status).toBe(400)
+        }
+        expect((await asGus(S, "/test/me")).status).toBe(200)
+        expect((await open(await link(), list)).status).toBe(303)
+      })
+    })
+
+    describe("the platform role", () => {
+      const asPia = (method: string, path: string, json?: unknown) =>
+        send(A, BASE, {
+          path: admin(path),
+          method,
+          ...(json === undefined ? {} : { json }),
+          session: "user",
+          as: "pia",
+        })
+
+      test("pia sees the sites made at run time and none of their content, and is no member of any", async () => {
+        const listed = await asPia("GET", "platform")
+        expect(listed.status).toBe(200)
+        const ids = (jsonOf(listed).items as Array<{ id: string }>).map(({ id }) => id)
+        expect(ids).toEqual(expect.arrayContaining(["mu", "n", "s", "z"]))
+        expect(ids).not.toContain("a")
+        expect(ids).not.toContain("base")
+        for (const site of SITES)
+          for (const secret of [
+            site.mark,
+            "events" + site.id,
+            "claim-of-" + site.id,
+            site.hash,
+            hookHost(site),
+            site.hook,
+          ])
+            expect(listed.text).not.toContain(secret)
+        const shell = await send(A, BASE, { path: "/admin/platform", session: "user", as: "pia", html: true })
+        expect([shell.status, shell.text.includes('{"base":"/admin","platform":true}')]).toEqual([200, true])
+        expect((await asPia("GET", "dashboard")).status).toBe(403)
+      })
+
+      test("gus and the base site's admin get 403 from the page and the API, and write nothing", async () => {
+        const before = await stored()
+        for (const as of ["gus", "bea"]) {
+          const asked = (path: string, more: Partial<Ask> = {}) => send(A, BASE, { path, session: "user", as, ...more })
+          expect((await asked("/admin/platform", { html: true })).status).toBe(403)
+          expect((await asked(admin("platform"))).status).toBe(403)
+          const json = { status: "suspended" }
+          expect((await asked(admin("platform/mu"), { method: "PATCH", json })).status).toBe(403)
+        }
+        expect(await stored()).toEqual(before)
+      })
+
+      test("pia suspends M, whose visitors get the 503 while S answers, and activates it again", async () => {
+        const visit = async (site: Site) => (await send(site, site, { path: "/test/posts" })).status
+        expect(await visit(M)).toBe(200)
+        try {
+          const suspended = await asPia("PATCH", "platform/mu", { status: "suspended" })
+          expect([suspended.status, jsonOf(suspended)]).toMatchObject([200, { id: "mu", status: "suspended" }])
+          expect([await visit(M), await visit(S)]).toEqual([503, 200])
+        } finally {
+          await asPia("PATCH", "platform/mu", { status: "active" })
+        }
+        expect(await visit(M)).toBe(200)
       })
     })
   })

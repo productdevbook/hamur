@@ -42,6 +42,16 @@ import { below, inAdmin } from "../request.ts"
 import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, type CmsAction } from "./access.ts"
 import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
+import {
+  addDomain,
+  checkDomain,
+  hasDomains,
+  listDomains,
+  makePrimary,
+  NO_RESOLVER,
+  removeDomain,
+  type AdminDomain,
+} from "./domains.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
@@ -59,10 +69,15 @@ import {
   GONE_INVITE,
   inviteOf,
   listInvites,
+  roleOf,
   sendInvite,
   standingInvite,
 } from "./invites.ts"
+import { changeMember, listMembers, removeMember } from "./members.ts"
+import { changeTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
 import { appPathOf, urlOf } from "./shell.ts"
+import { offersSignup, signUp } from "./signup.ts"
+import { listSites, openSite } from "./sites.ts"
 import type { AdminCollection, AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
 
@@ -463,6 +478,91 @@ async function invites(
   return answer(await sendInvite(event, deps, user, invite), 201)
 }
 
+const cursorOf = (event: HamurEvent) => new URL(event.request.url).searchParams.get("cursor") ?? ""
+
+/** `members` and `members/<id>`. */
+async function members(
+  event: HamurEvent,
+  deps: AdminDeps,
+  tenant: string,
+  user: string,
+  id: string | undefined,
+  body: Body,
+): Promise<Response> {
+  const { method } = event.request
+  if (id === undefined) {
+    if (method !== "GET") return answerMessage(404, "Not Found")
+    await allow(event, tenant, "Cms::users")
+    return answer(await listMembers(event, deps, cursorOf(event)))
+  }
+  if (method === "PATCH") return answer(await changeMember(event, deps, user, id, roleOf(body.role)))
+  if (method === "DELETE") return answer(await removeMember(event, deps, user, id))
+  return answerMessage(404, "Not Found")
+}
+
+/** `sites` and `sites/<id>/handoff` of the base host, for any signed-in user: they tell of the user's own sites alone. */
+async function sites(
+  event: HamurEvent,
+  deps: AdminDeps,
+  user: string,
+  [id, action]: readonly [id: string | undefined, action: string | undefined],
+): Promise<Response> {
+  const { method } = event.request
+  if (id === undefined && method === "GET") return answer({ items: await listSites(deps, user) })
+  if (id === undefined || action !== "handoff" || method !== "POST") return answerMessage(404, "Not Found")
+  await bodyOf(event)
+  return answer(await openSite(event, deps, user, id))
+}
+
+/** `platform` and `platform/<id>` of the base host, for the platform role, a member of the base site or not. */
+async function platform(event: HamurEvent, deps: AdminDeps, user: string, id: string | undefined): Promise<Response> {
+  const { method } = event.request
+  const body = method === "PATCH" ? await bodyOf(event) : {}
+  await requirePlatform(deps, user)
+  if (method === "GET" && id === undefined) return answer(await listTenants(deps.db(), deps.tenancy!, cursorOf(event)))
+  if (method === "PATCH" && id !== undefined) return answer(await changeTenant(event, deps, user, id, body))
+  return answerMessage(404, "Not Found")
+}
+
+/** What `GET domains` answers; `noResolver` says why no domain can be added. */
+export interface ListedDomains {
+  items: AdminDomain[]
+  noResolver?: string
+}
+
+/** `domains`, `domains/<host>` and `domains/<host>/check`. */
+async function domains(
+  event: HamurEvent,
+  deps: AdminDeps,
+  tenant: string,
+  user: string,
+  [host, action]: readonly [host: string | undefined, action: string | undefined],
+  body: Body,
+): Promise<Response> {
+  const { method } = event.request
+  await allow(event, tenant, "Cms::settings")
+  if (!hasDomains(event, deps)) return answerMessage(404, "Not Found")
+  const db = deps.db()
+  const tenancy = deps.tenancy!
+  if (host === undefined) {
+    if (method === "GET")
+      return answer({
+        items: await listDomains(db, tenancy, tenant),
+        ...(tenancy.dnsResolver === undefined ? { noResolver: NO_RESOLVER } : {}),
+      } satisfies ListedDomains)
+    if (method === "POST") return answer(await addDomain(event, deps, tenant, user, body.host), 201)
+    return answerMessage(404, "Not Found")
+  }
+  if (action === "check" && method === "POST") return answer(await checkDomain(event, deps, tenant, user, host))
+  if (action !== undefined) return answerMessage(404, "Not Found")
+  if (method === "PATCH") {
+    if (body.primary !== true) throw bad(`primary must be true (got ${shown(body.primary)})`)
+    return answer(await makePrimary(event, db, tenancy, tenant, user, host))
+  }
+  if (method === "DELETE") return answer(await removeDomain(event, db, tenancy, tenant, user, host))
+  return answerMessage(404, "Not Found")
+}
+
 /**
  * `allow` of a change of an entry, and the version the write is guarded by. A version the entry did not have before the check is
  * the 409, so what the write changes is what the check read: a write in between moves the version, and no version comes back. The check
@@ -610,6 +710,14 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     const { token } = await bodyOf(event)
     return answer(await acceptInvite(event, deps, typeof token === "string" ? token : "", access.user))
   }
+  if (method === "POST" && first === "signup" && collection === undefined && offersSignup(event, deps)) {
+    const { made, site } = await signUp(event, deps, access.user, await bodyOf(event))
+    return answer(site, made ? 201 : 200)
+  }
+  if (first === "sites" && action === undefined && onBaseHost(event, deps))
+    return sites(event, deps, access.user, [collection, id])
+  if (first === "platform" && id === undefined && onBaseHost(event, deps))
+    return platform(event, deps, access.user, collection)
   if (access.state === "outsider") return answerMessage(403, NOT_A_MEMBER)
   const body: Body = method === "GET" || method === "HEAD" ? {} : await bodyOf(event)
   const announce = deps.announce ? { announce: deps.announce } : {}
@@ -635,6 +743,9 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
     return redirects(event, site, body)
   }
   if (first === "invites" && id === undefined) return invites(event, deps, tenant, access.user, collection, body)
+  if (first === "members" && id === undefined) return members(event, deps, tenant, access.user, collection, body)
+  if (first === "domains" && action === undefined)
+    return domains(event, deps, tenant, access.user, [collection, id], body)
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
   if (first === "settings" && collection === undefined) {
@@ -694,9 +805,10 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects, the invites and the settings of the
- * admin, for a member of the request's tenant whom the policies `allow` the route's action. Every write passes `refuseWrite` first
- * and is one write batch, whose 409 answers as it is thrown.
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the redirects, the members, the invites,
+ * the domains and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
+ * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. Every write passes
+ * `refuseWrite` first and is one write batch, whose 409 answers as it is thrown.
  */
 export async function answerAdminApi(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const refusal = refuseWrite(event)

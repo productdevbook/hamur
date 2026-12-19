@@ -20,7 +20,6 @@ import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { resolveAsset } from "./assets.ts"
 import { markdownPlugins } from "./markdown-plugins.ts"
-import { createImportReader } from "./import-attributes.ts"
 import { QUERY_NAMESPACE } from "./query.ts"
 import { fileLibraries } from "./island-plugins.ts"
 import { matches } from "./transform-chain.ts"
@@ -41,7 +40,6 @@ const pageFiles = new WeakMap<RouteRecord[], Map<string, string>>()
  * Any other `.md` file is an import, loaded as `markdownImportModule` unless a user transform's `filter.id` matches it (that transform then gets the source); `with { type: "text" }` keeps its source text.
  */
 export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
-  const read = createImportReader()
   // Bun loads a file by its real path (`/private/var/…` for a root under `/var/…` on macOS), the routes hold it as the app gave it: each page file by both.
   const pages = (): Map<string, string> => {
     let files = pageFiles.get(hamur.routes)
@@ -61,8 +59,8 @@ export function markdownPagePlugin(hamur: HamurContext): Bun.BunPlugin {
     importHook({
       name: "hamur:markdown-pages",
       filter: { id: /\.md$/ },
-      resolve: ({ path, importer, resolveDir, namespace }) => {
-        if (!read(importer, namespace, path)?.some((use) => use.type === "text")) return undefined
+      resolve: ({ path, resolveDir, with: attributes }) => {
+        if (attributes?.type !== "text") return undefined
         const file = resolveAsset(hamur, path, resolveDir)
         if (!file || pages().has(file)) return undefined
         return { path: namespacePath(hamur.options.rootDir, `${file}?raw`), namespace: QUERY_NAMESPACE }

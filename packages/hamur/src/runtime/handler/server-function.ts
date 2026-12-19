@@ -34,7 +34,7 @@ import { skipsCaches } from "../../server/draft.ts"
 import { isHtmlString } from "../../server/html.ts"
 import { eventHandler, markSerializedJson, toResponse, type EventHandler } from "../../server/handler.ts"
 import { armDeadline, clearDeadline, isDeadlineError, withinDeadline } from "../../server/deadline.ts"
-import { cacheSite } from "../../server/utils.ts"
+import { cacheSite, cdnMixesHosts } from "../../server/utils.ts"
 import { fromOtherBuild } from "../skew.ts"
 import { checkHandlerRoute, type LazyServerRoute } from "../../server/routes.ts"
 import { adoptSessionHeaderUse, sessionHeaderUse } from "../../server/session.ts"
@@ -639,7 +639,7 @@ async function cachedFunction(
   headers.set("content-type", JSON_TYPE)
   if (!route) headers.set("x-hamur-fn", "value")
   const settled = cache.settings()
-  const personal = varies.includes("cookie") || varies.includes("authorization")
+  const personal = varies.includes("cookie") || varies.includes("authorization") || cdnMixesHosts(event)
   headers.set(
     "cache-control",
     dev && byBuild
