@@ -62,15 +62,19 @@ export function refusalLine(doc: Document, host: HTMLElement, native?: Element |
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-/** `control`, whose value is `value` as it was until it reads something else than at first: an input cannot show every value it is given. */
+/** `control`, whose value is `value` as it was until someone edits it, since an input cannot show every value it is given. */
 function unchanged<T extends Input>(control: T, value: unknown): T {
   if (value === undefined) return control
   const first = control.value()
+  let isEdited = false
+  // A switch's change does not bubble, so a group sees it as it goes down.
+  for (const name of ["input", "change", "checkedchange"])
+    control.element.addEventListener(name, () => void (isEdited = true), { capture: true })
   return {
     ...control,
     value: () => {
       const now = control.value()
-      return same(now, first) ? value : now
+      return !isEdited && same(now, first) ? value : now
     },
   }
 }
@@ -270,7 +274,10 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
   }
   const itemButton = (text: string, run: () => void, disabled = false) => {
     const native = el(doc, "button", { type: "button", ...(disabled ? { disabled: "" } : {}) }, [text])
-    native.addEventListener("click", run)
+    native.addEventListener("click", () => {
+      run()
+      list.dispatchEvent(new doc.defaultView!.Event("input", { bubbles: true }))
+    })
     return native
   }
   const add = (initial: unknown) => {
@@ -278,6 +285,8 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
     return isObject(initial) ? control : unchanged(control, initial)
   }
   items = (Array.isArray(value) ? value : []).map(add)
+  // The answer to a save names the items by their places in what was sent, which may have moved since.
+  let sent = [...items]
   render()
   const more = itemButton(`Add ${label}`, () => {
     items.push(add(emptyOf(item)))
@@ -286,10 +295,14 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
   const element = el(doc, "div", { class: "cms-field" }, [list, more])
   const line = refusalLine(doc, element)
   const refuse = (issues: readonly Issue[]) => {
-    for (const [index, one] of items.entries()) one.refuse(issuesAt(issues, index))
-    line(issues.filter(({ path }) => !items.some((_, index) => String(index) === String(path[0]))))
+    for (const one of items) one.refuse(issuesAt(issues, sent.indexOf(one)))
+    line(issues.filter(({ path }) => !sent.some((_, index) => String(index) === String(path[0]))))
   }
-  return { element, value: () => items.map((one) => one.value()), refuse }
+  const read = () => {
+    sent = [...items]
+    return sent.map((one) => one.value())
+  }
+  return { element, value: read, refuse }
 }
 
 /** A Markdown document under its name: the block editor names itself, as no label reaches into it. */

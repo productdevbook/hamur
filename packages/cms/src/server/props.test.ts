@@ -591,6 +591,22 @@ describe("a read", () => {
     ])
   })
 
+  test("a document is read up to the nodes and prop values a save takes", async () => {
+    await put(root(...Array(49_999).fill("x")))
+    expect((await first()).body).toHaveLength(50_001)
+    expect(lines).toEqual([])
+    for (const [body, length] of [
+      [root(...Array(50_001).fill("x")), 50_001],
+      [root(p("a"), ["p", { x: Array(50_000).fill(1) }], p("b")), 4],
+    ] as const) {
+      await put(body)
+      expect((await first()).body).toHaveLength(length)
+      expect(lines).toEqual([
+        'cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; what is past them is left out',
+      ])
+    }
+  })
+
   test("the names an entry has itself are not counted in the bounds of a read", async () => {
     const items = Array<number>(49_999).fill(1)
     await put(root(p("x")), { items })

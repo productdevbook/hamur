@@ -26,13 +26,23 @@ export function declaredProps(schema: Record<string, unknown>): string[] | null 
   if (!Object.keys(schema).length) return null
   const names = new Set<string>()
   const seen = new Set<unknown>()
+  const anchored = (value: unknown, name: string): unknown => {
+    if (typeof value !== "object" || value === null) return undefined
+    if ((value as Record<string, unknown>).$anchor === name) return value
+    for (const child of Object.values(value)) {
+      const found = anchored(child, name)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
   const referred = (ref: string): unknown =>
-    ref
-      .slice(1)
-      .split("/")
-      .slice(1)
-      .map((part) => decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~"))
-      .reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], schema)
+    ref === "#" || ref.startsWith("#/")
+      ? ref
+          .split("/")
+          .slice(1)
+          .map((part) => decodeURIComponent(part).replaceAll("~1", "/").replaceAll("~0", "~"))
+          .reduce<unknown>((at, part) => (at as Record<string, unknown> | undefined)?.[part], schema)
+      : anchored(schema, decodeURIComponent(ref.slice(1)))
   const read = (value: unknown): void => {
     if (typeof value !== "object" || value === null || seen.has(value)) return
     seen.add(value)

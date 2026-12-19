@@ -57,6 +57,7 @@ describe("a document read and written unchanged", () => {
       p("One", ["br", {}], "two ", ["a", { href: "/x" }, "link"]),
       p(["img", { src: "/a.png", alt: "A" }]),
       ["p", { id: "x" }, ["img", { src: "/b.png", alt: "B" }]],
+      ["p", { id: "target" }],
       ul(li("a", ul(li("b"))), ["li", { checked: true }, "done"]),
       ["ol", { start: 3 }, li(p("c"), p("d"))],
       ["blockquote", {}, p("quoted")],
@@ -100,6 +101,15 @@ describe("Enter", () => {
     expect(nodes(split(heading, textId(heading, "Hi"), 2, 2).root)).toEqual([["h2", {}, "Hi"]])
     expect(textsOf(split(heading, textId(heading, "Hi"), 2, 2).root).map(({ tag }) => tag)).toEqual(["h2", "p"])
     expect(textsOf(split(heading, textId(heading, "Hi"), 0, 0).root).map(({ tag }) => tag)).toEqual(["p", "h2"])
+  })
+
+  test("in an empty last line of a quote leaves it, and the quote with it when it held nothing else", () => {
+    const only = open(["blockquote", {}, p()])
+    expect(split(only, textId(only, ""), 0, 0).root.blocks!.map(({ tag }) => tag)).toEqual(["p"])
+    const last = open(["blockquote", {}, p("a"), p()])
+    const { root } = split(last, textId(last, ""), 0, 0)
+    expect(root.blocks!.map(({ tag }) => tag)).toEqual(["blockquote", "p"])
+    expect(nodes(root)).toEqual([["blockquote", {}, p("a")]])
   })
 
   test("in an item makes the next one, a task unchecked; an empty item leaves the list, which starts again after it", () => {

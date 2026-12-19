@@ -193,6 +193,11 @@ describe("a rich text field", () => {
     expect(schemaProblem(currentSchema(of(old)))).toBeUndefined()
     expect(currentSchema(of(now))).toEqual(of(now))
     expect(await issuesOf(old, root(["p", {}, "x"]))).toEqual([])
+    for (const more of [
+      { type: "object", enum: [{}], properties: {}, default: {} },
+      { type: "array", enum: [[]], items: { type: "string" }, minItems: 1 },
+    ])
+      expect(currentSchema(of({ ...old, ...more }))).toEqual(of(now))
   })
 
   test("is checked wherever the schema has one", async () => {

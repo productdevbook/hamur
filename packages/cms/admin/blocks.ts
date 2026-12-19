@@ -43,6 +43,7 @@ import {
   switched,
   toggleMark,
   widthOfNodes,
+  withBreaks,
   type Mark,
 } from "./inline.ts"
 import { IMAGE_SCHEMES, inlineOf, pastedBlocks, pastedText, safeUrl, withoutInline } from "./paste.ts"
@@ -203,8 +204,16 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
 
   // A browser keeps the selection of a text when the focus moves to a block or a button; the caret is there only while the text has the focus.
   const readCaret = (isLeaving = false) => {
-    const anchor = view.getSelection()?.anchorNode
-    const host = hostAt(anchor?.nodeType === 3 ? anchor.parentElement : (anchor as Element | null))
+    const selection = view.getSelection()
+    const hostOfEnd = (node: Node | null | undefined) =>
+      hostAt(node?.nodeType === 3 ? node.parentElement : (node as Element | null))
+    const host = hostOfEnd(selection?.anchorNode)
+    // A selection across texts is of none of them, so no tool acts on the one before it.
+    if (host !== hostOfEnd(selection?.focusNode)) {
+      caret = undefined
+      pending = undefined
+      return
+    }
     const at = host && selectionIn(host, drawn)
     if (!host || !at || !(isLeaving || host.contains(doc.activeElement))) return
     const next = { id: Number(host.dataset.text), ...at }
@@ -830,7 +839,7 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
 
   const type = (host: HTMLElement) => {
     const id = Number(host.dataset.text)
-    amend(id, (one) => ({ ...one, inline: readInline(host, drawn) }), `type:${id}`)
+    amend(id, (one) => ({ ...one, inline: withBreaks(readInline(host, drawn), one.inline!) }), `type:${id}`)
     const one = blockAt(id)!
     if (!one.inline!.length && !host.hasChildNodes()) drawInline(doc, host, [], drawn, opens)
     readCaret()
@@ -939,17 +948,22 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     }
     const [only] = nodes
     if (only === undefined) return
+    const put = (next: Change) => {
+      const problem = documentProblem(astOf(next.root), [])
+      status.textContent = problem ? `Not pasted. ${problem.message}` : ""
+      if (!problem) apply(next)
+    }
     if (nodes.length === 1 && (only as MdElement)[0] === "p")
-      return apply(insertInline(root, id, start, end, isCell(text.one) ? inlineOf(nodes) : (only.slice(2) as MdNode[])))
-    if (text.one.tag !== "p") return apply(insertInline(root, id, start, end, inlineOf(nodes)))
+      return put(insertInline(root, id, start, end, isCell(text.one) ? inlineOf(nodes) : (only.slice(2) as MdNode[])))
+    if (text.one.tag !== "p") return put(insertInline(root, id, start, end, inlineOf(nodes)))
     const parent = pathTo(root, id).at(-2)
     const isItemText = parent?.tag === "li" && parent.blocks![0] === text.one
     const isItems = nodes.length === 1 && ["ul", "ol"].includes((only as MdElement)[0])
-    if (!isItemText || isItems) return apply(insertNodes(root, id, start, end, nodes))
+    if (!isItemText || isItems) return put(insertNodes(root, id, start, end, nodes))
     if (!nodes.every((node) => (node as MdElement)[0] === "p"))
-      return apply(insertInline(root, id, start, end, inlineOf(nodes)))
+      return put(insertInline(root, id, start, end, inlineOf(nodes)))
     const items = nodes.map((node): MdElement => ["li", {}, ...(node.slice(2) as MdNode[])])
-    apply(insertNodes(root, id, start, end, [["ul", {}, ...items]]))
+    put(insertNodes(root, id, start, end, [["ul", {}, ...items]]))
   })
 
   /** The place left or right of the edge of `id`, in the text beside it. */

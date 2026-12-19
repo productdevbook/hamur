@@ -368,7 +368,7 @@ A block carries what its `propsSchema` declares and no more, whatever the schema
 
 A component without a `propsSchema`, one whose schema gives no JSON Schema, and HTML are shown as JSON and kept. A whole document the editor cannot hold, such as one with a `u` or a `math` node, which Markdown does not write, is shown as JSON, read-only, with the node it stops at: `Not edited here: children[1].children[0]: "math" cannot be written as Markdown`.
 
-Every document of an entry is checked again when the entry is read, since the schema can have changed after the save and a row can be written past the admin: the body, an `excerpt` and each AST at any depth of `data`. A prop or a slot the block may not carry is left out, and a block whose props fail renders nothing; its text is in no search index, `<path>.md`, `/llms-full.txt` or feed either. An element on its own in `data`, in a list, in an `{ ast }` or in a prop, is read as a block too, since `MarkdownRenderer` takes it. A value that is no node, such as an element whose props are no object, renders nothing, and an `excerpt` that is neither text nor a document is left out. A key named `body` or `excerpt` deeper in `data` is ordinary data. Of `data` past the bounds of a save the lists and objects are left out; its scalars and documents stay. The server logs each once per version of the entry:
+Every document of an entry is checked again when the entry is read, since the schema can have changed after the save and a row can be written past the admin: the body, an `excerpt` and each AST at any depth of `data`. A prop or a slot the block may not carry is left out, and a block whose props fail renders nothing; its text is in no search index, `<path>.md`, `/llms-full.txt` or feed either. An element on its own in `data`, in a list, in an `{ ast }` or in a prop, is read as a block too, since `MarkdownRenderer` takes it. A value that is no node, such as an element whose props are no object, renders nothing, and an `excerpt` that is neither text nor a document is left out. A key named `body` or `excerpt` deeper in `data` is ordinary data. Of `data` past the bounds of a save the lists and objects are left out; its scalars and documents stay. Of a document past 50,000 nodes and prop values, the bound of a save, the nodes past it are left out. The server logs each once per version of the entry:
 
 ```
 cms: block "Callout" of entry "posts/a" holds "icon", which its propsSchema does not declare; it is left out
@@ -376,6 +376,7 @@ cms: block "Callout" of entry "posts/a" holds a slot "type", which cannot be the
 cms: block "Callout" of entry "posts/a" has props its propsSchema refuses: type: Expected "tip" or "warning"
 cms: entry "posts/a" holds a node that is no Markdown element or component; it is left out
 cms: entry "posts/a" holds data nested more than 100 deep or of more than 50000 values; its lists and objects are left out
+cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; what is past them is left out
 ```
 
 `/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.

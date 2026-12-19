@@ -13,6 +13,7 @@ import {
   isElement,
   isKnownTag,
   isRoot,
+  NODES_MAX,
   outgrows,
   ownFields,
   placeText,
@@ -232,8 +233,13 @@ const NOTHING: MdNode = ["html", {}]
 const NOT_A_NODE = "holds a node that is no Markdown element or component; it is left out"
 const TOO_LARGE = `holds data nested more than ${VALUE_DEPTH_MAX} deep or of more than ${VALUES_MAX} values; its lists and objects are left out`
 
+const TOO_LONG = `holds a document of more than ${NODES_MAX} nodes and prop values; what is past them is left out`
+
 /** Takes what a read leaves out of the entry, of the component `tag` when one is named. */
 type Refused = (what: string, tag?: string) => void
+
+const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((item, index) => item === b[index])
 
 /** The check of the stored values of one read. What it gives is made of what it recognises; a value it changes nothing in is the same one. */
 function reader(blocks: AppBlocks, refused: Refused) {
@@ -256,24 +262,39 @@ function reader(blocks: AppBlocks, refused: Refused) {
     return undefined
   }
 
+  /** The nodes of `values` up to the bound of their document, which `count` counts towards as a save does. */
+  async function nodes(values: readonly unknown[], left: number, count: { values: number }): Promise<MdNode[]> {
+    const out: MdNode[] = []
+    for (const value of values) {
+      if (count.values >= NODES_MAX) {
+        refused(TOO_LONG)
+        break
+      }
+      out.push(await node(value, left, count))
+    }
+    return out
+  }
+
   /** A node of a document, `NOTHING` for what is none. */
-  async function node(value: unknown, left = DEPTH_MAX): Promise<MdNode> {
+  async function node(value: unknown, left = DEPTH_MAX, count = { values: 0 }): Promise<MdNode> {
+    count.values++
     if (typeof value === "string") return value
-    if (!isElement(value) || !isKnownTag(value[0]) || left < 0 || outgrows(value[1], DEPTH_MAX + 1)) {
-      refused(NOT_A_NODE)
+    if (
+      !isElement(value) ||
+      !isKnownTag(value[0]) ||
+      left < 0 ||
+      Object.values(value[1]).some((prop) => outgrows(prop, DEPTH_MAX, count))
+    ) {
+      refused(count.values > NODES_MAX ? TOO_LONG : NOT_A_NODE)
       return NOTHING
     }
     const allowed = isComponent(value[0]) ? await allowedOf(value) : value
     if (!allowed) return NOTHING
     const props = (await anything(allowed[1])) as MdProps
-    let changed = allowed !== value || props !== allowed[1]
-    const children: MdNode[] = []
-    for (const child of allowed.slice(2)) {
-      const next = await node(child, left - 1)
-      changed ||= next !== child
-      children.push(next)
-    }
-    return changed ? [allowed[0], props, ...children] : value
+    const given = allowed.slice(2)
+    const children = await nodes(given, left - 1, count)
+    const isSame = allowed === value && props === allowed[1] && sameItems(children, given)
+    return isSame ? value : [allowed[0], props, ...children]
   }
 
   /** What a renderer takes as a body: a node, a list of nodes, or an object with its `ast`. `undefined` for any other value. */
@@ -281,9 +302,8 @@ function reader(blocks: AppBlocks, refused: Refused) {
     if (value === undefined || value === null || typeof value === "string") return value
     if (isElement(value)) return node(value)
     if (Array.isArray(value) && (!value.length || markdownNodes(value).length)) {
-      const nodes: MdNode[] = []
-      for (const item of value) nodes.push(await node(item))
-      return nodes.some((item, index) => item !== value[index]) ? nodes : value
+      const checked = await nodes(value, DEPTH_MAX, { values: 0 })
+      return sameItems(checked, value) ? value : checked
     }
     const { ast } = value as { ast?: unknown }
     if (!Array.isArray(value) && Array.isArray(ast)) {

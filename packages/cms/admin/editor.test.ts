@@ -319,6 +319,38 @@ describe("the block editor", () => {
     }
   })
 
+  test("an edit keeps the soft breaks of the text around it, which are shown as spaces", () => {
+    const { host, select, type, nodes } = editing(p("one\ntwo ", ["strong", {}, "three\nfour"]))
+    select(host("one two three four"), 18)
+    type("!")
+    expect(nodes()).toEqual([p("one\ntwo ", ["strong", {}, "three\nfour!"])])
+    select(host("one two three four!"), 5)
+    type("x")
+    expect(nodes()).toEqual([p("one\ntxwo ", ["strong", {}, "three\nfour!"])])
+  })
+
+  test("a selection across two texts leaves the tools nothing to act on", () => {
+    const { host, select, press, all, nodes } = editing(p("abc"), p("def"))
+    select(host("abc"), 1, 2)
+    const [from, to] = [host("abc").firstChild!, host("def").firstChild!]
+    window.getSelection()!.setBaseAndExtent(from as never, 1, to as never, 2)
+    press("Bold")
+    press("Link")
+    expect(nodes()).toEqual([p("abc"), p("def")])
+    expect(all(".cms-panel input")).toEqual([])
+  })
+
+  test("a paste that makes the document larger than a save takes is refused, and nothing changes", () => {
+    const { host, select, paste, all, nodes } = editing(p("ab"))
+    select(host("ab"), 1)
+    paste({ "text/plain": "x\n\n".repeat(26_000) })
+    expect(nodes()).toEqual([p("ab")])
+    expect(all("[role=status]")[0]!.textContent).toBe("Not pasted. Must not hold more than 50000 nodes and prop values")
+    paste({ "text/plain": "x" })
+    expect(nodes()).toEqual([p("axb")])
+    expect(all("[role=status]")[0]!.textContent).toBe("")
+  })
+
   test("Remove of a component in a text leaves the text of its slots and blocks", () => {
     const callout: MdNode = [
       "callout",
@@ -661,7 +693,17 @@ test("a refused save shows each issue at its block, a prop's beside its field, u
   ])
   expect(callout.querySelector(".cms-slot [data-block] > .cms-error")!.textContent).toBe("type: Not here")
   expect(errors().toSorted()).toEqual(["Required", "Too long", "type: Not here"])
-  await save(200, { version: 2 })
+  for (const [status, data, notice] of [
+    [409, { message: "Not now" }, "Not now"],
+    [200, { version: 2, status: "published" }, "Published"],
+  ] as const) {
+    answer = [status, data]
+    byText("Publish").click()
+    for (let i = 0; i < 5; i++) await settle()
+    expect(doc.body.querySelector(".cms-notice")!.textContent).toStartWith(notice)
+    expect(errors().toSorted()).toEqual(["Required", "Too long", "type: Not here"])
+  }
+  await save(200, { version: 3 })
   expect([doc.body.querySelector(".cms-notice")!.textContent, errors()]).toEqual(["Saved", []])
 })
 
@@ -707,6 +749,7 @@ describe("an entry in the editor", () => {
     appCollections: ["posts"],
     user: async () => "ada",
     tenant: () => "a",
+    site: () => ({ name: "Site A" }),
     login: "/login",
     announce: async () => {},
   }

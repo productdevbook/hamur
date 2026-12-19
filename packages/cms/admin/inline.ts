@@ -69,6 +69,36 @@ export const widthOfNodes = (nodes: readonly MdNode[]): number =>
 
 export const normalized = (nodes: readonly MdNode[]): MdNode[] => nodesOf(runsOf(nodes))
 
+/** `nodes`, what a text drawn from `before` holds after an edit, with the soft breaks of `before`, shown as spaces, where it was not edited. */
+export function withBreaks(nodes: readonly MdNode[], before: readonly MdNode[]): MdNode[] {
+  const textOf = (runs: readonly Run[]) => runs.map(({ node }) => (typeof node === "string" ? node : "\uFFFC")).join("")
+  const old = textOf(runsOf(before))
+  if (!old.includes("\n")) return [...nodes]
+  const shown = old.replaceAll("\n", " ")
+  const runs = runsOf(nodes)
+  const now = textOf(runs)
+  const least = Math.min(shown.length, now.length)
+  let start = 0
+  while (start < least && shown[start] === now[start]) start++
+  let end = 0
+  while (end < least - start && shown[shown.length - 1 - end] === now[now.length - 1 - end]) end++
+  const breaks = new Set<number>()
+  for (let at = old.indexOf("\n"); at !== -1; at = old.indexOf("\n", at + 1)) {
+    if (at < start) breaks.add(at)
+    else if (at >= old.length - end) breaks.add(at + now.length - old.length)
+  }
+  let from = 0
+  return nodesOf(
+    runs.map((run) => {
+      const at = from
+      from += widthOf(run)
+      if (typeof run.node !== "string") return run
+      const text = run.node.split("").map((character, index) => (breaks.has(at + index) ? "\n" : character))
+      return { ...run, node: text.join("") }
+    }),
+  )
+}
+
 export const slice = (nodes: readonly MdNode[], start: number, end = Infinity): MdNode[] =>
   nodesOf(cut(runsOf(nodes), start, end))
 

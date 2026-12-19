@@ -245,6 +245,42 @@ describe("a value its control cannot show", () => {
   })
 })
 
+test("a value its control cannot show is what was chosen once someone edits it, back to the first choice too", () => {
+  const item = { type: "object", properties: { url: { type: "string" } } }
+  const press = (name: string) =>
+    [...doc.body.querySelectorAll("button")].find((button) => button.textContent === name)!.click()
+  const toggle = (value: boolean) =>
+    one("hamur-switch").dispatchEvent(new window.CustomEvent("checkedchange", { detail: { value } }) as never)
+  const flag = render({ type: "boolean" }, "yes")
+  toggle(true)
+  toggle(false)
+  expect(flag.value()).toBe(false)
+  const group = render({ type: "object", properties: { on: { type: "boolean" } } }, "text")
+  toggle(true)
+  toggle(false)
+  expect(group.value()).toEqual({ on: false })
+  const list = render({ type: "array", items: item }, "text")
+  press("Add Field")
+  press("Remove")
+  expect(list.value()).toEqual([])
+})
+
+test("the issues of a list go to the items that were sent, wherever they were moved since", () => {
+  const item = { type: "object", properties: { url: { type: "string" } } }
+  const list = render({ type: "array", items: item }, [{ url: "/a" }, { url: "/b" }])
+  list.value()
+  const press = (name: string) =>
+    [...doc.body.querySelectorAll("button")].find((button) => button.textContent === name)!.click()
+  press("Down")
+  list.refuse([{ message: "No path", path: [0, "url"] }])
+  const refused = () =>
+    [...doc.body.querySelectorAll("[aria-invalid=true]")].map((at) => (at as HTMLInputElement).value)
+  expect(refused()).toEqual(["/a"])
+  list.value()
+  list.refuse([{ message: "No path", path: [0, "url"] }])
+  expect(refused()).toEqual(["/b"])
+})
+
 test("a refused value shows each issue beside the field it names, which it describes, until the next answer", () => {
   const text = { type: "string" }
   const links = { type: "array", items: { type: "object", properties: { url: text } } }

@@ -70,7 +70,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       form.refuse(body ? issues.filter(({ path }) => path[0] !== "body") : issues)
     }
     const failed = (answer: Answer<unknown> & { ok: false }, act: string) => {
-      refuse(answer.issues ?? [])
+      if (answer.issues || act === "save") refuse(answer.issues ?? [])
       notice.replaceChildren(
         answer.message === "Forbidden" ? `You are not allowed to ${act} this entry` : answer.message,
       )
@@ -134,7 +134,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       status = result.data.status ?? (origin === "file" ? "draft" : status)
       origin = stateText(result.data.state) ?? origin
       showState()
-      refuse([])
+      if (act === "save") refuse([])
       notice.replaceChildren(done)
       return true
     }

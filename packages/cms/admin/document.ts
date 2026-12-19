@@ -140,10 +140,14 @@ export const rootOf = (value: MdRoot | undefined, known: ReadonlySet<string>): B
 /** Text with nothing in it but spaces has no Markdown. */
 const isBlank = (inline: readonly MdNode[]) => inline.every((node) => typeof node === "string" && node.trim() === "")
 
+/** A paragraph that holds its props alone, such as the `id` a link goes to. */
+const isAnchor = (one: Block): boolean =>
+  one.tag === "p" && one.inline !== undefined && isBlank(one.inline) && !one.bare && Object.keys(one.props).length > 0
+
 function nodesOf(one: Block): MdNode[] {
   if (one.kept !== undefined) return [one.kept]
   if (one.inline) {
-    if (one.tag === "p" && isBlank(one.inline)) return []
+    if (one.tag === "p" && isBlank(one.inline) && !isAnchor(one)) return []
     return one.bare ? one.inline : [[one.tag, one.props, ...one.inline]]
   }
   if (one.code !== undefined) {
@@ -156,7 +160,7 @@ function nodesOf(one: Block): MdNode[] {
   return [[one.tag, one.props, ...(one.blocks ?? []).flatMap(nodesOf)]]
 }
 
-/** The AST of the document; a paragraph without text is left out, as Markdown has none, and so is an image no URL was given. */
+/** The AST of the document; a paragraph without text and props is left out, as Markdown has none, and so is an image no URL was given. */
 export const astOf = (root: Block): MdRoot => nodesOf(root)[0] as MdRoot
 
 /** `root` with a text in every container that has nothing, so the caret has a place there, and without lists that lost their items. */
@@ -279,9 +283,12 @@ export function split(root: Block, id: number, start: number, end: number): Chan
       { id: next.id, at: 0 },
     )
   }
-  if (isEmpty && parent.tag === "blockquote" && parent.blocks!.at(-1) === text && parent.blocks!.length > 1)
+  if (isEmpty && parent.tag === "blockquote" && parent.blocks!.at(-1) === text)
     return changed(
-      change(root, parent.id, (quote) => [{ ...quote, blocks: quote.blocks!.slice(0, -1) }, text]),
+      change(root, parent.id, (quote) => [
+        ...(quote.blocks!.length > 1 ? [{ ...quote, blocks: quote.blocks!.slice(0, -1) }] : []),
+        unwrapped(text),
+      ]),
       { id, at: 0 },
     )
   if (start === 0 && end === 0 && !isEmpty)
@@ -471,7 +478,7 @@ const orderOf = (one: Block): number[] => [one.id, ...(one.blocks ?? []).flatMap
 /** `blocks` after the block `id` stands in, at the end without one; a paragraph without text there makes way. */
 export function insert(root: Block, id: number | undefined, blocks: Block[]): Change {
   const after = id === undefined || !pathTo(root, id).length ? root.blocks!.at(-1)! : topOf(root, id)
-  const isFree = after.tag === "p" && after.inline !== undefined && isBlank(after.inline)
+  const isFree = after.tag === "p" && after.inline !== undefined && isBlank(after.inline) && !isAnchor(after)
   const [first] = blocks
   const focus = first && { id: (textsOf(first)[0] ?? first).id, at: 0 as const }
   return changed(
@@ -511,7 +518,8 @@ export function insertNodes(root: Block, id: number, start: number, end: number,
   if (!last) return { root }
   const head = slice(text.inline!, 0, start)
   const tail = slice(text.inline!, end)
-  const halves = (one: Block, inline: MdNode[]) => (isBlank(inline) ? [] : [{ ...unwrapped(one), inline }])
+  const halves = (one: Block, inline: MdNode[]) =>
+    isBlank(inline) && !isAnchor(one) ? [] : [{ ...unwrapped(one), inline }]
   const focus: Focus = { id: (textsOf(last).at(-1) ?? last).id, at: "end" }
   return changed(
     change(root, id, (one) => [...halves(one, head), ...pasted, ...halves(paragraph(), tail)]),

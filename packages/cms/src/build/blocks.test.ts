@@ -23,6 +23,7 @@ test("the props a JSON Schema declares are those of its branches and references 
       else: props("e"),
     }),
   ).toEqual(["a", "b", "c", "d", "e", "slashed", "z"])
+  expect(declaredProps({ $defs: { p: { $anchor: "props", ...props("title") } }, $ref: "#props" })).toEqual(["title"])
   expect(declaredProps({ type: "object" })).toEqual([])
   expect(declaredProps({})).toBeNull()
 })
