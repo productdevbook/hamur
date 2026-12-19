@@ -1,10 +1,11 @@
 import type { CollectionDefinition, ContentEntry } from "../types.ts"
+import { entriesOf, type LoadedChunk } from "./generated.ts"
 
 /** One chunk of a collection, with the `id` of its first and last entry. */
 export interface StoredChunk {
   first: string
   last: string
-  load(): Promise<{ default: ContentEntry[] }>
+  load(): Promise<LoadedChunk>
 }
 
 export interface StoredCollection {
@@ -16,7 +17,7 @@ export interface StoredCollection {
   /** `store: "db"` with `source`: the rows of the request's tenant are merged over the file entries at each query. */
   mixed?: true
   /** Imports the whole collection as one JSON chunk (`hamur dev`). */
-  load?(): Promise<{ default: ContentEntry[] }>
+  load?(): Promise<LoadedChunk>
   /** The collection's chunks in source order, each imported on the collection's first read. */
   chunks?: StoredChunk[]
 }
@@ -39,9 +40,7 @@ export function createStore(
 ): ContentStore {
   const loaded = new Map<string, Promise<ContentEntry[]>>()
   const read = async ({ load, chunks = [] }: StoredCollection): Promise<ContentEntry[]> =>
-    load
-      ? (await load()).default
-      : (await Promise.all(chunks.map((chunk) => chunk.load()))).flatMap((chunk) => chunk.default)
+    load ? entriesOf(await load()) : (await Promise.all(chunks.map((chunk) => chunk.load()))).flatMap(entriesOf)
   return {
     collections: Object.fromEntries(
       Object.entries(collections).map(([name, { load: _, chunks: __, ...meta }]) => [name, meta]),

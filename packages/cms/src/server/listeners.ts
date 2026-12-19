@@ -57,10 +57,12 @@ export async function emitFirst(db: Database, row: Retry): Promise<ListenerFailu
 export async function emitKept(db: Database, claimed: Retry): Promise<ListenerFailure | undefined> {
   for (let row = claimed; ;) {
     const { event } = JSON.parse(row.body) as { event: EntryWebhook }
-    const { type, site: tenant, collection, id, version, path } = event
+    // an event kept before it had the field has no previousPaths
+    const { type, site: tenant, collection, id, version, path, previousPaths = [] } = event
     let failure: ListenerFailure | undefined
     try {
-      await emitAppEvent(type as "cms.published" | "cms.unpublished", { tenant, collection, id, version, path })
+      const payload = { tenant, collection, id, version, path, previousPaths }
+      await emitAppEvent(type as "cms.published" | "cms.unpublished", payload)
     } catch (error) {
       failure = { error, event, row }
     }

@@ -112,7 +112,7 @@ export function setupVariants(options: ImageBuildOptions, hamur: HamurContext): 
   const where = new Map<string, string>()
 
   hamur.hooks.hook("prerender:page", (page: PrerenderPage) => {
-    if (typeof page.body !== "string" || !(page.headers.get("content-type") ?? "").includes("text/html")) return
+    if (!(page.headers.get("content-type") ?? "").includes("text/html") || typeof page.body !== "string") return
     for (const url of collectImageUrls(page.body, baseURL, route)) if (!where.has(url)) where.set(url, page.path)
   })
 

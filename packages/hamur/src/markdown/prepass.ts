@@ -4,7 +4,8 @@ import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
 import { HAMUR_E1323 } from "../shared/diagnostics/build/HAMUR_E1323.ts"
 import { HAMUR_E1348 } from "../shared/diagnostics/build/HAMUR_E1348.ts"
 import { at, atOf } from "./frontmatter.ts"
-import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, MARKDOWN_TAGS, fenceMeta, type FenceMeta } from "./walk.ts"
+import { MARKDOWN_TAGS } from "./nodes.ts"
+import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, fenceMeta, type FenceMeta } from "./walk.ts"
 
 /** A Markdown segment for Bun, or a component block. */
 export type PrepassPart = string | PrepassBlock

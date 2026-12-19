@@ -18,7 +18,8 @@ export function serverStore(): ContentStore | undefined {
 /** What answers the queries of the collections with `store: "db"`. */
 export interface DbStore {
   /**
-   * The entries `query` finds, in its order, or their number with `query.count`; `select` is applied by the caller.
+   * The entries `query` finds, in its order, or their number with `query.count`; `select` is applied by the caller, so a field costly to
+   * make may be a getter.
    * `event` is the request a query from a handler names; without it the query runs for the request in context, or at build.
    */
   query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>

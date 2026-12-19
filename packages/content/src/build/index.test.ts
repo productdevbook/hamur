@@ -6,6 +6,7 @@ import { parseMarkdown } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
 import { file } from "../loaders/file.ts"
 import { glob } from "../loaders/glob.ts"
+import { generatedIn } from "../runtime/generated.ts"
 import type { CollectionDefinition, CollectionSource, ContentLoader } from "../types.ts"
 import {
   chunkRangesOf,
@@ -571,6 +572,29 @@ test("a cached entry is not parsed again and keeps what the hooks gave it", asyn
   )
   expect(calls).toBe(1)
   expect(entry).toMatchObject({ after: 1 })
+})
+
+test("a page keeps beside it which fields the build made, from the cache too; one a hook changed is not among them", async () => {
+  await files({
+    "content/p/a.md": "# A\n\nWords.\n",
+    "content/p/b.md": "---\ntitle: B\nseo:\n  description: Words.\n---\n\n# B\n\nWords.\n",
+  })
+  const read = async (extra: Partial<IndexContext> = {}) =>
+    (await collectionEntries("p", page("p/*.md"), ctx(false, extra))).map(generatedIn)
+  const made = [
+    ["title", "seo.title", "description", "seo.description"],
+    ["seo.title", "description"],
+  ]
+  expect(await read()).toEqual(made as never)
+  expect(await read()).toEqual(made as never)
+  const hooks = {
+    beforeParse: async () => {},
+    afterParse: async (_file: unknown, entry: { seo: Record<string, unknown> }) => void (entry.seo.title = "Hook"),
+  }
+  expect(await read({ digest: "hooked", hooks: hooks as never })).toEqual([
+    ["title", "description", "seo.description"],
+    ["description"],
+  ])
 })
 
 test("transformersKey changes with a name, an extension and the source of parse or transform", () => {

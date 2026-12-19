@@ -1904,6 +1904,9 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6042](/errors/HAMUR_E6042) | An image option has an invalid value (image.prerender[…] … must start with "/") |  |
 | [HAMUR_E6043](/errors/HAMUR_E6043) | An image option has an invalid value (provider is required) |  |
 | [HAMUR_E6044](/errors/HAMUR_E6044) | A prerendered image URL has a query string |  |
+| [HAMUR_E6045](/errors/HAMUR_E6045) | Two image blob stores have overlapping prefixes |  |
+| [HAMUR_E6046](/errors/HAMUR_E6046) | addImageBlobStore takes a file path |  |
+| [HAMUR_E6047](/errors/HAMUR_E6047) | addImageBlobStore takes a prefix |  |
 
 ## @hamur/og-image (6101 – 6200)
 
@@ -2125,6 +2128,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6826](/errors/HAMUR_E6826) | addNotification got a name no notification can have |  |
 | [HAMUR_E6827](/errors/HAMUR_E6827) | addNotification without @hamur/notifications |  |
 | [HAMUR_E6828](/errors/HAMUR_E6828) | Two modules add one notification name |  |
+| [HAMUR_E6829](/errors/HAMUR_E6829) | The id of a notification is empty or no string |  |
 
 ## @hamur/tailwind (7001 – 7100)
 

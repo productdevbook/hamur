@@ -48,6 +48,7 @@ export function entryPoints(root: string): EntryPoint[] {
     { name: "hamur/kit", indexes: ["packages/hamur/src/kit/index.ts"], page: `${API_DIR}/kit.md` },
     { name: "hamur/storage", indexes: ["packages/hamur/src/storage/index.ts"], page: `${API_DIR}/hamur.md` },
     { name: "hamur/markdown", indexes: ["packages/hamur/src/markdown/index.ts"], page: `${API_DIR}/markdown.md` },
+    { name: "hamur/markdown/internal", indexes: [], page: `${API_DIR}/markdown.md` },
     {
       name: "hamur/markdown/highlight",
       indexes: ["packages/hamur/src/markdown/highlight/index.ts"],

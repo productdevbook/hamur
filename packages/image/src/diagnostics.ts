@@ -280,4 +280,26 @@ export const DIAGNOSTICS = {
     cause: "A prerendered image has a query string, which a file cannot carry.",
     fix: "Use a provider for this source, or drop the query string.",
   },
+  HAMUR_E6045: {
+    title: "Two image blob stores have overlapping prefixes",
+    message: "image: {first} of {by} and {second} of {other} overlap; give each blob store its own prefix",
+    cause:
+      "A `src` below both prefixes would be a key of two blob stores: of two modules that called `addImageBlobStore`, or of one and of the app's `image.sources.blob.prefix`.",
+    fix: "Change `image.sources.blob.prefix`, or the option of a module that names its prefix, so that neither is below the other.",
+  },
+  HAMUR_E6046: {
+    title: "addImageBlobStore takes a file path",
+    message: "addImageBlobStore takes an absolute .ts, .js or .mjs path (got {shown})",
+    cause:
+      "`addImageBlobStore` was called with something other than the absolute path of a `.ts`, `.js` or `.mjs` file.",
+    fix: 'Pass the path through `createResolver(import.meta.url).resolve("./store.ts")`.',
+  },
+  HAMUR_E6047: {
+    title: "addImageBlobStore takes a prefix",
+    message:
+      'addImageBlobStore takes a prefix that starts and ends with "/" and is not below "/_http/" or "/_https/" (got {shown})',
+    cause:
+      "`addImageBlobStore` was called without the path below which a `src` is a key of the store, or with one that the endpoint keeps for remote sources.",
+    fix: 'Pass a path such as `"/files/"` as the second argument.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

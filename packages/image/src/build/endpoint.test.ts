@@ -133,7 +133,7 @@ test(
       )
       expect(node.endpoint).toBeUndefined()
       expect(await optionsOf(node.app, false)).toMatchObject({
-        blobUntransformed: { prefix: "/blob/", providers: ["hamur", "thumbs"] },
+        blobUntransformed: { prefixes: ["/blob/"], providers: ["hamur", "thumbs"] },
       })
       const other = await endpointOf(
         "node",

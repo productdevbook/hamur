@@ -71,7 +71,13 @@ export default function BottomNavigationChatExample() {
         </div>
       </div>
       <form class="bottom-navigation-composer" onSubmit={send}>
-        <input class="input" name="message" aria-label="Message" autocomplete="off" />
+        <input
+          class="input"
+          name="message"
+          aria-label="Message"
+          placeholder="Message"
+          autocomplete="off"
+        />
         <button type="submit" class="button">
           Send
         </button>
