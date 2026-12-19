@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect } from "bun:test"
 import { Database } from "bun:sqlite"
-import { mkdir } from "node:fs/promises"
+import { mkdir, rm, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { buildAdmin } from "../../scripts/build-admin.ts"
 import { browserDescribe, browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
 const POLICY =
-  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; require-trusted-types-for 'script'; trusted-types hamur"
+  "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; require-trusted-types-for 'script'; trusted-types hamur"
 
 /** The admin answers for itself, past the policy `server.csp` gives the app's pages, so a route rule sends it one that requires Trusted Types too. */
 const TRUSTED = `server: { csp: { trustedTypes: true } },
@@ -125,6 +125,7 @@ const KEY_CODES: Record<string, number> = {
   ArrowRight: 39,
   ArrowDown: 40,
   Delete: 46,
+  F10: 121,
 }
 const MODIFIERS: Record<string, number> = { Alt: 1, Control: 2, Shift: 8 }
 /** The editing command a browser's own window runs for a key, which a key sent to the page does not reach. */
@@ -275,10 +276,11 @@ const insertByMouse = async (page: Page, kind: string) => {
   await click(page, tool("Insert block"))
 }
 
-/** Goes back from the text to the toolbar, along it to the list of blocks, and inserts `kind`, all by keys. */
+/** Goes from the block with the focus to the toolbar, along it to the list of blocks, and inserts `kind` after the block, all by keys. */
 async function insertByKeys(page: Page, kind: string): Promise<void> {
   const list = tool("Block to insert")
-  await pressUntil(page, "Shift+Tab", IN_TOOLBAR, "the toolbar")
+  await press(page, "Alt+F10")
+  expect(await page.evaluate(IN_TOOLBAR), "the toolbar has the focus").toBe(true)
   await press(page, "End")
   await pressUntil(page, "ArrowLeft", `document.activeElement === ${list}`, "the list of blocks")
   await press(page, "Home")
@@ -320,6 +322,10 @@ function serveCms(label: string, trusted: boolean) {
       await mkdir(join(root, ".data"), { recursive: true })
       await Bun.write(join(root, "hamur.config.ts"), configOf(join(root, ".data/cms.sqlite"), trusted))
       for (const [file, source] of Object.entries(FILES)) await Bun.write(join(root, file), source)
+      // The published modules hold a copy of this package beside the sources the others import, and the CMS sets its store in one of them.
+      const linked = join(root, "node_modules/@hamur/content")
+      await rm(linked)
+      await symlink(join(import.meta.dir, "../../packages/content"), linked)
     })
     const sqlite = new Database(join(server.root, ".data/cms.sqlite"))
     sqlite.run("pragma busy_timeout = 5000")
