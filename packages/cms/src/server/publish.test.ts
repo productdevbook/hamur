@@ -47,6 +47,7 @@ import {
 } from "./publish.ts"
 import { keptBody, listenersId } from "./listeners.ts"
 import { createRebuild } from "./rebuild.ts"
+import { listRevisions } from "./revisions.ts"
 import { dropOldWebhooks, keepRetry } from "./retries.ts"
 import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Webhook } from "./webhooks.ts"
 import { announceMedia } from "./media-writes.ts"
@@ -204,7 +205,7 @@ function suite(
           action: string
           version: number | string
           user_id: string | null
-        }>`select action, version, user_id from cms_audit where tenant_id = ${tenant} and entry_id = ${id} order by version, at`
+        }>`select action, version, user_id from cms_audit where tenant_id = ${tenant} and entry_id = ${id} order by version, at, id`
       ).map(({ action, version, user_id }) => [action, Number(version), user_id])
     /** A run of `cms:due`, `minutes` from now. */
     const due = async (minutes: number, ...more: [Parameters<typeof runDue>[1]?]) => {
@@ -833,25 +834,52 @@ function suite(
       expect(own.map(([name]) => name)).toEqual(["cms.published"])
     })
 
-    test("an end moved once the publish time has come writes the publish the sweep owes first, and the entry is told as published once", async () => {
+    test("an end moved once the publish time has come is one write with the publish the sweep owes, told once to the webhooks and the listeners", async () => {
       const now = new Date()
       const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
-      const announce = (announcement: Announcement) => announceEntry(db, announcement)
+      const sent: EntryWebhook[] = []
+      const webhooks = async (event: EntryWebhook) => void sent.push(event)
+      const announce = (announcement: Announcement) => announceEntry(db, announcement, { webhooks })
       await createEntry(writer(now, announce), "posts", post("a"))
       await publishEntry(writer(now, announce), "posts", "a", { version: 1, at: on(1) })
       expect(await rescheduleEntry(writer(on(2), announce), "posts", "a", { version: 2, until: on(4) })).toEqual({
-        version: 4,
+        version: 3,
         status: "published",
       })
-      await sweepDue(db, { now: on(3) })
+      await sweepDue(db, { now: on(3), webhooks })
       expect(await audit("a")).toEqual([
         ["create", 1, "ada"],
         ["schedule", 2, "ada"],
         ["publish", 3, null],
-        ["reschedule", 4, "ada"],
+        ["reschedule", 3, "ada"],
       ])
+      const { items } = await listRevisions(db, { tenant, collection: "posts", id: "a" })
+      expect(items.map(({ version, action }) => [version, action])).toEqual([
+        [3, "reschedule"],
+        [2, "schedule"],
+        [1, "create"],
+      ])
+      expect(sent.map(({ type, version }) => [type, version])).toEqual([["cms.published", 3]])
       const own = emitted.filter(([, payload]) => payload.tenant === tenant)
-      expect(own.map(([name, payload]) => [name, payload.version])).toEqual([["cms.published", 4]])
+      expect(own.map(([name, payload]) => [name, payload.version])).toEqual([["cms.published", 3]])
+    })
+
+    test("what a new end does beside is judged by the write, at its own time", async () => {
+      const now = new Date()
+      const on = (hours: number) => new Date(now.getTime() + hours * HOUR)
+      await createEntry(writer(now), "posts", post("a"))
+      await publishEntry(writer(now), "posts", "a", { version: 1, until: on(2) })
+      const move = (at: Date, until: Date | null, right: "publish" | "unpublish") => {
+        const may = { publish: right === "publish", unpublish: right === "unpublish" }
+        return rescheduleEntry(writer(at), "posts", "a", { version: 2, until, may })
+      }
+      const refused = { status: 403, message: "Forbidden" }
+      expect(await failure(move(on(1), on(5), "publish"))).toEqual(refused)
+      expect(await failure(move(on(2), on(5), "unpublish"))).toEqual(refused)
+      expect(await failure(move(on(2), null, "unpublish"))).toEqual(refused)
+      expect(Number((await row("a"))!.version)).toBe(2)
+      expect((await audit("a")).map(([action]) => action)).toEqual(["create", "publish"])
+      expect((await move(on(2), on(5), "publish")).version).toBe(3)
     })
 
     test("a review is asked, sent back and asked again of a draft alone, and ends with its publish", async () => {

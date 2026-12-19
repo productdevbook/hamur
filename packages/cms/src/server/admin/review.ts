@@ -34,11 +34,11 @@ export interface ReviewedEntry {
 
 const ACTION = { requested: "review", changes: "changes" } as const
 
-/** The newest audit row of `action` on the entry. */
-const lastOf = (db: Database, { tenant, collection, id }: ReviewedEntry, action: string) =>
+/** The newest audit row of `action` on the entry, before its version `before` when given. */
+const lastOf = (db: Database, { tenant, collection, id }: ReviewedEntry, action: string, before?: number) =>
   db.first<{ user_id: string | null; at: unknown; detail: unknown }>`${statement(
     (bind) =>
-      `SELECT user_id, at, detail FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND action = ${bind(action)} ORDER BY at DESC, version DESC LIMIT 1`,
+      `SELECT user_id, at, detail FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND action = ${bind(action)}${before === undefined ? "" : ` AND version < ${bind(before)}`} ORDER BY at DESC, version DESC LIMIT 1`,
   )}`
 
 /** The review of the entry, `null` while it has none. */
@@ -58,25 +58,32 @@ export async function readReview(deps: AdminDeps, entry: ReviewedEntry): Promise
   }
 }
 
-/** Who is told: for an ask the members who may publish the entry, else the one who asked last, while they may read it. */
+/** Who is told: for an ask the members who may publish the entry, else the one who asked for the review `version` answers, while they may read it. */
 async function toldOf(
   event: HamurEvent,
   db: Database,
   user: string,
-  kind: ReviewNotice["kind"],
+  { kind, version }: Pick<ReviewNotice, "kind" | "version">,
   entry: ReviewedEntry,
 ): Promise<string[]> {
   const { tenant } = entry
   if (kind !== "requested") {
-    const asker = (await lastOf(db, entry, ACTION.requested))?.user_id
+    const asker = (await lastOf(db, entry, ACTION.requested, version))?.user_id
     return asker && asker !== user && (await userMay(event, tenant, asker, "Cms::readDrafts", entry)) ? [asker] : []
   }
-  const members = await db.sql<{ user_id: string }>`${statement(
-    (bind) =>
-      `SELECT user_id FROM cms_memberships WHERE tenant_id = ${bind(tenant)} AND user_id <> ${bind(user)} ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'editor' THEN 1 WHEN 'author' THEN 2 ELSE 3 END, created_at, user_id LIMIT ${REVIEWERS}`,
-  )}`
-  const may = await Promise.all(members.map((member) => userMay(event, tenant, member.user_id, "Cms::publish", entry)))
-  return members.filter((_, index) => may[index]).map((member) => member.user_id)
+  const told: string[] = []
+  for (let offset = 0; told.length < REVIEWERS; offset += REVIEWERS) {
+    const members = await db.sql<{ user_id: string }>`${statement(
+      (bind) =>
+        `SELECT user_id FROM cms_memberships WHERE tenant_id = ${bind(tenant)} AND user_id <> ${bind(user)} ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'editor' THEN 1 WHEN 'author' THEN 2 ELSE 3 END, created_at, user_id LIMIT ${REVIEWERS} OFFSET ${offset}`,
+    )}`
+    const may = await Promise.all(
+      members.map((member) => userMay(event, tenant, member.user_id, "Cms::publish", entry)),
+    )
+    told.push(...members.filter((_, index) => may[index]).map((member) => member.user_id))
+    if (members.length < REVIEWERS) break
+  }
+  return told.slice(0, REVIEWERS)
 }
 
 /** Tells of a review that `user` asked, approved or sent back, once the write is committed; a failure is logged and the write stands. */
@@ -97,7 +104,7 @@ export async function tellReview(
   try {
     clearMemo(event)
     const db = deps.db()
-    const told = await toldOf(event, db, user, kind, entry)
+    const told = await toldOf(event, db, user, { kind, version }, entry)
     if (!told.length) return
     const [known, read, { settings }] = await Promise.all([
       knownUsers(deps, [...told, user]),

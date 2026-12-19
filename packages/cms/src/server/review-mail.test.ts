@@ -29,5 +29,5 @@ test("a note is shown whole, and an approval says when the entry is published", 
   const publishAt = "2026-03-29 14:30 Europe/Istanbul"
   expect(reviewMail({ ...notice, kind: "approved", publishAt }).html).toContain(`It is published on ${publishAt}.`)
   expect(reviewMail({ ...notice, kind: "approved" }).html).toContain("It is published.")
-  expect(reviewMail({ ...notice, title: "\n" }).subject).toBe("Review asked: p")
+  expect(reviewMail({ ...notice, title: "\n", id: "p\nq" }).subject).toBe("Review asked: p q")
 })

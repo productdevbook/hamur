@@ -217,7 +217,9 @@ interface Change {
   /** The `detail` of the audit row. */
   detail?: Readonly<Record<string, unknown>> | undefined
   set(bind: Bind, dialect: Dialect): string
-  where?: string
+  where?: string | ((bind: Bind) => string)
+  /** The action of the sweep this write does with its own, which gets an audit row too, of no user. */
+  owed?: string | undefined
   /** The paths a save that moves the entry takes it from. */
   left?: LeftPath[]
   /** The fields and the body the entry has after the write, whose media files its usage names; left out, the usage stays. */
@@ -331,7 +333,7 @@ function listOf(statuses: readonly EntryStatus[]): string {
 }
 
 /** The rule of a change that needs the entry out of the trash and in one of `statuses`. */
-function statusRule(verb: string, statuses: readonly EntryStatus[]): Pick<Change, "where" | "refused"> {
+function statusRule(verb: string, statuses: readonly EntryStatus[]): Pick<Change, "refused"> & { where: string } {
   return {
     where: `trashed_at IS NULL AND status IN (${statuses.map((status) => `'${status}'`).join(", ")})`,
     refused: (row, name) =>
@@ -355,17 +357,20 @@ async function commit(
   now: Date,
 ): Promise<number> {
   const writeId = crypto.randomUUID()
-  const { counts } = change
+  const { counts, owed, where } = change
   const room = (bind: Bind) =>
     counts?.limit === undefined ? "" : ` AND (hidden = 1 OR ${hasRoom(bind, tenant, "entries", counts.limit)})`
   const update = statement(
     (bind, dialect) =>
-      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}${room(bind)}`,
+      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${where ? ` AND ${typeof where === "string" ? where : where(bind)}` : ""}${room(bind)}`,
   )
-  const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now, undefined, change.detail)
+  // The log orders the rows of one moment by id: what the sweep owed comes before what the write did.
+  const [owedId, auditId] = [crypto.randomUUID(), crypto.randomUUID()].toSorted()
+  const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now, auditId, change.detail)
+  const owing = owed === undefined ? [] : [records(tenant, collection, id, writeId, owed, null, now, owedId)[1]!]
   const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
   const usage = "content" in change ? usageOf(db.dialect, { tenant, collection, id, writeId }, change.content) : []
-  const steps = [update, revision!, audit!, ...redirects, ...usage]
+  const steps = [update, revision!, audit!, ...owing, ...redirects, ...usage]
   const [, written] = counts
     ? (
         await countedBatch(
@@ -868,26 +873,29 @@ export interface EntryDates {
   at?: Date
   /** The `unpublish_at`; `null` for no end. */
   until?: Date | null
+  /** What the one who moves them may do with the entry, for what a new end does beside; everything when left out. */
+  may?: { publish: boolean; unpublish: boolean }
 }
 
 /**
  * Moves the dates of a `scheduled` or `published` entry. The publish time moves only while it is ahead; a `scheduled` entry whose time
- * has come is public already, so the publish the sweep owes it is written first, as a version of its own.
+ * has come is public already, so the write publishes it too, in place of the sweep. The write itself judges what `may` leaves out, at its
+ * own time: any new end of an entry whose end has passed publishes it, and a date on one visitors read takes it down.
  */
 export async function rescheduleEntry(
   writer: Writer,
   collection: string,
   id: string,
-  { version, at, until }: EntryDates,
+  { version, at, until, may = { publish: true, unpublish: true } }: EntryDates,
 ): Promise<{ version: number; status: EntryStatus }> {
   const { db, tenant } = writer
-  const now = writer.now ?? new Date()
   const rule = statusRule("a move of its dates", ["scheduled", "published"])
   const stored = await db.first<{
     status: EntryStatus
     published_at: unknown
     unpublish_at: unknown
   }>`${statement((bind) => `SELECT status, published_at, unpublish_at FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)} AND hidden = 0 AND ${rule.where}`)}`
+  const now = writer.now ?? new Date()
   let status: EntryStatus = stored?.status ?? "published"
   if (stored) {
     const from = dateOf(stored.published_at) ?? now
@@ -904,6 +912,7 @@ export async function rescheduleEntry(
   }
   const change: Change = {
     action: "reschedule",
+    owed: stored?.status === "scheduled" && status === "published" ? "publish" : undefined,
     detail: {
       ...(at ? { at: at.toISOString() } : {}),
       ...(until === undefined ? {} : { until: until?.toISOString() ?? null }),
@@ -914,17 +923,19 @@ export async function rescheduleEntry(
         ...(at ? [`published_at = ${bind(at)}`] : []),
         ...(until === undefined ? [] : [`unpublish_at = ${bind(until)}`]),
       ].join(", "),
-    where: `hidden = 0 AND ${rule.where}`,
-    refused: (row, name) =>
-      Number(row.hidden) === 1
-        ? createError({ status: 404, message: `${name} does not exist` })
-        : rule.refused(row, name),
+    where: (bind) =>
+      [
+        `hidden = 0 AND ${rule.where}`,
+        ...(until === undefined || may.publish ? [] : [`(unpublish_at IS NULL OR unpublish_at > ${bind(now)})`]),
+        ...(!until || may.unpublish ? [] : [`(published_at > ${bind(now)} OR unpublish_at <= ${bind(now)})`]),
+      ].join(" AND "),
+    refused: (row, name) => {
+      if (Number(row.hidden) === 1) return createError({ status: 404, message: `${name} does not exist` })
+      const isMovable = !inTrash(row) && (row.status === "scheduled" || row.status === "published")
+      return isMovable ? createError({ status: 403 }) : rule.refused(row, name)
+    },
   }
-  const from =
-    stored?.status === "scheduled" && status === "published"
-      ? await commit(db, tenant, collection, id, version, DUE_PUBLISH, null, now)
-      : version
-  return { version: await write({ ...writer, now }, collection, id, from, change), status }
+  return { version: await write({ ...writer, now }, collection, id, version, change), status }
 }
 
 /** A `draft` that waits for an editor, or one that waits sent back with the `note` of the editor. */

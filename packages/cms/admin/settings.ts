@@ -176,6 +176,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
         ]),
       )
     zone.value = savedZone = answer.data.timeZone ?? ""
+    ctx.zoned?.(answer.data.timeZone)
     zone.disabled = !ctx.editable
     element.append(zoneField)
     feeds.set(answer.data.feeds.map(feedRow))

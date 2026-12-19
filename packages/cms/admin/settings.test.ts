@@ -121,6 +121,14 @@ test("the time zone is sent once it is changed, and a refusal of it shows beside
   ])
 })
 
+test("the zone another tab saved is the one the admin shows dates in once the settings are read", async () => {
+  const api = createApi("/admin", async () => Response.json({ version: 4, feeds: [], timeZone: "Europe/Istanbul" }))
+  const zones: Array<string | undefined> = []
+  const page = settingsPage({ doc, api, editable: true, collections: [], zoned: (zone) => void zones.push(zone) })
+  await page.loaded
+  expect(zones).toEqual(["Europe/Istanbul"])
+})
+
 test("a 422 shows beside the field of the feed it names, and a collection the site no longer has is sent, not dropped", async () => {
   const message = 'settings.feeds[1].collections[0] "gone" is not a page collection the CMS stores on this site'
   const feeds = [

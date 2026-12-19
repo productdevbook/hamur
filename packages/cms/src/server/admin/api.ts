@@ -150,11 +150,18 @@ function versionOf(body: Body, opened = "entry"): number {
 /** The texts `Date` reads the same on every server: an ISO date alone, which is UTC, and a time with its offset. */
 const ZONED = /^\d{4}(?:-\d\d){0,2}$|:\d\d(?:\.\d+)?\s*(?:Z|[+-]\d\d:?\d\d)$/i
 
+/** Whether the month of an ISO date has its day: `Date` reads February 30 as March 2. */
+function isDay(text: string): boolean {
+  const [, year, month, day] = /^(\d{4})-(\d\d)-(\d\d)/.exec(text) ?? []
+  return day === undefined || Number(day) <= new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate()
+}
+
 function dateOf(body: Body, key: "at" | "until"): Date | null | undefined {
   const value = body[key]
   if (value === undefined || (value === null && key === "until")) return value as null | undefined
   const date = typeof value === "string" ? new Date(value) : undefined
-  if (!date || Number.isNaN(date.getTime())) throw bad(`${key} must be an ISO date (got ${shown(value)})`)
+  if (!date || Number.isNaN(date.getTime()) || !isDay(value as string))
+    throw bad(`${key} must be an ISO date (got ${shown(value)})`)
   if (!ZONED.test(value as string))
     throw bad(`${key} must end in its offset, such as "2026-03-29T09:00:00Z" (got ${shown(value)})`)
   return date
@@ -739,24 +746,6 @@ async function allowSave(
   return version
 }
 
-/**
- * The rights a new end asks beside `Cms::schedule`, since it does what they guard: a date on an entry visitors read takes it down then,
- * and any new end of one whose end has passed makes it public again.
- */
-async function allowEnd(
-  event: HamurEvent,
-  writer: Writer,
-  entry: { collection: string; id: string },
-  until: Date | null,
-): Promise<void> {
-  const state = await entryState(writer.db, writer.tenant, entry.collection, entry.id)
-  if (!state || (state.status !== "published" && state.status !== "scheduled")) return
-  const now = writer.now!
-  if (!state.publishedAt || state.publishedAt > now) return
-  if (state.unpublishAt && state.unpublishAt <= now) await allow(event, writer.tenant, "Cms::publish", entry)
-  else if (until) await allow(event, writer.tenant, "Cms::unpublish", entry)
-}
-
 /** A collection of the request's site a member changes the entries of. */
 export interface OpenCollection {
   event: HamurEvent
@@ -899,12 +888,17 @@ export const entryChanges = {
     const at = dateOf(body, "at")
     const until = dateOf(body, "until")
     if (!at && until === undefined) throw bad("at or until must be sent: the date to move")
-    if (until !== undefined) await allowEnd(event, writer, { collection, id }, until)
+    const may = (action: CmsAction) => allows(event, writer.tenant, action, { collection, id })
+    const [publish, unpublish] =
+      until === undefined ? [true, true] : await Promise.all([may("Cms::publish"), may("Cms::unpublish")])
+    // the write is judged at its own time, not at that of the request: an end may have passed since
+    const { now: _opened, ...current } = writer
     return written(
       writer,
       collection,
-      rescheduleEntry(writer, collection, id, {
+      rescheduleEntry(current, collection, id, {
         version,
+        may: { publish, unpublish },
         ...(at ? { at } : {}),
         ...(until === undefined ? {} : { until }),
       }),

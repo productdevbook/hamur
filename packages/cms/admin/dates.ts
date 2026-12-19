@@ -13,6 +13,8 @@ export interface MomentField {
   /** The time picked, `null` for none; `undefined` when it is none, which the field then says. */
   read(): Date | null | undefined
   isChanged(): boolean
+  /** Whether its time, and which of two it is, can be picked. */
+  disable(isDisabled: boolean): void
 }
 
 /**
@@ -54,6 +56,9 @@ export function momentField(doc: Document, id: string, label: string, zone: stri
     element,
     native,
     isChanged,
+    disable(isDisabled) {
+      native.disabled = which.disabled = isDisabled
+    },
     set(at) {
       base = at
       native.value = at ? wallTime(at, zone) : ""

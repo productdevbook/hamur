@@ -110,7 +110,7 @@ export function editorPage(ctx: EditorContext): {
       moves.element.hidden = !hasDates() || may?.schedule === false
       asks.element.hidden = !isDraft || isAsked || may?.publish !== false
       answers.hidden = !isAsked || may?.publish === false
-      at.native.disabled = status === "published"
+      at.disable(status === "published")
     }
     const zone = shownZone(ctx.timeZone)
     const at = momentField(doc, "cms-entry-at", "Publish at", zone)
@@ -210,7 +210,14 @@ export function editorPage(ctx: EditorContext): {
     let clean = written()
     let isGone = false
     hasUnsaved = () =>
-      !isGone && (isBusy || element.querySelector("[data-cms-refused]") !== null || !isRead() || written() !== clean)
+      !isGone &&
+      (isBusy ||
+        element.querySelector("[data-cms-refused]") !== null ||
+        !isRead() ||
+        written() !== clean ||
+        at.isChanged() ||
+        until.isChanged() ||
+        (!answers.hidden && note.value.trim() !== ""))
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -263,6 +270,16 @@ export function editorPage(ctx: EditorContext): {
       if (act === "save") refuse([])
       notice.replaceChildren(done)
       return true
+    }
+    /** A write that sends the dates or the note, which cannot change until it is answered, as the answer sets them. */
+    const held = async (answer: Promise<boolean>) => {
+      const controls = [at.element, until.element, note]
+      for (const control of controls) control.setAttribute("inert", "")
+      try {
+        return await answer
+      } finally {
+        for (const control of controls) control.removeAttribute("inert")
+      }
     }
     let saved = path?.value
     const readPage = async () => {
@@ -343,16 +360,13 @@ export function editorPage(ctx: EditorContext): {
       const picked = datesPicked()
       if (!picked) return
       const isLater = picked.at !== null && picked.at.getTime() > Date.now()
-      const isPublished = await write(
-        () =>
-          api.send("POST", `${target()}/publish`, {
-            version,
-            ...(picked.at ? { at: picked.at.toISOString() } : {}),
-            ...(picked.until ? { until: picked.until.toISOString() } : {}),
-          }),
-        isLater ? "Scheduled" : "Published",
-        isLater ? "schedule" : "publish",
-      )
+      const send = () =>
+        api.send<{ version: number }>("POST", `${target()}/publish`, {
+          version,
+          ...(picked.at ? { at: picked.at.toISOString() } : {}),
+          ...(picked.until ? { until: picked.until.toISOString() } : {}),
+        })
+      const isPublished = await held(write(send, isLater ? "Scheduled" : "Published", isLater ? "schedule" : "publish"))
       if (!isPublished) return
       review = null
       at.set(picked.at ?? new Date())
@@ -360,8 +374,8 @@ export function editorPage(ctx: EditorContext): {
       showReview()
     }
     const unpublish = async () => {
-      if (!(await write(() => api.send("POST", `${target()}/unpublish`, { version }), "Unpublished", "unpublish")))
-        return
+      const send = () => api.send<{ version: number }>("POST", `${target()}/unpublish`, { version })
+      if (!(await held(write(send, "Unpublished", "unpublish")))) return
       at.set(null)
       until.set(null)
     }
@@ -375,18 +389,18 @@ export function editorPage(ctx: EditorContext): {
       if (status === "scheduled" && !picked.at)
         return notice.replaceChildren("A scheduled entry needs a publish time; Unpublish makes it a draft")
       if (!Object.keys(moved).length) return notice.replaceChildren("No date has changed")
-      const isMoved = await write(
-        () => api.send("POST", `${target()}/schedule`, { version, ...moved }),
-        "Dates saved",
-        "schedule",
-      )
+      const send = () => api.send<{ version: number }>("POST", `${target()}/schedule`, { version, ...moved })
+      const isMoved = await held(write(send, "Dates saved", "schedule"))
       if (!isMoved) return
       at.set(picked.at)
       until.set(picked.until)
     }
     const askReview = async () => {
       const ask = () => api.send<{ version: number }>("POST", `${target()}/review`, { version, review: "requested" })
-      if (await write(ask, "Asked for review", "ask for a review of")) await readPage()
+      if (!(await write(ask, "Asked for review", "ask for a review of"))) return
+      review = { state: "requested", by: null, at: null }
+      showReview()
+      await readPage()
     }
     const sendBack = async () => {
       const text = note.value.trim()
@@ -396,7 +410,9 @@ export function editorPage(ctx: EditorContext): {
       }
       const send = () =>
         api.send<{ version: number }>("POST", `${target()}/review`, { version, review: "changes", note: text })
-      if (!(await write(send, "Sent back", "review"))) return
+      if (!(await held(write(send, "Sent back", "review")))) return
+      review = { state: "changes", by: null, at: null, note: text }
+      showReview()
       note.value = ""
       await readPage()
     }

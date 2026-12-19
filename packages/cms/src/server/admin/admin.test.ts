@@ -31,6 +31,7 @@ import { PAGE_SIZE } from "./entries.ts"
 import type { AdminInvite } from "./invites.ts"
 import { readMarkdown } from "./markdown.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
+import { REVIEWERS } from "./review.ts"
 import { adminShell, answerAdminPage, type AdminState } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
 import { refuseWrite } from "./write.ts"
@@ -1670,6 +1671,48 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         }
       })
 
+      test("an answer is told to the one whose ask it answers, not to one who asked after it", async () => {
+        await draft()
+        expect((await ask(1))[0]).toBe(200)
+        told = []
+        let hasAsked = false
+        const overtaken: AdminDeps = {
+          ...reviewing,
+          announce: async () => {
+            if (hasAsked) return
+            hasAsked = true
+            expect((await send("ada", "c/posts/d/review", { version: 3, review: "requested" }))[0]).toBe(200)
+          },
+        }
+        const json = { version: 2, review: "changes", note: "No" }
+        const { status } = await answerAdminApi(
+          request("/admin/api/c/posts/d/review", { user: "bob", method: "POST", json }),
+          overtaken,
+        )
+        expect(status).toBe(200)
+        expect(told.map(([to, { kind, version }]) => [to, kind, version])).toEqual([
+          [["bob@a.test"], "requested", 4],
+          [["dee@a.test"], "changes", 3],
+        ])
+      })
+
+      test("an ask reaches who may publish the entry past a whole page of members who may not", async () => {
+        const ids = Array.from({ length: REVIEWERS }, (_, index) => `admin-${index}`)
+        try {
+          for (const id of ids)
+            await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', ${id}, 'admin', ${new Date()})`
+          await policies({
+            "posts.cedar": `forbid (principal is Cms::User, action == Cms::Action::"publish", resource) when { principal.role == "admin" };`,
+          })
+          await draft()
+          expect((await ask(1))[0]).toBe(200)
+          expect(told.map(([to]) => to)).toEqual([["bob@a.test"]])
+        } finally {
+          await policies()
+          await db.run`delete from cms_memberships where tenant_id = 'a' and user_id like 'admin-%'`
+        }
+      })
+
       test("a reviewer who lost the role approves nothing and is told nothing, and neither is an asker who left", async () => {
         await draft()
         try {
@@ -1776,6 +1819,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           expect(await move({ version: 2, at: local })).toEqual([
             400,
             { message: `at must end in its offset, such as "2026-03-29T09:00:00Z" (got "${local}")` },
+          ])
+        for (const [key, day] of [
+          ["at", "2999-02-30T09:00:00Z"],
+          ["until", "2999-04-31"],
+        ] as const)
+          expect(await move({ version: 2, [key]: day })).toEqual([
+            400,
+            { message: `${key} must be an ISO date (got "${day}")` },
           ])
         expect(await move({ version: 2, at: "2999-01-03T00:00:00+03:00" })).toEqual([
           200,

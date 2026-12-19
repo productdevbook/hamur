@@ -332,13 +332,14 @@ The editor has two pickers, "Publish at" and "Unpublish at". They show and take 
 
 Where the clocks of the zone go forward, the hour they skip is refused in the picker: `The clocks of Europe/Berlin skip this time; pick another`. Where they go back, the hour they show twice asks which is meant, the first (`UTC+02:00`) or the second (`UTC+01:00`).
 
-"Save dates", and `POST …/schedule`, moves the dates of an entry that is scheduled or published, in a write of its own with the audit action `reschedule`. It asks `Cms::schedule`, and beside it what the new end does: a date on an entry visitors read takes it down, so it asks `Cms::unpublish` too, and any new end of one whose end has passed makes it public again, so it asks `Cms::publish`:
+"Save dates", and `POST …/schedule`, moves the dates of an entry that is scheduled or published, in a write of its own with the audit action `reschedule`. It asks `Cms::schedule`, and beside it what the new end does: a date on an entry visitors read takes it down, so it asks `Cms::unpublish` too, and any new end of one whose end has passed makes it public again, so it asks `Cms::publish`. Whether the end has passed is judged by the write itself, at the moment it is stored:
 
 - `at` is the publish time, which moves while it is ahead. Of an entry that is public it is a 409 `posts/a is public since 2026-01-02T03:04:05.000Z; only its end moves`.
 - `until` is the `unpublish_at`, `null` for no end. A date left out stays. An entry whose end has passed is public again with a later one.
 - An `until` that is past or not later than the publish time is a 400, here and in a publish: `until must be later than at, 2026-03-01T00:00:00.000Z (got 2026-02-01T00:00:00.000Z)`. A past `at` is one here too.
+- A day its month does not have is a 400: `at must be an ISO date (got "2026-02-30T09:00:00Z")`.
 - A date and time sent without its offset, in any notation, is a 400: `at must end in its offset, such as "2026-03-29T09:00:00Z" (got "2026-03-29T09:00")`.
-- A draft, an entry in the trash and another version than the last are the 409 of any write. Of a move and a `cms:due` at the same moment one wins, and the entry is told as published once. A scheduled entry whose time has come before the sweep ran is published first, as a version with the audit action `publish`, and then moved, so the `version` answered is two later.
+- A draft, an entry in the trash and another version than the last are the 409 of any write. Of a move and a `cms:due` at the same moment one wins, and the entry is told as published once. A scheduled entry whose time has come before the sweep ran is published by the same write: one version and one event, with an audit row `publish` of no user beside the `reschedule`.
 
 #### Review
 

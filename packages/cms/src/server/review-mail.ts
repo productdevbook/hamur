@@ -11,7 +11,7 @@ const line = (text: string) =>
 /** The subject and the HTML of the mail of a notice. */
 export function reviewMail(notice: ReviewNotice): { subject: string; html: string } {
   const { kind, siteName, by, note, publishAt, url } = notice
-  const title = line(notice.title) || notice.id
+  const title = line(notice.title) || line(notice.id)
   const who = by.name ?? by.id
   const [subject, said] = {
     requested: [`Review asked: ${title}`, `${who} asks for a review of "${title}" on ${siteName}.`],

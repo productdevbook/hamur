@@ -71,12 +71,13 @@ test("a row says when it comes and goes, or where its review is", () => {
 /** The editor of an entry, with the writes it sends, each answered by `answer`. */
 async function editor(fields: Partial<AdminEntry>, answer: Record<string, unknown>) {
   const sent: Array<[string, unknown]> = []
-  let shown = fields
+  let shown: Partial<AdminEntry> | undefined = fields
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.method) {
       sent.push([url.split("/").at(-1)!, JSON.parse(String(init.body))])
       return Response.json(answer)
     }
+    if (!shown) return Response.json({ message: "down" }, { status: 500 })
     const entry = { id: "hello", collection: "posts", locale: "", path: "/hello", data: {}, body: null }
     return Response.json({ entry, status: "draft", version: 1, trashed: false, page: null, ...shown })
   })
@@ -90,7 +91,8 @@ async function editor(fields: Partial<AdminEntry>, answer: Record<string, unknow
   return {
     sent,
     shows,
-    next: (then: Partial<AdminEntry>) => void (shown = then),
+    isDirty: page.isDirty,
+    next: (then: Partial<AdminEntry> | undefined) => void (shown = then),
     press: async (name: string) => {
       button(name).click()
       await settled()
@@ -155,4 +157,48 @@ test("who may not publish asks for a review; who may sends it back with a note o
   expect(await theirs.press("Send back")).toBe("Sent back")
   expect(theirs.sent).toEqual([["review", { version: 1, review: "changes", note: "Shorter" }]])
   expect([theirs.review(), theirs.shows("Send back")]).toEqual(["Sent back by Bob: Shorter", false])
+})
+
+test("the publish time of a public entry cannot change, nor which of two it is", async () => {
+  const publishedAt = "2026-10-25T01:30:00.000Z"
+  const page = await editor({ status: "published", publishedAt, unpublishAt: null, may: EDITOR }, {})
+  const which = page.input("at").closest(".cms-field")!.querySelector("select")!
+  expect([which.hidden, which.disabled, page.input("until").disabled]).toEqual([false, true, false])
+})
+
+test("the dates and the note cannot change while a write that sends them is answered", async () => {
+  const page = await editor({ may: EDITOR, review: null }, { version: 2, status: "scheduled" })
+  const isHeld = () => ["at", "until", "note"].map((id) => page.input(id).closest("[inert]") !== null)
+  pick(page.input("at"), "2999-01-15T09:30")
+  const pressed = page.press("Publish")
+  expect(isHeld()).toEqual([true, true, true])
+  expect(await pressed).toBe("Scheduled")
+  expect([isHeld(), page.input("at").value]).toEqual([[false, false, false], "2999-01-15T09:30"])
+})
+
+test("a review that is stored shows as stored when the entry cannot be read again", async () => {
+  const own = await editor({ may: { publish: false, schedule: false }, review: null }, { version: 2 })
+  own.next(undefined)
+  await own.press("Ask for review")
+  expect([own.review(), own.shows("Ask for review")]).toEqual(["Waits for review", false])
+  const review = { state: "requested", by: { id: "dee" }, at: null } as const
+  const theirs = await editor({ may: EDITOR, review }, { version: 2 })
+  theirs.input("note").value = "Shorter"
+  theirs.next(undefined)
+  await theirs.press("Send back")
+  expect([theirs.review(), theirs.shows("Send back")]).toEqual(["Sent back: Shorter", false])
+})
+
+test("a date or a note that is not sent is lost by leaving, and a save of the entry does not send it", async () => {
+  const review = { state: "requested", by: { id: "dee" }, at: null } as const
+  const page = await editor({ may: EDITOR, review }, { version: 2 })
+  expect(page.isDirty()).toBe(false)
+  page.input("note").value = "Shorter"
+  expect(page.isDirty()).toBe(true)
+  page.input("note").value = ""
+  pick(page.input("until"), "2999-01-15T09:30")
+  expect(await page.press("Save")).toBe("Saved")
+  expect(page.isDirty()).toBe(true)
+  pick(page.input("until"), "")
+  expect(page.isDirty()).toBe(false)
 })
