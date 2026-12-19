@@ -11,7 +11,8 @@ export default defineConfig(() => ({ framework: "html", app: { baseURL: "/cms/" 
 `,
   "app/pages/admin/index.ts": 'export default () => "<h1>Admin</h1>"\n',
   "app/pages/admin/posts.ts": 'export default () => "<h1>Posts</h1>"\n',
-  "server/index.ts": `import { defineHandler } from "hamur/server"
+  "server/index.ts": 'export { login } from "./login.ts"\n',
+  "server/login.ts": `import { defineHandler } from "hamur/server"
 
 export const login = defineHandler({ route: "/auth/login", method: "POST", handler: () => ({ ok: true }) })
 `,
