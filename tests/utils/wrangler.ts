@@ -34,12 +34,15 @@ export async function runWrangler(root: string, args: string[]): Promise<string>
 export async function serveWrangler(
   root: string,
   preset: string,
+  { upstreamProtocol }: { upstreamProtocol?: "http" | "https" } = {},
 ): Promise<Pick<ServedOutput, "origin" | "output" | "stop">> {
   const script = await wranglerScript()
   const port = freePort()
   const command = preset.startsWith("cloudflare-pages")
     ? ["pages", "dev", ".output/public"]
     : ["dev", "--config", ".output/wrangler.json"]
+  // The proxy rewrites the scheme of a URL in a header (Origin, Referer) to the one it tells the worker the request came with; without this it is http.
+  if (upstreamProtocol) command.push("--upstream-protocol", upstreamProtocol)
   const child = track(
     Bun.spawn(["node", script, ...command, "--port", String(port), "--ip", "127.0.0.1", "--log-level", "warn"], {
       cwd: root,

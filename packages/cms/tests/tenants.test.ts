@@ -365,7 +365,8 @@ const SERVER_FILES: Record<string, string> = {
     "} })",
     'export const seen = defineHandler({ route: "/test/seen", method: "GET", handler: (_, { event }) => ({',
     '  origin: getRequestURL(event).origin, url: event.request.url, host: event.request.headers.get("host"),',
-    '  forwardedHost: event.request.headers.get("x-forwarded-host"), tenant: useSiteConfig(event).tenant, siteUrl: useSiteConfig(event).url,',
+    "  headers: Object.fromEntries([...event.request.headers].filter(([name]) => /^(origin|referer|sec-fetch-.*|x-forwarded-.*)$/.test(name))),",
+    "  tenant: useSiteConfig(event).tenant, siteUrl: useSiteConfig(event).url,",
     "}) })",
     'export const me = defineHandler({ route: "/test/me", method: "GET", handler: async (_, { event }) => (await getUserSession(event)).user ?? null })',
     'export const rows = defineHandler({ route: "/test/rows", method: "GET", handler: async () => {',
@@ -691,7 +692,7 @@ for (const runtime of RUNTIMES) {
         const vars = "HAMUR_KEY=" + KEY + "\nHAMUR_ORIGIN=" + ORIGIN + "\n"
         await app.write(".output/.dev.vars", vars)
         await app.write(".dev.vars", vars)
-        server = await serveWrangler(app.root, "cloudflare")
+        server = await serveWrangler(app.root, "cloudflare", { upstreamProtocol: "https" })
       }
       for (const site of SITES) for (const host of SITES) await signIn(site.user, host.host)
       for (const site of SITES) await signIn("gus", site.host)
