@@ -259,6 +259,57 @@ const failing = (files: Record<string, string>) =>
     },
   })
 
+test("an island of another library renders its document without the app library's component files", async () => {
+  const app = await buildFixture(FIXTURE, {
+    prepare: async (root) => {
+      await linkKit(root)
+      for (const [path, text] of Object.entries({
+        "app/components/content/Alert.tsx": `import type { ReactNode } from "react"
+
+export default function Alert({ children }: { children?: ReactNode }) {
+  return <aside data-react-alert="">{children}</aside>
+}
+`,
+        "app/islands/vue/Document.vue": `<script setup lang="ts">
+import { MarkdownRenderer } from "@hamur/adapter-vue/markdown"
+import type { MdRoot } from "hamur/markdown"
+
+const value: MdRoot = ["root", {}, ["alert", {}, "Vue text"]]
+</script>
+
+<template>
+  <section><MarkdownRenderer :value="value" /></section>
+</template>
+`,
+        "app/pages/documents.tsx": `import { Island } from "@hamur/adapter-react"
+import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+import VueDocument from "#app/islands/vue/Document"
+
+export default function Documents() {
+  return (
+    <main>
+      <MarkdownRenderer value={["root", {}, ["alert", {}, "React text"]]} />
+      <Island component={VueDocument} />
+    </main>
+  )
+}
+`,
+      })) {
+        await mkdir(join(root, path, ".."), { recursive: true })
+        await writeFile(join(root, path), text)
+      }
+    },
+  })
+  try {
+    const html = plain(await app.html("/documents"))
+    expect(html).toMatch(/<aside data-react-alert="">React text<\/aside>/)
+    expect(html).toMatch(new RegExp(`${islandTag("vue/Document", "vue").source}[\\s\\S]*?<section>[\\s\\S]*?Vue text`))
+    expect(html.match(/<aside/g)).toHaveLength(1)
+  } finally {
+    await app.close()
+  }
+}, 240_000)
+
 describe("island libraries · the build refuses", () => {
   test("a folder named after a library the config does not list", async () => {
     await expect(

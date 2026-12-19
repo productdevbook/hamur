@@ -1,4 +1,5 @@
 import { Component } from "@angular/core"
+import { Link } from "@hamur/adapter-angular"
 import { ContentRenderer } from "@hamur/content/angular"
 import type { MdRoot } from "hamur/markdown"
 
@@ -11,10 +12,11 @@ const body: MdRoot = [
 ]
 
 @Component({
-  imports: [ContentRenderer],
+  imports: [ContentRenderer, Link],
   template: `<main>
     <h1>Content renderer</h1>
     <hamur-content [value]="value" />
+    <a hamurLink="/run-time-components">Run-time components</a>
   </main>`,
 })
 export default class ContentRendererPage {

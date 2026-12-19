@@ -1,6 +1,8 @@
 import type { JSXOutput } from "@qwik.dev/core"
+import { isServer } from "@qwik.dev/core/build"
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
+import { waitForDocument } from "./document-waits.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.tsx"
 import { useApp } from "./request.tsx"
 
@@ -18,7 +20,11 @@ const files = /* @__PURE__ */ documentFiles(list)
  * Call it in a `component$`: it is a plain function, since a function in `components` or `raw` cannot be a prop Qwik serializes.
  */
 export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): JSXOutput {
-  const { components, loading } = documentComponents(useApp(), value, files, given)
-  if (loading) throw loading
+  const app = useApp()
+  const { components, loading } = documentComponents(app, value, files, given)
+  if (loading) {
+    if (isServer) waitForDocument(app, loading)
+    throw loading
+  }
   return MarkdownTree({ value, components, raw })
 }

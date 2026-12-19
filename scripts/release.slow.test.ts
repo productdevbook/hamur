@@ -171,10 +171,13 @@ test("the published hamur keeps src/test, the scripts hamur/test spawns, and an 
   expect(existsSync(join(dir("adapter-preact"), "src/test"))).toBe(false)
 })
 
-test("the published hamur exports hamur/adapter/server-html, its source and its Node build", () => {
+test.each([
+  ["documents", "document-components"],
+  ["server-html", "server-html"],
+])("the published hamur exports hamur/adapter/%s, its source and its Node build", (entry, source) => {
   const dir = publishDirs.find((path) => basename(path) === "hamur")!
-  const target = manifest("hamur").exports["./adapter/server-html"] as Record<string, string>
-  expect(target.default).toBe("./src/app/server-html.ts")
+  const target = manifest("hamur").exports[`./adapter/${entry}`] as Record<string, string>
+  expect(target.default).toBe(`./src/app/${source}.ts`)
   for (const file of Object.values(target)) expect(existsSync(join(dir, file)), file).toBe(true)
 })
 
