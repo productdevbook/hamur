@@ -1182,6 +1182,43 @@ test("app.origin prints Public:, admits its host and counts its origin as same-s
   expect((await overlay("https://other.example.test")).status).toBe(403)
 }, 60_000)
 
+async function bundleOf(base: string): Promise<string> {
+  const shell = await (await fetch(`${base}/_hamur/shell`)).text()
+  const path = shell.match(/\/_bun\/client\/[^"'\s)]+/)?.[0]
+  if (!path) throw new Error(`the shell names no /_bun/client/ file: ${shell.slice(0, 500)}`)
+  return path
+}
+
+test("a host in devServer.allowedHosts gets the client bundles and the reload socket from Bun, and no other host does", async () => {
+  const { base } = await start({
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: { allowedHosts: [".ngrok.app"] } }));\n`,
+  })
+  const port = new URL(base).port
+  const bundle = await bundleOf(base)
+  const status = async (host: string) => (await fetch(`${base}${bundle}`, { headers: { host } })).status
+  expect(await status(`a.ngrok.app:${port}`)).toBe(200)
+  expect(await status(`localhost:${port}`)).toBe(200)
+  expect(await status(`evil.example:${port}`)).toBe(403)
+  const socket = (host: string) =>
+    rawUpgrade(base, "/_bun/hmr", { Host: host, Origin: `http://${host}` }).then((answer) => answer.status)
+  expect(await socket(`a.ngrok.app:${port}`)).toBe(101)
+  expect(await socket(`evil.example:${port}`)).toBe(403)
+}, 60_000)
+
+test("the host of app.origin gets the client bundles and the reload socket from Bun when its Host and Origin agree", async () => {
+  const { base } = await start({
+    "hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", app: { origin: "https://dev.example.test" } }));\n`,
+  })
+  const bundle = await bundleOf(base)
+  expect((await fetch(`${base}${bundle}`, { headers: { host: "dev.example.test" } })).status).toBe(200)
+  expect(
+    (await rawUpgrade(base, "/_bun/hmr", { Host: "dev.example.test", Origin: "https://dev.example.test" })).status,
+  ).toBe(101)
+  expect((await rawUpgrade(base, "/_bun/hmr", { Host: "localhost", Origin: "https://dev.example.test" })).status).toBe(
+    403,
+  )
+}, 60_000)
+
 const CLEAR = "\x1b[2J\x1b[3J\x1b[H"
 
 /** The environment of one reader: a person's terminal by default, an agent with `AGENT`. */

@@ -64,6 +64,7 @@ Default: `[]`.
 - Extra hosts that `hamur dev` and `hamur preview` answer.
 - An entry is an exact name, or starts with `.` for the name and every subdomain (`.ngrok.app` admits `a.ngrok.app`); `true` allows every host.
 - `localhost`, `*.localhost`, IP addresses and the `--host` or `devServer.host` value are always allowed. Any other host gets a 403 that names it.
+- `hamur dev` also gives the list, with the host of `app.origin` or `HAMUR_ORIGIN`, to Bun as `development.allowedHosts`, so an admitted name gets the client bundles and the hot-update socket too. Bun still requires the socket's `Origin` to match its `Host`.
 - A built production server answers any host.
 
 ### `devServer.prefetch`
