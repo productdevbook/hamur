@@ -565,13 +565,14 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     id: "a",
     name: "Alpha",
     plan: "old",
+    heldTo: "free",
     status: "active",
     createdAt: "2026-01-01T00:00:00.000Z",
     domains: [
       { host: "a.test", verified: true, primary: true },
       { host: "b.test", verified: false, primary: false },
     ],
-    usage: { entries: 3, users: 2 },
+    usage: { entries: { value: 1250, limit: 5000 }, media_bytes: { value: 2_500_000 }, requests: { value: 7 } },
   }
   const made = { ...site, id: "p", name: "Pi", status: "provisioning", domains: [], usage: {} }
   mountPlatform(doc, { base: "/admin", platform: true }, async (url, init = {}) => {
@@ -582,7 +583,14 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     if (init.method === "DELETE")
       return Response.json({ id: "a", plan: "pro", status: "deleting", removesAt: "2999-01-31T00:00:00.000Z" })
     if (body.plan === "free") return Response.json({ message: "Changed" }, { status: 409 })
-    return Response.json({ id: "a", plan: "pro", status: "active", ...body, notice: "Not purged" })
+    return Response.json({
+      id: "a",
+      plan: "pro",
+      status: "active",
+      ...body,
+      ...(body.plan ? { usage: { entries: { value: 1250, limit: 9000 } } } : {}),
+      notice: "Not purged",
+    })
   })
   await settle()
   const rows = () => [...doc.querySelectorAll("tbody tr")]
@@ -599,16 +607,21 @@ test("the platform page shows plan, status, usage and domains of each site, chan
     "Alpha (a)",
     "a.test, b.test (not verified)",
     "active",
-    "entries: 3, users: 2",
+    "Entries: 1,250 of 5,000; Media: 2.5 MB; Requests today: 7",
   ])
   expect([...cell(0, 1).querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.rel])).toEqual([
     ["https://a.test", "noreferrer"],
   ])
   expect([...plan().options].map(({ value }) => value)).toEqual(["old", "free", "pro"])
   expect(rows()[1]!.querySelector("select, button")).toBeNull()
+  const HELD = "not in cms.plans; held to the limits of free"
   await choose("free")
   expect([status(), plan().value]).toEqual(["Changed", "old"])
+  expect(cell(0, 2).textContent).toContain(HELD)
+  expect(cell(0, 4).textContent).toContain("1,250 of 5,000")
   await choose("pro")
+  expect(cell(0, 2).textContent).not.toContain(HELD)
+  expect(cell(0, 4).textContent).toBe("Entries: 1,250 of 9,000")
   expect([status(), plan().value]).toEqual(["Alpha is active on plan pro. Not purged", "pro"])
   window.confirm = () => true
   expect([...rows()[0]!.querySelectorAll("button")].map(({ textContent }) => textContent)).toEqual([

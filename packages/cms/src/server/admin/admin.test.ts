@@ -204,6 +204,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await db.run`delete from cms_revisions`
       await db.run`delete from cms_audit`
       await db.run`delete from cms_tenants`
+      await db.run`delete from cms_usage`
       await db.run`delete from cms_collections`
     })
 

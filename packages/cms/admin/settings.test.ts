@@ -50,6 +50,26 @@ test("/settings is the settings page", () => {
   expect(pageOf("/admin", "/admin/settings/x")).toEqual({ name: "missing" })
 })
 
+test("what the site uses of its plan stands first, with the limit where the plan has one", async () => {
+  const usage = {
+    entries: { value: 3, limit: 500 },
+    media_bytes: { value: 1_250_000_000, limit: 5_000_000_000 },
+    users: { value: 2 },
+  }
+  const api = createApi("/admin", async () => Response.json({ version: 0, feeds: [], usage }))
+  const page = settingsPage({ doc, api, editable: false, collections: [] })
+  await page.loaded
+  expect(page.element.querySelector("h2")!.textContent).toBe("Usage")
+  expect([...page.element.querySelectorAll("dt, dd")].map(({ textContent }) => textContent)).toEqual([
+    "Entries",
+    "3 of 500",
+    "Media",
+    "1.3 GB of 5.0 GB",
+    "Users",
+    "2",
+  ])
+})
+
 test("each feed is a row with the page collections; a save sends every feed as JSON and an empty field is left out", async () => {
   const writes = await mount([{ path: "/feed.xml", collections: ["posts"], limit: 5 }])
   const select = all<HTMLSelectElement>("li select[multiple]")[0]!

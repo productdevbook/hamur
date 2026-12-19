@@ -155,12 +155,22 @@ async function migrationsOf(dialect: Dialect) {
   )
 }
 
-const TABLES = ["tenants", "domains", "memberships", "menus", "entries", "revisions", "audit"].map(
+const TABLES = ["tenants", "domains", "memberships", "menus", "entries", "revisions", "audit", "usage"].map(
   (name) => `cms_${name}`,
 )
 const taken = (slug: string): [number, unknown] => [409, { message: `The address ${slug}.sites.example.com is taken` }]
 const statusOf = async (id: string) =>
   (await db.first<{ status: string }>`select status from cms_tenants where id = ${id}`)?.status
+
+const countsOf = async (id: string) =>
+  Object.fromEntries(
+    (
+      await db.sql<{
+        metric: string
+        value: number | string
+      }>`select metric, value from cms_usage where tenant_id = ${id}`
+    ).map(({ metric, value }) => [metric, Number(value)]),
+  )
 
 function suite(
   name: string,
@@ -229,6 +239,7 @@ function suite(
           200,
           { items: [{ name: "main", version: 1, items: [{ label: "Home", entry: "posts/index" }] }] },
         ])
+        expect(await countsOf("ada")).toEqual({ entries: 1, users: 1 })
         const entry = await call("c/posts/index", { user: "u1", tenant: "ada", method: "GET" })
         expect(entry).toMatchObject([200, { entry: { data: { title: "Ada's site" } } }])
         expect(await createCmsTenantSource({ database: () => db }).lookup("ada.sites.example.com")).toMatchObject({
@@ -243,6 +254,7 @@ function suite(
         }
         expect((await signup("ada", "u1", { ...deps, schemas: { posts: strict } }))[0]).toBe(201)
         expect(await db.sql`select id from cms_entries`).toEqual([])
+        expect(await countsOf("ada")).toEqual({ entries: 0, users: 1 })
         expect((await call("menus", { user: "u1", tenant: "ada", method: "GET" }))[1].items[0].items).toEqual([
           { label: "Home", url: "/" },
         ])

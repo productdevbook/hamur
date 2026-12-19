@@ -1,9 +1,10 @@
 import type { Database } from "@hamur/db"
 import { createError, type CursorPage, type HamurEvent } from "hamur/server"
 import { bindAs, bindJson, iso, statement, type Bind } from "../publish.ts"
+import { countedBatch } from "../usage.ts"
 import { allow, allows } from "./access.ts"
 import { unlocked } from "./domains.ts"
-import { addressOf, knownUsers, ROLES } from "./invites.ts"
+import { addressOf, countMembers, knownUsers, ROLES } from "./invites.ts"
 import type { AdminDeps, AdminRole } from "./types.ts"
 
 /** The rows one page of the admin's list holds. */
@@ -72,8 +73,8 @@ const noMember = (id: string) => createError({ status: 404, message: `no member 
 /**
  * Gives `member` the role `to`, or removes it, then with the invites to `email`, and writes the audit row, as one `db.batch`. Every
  * statement asks for the role the policies were asked with, and one that takes an admin for another admin. The locks take the rows of
- * the site's admins, so of two that take an admin each at once the second sees what the first left, and before them the invites, in
- * the order an accept takes them.
+ * the site's admins, so of two that take an admin each at once the second sees what the first left, and before them the count of the
+ * members, for a removal, and the invites, in the order an accept takes them.
  */
 async function writeMember(
   db: Database,
@@ -119,7 +120,10 @@ async function writeMember(
       : `UPDATE cms_memberships SET role = ${bind(to)} WHERE ${held(bind)}`,
   )
   const steps = email === undefined ? [lock, audit, change] : [lockInvites, lock, audit, uninvite, change]
-  const written = await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
+  const written =
+    to === undefined
+      ? (await countedBatch(db, { tenant, metric: "users", count: countMembers(tenant) }, steps)).results
+      : await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
   if (written.at(-1)!.changes > 0) return
   const now = await readMember(db, tenant, member.id)
   if (!now) throw noMember(member.id)

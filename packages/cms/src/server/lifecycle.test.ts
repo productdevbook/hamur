@@ -463,6 +463,23 @@ function suite(
         await platform("a", "PATCH", { status: "active" })
         expect(await read()).toBe("active")
       })
+
+      test("useTenant in a cached page shows another plan once its change is written", async () => {
+        const useTenant = createTenantReader({ database: () => db })
+        const page = cachedHandler(async (event) => (await useTenant(event))!.plan, {
+          maxAge: 600,
+          base: "lifecycle-answers",
+        })
+        const read = async () => {
+          const event = createEvent(new Request("https://a.sites.example.com/plan"))
+          eventInternals(event).tenant = { tenant: "a" } as SiteConfig
+          return (await runHandler(page, event)).text()
+        }
+        expect(await read()).toBe("free")
+        const using: AdminDeps = { ...deps, tenancy: { ...deps.tenancy!, plans: { free: "rows", pro: "rows" } } }
+        expect((await platform("a", "PATCH", { plan: "pro" }, using))[0]).toBe(200)
+        expect(await read()).toBe("pro")
+      })
     })
 
     describe("the copies a CDN keeps", () => {

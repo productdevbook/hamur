@@ -3,6 +3,7 @@ import type { PlatformState } from "../src/server/admin/shell.ts"
 import { createApi, segment, type Fetcher } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { allSitesLink } from "./sites.ts"
+import { usageLines } from "./usage.ts"
 
 /** The platform page of the base host: the sites, 50 at a time, with plan, status, usage and domains, and nothing of what they hold. */
 export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: Fetcher): void {
@@ -46,12 +47,14 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
         notice.textContent = answer.message
         return
       }
-      const { plan, status, removesAt, removing, notice: more } = answer.data
-      const { removesAt: _, exportFailed: __, ...kept } = tenant
+      const { plan, status, removesAt, removing, usage: used, notice: more } = answer.data
+      const { removesAt: _, exportFailed: __, heldTo, ...kept } = tenant
       const next = {
         ...kept,
+        ...(heldTo === undefined || plan !== tenant.plan ? {} : { heldTo }),
         plan,
         status,
+        ...(used ? { usage: used } : {}),
         ...(removesAt === undefined ? {} : { removesAt }),
         ...(removing ? { removing } : {}),
       }
@@ -109,12 +112,15 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
           verified ? el(doc, "a", { href: `https://${host}`, rel: "noreferrer" }, [host]) : `${host} (not verified)`,
         ]),
       ),
-      el(doc, "td", {}, [changes ? select : tenant.plan]),
+      el(doc, "td", {}, [
+        changes ? select : tenant.plan,
+        ...(tenant.heldTo === undefined ? [] : [` not in cms.plans; held to the limits of ${tenant.heldTo}`]),
+      ]),
       el(doc, "td", {}, [state]),
       el(doc, "td", {}, [
-        Object.entries(usage)
-          .map(([metric, value]) => `${metric}: ${value}`)
-          .join(", "),
+        usageLines(usage)
+          .map((line) => line.join(": "))
+          .join("; "),
       ]),
       el(doc, "td", {}, [
         ...(changes ? [act(label, move), act("Delete", remove)] : []),

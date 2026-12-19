@@ -78,6 +78,7 @@ import {
   standingInvite,
 } from "./invites.ts"
 import { media } from "./media.ts"
+import { shownUsage } from "../usage.ts"
 import { changeMember, listMembers, removeMember } from "./members.ts"
 import { changeTenant, deleteTenant, listTenants, onBaseHost, requirePlatform } from "./platform.ts"
 import { appPathOf, urlOf } from "./shell.ts"
@@ -705,6 +706,7 @@ export async function openCollection(
     ...(deps.blocks ? { blocks: deps.blocks } : {}),
     form: () => edited.form,
     ...(deps.announce ? { announce: deps.announce } : {}),
+    ...(deps.limits ? { limits: deps.limits } : {}),
     ...(mixed
       ? {
           mixed: {
@@ -857,7 +859,11 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
     const read = { webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")) }
-    if (method === "GET") return answer(shownSettings(await storedSettings(db, tenant), read))
+    if (method === "GET") {
+      const stored = await storedSettings(db, tenant)
+      const usage = (await shownUsage(db, [{ id: tenant, plan: stored.plan }], deps.limits)).get(tenant)!
+      return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
+    }
     const other = Object.keys(body).find((key) => !["version", "feeds", "webhooks"].includes(key))
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")

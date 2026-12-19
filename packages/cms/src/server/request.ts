@@ -38,7 +38,7 @@ export interface RequestStepOptions {
   outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
 }
 
-const plain = (status: number, text: string, headers: Record<string, string> = {}) =>
+export const plain = (status: number, text: string, headers: Record<string, string> = {}) =>
   new Response(text, {
     status,
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...headers },
@@ -73,6 +73,12 @@ export function servedPaths(adminPath: string, login: string, buildAssetsDir: st
   // Below "/" is the whole site.
   const roots = [asked(adminPath), "/api/_cms", "/_hamur", assets, signIn].filter((root) => root !== "/")
   return { roots, signIn }
+}
+
+/** The app's sign-in page and the paths below it, and the routes of `@hamur/auth`. */
+export function signInPaths(login: string): ServedPaths {
+  const signIn = asked(login)
+  return { roots: ["/_hamur/auth", signIn].filter((root) => root !== "/"), signIn }
 }
 
 /** Whether the admin deployment answers `path`, the path of a request below `app.baseURL`: whole segments, nothing decoded. */

@@ -8,6 +8,7 @@ import { domainsSection } from "./domains.ts"
 import { exportsSection } from "./exports.ts"
 import { fieldControl, type Control } from "./form.ts"
 import type { JsonSchema } from "./schema.ts"
+import { usageLines } from "./usage.ts"
 
 export interface SettingsContext {
   doc: Document
@@ -79,7 +80,7 @@ const webhookSchema = (saved: boolean): JsonSchema => ({
 /** A Standard Webhooks secret of 32 random bytes. */
 const newSecret = () => `whsec_${btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))}`
 
-/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal shows beside the field it names. Its domains follow. */
+/** The site's settings: its feeds and webhooks, one row each, saved together; a refusal shows beside the field it names. What it uses of its plan stands first, its domains follow. */
 export function settingsPage(ctx: SettingsContext): { element: HTMLElement; loaded: Promise<void> } {
   const { doc, api } = ctx
   const pages = ctx.collections.filter(({ type }) => type === "page").map(({ name }) => name)
@@ -132,6 +133,19 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       return
     }
     version = answer.data.version
+    const used = usageLines(answer.data.usage ?? {})
+    if (used.length)
+      element.append(
+        el(doc, "section", {}, [
+          el(doc, "h2", {}, ["Usage"]),
+          el(
+            doc,
+            "dl",
+            { class: "cms-usage" },
+            used.flatMap(([label, text]) => [el(doc, "dt", {}, [label]), el(doc, "dd", {}, [text])]),
+          ),
+        ]),
+      )
     feeds.set(answer.data.feeds.map(feedRow))
     const feedSection = el(doc, "section", {}, [el(doc, "h2", {}, ["Feeds"]), feeds.list])
     element.append(feedSection)

@@ -6,6 +6,7 @@ import { askExport, exportSince } from "../export.ts"
 import { CLAIMED, graceEnd, removalBegan, removalOf } from "../grace.ts"
 import { bindAs, bindJson, iso, statement, timeOf, type Bind } from "../publish.ts"
 import { revalidateTenant } from "../tenants.ts"
+import { shownUsage, tellPlan, type ShownUsage } from "../usage.ts"
 import { changeAddress, lockSite, unlocked } from "./domains.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
@@ -22,6 +23,8 @@ export interface PlatformTenant {
   id: string
   name: string
   plan: string
+  /** The plan whose limits hold the site, set while `cms.plans` does not have its own. */
+  heldTo?: string
   status: Status
   createdAt: string
   /** On a deleted site, when its rows and media go; until then it can be restored. */
@@ -32,8 +35,8 @@ export interface PlatformTenant {
   exportFailed?: true
   /** The primary domain first. */
   domains: Array<{ host: string; verified: boolean; primary: boolean }>
-  /** The counts of `cms_usage` by metric. */
-  usage: Record<string, number>
+  /** What the site uses by metric, with the limit of its plan; `requests` are those of today. */
+  usage: Record<string, ShownUsage>
 }
 
 /** What `GET platform` answers; `plans` are those a site can be given. */
@@ -56,7 +59,7 @@ export async function requirePlatform(deps: AdminDeps, user: string): Promise<vo
 /** One page of the sites made at run time, by id; those `site.tenants` lists and the base site are the app's own. */
 export async function listTenants(deps: AdminDeps, after: string = ""): Promise<ListedTenants> {
   const db = deps.db()
-  const { plans, graceDays } = deps.tenancy!
+  const { plan: first, plans, graceDays } = deps.tenancy!
   const rows = await db.sql<{
     id: string
     name: string
@@ -75,6 +78,7 @@ export async function listTenants(deps: AdminDeps, after: string = ""): Promise<
           id,
           name,
           plan,
+          ...(Object.hasOwn(plans, plan) ? {} : { heldTo: first }),
           status,
           createdAt: iso(created_at)!,
           ...(status === "deleting" && deleted_at !== null
@@ -98,24 +102,19 @@ export async function listTenants(deps: AdminDeps, after: string = ""): Promise<
       }),
     )
   if (tenants.size) {
-    const of = (text: string, order = "") =>
-      statement(
-        (bind) => `${text} WHERE tenant_id IN (${[...tenants.keys()].map((id) => bind(id)).join(", ")})${order}`,
-      )
+    const listed = statement(
+      (bind) =>
+        `SELECT tenant_id, host, verified_at, is_primary FROM cms_domains WHERE tenant_id IN (${[...tenants.keys()].map((id) => bind(id)).join(", ")}) ORDER BY is_primary DESC, host`,
+    )
     const domains = await db.sql<{
       tenant_id: string
       host: string
       verified_at: unknown
       is_primary: number | string
-    }>`${of("SELECT tenant_id, host, verified_at, is_primary FROM cms_domains", " ORDER BY is_primary DESC, host")}`
+    }>`${listed}`
     for (const { tenant_id, host, verified_at, is_primary } of domains)
       tenants.get(tenant_id)!.domains.push({ host, verified: verified_at !== null, primary: Number(is_primary) === 1 })
-    const usage = await db.sql<{
-      tenant_id: string
-      metric: string
-      value: number | string
-    }>`${of("SELECT tenant_id, metric, value FROM cms_usage", " ORDER BY metric")}`
-    for (const { tenant_id, metric, value } of usage) tenants.get(tenant_id)!.usage[metric] = Number(value)
+    for (const [id, usage] of await shownUsage(db, [...tenants.values()], deps.limits)) tenants.get(id)!.usage = usage
   }
   return {
     items: [...tenants.values()],
@@ -139,6 +138,8 @@ export interface ChangedTenant extends TenantState {
   id: string
   removesAt?: string
   removing?: true
+  /** After a change of the plan, as in `PlatformTenant`. */
+  usage?: Record<string, ShownUsage>
   notice?: string
 }
 
@@ -267,6 +268,14 @@ export async function changeTenant(
   const { deletedAt, ...from } = await stateOf(db, id)
   const now = new Date()
   const to: TenantState = { ...from, ...change }
+  const moved = async (move: Pick<Move, "where">): Promise<ChangedTenant> => {
+    const noticed = await moveTenant(event, db, { id, user, from, to, deletedAt: null, now, ...move })
+    const usage =
+      to.plan === from.plan || !deps.limits
+        ? undefined
+        : await tellPlan(db, { id, plan: to.plan }, from.plan, deps.limits)
+    return { id, ...to, ...(usage ? { usage } : {}), ...noticed }
+  }
   if (from.status === "deleting" && change.status !== undefined) {
     const end = graceEnd(graceDays, now)
     if (deletedAt === null || timeOf(deletedAt) <= end.getTime())
@@ -275,11 +284,11 @@ export async function changeTenant(
         message: `Site ${JSON.stringify(id)} was deleted ${graceDays} days ago or more and can no longer be restored`,
       })
     const where = (bind: Bind) => `deleted_at > ${bind(end)}`
-    return { id, ...to, ...(await moveTenant(event, db, { id, user, from, to, deletedAt: null, now, where })) }
+    return moved({ where })
   }
   if (!isStanding(from.status)) throw notOne(id, from.status, "changed")
   if (to.plan === from.plan && to.status === from.status) return { id, ...to }
-  return { id, ...to, ...(await moveTenant(event, db, { id, user, from, to, deletedAt: null, now })) }
+  return moved({})
 }
 
 /** Whether the body of `DELETE platform/<id>` asks to remove a deleted site that has no export. */

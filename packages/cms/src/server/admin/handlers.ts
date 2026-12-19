@@ -12,7 +12,7 @@ import {
   schemas,
   takesTokens,
 } from "#hamur/cms/admin"
-import { admin as adminURL, tenancy } from "#hamur/cms/tenancy"
+import { admin as adminURL, limits, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
@@ -57,6 +57,7 @@ export const deps: AdminDeps = {
   feedsSaved: outputs.forgetFeeds,
   webhooks: webhooks !== undefined,
   media: mediaLibrary,
+  limits,
   exports: siteExports,
   ...(localePath ? { localePath } : {}),
   ...(tenancy ? { tenancy } : {}),

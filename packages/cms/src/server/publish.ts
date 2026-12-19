@@ -55,6 +55,7 @@ import {
   RETRY_FOR,
   type Retry,
 } from "./retries.ts"
+import { countedBatch, hasRoom, limitOf, overPlan, type PlanLimits } from "./usage.ts"
 import { type EntryWebhook, type SendWebhooks, type Webhooks } from "./webhooks.ts"
 
 export type EntryStatus = "draft" | "scheduled" | "published" | "archived"
@@ -84,6 +85,8 @@ export interface Writer {
   blocks?: AppBlocks
   /** The JSON Schema of a collection, which marks its rich text fields. */
   form?(collection: string): unknown
+  /** The limits of the plans; no entry is refused for one without them. */
+  limits?: PlanLimits
 }
 
 /** What a write needs of the mixed collections of the app. */
@@ -97,7 +100,13 @@ export interface MixedCollections {
 export type Dialect = Database["dialect"]
 type Value = string | number | boolean | null | Date
 export type Bind = (value: Value) => string
-type Row = { version: number | string; status: EntryStatus; locale: string; trashed_at: unknown }
+type Row = {
+  version: number | string
+  status: EntryStatus
+  locale: string
+  trashed_at: unknown
+  hidden: number | string
+}
 
 /** The text of a fragment written into a statement where the text of it stands, its values bound there. */
 export type Splice = (fragment: SqlFragment) => string
@@ -204,8 +213,21 @@ interface Change {
   left?: LeftPath[]
   /** The fields and the body the entry has after the write, whose media files its usage names; left out, the usage stays. */
   content?: unknown
-  refused(row: Row, name: string): string
+  /** What the write does to the entries the plan counts, those neither in the trash nor hidden; left out, it changes none. */
+  counts?: { by: 1 | -1; limit?: number | undefined; hides?: boolean }
+  /** The message of the 409, or another refusal. */
+  refused(row: Row, name: string): string | Error
 }
+
+/** The statement that counts the entry the write `writeId` changed, unless it was hidden before. */
+const countEntry = (
+  { tenant, collection, id, writeId }: { tenant: string; collection: string; id: string; writeId: string },
+  { by, hides = false }: NonNullable<Change["counts"]>,
+) =>
+  statement(
+    (bind) =>
+      `UPDATE cms_usage SET value = value + ${by} WHERE tenant_id = ${bind(tenant)} AND metric = 'entries' AND EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)} AND hidden = ${hides ? 1 : 0})`,
+  )
 
 /**
  * The paths a save that gives an entry the path `to` takes it from: `row`, its row's, and `file`, the one of its file entry, which is
@@ -226,7 +248,7 @@ export async function entryVersion(db: Database, tenant: string, collection: str
 }
 
 async function readRow(db: Database, tenant: string, collection: string, id: string): Promise<Row | undefined> {
-  return db.first<Row>`SELECT version, status, locale, trashed_at FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  return db.first<Row>`SELECT version, status, locale, trashed_at, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
 }
 
 /** The 409 of a write at the version `from` of an entry that is at `now`. */
@@ -243,14 +265,15 @@ async function refusal(
   collection: string,
   id: string,
   version: number,
-  refused: (row: Row, name: string) => string,
+  refused: Change["refused"],
 ) {
   const row = await readRow(db, tenant, collection, id)
   const name = label(collection, id)
   if (!row) return createError({ status: 404, message: `${name} does not exist` })
   const now = versionOf(row.version)
   if (now !== version) return changed(version, now)
-  return createError({ status: 409, message: refused(row, name) })
+  const reason = refused(row, name)
+  return typeof reason === "string" ? createError({ status: 409, message: reason }) : reason
 }
 
 /** The 409 of a path another entry of the collection and locale holds, or `undefined`. It leaves out which: the user may not read it. */
@@ -295,20 +318,32 @@ async function commit(
   now: Date,
 ): Promise<number> {
   const writeId = crypto.randomUUID()
+  const { counts } = change
+  const room = (bind: Bind) =>
+    counts?.limit === undefined ? "" : ` AND (hidden = 1 OR ${hasRoom(bind, tenant, "entries", counts.limit)})`
   const update = statement(
     (bind, dialect) =>
-      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}`,
+      `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}${room(bind)}`,
   )
   const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
   const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
   const usage = "content" in change ? usageOf(db.dialect, { tenant, collection, id, writeId }, change.content) : []
-  const [, written] = await db.batch([
-    db.run`${update}`,
-    db.run`${revision!}`,
-    db.run`${audit!}`,
-    ...[...redirects, ...usage].map((fragment) => db.run`${fragment}`),
-  ])
-  if (written.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
+  const steps = [update, revision!, audit!, ...redirects, ...usage]
+  const [, written] = counts
+    ? (
+        await countedBatch(
+          db,
+          {
+            tenant,
+            metric: "entries",
+            limit: counts.limit,
+            count: countEntry({ tenant, collection, id, writeId }, counts),
+          },
+          steps,
+        )
+      ).results
+    : await db.batch(steps.map((step) => db.run`${step}`))
+  if (written!.changes === 0) throw await refusal(db, tenant, collection, id, version, change.refused)
   return version + 1
 }
 
@@ -371,9 +406,9 @@ interface NewRow {
 const madeBySite = ({ app }: Writer, collection: string): boolean => app !== undefined && !app.includes(collection)
 
 /**
- * The batch of an insert: an `INSERT` that does nothing on a taken id or path, or in a collection of the site that is gone, then its revision and audit row. Its version is 1,
+ * The batch of an insert: an `INSERT` that does nothing on a taken id or path, in a collection of the site that is gone or past the limit of the plan, then its revision and audit row, counted unless it is hidden. Its version is 1,
  * or for the id of an entry deleted from the trash the one after the revisions kept of it, which stay until `cms:purge`. Resolves
- * the version, or `undefined` when the insert changed nothing.
+ * the version, or why it changed nothing: `over`, the refusal of a site whose plan has no room, where no row holds the id or the path.
  */
 async function insertRow(
   writer: Writer,
@@ -381,11 +416,12 @@ async function insertRow(
   row: NewRow,
   action: string,
   left: LeftPath[] = [],
-): Promise<number | undefined> {
+): Promise<{ version?: number; over?: Error }> {
   const { db, tenant } = writer
   const user = writer.user ?? null
   const now = writer.now ?? new Date()
   const writeId = crypto.randomUUID()
+  const limit = row.hidden ? undefined : await limitOf(db, tenant, writer.limits, "entries")
   const insert = statement((bind, dialect) => {
     const text = (value: string | null) => bindAs(bind, dialect, value, "text")
     const date = (value: Date) => bindAs(bind, dialect, value, "timestamptz")
@@ -412,8 +448,16 @@ async function insertRow(
     const conflict =
       dialect === "mysql" ? "ON DUPLICATE KEY UPDATE cms_entries.id = cms_entries.id" : "ON CONFLICT DO NOTHING"
     const lock = { sqlite: "", postgres: " FOR SHARE", mysql: " LOCK IN SHARE MODE" }[dialect]
-    const rows = madeBySite(writer, collection)
-      ? `SELECT ${values.join(", ")} WHERE EXISTS (SELECT 1 FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(collection)}${row.id === SINGLETON_ID ? "" : " AND singleton = 0"}${lock})`
+    const conditions = [
+      ...(madeBySite(writer, collection)
+        ? [
+            `EXISTS (SELECT 1 FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(collection)}${row.id === SINGLETON_ID ? "" : " AND singleton = 0"}${lock})`,
+          ]
+        : []),
+      ...(limit === undefined ? [] : [hasRoom(bind, tenant, "entries", limit)]),
+    ]
+    const rows = conditions.length
+      ? `SELECT ${values.join(", ")} WHERE ${conditions.join(" AND ")}`
       : `VALUES (${values.join(", ")})`
     return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) ${rows} ${conflict}`
   })
@@ -423,17 +467,24 @@ async function insertRow(
   const usage = row.hidden
     ? []
     : usageOf(db.dialect, { tenant, collection, id: row.id, writeId }, row.content ?? [row.data, row.body])
-  const [, written] = await db.batch([
-    db.run`${insert}`,
-    db.run`${revision!}`,
-    db.run`${audit!}`,
-    ...[...redirects, ...usage].map((fragment) => db.run`${fragment}`),
-  ])
-  if (written.changes === 0) return undefined
+  const steps = [insert, revision!, audit!, ...redirects, ...usage]
+  const { results, isFull } = row.hidden
+    ? { results: await db.batch(steps.map((step) => db.run`${step}`)), isFull: false }
+    : await countedBatch(
+        db,
+        {
+          tenant,
+          metric: "entries",
+          limit,
+          count: countEntry({ tenant, collection, id: row.id, writeId }, { by: 1 }),
+        },
+        steps,
+      )
+  if (results[1]!.changes === 0) return isFull ? { over: overPlan(limit!, "entries") } : {}
   const created = await db.first<{
     version: number | string
   }>`SELECT version FROM cms_audit WHERE tenant_id = ${tenant} AND id = ${auditId}`
-  return versionOf(created!.version)
+  return { version: versionOf(created!.version) }
 }
 
 /** `collection` when it is mixed: the file entry of `id`, when it has one, and the bound of its rows. */
@@ -456,11 +507,13 @@ async function firstRowLost(
   id: string,
   locale: string,
   path: string | null,
+  over: Error | undefined,
 ) {
   const row = await readRow(db, tenant, collection, id)
   if (row) return changed(0, versionOf(row.version))
   return (
     (path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)) ??
+    over ??
     createError({ status: 409, message: `${label(collection, id)} exists already` })
   )
 }
@@ -485,7 +538,7 @@ async function checkDocuments(
 
 /**
  * A new `draft`: `insertRow`, refused with 409 for a taken id or path, and with 422 for a document `checkDocuments` refuses. In a mixed
- * collection the id of a file entry is taken, and a row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
+ * collection the id of a file entry is taken, and a row past `cms.mixed.maxRows` is refused with 403, as is an entry past the limit of the site's plan. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
  */
 export async function createEntry(
   writer: Writer,
@@ -508,12 +561,13 @@ export async function createEntry(
   await checkDocuments(writer, collection, id, entry, undefined)
   assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
   if (mixed) await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
-  const version = await insertRow(
+  const inserted = await insertRow(
     writer,
     collection,
     { id, locale, path, data: entry.data, body: entry.body },
     "create",
   )
+  const { version } = inserted
   if (version === undefined) {
     const taken =
       await db.first`SELECT id FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
@@ -521,6 +575,7 @@ export async function createEntry(
     if (taken) throw exists
     const other = path === null ? undefined : await pathTaken(db, tenant, collection, locale, path, id)
     if (other) throw other
+    if (inserted.over) throw inserted.over
     if (!madeBySite(writer, collection)) throw exists
     throw (await isSingleton(db, tenant, collection, writer.app))
       ? oneEntry()
@@ -605,14 +660,15 @@ async function editFileEntry(
   const state = async () => (await mixedState(file, { id, ...row }))!
   if (!stored) {
     await checkMixedRows(db, tenant, collection, id, maxRows)
-    const version = await insertRow(
+    const inserted = await insertRow(
       writer,
       collection,
       { id, locale, path, data: row.data, body: row.body, content: edited },
       "update",
       leftBy(path ?? filePath, null, filePath),
     )
-    if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
+    const { version } = inserted
+    if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path, inserted.over)
     await announced(writer, { tenant, collection, id, version })
     return { version, state: await state() }
   }
@@ -783,13 +839,13 @@ async function hideFileEntry(
   if (!stored) {
     if (version !== 0) throw changed(version, 0)
     await checkMixedRows(db, tenant, collection, id, maxRows)
-    const next = await insertRow(
+    const { version: next } = await insertRow(
       { ...writer, now },
       collection,
       { id, locale, path, data: row.data, hidden: true },
       "hide",
     )
-    if (next === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path)
+    if (next === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path, undefined)
     await announced(writer, { tenant, collection, id, version: next })
     return { version: next }
   }
@@ -798,6 +854,7 @@ async function hideFileEntry(
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = NULL, path = ${bind(path)}, hidden = 1, status = 'published', published_at = ${bind(now)}, unpublish_at = NULL`,
     content: undefined,
+    ...(Number(stored.hidden) === 1 ? {} : { counts: { by: -1 as const, hides: true } }),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
   }
@@ -817,13 +874,14 @@ export async function trashEntry(
   const change: Change = {
     action: "trash",
     set: (bind) => `trashed_at = ${bind(now)}`,
+    counts: { by: -1 },
     where: "trashed_at IS NULL",
     refused: (_row, name) => `${name} is in the trash already`,
   }
   return { version: await write({ ...writer, now }, collection, id, version, change) }
 }
 
-/** An entry out of the trash, in the status it had. In a mixed collection one more row past `cms.mixed.maxRows` is refused with 403. */
+/** An entry out of the trash, in the status it had. In a mixed collection one more row past `cms.mixed.maxRows` is refused with 403, and so is one past the limit of the site's plan. */
 export async function restoreEntry(
   writer: Writer,
   collection: string,
@@ -834,11 +892,14 @@ export async function restoreEntry(
   const row = await readRow(db, tenant, collection, id)
   if (mixed && row && inTrash(row) && versionOf(row.version) === version && (await mixed.files(collection)))
     await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
+  const limit = await limitOf(db, tenant, writer.limits, "entries")
   const change: Change = {
     action: "restore",
     set: () => "trashed_at = NULL",
+    counts: { by: 1, limit },
     where: "trashed_at IS NOT NULL",
-    refused: (_row, name) => `${name} is not in the trash`,
+    refused: (current, name) =>
+      limit !== undefined && inTrash(current) ? overPlan(limit, "entries") : `${name} is not in the trash`,
   }
   return { version: await write(writer, collection, id, version, change), status: row!.status }
 }

@@ -1,14 +1,16 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
-import { admin, adminPath, baseURL, trailingSlash } from "#hamur/cms/tenancy"
+import { admin, adminPath, baseURL, limits, login, tenancy, trailingSlash } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { bypassCache, defineMiddleware, definePlugin } from "hamur/server"
 import { appFiles } from "./app-files.ts"
 import { asksDrafts } from "./entries-api.ts"
 import { answerHandoff } from "./handoff.ts"
 import { createPreviewHook, createRequestStep } from "./request.ts"
+import { createRequestCounter } from "./requests.ts"
 import { outputAt, outputs } from "./site-outputs.ts"
 import { searchIndexes } from "./site-search.ts"
+import { isLimited } from "./usage.ts"
 
 const options = {
   database: () => useDatabase(connection),
@@ -19,9 +21,13 @@ const options = {
   outputAt,
 }
 const step = createRequestStep(options)
+const countRequest =
+  tenancy && isLimited(limits, "requests") ? createRequestCounter({ ...options, limits, login }) : undefined
 
-/** The CMS's request step, first in the module's request list: its search index files, its redirects, then its outputs at run time. */
+/** The CMS's request step, first in the module's request list: the count of the site's requests, its search index files, its redirects, then its outputs at run time. */
 export const cmsStep = defineMiddleware(async ({ event }) => {
+  const refused = await countRequest?.(event)
+  if (refused) return refused
   if (asksDrafts(event, baseURL)) bypassCache(event)
   return (await searchIndexes.answer(event)) ?? (await step(event)) ?? outputs.answer(event)
 })

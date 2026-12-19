@@ -4,6 +4,7 @@ import { BASE_TENANT, configuredHost, listedTenantId, toBase64Url } from "hamur/
 import type { CmsMenuItem } from "../../types.ts"
 import { announced, bindJson, records, statement } from "../publish.ts"
 import { activateTenant } from "../tenants.ts"
+import { limitIn, tellUsage } from "../usage.ts"
 import { urlOf } from "./shell.ts"
 import type { AdminDeps } from "./types.ts"
 
@@ -66,7 +67,7 @@ async function firstPage({ admin, schemas, mixed }: AdminDeps, name: string) {
   return undefined
 }
 
-/** Every row of a new site, `provisioning`, as one `db.batch`: the site, its domain, its admin, its first page and its main menu. */
+/** Every row of a new site, `provisioning`, as one `db.batch`: the site, its domain, its admin, its first page, its main menu and their counts. */
 async function writeSite(
   db: Database,
   deps: AdminDeps,
@@ -80,6 +81,7 @@ async function writeSite(
     { label: "Home", ...(page ? { entry: `${page.collection}/${page.id}` } : { url: "/" }) },
   ]
   const writeId = crypto.randomUUID()
+  const entries = page ? 1 : 0
   const steps = [
     statement(
       (bind, dialect) =>
@@ -110,8 +112,16 @@ async function writeSite(
       (bind) =>
         `INSERT INTO cms_audit (tenant_id, id, at, user_id, action) VALUES (${bind(slug)}, ${bind(crypto.randomUUID())}, ${bind(now)}, ${bind(user)}, 'signup')`,
     ),
+    statement(
+      (bind) =>
+        `INSERT INTO cms_usage (tenant_id, metric, value) VALUES (${bind(slug)}, 'entries', ${entries}), (${bind(slug)}, 'users', 1)`,
+    ),
   ]
   await db.batch(steps.map((step) => db.run`${step}`))
+  for (const [metric, value] of [["entries", entries] as const, ["users", 1] as const]) {
+    const limit = deps.limits && limitIn(deps.limits, { id: slug, plan: deps.tenancy!.plan }, metric)
+    if (limit !== undefined) await tellUsage({ tenant: slug, metric, value, limit }, 0)
+  }
   return page && { collection: page.collection, id: page.id }
 }
 

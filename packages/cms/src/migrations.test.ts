@@ -167,6 +167,7 @@ const INDEXES: Record<string, Array<{ unique: boolean; columns: string[] }>> = {
     { unique: true, columns: ["tenant_id", "collection", "locale", "path"] },
     { unique: false, columns: ["tenant_id", "collection", "status", "published_at"] },
     { unique: false, columns: ["tenant_id", "path"] },
+    { unique: false, columns: ["tenant_id", "hidden", "trashed_at"] },
   ],
   cms_media: [{ unique: true, columns: ["tenant_id", "folder", "name"] }],
   cms_media_uploads: [{ unique: false, columns: ["expires_at"] }],
@@ -383,6 +384,36 @@ function suite(
           await db.sql`select tenant_id from cms_domains where host = 'a.com' and verified_at is not null`,
         ).toEqual([{ tenant_id: "a" }])
         await db.exec("delete from cms_domains")
+      },
+      MIGRATE_TIMEOUT,
+    )
+
+    test(
+      "the entries and the members a site had before they were counted are counted after",
+      async () => {
+        const files = await migrationsOf(dialect)
+        const before = files.findIndex(({ name }) => name === "usage_counts")
+        await reset()
+        await apply(db, files.slice(0, before))
+        for (const id of ["one", "two", "three", "four"]) await save(db, entryRow("a", id, `/${id}`))
+        await save(db, entryRow("b", "one", "/one"))
+        await db.run`update cms_entries set trashed_at = ${iso} where id = 'three'`
+        await db.run`update cms_entries set hidden = 1 where id = 'four'`
+        await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${iso}), ('a', 'bob', 'editor', ${iso})`
+        await db.run`insert into cms_usage (tenant_id, metric, value) values ('a', 'entries', 9), ('a', 'media_bytes', 7)`
+        await apply(db, wrangler ? files.slice(before) : files)
+        const rows = await db.sql<{
+          tenant_id: string
+          metric: string
+          value: number | string
+        }>`select tenant_id, metric, value from cms_usage order by tenant_id, metric`
+        expect(rows.map(({ tenant_id, metric, value }) => [tenant_id, metric, Number(value)])).toEqual([
+          ["a", "entries", 2],
+          ["a", "media_bytes", 7],
+          ["a", "users", 2],
+          ["b", "entries", 1],
+        ])
+        for (const table of ["cms_entries", "cms_memberships", "cms_usage"]) await db.exec(`delete from ${table}`)
       },
       MIGRATE_TIMEOUT,
     )

@@ -9,6 +9,7 @@ import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
 import type { AppBlocks } from "../props.ts"
 import type { Announcement } from "../publish.ts"
+import type { PlanLimits } from "../usage.ts"
 import type { DnsFetch } from "../dns.ts"
 import type { AdminTenancy, CmsUsers } from "../../types.ts"
 
@@ -86,8 +87,10 @@ export interface AdminDeps {
   markdown?(markdown: string, stored: () => Promise<{ data: unknown; body: unknown } | undefined>): Promise<MdRoot>
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
-  /** The media library's store, plans and URLs. */
-  media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
+  /** The media library's store, limits and URLs. */
+  media?(): Pick<MediaSite, "store" | "limits" | "urls" | "uploadURL">
+  /** The limits of the plans of `cms.plans`; no write is refused for one without them. */
+  limits?: PlanLimits
   /** The archives of the sites and how one is asked for. */
   exports?: SiteExports
   /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */

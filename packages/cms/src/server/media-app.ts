@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
-import { images, isStatic, plans, presigns } from "#hamur/cms/media"
+import { images, isStatic, presigns } from "#hamur/cms/media"
 import { connection } from "#hamur/cms/publish"
-import { baseURL } from "#hamur/cms/tenancy"
+import { baseURL, limits } from "#hamur/cms/tenancy"
 import { useBlob } from "@hamur/blob/server"
 import { useDatabase } from "@hamur/db/server"
 import { useSiteConfig } from "hamur/server"
@@ -30,9 +30,9 @@ export const mediaFiles = createMediaFiles({
 })
 
 /** What the functions of the library need of the app, for one site. */
-export const mediaLibrary = (): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL"> => ({
+export const mediaLibrary = (): Pick<MediaSite, "store" | "limits" | "urls" | "uploadURL"> => ({
   store: useBlob(),
-  plans,
+  limits,
   urls: urls(),
   uploadURL: mediaFiles.uploadURL,
 })

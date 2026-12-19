@@ -19,8 +19,6 @@ declare module "#hamur/cms/webhooks" {
 }
 
 declare module "#hamur/cms/media" {
-  /** `mediaBytes` of each plan of `cms.plans` that has one. */
-  export const plans: Readonly<Record<string, number>>
   /** Whether the blob driver signs upload URLs of its own. */
   export const presigns: boolean
   /** Whether the build writes the site as files, the media its pages show among them. */
@@ -125,6 +123,10 @@ declare module "#hamur/cms/tenancy" {
   export const admin: string
   /** `cms.tenancy`, or `undefined` when it is `false`. */
   export const tenancy: import("./types.ts").AdminTenancy | undefined
+  /** The limits of `cms.plans`, by plan. */
+  export const limits: import("./server/usage.ts").PlanLimits
+  /** `auth.redirect.login`: the app path of the app's sign-in page. */
+  export const login: string
 }
 
 interface ImportMeta {

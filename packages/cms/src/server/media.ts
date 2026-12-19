@@ -19,6 +19,7 @@ import {
 } from "./media-writes.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
+import { countedBatch, limitIn, type PlanLimits } from "./usage.ts"
 
 /** What an upload URL is signed for. */
 export interface StagedUpload {
@@ -37,8 +38,8 @@ export interface MediaSite {
   user?: string | null
   now?: Date
   store: BlobStore
-  /** `mediaBytes` of each plan of `cms.plans` that has one. */
-  plans: Readonly<Record<string, number>>
+  /** The limits of the plans of `cms.plans`. */
+  limits: PlanLimits
   urls: MediaUrls
   uploadURL(upload: StagedUpload): Promise<string>
   /** How a committed change is announced; default `enqueue("cms:announce", …)`. */
@@ -231,14 +232,14 @@ export async function stagedUpload(db: Database, tenant: string, id: string): Pr
 }
 
 /** What the site of `tenant` may hold, `undefined` without a limit, and the types its settings add. */
-async function rulesOf({ db, tenant, plans }: MediaSite): Promise<{ limit: number | undefined; types: string[] }> {
+async function rulesOf({ db, tenant, limits }: MediaSite): Promise<{ limit: number | undefined; types: string[] }> {
   const row = await db.first<{
     plan: string
     settings: unknown
   }>`SELECT plan, settings FROM cms_tenants WHERE id = ${tenant}`
   const listed = row ? settingsOf(row.settings).mediaTypes : undefined
   return {
-    limit: row && Object.hasOwn(plans, row.plan) ? plans[row.plan] : undefined,
+    limit: row && limitIn(limits, { id: tenant, plan: row.plan }, "media_bytes"),
     types: Array.isArray(listed)
       ? listed.filter((type) => typeof type === "string").map((type) => type.toLowerCase())
       : [],
@@ -258,6 +259,9 @@ interface HeldChange {
   ended?: string
 }
 
+/** The larger of the bytes and the reservations of one file `t`. */
+const ROOM = "CASE WHEN SUM(t.b) > SUM(t.r) THEN SUM(t.b) ELSE SUM(t.r) END"
+
 /**
  * The bytes the site holds, from the rows themselves, so a reservation is given back exactly when its row stops holding it. A file and
  * the uploads that are to replace it hold the larger of the two, since they never count together.
@@ -272,10 +276,15 @@ function heldBytes(bind: Bind, dialect: Dialect, tenant: string, { added, stored
   const more = added
     ? ` UNION ALL SELECT ${bindAs(bind, dialect, added.file, "text")}, 0, ${whole(bind, dialect, added.bytes)}`
     : ""
-  return `(SELECT COALESCE(SUM(g.room), 0) FROM (SELECT CASE WHEN SUM(t.b) > SUM(t.r) THEN SUM(t.b) ELSE SUM(t.r) END AS room FROM (${rows}${more}) t GROUP BY t.file) g)`
+  return `(SELECT COALESCE(SUM(g.room), 0) FROM (SELECT ${ROOM} AS room FROM (${rows}${more}) t GROUP BY t.file) g)`
 }
 
-const countUsage = (tenant: string) =>
+/** The bytes each of the sites in `list` holds, as `heldBytes` sums them. */
+export const heldBySite = (list: string): string =>
+  `SELECT g.tenant_id, SUM(g.room) AS value FROM (SELECT t.tenant_id, ${ROOM} AS room FROM (SELECT tenant_id, COALESCE(replaces, id) AS file, bytes AS b, reserved_bytes AS r FROM cms_media WHERE tenant_id IN (${list})) t GROUP BY t.tenant_id, t.file) g GROUP BY g.tenant_id`
+
+/** The statement that counts the bytes a site holds from its rows. */
+export const countUsage = (tenant: string): SqlFragment =>
   statement(
     (bind, dialect) =>
       `UPDATE cms_usage SET value = ${heldBytes(bind, dialect, tenant)} WHERE tenant_id = ${bind(tenant)} AND metric = ${METRIC}`,
@@ -445,13 +454,11 @@ export async function reserveUpload(
         `INSERT INTO cms_media_uploads (tenant_id, id, ${column(dialect)}, user_id, expires_at) SELECT tenant_id, id, ${column(dialect)}, ${bindAs(bind, dialect, site.user ?? null, "text")}, ${bindAs(bind, dialect, new Date(now.getTime() + RESERVED_FOR), "timestamptz")} FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)}`,
     )
     // Judged by the second insert: a client with CLIENT_FOUND_ROWS counts the row a conflict on MySQL leaves as it is.
-    const [, , recorded] = await db.batch([
-      db.run`${lockUsage(tenant)}`,
-      db.run`${insert}`,
-      db.run`${signed}`,
-      db.run`${countUsage(tenant)}`,
+    const { results } = await countedBatch(db, { tenant, metric: "media_bytes", limit, count: countUsage(tenant) }, [
+      insert,
+      signed,
     ])
-    if (recorded.changes > 0) break
+    if (results[1]!.changes > 0) break
     const taken =
       await db.first`SELECT id FROM cms_media WHERE tenant_id = ${tenant} AND folder = ${folder} AND name = ${free}`
     if (!taken && limit !== undefined) throw overPlan(limit)

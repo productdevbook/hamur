@@ -21,6 +21,15 @@ function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | un
   }
 }
 
+/** The limits of `cms.plans` a site's writes and requests are held to, by plan. */
+const planLimits = ({ plans }: ResolvedCmsOptions) =>
+  Object.fromEntries(
+    Object.entries(plans).map(([name, { entries, mediaBytes, users, requests }]) => [
+      name,
+      { entries, mediaBytes, users, requests },
+    ]),
+  )
+
 /** With `cms.tenancy`, the tenant source over `cms_domains` and `cms_tenants`, its gate and the handoff's single-use token; always, what the request step reads, the content store among it. */
 export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): void {
   const { tenancy, admin } = options
@@ -29,12 +38,15 @@ export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): 
     filename: "cms/tenancy",
     getContents: () =>
       [
+        'import { redirect } from "#hamur/auth/guards";',
         `export const baseURL = ${JSON.stringify(baseURL)};`,
         `export const trailingSlash = ${JSON.stringify(trailingSlash)};`,
         `export const buildAssetsDir = ${JSON.stringify(buildAssetsDir)};`,
         `export const adminPath = ${JSON.stringify(admin.path)};`,
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
         `export const tenancy = ${JSON.stringify(adminTenancy(options))};`,
+        `export const limits = ${JSON.stringify(planLimits(options))};`,
+        "export const login = redirect.login;",
         "",
       ].join("\n"),
   })
