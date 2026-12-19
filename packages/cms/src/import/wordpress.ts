@@ -214,7 +214,8 @@ async function writeEntries(
       let changed: MdProps = props
       if (tag === "img" && typeof props.src === "string" && !isFile(props.src)) {
         const file = outline.fileOf(props.src, true)
-        const id = file && (await idOf(file.url, file.alt))
+        // A picture that is no attachment of the export has the alternative text its entry gives it, and no other.
+        const id = file && (await idOf(file.url, file.alt === "" ? String(props.alt ?? "") : file.alt))
         if (!file) losses.elsewhere++
         else if (id !== undefined)
           changed = { ...props, src: `${MEDIA_ROUTE}${id}`, alt: props.alt === "" ? file.alt : props.alt! }

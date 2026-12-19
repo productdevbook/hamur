@@ -1213,8 +1213,20 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
 
       test("is written by the writes of an editor, once however often it runs", async () => {
         expect(await run(["cms:import"])).toEqual([0, "imported 3 posts, 0 pages, 1 media"])
-        const [file] = await db.sql<{ id: string; name: string; alt: string }>`select id, name, alt from cms_media`
-        expect(file!.alt).toBe("A cat")
+        const [file] = await db.sql<{
+          id: string
+          name: string
+          folder: string
+          type: string
+          bytes: unknown
+          alt: string
+        }>`select id, name, folder, type, bytes, alt from cms_media`
+        expect({ ...file, bytes: Number(file!.bytes) }).toMatchObject({
+          folder: "wordpress/old.test/2024/05",
+          type: "image/png",
+          bytes: PICTURE.length,
+          alt: "A cat",
+        })
         expect(file!.name).toMatch(/^cat-[0-9a-f]{12}\.png$/)
         const rows = async () =>
           (
