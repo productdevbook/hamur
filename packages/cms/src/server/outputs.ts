@@ -12,7 +12,14 @@ import {
   type FeedInput,
   type HamurEvent,
 } from "hamur/server"
-import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
+import {
+  appAccessRuleOf,
+  cacheFork,
+  createSqlFragment,
+  isCacheFork,
+  isPrerender,
+  tenantKey,
+} from "hamur/server/internal"
 import { collectionTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { collectionLabel } from "../label.ts"
@@ -250,7 +257,7 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
+      getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         ...(await pagesOf(tenant)).map((collection) => collectionTag(tenant, collection)),
@@ -273,8 +280,8 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, path, collection) =>
-        JSON.stringify([tenant, origin, path, collection, blocksFingerprint]),
+      getKey: (_tenant, origin, path, collection, fork) =>
+        JSON.stringify([tenantKey(fork), origin, path, collection, blocksFingerprint]),
       tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection)],
     },
   )
@@ -340,7 +347,7 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin) => JSON.stringify([tenant, origin, blocksFingerprint]),
+      getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin, blocksFingerprint]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         ...[...dbSections, ...(await madePages(tenant)).map(({ name }) => name)].map((collection) =>
@@ -448,7 +455,8 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, settings) => JSON.stringify([tenant, origin, settings, blocksFingerprint]),
+      getKey: (_tenant, origin, settings, fork) =>
+        JSON.stringify([tenantKey(fork), origin, settings, blocksFingerprint]),
       tags: (tenant, _origin, { collections }) => [
         settingsTag(tenant),
         ...collections.map((collection) => collectionTag(tenant, collection)),

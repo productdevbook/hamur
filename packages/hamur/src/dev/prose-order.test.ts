@@ -125,10 +125,10 @@ test("a Prose<Tag> file that extends its entry's default loads whichever module 
   }
 }, 60_000)
 
-// Runs the output of `--format=internal_bake_dev`: the loader up to its `return T;})`, then the modules object it takes.
+// Runs the output of `--format=internal_bake_dev`: the loader, which ends in `return <name>;})`, then the modules object it takes.
 const DEV_RUNNER = `const [file, id] = process.argv.slice(2);
 const source = await Bun.file(file).text();
-const cut = source.indexOf("return T;})") + "return T;})".length;
+const cut = /^[^]*?return [\\w$]+;\\}\\)(?=\\n)/.exec(source)[0].length;
 const loader = (0, eval)(source.slice(0, cut))(false, import.meta);
 const rest = source.slice(cut);
 await loader.registerUpdate((0, eval)("({" + rest.slice(0, rest.lastIndexOf("}, {\\n  main:")) + "})"), null, null);
@@ -141,11 +141,11 @@ async function runDev(lib: string, name: string): Promise<string> {
   return run(lib, "dev-runner.ts", bundle, `${name}.ts`)
 }
 
-test("with #hamur/markdown-components first, a Prose<Tag> file that extends its entry's default loads in Bun's dev format, which fails from the entry alone", async () => {
+test("with #hamur/markdown-components first, a Prose<Tag> file that extends its entry's default loads in Bun's dev format, and from the entry alone too", async () => {
   const { lib } = await cycle()
   await Bun.write(join(lib, "dev-runner.ts"), DEV_RUNNER)
   for (const order of ORDERS) expect(await runDev(lib, `dev-${order}`), order).toBe(EXTENDED)
-  expect(await runDev(lib, "entry-first")).toContain("TypeError")
+  expect(await runDev(lib, "entry-first")).toBe(EXTENDED)
 })
 
 async function devEntry(hamur: HamurContext): Promise<string> {

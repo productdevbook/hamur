@@ -13,10 +13,12 @@ import { BUILTIN_CACHE_PROFILES, PROFILE_NAME } from "../server/cache-profile.ts
 import { isRedisUrl } from "../server/storage/resp.ts"
 import { DRIVER_FUNCTIONS, isStorageMount, mountLayers } from "../storage/built-in.ts"
 import { isEnvRef } from "../shared/env-ref.ts"
+import { runtimeName } from "../presets/index.ts"
 import { cdnURLOf, sourcesAllow } from "../shared/public-url.ts"
 import {
   cachesAnswers,
   cookieKeyConflicts,
+  hasIsrRule,
   routeRuleKeyProblem,
   WHEN_KEYS,
   type RouteRule,
@@ -667,6 +669,25 @@ export function isrCookieProblems(rules: RouteRuleTable, preset: string): string
     (key) =>
       `routeRules[${JSON.stringify(key)}] sets isr with cache.allowCookies or varies naming cookie; the ${preset} preset keeps isr pages in its CDN, which keys on the path and cache.allowQuery and ignores Vary, so one visitor's page would be served to everyone; use swr or cache instead of isr, or drop allowCookies and the cookie in varies`,
   )
+}
+
+const TENANT_ISR: Record<string, string> = {
+  vercel:
+    "the vercel preset revalidates an isr page at the deployment's own host only and can answer a tenant's visitor with the base site's prerendered page",
+  netlify:
+    "the netlify preset keeps an isr page in Netlify's durable cache, which is not known to keep one per host, so one tenant's page could answer another's",
+}
+
+/** An `isr` rule in an app that serves tenants, under a preset whose CDN may answer one tenant's visitor with another's page. */
+export function isrTenantProblems(rules: RouteRuleTable, preset: string, tenants: boolean): string[] {
+  const why = TENANT_ISR[runtimeName(preset)]
+  if (!tenants || why === undefined) return []
+  return Object.entries(rules)
+    .filter(([key, value]) => hasIsrRule({ [key]: value }))
+    .map(
+      ([key]) =>
+        `routeRules[${JSON.stringify(key)}] sets isr, and this app serves tenants: ${why}; use swr or cache instead of isr`,
+    )
 }
 
 /** One entry of a rule list; the rule checks name it `routeRules["/"][0]`. */

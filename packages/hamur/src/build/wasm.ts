@@ -4,7 +4,7 @@ import { dirname, join, relative, sep } from "node:path"
 import { shownPath } from "../config/errors.ts"
 import { assetName, resolveAsset, SCRIPT_KINDS, sha256Hex } from "./assets.ts"
 import type { HamurContext } from "./context.ts"
-import { createImportReader } from "./import-attributes.ts"
+import { isTyped } from "./import-attributes.ts"
 import { namespaceFile, namespacePath, WASM_DIR } from "./paths.ts"
 import { addQueryImporter } from "./query.ts"
 import { jsxOf, mask, parseImports } from "./source-scan.ts"
@@ -295,7 +295,6 @@ export function wasmPlugin(
   return {
     name: WASM_NAMESPACE,
     setup(build) {
-      const read = createImportReader()
       const sources = new Map<string, { mtimeMs: number; text: string }>()
       const importsDefault = async (importer: string, specifier: string): Promise<boolean> => {
         const stat = await Bun.file(importer)
@@ -313,23 +312,25 @@ export function wasmPlugin(
         )
       }
 
-      build.onResolve({ filter: /\.wasm$/i }, async ({ path, importer, resolveDir, kind, namespace }) => {
-        if (path.startsWith(COPIED)) return { path: `./${WASM_DIR}/${path.slice(COPIED.length)}`, external: true }
-        if (!SCRIPT_KINDS.has(kind)) return undefined
-        const file = resolveAsset(hamur, path, resolveDir)
-        if (!file) return undefined
-        const fromFile = !!importer && (!namespace || namespace === "file")
-        if (fromFile && read(importer, namespace, path)?.some((use) => use.type !== "file")) return undefined
-        if (fromFile && kind === "import-statement" && (await importsDefault(importer, path))) {
-          if (side === "server" && build.config.target === "browser" && importer.split(sep).includes("node_modules"))
-            return { path: namespacePath(rootDir, `${file}?module`), namespace: WASM_NAMESPACE }
-          throw new DiagnosticError("HAMUR_E1451", diagnostic("HAMUR_E1451", { path: q(path) }), {
-            at: shownPath(rootDir, importer),
-          })
-        }
-        if (fromFile) addQueryImporter(hamur, file, importer)
-        return { path: namespacePath(rootDir, file), namespace: WASM_NAMESPACE }
-      })
+      build.onResolve(
+        { filter: /\.wasm$/i },
+        async ({ path, importer, resolveDir, kind, namespace, with: attributes }) => {
+          if (path.startsWith(COPIED)) return { path: `./${WASM_DIR}/${path.slice(COPIED.length)}`, external: true }
+          if (!SCRIPT_KINDS.has(kind) || isTyped(attributes)) return undefined
+          const file = resolveAsset(hamur, path, resolveDir)
+          if (!file) return undefined
+          const fromFile = !!importer && (!namespace || namespace === "file")
+          if (fromFile && kind === "import-statement" && (await importsDefault(importer, path))) {
+            if (side === "server" && build.config.target === "browser" && importer.split(sep).includes("node_modules"))
+              return { path: namespacePath(rootDir, `${file}?module`), namespace: WASM_NAMESPACE }
+            throw new DiagnosticError("HAMUR_E1451", diagnostic("HAMUR_E1451", { path: q(path) }), {
+              at: shownPath(rootDir, importer),
+            })
+          }
+          if (fromFile) addQueryImporter(hamur, file, importer)
+          return { path: namespacePath(rootDir, file), namespace: WASM_NAMESPACE }
+        },
+      )
 
       const compiled = async (file: string, bytes: Uint8Array): Promise<Compiled> => {
         if (side === "client") return { head: [], module: `WebAssembly.compileStreaming(fetch(${q(await url(file))}))` }

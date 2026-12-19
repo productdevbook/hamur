@@ -1,9 +1,11 @@
 /// <reference path="../../env.d.ts" />
 import { blocks, schemas as blockSchemas } from "#hamur/cms/blocks"
 import { admin, connection, loadMail, loadUsers, localePath, login, maxRows, schemas } from "#hamur/cms/admin"
+import { admin as adminURL, tenancy } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
+import { handoffURL } from "../handoff.ts"
 import { appCollections } from "../site-api.ts"
 import { webhooks } from "../site-outgoing.ts"
 import { searchIndexes } from "../site-search.ts"
@@ -34,6 +36,8 @@ export const deps: AdminDeps = {
   feedsSaved: outputs.forgetFeeds,
   webhooks: webhooks !== undefined,
   ...(localePath ? { localePath } : {}),
+  ...(tenancy ? { tenancy } : {}),
+  handoff: (event, tenant) => handoffURL(event, tenant, adminURL),
 }
 
 export const adminPage = (event: HamurEvent): Promise<Response> => answerAdminPage(event, deps)

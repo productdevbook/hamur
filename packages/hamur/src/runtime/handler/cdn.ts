@@ -13,10 +13,12 @@ import {
   appPath,
   type CacheLife,
 } from "../../server/cache.ts"
-import { cdnTagValue } from "../../server/cache-tag.ts"
+import { cdnTagValue, tenantCdnTag } from "../../server/cache-tag.ts"
+import { cdnMixesHosts, requestTenant } from "../../server/utils.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
 import { diagnostic } from "../../shared/diagnostic-link.ts"
 import { HAMUR_W2024 } from "../../shared/diagnostics/server/HAMUR_W2024.ts"
+import { CDN_CACHE_HEADERS } from "../../shared/shells.ts"
 import { cacheOptions } from "./cache.ts"
 
 /** What the CDN headers of an answer read; the step adds the routes whose tags it cut to `cutTagRoutes`. */
@@ -47,7 +49,7 @@ function sentControl(event: HamurEvent, request: Request) {
 export const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
   answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
 
-/** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own. */
+/** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
 export function cdnCacheControl(
   context: CdnContext,
   response: Response,
@@ -90,9 +92,13 @@ export function cdnCacheControl(
     const clientMaxAge = life ? life[2] : options.clientMaxAge
     const staleMaxAge = life?.[1] ?? options.staleMaxAge ?? 31536000
     const rescued = answerRescued(event)
+    const shared = !cdnMixesHosts(event)
     const value = `public, ${clientMaxAge === null || clientMaxAge === undefined ? "" : `max-age=${rescued ? 0 : clientMaxAge}, `}s-maxage=${rescued ? 0 : (life?.[0] ?? options.maxAge)}${swr ? `, stale-while-revalidate=${staleMaxAge}` : ""}${options.staleIfError === undefined ? "" : `, stale-if-error=${options.staleIfError}`}`
-    added.push(["cache-control", value])
-    if (cdnCacheHeader) added.push([cdnCacheHeader, value])
+    added.push([
+      "cache-control",
+      shared ? value : `private, max-age=${rescued ? 0 : (clientMaxAge ?? 0)}, must-revalidate`,
+    ])
+    if (cdnCacheHeader && shared) added.push([cdnCacheHeader, value])
   }
   const { varies, allowCookies } = options as { varies?: string[]; allowCookies?: string[] }
   const vary = [...(varies ?? []), ...(allowCookies ? ["Cookie"] : [])]
@@ -103,14 +109,37 @@ export function cdnCacheControl(
   return withHeaders(response, added)
 }
 
-/** A shared cached answer carries its entry's tags in the CDN tag header; a `private` or `no-store` one carries none. */
+const PRIVATE = /(^|[\s,])(private|no-store)([\s,=]|$)/i
+const SHARED = /(^|[\s,])(public|s-maxage|max-age)([\s,=]|$)/i
+
+/** The most specific cache header the CDN finds on `response` (RFC 9213 §2.2): the host's own, then those every CDN reads. */
+function cdnControl({ runtime, cdnCacheHeader }: CdnContext, response: Response): string {
+  const { headers } = response
+  const own = cdnCacheHeader ?? CDN_CACHE_HEADERS.find((name) => name.startsWith(`${runtime.name}-`))
+  return (own && headers.get(own)) ?? headers.get("cdn-cache-control") ?? headers.get("cache-control") ?? ""
+}
+
+/**
+ * The CDN tag header: the tags of the cache entry that answered, unless it is `private` or `no-store` to the CDN, and before them the
+ * tenant's own tag on each answer of a tenant the CDN may keep, whoever set its cache headers.
+ */
 export function withCdnTags(context: CdnContext, response: Response, event: HamurEvent, request: Request): Response {
   const { runtime, cdnTagHeader, cutTagRoutes, log, withHeaders, routeOf } = context
   if (!cdnTagHeader) return response
-  const tags = answerTags(event)
-  if (!tags?.length || /(^|[\s,])(private|no-store)([\s,=]|$)/i.test(response.headers.get("cache-control") ?? ""))
-    return response
-  const { value, cut, limit } = cdnTagValue(tags, runtime.name)
+  const tenant = requestTenant(event)?.tenant
+  const control = cdnControl(context, response)
+  const barred = PRIVATE.test(control)
+  const own = tenant !== undefined && !barred && SHARED.test(control) ? [tenantCdnTag(tenant)] : []
+  let tags = barred ? [] : [...(answerTags(event) ?? [])]
+  if (!tags.length) {
+    if (!own.length) return response
+    const set = response.headers.get(cdnTagHeader) ?? ""
+    tags = set
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean)
+  }
+  const { value, cut, limit } = cdnTagValue([...own, ...tags], runtime.name)
   if (cut) {
     const route = routeOf(request) ?? appPath(event)
     if (!cutTagRoutes.has(route)) {

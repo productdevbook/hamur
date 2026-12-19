@@ -57,7 +57,7 @@ import {
 } from "./cache-key.ts"
 import { watchForkReads } from "./static-guard.ts"
 import { cacheSite } from "./utils.ts"
-import { resolveKeyTenant, runningAppTenants, type TenantResolver } from "./tenant-source.ts"
+import { resolveKeyTenant, runningAppTenants, unownedRequestHost, type TenantResolver } from "./tenant-source.ts"
 import { requestHeaders } from "./static-guard.ts"
 import { inFlight, LiveSet, perOwner } from "./in-flight.ts"
 import { DiagnosticError, diagnostic } from "../shared/diagnostic-link.ts"
@@ -776,25 +776,53 @@ async function revalidateTags(
   )
   if (!call) return
   await broadcast(call[0], call[1], () => inMemory(providerMount("cache:tags")))
-  const purge = cdnPurge
-  if (!purge) return
+  if (!cdnPurge) return
   const event = requestStore()?.event
-  const fail = failOf(event)
-  const sent = Promise.resolve()
-    .then(() => purge(list, mode, fail))
-    .catch(fail)
+  const sent = purgeCdn(list, mode)
   if (event) event.waitUntil(sent)
   else await sent
 }
 
-/** Sends `tags` to the host's purge API; `fail` reports a call that failed, which never fails the revalidation. */
-export type CdnPurge = (tags: string[], mode: "expire" | "stale", fail: (error: unknown) => void) => Promise<void>
+/** Purges `tags` from the CDN alone, where no cache entry holds them, and resolves whether all of it worked; a failure is logged. */
+export async function purgeCdn(tags: string[], mode: "expire" | "stale"): Promise<boolean> {
+  const purge = cdnPurge
+  if (!purge) return false
+  const report = failOf(requestStore()?.event)
+  let purged = true
+  const fail = (error: unknown) => {
+    purged = false
+    report(error)
+  }
+  try {
+    if ((await purge(tags, mode, fail)) === false) purged = false
+  } catch (error) {
+    fail(error)
+  }
+  return purged
+}
+
+/** Sends `tags` to the host's purge API, `false` when it sent nothing; `fail` reports a call that failed, which never fails the revalidation. */
+export type CdnPurge = (
+  tags: string[],
+  mode: "expire" | "stale",
+  fail: (error: unknown) => void,
+) => Promise<void | false>
+
+/** Whether the preset's CDN keeps answers, and whether a purge of them has its credentials. */
+export type CdnPurgeState = "none" | "ready" | "no-credentials"
 
 let cdnPurge: CdnPurge | undefined
+let purgeState: () => CdnPurgeState = () => "none"
 
-/** Called by the cloudflare, netlify and vercel presets so `revalidateTag` and `revalidatePath` purge the CDN. */
-export function setCdnPurge(purge: CdnPurge | undefined): void {
+/** Called by the cloudflare, netlify and vercel presets so `revalidateTag` and `revalidatePath` purge the CDN; `state` is given by those whose CDN keeps answers. */
+export function setCdnPurge(purge: CdnPurge | undefined, state: () => CdnPurgeState = () => "none"): void {
   cdnPurge = purge
+  purgeState = state
+}
+
+/** `"none"` on a preset whose platform keeps no answer and, without credentials, on netlify in an app with tenants, `"no-credentials"` where one keeps them and nothing can purge them. */
+export function cdnPurgeState(): CdnPurgeState {
+  return purgeState()
 }
 
 /** The cache calls `server.pubsub` carries to the other instances. */
@@ -1868,6 +1896,9 @@ export function cacheFork(
     baseURL: state.baseURL,
     tenant: state.tenant,
     admittedHost: state.admittedHost,
+    ownOrigin: state.ownOrigin,
+    unownedHost: unownedRequestHost(event),
+    client: state.client === undefined ? event : state.client,
     tenantResolver: state.tenantResolver,
     cacheFork: true,
     cacheFill: fill,

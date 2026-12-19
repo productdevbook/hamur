@@ -176,6 +176,7 @@ test(
         "cms:0009_retries.sql",
         "cms:0010_settings_version.sql",
         "cms:0011_end_announced.sql",
+        "cms:0012_domain_claims.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -195,6 +196,7 @@ test(
         "cms:0009",
         "cms:0010",
         "cms:0011",
+        "cms:0012",
       ])
     } finally {
       await db.close()
@@ -537,9 +539,13 @@ test(
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
     expect(door).not.toContain("previewHook")
+    expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain(
+      'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","isolation":"rows"};',
+    )
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
     const plainDoor = await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()
+    expect(await plain.vfs.source("#hamur/cms/tenancy", "server")).toContain("export const tenancy = undefined;")
     expect(plainDoor).toContain("middleware: [cmsStep]")
     expect(plainDoor).toContain("plugins: [warnTagIndex, previewHook")
   },

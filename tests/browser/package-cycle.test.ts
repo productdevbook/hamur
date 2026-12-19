@@ -23,21 +23,11 @@ browserDescribe("hamur dev, a package whose modules import each other", () => {
   afterAll(() => server?.stop())
   const target = { label: "package-cycle", origin: () => server.origin, output: () => server?.output() ?? "" }
 
-  // Bun reads a package's `export { isKey }` of an import once, while the module it comes from may still be loading.
-  // When this fails, Bun has fixed it: remove this file and the line on it in the docs page on HMR.
-  browserTest(
-    "Bun's dev bundler still throws on an import that is exported again inside a circle",
-    target,
-    async (page) => {
-      await page.goto("/")
-      await page.evaluate(`void (location.href = "/cycle")`)
-      await page.waitFor(
-        async () => page.problems().join("\n"),
-        (problems) => problems.includes("Cannot read properties of null (reading 'isKey')"),
-        "the error of the circle",
-      )
-    },
-  )
+  browserTest("an import that is exported again inside a circle works", target, async (page) => {
+    await page.goto("/cycle")
+    expect(await page.heading()).toBe("Key true")
+    expect(page.problems()).toEqual([])
+  })
 
   browserTest("importing the module that exports again first avoids it", target, async (page) => {
     await page.goto("/cycle-ordered")
