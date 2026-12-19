@@ -38,9 +38,9 @@
     trigger: typeof checked === "string" ? element : checked,
   })
   const autoplay = script.status.current !== "loaded" && wantsAutoplay(checked)
-  const state = $derived(STATES[script.status.current])
+  const phase = $derived(STATES[script.status.current])
   const tree = $derived(
-    facadeTree(model, state, {
+    facadeTree(model, phase, {
       placeholder: children !== undefined,
       loading: loading !== undefined,
       error: error !== undefined,
@@ -48,7 +48,7 @@
   )
 
   $effect(() => {
-    const slot = state === "loaded" ? root?.querySelector("[data-hamur-facade-player]") : undefined
+    const slot = phase === "loaded" ? root?.querySelector("[data-hamur-facade-player]") : undefined
     return slot ? untrack(() => model).mount(slot, script.load, autoplay) : undefined
   })
 </script>
