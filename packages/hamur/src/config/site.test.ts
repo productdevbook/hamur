@@ -12,6 +12,7 @@ import { createEvent } from "../server/event.ts"
 import { useSiteConfig } from "../server/config.ts"
 import { setTenantResolver } from "../server/tenant-source.ts"
 import { originCheck } from "../server/origin.ts"
+import { upgradeSocket } from "../server/websocket.ts"
 import { getRequestURL, sendRedirect } from "../server/utils.ts"
 import { siteKey } from "../runtime/handler/cache.ts"
 import { markPrerender } from "../shared/prerender.ts"
@@ -615,6 +616,25 @@ describe("tenants under a public origin", () => {
       ["evil.test", "https://evil.test"],
     ] as const)
       expect([host, origin, passes(host, origin)]).toEqual([host, origin, false])
+  })
+
+  test("a WebSocket opens on each host of the tenant from that host, and from no sibling host or other site", async () => {
+    const opens = (host: string, from: string) =>
+      upgradeSocket(
+        createEvent(
+          new Request(`http://${host}/ws`, { headers: { upgrade: "websocket", connection: "Upgrade", origin: from } }),
+          { runtimeConfig: config, origin, upgrade: () => true },
+        ),
+        {},
+        "same",
+      ).then(
+        (response) => response.status,
+        (error: { status?: number }) => error.status,
+      )
+    expect(await opens("www.a.com", "https://www.a.com")).toBe(204)
+    expect(await opens("www.a.com", "https://a.com")).toBe(204)
+    expect(await opens("a.com", "https://www.a.com")).toBe(403)
+    expect(await opens("www.a.com", "https://b.com")).toBe(403)
   })
 
   test("sendRedirect treats the tenant's origin as local and the public origin as external", () => {
