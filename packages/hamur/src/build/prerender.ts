@@ -112,7 +112,9 @@ function storedBody(page: PrerenderPage, file: string): () => string | Uint8Arra
     configurable: true,
     enumerable: true,
     get: () => (body ??= new Uint8Array(readFileSync(file))),
-    set: (next: string | Uint8Array) => void (body = next),
+    set: (next: string | Uint8Array) => {
+      body = next
+    },
   })
   return () => body ?? { file }
 }

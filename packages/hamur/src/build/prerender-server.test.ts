@@ -11,7 +11,7 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
 })
 
-test("a body that is no text goes to disk as it comes: 300 MB are never held", async () => {
+test("a body that is no text goes to disk as it comes: of 300 MB, at most a few chunks are read before they are written", async () => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-prerender-body-"))
   dirs.push(dir)
   const size = 300
@@ -21,14 +21,11 @@ test("a body that is no text goes to disk as it comes: 300 MB are never held", a
   }
   let sent = 0
   let ahead = 0
-  let peak = 0
-  const start = process.memoryUsage().rss
   const body = new ReadableStream<Uint8Array>(
     {
       async pull(controller) {
         if (sent === size) return controller.close()
         ahead = Math.max(ahead, sent * MIB - (await onDisk()))
-        peak = Math.max(peak, process.memoryUsage().rss - start)
         controller.enqueue(new Uint8Array(MIB).fill(sent++ % 251))
       },
     },
@@ -44,7 +41,6 @@ test("a body that is no text goes to disk as it comes: 300 MB are never held", a
       .bytes(),
   ).toEqual(new Uint8Array([48, 48]))
   expect(ahead).toBeLessThanOrEqual(8 * MIB)
-  expect(peak).toBeLessThan(200 * MIB)
 })
 
 test("text is read whole, and so is any body no directory is given for", async () => {

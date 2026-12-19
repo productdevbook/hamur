@@ -193,12 +193,16 @@ const DAY = 86_400
 /** Runs `act` once, right before the next batch any request sends: what another server's request does in that moment. */
 function beforeBatch(act: () => Promise<unknown>): void {
   const real = db
+  let acted = false
   db = new Proxy(real, {
     get(target, key) {
       if (key === "batch")
         return async (queries: Parameters<Database["batch"]>[0]) => {
           db = real
-          await act()
+          if (!acted) {
+            acted = true
+            await act()
+          }
           return real.batch(queries)
         }
       const value: unknown = Reflect.get(target, key, target)
