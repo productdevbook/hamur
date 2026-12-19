@@ -4,6 +4,7 @@ import type { CollectionQuery } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { createError, type HamurEvent, type SqlFragment } from "hamur/server"
 import { allow, allowsEach } from "./admin/access.ts"
+import { sqlLimits } from "./d1.ts"
 import { readableDrafts } from "./drafts.ts"
 import { COLUMNS, entryGates, entryOf, refuseInternal } from "./entries.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
@@ -43,7 +44,7 @@ async function rowsOf(
     columns: { ...COLUMNS, status: "status", version: "version" },
     data: "data",
     conditions: [entryGates(collection, { tenant, drafts: true, now: new Date() }), ...(readable ? [readable] : [])],
-    ...(maxValues === undefined ? {} : { maxValues }),
+    ...sqlLimits(maxValues),
   })}`
   return rows.map((row) => ({
     entry: entryOf(db.dialect, collection, row),

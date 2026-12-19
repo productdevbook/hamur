@@ -17,7 +17,9 @@ import type { ParseMarkdownOptions } from "hamur/markdown"
 import type { Database } from "@hamur/db"
 import { ownFields } from "../body.ts"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
+import { sqlLimits } from "./d1.ts"
 import { readableDrafts } from "./drafts.ts"
+import { withMedia, type EntryMedia } from "./entry-media.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
@@ -110,6 +112,8 @@ export interface EntryStoreOptions {
   check?: EntryCheck
   /** `blocksFingerprint` of the build: the checked rows of a mixed collection are stored for the blocks they were checked with. */
   blocksFingerprint?: string
+  /** How a query of a request reads the files its entries name; left out, the entries are as they are stored. */
+  media?(event: HamurEvent | undefined): EntryMedia
 }
 
 /** An app without policies, or whose set does not declare `Cms::readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -325,7 +329,8 @@ const isLookup = (query: CollectionQuery): boolean =>
  * `cms:<tenant>:<collection>` before it runs, a singleton's `cms:<tenant>:settings` too, and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
  * published rows are read through a cached function keyed `["<tenant>","<collection>","<blocksFingerprint>"]`, tagged `cms:<tenant>:<collection>` and
  * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
- * are read each time. `collection` is the one the site of the request made in the admin.
+ * are read each time. The files of the media library an entry names are read last, for the entries themselves and never for stored rows, whose
+ * tags do not change with a file. `collection` is the one the site of the request made in the admin.
  */
 export function createEntryStore({
   database,
@@ -335,9 +340,13 @@ export function createEntryStore({
   markdown = {},
   check = async (_tenant, _collection, rows) => [...rows],
   blocksFingerprint = "",
+  media,
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
+  /** After `check`, whose `propsSchema` is of a file's id, not of its URL. */
+  const shown = async <T extends object>(entries: T[], event: HamurEvent | undefined): Promise<T[]> =>
+    media ? withMedia(entries, media(event)) : entries
   const collections = createCollectionReader(database, Object.keys(app))
   const appCollection = (name: string) => (Object.hasOwn(app, name) ? app[name] : undefined)
   const pagesOf = (collection: Pick<QueriedCollection, "type"> | undefined) =>
@@ -376,7 +385,7 @@ export function createEntryStore({
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
           : await mixedOf(database(), name, asked)
-      return mergedEntries(name, files, rows, pagesOf(appCollection(name)))
+      return mergedEntries(name, files, await shown(rows, event), pagesOf(appCollection(name)))
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -392,18 +401,19 @@ export function createEntryStore({
         columns: pages ? { ...COLUMNS, stem: "id" } : COLUMNS,
         data: "data",
         conditions: [entryGates(name, asked)],
-        ...(maxValues === undefined ? {} : { maxValues }),
+        ...sqlLimits(maxValues),
       }
       const fragment = toSql(query, table)
       const tagged = event !== undefined && isCacheFork(event)
       if (tagged) await cacheTag(event, collectionTag(tenant, name), ...(own?.singleton ? [settingsTag(tenant)] : []))
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
-      const entries = await check(
+      const checked = await check(
         tenant,
         name,
         rows.map((row) => entryOf(db.dialect, name, row)),
       )
+      const entries = await shown(checked, event)
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
       return pages ? entries.map((entry) => rowPage(entry, pages)) : entries

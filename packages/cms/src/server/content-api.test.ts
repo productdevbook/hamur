@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from "bun:test"
 import { AsyncLocalStorage } from "node:async_hooks"
-import { readdir } from "node:fs/promises"
+import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ContentEntry } from "@hamur/content"
 import { bypassCache, defineMiddleware, useDraftMode, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
@@ -15,6 +16,8 @@ import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.t
 import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { siteBase } from "../../../hamur/src/shared/site.ts"
 import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
+import { openFsDriver } from "../../../blob/src/drivers/fs.ts"
+import { createBlobStore } from "../../../blob/src/runtime/store.ts"
 import { queryStore } from "../../../content/src/runtime/query.ts"
 import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
@@ -25,6 +28,7 @@ import type { Connector } from "../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
+import { png } from "../../../../tests/utils/png.ts"
 import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
@@ -33,6 +37,9 @@ import type { AdminDeps } from "./admin/types.ts"
 import { createCollection, createCollectionReader } from "./collections.ts"
 import { asksDrafts, createEntriesApi, type EntriesApiOptions } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
+import { createMediaApi } from "./media-api.ts"
+import { createMediaReader } from "./media-reader.ts"
+import { createMediaUrls } from "./media-url.ts"
 import type { MixedFiles } from "./mixed-files.ts"
 import { announceEntry } from "./publish.ts"
 
@@ -100,6 +107,13 @@ const store: EntriesApiOptions["store"] = {
   entries: async (name) => (name === "docs" ? FILES : []),
 }
 const app = Object.keys(store.collections)
+
+const PICTURE = png(8, 4)
+const blobDir = await mkdtemp(join(tmpdir(), "cms-content-api-"))
+const blobDriver = openFsDriver({ driver: "fs", base: blobDir }, () => undefined)
+const blobs = createBlobStore(async () => blobDriver)
+const urls = createMediaUrls("/")
+afterAll(() => rm(blobDir, { recursive: true, force: true }))
 const form = {
   type: "object",
   properties: { title: { type: "string" }, intro: { type: "array", "x-hamur-cms": "markdown" } },
@@ -168,6 +182,7 @@ const deps: AdminDeps = {
   login: "/login",
   announce: async () => {},
   mixed: { ...files, maxRows: 100 },
+  media: () => ({ store: blobs, plans: {}, urls, uploadURL: async ({ id }) => `/up/${id}` }),
 }
 
 const policies = (own?: Record<string, string>) =>
@@ -175,9 +190,16 @@ const policies = (own?: Record<string, string>) =>
 
 /** The app at `https://a.test` and `https://b.test` with the routes of `/api/_cms/`. */
 function serve(maxValues?: number, routeRules: Record<string, unknown> = {}, takesTokens = true) {
+  const collections = createCollectionReader(() => db, app)
   contentApi = createContentApi({
     deps,
-    visitor: createEntriesApi({ store, collections: createCollectionReader(() => db, app), baseURL: "/" }),
+    collections,
+    visitor: createEntriesApi({
+      store,
+      collections,
+      baseURL: "/",
+      media: createMediaApi(createMediaReader({ database: () => db, urls: () => urls })),
+    }),
     asToken: takesTokens ? asToken : undefined,
     baseURL: "/",
     orderOf: (name) => store.collections[name]?.order,
@@ -415,6 +437,10 @@ function suite(
         "cms_deletes",
         "cms_audit",
         "cms_collections",
+        "cms_media",
+        "cms_media_uploads",
+        "cms_media_usage",
+        "cms_usage",
         "cms_memberships",
         "access_tokens",
       ])
@@ -436,6 +462,58 @@ function suite(
       describe(`the writes with a ${door}`, () => {
         const write = async (user: string, method: string, path: string, json: unknown) =>
           read(call(`/api/_cms/${path}`, { method, json, headers: await as(user) }))
+
+        test("an upload is reserved, completed and cancelled by its user, and no other change of a file is answered below media", async () => {
+          const picture = { name: "cat.png", type: "image/png", bytes: PICTURE.length }
+          const none = (id: string) => [404, { message: `no file "${id}" in the media library of this site` }]
+          const reserve = async () => {
+            const [status, made] = (await write("cy", "POST", "media", picture)) as [
+              number,
+              { id: string; uploadURL: string },
+            ]
+            expect([status, made]).toEqual([201, { id: made.id, uploadURL: `/up/${made.id}` }])
+            return made.id
+          }
+          const id = await reserve()
+          const sent = door === "token" ? undefined : {}
+          const complete = () => write("cy", "POST", `media/${id}/complete`, sent)
+          expect(await complete()).toEqual([409, { message: "cat.png has not been uploaded yet" }])
+          await blobs.put(`a/.media/${id}`, PICTURE)
+          expect(await complete()).toMatchObject([200, { id, name: "cat.png", width: 8, height: 4, version: 1 }])
+          const file = { url: `/_hamur/cms/media/${id}.1.png`, alt: "", type: "image/png" }
+          expect(await read(call(`/api/_cms/media?id=${id}`))).toMatchObject([200, { [id]: file }])
+          expect(await write("cy", "POST", `media/${id}/cancel`, sent)).toEqual(none(id))
+
+          const other = await reserve()
+          expect(await write("bob", "POST", `media/${other}/cancel`, sent)).toEqual(none(other))
+          expect(await write("cy", "POST", `media/${other}/cancel`, sent)).toEqual([200, { id: other }])
+          expect(await write("cy", "POST", `media/${other}/complete`, sent)).toEqual(none(other))
+          expect(await write("cy", "POST", "media", { ...picture, type: "image/svg+xml" })).toEqual([
+            415,
+            { message: "image/svg+xml files are not accepted; add the type in settings" },
+          ])
+          expect(await write("grace", "POST", "media", picture)).toEqual(NOT_A_MEMBER)
+
+          const missing = [404, { message: "Not Found" }]
+          for (const [method, path] of [
+            ["PATCH", `media/${id}`],
+            ["DELETE", `media/${id}`],
+            ["POST", `media/${id}/publish`],
+          ] as const)
+            expect([path, await write("ada", method, path, { alt: "x" })]).toEqual([path, missing])
+          expect((await write("ada", "POST", `media/${id}/replace`, {}))[0]).toBe(405)
+          expect(await read(call("/api/_cms/media?drafts=1", { headers: await as("ada") }))).toEqual([
+            400,
+            { message: 'the media library has no parameter "drafts"; it takes id' },
+          ])
+
+          const body = ["root", {}, ["img", { src: `/_hamur/cms/media/${id}`, alt: "" }]]
+          expect((await write("cy", "POST", "posts", { id: "pic", data: { title: "Pic" }, body }))[0]).toBe(201)
+          expect(await read(call("/api/_cms/posts/pic?drafts=1", { headers: await as("cy") }))).toMatchObject([
+            200,
+            { entry: { body } },
+          ])
+        })
 
         test("a create, a save, a publish, an unpublish, the trash and the purge, each with its answer, audited as the user", async () => {
           const data = { title: "Hello" }
@@ -837,6 +915,40 @@ when { resource.id == "closed" || resource.id == "three" || principal.role == "c
       expect((await asked({ ...cookie, authorization: "Basic abc" }))[0]).toBe(200)
     })
 
+    test("a collection named media that a site made before is told why its entries are not there, and uploads work beside it", async () => {
+      const headers = await session("ada")
+      const ask = (path: string, method = "GET", json?: unknown) =>
+        read(call(`/api/_cms/media${path}`, { method, json, headers }))
+      expect((await ask(""))[0]).toBe(400)
+      expect((await ask("/a", "PATCH", { version: 1 }))[0]).toBe(404)
+      await createCollection({ db, tenant: "a", user: "ada", app }, "files", {
+        type: "page",
+        singleton: false,
+        schema: { type: "object", properties: {} },
+      })
+      await db.run`update cms_collections set name = 'media' where tenant_id = 'a' and name = 'files'`
+      mountStorage("cache", memoryDriver())
+      const told = [
+        409,
+        {
+          message:
+            'collection "media" of this site is at the address of the media library; make it again under another name',
+        },
+      ]
+      for (const [path, method, json] of [
+        ["", "GET"],
+        ["?drafts=1", "GET"],
+        ["/a?drafts=1", "GET"],
+        ["", "POST", { data: { title: "A" } }],
+        ["/a", "PATCH", { version: 1, data: {} }],
+        ["/a", "DELETE", { version: 1 }],
+        ["/a/publish", "POST", { version: 1 }],
+      ] as Array<[string, string, unknown?]>)
+        expect([method, path, await ask(path, method, json)]).toEqual([method, path, told])
+      expect(await ask("?id=x")).toEqual([200, { x: null }])
+      expect((await ask("", "POST", { name: "cat.png", type: "image/png", bytes: PICTURE.length }))[0]).toBe(201)
+    })
+
     test("in an app without access tokens a Bearer header is the 401, beside a session too", async () => {
       const headers = { ...(await session("ada")), authorization: (await token("ada")).authorization! }
       fetchApp = serve(maxValues, {}, false)
@@ -1040,7 +1152,18 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
       expect((await call("/api/_cms/posts?drafts=1")).status).toBe(401)
     })
 
-    if (maxValues !== undefined)
+    if (maxValues !== undefined) {
+      test("a draft query with a LIKE pattern over the bytes D1 takes is a 400", async () => {
+        const headers = await session("ada")
+        const ask = (value: string) => call(`/api/_cms/posts?drafts=1&where[title][like]=${value}`, { headers })
+        expect((await ask("a".repeat(50))).status).toBe(200)
+        const refused = await ask("a".repeat(51))
+        expect(refused.status).toBe(400)
+        expect(((await refused.json()) as { message: string }).message).toContain(
+          "LIKE takes a pattern of at most 50 bytes on D1",
+        )
+      })
+
       test("a draft query of more values than D1 binds is a 400", async () => {
         const where = Array.from({ length: 100 }, (_, index) => `&where[f${index}]=x`).join("")
         const answer = await call(`/api/_cms/posts?drafts=1${where}`, {
@@ -1049,6 +1172,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         expect(answer.status).toBe(400)
         expect(((await answer.json()) as { message: string }).message).toContain("this query is too large for D1")
       })
+    }
   })
 }
 
@@ -1098,9 +1222,13 @@ describe("the OpenAPI document", () => {
       ]),
     ).toEqual([
       [`delete ${id}`, ["200", ...write], ["version"]],
+      ["get /api/_cms/media", ["200", "400"], undefined],
       ["get /api/_cms/{collection}", ["200", "400", "401", "403", "404"], undefined],
       [`get ${id}`, ["200", "400", "401", "403", "404", "409"], undefined],
       [`patch ${id}`, ["200", ...write, "422"], ["version"]],
+      ["post /api/_cms/media", ["201", ...write], ["name", "type", "bytes"]],
+      ["post /api/_cms/media/{id}/cancel", ["200", "401", "403", "404", "415"], undefined],
+      ["post /api/_cms/media/{id}/complete", ["200", "401", "403", "404", "409", "413", "415"], undefined],
       ["post /api/_cms/{collection}", ["201", ...write, "422"], ["data"]],
       [`post ${id}/publish`, ["200", ...write], ["version"]],
       [`post ${id}/restore`, ["200", ...write], ["version"]],

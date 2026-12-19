@@ -2169,3 +2169,5 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7125](/errors/HAMUR_E7125) | The file of cms.users is missing |  |
 | [HAMUR_E7126](/errors/HAMUR_E7126) | A static build whose admin has no server |  |
 | [HAMUR_E7127](/errors/HAMUR_E7127) | The propsSchema of a block is not a Standard Schema |  |
+| [HAMUR_E7128](/errors/HAMUR_E7128) | A collection of rows is named media |  |
+| [HAMUR_W7129](/errors/HAMUR_W7129) | A media file is left out of a static build |  |

@@ -23,6 +23,8 @@ export interface SqlTable {
   conditions: readonly SqlFragment[]
   /** The most values one statement may bind; a query over it is refused before it runs. Set for D1, which binds at most 100. */
   maxValues?: number
+  /** The most bytes of a `LIKE` pattern; a longer one is refused before it runs. Set for D1, which takes 50. */
+  maxPattern?: number
 }
 
 /**
@@ -316,12 +318,19 @@ class Writer {
 
   like(operand: Operand, value: string): string {
     const text = `CASE WHEN ${operand.rank()} = 1 THEN CASE WHEN ${operand.number()} = 1 THEN '1' ELSE '0' END WHEN ${operand.rank()} > 1 THEN ${operand.text()} END`
-    const bound = this.param(pattern(value), "text")
+    const { maxPattern } = this.table
+    const folded = pattern(value)
+    const bytes = maxPattern === undefined ? 0 : new TextEncoder().encode(folded).length
+    if (maxPattern !== undefined && bytes > maxPattern)
+      throw new QueryError(
+        `LIKE takes a pattern of at most ${maxPattern} bytes on D1, where a "!" counts twice (got ${bytes} bytes)`,
+      )
+    const bound = this.param(folded, "text")
     if (this.dialect === "sqlite") return `(${text}) LIKE ${bound} ESCAPE '!'`
     if (this.dialect === "postgres") return `LOWER(${this.binary(text)}) LIKE ${bound} ESCAPE '!'`
-    let folded = this.binary(text)
-    for (const letter of UPPER) folded = `REPLACE(${folded}, '${letter}', '${letter.toLowerCase()}')`
-    return `${folded} LIKE ${bound} ESCAPE '!'`
+    let lower = this.binary(text)
+    for (const letter of UPPER) lower = `REPLACE(${lower}, '${letter}', '${letter.toLowerCase()}')`
+    return `${lower} LIKE ${bound} ESCAPE '!'`
   }
 
   condition({ field, operator, value }: QueryCondition): string {
@@ -431,7 +440,8 @@ class Writer {
 /**
  * The query as one SQL statement over `table`, every value bound: the rows of its columns (named by their fields) and the
  * JSON column, or `count` with `query.count`. It answers what the in-memory engine answers; ties, and a query without
- * `order`, keep `id` order. `query` is one `checkQuery` accepted; over `table.maxValues` bound values it throws a `QueryError`.
+ * `order`, keep `id` order. `query` is one `checkQuery` accepted; over `table.maxValues` bound values, or with a pattern
+ * over `table.maxPattern`, it throws a `QueryError`.
  */
 export function toSql(query: CollectionQuery, table: SqlTable): SqlFragment {
   const write = (firstIndex: number) => {
@@ -439,10 +449,10 @@ export function toSql(query: CollectionQuery, table: SqlTable): SqlFragment {
     const text = writer.statement(query)
     return { text, values: writer.values }
   }
-  const { maxValues } = table
-  if (maxValues !== undefined) {
+  const { maxValues, maxPattern } = table
+  if (maxValues !== undefined || maxPattern !== undefined) {
     const bound = write(1).values.length
-    if (bound > maxValues)
+    if (maxValues !== undefined && bound > maxValues)
       throw new QueryError(
         `this query is too large for D1 (${bound} bound values, at most ${maxValues}); use fewer conditions`,
       )

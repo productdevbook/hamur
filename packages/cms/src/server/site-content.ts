@@ -10,7 +10,7 @@ import { asToken } from "./as-token.ts"
 import { createContentApi } from "./content-api.ts"
 import { createEntryWriter } from "./entry-writer.ts"
 import { boundValues } from "./install.ts"
-import { entriesApi } from "./site-api.ts"
+import { entriesApi, siteCollections } from "./site-api.ts"
 
 const deps: AdminDeps = { ...adminDeps, user: requestUser }
 
@@ -20,6 +20,7 @@ export const contentApi = createContentApi({
   visitor: entriesApi,
   asToken: takesTokens ? asToken : undefined,
   baseURL,
+  collections: siteCollections,
   orderOf: (collection) =>
     Object.hasOwn(store.collections, collection) ? store.collections[collection]!.order : undefined,
   maxValues: () => boundValues,

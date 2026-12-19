@@ -362,6 +362,42 @@ test("a cached answer that read a mixed collection carries cms:<tenant>:<collect
   }
 })
 
+test("the files an entry names are read with each request, not from the cached rows", async () => {
+  const id = "0b6f2f5e-31a0-4d52-9d5b-1c1e6c1a0001"
+  let version = 1
+  setDbStore(
+    createEntryStore({
+      database: () => db,
+      request: async (given) => ({ ...asked.get(given!)!, event: given, now: new Date() }),
+      media: () => ({
+        baseURL: "/",
+        read: async () =>
+          new Map([[id, { url: `/${id}.${version}.png`, alt: "A cat", type: "image/png", position: "50% 50%" }]]),
+      }),
+    }),
+  )
+  try {
+    const body = ["root", {}, ["img", { src: `/_hamur/cms/media/${id}`, alt: "" }]]
+    await save("a", "cat", { path: "/cat", data: { title: "Cat" }, body, hidden: false } as MixedWrite)
+    const src = async () => (await byId(visitor, "cat"))?.body
+    const shownAt = (n: number) => [
+      "root",
+      {},
+      ["img", { src: `/${id}.${n}.png`, alt: "A cat", loading: "lazy", decoding: "async" }],
+    ]
+    expect(await src()).toEqual(shownAt(1))
+    version = 2
+    expect(await src()).toEqual(shownAt(2))
+  } finally {
+    setDbStore(
+      createEntryStore({
+        database: () => db,
+        request: async (given) => ({ ...asked.get(given!)!, event: given, now: new Date() }),
+      }),
+    )
+  }
+})
+
 test("a prerender that reads a mixed collection fails, since its file would never show an edit", async () => {
   const event = createEvent(markPrerender(new Request("http://a.test/docs/intro")))
   asked.set(event, { tenant: "a", drafts: false, prerender: true })
