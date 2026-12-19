@@ -11,6 +11,7 @@ import { editorField, entryForm, issuesAt, type DocumentControl, type FormContex
 import type { MediaClient } from "./media-client.ts"
 import { livePreview } from "./preview.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
+import { translationsList } from "./translations.ts"
 
 export interface EditorContext {
   doc: Document
@@ -90,6 +91,13 @@ export function editorPage(ctx: EditorContext): {
     let origin = stateText(opened?.state)
     let review = opened?.review
     let may = opened?.may
+    let translations = opened?.translations
+    const inLocales = translationsList({
+      doc,
+      href: (other) => `${ctx.base}/${list}/${segment(other)}`,
+      open: (other) => ctx.open(`/${list}/${segment(other)}`),
+      translate: (locale) => void once(() => translate(locale))(),
+    })
     const hasDates = () => (status === "scheduled" || status === "published") && origin !== "file"
     const publishes = button(doc, "Publish", () => void once(publish)())
     const moves = button(doc, "Save dates", () => void once(saveDates)())
@@ -127,6 +135,7 @@ export function editorPage(ctx: EditorContext): {
       history.hidden = id === undefined
       fileEdit.hidden = !origin?.startsWith("file, edited")
       difference.replaceChildren()
+      inLocales.show(translations, { id, status })
       showReview()
     }
     const difference = el(doc, "div")
@@ -288,6 +297,8 @@ export function editorPage(ctx: EditorContext): {
       saved = again.data.entry.path ?? ""
       review = again.data.review
       may = again.data.may
+      translations = again.data.translations
+      inLocales.show(translations, { id, status })
       showReview()
       if (page.value === own) page.value = again.data.page ?? ""
       own = again.data.page ?? ""
@@ -344,7 +355,7 @@ export function editorPage(ctx: EditorContext): {
         savedBody = sentBody
       }
       const isMoved = sentPath !== saved
-      if (isMoved) await readPage()
+      if (isMoved || (isSaved && translations)) await readPage()
       if (isSaved && fields) preview?.saved(fields, isMoved)
     }
     /** The dates picked; `undefined` when one is no time, which its field says. */
@@ -416,6 +427,29 @@ export function editorPage(ctx: EditorContext): {
       note.value = ""
       await readPage()
     }
+    const translate = async (locale: string) => {
+      if (!isRead() || written() !== clean || at.isChanged() || until.isChanged())
+        return notice.replaceChildren("Save the entry first; a translation starts from what is saved")
+      const source = await api.get<AdminEntry>(target())
+      if (!source.ok) return failed(source, "translate")
+      const { data, body: text, path: at } = source.data.entry
+      const { additionalProperties } = schema
+      const properties = (schema.properties ?? {}) as object
+      const answer = await api.send<{ id: string }>("POST", list, {
+        locale,
+        translationOf: id,
+        data:
+          additionalProperties === false
+            ? Object.fromEntries(Object.entries(data).filter(([field]) => Object.hasOwn(properties, field)))
+            : data,
+        ...(text === null ? {} : { body: text }),
+        ...(at === null ? {} : { path: at }),
+      })
+      if (!answer.ok) return failed(answer, "translate")
+      isSaveAsked = false
+      isGone = true
+      ctx.open(`/${list}/${segment(answer.data.id)}`)
+    }
     const trash = async () => {
       const result = await api.send<{ version: number }>("DELETE", target(), { version })
       if (!result.ok) return failed(result, "trash")
@@ -460,6 +494,7 @@ export function editorPage(ctx: EditorContext): {
       reviewed,
       history,
       difference,
+      inLocales.element,
       ...fields,
       form.element,
       ...(body ? [body.element] : []),

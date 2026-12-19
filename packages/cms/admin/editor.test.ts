@@ -116,6 +116,67 @@ test("a save that changes the path reads the entry's page again, and leaves an a
   expect(await save("/again")).toBe("/list")
 })
 
+test("the translations of an entry: a link to each, its state, and a missing one started from the saved source", async () => {
+  const calls: Array<[string, unknown]> = []
+  const opened: string[] = []
+  const translations = [
+    { locale: "en", state: "published", id: "hello", source: true },
+    { locale: "fr", state: "draft", id: "bonjour", outdated: true },
+    { locale: "tr", state: "missing" },
+    { locale: "de", state: "published", id: "hallo", removed: true },
+  ]
+  const schema = { type: "object", properties: { title: { type: "string" } }, additionalProperties: false }
+  const body = ["root", {}, ["p", {}, "Text"]]
+  const entry = { id: "hello", collection: "posts", locale: "en", path: "/hello", data: { title: "Hello" }, body }
+  const api = createApi("/admin", async (url, init = {}) => {
+    if (!init.method)
+      return Response.json({ entry, status: "published", version: 2, trashed: false, page: null, translations })
+    calls.push([url, JSON.parse(String(init.body))])
+    return Response.json({ id: "merhaba", version: 1 }, { status: 201 })
+  })
+  const editor = editorPage({
+    doc,
+    api,
+    base: "/admin",
+    collection: { name: "posts", type: "page", schema },
+    id: "hello",
+    open: (path) => void opened.push(path),
+  })
+  doc.body.replaceChildren(editor.element)
+  await editor.loaded
+  const lines = [...doc.body.querySelectorAll(".cms-translations li")]
+  expect(lines.map(({ textContent }) => textContent)).toEqual([
+    "en published · source",
+    "fr draft · out of date",
+    "tr missing Translate to tr",
+    "de published · no longer a locale",
+  ])
+  expect(lines.map((line) => line.querySelector("a")?.getAttribute("href"))).toEqual([
+    undefined,
+    "/admin/c/posts/bonjour",
+    undefined,
+    "/admin/c/posts/hallo",
+  ])
+  const path = doc.body.querySelector("#cms-entry-path") as HTMLInputElement
+  path.value = "/changed"
+  byText("Translate to tr").click()
+  await settle()
+  expect(calls).toEqual([])
+  expect(doc.body.querySelector(".cms-notice")!.textContent).toStartWith("Save the entry first")
+  path.value = "/hello"
+  byText("Translate to tr").click()
+  for (let i = 0; i < 5; i++) await settle()
+  expect(calls).toEqual([
+    ["/admin/api/c/posts", { locale: "tr", translationOf: "hello", data: { title: "Hello" }, body, path: "/hello" }],
+  ])
+  expect(opened).toEqual(["/c/posts/merhaba"])
+})
+
+test("an app without locales shows no translations", async () => {
+  await mount("page", [200, {}])
+  expect((doc.body.querySelector("[aria-label=Translations]") as HTMLElement).hidden).toBe(true)
+})
+
 test("the admin deployment of a static site, which renders no page, has no Share preview", async () => {
   await mount("page", [200, {}], "/hello", true)
   expect(byText("Share preview")).toBeUndefined()
