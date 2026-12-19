@@ -53,9 +53,11 @@ Pick by what the state means.
 
 ## Examples
 
-| Example | How                                                                    |
-| ------- | ---------------------------------------------------------------------- |
-| `hero`  | A "Favorite" icon button with an `aria-label` that fills when pressed. |
+| Example      | How                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`       | A "Favorite" icon button with an `aria-label` that fills when pressed.                                                          |
+| `controlled` | `pressed` from state: a Mute toggle and an Unmute button change the same value.                                                 |
+| `action`     | `pressedChangeAction` where every second save fails: the toggle shows the new state while pending and goes back on the failure. |
 
 ## Animation
 

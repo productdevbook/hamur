@@ -36,9 +36,10 @@ Pick by what the person types.
 
 ## Examples
 
-| Example | How                                     |
-| ------- | --------------------------------------- |
-| `hero`  | A styled text input with a placeholder. |
+| Example  | How                                                                                                                              |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A styled text input with a placeholder.                                                                                          |
+| `states` | An Input in a Field whose `data-focused`, `data-filled`, `data-touched` and `data-dirty` light up four badges through CSS alone. |
 
 ## Animation
 

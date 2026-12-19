@@ -44,9 +44,11 @@ Pick by what the controls do together.
 
 ## Examples
 
-| Example | How                                                                                                         |
-| ------- | ----------------------------------------------------------------------------------------------------------- |
-| `hero`  | A spreadsheet-style toolbar with a ToggleGroup, a Group of format buttons, a Select, Separators and a Link. |
+| Example    | How                                                                                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`     | A spreadsheet-style toolbar with a ToggleGroup, a Group of format buttons, a Select, Separators and a Link.                                                                                    |
+| `vertical` | `orientation="vertical"` on a tool palette: `ArrowDown` and `ArrowUp` move and loop, `ArrowRight` and `ArrowLeft` stay, the Separator turns horizontal, and the toolbar is still one tab stop. |
+| `menu`     | An Insert button that is a Toolbar Button rendering a Menu trigger: it is in the arrow-key order and the one tab stop, and `Escape` or a choice returns focus to it.                           |
 
 ## Animation
 

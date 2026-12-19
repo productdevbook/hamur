@@ -38,9 +38,11 @@ Pick by how many sections there are.
 
 ## Examples
 
-| Example | How                                                         |
-| ------- | ----------------------------------------------------------- |
-| `hero`  | A trigger shows and hides a panel that animates its height. |
+| Example              | How                                                                                                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`               | A trigger shows and hides a panel that animates its height.                                                                                                       |
+| `controlled`         | `open` held in state: the trigger, an Open and a Close button outside the panel and a Done button inside it all change it, and the text under it reads the state. |
+| `hidden-until-found` | `hiddenUntilFound` on the Panel: closed, it stays in the page with `hidden="until-found"`, and a find-in-page match opens it.                                     |
 
 ## Animation
 

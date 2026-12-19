@@ -36,9 +36,10 @@ Pick by what the number means.
 
 ## Examples
 
-| Example | How                                             |
-| ------- | ----------------------------------------------- |
-| `hero`  | A labeled storage meter with its value as text. |
+| Example  | How                                                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A labeled storage meter with its value as text.                                                                                                                                 |
+| `format` | A room temperature of 21 on a scale of 10 to 30 read as "21°C", and a budget of 340 out of 500 read as "$340": `format` and `locale` set the visible text and `aria-valuetext`. |
 
 ## Animation
 

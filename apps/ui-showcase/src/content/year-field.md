@@ -45,9 +45,10 @@ Spin button (APG), one real input
 
 ## Examples
 
-| Example | How                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------- |
-| `hero`  | A birth year in a Field with `max` and `autoComplete="bday"`; a year after 2026 is invalid. |
+| Example  | How                                                                                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A birth year in a Field with `max` and `autoComplete="bday"`; a year after 2026 is invalid.                                                                       |
+| `limits` | `min` and `max` in a Field that validates on change: a year outside them shows the Field.Error with the browser's message, and the rule is the Field.Description. |
 
 ## Animation
 

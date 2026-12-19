@@ -54,9 +54,10 @@ Grid (APG date picker grid) of years, the gridcell as the focus holder; no colum
 
 ## Examples
 
-| Example | How                                                                                 |
-| ------- | ----------------------------------------------------------------------------------- |
-| `hero`  | A labelled year in a Field with `max`: the page ends at 2026, and Next stops there. |
+| Example    | How                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| `hero`     | A labelled year in a Field with `max`: the page ends at 2026, and Next stops there.         |
+| `multiple` | `multiple` toggles years and reports them in ascending order; `maxSelected` stops at three. |
 
 ## Animation
 

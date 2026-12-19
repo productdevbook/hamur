@@ -36,9 +36,10 @@ Rating Display takes no focus and has no keys of its own.
 
 ## Examples
 
-| Example | How                                                                                                                              |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | An average of 4.3 out of 5: four full stars and the fifth filled 30% through `--rating-item-fill`, next to the count of reviews. |
+| Example  | How                                                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | An average of 4.3 out of 5: four full stars and the fifth filled 30% through `--rating-item-fill`, next to the count of reviews.          |
+| `halves` | Values that end on a half star (4.5 and 3.5 out of 5) and one on a scale of three (`max={3}`), each named "Rated 4.5 out of 5" and so on. |
 
 ## Animation
 

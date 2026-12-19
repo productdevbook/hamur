@@ -35,9 +35,10 @@ Pick by what the picture has to do.
 
 ## Examples
 
-| Example | How                                                         |
-| ------- | ----------------------------------------------------------- |
-| `hero`  | One avatar with an image and one with initials as Fallback. |
+| Example | How                                                                                                                                       |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`  | One avatar with an image and one with initials as Fallback.                                                                               |
+| `group` | Four avatars overlap in a named group: one image with its initials behind it, two initials and a "+2" count; every avatar keeps its size. |
 
 ## Animation
 

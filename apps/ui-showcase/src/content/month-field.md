@@ -51,9 +51,10 @@ The other keys of the segments (`PageUp`, `PageDown`, `Home`, `End`, `ArrowLeft`
 
 ## Examples
 
-| Example | How                                                                                                                                         |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `hero`  | A card expiry in a Field with `min` and `autoComplete="cc-exp"`: the Input's children are a function of the segments, and Clear empties it. |
+| Example | How                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hero`  | A card expiry in a Field with `min` and `autoComplete="cc-exp"`: the Input's children are a function of the segments, and Clear empties it.      |
+| `form`  | Inside Field and Form with `required`: an empty or partial month blocks the submit with its message, and a full one submits as `expiry=2029-11`. |
 
 ## Animation
 
