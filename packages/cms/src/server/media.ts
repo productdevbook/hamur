@@ -4,6 +4,7 @@ import { createError, useLogger, type HamurEvent, type SqlFragment } from "hamur
 import { fromBase64Url, readImageMeta, toBase64Url } from "hamur/server/internal"
 import type { CmsMedia } from "../types.ts"
 import { tenantBlobPath } from "./keys.ts"
+import { cleanMedia, HEAD_BYTES, UncleanMedia } from "./media-clean.ts"
 import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
@@ -93,8 +94,6 @@ interface Row {
 }
 
 export const MEDIA_PAGE = 50
-/** How many bytes of a file its type and size are read from. */
-const HEAD_BYTES = 1_048_576
 /** How long the URL of an upload is signed for, in seconds. */
 export const UPLOAD_TTL = 900
 /** A reservation ends this long after its row. A `PUT` is checked when it starts, so one that started in time has until then to end and be completed. */
@@ -134,6 +133,12 @@ const overReserved = (bytes: number, reserved: number) =>
   createError({
     status: 413,
     message: `This file is ${shownBytes(bytes)}, more than the ${shownBytes(reserved)} announced; it was not kept.`,
+  })
+
+const notCleaned = (name: string) =>
+  createError({
+    status: 415,
+    message: `The metadata of ${name} could not be removed, so the file was not kept. Save the picture again as a JPEG or PNG and upload that.`,
   })
 
 const column = (dialect: Dialect) => (dialect === "mysql" ? "`key`" : '"key"')
@@ -502,6 +507,7 @@ export async function cancelUpload(site: MediaSite, id: string): Promise<void> {
 interface Judged {
   key: string
   type: string
+  /** The size of the copy, which is smaller than the upload when metadata was left out. */
   bytes: number
   width: number | null
   height: number | null
@@ -546,8 +552,8 @@ async function recordPath({ db, tenant, now = new Date() }: MediaSite, id: strin
 
 /**
  * Reads what was uploaded to the path of `row`, once, into a new path of the file `id` that no upload URL names, so the bytes served are the bytes
- * judged here: at most those reserved, and of a type the site takes by what they are. Anything else is deleted with its row. `copy` is in
- * the new path, which is recorded under it first.
+ * judged here: at most those reserved, of a type the site takes by what they are, and without the metadata `cleanMedia` removes. Anything else is
+ * deleted with its row. `copy` is in the new path, which is recorded under it first.
  */
 async function judge(site: MediaSite, id: string, row: Row, types: readonly string[], copy: string): Promise<Judged> {
   const { store, tenant } = site
@@ -559,8 +565,8 @@ async function judge(site: MediaSite, id: string, row: Row, types: readonly stri
     throw error
   }
   if (staged.size > reserved) return refuse(overReserved(staged.size, reserved))
-  const { body } = await store.serve(plainRead(), row.key)
-  const reader = (body ?? new Blob([]).stream()).getReader() as ReadableStreamDefaultReader<Uint8Array>
+  const { body: sent } = await store.serve(plainRead(), row.key)
+  const reader = (sent ?? new Blob([]).stream()).getReader() as ReadableStreamDefaultReader<Uint8Array>
   const first: Uint8Array[] = []
   let bytes = 0
   let ended = false
@@ -600,16 +606,43 @@ async function judge(site: MediaSite, id: string, row: Row, types: readonly stri
     },
     cancel: (reason) => reader.cancel(reason),
   })
+  const clean = cleanMedia(head)
+  const cleaned = (clean ? rest.pipeThrough(clean) : rest).getReader()
+  let stored = 0
+  let unclean = false
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await cleaned.read()
+        if (done) return controller.close()
+        stored += value.length
+        controller.enqueue(value)
+      } catch (error) {
+        unclean = error instanceof UncleanMedia
+        throw error
+      }
+    },
+    cancel: (reason) => cleaned.cancel(reason),
+  })
   const key = tenantBlobPath(tenant, FOLDER, `${id}.${copy}.${extensionOf(type)}`)
   await recordPath(site, copy, key)
   try {
-    await store.put(key, rest, { contentType: type })
+    await store.put(key, body, { contentType: type })
   } catch (error) {
-    if (bytes > reserved) return refuse(overReserved(bytes, reserved))
-    throw error
+    const refusal = bytes > reserved ? overReserved(bytes, reserved) : unclean ? notCleaned(row.name) : undefined
+    if (!refusal) throw error
+    await dropBlobs(site, id, [key])
+    return refuse(refusal)
   }
   const size = sizeOf(head, type)
-  return { key, type, bytes, width: size?.width ?? null, height: size?.height ?? null, asIs: isAnimated(head, type) }
+  return {
+    key,
+    type,
+    bytes: stored,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+    asIs: isAnimated(head, type),
+  }
 }
 
 const kept = (bind: Bind, dialect: Dialect, judged: Judged) =>

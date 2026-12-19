@@ -598,7 +598,7 @@ An upload is three requests, so the bytes of a large file do not pass the app wh
 
 1. `POST media` with the name, the media type and the size reserves `bytes` against the `mediaBytes` of the site's plan and answers `uploadURL`. The id and the storage path are the server's own. A name taken in the folder gets a number (`photo-2.jpg`). `replaces` is the id of a file these bytes are to replace.
 2. A `PUT` of the file to `uploadURL`, with the same `Content-Type`. The URL opens for 15 minutes, for that path, type and size only. On the `s3` driver it is the bucket's own, whose CORS rules must allow `PUT` from the site's origin; on `fs` and `cloudflare-r2`, which sign none, it is `/_hamur/cms/media/<id>` of the app, under `server.maxRequestBodySize`.
-3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names and puts the file in the library with its real type, size, width and height.
+3. `POST media/<id>/complete` reads what was stored, copies it to a path no upload URL names, [without its metadata](#what-is-removed-from-a-file), and puts the file in the library with its real type, width and height. Its `bytes` are those of the copy, which may be fewer than were sent.
 
 | Refused                                                           | Status | Message                                                                    |
 | ----------------------------------------------------------------- | ------ | -------------------------------------------------------------------------- |
@@ -607,9 +607,10 @@ An upload is three requests, so the bytes of a large file do not pass the app wh
 | more than 5 GB                                                    | 413    | `This file is 6.0 GB; a file holds at most 5.0 GB.`                        |
 | a type the site does not take                                     | 415    | `image/svg+xml files are not accepted; add the type in settings`           |
 | bytes of no type the server knows, sent as one it does            | 415    | `The content of photo.png is not image/png; it was not kept.`              |
+| a picture or a video whose metadata cannot be removed             | 415    | see [below](#what-is-removed-from-a-file)                                  |
 | `complete` before the bytes are there                             | 409    | `photo.png has not been uploaded yet`                                      |
 
-Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, until the site's settings list it: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. A reservation holds for 2 hours, so a `PUT` that began while its URL held has time to end and be completed; the task `cms:due` then drops an upload that no `complete` followed, with its bytes. `POST media/<id>/cancel` ends it at once, for the user who reserved it, as the admin does when an upload fails. Whatever a bucket takes at a URL after its upload ended is deleted after the same 2 hours, and once more a day later.
+Images, video, audio and PDF files are taken, judged by their first bytes and not by the type sent. **SVG is refused**, since it can carry script, and so is **TIFF**, whose metadata is part of how the file is built, until the site's settings list them: `mediaTypes`, in `settings` of its `cms_tenants` row, names the types taken beside those. A reservation holds for 2 hours, so a `PUT` that began while its URL held has time to end and be completed; the task `cms:due` then drops an upload that no `complete` followed, with its bytes. `POST media/<id>/cancel` ends it at once, for the user who reserved it, as the admin does when an upload fails. Whatever a bucket takes at a URL after its upload ended is deleted after the same 2 hours, and once more a day later.
 
 A file is `{ id, name, folder, type, bytes, width, height, alt, focal, version, url, thumb, uses, trashed, createdAt }`:
 
@@ -623,13 +624,33 @@ A **replace** puts the bytes of an upload not completed yet (its id as `upload`)
 
 A file in the **trash** answers 404 at every URL at once, and `restore` brings it back. `delete` takes a file of the trash away for good. Either answers 409 for a file that entries use, until the body has `confirm: true`. Copies that browsers and CDNs keep stay until they expire.
 
+#### What is removed from a file
+
+A phone writes the place a photo was taken into the file, and a camera its serial number. `complete` and `replace` copy a file without them, for the admin and for a token alike, so no URL ever serves them. The file is judged by its first bytes, whatever type was sent, and nothing is decoded: the pixels, the colour profile, the animation and the transparency are the same bytes.
+
+| File                   | What is removed                                                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| JPEG                   | EXIF with its GPS position and thumbnail, XMP, IPTC, comments, content credentials, the thumbnail of a JFIF header and all that follows the picture, such as the video of a motion photo |
+| PNG                    | EXIF, every text, the time, every chunk that does not say how the picture looks, and what follows it                                                                                     |
+| WebP                   | EXIF, XMP, every chunk that does not say how the picture looks, and what follows it                                                                                                      |
+| GIF                    | comments, XMP, every application extension but the repeat count and the colour profile, and what follows the picture                                                                     |
+| HEIC, AVIF             | EXIF, XMP, the other items and boxes that are no picture                                                                                                                                 |
+| MP4, QuickTime (`mov`) | the user data and the metadata of the movie and its tracks, where a phone writes the place                                                                                               |
+
+- A photo taken on its side still stands upright: the EXIF orientation of a JPEG, a PNG and a WebP is kept, alone.
+- The author, the copyright and the caption go too. A credit is for the reader, so write it on the page: in a field of the entry or beside the picture. No setting keeps the metadata.
+- The brightness map that gives a phone's photo its HDR look is a second picture behind the first, so a JPEG shows in standard range, and a 360° photo loses its projection.
+- PDF, audio, WebM, Matroska, AVI, Ogg, BMP and ICO files, and those of a type only `mediaTypes` lets in, SVG and TIFF among them, are stored as they came. So is a track of a video that holds positions by time, as an action camera writes.
+
+A file whose parts cannot be told apart is deleted and answers 415: `The metadata of a.heic could not be removed, so the file was not kept. Save the picture again as a JPEG or PNG and upload that.` One that only ends too early is kept as far as it goes.
+
 #### Media URLs
 
 A file has one URL on every preset, `/_hamur/cms/media/<id>.<version>.<ext>` below `app.baseURL`, with `cache-control: public, max-age=31536000, immutable`. The URL of an earlier version is a 302 to the current one. SVG, PDF and types the server does not know are sent with `content-disposition: attachment`, and every file with a policy that keeps it from running script on the site's origin.
 
 - With `@hamur/image` in `use`, on a preset where its endpoint runs, `Img` and `getImage` make a smaller copy of a JPEG, PNG or WebP from that URL. The CMS adds its library as a store of the endpoint, so `image.sources.blob.prefix` stays free for the app's own blobs. Only a complete file of the request's own site, not in the trash, is answered, and the answer is `public`, as the file itself is.
 - A picture the endpoint does not make (one that moves, or is over `image.maxBytes` or `image.maxPixels`) has `raw` as its `<ext>`, so `Img` shows it as it is. The route answers `raw` for every file.
-- A file is served as it was uploaded. The location a phone writes into a photo is not removed, so anyone who opens the file can read it.
+- A file is served as it is stored, [without its metadata](#what-is-removed-from-a-file). Its `ETag` is that of the stored bytes, so a download differs from the file that was uploaded.
 - Where the driver signs no upload URL, the platform's own limit on a request's size may be lower than `server.maxRequestBodySize`.
 
 The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when its `alt` is missing or empty, the library's: a picture meant as decoration needs a file without one. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.

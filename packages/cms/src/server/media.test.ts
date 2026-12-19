@@ -49,6 +49,26 @@ const OTHER = png(6, 6)
 const SVG = new TextEncoder().encode(
   '<?xml version="1.0"?><!-- x --><svg xmlns="http://www.w3.org/2000/svg" width="3" height="2"/>',
 )
+/** A JPEG with a comment, and the same without it. */
+const jpeg = (comment = "") => {
+  const text = new TextEncoder().encode(comment)
+  const frame = [0xff, 0xc0, 0, 11, 8, 0, 4, 0, 8, 1, 1, 0x11, 0]
+  const scan = [0xff, 0xda, 0, 8, 1, 1, 0, 0, 0x3f, 0, 0x12, 0x34, 0xff, 0xd9]
+  return new Uint8Array([
+    ...[0xff, 0xd8],
+    ...(comment ? [0xff, 0xfe, 0, text.length + 2, ...text] : []),
+    ...frame,
+    ...scan,
+  ])
+}
+const PLACE = "41.0082N 28.9784E"
+/** A PNG of `size` bytes: `bytes` with a colour profile that fills it up. */
+const sized = (bytes: Uint8Array, size: number) => {
+  const chunk = new Uint8Array(size - bytes.length)
+  new DataView(chunk.buffer).setUint32(0, chunk.length - 12)
+  chunk.set(new TextEncoder().encode("iCCP"), 4)
+  return Buffer.concat([bytes.subarray(0, -12), chunk, bytes.subarray(-12)])
+}
 const HTML = new TextEncoder().encode("<!doctype html><script>alert(1)</script>")
 
 let db: Database
@@ -319,7 +339,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await settings("a", "free")
       const { id } = (await reserve("image/png", 400, { name: "big.png" })).body
       await settings("a", "small")
-      await store.put(`a/.media/${id}`, Buffer.concat([PNG, new Uint8Array(400 - PNG.length)]))
+      await store.put(`a/.media/${id}`, sized(PNG, 400))
       expect(await api(`/${id}/complete`, { json: {} })).toMatchObject({ status: 413, body: { message: PLAN } })
       expect([await held(), await blobs(), await rows()]).toEqual([240, [], 2])
     })
@@ -352,6 +372,64 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(served.headers.get("content-security-policy")).toContain("sandbox")
       expect(served.headers.get("x-content-type-options")).toBe("nosniff")
       expect((await upload(HTML, { type: "text/plain", name: "a.txt" })).url).toEndWith(".1.bin")
+    })
+
+    test("a photo is stored without its place, by a complete and by a replace, and counted as it is stored", async () => {
+      const photo = jpeg(PLACE)
+      const stored = async (file: AdminMedia) => new Uint8Array(await (await get(file.url)).arrayBuffer())
+      const file = await upload(photo, { type: "audio/mpeg", name: "a.jpg" })
+      expect(file).toMatchObject({ type: "image/jpeg", bytes: jpeg().length, width: 8, height: 4 })
+      expect(await stored(file)).toEqual(jpeg())
+      expect([await held(), (await blobs()).length]).toEqual([jpeg().length, 1])
+      const made = await reserve("image/jpeg", photo.length, { name: "new.jpg" })
+      expect((await send(made.body.uploadURL, photo, "image/jpeg"))[0]).toBe(204)
+      const replaced = await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })
+      expect(replaced.body).toMatchObject({ version: 2, bytes: jpeg().length })
+      expect(await stored(replaced.body)).toEqual(jpeg())
+      expect([await held(), (await blobs()).length, await rows()]).toEqual([jpeg().length, 1, 1])
+    })
+
+    test("a picture whose metadata cannot be removed is not kept: no row, no bytes and no reservation", async () => {
+      const heic = new TextEncoder().encode("\0\0\0\x10ftypheic\0\0\0\0")
+      const refusal = (name: string) => ({
+        status: 415,
+        body: {
+          message: `The metadata of ${name} could not be removed, so the file was not kept. Save the picture again as a JPEG or PNG and upload that.`,
+        },
+      })
+      const staged = async () => {
+        const { body } = await reserve("image/heic", heic.length, { name: "a.heic" })
+        expect((await send(body.uploadURL, heic, "image/heic"))[0]).toBe(204)
+        return body.id
+      }
+      expect(await api(`/${await staged()}/complete`, { json: {} })).toMatchObject(refusal("a.heic"))
+      expect([await held(), await blobs(), await rows()]).toEqual([0, [], 0])
+      const late = jpeg().with(5, 1)
+      const cut = await reserve("image/jpeg", late.length, { name: "b.jpg" })
+      await send(cut.body.uploadURL, late, "image/jpeg")
+      expect(await api(`/${cut.body.id}/complete`, { json: {} })).toMatchObject(refusal("b.jpg"))
+      const file = await upload()
+      const replacing = { json: { upload: await staged(), version: 1 } }
+      expect(await api(`/${file.id}/replace`, replacing)).toMatchObject(refusal("a.heic"))
+      expect([await held(), (await blobs()).length, await rows()]).toEqual([PNG.length, 1, 1])
+      expect((await get(file.url)).status).toBe(200)
+    })
+
+    test("a TIFF is taken only when the settings list it, and stored as it came", async () => {
+      const tiff = new TextEncoder().encode(`II*\0${PLACE}`)
+      const refusal = {
+        status: 415,
+        body: { message: "image/tiff files are not accepted; add the type in settings" },
+      }
+      expect(await reserve("image/tiff", tiff.length)).toMatchObject(refusal)
+      const made = await reserve("image/png", tiff.length)
+      await send(made.body.uploadURL, tiff, "image/png")
+      expect(await api(`/${made.body.id}/complete`, { json: {} })).toMatchObject(refusal)
+      expect([await held(), await blobs(), await rows()]).toEqual([0, [], 0])
+      await settings("a", "free", { mediaTypes: ["image/tiff"] })
+      const file = await upload(tiff, { type: "image/tiff", name: "a.tiff" })
+      expect([file.type, file.bytes]).toEqual(["image/tiff", tiff.length])
+      expect(new Uint8Array(await (await get(file.url)).arrayBuffer())).toEqual(tiff)
     })
 
     test("an upload names no id, key or tenant, and its name and folder stay names", async () => {
@@ -751,16 +829,15 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
     test("a replace is under the plan, counted without the bytes it puts away", async () => {
       await settings("a", "small")
-      const file = await upload(Buffer.concat([PNG, new Uint8Array(150 - PNG.length)]))
+      const file = await upload(sized(PNG, 150))
       const made = await reserve("image/png", 150, { name: "b.png" })
-      await store.put(`a/.media/${made.body.id}`, Buffer.concat([OTHER, new Uint8Array(150 - OTHER.length)]))
+      await store.put(`a/.media/${made.body.id}`, sized(OTHER, 150))
       expect((await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })).status).toBe(200)
       expect(await held()).toBe(150)
     })
 
     test("an upload for the place of a file holds the larger of the two, and goes nowhere else", async () => {
       await settings("a", "small")
-      const sized = (bytes: Uint8Array, size: number) => Buffer.concat([bytes, new Uint8Array(size - bytes.length)])
       const file = await upload(sized(PNG, 150))
       const other = await upload(PNG, { name: "other.png" })
       const full = 150 + PNG.length
