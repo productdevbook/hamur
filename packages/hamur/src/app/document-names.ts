@@ -1,4 +1,6 @@
-import { appGlobal } from "../shared/app-id.ts"
+import type { IslandPayload, LoadIsland } from "../runtime/islands.ts"
+import { appGlobal, payloadId } from "../shared/app-id.ts"
+import { parse } from "../shared/serialize.ts"
 
 /** What links a component's stylesheet reads of the chunk graph; a page's entry holds it, and an island page loads it with its graph. */
 export type ChunkStyles = Pick<typeof import("../runtime/preload.ts"), "cssURL" | "integrityOf" | "loadGraph">
@@ -30,6 +32,20 @@ export function startDocument(
 export function documentReady(): Promise<void> | undefined {
   const { names, load } = documentBridge()
   return names && load?.(names, true)
+}
+
+/** `load`, whose chunk is handed over once the files of the page's documents loaded when the chunk made their list; the generated modules pass it only when the build has a component a document may name. */
+export const documentLoad =
+  (load: LoadIsland): LoadIsland =>
+  (specifier) =>
+    load(specifier).then((loaded) => documentReady()?.then(() => loaded) ?? loaded)
+
+/** The same for an island page, whose payload names those files; `styles` loads its chunk graph. */
+export function islandDocuments(load: LoadIsland, styles?: () => Promise<ChunkStyles>): LoadIsland {
+  const text = document.getElementById(payloadId())?.textContent
+  const { documentComponents } = (text ? parse(text) : {}) as IslandPayload
+  startDocument(documentComponents, styles)?.catch(() => {})
+  return documentLoad(load)
 }
 
 const rendered = /* @__PURE__ */ new WeakMap<object, Set<string>>()

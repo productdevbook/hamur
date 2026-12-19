@@ -18,7 +18,7 @@ type Loaded<P> = Promise<{ default: ComponentType<P> }>
 const isServer = typeof window === "undefined"
 const pending = new Set<Promise<unknown>>()
 
-/** Stores whose lazy part suspended on async data this pass; the server renders again once they settled, since the part's own boundary would otherwise stream its fallback. */
+/** Stores whose lazy part suspended on async data this pass, or whose page on a document's files; the server renders again once they settled, since a boundary around them would otherwise stream its fallback. */
 export const lazyWaiting = new WeakSet<object>()
 
 /** A part whose module is still loading would suspend and be outlined, so `render` awaits the lazy modules before each pass. */
@@ -26,8 +26,8 @@ export function lazyModules(): Promise<unknown> | undefined {
   return pending.size ? Promise.allSettled(pending) : undefined
 }
 
-/** Makes the server render the page again once `loading` settled, for a part that suspended on it. */
-export function waitInLazyPart(store: object, loading: Promise<unknown>): void {
+/** Makes the server render the page again once `loading` settled, for a document that suspended on it. */
+export function renderAgainAfter(store: object, loading: Promise<unknown>): void {
   if (!isServer) return
   lazyWaiting.add(store)
   pending.add(loading)

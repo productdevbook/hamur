@@ -27,7 +27,9 @@ import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
 import { PROSE_FILE, scanLayeredMarkdownComponents } from "./layers.ts"
-import type { BuildTarget } from "./vfs.ts"
+import type { BuildTarget, VirtualBuild } from "./vfs.ts"
+import { documentChunkKey } from "./islands.ts"
+import { appGlobal, chunkPrefix, globalReference } from "../shared/app-id.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
 const RENDER = join(import.meta.dir, "../markdown/render.ts")
@@ -287,6 +289,8 @@ export async function markdownComponentFiles(hamur: HamurContext): Promise<Array
 /** The list of document components, and the empty one the adapter of an island library gets in its place. */
 export const DOCUMENT_LIST = "#hamur/markdown-components"
 export const NO_DOCUMENT_LIST = "#hamur/no-markdown-components"
+/** The entry of the production client build that makes the components' chunks, so that no page imports one and gets its CSS. */
+export const COMPONENT_CHUNKS = "#hamur/component-chunks"
 
 /** The files are components of the app's library, which the renderer of an island library cannot render. */
 export function documentListFor(hamur: HamurContext, id: string, importer: string): string {
@@ -295,16 +299,39 @@ export function documentListFor(hamur: HamurContext, id: string, importer: strin
   return (of(importer) ?? framework) === framework ? id : NO_DOCUMENT_LIST
 }
 
-/** `#hamur/markdown-components`, a loader per component of `markdownComponentFiles`, for documents rendered at run time; but in a production browser each holds its `file` as errors show it. */
-export async function markdownComponentsModule(hamur: HamurContext, target: BuildTarget): Promise<string> {
+const listModule = (entries: string[]) =>
+  `export default {${entries.map((entry) => `\n  ${entry},`).join("")}${entries.length ? "\n" : ""}};\n`
+
+/**
+ * `#hamur/markdown-components`, a loader per component of `markdownComponentFiles`, for documents rendered at run time; but in a
+ * production browser each holds its `file` as errors show it. In a build with the entry `COMPONENT_CHUNKS` each loads its chunk by key.
+ */
+export async function markdownComponentsModule(
+  hamur: HamurContext,
+  target: BuildTarget,
+  build?: VirtualBuild,
+): Promise<string> {
   // Without scripts no document renders in the browser, and a component may import server code.
   if (target === "client" && !hamur.options.app.scripts) return "export default {};\n"
-  const files = await markdownComponentFiles(hamur)
-  const load = (file: string) =>
-    target === "client" && !hamur.options.dev
-      ? `() => import(${q(file)})`
-      : `Object.assign(() => import(${q(file)}), { file: ${q(shownPath(hamur.options.rootDir, file))} })`
-  return `export default {${files.map(({ name, file }) => `\n  ${q(name)}: ${load(file)},`).join("")}${files.length ? "\n" : ""}};\n`
+  const { appId, dev, rootDir } = hamur.options
+  const keyed = target === "client" && build?.entry(COMPONENT_CHUNKS) === true && !build.missed(DOCUMENT_LIST)
+  const load = (entry: { name: string; file: string }) => {
+    if (keyed)
+      return `() => ${globalReference(appGlobal("_import", appId))}(${q(`${chunkPrefix(appId)}${documentChunkKey(hamur, entry)}`)})`
+    const loader = `() => import(${q(entry.file)})`
+    return target === "client" && !dev
+      ? loader
+      : `Object.assign(${loader}, { file: ${q(shownPath(rootDir, entry.file))} })`
+  }
+  return listModule((await markdownComponentFiles(hamur)).map((entry) => `${q(entry.name)}: ${load(entry)}`))
+}
+
+/** `#hamur/component-chunks`: the `import()` of every component when the build loads their list, else nothing, so an app without a run-time renderer gets no component chunk. */
+export async function componentChunksModule(hamur: HamurContext, build?: VirtualBuild): Promise<string> {
+  if (!(await build?.loads(DOCUMENT_LIST))) return "export default null;\n"
+  return listModule(
+    (await markdownComponentFiles(hamur)).map(({ name, file }) => `${q(name)}: () => import(${q(file)})`),
+  )
 }
 
 /** `#hamur/markdown-prose`, the `Prose<Tag>` files imported by `Prose<Tag>` and read through getters, since such a file may import the content entry that imports this module. */

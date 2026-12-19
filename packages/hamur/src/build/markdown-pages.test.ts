@@ -16,6 +16,9 @@ import { addHighlightLanguage } from "../kit/markdown.ts"
 import { withHamur } from "../kit/context.ts"
 import {
   checkHighlightLanguages,
+  COMPONENT_CHUNKS,
+  componentChunksModule,
+  DOCUMENT_LIST,
   documentListFor,
   markdownComponentFiles,
   markdownComponentsModule,
@@ -25,6 +28,7 @@ import {
   markdownProseModule,
 } from "./markdown-pages.ts"
 import { queryPlugin } from "./query.ts"
+import { createVfs } from "./vfs.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { posix } from "../../../../tests/utils/paths.ts"
 
@@ -190,6 +194,94 @@ test("a page's component nodes resolve to app/components/content/<PascalName>, i
   )
   const still = { ...hamur, options: { ...hamur.options, app: { scripts: false } } } as HamurContext
   expect(await markdownComponentsModule(still, "client")).toBe("export default {};\n")
+})
+
+/** The client build of `page.ts` beside `#hamur/component-chunks`, over an app with two styled components. */
+async function componentBuild(files: Record<string, string>, plugin: Bun.BunPlugin) {
+  const { root, hamur } = await page(
+    "# Hi\n",
+    {},
+    {
+      "app/components/content/Alert.tsx": 'import "./alert.css";\nexport default "ALERT_MARK";\n',
+      "app/components/content/alert.css": ".alert { color: red }\n",
+      "app/components/content/Badge.tsx": 'import "./badge.css";\nexport default "BADGE_MARK";\n',
+      "app/components/content/badge.css": ".badge { color: red }\n",
+      "page.css": ".page { color: red }\n",
+      ...files,
+    },
+  )
+  const app = { ...hamur, options: { ...hamur.options, app: { scripts: true } } } as HamurContext
+  const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
+  vfs.set(DOCUMENT_LIST, (target, _module, build) => markdownComponentsModule(app, target, build))
+  vfs.set(COMPONENT_CHUNKS, (_target, _module, build) => componentChunksModule(app, build))
+  const result = await Bun.build({
+    entrypoints: [COMPONENT_CHUNKS, join(root, "page.ts")],
+    root,
+    outdir: join(root, "out"),
+    target: "browser",
+    splitting: true,
+    metafile: true,
+    plugins: [plugin, vfs.plugin("client")],
+    throw: false,
+  })
+  expect(result.logs.filter((log) => log.level === "error").map(String)).toEqual([])
+  expect(result.success).toBe(true)
+  const outputs = Object.entries(result.metafile!.outputs).flatMap(([path, output]) =>
+    output.entryPoint !== undefined && path.endsWith(".js")
+      ? [{ path, output, name: basename(output.entryPoint) }]
+      : [],
+  )
+  const own = outputs.find(({ name }) => name === "page.ts")!
+  const read = (path: string) => readFile(join(root, "out", path), "utf8")
+  return {
+    entries: outputs.map(({ name }) => name).toSorted(),
+    code: await read(own.path),
+    css: own.output.cssBundle === undefined ? "" : await read(own.output.cssBundle),
+  }
+}
+
+/** Loads `late.ts`, the module between the page and the list, once `before` is done. */
+const lateLoad = (before: (args: Bun.OnLoadArgs) => Promise<void>): Bun.BunPlugin => ({
+  name: "late",
+  setup(build) {
+    build.onLoad({ filter: /late\.ts$/ }, async (args) => {
+      await before(args)
+      return { contents: await readFile(args.path, "utf8"), loader: "ts" }
+    })
+  },
+})
+const LISTED = {
+  "page.ts": 'import list from "./late.ts";\nimport "./page.css";\nconsole.log(list);\n',
+  "late.ts": `export { default } from "${DOCUMENT_LIST}";\n`,
+}
+
+test("the entry of the component chunks waits until every other module is parsed, so it sees a list that loads late", async () => {
+  const { entries, code, css } = await componentBuild(
+    LISTED,
+    lateLoad(() => Bun.sleep(200)),
+  )
+  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks.ts", "page.ts"])
+  expect(code).toContain('__hamur_import("#hamur-chunk/component/alert")')
+  expect(code).toContain('__hamur_import("#hamur-chunk/component/badge")')
+  expect(css).toContain(".page")
+  expect(css).not.toContain(".alert")
+  expect(css).not.toContain(".badge")
+})
+
+test("a build that does not load the list gets no component chunk", async () => {
+  const { entries } = await componentBuild(
+    { ...LISTED, "late.ts": "export default {};\n" },
+    lateLoad(() => Bun.sleep(200)),
+  )
+  expect(entries).toEqual(["component-chunks.ts", "page.ts"])
+})
+
+test("a list that another waiting module imports still reaches every component", async () => {
+  const { entries } = await componentBuild(
+    LISTED,
+    lateLoad((args) => args.defer()),
+  )
+  expect(entries).toEqual(["Alert.tsx", "Badge.tsx", "component-chunks.ts", "page.ts"])
 })
 
 test("the adapter of an island library gets the empty list, every other importer the app's", async () => {

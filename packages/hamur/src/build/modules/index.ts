@@ -7,6 +7,7 @@ import chunkGraph from "./chunk-graph.ts"
 import clientEntry from "./client-entry.ts"
 import clientPaths from "./client-paths.ts"
 import clientReports from "./client-reports.ts"
+import componentChunks from "./component-chunks.ts"
 import config from "./config.ts"
 import documents from "./documents.ts"
 import envPrivate from "./env-private.ts"
@@ -61,6 +62,7 @@ export const VIRTUAL_MODULES: readonly VirtualModuleSpec[] = [
   clientEntry,
   clientPaths,
   clientReports,
+  componentChunks,
   config,
   documents,
   envPrivate,

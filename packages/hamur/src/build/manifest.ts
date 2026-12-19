@@ -11,6 +11,7 @@ import { VIRTUAL_NAMESPACE, virtualKey, virtualKeys } from "./vfs.ts"
 export const CLIENT_ENTRY_INPUT = "hamur-virtual:#hamur/client-entry"
 export const APP_MODULES_INPUT = "hamur-virtual:#hamur/app-modules"
 export const ROUTE_CHUNKS_INPUT = "hamur-virtual:#hamur/route-chunks"
+export const COMPONENT_CHUNKS_INPUT = "hamur-virtual:#hamur/component-chunks"
 export const ISLANDS_INPUT = "hamur-virtual:#hamur/islands"
 const MARKDOWN_COMPONENTS_INPUT = "hamur-virtual:#hamur/markdown-components"
 const ERROR_PAGE_INPUT = "hamur-virtual:#hamur/error-page"
@@ -210,10 +211,13 @@ export function createManifest({
     }
   }
   const documents: NonNullable<Manifest["documentComponents"]> = {}
+  const documentChunks: string[] = []
   if (metafile.inputs[MARKDOWN_COMPONENTS_INPUT])
     for (const { name, file } of documentComponents) {
       const chunk = byEntry.get(realPath(file))
-      if (chunk) documents[name] = assets(chunk)
+      if (!chunk) continue
+      documents[name] = assets(chunk)
+      documentChunks.push(chunk)
     }
   if (serverStyles.length) {
     const found: NonNullable<Manifest["serverStyles"]> = { components: {}, islands: {} }
@@ -258,7 +262,10 @@ export function createManifest({
       [...byEntry].flatMap(([input, chunk]) => (input.startsWith("hamur-virtual:") ? [chunk] : [])),
     )
     // A dynamic import of a page or a layout is a navigation's, not this chunk's render; a generated module is held by what it serves.
-    const librariesOf = reachedValues(outputs, reference, new Set(components), generated)
+    // The list loads its components by their chunk keys, which no import of the metafile shows.
+    const listed = (path: string) =>
+      (outputs[path]?.inputs[MARKDOWN_COMPONENTS_INPUT]?.bytesInOutput ?? 0) > 0 ? documentChunks : []
+    const librariesOf = reachedValues(outputs, reference, new Set(components), generated, listed)
     const found = new Map<string, Set<string>>()
     const add = (key: string, file: string | undefined) => {
       const chunk = file === undefined ? undefined : byEntry.get(realPath(file))
@@ -299,12 +306,13 @@ export function createManifest({
   return manifest
 }
 
-/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically but for a chunk of `stops`, never through one of `walls`, sorted, each once. */
+/** The values `of` gives the inputs of a chunk and of the chunks it imports, statically or dynamically (those of `listed` too) but for a chunk of `stops`, never through one of `walls`, sorted, each once. */
 function reachedValues(
   outputs: Bun.BuildMetafile["outputs"],
   of: (input: string) => string | undefined,
   stops: ReadonlySet<string>,
   walls: ReadonlySet<string>,
+  listed: (chunk: string) => readonly string[],
 ): (chunk: string) => string[] {
   const own = new Map<string, string[]>()
   const ownValues = (path: string) => {
@@ -319,7 +327,8 @@ function reachedValues(
     const queue = [chunk]
     for (let at = 0; at < queue.length; at++) {
       for (const value of ownValues(queue[at]!)) found.add(value)
-      for (const dependency of outputs[queue[at]!]?.imports ?? [])
+      const loads = listed(queue[at]!).map((path) => ({ path, kind: "dynamic-import" as const }))
+      for (const dependency of [...(outputs[queue[at]!]?.imports ?? []), ...loads])
         if (
           !seen.has(dependency.path) &&
           !walls.has(dependency.path) &&

@@ -42,13 +42,12 @@ export const serverIslandsOption = (hamur: HamurContext): string[] =>
 const DOCUMENT_NAMES = join(import.meta.dir, "../app/document-names.ts")
 const CHUNK = join(import.meta.dir, "../app/chunk.ts")
 const PRELOAD = join(import.meta.dir, "../runtime/preload.ts")
-const ISLAND_DOCUMENTS = join(import.meta.dir, "../runtime/island-documents.ts")
 /** What a component loaded after the start links its stylesheet with (`ChunkStyles`). */
 export const CHUNK_STYLES = "cssURL, integrityOf, loadGraph"
 export const holdsDocuments = (hamur: HamurContext) => (hamur.documentComponents?.length ?? 0) > 0
 /** The islands runtime waits for a document's components before an island hydrates only when the app or a layer has a component file. */
 export const islandDocumentsImport = (hamur: HamurContext): string[] =>
-  holdsDocuments(hamur) ? [`import { islandDocuments } from ${q(ISLAND_DOCUMENTS)};`] : []
+  holdsDocuments(hamur) ? [`import { islandDocuments } from ${q(DOCUMENT_NAMES)};`] : []
 /** The client entry loads them as it loads a route, so a chunk that fails is a chunk error of the start. */
 export const startDocumentsImport = (hamur: HamurContext): string[] =>
   holdsDocuments(hamur)
@@ -358,6 +357,12 @@ export function islandChunkEntries(hamur: HamurContext): Array<{ key: string; fi
   ]
 }
 
+/** The chunk key of a component documents name: an island's own when its file is one, else `component/<name>`. */
+export function documentChunkKey(hamur: HamurContext, { name, file }: { name: string; file: string }): string {
+  const real = realPath(file)
+  return (hamur.islands ?? []).find((island) => realPath(island.file) === real)?.key ?? `component/${name}`
+}
+
 /**
  * The client module of a page file the client build leaves out: the stylesheets its server render uses and its `meta.hydrate`,
  * never the page file, so neither the page nor what it imports reaches the client build; a navigation to it loads its document.
@@ -397,7 +402,7 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
       ...(holdsDocuments(hamur)
-        ? [`import { documentLoad } from ${q(ISLAND_DOCUMENTS)};`, `import { importChunk } from ${q(PRELOAD)};`]
+        ? [`import { documentLoad } from ${q(DOCUMENT_NAMES)};`, `import { importChunk } from ${q(PRELOAD)};`]
         : []),
       `export function defineIslands(options) {`,
       `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash }${holdsDocuments(hamur) ? ", documentLoad(importChunk)" : ""});`,

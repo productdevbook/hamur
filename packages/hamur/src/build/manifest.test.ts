@@ -357,6 +357,35 @@ describe("records of their own files and the chunk table", () => {
     expect(seen).toContainEqual(["lazy", ["vue"]])
   })
 
+  test("foreignIslands counts the components of a document for a page whose chunk holds their list, which no import names", () => {
+    const LIST = "hamur-virtual:#hamur/markdown-components"
+    const vue = "/app/.hamur/islands/vue/Counter.ts"
+    const alert = resolve("/app/components/content/Alert.ts")
+    const holding = (base: Outputs[string], input: string, bytesInOutput: number): Outputs[string] => ({
+      ...base,
+      inputs: { [input]: { bytesInOutput } },
+    })
+    const manifest = createManifest({
+      metafile: {
+        inputs: { [LIST]: { bytes: 1, imports: [] } },
+        outputs: {
+          "./entry.js": output([["./app.js", "import-statement"]], CLIENT_ENTRY_INPUT),
+          "./app.js": output([], APP_MODULES_INPUT),
+          "./documents.js": output([["./renderer.js", "import-statement"]], resolve("/app/pages/documents.ts")),
+          "./renderer.js": holding(output([]), LIST, 1),
+          "./plain.js": holding(output([], resolve("/app/pages/plain.ts")), LIST, 0),
+          "./alert.js": holding(output([], alert), vue, 1),
+        },
+      },
+      routes: [page("documents"), page("plain")],
+      publicPath: "/_hamur/",
+      documentComponents: [{ name: "alert", file: alert }],
+      reference: (input) => (input === vue ? "vue" : undefined),
+    })
+    expect(manifest.documentComponents).toEqual({ alert: { js: ["/_hamur/alert.js"], css: [] } })
+    expect(manifest.foreignIslands).toEqual(["documents"])
+  })
+
   test("entryImports lists the specifiers of the entry's static closure, dependencies first, without the entry or a dynamic import", () => {
     const outputs: Outputs = {
       "./entry.js": output(
