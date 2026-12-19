@@ -114,7 +114,8 @@ Writes the HTML that `Bun.markdown.html` writes for the same document, with Hamu
 - Text and attribute values are escaped. An `html` node is written as it is only with the option `html: true`, and left out otherwise, so an AST read at run time (stored JSON, a CMS) cannot write markup; pass `html: true` for a document parsed with `html: true` from a source you trust.
 - `href` and `src` are percent-encoded like `Bun.markdown.html` does. A scheme that `app.linkProtocols` does not list (`javascript:`, `data:`, `vbscript:` by default) gives `href="#"`, as `Link` does, and an empty value in the other URL attributes (`src`, `action`, `formaction`, `poster`, `cite`, `data`, `ping`, `background`); such a `srcset` candidate is left out.
 - Only a lowercase HTML attribute name (`/^[a-z][a-z0-9-]*$/`) or `xlink:href` is written, never one starting with `on`, nor `children`, `style`, `key` or `ref`; so `innerHTML`, `textContent`, `prop:x` or `.x` are left out, as in every `MarkdownRenderer`. A prop that is `true` is written bare, and one that is `false` or `null` is left out. `pre` writes its `language` as `class="language-<lang>"` on its `code` child and does not write `filename`, `highlights` or `meta`. A task-list `li` gets the checkbox markup of `Bun.markdown.html`.
-- A tag that is not a Markdown element is a component: it renders through `components[tag]`, which gets the props, the rendered default slot and the rendered named slots by name (`{ title: "…" }`). With `components` given, a tag it lacks logs `[markdown] no component for "alert"` once. Without one, a custom element name (with a hyphen, such as `x-card`) renders as that element, and any other tag (`script`, `iframe`, `alert`) renders as its children only.
+- A tag that is not a Markdown element is a component: it renders through `components[tag]`, which gets the props, the rendered default slot and the rendered named slots by name (`{ title: "…" }`). With `components` given, a tag it lacks logs `[markdown] no component for "alert"` once. Without one, a custom element name (with a hyphen, such as `x-card`) renders as that element, and any other tag (`script`, `iframe`, `alert`) renders as its children only. A tag that is not kebab case is looked up in no `components`.
+- A `template` is a slot as the direct child of a component, and anywhere else its children. A value that is no node (text, or `[tag, props, ...children]` with an object of props) renders nothing, at any depth.
 
 ```ts
 import { renderMarkdownAst } from "hamur/markdown"
@@ -348,3 +349,7 @@ const highlightLanguages: readonly HighlightLanguage[]
 In `diff`, a line that starts with `+` or `-` gets the class `line line-added` or `line line-removed`, after the file headers (`---`, `+++`) and until the next `diff` line; a highlighted line adds `line-highlight` to its classes. In `shell-session`, a line that starts with a prompt (`$`, `#`, `%` or `>`, or one after `user@host:~`) is read as bash and the other lines are output.
 
 A fence's language matches a name or an alias in any case.
+
+## `hamur/markdown/internal`
+
+For Hamur's own packages, not for apps, like `hamur/server/internal`. It makes no promise across minor releases. It exports what the renderers and `@hamur/cms` share of the Markdown AST: `isMarkdownNode`, `isMdElement` and `markdownNodes`, which say what a node is and which nodes a value holds, `isMarkdownComponent`, whether a tag is the name of a component, and the lists of Markdown tags, `MARKER_TAGS` and `MARKDOWN_TAGS`.

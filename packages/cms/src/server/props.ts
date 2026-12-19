@@ -1,23 +1,29 @@
 import type { MdElement, MdNode, MdProps } from "hamur/markdown"
+import { markdownNodes } from "hamur/markdown/internal"
 import { useLogger, type StandardSchemaV1 } from "hamur/server"
 import {
   allowedBlock,
   componentName,
   componentsOf,
+  dataProblem,
   DEPTH_MAX,
-  documentsOf,
+  elementsOf,
   entryNameIn,
   isComponent,
   isElement,
+  isKnownTag,
+  isRoot,
+  outgrows,
   placeText,
   richTextProblem,
   richTexts,
   slotNames,
+  VALUE_DEPTH_MAX,
+  VALUES_MAX,
   type Place,
   type RichText,
 } from "../body.ts"
 import type { AdminBlock } from "./admin/types.ts"
-import { same } from "./mixed.ts"
 
 /** The components that are blocks, with the names of the props each declares, and the `propsSchema` itself of each, by its Markdown name. */
 export interface AppBlocks {
@@ -76,27 +82,37 @@ function blockOf(
   }
 }
 
-/** Every document of a save: the body, the rich text fields, an `excerpt`, which is rendered as the body is, and any other at any depth of the data. */
+/** What a save sends as a document: the body, the rich text fields and an `excerpt`, which is rendered as the body is. */
 function savedTexts(form: unknown, data: Record<string, unknown> | undefined, body: unknown): RichText[] {
   const marked = [...richTexts(form, data, [])]
-  const known = new Set(marked.map(({ value }) => value))
-  const excerpt =
-    Array.isArray(data?.excerpt) && !known.has(data.excerpt) ? [{ value: data.excerpt, at: ["excerpt"] }] : []
-  for (const { value } of excerpt) known.add(value)
-  const others = documentsOf(data).filter(({ root }) => !known.has(root))
+  const excerpt = data?.excerpt
+  const isMarked = marked.some(({ value }) => value === excerpt)
   return [
     ...(body === undefined || body === null ? [] : [{ value: body, at: ["body"], required: false }]),
     ...marked,
-    ...excerpt.map((one) => ({ ...one, required: false })),
-    ...others.map(({ root, at }) => ({ value: root, at, required: false })),
+    ...(typeof excerpt === "object" && excerpt !== null && !isMarked
+      ? [{ value: excerpt, at: ["excerpt"], required: false }]
+      : []),
   ]
 }
+
+/** `value` as JSON with the keys of each object in one order, so that equal values are one string. */
+const canonical = (value: unknown): string =>
+  JSON.stringify(value, (_, item: unknown) =>
+    typeof item === "object" && item !== null && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))
+      : item,
+  )
+
+/** What a component must have in common with a stored one to be kept: its tag, props and slots; `undefined` when its props are past every bound. */
+const keptKey = (node: MdElement): string | undefined =>
+  outgrows(node[1], VALUE_DEPTH_MAX) ? undefined : canonical([node[0], node[1], slotNames(node)])
 
 /** The issues of a component node at a save, and the first as the message names it. */
 async function blockIssues(
   blocks: AppBlocks,
   node: MdElement,
-  path: Place,
+  at: () => Place,
   isKept: () => Promise<boolean>,
 ): Promise<{ text: string; issues: Issue[] } | undefined> {
   const { props, schema } = blockOf(blocks, node[0])
@@ -104,17 +120,17 @@ async function blockIssues(
     const message = schema
       ? "the propsSchema gives no JSON Schema, so the names of its props are not known"
       : "the component exports no propsSchema, so its props cannot be checked"
-    if (!(await isKept())) return { text: message, issues: [{ message, path: [...path, "props"] }] }
+    if (!(await isKept())) return { text: message, issues: [{ message, path: [...at(), "props"] }] }
   } else {
     const left = allowedBlock(node, props)
     const issues = [
       ...left.props.map((name) => ({
         message: `${JSON.stringify(name)} is not a prop its propsSchema declares`,
-        path: [...path, "props", name],
+        path: [...at(), "props", name],
       })),
       ...left.slots.map(({ name, index }) => ({
         message: `${JSON.stringify(name)} cannot be the name of a slot`,
-        path: [...path, "children", index],
+        path: [...at(), "children", index],
       })),
     ]
     if (issues.length) return { text: issues[0]!.message, issues }
@@ -123,140 +139,210 @@ async function blockIssues(
   return issues.length
     ? {
         text: issueText(issues[0]!),
-        issues: issues.map((issue) => ({ ...issue, path: [...path, "props", ...issue.path] })),
+        issues: issues.map((issue) => ({ ...issue, path: [...at(), "props", ...issue.path] })),
       }
     : undefined
 }
 
 /**
  * The first document of a save the CMS does not store: one that is no Markdown AST within the bounds, is required and holds no node, or has a
- * block that carries what its `propsSchema` does not declare or refuses. The props of a component whose schema names none cannot be checked, so it is
- * stored only as the entry has it already. A name every entry has itself is no field of `data`.
+ * block that carries what its `propsSchema` does not declare or refuses. An element anywhere else in `data`, in a prop too, is checked as a
+ * block, since a renderer takes it without a document around it. The props of a component whose schema names none cannot be checked, so it is
+ * stored only as the entry has it already. A name every entry has itself is no field of `data`, and `data` has bounds of its own.
  */
 export async function refuseDocuments(
   blocks: AppBlocks,
   { entry, form, data, body, stored }: SavedDocuments,
 ): Promise<Refusal | undefined> {
+  const refusal = ({ message, path }: Issue): Refusal => ({
+    message: `${entry}: ${path.length ? `${placeText(path)}: ` : ""}${message}`,
+    issues: [{ message, path }],
+  })
   const taken = data && entryNameIn(data)
-  if (taken !== undefined) {
-    const message = "Every entry has this itself; send it beside data"
-    return { message: `${entry}: ${taken}: ${message}`, issues: [{ message, path: [taken] }] }
-  }
-  let kept: Promise<MdElement[]> | undefined
+  if (taken !== undefined)
+    return refusal({ message: "Every entry has this itself; send it beside data", path: [taken] })
+  const texts = savedTexts(form, data, body)
+  const own = new Set(texts.map(({ value }) => value))
+  const over = data && dataProblem(data, (value) => own.has(value) || isRoot(value))
+  if (over) return refusal(over)
+
+  let kept: Promise<Set<string | undefined>> | undefined
   const isKept = async (node: MdElement) => {
-    kept ??= stored().then((now) =>
-      documentsOf([now?.body, now?.data]).flatMap(({ root }) => [...componentsOf(root, [])].map((one) => one.node)),
-    )
-    return (await kept).some(
-      (one) => one[0] === node[0] && same(one[1], node[1]) && same(slotNames(one), slotNames(node)),
+    kept ??= stored().then((now) => new Set(storedComponents([now?.body, now?.data]).map(keptKey)))
+    const key = keptKey(node)
+    return key !== undefined && (await kept).has(key)
+  }
+  const block = async (node: MdElement, at: () => Place): Promise<Refusal | undefined> => {
+    const refused = await blockIssues(blocks, node, at, () => isKept(node))
+    return (
+      refused && {
+        message: `block ${JSON.stringify(componentName(node[0]))} at ${placeText(at())}: ${refused.text}`,
+        issues: refused.issues,
+      }
     )
   }
-  for (const text of savedTexts(form, data, body)) {
-    const problem = richTextProblem(text)
-    if (problem) return { message: `${entry}: ${placeText(problem.path)}: ${problem.message}`, issues: [problem] }
-    for (const { node, path } of componentsOf(text.value as MdNode, text.at)) {
-      const refused = await blockIssues(blocks, node, path, () => isKept(node))
-      if (refused)
-        return {
-          message: `block ${JSON.stringify(componentName(node[0]))} at ${placeText(path)}: ${refused.text}`,
-          issues: refused.issues,
-        }
+  const document = async (text: RichText, at: () => Place): Promise<Refusal | undefined> => {
+    const problem = richTextProblem({ ...text, at: [] })
+    if (problem) return refusal({ ...problem, path: [...at(), ...problem.path] })
+    for (const component of componentsOf(text.value as MdNode, at)) {
+      const refused =
+        (await block(component.node, component.at)) ??
+        (await elements(component.node[1], () => [...component.at(), "props"]))
+      if (refused) return refused
     }
+    return undefined
   }
-  return undefined
+  const elements = async (value: unknown, at: () => Place): Promise<Refusal | undefined> => {
+    for (const found of elementsOf(value, (one) => own.has(one))) {
+      const place = () => [...at(), ...found.at()]
+      const refused = isRoot(found.node)
+        ? await document({ value: found.node, at: [], required: false }, place)
+        : isComponent(found.node[0])
+          ? await block(found.node, place)
+          : undefined
+      if (refused) return refused
+    }
+    return undefined
+  }
+
+  for (const text of texts) {
+    const refused = await document(text, () => text.at)
+    if (refused) return refused
+  }
+  return elements(data, () => [])
+}
+
+/** Every component node in `value`, in its documents too. */
+function storedComponents(value: unknown): MdElement[] {
+  const found: MdElement[] = []
+  const left: unknown[] = [value]
+  while (left.length) {
+    const one = left.pop()
+    if (typeof one !== "object" || one === null) continue
+    if (isElement(one) && isComponent(one[0])) found.push(one)
+    for (const item of Object.values(one)) left.push(item)
+  }
+  return found
 }
 
 /** An `html` node without text: every renderer writes nothing for it, and the nodes after it keep their places. */
 const NOTHING: MdNode = ["html", {}]
 
-/** Takes what a read leaves out of the component `tag`. */
-type Refused = (tag: string, what: string) => void
+const NOT_A_NODE = "holds a node that is no Markdown element or component; it is left out"
+const TOO_LARGE = `holds data nested more than ${VALUE_DEPTH_MAX} deep or of more than ${VALUES_MAX} values; its lists and objects are left out`
 
-async function checkedNode(blocks: AppBlocks, node: MdNode, refused: Refused, left = DEPTH_MAX): Promise<MdNode> {
-  if (!isElement(node)) return node
-  if (left < 0) return NOTHING
-  let allowed: MdElement = node
-  const [tag] = node
-  if (isComponent(tag)) {
+/** Takes what a read leaves out of the entry, of the component `tag` when one is named. */
+type Refused = (what: string, tag?: string) => void
+
+/** The check of the stored values of one read. What it gives is made of what it recognises; a value it changes nothing in is the same one. */
+function reader(blocks: AppBlocks, refused: Refused) {
+  /** The component `node` with what it may carry, `undefined` when its props are refused. */
+  async function allowedOf(node: MdElement): Promise<MdElement | undefined> {
+    const [tag] = node
     const { props, schema } = blockOf(blocks, tag)
+    let allowed = node
     if (props) {
       const answer = allowedBlock(node, props)
       allowed = answer.node
       for (const name of answer.props)
-        refused(tag, `holds ${JSON.stringify(name)}, which its propsSchema does not declare; it is left out`)
+        refused(`holds ${JSON.stringify(name)}, which its propsSchema does not declare; it is left out`, tag)
       for (const { name } of answer.slots)
-        refused(tag, `holds a slot ${JSON.stringify(name)}, which cannot be the name of a slot; it is left out`)
+        refused(`holds a slot ${JSON.stringify(name)}, which cannot be the name of a slot; it is left out`, tag)
     }
     const [issue] = schema ? await propsIssues(schema, allowed[1]) : []
-    if (issue) {
-      refused(tag, `has props its propsSchema refuses: ${issueText(issue)}`)
+    if (!issue) return allowed
+    refused(`has props its propsSchema refuses: ${issueText(issue)}`, tag)
+    return undefined
+  }
+
+  /** A node of a document, `NOTHING` for what is none. */
+  async function node(value: unknown, left = DEPTH_MAX): Promise<MdNode> {
+    if (typeof value === "string") return value
+    if (!isElement(value) || !isKnownTag(value[0]) || left < 0 || outgrows(value[1], DEPTH_MAX + 1)) {
+      refused(NOT_A_NODE)
       return NOTHING
     }
+    const allowed = isComponent(value[0]) ? await allowedOf(value) : value
+    if (!allowed) return NOTHING
+    const props = (await anything(allowed[1])) as MdProps
+    let changed = allowed !== value || props !== allowed[1]
+    const children: MdNode[] = []
+    for (const child of allowed.slice(2)) {
+      const next = await node(child, left - 1)
+      changed ||= next !== child
+      children.push(next)
+    }
+    return changed ? [allowed[0], props, ...children] : value
   }
-  let changed = allowed !== node
-  const children: MdNode[] = []
-  for (const child of allowed.slice(2) as MdNode[]) {
-    const next = await checkedNode(blocks, child, refused, left - 1)
-    changed ||= next !== child
-    children.push(next)
-  }
-  return changed ? [tag, allowed[1], ...children] : node
-}
 
-/** What a renderer takes as a body: a node, a list of nodes, or an object with its `ast`. */
-async function checkedBody(blocks: AppBlocks, value: unknown, refused: Refused): Promise<unknown> {
-  if (isElement(value)) return checkedNode(blocks, value, refused)
-  if (Array.isArray(value)) {
-    const nodes: unknown[] = []
-    for (const node of value) nodes.push(await checkedNode(blocks, node as MdNode, refused))
-    return nodes.some((node, index) => node !== value[index]) ? nodes : value
+  /** What a renderer takes as a body: a node, a list of nodes, or an object with its `ast`. An empty document for any other value. */
+  async function body(value: unknown): Promise<unknown> {
+    if (value === undefined || value === null || typeof value === "string") return value
+    if (isElement(value)) return node(value)
+    if (Array.isArray(value) && (!value.length || markdownNodes(value).length)) {
+      const nodes: MdNode[] = []
+      for (const item of value) nodes.push(await node(item))
+      return nodes.some((item, index) => item !== value[index]) ? nodes : value
+    }
+    const { ast } = value as { ast?: unknown }
+    if (!Array.isArray(value) && Array.isArray(ast)) {
+      const checked = await body(ast)
+      return checked === ast ? value : { ast: checked }
+    }
+    refused(NOT_A_NODE)
+    return ["root", {}]
   }
-  const { ast } = (value ?? {}) as { ast?: unknown }
-  if (!Array.isArray(ast)) return value
-  const checked = await checkedNode(blocks, ast as unknown as MdNode, refused)
-  return checked === ast ? value : { ...(value as object), ast: checked }
-}
 
-/** `value` with `next` at `at`, the arrays and objects on the way copied. */
-function withAt(value: unknown, at: Place, next: unknown): unknown {
-  const copyOf = (one: unknown) =>
-    (Array.isArray(one) ? [...one] : { ...(one as object) }) as Record<string | number, unknown>
-  if (!at.length) return next
-  const copy = copyOf(value)
-  let holder = copy
-  for (const key of at.slice(0, -1)) holder = holder[key] = copyOf(holder[key]) as Record<string | number, unknown>
-  holder[at.at(-1)!] = next
-  return copy
+  /** Any JSON within the bounds, with each element in it checked as a block and each document as one. */
+  async function anything(value: unknown): Promise<unknown> {
+    if (typeof value !== "object" || value === null || elementsOf(value).next().done) return value
+    if (isRoot(value)) return node(value)
+    let held: object = value
+    if (isElement(value) && isComponent(value[0])) {
+      const allowed = await allowedOf(value)
+      if (!allowed) return NOTHING
+      held = allowed
+    }
+    let changed = held !== value
+    const entries: Array<[string, unknown]> = []
+    for (const [key, item] of Object.entries(held)) {
+      const next = await anything(item)
+      changed ||= next !== item
+      entries.push([key, next])
+    }
+    if (!changed) return value
+    return Array.isArray(held) ? entries.map(([, item]) => item) : Object.fromEntries(entries)
+  }
+
+  /** The fields of an entry, or of a row with its own under `data`. */
+  async function fields<T extends object>(value: T, isRow = false): Promise<T> {
+    const entries = Object.entries(value)
+    const isText = (one: unknown) => isRoot(one)
+    const isOwn = (name: string) => BODIES.includes(name) || (!isRow && name === "data")
+    const isLarge = dataProblem(Object.fromEntries(entries.filter(([name]) => !isOwn(name))), isText) !== undefined
+    if (isLarge) refused(TOO_LARGE)
+    let changed = false
+    const checked: Array<[string, unknown]> = []
+    for (const [name, field] of entries) {
+      if (isLarge && !isOwn(name) && typeof field === "object" && field !== null && !isRoot(field)) {
+        changed = true
+        continue
+      }
+      const next = BODIES.includes(name)
+        ? await body(field)
+        : isOwn(name) && typeof field === "object" && field !== null && !Array.isArray(field)
+          ? await fields(field, true)
+          : await anything(field)
+      changed ||= next !== field
+      checked.push([name, next])
+    }
+    return changed ? (Object.fromEntries(checked) as T) : value
+  }
+  return fields
 }
 
 /** The fields a renderer takes, where a list of nodes is a document too. */
-const BODIES = ["body", "excerpt"]
-
-/** An entry, or a row with its fields under `data`, with every document in it checked. */
-async function checkedFields<T extends object>(blocks: AppBlocks, value: T, refused: Refused): Promise<T> {
-  let checked: unknown = value
-  const put = (at: Place, before: unknown, next: unknown) => {
-    if (next !== before) checked = withAt(checked, at, next)
-  }
-  const bodies = new Set<unknown>()
-  for (const [holder, at] of [
-    [value, []],
-    [(value as { data?: unknown }).data, ["data"]],
-  ] as Array<[unknown, Place]>) {
-    if (typeof holder !== "object" || holder === null || Array.isArray(holder)) continue
-    for (const name of BODIES) {
-      const body = (holder as Record<string, unknown>)[name]
-      if (!Array.isArray(body) && !Array.isArray((body as { ast?: unknown } | null | undefined)?.ast)) continue
-      bodies.add(JSON.stringify([...at, name]))
-      put([...at, name], body, await checkedBody(blocks, body, refused))
-    }
-  }
-  for (const { root, at } of documentsOf(value)) {
-    const isBody = bodies.has(JSON.stringify(at.slice(0, at[0] === "data" ? 2 : 1)))
-    if (!isBody) put(at, root, await checkedNode(blocks, root, refused))
-  }
-  return checked as T
-}
+const BODIES: readonly string[] = ["body", "excerpt"]
 
 /** The lines logged, so that one stands once per entry version; emptied when it grows past this. */
 const LOGGED_MAX = 10_000
@@ -271,23 +357,23 @@ export interface ReadEntry {
 
 /**
  * Checks the blocks of a stored value again as it is read, since a row can be older than the component's `propsSchema` or written past the
- * admin: a prop or slot a block may not carry is left out, a block whose props fail becomes a node that renders nothing, and a line names each
- * once per entry version.
+ * admin: a prop or slot a block may not carry is left out, a block whose props fail and a value that is no node become a node that renders
+ * nothing, the lists and objects of data past the bounds of a save are left out, and a line names each once per entry version.
  */
 export function createBlockCheck(
   blocks: AppBlocks,
   warn: (line: string, tenant: string) => void = (line, tenant) =>
     useLogger().child({ name: "cms", tenant }).warn(line),
 ): <T extends object>(value: T, entry: ReadEntry) => Promise<T> {
-  if (!blocks.list.length) return async (value) => value
   const logged = new Set<string>()
   return async (value, { tenant, collection, id, version }) => {
     const lines = new Set<string>()
-    const refused: Refused = (tag, what) =>
-      lines.add(
-        `cms: block ${JSON.stringify(componentName(tag))} of entry ${JSON.stringify(`${collection}/${id}`)} ${what}`,
+    const entry = `entry ${JSON.stringify(`${collection}/${id}`)}`
+    const refused: Refused = (what, tag) =>
+      void lines.add(
+        `cms: ${tag === undefined ? entry : `block ${JSON.stringify(componentName(tag))} of ${entry}`} ${what}`,
       )
-    const checked = await checkedFields(blocks, value, refused)
+    const checked = await reader(blocks, refused)(value)
     if (!lines.size) return checked
     const at = await version()
     for (const line of lines) {

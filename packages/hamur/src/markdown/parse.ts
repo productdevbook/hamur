@@ -24,7 +24,8 @@ import { createSlugger } from "./slug.ts"
 import { toc, type TocLink } from "./toc.ts"
 import { prepass, type PrepassBlock, type PrepassPart } from "./prepass.ts"
 import { highlightBlocks, type HighlightContext } from "./highlight/blocks.ts"
-import { INLINE_CLOSE, MARKDOWN_TAGS, MARKER_TAGS, walk } from "./walk.ts"
+import { MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
+import { INLINE_CLOSE, walk } from "./walk.ts"
 
 export interface MarkdownDocument {
   ast: MdRoot

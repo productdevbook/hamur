@@ -406,7 +406,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
       test("an entry whose body cannot be written is left out with a line that names it, and the rest is served", async () => {
         for (const id of ["bad", "good"]) await published("a", "posts", id, { title: id })
-        await put("bad", ["root", {}, ["p", {}, ["Not A Tag", {}]]])
+        await put("bad", ["root", {}, ["p", {}, ["root", {}, "x"]]])
         await announce()
         const { get, body, lines } = serve()
         expect((await get("http://a.com/bad.md")).status).toBe(404)
@@ -415,7 +415,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(await body("http://a.com/llms.txt")).toContain("- [bad](https://a.com/bad)")
         mountStorage("cache", memoryDriver())
         await body("http://a.com/llms-full.txt")
-        const why = 'stringifyMarkdown: unknown node type "Not A Tag" at children[0].children[0]'
+        const why = 'stringifyMarkdown: unknown node type "root" at children[0].children[0]'
         const logged = lines.filter((line) => line.includes("left out"))
         expect(logged).toHaveLength(2)
         for (const [index, path] of ["/bad.md", "/llms-full.txt"].entries())

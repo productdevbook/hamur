@@ -183,6 +183,19 @@ describe("blocks", () => {
     expect(left.focus).toEqual({ id: textsOf(left.root)[0]!.id, at: "end" })
   })
 
+  test("remove takes the block alone, and the item, list or quote it leaves empty with it", () => {
+    const tagged = (one: Block, tag: string): Block | undefined =>
+      one.tag === tag ? one : one.blocks?.map((inner) => tagged(inner, tag)).find((found) => found)
+    const without = (tag: string, ...given: MdNode[]) => {
+      const root = open(...given)
+      return nodes(remove(root, tagged(root, tag)!.id).root)
+    }
+    const item: MdNode = ["li", {}, ["hr", {}], p("text"), ul(li("inner"))]
+    expect(without("hr", ul(item, li("b")))).toEqual([ul(["li", {}, p("text"), ul(li("inner"))], li("b"))])
+    expect(without("hr", ul(["li", {}, ["hr", {}]], li("b")))).toEqual([ul(li("b"))])
+    expect(without("hr", p("a"), ul(["li", {}, ["blockquote", {}, ["hr", {}]]]))).toEqual([p("a")])
+  })
+
   test("a block goes after the one the caret is in, in place of an empty paragraph", () => {
     const root = open(ul(li("a")), p("b"))
     expect(nodes(insert(root, textId(root, "a"), [newTable()]).root).map((node) => (node as MdNode[])[0])).toEqual([

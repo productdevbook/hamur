@@ -1,5 +1,5 @@
 import type { StandardSchemaV1 } from "hamur/server"
-import { richTextProblem, richTexts } from "../body.ts"
+import { dataProblem, outgrows, richTextProblem, richTexts, VALUE_DEPTH_MAX, VALUES_MAX } from "../body.ts"
 import { assertEntryFits } from "./entry-size.ts"
 
 export type JsonSchema = Record<string, unknown>
@@ -15,10 +15,6 @@ const NAME_MAX = 100
 const BYTES_MAX = 65_536
 const ENUM_MAX = 500
 const ENUM_VALUE_MAX = 200
-/** How deep the JSON of a schema, and that of one field of an entry, nests. */
-const VALUE_DEPTH_MAX = 100
-/** The strings, numbers, booleans, `null`s, arrays and objects the data of an entry holds in all: what one save checks. */
-const VALUES_MAX = 50_000
 /** The values of an `enum` an issue names. */
 const ENUM_SHOWN = 10
 
@@ -63,23 +59,6 @@ const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
-
-/**
- * Whether arrays and objects nest more than `left` deep in `value`, or `count`, the values before it, passes `VALUES_MAX`; it reads no
- * further than that. Each of `texts` is one value, as a Markdown AST has bounds of its own.
- */
-function outgrows(
-  value: unknown,
-  left: number,
-  count: { values: number },
-  texts: ReadonlySet<unknown> = new Set(),
-): boolean {
-  if (++count.values > VALUES_MAX) return true
-  if (typeof value !== "object" || value === null || texts.has(value)) return false
-  if (left === 0) return true
-  if (Array.isArray(value)) return value.some((item) => outgrows(item, left - 1, count, texts))
-  return Object.keys(value).some((name) => outgrows((value as Record<string, unknown>)[name], left - 1, count, texts))
-}
 
 function nameProblem(at: string, name: string, root: boolean): string | undefined {
   if (name === "" || name.length > NAME_MAX || /[.[\]$\x00-\x1f\x7f]/.test(name) || PROTOTYPE.has(name))
@@ -331,12 +310,8 @@ export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
         if (problem) return { issues: [problem] }
         texts.add(text.value)
       }
-      const count = { values: 0 }
-      const over = Object.keys(value).find((name) => outgrows(value[name], VALUE_DEPTH_MAX, count, texts))
-      if (over !== undefined)
-        return count.values > VALUES_MAX
-          ? { issues: [{ message: `Must not hold more than ${VALUES_MAX} values in all`, path: [] }] }
-          : { issues: [{ message: `Must not nest more than ${VALUE_DEPTH_MAX} deep`, path: [over] }] }
+      const over = dataProblem(value, (one) => texts.has(one))
+      if (over) return { issues: [over] }
       assertEntryFits({ data: value })
       const issues: Issue[] = []
       check(schema, value, [], issues, new Contents())

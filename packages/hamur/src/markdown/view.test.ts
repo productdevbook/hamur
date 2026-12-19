@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test"
+import type { MdNode } from "./ast.ts"
 import { markdownLink, markdownView } from "./view.ts"
 import { writeMarkdownView } from "./render.ts"
 
@@ -131,4 +132,35 @@ test("a prop named children is no attribute: the html renderer takes children as
   expect(markdownView(["p", { children: "<img src=x onerror=alert(1)>", id: "a" }] as never)).toEqual([
     { tag: "p", attrs: { id: "a" }, children: [] },
   ])
+})
+
+test("what is no node renders nothing, at any depth, and a malformed element does not read as a list", () => {
+  const evil = ["callout", { children: "<b>" }]
+  const odd = [null, 1, {}, [], [[], {}, evil], ["p", [], evil], ["p", null, evil], ["p"]]
+  expect(markdownView(["p", {}, "a", ...odd, "b"] as never)).toEqual([{ tag: "p", attrs: {}, children: ["a", "b"] }])
+  for (const value of [
+    ...odd.filter((one) => one !== odd[4] && one !== odd[7]),
+    ["root", [], evil],
+    { ast: ["root", [], evil] },
+    undefined,
+  ])
+    expect(markdownView(value as never)).toEqual([])
+  expect(markdownView([["p", {}, "a"], null, "b"] as never)).toEqual([{ tag: "p", attrs: {}, children: ["a"] }, "b"])
+})
+
+test("a template outside a component is its content, and only a kebab-case name is a component", () => {
+  const slot = (name: string, ...children: MdNode[]): MdNode => ["template", { slot: name }, ...children]
+  expect(markdownView(["p", {}, slot("onclick", "x", slot("href", "y"))])).toEqual([
+    { tag: "p", attrs: {}, children: ["x", "y"] },
+  ])
+  expect(markdownView(["callout", {}, slot("title", "T", slot("type", "x"))])).toEqual([
+    { component: "callout", props: {}, children: [], slots: { title: ["T", "x"] } },
+  ])
+  const warn = spyOn(console, "warn").mockImplementation(() => {})
+  const components = { "prose:x": 1, "my.el-a": 1, Callout: 1 }
+  expect(markdownView(["my.el-a", { onclick: "x", title: "t" }, "a"], { components })).toEqual([
+    { tag: "my.el-a", attrs: { title: "t" }, children: ["a"] },
+  ])
+  expect(markdownView(["Callout", { title: "t" }, "a"], { components })).toEqual(["a"])
+  warn.mockRestore()
 })

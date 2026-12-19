@@ -325,10 +325,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await found(url, "orchid")).toEqual([])
     })
 
-    test("an entry whose body cannot be cut into sections is left out with one line, and the others are indexed", async () => {
+    test("a node of a stored body that is no node is left out of the index, and the rest of the entry is indexed", async () => {
       await published("a", "posts", "bad", "orchid")
       await published("a", "posts", "good", "tulip")
-      await db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, ["root", {}, null])} WHERE id = ${bind("bad")}`)}`
+      await db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, ["root", {}, null, ["p", {}, "lily"]])} WHERE id = ${bind("bad")}`)}`
       const { payload, found } = serve()
       logged.length = 0
       await build("a")
@@ -336,9 +336,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const url = urlOf("a.com", "posts", (await payload("http://a.com/"))!.posts)
       expect(await found(url, "tulip")).toEqual(["/good"])
       expect(await found(url, "orchid")).toEqual([])
-      expect(logged).toEqual([
-        expect.stringMatching(/^cms: entry "posts\/bad" is left out of the search index of "posts": /),
-      ])
+      expect(await found(url, "lily")).toEqual(["/bad"])
+      expect(logged.filter((line) => line.includes("left out of the search index"))).toEqual([])
     })
 
     test("a publish, a save and a trash change the hash; a run that finds nothing new stores nothing", async () => {

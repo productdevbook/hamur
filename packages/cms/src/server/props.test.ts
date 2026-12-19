@@ -18,7 +18,7 @@ import { createEntry, updateEntry } from "./publish.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { createEntryCheck, createEntryStore, publishedEntries } from "./entries.ts"
 import { mergeRows } from "./mixed.ts"
-import type { AppBlocks } from "./props.ts"
+import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
 
 /** A callout's props: `type` is tip or warning, `meta` a nested one. */
@@ -270,7 +270,7 @@ describe("every place a document is stored", () => {
     let deep: unknown = root(bad)
     for (let index = 0; index < 3000; index++) deep = [deep]
     expect((await message({ deep }))[0]).toBe(422)
-    expect(await message({ tags: ["root", "linux"], pair: ["callout", { type: "note" }] })).toEqual([201, undefined])
+    expect(await message({ tags: ["root", "linux"], row: ["Total sales", { a: 1 }] })).toEqual([201, undefined])
   })
 
   test("a list of nodes is no body and no excerpt", async () => {
@@ -359,6 +359,85 @@ describe("a collection made in the admin", () => {
   })
 })
 
+describe("what a renderer takes is checked as a document", () => {
+  const evil = "<img src=x onerror=alert(1)>"
+  const bad = ["callout", { type: "tip", children: evil }]
+  const refused = "is not a prop its propsSchema declares"
+  const message = async (fields: Record<string, unknown>) => {
+    const [status, answer] = await create("a", fields)
+    return [status, answer.message]
+  }
+
+  test.each([
+    ["a list of nodes", [p("x"), bad], "other[1]"],
+    ["a document object", { ast: ["root", {}, bad] }, "other.ast.children[0]"],
+    ["one node", bad, "other"],
+    ["a node in an element", [["p", {}, bad]], "other[0][2]"],
+    ["a node in a prop", root(["callout", { type: "tip", title: [bad] }]), "other.children[0].props.title[0]"],
+  ])("%s in a field of the data", async (_, other, place) => {
+    expect(await message({ data: { other } })).toEqual([422, `block "Callout" at ${place}: "children" ${refused}`])
+  })
+
+  test("an excerpt and a body are a document or nothing", async () => {
+    for (const excerpt of [{ ast: ["root", [], bad] }, { ast: ["p", {}, bad] }, ["root", [], bad], [bad]])
+      expect(await message({ data: { excerpt } })).toEqual([422, expect.stringContaining("posts/a: excerpt: Expected")])
+    expect(await message({ body: ["root", [], bad] })).toEqual([
+      422,
+      expect.stringContaining("posts/a: body: Expected"),
+    ])
+    expect(await message({ data: { excerpt: "plain" } })).toEqual([201, undefined])
+  })
+
+  test("a template stands only in a component", async () => {
+    const slot: MdNode = ["template", { slot: "onmouseover" }, "alert(1)"]
+    const why = '"template" stands only in a component, whose slot it is'
+    expect(await message({ body: root(p(slot)) })).toEqual([422, `posts/a: body.children[0].children[0]: ${why}`])
+    expect(await message({ body: root(["callout", { type: "tip" }, ["template", { slot: "side" }, slot]]) })).toEqual([
+      422,
+      `posts/a: body.children[0].children[0].children[0]: ${why}`,
+    ])
+  })
+})
+
+describe("the cost of a save", () => {
+  const save = (data: Record<string, unknown>, body?: unknown, stored: unknown = undefined) =>
+    refuseDocuments(blocks, {
+      entry: "posts/a",
+      form: {},
+      data,
+      body,
+      stored: async () => ({ data: {}, body: stored }),
+    })
+  const nested = (depth: number, inner: string) => JSON.parse("[".repeat(depth) + inner + "]".repeat(depth))
+
+  test("data holds 50,000 values, 100 deep, each document as one", async () => {
+    expect((await save({ deep: nested(101, "1") }))?.message).toBe("posts/a: deep: Must not nest more than 100 deep")
+    expect(await save({ deep: nested(99, "1") })).toBeUndefined()
+    expect(await save({ list: Array(50_000).fill(1) })).toEqual({
+      message: "posts/a: Must not hold more than 50000 values in all",
+      issues: [{ message: "Must not hold more than 50000 values in all", path: [] }],
+    })
+    expect(await save({ list: Array(1000).fill(root(...Array(100).fill("x"))) })).toBeUndefined()
+  })
+
+  test("a body of any depth is refused with its place, not with an error", async () => {
+    expect((await save({}, nested(50_000, "")))?.message).toBe(
+      `posts/a: body: Expected a Markdown AST, ["root", {}, ...children] (got ${"[".repeat(60)}…)`,
+    )
+    expect((await save({}, root(nested(50_000, ""))))?.message).toContain("posts/a: body.children[0]: Expected text")
+  })
+
+  test("the blocks kept and the documents deep in data are found in one pass", async () => {
+    const note = (x: number) => ["note", { x, y: 1 }]
+    const many = (x: number) => Array.from({ length: 12_000 }, () => note(x))
+    const started = performance.now()
+    expect(await save({}, root(...many(2)), root(...many(1), ["note", { y: 1, x: 2 }]))).toBeUndefined()
+    await save({ deep: nested(900, Array(80_000).fill('["root",{}]').join()) })
+    // real clock: the save took about 40 s when it compared each block with every stored one
+    expect(performance.now() - started).toBeLessThan(5000)
+  })
+})
+
 describe("a read", () => {
   const lines: string[] = []
   const previous = useLogger()
@@ -442,6 +521,35 @@ describe("a read", () => {
     const entry = await first()
     expect([entry.body, entry.excerpt]).toEqual([[["html", {}], p("b")], [["html", {}]]])
     expect(JSON.stringify(entry)).not.toContain("secret")
+  })
+
+  test("a malformed node, root or tag is nothing, in its place, with one line", async () => {
+    const bad = ["callout", { type: "tip", children: "<b>" }]
+    const odd = [[[], {}, bad], ["p", [], bad], ["p", null, bad], ["prose:a", { onclick: "x" }, "x"], null, 1]
+    await put(root(p("a"), ...odd, p("b")), { excerpt: { ast: ["root", [], bad] } })
+    const entry = await first()
+    expect(entry.body).toEqual(root(p("a"), ...odd.map(() => ["html", {}]), p("b")))
+    expect(entry.excerpt).toEqual({ ast: root() })
+    expect(lines).toEqual([
+      'cms: entry "posts/a" holds a node that is no Markdown element or component; it is left out',
+    ])
+    await put(["root", [], bad])
+    expect((await first()).body).toEqual(root())
+  })
+
+  test("a row past the bounds of a save is read without its lists and objects, at once", async () => {
+    let deep: unknown = Array.from({ length: 80_000 }, () => ["root", {}])
+    for (let index = 0; index < 900; index++) deep = [deep]
+    await put(root(p("x")), { title: "T", intro: root(p("i")), deep })
+    const started = performance.now()
+    const entry = await first()
+    // real clock: the read took about 7 s when it walked the whole row
+    expect(performance.now() - started).toBeLessThan(2000)
+    expect(entry).toMatchObject({ title: "T", intro: root(p("i")), body: root(p("x")) })
+    expect(entry).not.toHaveProperty("deep")
+    expect(lines).toEqual([
+      'cms: entry "posts/a" holds data nested more than 100 deep or of more than 50000 values; its lists and objects are left out',
+    ])
   })
 
   test("a name every entry has itself is never read from its data", async () => {

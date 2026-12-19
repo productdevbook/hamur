@@ -1,9 +1,14 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
+import { isMarkdownComponent, isMarkdownNode } from "hamur/markdown/internal"
 
 /** How deep the nodes of a document nest, and the JSON of one prop. */
 export const DEPTH_MAX = 64
 /** The nodes, and the values of their props, a document holds in all. */
 export const NODES_MAX = 50_000
+/** How deep the JSON of one field of an entry's data nests, outside its documents. */
+export const VALUE_DEPTH_MAX = 100
+/** The strings, numbers, booleans, `null`s, arrays and objects the data of an entry holds in all, each document as one. */
+export const VALUES_MAX = 50_000
 
 /** The Markdown elements a stored document may hold: what `stringifyMarkdown` writes. */
 export const ELEMENTS: ReadonlySet<string> = new Set([
@@ -70,9 +75,30 @@ export const ACTING_SLOTS: ReadonlySet<string> = new Set([
   "background",
 ])
 
-const shown = (value: unknown): string => {
-  const text = JSON.stringify(value) ?? String(value)
-  return text.length > 60 ? `${text.slice(0, 60)}…` : text
+const SHOWN_MAX = 60
+
+/** The first characters of `value` as JSON; it reads no further, so no depth or size of it costs anything. */
+function shown(value: unknown): string {
+  let text = ""
+  const write = (item: unknown): void => {
+    if (typeof item !== "object" || item === null) {
+      text +=
+        (typeof item === "string" ? JSON.stringify(item.slice(0, SHOWN_MAX)) : JSON.stringify(item)) ?? String(item)
+      return
+    }
+    const isList = Array.isArray(item)
+    text += isList ? "[" : "{"
+    let separator = ""
+    for (const key in item) {
+      if (text.length > SHOWN_MAX) return
+      text += separator + (isList ? "" : `${JSON.stringify(key.slice(0, SHOWN_MAX))}:`)
+      separator = ","
+      write((item as Record<string, unknown>)[key])
+    }
+    text += isList ? "]" : "}"
+  }
+  write(value)
+  return text.length > SHOWN_MAX ? `${text.slice(0, SHOWN_MAX)}…` : text
 }
 
 /** `["body", "children", 3]` as `body.children[3]`. */
@@ -86,7 +112,11 @@ export const componentName = (tag: string): string =>
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("")
 
-export const isComponent = (tag: string): boolean => !ELEMENTS.has(tag) && !UNWRITTEN.has(tag) && tag !== "root"
+export const isComponent = isMarkdownComponent
+
+/** Whether a stored node may have `tag`: an element of the AST or the name of a component. */
+export const isKnownTag = (tag: string): boolean =>
+  ELEMENTS.has(tag) || UNWRITTEN.has(tag) || tag === "root" || isComponent(tag)
 
 /** The attributes the editor and the outputs read as text. */
 const TEXT_PROPS: Readonly<Record<string, readonly string[]>> = {
@@ -116,6 +146,8 @@ function elementProblem(tag: string, props: Record<string, unknown>, children: u
     props[name] === undefined ? tag === "img" && name === "src" : typeof props[name] !== "string",
   )
   if (text !== undefined) return `The ${shown(text)} of ${shown(tag)} must be a string (got ${shown(props[text])})`
+  if (tag === "template" && !(parent !== undefined && isComponent(parent)))
+    return `"template" stands only in a component, whose slot it is`
   const around = PART_OF[tag]
   if (around && !around.includes(parent ?? "")) return `${shown(tag)} stands only in ${listed(around)}`
   const parts = TABLE_PARTS[tag]
@@ -127,7 +159,7 @@ function elementProblem(tag: string, props: Record<string, unknown>, children: u
 
 /**
  * The first problem of `value` as a Markdown AST a browser sent, found at `at`: its shape, its element and component names, how its tables
- * nest, the attributes that must be text, the names of a component's props, and the bounds `DEPTH_MAX` and `NODES_MAX`, past which it reads no further. What a prop holds is not checked.
+ * nest, a `template` outside a component, the attributes that must be text, the names of a component's props, and the bounds `DEPTH_MAX` and `NODES_MAX`, past which it reads no further. What a prop holds is not checked.
  */
 export function documentProblem(value: unknown, at: Place): Problem | undefined {
   let count = 0
@@ -155,7 +187,7 @@ export function documentProblem(value: unknown, at: Place): Problem | undefined 
       return { message: `Expected text or [tag, props, ...children] (got ${shown(item)})`, path }
     const [tag, props] = item as [string, Record<string, unknown>]
     if (UNWRITTEN.has(tag)) return { message: `${shown(tag)} cannot be written as Markdown`, path }
-    if ((tag === "root") !== (depth === 0) || (tag !== "root" && !ELEMENTS.has(tag) && !COMPONENT.test(tag)))
+    if ((tag === "root") !== (depth === 0) || (tag !== "root" && !ELEMENTS.has(tag) && !isComponent(tag)))
       return { message: `${shown(tag)} is not a Markdown element or a component name`, path }
     const wrong = elementProblem(tag, props, item.slice(2), parent)
     if (wrong !== undefined) return { message: wrong, path }
@@ -179,8 +211,40 @@ export function documentProblem(value: unknown, at: Place): Problem | undefined 
 }
 
 /** Whether `value` is an element or a component of the AST, `[tag, props, ...children]`. */
-export const isElement = (value: unknown): value is MdElement =>
-  Array.isArray(value) && typeof value[0] === "string" && isRecord(value[1])
+export const isElement = (value: unknown): value is MdElement => typeof value !== "string" && isMarkdownNode(value)
+
+/** Whether `value` is a document, `["root", {}, ...]`. */
+export const isRoot = (value: unknown): value is MdRoot => isElement(value) && value[0] === "root"
+
+/**
+ * Whether arrays and objects nest more than `left` deep in `value`, or `count`, the values before it, passes `VALUES_MAX`; it reads no
+ * further than that. Each value `isText` takes is one, as a Markdown AST has bounds of its own.
+ */
+export function outgrows(
+  value: unknown,
+  left: number,
+  count: { values: number } = { values: 0 },
+  isText: (value: unknown) => boolean = () => false,
+): boolean {
+  if (++count.values > VALUES_MAX) return true
+  if (typeof value !== "object" || value === null || isText(value)) return false
+  if (left === 0) return true
+  if (Array.isArray(value)) return value.some((item) => outgrows(item, left - 1, count, isText))
+  return Object.keys(value).some((name) => outgrows((value as Record<string, unknown>)[name], left - 1, count, isText))
+}
+
+/** The first field of `data` past `VALUE_DEPTH_MAX` or `VALUES_MAX`. */
+export function dataProblem(
+  data: Readonly<Record<string, unknown>>,
+  isText: (value: unknown) => boolean,
+): Problem | undefined {
+  const count = { values: 0 }
+  const over = Object.keys(data).find((name) => outgrows(data[name], VALUE_DEPTH_MAX, count, isText))
+  if (over === undefined) return undefined
+  return count.values > VALUES_MAX
+    ? { message: `Must not hold more than ${VALUES_MAX} values in all`, path: [] }
+    : { message: `Must not nest more than ${VALUE_DEPTH_MAX} deep`, path: [over] }
+}
 
 /** The slot a `template` child of a component fills, `undefined` for any other child and for the default slot. */
 const slotOf = (child: MdNode | undefined): string | undefined => {
@@ -230,37 +294,48 @@ export function allowedBlock(node: MdElement, declared: readonly string[]): Allo
   }
 }
 
-/** Each component node of a checked document, with its place, in document order. */
-export function* componentsOf(node: MdNode, at: Place): Generator<{ node: MdElement; path: Place }, void, undefined> {
+/** Each component node of a checked document, in document order; its place is made when it is asked for. */
+export function* componentsOf(
+  node: MdNode,
+  at: () => Place,
+): Generator<{ node: MdElement; at: () => Place }, void, undefined> {
   if (typeof node === "string") return
-  if (isComponent(node[0])) yield { node, path: at }
+  if (isComponent(node[0])) yield { node, at }
   for (let index = 2; index < node.length; index++)
-    yield* componentsOf(node[index] as MdNode, [...at, "children", index - 2])
+    yield* componentsOf(node[index] as MdNode, () => [...at(), "children", index - 2])
 }
 
-/** The documents at any depth of `value`, each `["root", {}, ...]`, with their places. It nests no call, so no depth of the JSON ends it. */
-export function documentsOf(value: unknown): Array<{ root: MdRoot; at: Place }> {
+/**
+ * The elements in `value`, any JSON, whatever holds them: a renderer takes a node, a list of nodes or `{ ast }`, so each is one. Nothing in
+ * a document, `["root", {}, ...]`, nor in what `skip` takes. It nests no call, so no depth of the JSON ends it, and reads each value once.
+ */
+export function* elementsOf(
+  value: unknown,
+  skip: (value: unknown) => boolean = () => false,
+): Generator<{ node: MdElement; at: () => Place }, void, undefined> {
   interface Step {
     value: unknown
     key?: string | number
     from?: Step
   }
-  const found: Array<{ root: MdRoot; at: Place }> = []
   const left: Step[] = [{ value }]
   for (let step = left.pop(); step; step = left.pop()) {
     const { value: one } = step
-    if (typeof one !== "object" || one === null) continue
-    if (isElement(one) && one[0] === "root") {
-      const at: Place = []
-      for (let up: Step | undefined = step; up?.key !== undefined; up = up.from) at.unshift(up.key)
-      found.push({ root: one as MdRoot, at })
-      continue
+    if (typeof one !== "object" || one === null || skip(one)) continue
+    if (isElement(one)) {
+      const last = step
+      const at = () => {
+        const place: Place = []
+        for (let up: Step | undefined = last; up?.key !== undefined; up = up.from) place.push(up.key)
+        return place.reverse()
+      }
+      yield { node: one, at }
+      if (one[0] === "root") continue
     }
-    const inside = Array.isArray(one) ? [...one.entries()] : Object.entries(one)
+    const inside: Array<[string | number, unknown]> = Array.isArray(one) ? [...one.entries()] : Object.entries(one)
     for (const [key, item] of inside.reverse())
       if (typeof item === "object" && item !== null) left.push({ value: item, key, from: step })
   }
-  return found
 }
 
 /** What an entry has itself: no field of its data, which is never read as one. */

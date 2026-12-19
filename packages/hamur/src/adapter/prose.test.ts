@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { MdRoot } from "../markdown/ast.ts"
+import type { MdNode, MdRoot } from "../markdown/ast.ts"
 import { markdownProse } from "./prose.ts"
 
 const AST: MdRoot = [
@@ -69,4 +69,31 @@ test("a prose component gets no children from a prop and no prop from a slot, wh
     ["prose:p", {}],
     ["prose:a", { href: "/x" }, "javascript:alert(1)"],
   ])
+})
+
+test("a slot is the direct child of a component as it was written: none reaches an element, nor a component through a dropped element", () => {
+  const slot = (name: string, ...children: MdNode[]): MdNode => ["template", { slot: name }, ...children]
+  const components = { ProseP: () => null, ProseA: () => null, callout: () => null }
+  const value = (node: MdNode, drop?: string) =>
+    (markdownProse(["root", {}, node], components, { drop: new Set(drop ? [drop] : []) }).value as MdRoot).slice(2)
+  expect(value(["p", {}, ["template", {}, slot("onmouseover", "x")], slot("id", slot("href", "y"))])).toEqual([
+    ["prose:p", {}, "x", "y"],
+  ])
+  const callout: MdNode = ["callout", { type: "tip" }, ["p", {}, slot("type", "x")], slot("side", ["p", {}, "z"])]
+  expect(value(callout, "p")).toEqual([["callout", { type: "tip" }, "x", slot("side", "z")]])
+  expect(value(["p", {}, ["callout", {}, slot("title", "t")]], "callout")).toEqual([["prose:p", {}, "t"]])
+})
+
+test("a prose key in the value is its content, and what is no node is left out", () => {
+  const A = () => null
+  const value = [
+    "root",
+    {},
+    ["prose:a", { href: "javascript:x", onclick: "x" }, "t"],
+    null,
+    ["a", [], "u"],
+    ["a", {}, 1],
+  ]
+  expect(markdownProse(value as never, { ProseA: A }).value).toEqual(["root", {}, "t", ["prose:a", {}]])
+  expect(markdownProse(["root", [], ["a", {}, "x"]] as never, { ProseA: A }).value).toEqual(["root", {}])
 })

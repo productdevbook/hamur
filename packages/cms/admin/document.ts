@@ -369,7 +369,7 @@ export function toggleQuote(root: Block, id: number): Change {
   )
 }
 
-/** What moves and is removed with `id`: its table, its item when it is the first block of one, else the block itself. */
+/** What moves with `id`: its table, its item when it is the first block of one, else the block itself. */
 export function unitOf(root: Block, id: number): Block {
   const path = pathTo(root, id)
   const table = path.find((one) => one.tag === "table")
@@ -402,9 +402,20 @@ export function move(root: Block, id: number, by: -1 | 1, focus: Focus): Change 
   )
 }
 
-/** The document without the unit of `id`, with the caret in the text before it, else the one after. */
+/** What goes with the block `id`: its table, and each item, list and quote it leaves with nothing. */
+function removedWith(root: Block, id: number): Block {
+  const path = pathTo(root, id)
+  const table = path.findIndex((one) => one.tag === "table")
+  let at = table < 0 ? path.length - 1 : table
+  while (at > 1 && EMPTIED.has(path[at - 1]!.tag) && path[at - 1]!.blocks!.length === 1) at--
+  return path[at] ?? root
+}
+
+const EMPTIED = new Set(["li", "ul", "ol", "blockquote"])
+
+/** The document without the block `id`, with the caret in the text before it, else the one after. */
 export function remove(root: Block, id: number): Change {
-  const unit = unitOf(root, id)
+  const unit = removedWith(root, id)
   if (unit === root) return { root }
   const texts = textsOf(root)
   const own = new Set(textsOf(unit).map((one) => one.id))
