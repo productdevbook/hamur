@@ -61,8 +61,7 @@ test("under draft mode a script of the page paints it again with other load data
     const { sent, updates, onTodos } = actionSetup(respond, { app })
     await onTodos()
     const data = { ...shared()!.data(), todos: { items: ["typed"] } }
-    shared()!.show(data)
-    await settle()
+    await shared()!.show(data)
     expect([sent.length, updates.at(-1)?.path, updates.at(-1)?.data, shared()!.data()]).toEqual([
       0,
       "/todos",

@@ -991,8 +991,8 @@ What the browser runtime leaves at `globalThis[Symbol.for("hamur.draftPage")]` w
 ```ts
 interface DraftPage {
   app: AppContext
-  data(): Record<string, unknown> // the load data of the page on screen
-  show(data: Record<string, unknown>): void // paints the page again with it: no request, no history entry
+  data(): Record<string, unknown> // the load data of the page on screen, without what useAsyncData read
+  show(data: Record<string, unknown>): Promise<void> // paints the page again with it: no request for data, no history entry; settles once painted
 }
 ```
 

@@ -77,7 +77,7 @@ test("an entry a mounted component reads is changed in the app's data, and its e
   await settle()
   const painted: unknown[] = []
   const loads = { page: { post: { collection: "posts", id: "a", title: "Old" } } }
-  const { start, edit, one } = framed(TITLE, { app, data: () => loads, show: (data) => void painted.push(data) })
+  const { start, edit, one } = framed(TITLE, { app, data: () => loads, show: async (data) => void painted.push(data) })
   start()
   edit("title", "New")
   expect(app.asyncData.get("list")?.data).toEqual({ items: [other, { ...entry, title: "New" }] })
@@ -227,12 +227,37 @@ test("the next text is edited with what was typed into the one before on the pag
   expect(one("h2").getAttribute("contenteditable")).toBe("true")
 })
 
+test("a text is edited in place in the element the app paints last, though it paints the edit before it later", async () => {
+  const app = createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
+  let data: Record<string, unknown> = { page: { collection: "posts", id: "a", title: "Old" } }
+  let paint = () => {}
+  const show = (next: Record<string, unknown>) => {
+    data = next
+    return new Promise<void>((resolve) => {
+      paint = () => {
+        one("body").innerHTML = TITLE
+        resolve()
+      }
+    })
+  }
+  const { start, edit, tell, one } = framed(TITLE, { app, data: () => data, show })
+  start()
+  edit("summary", "Typed")
+  tell({ type: "hamur-cms:place", entry: ENTRY, field: "title", value: "Old" })
+  await settle()
+  expect(one("h1").hasAttribute("contenteditable")).toBe(false)
+  paint()
+  await settle()
+  await settle()
+  expect(one("h1").getAttribute("contenteditable")).toBe("plaintext-only")
+})
+
 test("an app that runs later than the page is loaded gets what the form holds, and says when it painted another page", async () => {
   const { sent, run } = framed(TITLE)
   const app = createAppContext({ state: createState(), config: { public: {} }, head: createHead() })
   const ready = [{ type: "hamur-cms:ready" }, ORIGIN]
   expect(sent).toEqual([ready])
-  run({ app, data: () => ({}), show: () => {} })
+  run({ app, data: () => ({}), show: async () => {} })
   expect(sent).toEqual([ready, ready])
   await app.hooks.callHook("page:finish", { name: "a" } as never)
   expect(sent).toHaveLength(3)

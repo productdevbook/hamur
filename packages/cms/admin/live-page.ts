@@ -80,6 +80,8 @@ export function livePage({ view, admin, page, reload }: LivePageContext): () => 
   let isPressed = false
   let isWaiting = false
   let placing: (() => void) | undefined
+  /** Set while the app paints other `load` data, which takes the elements on the page out with some libraries. */
+  let painting: Promise<void> | undefined
 
   const say = (message: PageMessage) => admin.postMessage(message, view.location.origin)
   const marked = (field: string) =>
@@ -144,7 +146,10 @@ export function livePage({ view, admin, page, reload }: LivePageContext): () => 
     const loaded = shown.data()
     const next = replaced(loaded, entry!, field, value) as Record<string, unknown>
     if (next === loaded) return isShown
-    shown.show(next)
+    const painted = shown.show(next).then(() => {
+      if (painting === painted) painting = undefined
+    })
+    painting = painted
     return true
   }
 
@@ -277,13 +282,16 @@ export function livePage({ view, admin, page, reload }: LivePageContext): () => 
         placing = undefined
         placed?.end()
         const run = () => place(message.field, message.value)
-        if (isPressed || !held.size) return run()
+        const isBehind = !isPressed && held.size > 0
         // What was typed into the text before shows first, and the library may draw the next one again for it.
-        applyHeld()
+        if (isBehind) applyHeld()
+        if (!isBehind && !painting) return run()
         placing = run
-        view.setTimeout(() => {
-          if (placing === run) run()
-        })
+        void Promise.resolve(painting).then(() =>
+          view.setTimeout(() => {
+            if (placing === run) run()
+          }),
+        )
       } else if (message.type === "hamur-cms:saved") reload()
       else if (placed || isWaiting) held.set(message.field, message.value)
       else edit(message.field, message.value)

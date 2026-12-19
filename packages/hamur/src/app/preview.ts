@@ -48,10 +48,10 @@ export function previewDraft(app: AppContext): boolean {
 /** The page of an app whose first page was a draft request, for a script that is not of the app's bundle. */
 export interface DraftPage {
   app: AppContext
-  /** The `load` data of the page on screen. */
+  /** The `load` data of the page on screen, without what `useAsyncData` read: `app.asyncData` has that. */
   data(): Record<string, unknown>
-  /** Paints the page on screen again with `data` as its `load` data: no request for data, no history entry. */
-  show(data: Record<string, unknown>): void
+  /** Paints the page on screen again with `data` as its `load` data: no request for data, no history entry. Settles once it is painted. */
+  show(data: Record<string, unknown>): Promise<void>
 }
 
 const DRAFT_PAGE = Symbol.for("hamur.draftPage")

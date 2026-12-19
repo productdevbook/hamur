@@ -1678,17 +1678,28 @@ export function createNavigator({
       )
     },
   })
-  if (previewDraft(app))
+  if (previewDraft(app)) {
+    // What `show` paints with, so that the first edit of a live preview waits for no script.
+    featureOf(features, "navigate", FEATURE_CHUNKS.navigate).catch(() => {})
     shareDraftPage({
       app,
-      data: () => (state.shownPayload.data ?? {}) as Record<string, unknown>,
-      show(data) {
+      data() {
+        const { $async: _, $deferred: __, ...loads } = (state.shownPayload.data ?? {}) as Record<string, unknown>
+        return loads
+      },
+      async show(data) {
         if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
-        const next = (state.shownPayload = { ...state.shownPayload, data })
-        void repaint(() => next !== state.shownPayload || state.destroyed, next).catch((error) =>
-          logClient("error", error),
-        )
+        const next = (state.shownPayload = {
+          ...state.shownPayload,
+          data: { ...(state.shownPayload.data as Record<string, unknown> | undefined), ...data },
+        })
+        try {
+          await repaint(() => next !== state.shownPayload || state.destroyed, next)
+        } catch (error) {
+          logClient("error", error)
+        }
       },
     })
+  }
   return navigator
 }
