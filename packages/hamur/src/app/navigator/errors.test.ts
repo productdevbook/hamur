@@ -219,7 +219,7 @@ test("showError renders the error page without changing the URL; clearError({ re
 
 test("without a client store showError throws for the server error path and clearError does nothing", async () => {
   expect(() => showError(createError({ status: 401 }))).toThrow("Unauthorized")
-  expect(clearError()).resolves.toBeUndefined()
+  await expect(clearError()).resolves.toBeUndefined()
 })
 
 test("a navigation calls page:start before the update and page:finish after it, with the resolved route", async () => {

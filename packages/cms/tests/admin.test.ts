@@ -55,6 +55,14 @@ export const events = defineHandler({ route: "/test/events", method: "GET", hand
   queryCollection(event, "events").select("title").all() });
 `
 
+const WRITE_ROUTE = `import { cmsEntry } from "@hamur/cms/server";
+import { defineHandler } from "hamur/server";
+export const write = defineHandler({ route: "/test/write", method: "POST", raw: true, async handler(_, { event }) {
+  const { id, ...change } = await event.request.json();
+  return cmsEntry(event, "posts").update(id, change);
+} });
+`
+
 const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
 
 let app: FakeApp
@@ -109,7 +117,8 @@ export default () => "home " + useSearchCollection("posts").status;`,
     "app/pages/[...slug].ts": 'export default () => "app page";',
     "content.config.ts": CONTENT_CONFIG,
     "server/index.ts":
-      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./shows.ts";\n',
+      'export { login } from "./login.ts";\nexport { site } from "./site.ts";\nexport { events } from "./shows.ts";\nexport { write } from "./write.ts";\n',
+    "server/write.ts": WRITE_ROUTE,
     "server/shows.ts": EVENTS_ROUTE,
     "server/site.ts": SITE_ROUTE,
     "server/login.ts": LOGIN,
@@ -324,6 +333,34 @@ describe("the admin as served", () => {
     expect(await answer(await call("b.test", "/api/_cms/events"))).toEqual(none)
     expect(await answer(await call("b.test", "/api/_cms/events/fair"))).toEqual(none)
     expect((await call("b.test", "/test/events")).ok).toBe(false)
+  })
+
+  test("the write API and cmsEntry change an entry of the built app, whose drafts ?drafts=1 alone answers", async () => {
+    const write = async (method: string, path: string, json: unknown, user = "ada") =>
+      answer(await call("a.test", path, { method, user, json }))
+    const data = { title: "Written" }
+    expect(await write("POST", "/api/_cms/posts", { id: "api/one", data })).toEqual([
+      201,
+      { id: "api/one", version: 1 },
+    ])
+    expect(await write("PATCH", "/api/_cms/posts/api%2Fone", { version: 1, data: {} })).toMatchObject([
+      422,
+      { issues: [{ message: "Expected a string", path: ["title"] }] },
+    ])
+    expect(await write("POST", "/test/write", { id: "api/one", version: 1, data })).toEqual([200, { version: 2 }])
+    const one = "/api/_cms/posts/api%2Fone"
+    expect((await call("a.test", one, { user: "ada" })).status).toBe(404)
+    const drafts = await call("a.test", `${one}?drafts=1`, { user: "ada" })
+    expect(drafts.headers.get("cache-control")).toBe("private, no-store")
+    expect(await answer(drafts)).toMatchObject([200, { entry: { title: "Written" }, status: "draft", version: 2 }])
+    expect((await call("a.test", `${one}?drafts=1`)).status).toBe(401)
+    expect((await call("a.test", `${one}?drafts=1`, { headers: { authorization: "Bearer nope" } })).status).toBe(401)
+    expect(await write("POST", `${one}/publish`, { version: 2 })).toEqual([200, { version: 3, status: "published" }])
+    expect(await answer(await call("a.test", one))).toMatchObject([200, { title: "Written" }])
+    expect(await write("DELETE", one, { version: 3 })).toEqual([200, { version: 4 }])
+    expect(await write("POST", `${one}/restore`, { version: 4 })).toEqual([200, { version: 5, status: "published" }])
+    expect(await write("DELETE", one, { version: 5 })).toEqual([200, { version: 6 }])
+    expect(await write("DELETE", `${one}?purge=1`, { version: 6 })).toEqual([200, { id: "api/one" }])
   })
 
   test("a feed at a path the app answers itself is refused; one under its catch-all page is not", async () => {

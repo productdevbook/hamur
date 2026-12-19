@@ -1,4 +1,10 @@
 {
+  "packages/cms/src/server/entry-writer.ts": [
+    {
+      "message": "`cmsEntry: ${path} is an invalid Date`",
+      "reason": "protocol"
+    }
+  ],
   "packages/cms/src/server/rebuild.ts": [
     {
       "message": "cms.rebuildHook must be an https URL",

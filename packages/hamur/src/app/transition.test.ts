@@ -25,18 +25,19 @@ const nextFrame = () => frames.splice(0).forEach((fn) => fn())
 beforeEach(() => {
   frames.length = 0
   styles = new Map()
+  // First: fake timers replace a requestAnimationFrame that is there.
+  jest.useFakeTimers()
   stub("requestAnimationFrame", (fn: () => void) => void frames.push(fn))
   stub("getComputedStyle", (el: unknown) => styles.get(el) ?? {})
-  jest.useFakeTimers()
 })
 
 afterEach(() => {
-  jest.useRealTimers()
   for (const [name, descriptor] of saved) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor)
     else delete (globalThis as Record<string, unknown>)[name]
   }
   saved.clear()
+  jest.useRealTimers()
 })
 
 describe("runTransition", () => {

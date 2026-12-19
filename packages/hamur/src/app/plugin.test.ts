@@ -82,7 +82,7 @@ test("provide puts values on the app context, and a later plugin sees them", asy
 })
 
 test("a provide key the app context already has is an error naming the plugin", async () => {
-  expect(runAppPlugins([record("bad", () => ({ provide: { state: 1 } }))], app())).rejects.toThrow(
+  await expect(runAppPlugins([record("bad", () => ({ provide: { state: 1 } }))], app())).rejects.toThrow(
     diagnostic("HAMUR_E3053", 'App plugin "bad" provides "state", which the app context already has'),
   )
 })

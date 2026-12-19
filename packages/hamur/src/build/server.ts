@@ -1,7 +1,7 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { importHook, withImportHooks } from "./import-hooks.ts"
 import { buildLogger } from "../log/index.ts"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
@@ -181,7 +181,7 @@ export async function buildServer(hamur: HamurContext, edge = false, metafile = 
   if (target === "browser") await relinkWasm(config.outdir!)
   if (!edge)
     await hamur.trace.step(`${phase}/source-maps`, () =>
-      relinkServerMaps(serverOutDir(hamur), "#hamur/manifest", maps.serverSources),
+      trimServerMaps(serverOutDir(hamur), "#hamur/manifest", maps.serverSources),
     )
   if (branched)
     await Bun.write(join(serverOutDir(hamur), "bundles.json"), `${JSON.stringify(branched.table, null, 2)}\n`)
@@ -223,12 +223,10 @@ interface ServerMap {
 }
 
 /**
- * Rewrites the `sources` of each map below `outdir` (not under `node_modules`) so that each resolves against the map's own URL
- * (ECMA-426) to the file Bun meant, and writes `null` as the `sourcesContent` of the virtual module `contentless` (`#hamur/manifest`). Bun 1.4.5 writes the `sources` of
- * `chunks/<hash>.mjs.map` and of a branch's `<id>/index.mjs.map` relative to `outdir`; a source that is no path stays.
- * Without `keepSources` every `sourcesContent` entry is `null`: Bun 1.4.5 refuses a map that lacks the key.
+ * Writes `null` as the `sourcesContent` of the virtual module `contentless` (`#hamur/manifest`) in each map below `outdir` (not under
+ * `node_modules`). Without `keepSources` every `sourcesContent` entry is `null`: Bun 1.4.5 refuses a map that lacks the key.
  */
-export async function relinkServerMaps(outdir: string, contentless: string, keepSources = true): Promise<void> {
+export async function trimServerMaps(outdir: string, contentless: string, keepSources = true): Promise<void> {
   const files = (await readdir(outdir, { recursive: true }).catch(() => []))
     .map(String)
     .filter((file) => file.endsWith(".map") && !file.split(/[\\/]/).includes("node_modules"))
@@ -240,17 +238,12 @@ export async function relinkServerMaps(outdir: string, contentless: string, keep
       if (!map.sources) continue
       const dir = dirname(path)
       let changed = false
-      map.sources = map.sources.map((source, at) => {
-        if (NOT_A_PATH.test(source) && !DRIVE.test(source)) return source
-        const file = resolve(outdir, source)
-        if (typeof map.sourcesContent?.[at] === "string" && virtualId(file) === contentless) {
-          map.sourcesContent[at] = null
-          changed = true
-        }
-        if (isAbsolute(source) || dir === outdir) return source
+      for (const [at, source] of map.sources.entries()) {
+        if (NOT_A_PATH.test(source) && !DRIVE.test(source)) continue
+        if (typeof map.sourcesContent?.[at] !== "string" || virtualId(resolve(dir, source)) !== contentless) continue
+        map.sourcesContent[at] = null
         changed = true
-        return relative(dir, file).split(sep).join("/")
-      })
+      }
       const content = map.sourcesContent
       if (
         !keepSources &&

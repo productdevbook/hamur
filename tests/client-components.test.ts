@@ -104,7 +104,7 @@ describe("client-only components", () => {
     const root = await copied("vue")
     await Bun.write(join(root, "app/components/Map.server.vue"), "<template><p>server</p></template>\n")
     const scan = createContext({ rootDir: root, dev: false })
-    expect(scan).rejects.toThrow(
+    await expect(scan).rejects.toThrow(
       "Component Map is defined twice: app/components/Map.client.vue and app/components/Map.server.vue",
     )
   })
