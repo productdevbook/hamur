@@ -750,6 +750,38 @@ describe("the islands a payload file names", () => {
     }
   })
 
+  test("a navigation another one replaced does not go on waiting for its component files", async () => {
+    setBuildId("b1")
+    const asked = Promise.withResolvers<void>()
+    g.__hamur_documents = { load: () => (asked.resolve(), new Promise(() => {})) }
+    try {
+      const { navigator, updates } = setup(
+        async (input) => {
+          const { pathname } = new URL(input, "http://localhost")
+          if (pathname === "/_payloads.json") return listAnswer(["/blog/a", "/blog/b"])
+          return jsonResponse({
+            route: "post",
+            data: { post: {} },
+            state: {},
+            buildId: "b1",
+            ...(pathname.startsWith("/blog/a/") ? { documentComponents: ["alert"] } : {}),
+          })
+        },
+        {
+          routes: [page("index", "/"), page("post", "/blog/:slug", true)],
+          paths: { ...emptyClientPaths(), payloads: true },
+        },
+      )
+      const replaced = navigator.navigate("/blog/a")
+      await asked.promise
+      await navigator.navigate("/blog/b")
+      await replaced
+      expect(updates.map(({ path }) => path)).toEqual(["/blog/b"])
+    } finally {
+      delete g.__hamur_documents
+    }
+  })
+
   test("a visible prefetch of a dynamicParams = false route requests no params file; a hover requests it once, and the click none", async () => {
     const realFetch = globalThis.fetch
     const asked: string[] = []
