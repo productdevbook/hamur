@@ -1,0 +1,43 @@
+<form class="stack" id="order">
+  <hamur-radio-group class="stack" aria-label="T-shirt size" name="size" value="m">
+    <label class="row">
+      <hamur-radio class="radio" value="s" aria-label="Small">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      Small
+    </label>
+    <label class="row">
+      <hamur-radio class="radio" value="m" aria-label="Medium">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      Medium
+    </label>
+    <label class="row">
+      <hamur-radio class="radio" value="l" aria-label="Large">
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      Large
+    </label>
+    <label class="row">
+      <hamur-radio class="radio" value="xl" aria-label="Extra large (sold out)" disabled>
+        <hamur-radio-indicator class="radio-indicator"></hamur-radio-indicator>
+      </hamur-radio>
+      Extra large (sold out)
+    </label>
+  </hamur-radio-group>
+  <button class="button" type="submit">Order</button>
+  <pre class="output" id="output" hidden></pre>
+</form>
+
+<script type="module">
+  import '@hamur/ui-web/radio'
+  import '@hamur/ui-web/radio-group'
+
+  const form = document.querySelector('#order')
+  const output = document.querySelector('#output')
+  form.addEventListener('submit', (event) => {
+    event.preventDefault()
+    output.textContent = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+    output.hidden = false
+  })
+</script>

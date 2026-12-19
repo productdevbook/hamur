@@ -1,0 +1,45 @@
+<div class="stack">
+  <hamur-meter class="range" aria-label="Room temperature" id="temperature">
+    <div class="range-head">
+      <hamur-meter-label>Room temperature</hamur-meter-label>
+      <hamur-meter-value class="muted"></hamur-meter-value>
+    </div>
+    <hamur-meter-track class="range-track">
+      <hamur-meter-indicator class="range-fill"></hamur-meter-indicator>
+    </hamur-meter-track>
+  </hamur-meter>
+  <hamur-meter class="range" aria-label="Budget spent" id="budget">
+    <div class="range-head">
+      <hamur-meter-label>Budget spent</hamur-meter-label>
+      <hamur-meter-value class="muted"></hamur-meter-value>
+    </div>
+    <hamur-meter-track class="range-track">
+      <hamur-meter-indicator class="range-fill"></hamur-meter-indicator>
+    </hamur-meter-track>
+  </hamur-meter>
+</div>
+
+<style>
+  hamur-meter,
+  hamur-meter-track,
+  hamur-meter-indicator {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/meter'
+
+  // `value`, `min`, `max`, `locale` and the object `format` are properties.
+  const temperature = document.querySelector('#temperature')
+  temperature.locale = 'en-US'
+  temperature.format = { style: 'unit', unit: 'celsius' }
+  temperature.min = 10
+  temperature.max = 30
+  temperature.value = 21
+  const budget = document.querySelector('#budget')
+  budget.locale = 'en-US'
+  budget.format = { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }
+  budget.max = 500
+  budget.value = 340
+</script>

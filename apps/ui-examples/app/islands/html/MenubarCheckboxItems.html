@@ -1,0 +1,81 @@
+<div class="stack">
+  <hamur-menubar style="display: flex; gap: 4px">
+    <hamur-menu>
+      <hamur-menu-trigger>
+        <button type="button" class="button">File</button>
+      </hamur-menu-trigger>
+      <hamur-menu-portal>
+        <hamur-menu-positioner>
+          <hamur-menu-popup class="menu">
+            <hamur-menu-item class="menu-item">New file</hamur-menu-item>
+            <hamur-menu-item class="menu-item">Save</hamur-menu-item>
+          </hamur-menu-popup>
+        </hamur-menu-positioner>
+      </hamur-menu-portal>
+    </hamur-menu>
+    <hamur-menu>
+      <hamur-menu-trigger>
+        <button type="button" class="button">View</button>
+      </hamur-menu-trigger>
+      <hamur-menu-portal>
+        <hamur-menu-positioner>
+          <hamur-menu-popup class="menu">
+            <hamur-menu-checkbox-item class="menu-choice" data-name="Status bar" default-checked>
+              <hamur-menu-checkbox-item-indicator class="menu-choice-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="m2.5 8.5 4 4 7-9" />
+                </svg>
+              </hamur-menu-checkbox-item-indicator>
+              <span class="menu-choice-text">Status bar</span>
+            </hamur-menu-checkbox-item>
+            <hamur-menu-checkbox-item class="menu-choice" data-name="Line numbers" default-checked>
+              <hamur-menu-checkbox-item-indicator class="menu-choice-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="m2.5 8.5 4 4 7-9" />
+                </svg>
+              </hamur-menu-checkbox-item-indicator>
+              <span class="menu-choice-text">Line numbers</span>
+            </hamur-menu-checkbox-item>
+            <hamur-menu-checkbox-item class="menu-choice" data-name="Word wrap">
+              <hamur-menu-checkbox-item-indicator class="menu-choice-indicator">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor">
+                  <path d="m2.5 8.5 4 4 7-9" />
+                </svg>
+              </hamur-menu-checkbox-item-indicator>
+              <span class="menu-choice-text">Word wrap</span>
+            </hamur-menu-checkbox-item>
+          </hamur-menu-popup>
+        </hamur-menu-positioner>
+      </hamur-menu-portal>
+    </hamur-menu>
+  </hamur-menubar>
+  <p class="muted">Shown: <span id="state">Status bar, Line numbers</span></p>
+</div>
+
+<style>
+  hamur-menu-popup,
+  hamur-menu-item,
+  hamur-menu-checkbox-item {
+    display: block;
+  }
+</style>
+
+<script type="module">
+  import '@hamur/ui-web/menubar'
+  import '@hamur/ui-web/menu'
+
+  const shown = new Set(['Status bar', 'Line numbers'])
+
+  document.addEventListener(
+    'checkedchange',
+    (event) => {
+      const name = event.target.dataset?.name
+      if (!name) return
+      if (event.detail.value) shown.add(name)
+      else shown.delete(name)
+      const names = ['Status bar', 'Line numbers', 'Word wrap'].filter((entry) => shown.has(entry))
+      document.querySelector('#state').textContent = names.length ? names.join(', ') : 'nothing'
+    },
+    true,
+  )
+</script>

@@ -11,6 +11,10 @@
       "reason": "protocol"
     },
     {
+      "message": "D1_ERROR: LIKE or GLOB pattern too complex: SQLITE_ERROR",
+      "reason": "protocol"
+    },
+    {
       "message": "`D1_EXEC_ERROR: Error in line ${index + 1}: ${line}: ${(error as Error).message}`",
       "reason": "protocol"
     }

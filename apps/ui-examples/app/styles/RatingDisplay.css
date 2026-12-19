@@ -1,4 +1,3 @@
-
 .rating {
   display: inline-flex;
   flex-wrap: wrap;
@@ -59,4 +58,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+}
+.rating-name {
+  min-width: 120px;
+  font-size: 14px;
 }

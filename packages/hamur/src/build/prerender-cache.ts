@@ -8,6 +8,8 @@ export interface StoredPage {
   status: number
   files: string[]
   links: string[]
+  /** The paths `prerenderRoutes` named while the page rendered. */
+  handed?: string[]
 }
 
 /** `crawl` is kept with the store because `links` hold the links the crawl followed, which depend on it. */
@@ -50,7 +52,11 @@ function isStoredPage(value: unknown): value is StoredPage {
   if (typeof value !== "object" || value === null) return false
   const page = value as Record<string, unknown>
   return (
-    typeof page.cacheKey === "string" && Number.isInteger(page.status) && isStrings(page.files) && isStrings(page.links)
+    typeof page.cacheKey === "string" &&
+    Number.isInteger(page.status) &&
+    isStrings(page.files) &&
+    isStrings(page.links) &&
+    (page.handed === undefined || isStrings(page.handed))
   )
 }
 

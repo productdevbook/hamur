@@ -21,4 +21,5 @@ declare module "#hamur/image/endpoint" {
   const endpoint: import("./types.ts").ImageEndpointOptions
   export default endpoint
   export const useBlob: (() => import("./types.ts").ImageBlobStore) | undefined
+  export const stores: ReadonlyArray<{ prefix: string; store: () => import("./types.ts").ImageBlobStore }>
 }

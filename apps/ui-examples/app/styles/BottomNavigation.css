@@ -31,6 +31,8 @@
   width: min(360px, 100vw - 48px);
   height: 520px;
   overflow: hidden;
+  /* The frame's rounded overflow does not clip a child's backdrop-filter; a clip path does. */
+  clip-path: inset(0 round 28px);
   border: 1px solid var(--demo-border-strong);
   border-radius: 28px;
   background: var(--demo-surface);
@@ -183,7 +185,28 @@
   outline-offset: 2px;
 }
 
-/* Collapsed: icons only and a shorter bar; the accessory moves down beside it, its text faded. */
+.bottom-navigation-address {
+  margin: 0 0 4px;
+  color: var(--demo-muted);
+  font-family: var(--demo-mono);
+  font-size: 12px;
+}
+.bottom-navigation-more {
+  appearance: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.bottom-navigation-more[data-popup-open] {
+  color: var(--demo-text);
+}
+
+/* Collapsed: icons only and a shorter bar; the accessory moves down with it. */
 .bottom-navigation[data-collapsed] .bottom-navigation-link {
   min-height: 3rem;
 }
@@ -193,24 +216,14 @@
 }
 .bottom-navigation[data-collapsed] ~ .bottom-navigation-accessory {
   bottom: calc(3rem + env(safe-area-inset-bottom, 0px) + 8px);
-  padding-inline-start: 8px;
-}
-.bottom-navigation[data-collapsed]
-  ~ .bottom-navigation-accessory
-  .bottom-navigation-accessory-text {
-  width: 0;
-  overflow: hidden;
-  opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
   .bottom-navigation-link,
   .bottom-navigation-label,
-  .bottom-navigation-accessory,
-  .bottom-navigation-accessory-text {
+  .bottom-navigation-accessory {
     transition:
       min-height 0.2s,
       height 0.2s,
-      width 0.2s,
       bottom 0.2s,
       opacity 0.15s;
   }
@@ -249,10 +262,104 @@
   }
 }
 
+/* Floating: a rounded bar inside a gap from the sides and the bottom; the page pads by the height plus the gap. */
+.bottom-navigation-floating {
+  --bottom-navigation-gap: 12px;
+  --bottom-navigation-room: calc(
+    var(--bottom-navigation-height, 4rem) + var(--bottom-navigation-gap) + 16px
+  );
+}
+.bottom-navigation-floating .bottom-navigation {
+  inset-inline: var(--bottom-navigation-gap);
+  bottom: calc(var(--bottom-navigation-gap) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: 0;
+  border: 1px solid var(--demo-border-strong);
+  border-radius: 28px;
+}
+
+/* Chat: a list that starts at its end (column-reverse), a composer above the bar that moves with it, and the room back when the keyboard hides the bar. */
+.bottom-navigation-chat {
+  --bottom-navigation-composer-height: 57px;
+  --bottom-navigation-room: calc(
+    var(--bottom-navigation-bar) + var(--bottom-navigation-offset) +
+      var(--bottom-navigation-composer-height) + 8px
+  );
+}
+.bottom-navigation-messages {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 16px var(--bottom-navigation-room);
+  scroll-padding-bottom: var(--bottom-navigation-room);
+}
+.bottom-navigation-messages:focus-visible {
+  outline: 2px solid var(--demo-ring);
+  outline-offset: -2px;
+}
+.bottom-navigation-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bottom-navigation-message {
+  align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 80%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--demo-hover);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.bottom-navigation-message-own {
+  align-self: flex-end;
+  background: var(--demo-accent);
+  color: var(--demo-on-accent);
+}
+.bottom-navigation-composer {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--bottom-navigation-bar) + var(--bottom-navigation-offset));
+  display: flex;
+  gap: 8px;
+  box-sizing: border-box;
+  height: var(--bottom-navigation-composer-height);
+  padding: 8px 12px;
+  border-top: 1px solid var(--demo-border);
+  background: var(--demo-surface);
+}
+.bottom-navigation-composer .input {
+  flex: 1;
+  min-width: 0;
+  padding-inline: 16px;
+  border-radius: 20px;
+}
+.bottom-navigation-composer .button {
+  border-radius: 20px;
+}
+.bottom-navigation-chat:has(.bottom-navigation[data-collapsed]) .bottom-navigation-composer {
+  bottom: calc(3rem + 1px + env(safe-area-inset-bottom, 0px));
+}
+.bottom-navigation-chat:has(.bottom-navigation[data-keyboard-open]) {
+  --bottom-navigation-room: calc(var(--bottom-navigation-composer-height) + 8px);
+}
+.bottom-navigation-chat:has(.bottom-navigation[data-keyboard-open]) .bottom-navigation-composer {
+  bottom: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bottom-navigation-composer {
+    transition: bottom 0.2s;
+  }
+}
+
 /* A short landscape viewport: the bar and the accessory are in the flow, after the page. */
 @media (orientation: landscape) and (max-height: 480px) {
   .bottom-navigation,
-  .bottom-navigation-accessory {
+  .bottom-navigation-accessory,
+  .bottom-navigation-composer {
     position: static;
   }
   .bottom-navigation {
@@ -261,7 +368,8 @@
   .bottom-navigation-accessory {
     margin: 8px 12px;
   }
-  .bottom-navigation-page {
+  .bottom-navigation-page,
+  .bottom-navigation-messages {
     padding-bottom: 16px;
     scroll-padding-bottom: 16px;
   }

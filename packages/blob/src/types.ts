@@ -77,7 +77,7 @@ export interface BlobStore {
   serve(event: HamurEvent, pathname: string, options?: BlobServeOptions): Promise<Response>
   presign(
     pathname: string,
-    options: { method: "GET" | "PUT"; expiresIn?: number; contentType?: string },
+    options: { method: "GET" | "PUT"; expiresIn?: number; contentType?: string; contentLength?: number },
   ): Promise<string>
 }
 

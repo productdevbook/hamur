@@ -51,9 +51,10 @@ The keys inside the grid are the [MonthCalendar](month-calendar)'s, those of the
 
 ## Examples
 
-| Example | How                                                                                                            |
-| ------- | -------------------------------------------------------------------------------------------------------------- |
-| `hero`  | A statement month in a Field: type it or open the grid, whose caption button shows the years; Close and Clear. |
+| Example  | How                                                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`   | A statement month in a Field: type it or open the grid, whose caption button shows the years; Close and Clear.                     |
+| `limits` | `min` and `max` disable the months outside March 2026 to February 2027: a disabled month is not chosen and a typed one is invalid. |
 
 ## Coming from @base-ui/react
 

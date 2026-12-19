@@ -1,0 +1,17 @@
+<hamur-field name="nickname" class="field input-states">
+  <hamur-field-label><label>Nickname</label></hamur-field-label>
+  <hamur-input>
+    <input class="input" placeholder="What should we call you?" />
+  </hamur-input>
+  <ul class="input-state-list" aria-label="Input states">
+    <li class="input-state input-state-focused">Focused</li>
+    <li class="input-state input-state-filled">Filled</li>
+    <li class="input-state input-state-touched">Touched</li>
+    <li class="input-state input-state-dirty">Dirty</li>
+  </ul>
+</hamur-field>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/input'
+</script>

@@ -53,6 +53,42 @@ test("batch is one call of D1's batch, and statements take no process lock", asy
   await held
 })
 
+test("the fake refuses a LIKE or GLOB pattern over 50 bytes, as D1 does", async () => {
+  const db = createDatabase("default", "sqlite", () => open({ DB: fakeD1() }))
+  await db.exec("create table t (v text)")
+  const [fits, long] = ["a".repeat(50), "é".repeat(26)]
+  expect(await db.sql`select v from t where v <> ${long} and v like ${fits} escape '!'`).toEqual([])
+  for (const query of [
+    db.sql`select v from t where v = ${"b"} and v like ${long}`,
+    db.sql`select v from t where v glob ${long}`,
+    db.sql`select v from t where v like '%aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa%'`,
+  ])
+    await expect(Promise.resolve(query)).rejects.toThrow("LIKE or GLOB pattern too complex")
+})
+
+test("the fake finds the pattern past comments, parentheses and numbered parameters, and in exec", async () => {
+  const d1 = fakeD1()
+  const [fits, long] = ["a".repeat(50), "a".repeat(51)]
+  const run = async (text: string, ...values: string[]) =>
+    d1
+      .prepare(text)
+      .bind(...values)
+      .all()
+      .then(
+        () => "ran",
+        () => "refused",
+      )
+  expect(await run(`select 1 /* ? like '${long}' */ where 'x' like ?`, fits)).toBe("ran")
+  expect(await run("select 'x' like /* a pattern */ ?", long)).toBe("refused")
+  expect(await run("select 'x' like -- a pattern\n ?", long)).toBe("refused")
+  expect(await run("select ?2, ?1, 'x' like ?", fits, long, fits)).toBe("ran")
+  expect(await run("select ?2, ?1, 'x' like ?", fits, fits, long)).toBe("refused")
+  expect(await run("select 'x' like ((?))", fits)).toBe("ran")
+  expect(await run("select 'x' like ((?))", long)).toBe("refused")
+  await expect(d1.exec(`select 'x' like '${long}'`)).rejects.toThrow(/^D1_EXEC_ERROR: .*pattern too complex/)
+  d1.close()
+})
+
 test("a bigint binds as D1 takes it, and a blob reads back as a Uint8Array", async () => {
   const db = createDatabase("default", "sqlite", () => open({ DB: fakeD1() }))
   await db.exec("create table t (n integer, data blob)")

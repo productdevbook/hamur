@@ -1,0 +1,49 @@
+<div class="stack">
+  <label class="row">
+    <hamur-switch aria-label="Email alerts" class="switch" id="email" checked>
+      <hamur-switch-thumb class="thumb"></hamur-switch-thumb>
+    </hamur-switch>
+    Email alerts
+  </label>
+  <label class="row">
+    <hamur-switch aria-label="SMS alerts" class="switch" id="sms">
+      <hamur-switch-thumb class="thumb"></hamur-switch-thumb>
+    </hamur-switch>
+    SMS alerts
+  </label>
+  <p class="muted" id="status" role="status">
+    Email alerts save. SMS alerts fail, so the switch goes back.
+  </p>
+  <p class="error" id="error" role="alert" hidden></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/switch'
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const status = document.querySelector('#status')
+  const error = document.querySelector('#error')
+  const started = (label) => () => {
+    error.hidden = true
+    status.textContent = `Saving ${label}…`
+  }
+  const save = (label, fails) => async () => {
+    await wait(700)
+    if (fails) throw new Error('offline')
+    status.textContent = `${label} saved`
+  }
+  const failed = (label) => () => {
+    status.textContent = `${label} not saved`
+    error.textContent = `Could not save ${label}. The switch is back to its last saved value.`
+    error.hidden = false
+  }
+
+  const email = document.querySelector('#email')
+  email.addEventListener('checkedchange', started('Email alerts'))
+  email.checkedChangeAction = save('Email alerts', false)
+  email.onActionError = failed('Email alerts')
+  const sms = document.querySelector('#sms')
+  sms.addEventListener('checkedchange', started('SMS alerts'))
+  sms.checkedChangeAction = save('SMS alerts', true)
+  sms.onActionError = failed('SMS alerts')
+</script>
