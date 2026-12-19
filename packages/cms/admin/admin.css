@@ -47,6 +47,11 @@ main {
   margin-block: 0.75rem;
 }
 
+.cms-actions[hidden],
+.cms-filters[hidden] {
+  display: none;
+}
+
 .cms-list {
   width: 100%;
   border-collapse: collapse;
@@ -57,6 +62,36 @@ main {
   padding: 0.375rem 0.5rem;
   border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
   text-align: start;
+}
+
+.cms-differences {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.cms-differences dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.cms-differences dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cms-differences :is(ins, del) {
+  text-decoration: none;
+  background: color-mix(in srgb, #16a34a 18%, transparent);
+}
+
+.cms-differences del {
+  background: color-mix(in srgb, #dc2626 18%, transparent);
 }
 
 .cms-usage {

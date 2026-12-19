@@ -452,19 +452,22 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 - A request without a session is a 302 to `<admin.path>/sign-in?redirect=<the path asked for>`, which sends on to the app's sign-in page, `auth.redirect.login` of `@hamur/auth`, with the same `redirect`. A signed-in user (the session's `user.id`) who is not in `cms_memberships` for the request's site gets 403 `You are not a member of this site.`
 - Every answer of the admin is `cache-control: private, no-store`.
 
-| Page                                                                                                           | Path below `admin.path` |
-| -------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored | `/`                     |
-| the entries of a collection                                                                                    | `/c/<collection>`       |
-| an entry                                                                                                       | `/c/<collection>/<id>`  |
-| a new entry, created by its first save                                                                         | `/new/<collection>`     |
-| the collections of the app and those made here                                                                 | `/collections`          |
-| the menus, each a tree of items                                                                                | `/menus`                |
-| the redirects                                                                                                  | `/redirects`            |
-| the users: the members, the invites that wait for an answer, and a new one                                     | `/users`                |
-| the settings: the site's feeds and [webhooks](#webhooks)                                                       | `/settings`             |
-| the sites of the user, on the base host with `cms.tenancy`                                                     | `/sites`                |
-| the sites made at run time, on the base host for the platform role                                             | `/platform`             |
+| Page                                                                                                           | Path below `admin.path`          |
+| -------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| the dashboard: entries edited last, scheduled, waiting review, and the search indexes that could not be stored | `/`                              |
+| the entries of a collection                                                                                    | `/c/<collection>`                |
+| an entry                                                                                                       | `/c/<collection>/<id>`           |
+| the versions of an entry, what changed between two of them, and a restore                                      | `/c/<collection>/<id>/revisions` |
+| a new entry, created by its first save                                                                         | `/new/<collection>`              |
+| the collections of the app and those made here                                                                 | `/collections`                   |
+| the menus, each a tree of items                                                                                | `/menus`                         |
+| the redirects                                                                                                  | `/redirects`                     |
+| the [trash](#the-history-of-an-entry): the entries in it, of every collection                                  | `/trash`                         |
+| the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                         | `/audit`                         |
+| the users: the members, the invites that wait for an answer, and a new one                                     | `/users`                         |
+| the settings: the site's feeds and [webhooks](#webhooks)                                                       | `/settings`                      |
+| the sites of the user, on the base host with `cms.tenancy`                                                     | `/sites`                         |
+| the sites made at run time, on the base host for the platform role                                             | `/platform`                      |
 
 A list shows 50 entries a page, newest first by `updated` or `published` (an entry never published sorts by its creation), filtered by status (or the trash), author, locale and a text its `title` holds in any case. Entries selected together are published, unpublished or moved to the trash one write each: an entry whose write fails, a 409 among them, keeps its row with the message.
 
@@ -535,6 +538,8 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST markdown`                             | `{ collection, id?, markdown }`                            | `{ body }`, the nodes of a [source](#the-admin); stores nothing                                                                                                       |
 | `GET settings`                              | —                                                          | `{ version, feeds, webhooks?, usage? }`; `webhooks` for a member who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
 | `PATCH settings`                            | `{ version, feeds?, webhooks? }`, one or both, each whole  | as `GET settings`, without `usage`                                                                                                                                    |
+| `GET trash`                                 | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page, the last trashed first; an item of `GET c/<collection>` with `trashedAt` and `may: { restore, delete }`                           |
+| `GET audit`                                 | — (`user`, `entry`, `action`, `cursor`)                    | `{ items, nextCursor }`, the [audit log](#the-audit-log)                                                                                                              |
 | `GET collections`                           | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`                                                                                                   |
 | `POST collections`                          | `{ name, type, singleton?, schema }`                       | 201 `{ name, version }`                                                                                                                                               |
 | `PATCH collections/<name>`                  | `{ version, type?, singleton?, schema? }`                  | `{ name, version }`                                                                                                                                                   |
@@ -564,6 +569,12 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST c/<collection>/<id>/unpublish`        | `{ version }`                                              | `{ version, status }`                                                                                                                                                 |
 | `POST c/<collection>/<id>/preview`          | `{ path? }`                                                | `{ url }`, a [preview link](#preview-links) of 24 hours                                                                                                               |
 | `DELETE c/<collection>/<id>`                | `{ version }`                                              | `{ version }`, to the trash                                                                                                                                           |
+| `POST c/<collection>/<id>/restore`          | `{ version }`                                              | `{ version, status }`, out of the trash                                                                                                                               |
+| `POST c/<collection>/<id>/delete`           | `{ version }`                                              | `{ id }`, gone from the trash for good                                                                                                                                |
+| `GET c/<collection>/<id>/revisions`         | — (`cursor`)                                               | `{ items, nextCursor }`, 50 a page, each `{ version, action, revision?, edit?, status, author, at }`                                                                  |
+| `GET c/<collection>/<id>/differences`       | — (`from`, `to`)                                           | `{ from, to, items }`, each `{ label, change, before?, after? }`                                                                                                      |
+| `POST c/<collection>/<id>/revisions`        | `{ version, revision }`                                    | `{ version }`, the content of `revision` as a new version                                                                                                             |
+| `DELETE c/<collection>/<id>/edit`           | `{ version }`                                              | `{ id }`, the edit of a file entry dropped                                                                                                                            |
 | `GET menus`                                 | —                                                          | `{ items }`, each `{ name, version, items }`                                                                                                                          |
 | `POST menus`                                | `{ name, items }`                                          | 201 `{ name, version }`                                                                                                                                               |
 | `PATCH menus/<name>`                        | `{ version, items }`                                       | `{ name, version }`                                                                                                                                                   |
@@ -630,6 +641,58 @@ What a block may not carry answers the same way: `block "Callout" at body.childr
 A component whose props cannot be checked may only be kept, with the same props and slots the entry already has: `block "Note" at body.children[2]: the component exports no propsSchema, so its props cannot be checked`, or `the propsSchema gives no JSON Schema, so the names of its props are not known`.
 
 A site without a row in `cms_tenants` has nowhere to keep settings, 404 `{"message":"site \"base\" has no row in cms_tenants to keep settings in"}`. A save of the settings keeps every other key of `settings` and writes an audit row with the action `settings`. It names the `version` it opened: without it the answer is 400 `version must be the version of the settings you opened, an integer (got undefined)`, and when another save came first it is 409 `These settings changed since you opened them (version 1, now 2). Reload to see the changes.` and nothing is written.
+
+#### The history of an entry
+
+Every write of an entry keeps the version it made. "Revisions" in the editor lists them, the newest first, with what made each one and who, and "Compare" says what changed between two of them in the words of the form: each field under its label, each block of a document under its kind and place, with the text before and after. `from` is a version, `to` another one or, without it, the entry as it is:
+
+```json
+{
+  "from": 3,
+  "to": 4,
+  "items": [
+    { "label": "SEO › Title", "change": "changed", "before": "News", "after": "News of the week" },
+    { "label": "Body › 2. Paragraph", "change": "added", "after": "We open at nine." }
+  ]
+}
+```
+
+A media file shows by its name, one in the trash as `cat.png (in the trash)` and one that is gone as `a file that is no longer in the library`. The revisions ask `Cms::readDrafts` on the entry. Those of an entry deleted for good are not shown with a new one under its id.
+
+A restore of a revision asks `Cms::update` and is a save: it writes the path, the data and the body of that version as the next one, and the status stays. So it is refused as a save is: 409 when the entry changed since you opened it or another entry has the path, 422 when the schema no longer takes the data. A block whose component is gone, or a file that was deleted, does not stop it: the block is kept as any the entry has already, and the file shows nothing until it is replaced. A version the entry does not have is 404 `posts/a has no revision 9`.
+
+The trash lists the entries of every collection that the member may `Cms::readDrafts`. A restore asks `Cms::restore`, brings the entry back in the status it had and counts against the [plan](#plans-and-usage); "Delete for good" asks `Cms::delete`.
+
+An entry of a file that was edited in the admin has two more buttons in the editor. "Show the difference with the file" compares it with the file as it is now (`from=file`). "Drop the edit" asks `Cms::trash` and removes the row, so visitors read the file again at once; the versions stay in the list, and a visitor at the path a published edit had is redirected to the file's. Without an edit the answer is 409 `docs/a has no edit to drop`, for an entry of no file 409 `posts/a is not from a file, so it has no edit to drop`.
+
+#### The audit log
+
+Every write of a site leaves a row in `cms_audit`, in the batch of the write: of its entries, collections, menus, redirects, media files, members, invites, domains and settings. The log shows them, the newest first, 50 a page, of one `user` (an id), one `entry` (`posts/a`) or one `action`. An item is:
+
+```json
+{
+  "id": "0b7c6a3e-6f0a-4b0e-9a51-0f5f0c1d2e3f",
+  "at": "2026-01-02T03:04:05.000Z",
+  "action": "update",
+  "user": { "id": "ada", "name": "Ada", "email": "ada@example.com" },
+  "entry": "posts/a",
+  "collection": null,
+  "media": null,
+  "version": 5,
+  "detail": { "revision": 3 }
+}
+```
+
+`user` is `null` for a task such as `cms:due`, and has a name and an email where the file of `cms.users` gives them. `collection` is set for a change of a collection itself, `media` is the id of a file, and `member` the user whose role changed or who was removed. `detail` is what the action leaves unsaid, such as:
+
+| Action     | `detail`                                                      |
+| ---------- | ------------------------------------------------------------- |
+| `update`   | `{ revision }` when the save restored that version            |
+| `delete`   | `{ edit: true }` when it dropped the edit of a file entry     |
+| `menu`     | `{ name, change }`, the change `create`, `update` or `delete` |
+| `redirect` | `{ from, change }`, the change `save` or `delete`             |
+
+The rows hold emails and names, so the log asks both `Cms::settings` and `Cms::users`, which admins have. It shows the rows of its own site alone. An entry the reader may not `Cms::readDrafts` is `another entry`, and the log filtered by it is a 403. On the base host the rows of the action `platform`, which name other sites, are for the platform role.
 
 ### The media library
 
@@ -716,7 +779,7 @@ A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` 
 | `Cms::menus`, `Cms::redirects`, `Cms::collections` | yes   | yes    | no          | no          |
 | `Cms::users`, `Cms::settings`                      | yes   | no     | no          | no          |
 
-Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`, and so does every `c/<collection>` before its own action, so a member without it gets 403 for a collection the site does not have too. No refusal names an entry the request did not name. The page of the admin holds the collections and their schemas only for a member who may `Cms::read`. Its navigation shows the menus, the redirects and the users to those who may edit them.
+Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`, and so does every `c/<collection>` before its own action, so a member without it gets 403 for a collection the site does not have too. No refusal names an entry the request did not name. The page of the admin holds the collections and their schemas only for a member who may `Cms::read`. Its navigation shows the menus, the redirects and the users to those who may edit them, and the audit log to those who may read it.
 
 The schema declares everything in the namespace `Cms`, so an app may have a `User`, a `Tenant` or a `publish` of its own beside it. A policy writes the full name, `Cms::User` and `Cms::Action::"publish"`, and code the name `Cms::publish`:
 

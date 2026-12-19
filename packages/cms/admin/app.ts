@@ -2,6 +2,7 @@ import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import type { AdminState } from "../src/server/admin/shell.ts"
 import { createApi, type Fetcher } from "./api.ts"
+import { auditPage } from "./audit.ts"
 import { collectionsPage } from "./collections.ts"
 import { dashboardPage } from "./dashboard.ts"
 import { el } from "./dom.ts"
@@ -11,24 +12,29 @@ import { createMediaClient } from "./media-client.ts"
 import { mediaPage } from "./media.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
+import { revisionsPage } from "./revisions.ts"
 import { settingsPage } from "./settings.ts"
 import { allSitesLink } from "./sites.ts"
+import { trashPage } from "./trash.ts"
 import { usersPage } from "./users.ts"
 
 export type AdminPage =
   | { name: "dashboard" }
   | { name: "list"; collection: string }
   | { name: "entry"; collection: string; id: string }
+  | { name: "revisions"; collection: string; id: string }
   | { name: "new"; collection: string }
   | { name: "collections" }
   | { name: "media" }
   | { name: "menus" }
   | { name: "redirects" }
+  | { name: "trash" }
+  | { name: "audit" }
   | { name: "settings" }
   | { name: "users" }
   | { name: "missing" }
 
-const PAGES = ["collections", "media", "menus", "redirects", "users", "settings"] as const
+const PAGES = ["collections", "media", "menus", "redirects", "trash", "audit", "users", "settings"] as const
 
 /** The page of a URL path below `base`. */
 export function pageOf(base: string, pathname: string): AdminPage {
@@ -39,6 +45,8 @@ export function pageOf(base: string, pathname: string): AdminPage {
   if (page) return { name: page }
   if (parts[0] === "c" && parts.length === 2) return { name: "list", collection: parts[1]! }
   if (parts[0] === "c" && parts.length === 3) return { name: "entry", collection: parts[1]!, id: parts[2]! }
+  if (parts[0] === "c" && parts.length === 4 && parts[3] === "revisions")
+    return { name: "revisions", collection: parts[1]!, id: parts[2]! }
   if (parts[0] === "new" && parts.length === 2) return { name: "new", collection: parts[1]! }
   return { name: "missing" }
 }
@@ -65,6 +73,8 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       ...(media ? [link("Media", "/media")] : []),
       ...(state.can.includes("Cms::menus") ? [link("Menus", "/menus")] : []),
       ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
+      link("Trash", "/trash"),
+      ...(state.can.includes("Cms::users") && state.can.includes("Cms::settings") ? [link("Audit log", "/audit")] : []),
       ...(state.can.includes("Cms::users") ? [link("Users", "/users")] : []),
       link("Settings", "/settings"),
       ...(state.platformRole
@@ -134,36 +144,42 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
               ? menusPage(context).element
               : page.name === "redirects"
                 ? redirectsPage(context).element
-                : page.name === "users"
-                  ? usersPage({ ...context, noInvites: state.noInvites }).element
-                  : page.name === "settings"
-                    ? settingsPage({
-                        doc,
-                        api,
-                        editable: state.can.includes("Cms::settings"),
-                        collections: state.collections,
-                        domains: state.domains === true,
-                        exports: state.exports === true,
-                      }).element
-                    : collection && page.name === "list"
-                      ? listPage({ ...context, collection }).element
-                      : collection && (page.name === "entry" || page.name === "new")
-                        ? editor(
-                            editorPage({
-                              ...context,
-                              collection,
-                              blocks: state.blocks,
-                              markdown: state.markdown === true,
-                              media,
-                              ...(page.name === "entry" ? { id: page.id } : {}),
-                              created: (path) => {
-                                if (own !== shows) return
-                                view.history.replaceState(null, "", `${state.base}${path}`)
-                                address = view.location.href
-                              },
-                            }),
-                          )
-                        : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
+                : page.name === "trash"
+                  ? trashPage({ ...context, collections: state.collections }).element
+                  : page.name === "audit"
+                    ? auditPage(context).element
+                    : page.name === "revisions"
+                      ? revisionsPage({ ...context, collection: page.collection, id: page.id }).element
+                      : page.name === "users"
+                        ? usersPage({ ...context, noInvites: state.noInvites }).element
+                        : page.name === "settings"
+                          ? settingsPage({
+                              doc,
+                              api,
+                              editable: state.can.includes("Cms::settings"),
+                              collections: state.collections,
+                              domains: state.domains === true,
+                              exports: state.exports === true,
+                            }).element
+                          : collection && page.name === "list"
+                            ? listPage({ ...context, collection }).element
+                            : collection && (page.name === "entry" || page.name === "new")
+                              ? editor(
+                                  editorPage({
+                                    ...context,
+                                    collection,
+                                    blocks: state.blocks,
+                                    markdown: state.markdown === true,
+                                    media,
+                                    ...(page.name === "entry" ? { id: page.id } : {}),
+                                    created: (path) => {
+                                      if (own !== shows) return
+                                      view.history.replaceState(null, "", `${state.base}${path}`)
+                                      address = view.location.href
+                                    },
+                                  }),
+                                )
+                              : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }
   view.addEventListener("popstate", () => {
