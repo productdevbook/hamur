@@ -9,7 +9,7 @@ import { runHandler } from "./handler.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
 import { linkRequest } from "./telemetry/request-id.ts"
-import type { SiteConfig } from "../config/types.ts"
+import type { SiteConfig } from "../shared/site.ts"
 
 const silent = { dev: false, warn: () => {} }
 const key = (fill: number) => btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => (fill * 31 + i * 7) & 0xff)))
