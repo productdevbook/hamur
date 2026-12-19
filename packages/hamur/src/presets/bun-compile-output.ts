@@ -1,10 +1,12 @@
 import { readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { join, relative, sep } from "node:path"
 import type { HamurContext } from "../build/context.ts"
+import { shownPath } from "../build/paths.ts"
 import { runBuild } from "../build/shared.ts"
+import { buildLogger } from "../log/index.ts"
 import { EMBEDDED_KEY } from "./embedded-key.ts"
 import type { PublicAssets } from "./public-assets.ts"
-import { DiagnosticError } from "../shared/diagnostic-link.ts"
+import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 import { isPublicPath } from "../shared/static.ts"
 
 /** What `hamur build` writes below `.output/` besides a preset's own files. */
@@ -44,7 +46,10 @@ async function embeddedModule(publicDir: string, table: PublicAssets["files"]): 
   )
 }
 
-/** The `Bun.build` options of the compile stage; `bytecode: true` is added unless `build.bytecode` is `false`; Bun writes ESM bytecode only into a compiled executable. */
+/**
+ * The `Bun.build` options of the compile stage. `build.bytecode` unset or `true` adds `bytecode: true`, which Bun writes for ESM only
+ * into a compiled executable; `"aot"` adds `compile.aot`, which Bun does not combine with bytecode.
+ */
 export function compileBuildOptions(
   { outputDir, bunCompile, build }: HamurContext["options"],
   entry: string,
@@ -55,8 +60,9 @@ export function compileBuildOptions(
     format: "esm",
     minify: false,
     sourcemap: "none",
-    ...(build.bytecode === false ? {} : { bytecode: true }),
+    ...(build.bytecode === false || build.bytecode === "aot" ? {} : { bytecode: true }),
     compile: {
+      ...(build.bytecode === "aot" ? { aot: true } : {}),
       ...(bunCompile.target ? { target: bunCompile.target } : {}),
       outfile: join(outputDir, executableName(bunCompile)),
       autoloadDotenv: false,
@@ -67,14 +73,40 @@ export function compileBuildOptions(
 }
 
 const BYTECODE_HINT = "; set build.bytecode to false to build the executable without bytecode"
+const AOT_HINT = "; set build.bytecode to true to build the executable with bytecode instead"
 
-function withBytecodeHint(error: unknown): unknown {
+function withHint(error: unknown, hint: string): unknown {
   if (error instanceof DiagnosticError)
     return error.code === "HAMUR_E1178"
-      ? new DiagnosticError("HAMUR_E1178", error.text + BYTECODE_HINT, { cause: error })
+      ? new DiagnosticError("HAMUR_E1178", error.text + hint, { cause: error })
       : error
-  if (error instanceof Error) return new Error(error.message + BYTECODE_HINT, { cause: error })
-  return new Error(String(error) + BYTECODE_HINT, { cause: error })
+  if (error instanceof Error) return new Error(error.message + hint, { cause: error })
+  return new Error(String(error) + hint, { cause: error })
+}
+
+const EXCERPT = 160
+
+/** Warnings Hamur's own server code causes on paths this preset never takes: the code, and a text of the message or of the source beside it. */
+const OWN_AOT_WARNINGS: readonly (readonly [code: string, text: string])[] = [
+  ["TS100098", "public-assets.json"],
+  ["TS100064", "cloudflare:workers"],
+]
+
+/** The warnings of an ahead-of-time compile that succeeded, each `<file>:<line>:<column>: <message>` and its source cut around the column, since the bundle is minified. */
+export function aotWarnings(
+  rootDir: string,
+  logs: readonly Pick<BuildMessage, "level" | "message" | "position">[],
+): string[] {
+  return logs
+    .filter((log) => log.level === "warning")
+    .map(({ message, position }) => {
+      if (!position?.file) return message
+      const from = Math.max(0, position.column - 1 - EXCERPT / 2)
+      const excerpt = (position.lineText ?? "").slice(from, from + EXCERPT).trim()
+      const line = `${shownPath(rootDir, position.file)}:${position.line}:${position.column}: ${message}`
+      return excerpt ? `${line}\n  ${excerpt}` : line
+    })
+    .filter((line) => !OWN_AOT_WARNINGS.some(([code, text]) => line.includes(code) && line.includes(text)))
 }
 
 /**
@@ -97,16 +129,33 @@ export async function finalizeBunCompile(hamur: HamurContext): Promise<void> {
       "",
     ].join("\n"),
   )
+  const { bytecode } = hamur.options.build
+  let logs: Bun.BuildOutput["logs"]
   try {
-    await runBuild(compileBuildOptions(hamur.options, entry), "compile", hamur)
+    ;({ logs } = await runBuild(compileBuildOptions(hamur.options, entry), "compile", hamur))
   } catch (error) {
-    if (hamur.options.build.bytecode === false) throw error
-    throw withBytecodeHint(error)
+    if (bytecode === false) throw error
+    throw withHint(error, bytecode === "aot" ? AOT_HINT : BYTECODE_HINT)
   }
+  const warnings = bytecode === "aot" ? aotWarnings(hamur.options.rootDir, logs) : []
+  if (warnings.length)
+    buildLogger("hamur").warn(diagnostic("HAMUR_W2487", diagnostic("HAMUR_W2487", { warnings: warnings.join("\n") })))
   await rm(server, { recursive: true, force: true })
 }
 
-/** What an executable cannot take: an external package, a second bundle, a name Hamur writes itself. */
+/** The error of a `bunCompile.target` whose system or processor is not the build's, the only one Bun compiles ahead of time for; the libc is left to Bun. */
+export function aotTargetProblem(
+  target: Bun.Build.CompileTarget | undefined,
+  { platform, arch }: { platform: string; arch: string } = process,
+): string | undefined {
+  if (target === undefined) return undefined
+  const host = `${platform === "win32" ? "windows" : platform}-${arch}`
+  const [, system, processor] = target.split("-")
+  if (`${system}-${processor === "aarch64" ? "arm64" : processor}` === host) return undefined
+  return `build.bytecode "aot" cannot build bunCompile.target ${JSON.stringify(target)} on ${host}: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true`
+}
+
+/** What an executable cannot take: an external package, a second bundle, a name Hamur writes itself, another platform compiled ahead of time. */
 export function bunCompileProblems(hamur: HamurContext): string[] {
   const problems: string[] = []
   for (const name of hamur.options.build?.external ?? [])
@@ -116,5 +165,9 @@ export function bunCompileProblems(hamur: HamurContext): string[] {
   const file = executableName(hamur.options.bunCompile)
   if (OUTPUT_ENTRIES.includes(file))
     problems.push(`bunCompile.name ${JSON.stringify(file)} is a file Hamur writes into .output/; choose another name`)
+  if (hamur.options.build?.bytecode === "aot") {
+    const problem = aotTargetProblem(hamur.options.bunCompile.target)
+    if (problem) problems.push(problem)
+  }
   return problems
 }

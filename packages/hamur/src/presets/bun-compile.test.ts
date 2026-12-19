@@ -6,7 +6,7 @@ import { createApp, freePort, serveOutput, type ServedOutput, type FakeApp } fro
 import { track } from "../../../../tests/utils/processes.ts"
 import { build } from "../build/build.ts"
 import { createContext } from "../build/context.ts"
-import { compileBuildOptions, executableName } from "./bun-compile-output.ts"
+import { aotTargetProblem, aotWarnings, compileBuildOptions, executableName } from "./bun-compile-output.ts"
 import { getPreset, resolveFeatures, selectPreset } from "./index.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
@@ -209,9 +209,154 @@ describe("build.bytecode", () => {
     }
   }, 120_000)
 
-  test("a value that is not a boolean fails at load", async () => {
-    const bad = await make(app, `, build: { bytecode: "yes" }`)
-    await expect(createContext({ rootDir: bad.root })).rejects.toThrow('build.bytecode must be a boolean (got "yes")')
+  test('a value that is not true, false or "aot" fails at load', async () => {
+    for (const value of [`"yes"`, "1", "null"]) {
+      const bad = await make(app, `, build: { bytecode: ${value} }`)
+      await expect(createContext({ rootDir: bad.root })).rejects.toThrow(
+        `build.bytecode must be true, false or "aot" (got ${value})`,
+      )
+    }
+  })
+
+  test('"aot" compiles ahead of time, without bytecode', async () => {
+    const created = await make(app, `, build: { bytecode: "aot" }`)
+    const options = compileBuildOptions((await createContext({ rootDir: created.root })).options, "entry.mjs")
+    expect(options).not.toHaveProperty("bytecode")
+    expect(options).toMatchObject({
+      target: "bun",
+      compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false, autoloadTsconfig: false },
+    })
+    for (const extra of ["", `, build: { bytecode: true }`, `, build: { bytecode: false }`]) {
+      const other = await createContext({ rootDir: (await make(app, extra)).root })
+      expect(compileBuildOptions(other.options, "entry.mjs").compile).not.toHaveProperty("aot")
+    }
+  })
+
+  test('"aot" fails on another preset', async () => {
+    for (const preset of ["bun", "node"]) {
+      const other = await createApp(
+        app,
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", build: { bytecode: "aot" } }));`,
+      )
+      await expect(build(await createContext({ rootDir: other.root }))).rejects.toThrow(
+        'build.bytecode "aot" needs the bun-compile preset: Bun compiles ahead of time only into an executable',
+      )
+    }
+  })
+
+  test('"aot" takes a target of the build\'s own system and processor only', () => {
+    const linux = { platform: "linux", arch: "x64" }
+    for (const target of [undefined, "bun-linux-x64", "bun-linux-x64-musl", "bun-linux-x64-baseline"] as const)
+      expect(aotTargetProblem(target, linux)).toBeUndefined()
+    expect(aotTargetProblem("bun-darwin-aarch64", { platform: "darwin", arch: "arm64" })).toBeUndefined()
+    expect(aotTargetProblem("bun-linux-arm64", { platform: "linux", arch: "arm64" })).toBeUndefined()
+    expect(aotTargetProblem("bun-windows-x64", { platform: "win32", arch: "x64" })).toBeUndefined()
+    expect(aotTargetProblem("bun-linux-arm64", linux)).toBe(
+      'build.bytecode "aot" cannot build bunCompile.target "bun-linux-arm64" on linux-x64: Bun compiles ahead of time only for the platform the build runs on; build on that platform, or set build.bytecode to true',
+    )
+    expect(aotTargetProblem("bun-darwin-x64", linux)).toContain('"bun-darwin-x64" on linux-x64')
+    expect(aotTargetProblem("bun-linux-x64", { platform: "win32", arch: "x64" })).toContain("on windows-x64")
+  })
+
+  test('"aot" with a target of another system fails before anything is built', async () => {
+    const target = process.platform === "darwin" ? "bun-linux-x64" : "bun-darwin-arm64"
+    const created = await make(app, `, build: { bytecode: "aot" }, bunCompile: { target: "${target}" }`)
+    const context = await createContext({ rootDir: created.root })
+    const spy = spyOn(Bun, "build")
+    try {
+      await expect(build(context)).rejects.toThrow(`build.bytecode "aot" cannot build bunCompile.target "${target}"`)
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  test('a failed compile with "aot" names bytecode as the way out, without a retry', async () => {
+    const real = Bun.build.bind(Bun)
+    let compiles = 0
+    const message = "TS100057: too large"
+    const refusal = { level: "error", message, position: null, toString: () => `BuildMessage: ${message}` }
+    const spy = spyOn(Bun, "build").mockImplementation((config: Bun.BuildConfig) => {
+      if (!config.compile) return real(config)
+      compiles++
+      return Promise.resolve({ success: false, outputs: [], logs: [refusal] } as unknown as Bun.BuildOutput)
+    })
+    try {
+      const created = await make(app, `, build: { bytecode: "aot" }`)
+      const failure = (await build(await createContext({ rootDir: created.root })).catch(
+        (error: unknown) => error,
+      )) as Error
+      expect(failure).toMatchObject({ code: "HAMUR_E1178" })
+      expect(failure.message).toContain("TS100057: too large")
+      expect(failure.message).toContain(
+        "; set build.bytecode to true to build the executable with bytecode instead; see ",
+      )
+      expect(compiles).toBe(1)
+    } finally {
+      spy.mockRestore()
+    }
+  }, 120_000)
+
+  test('the warnings of a compile with "aot" are printed as one', async () => {
+    const real = Bun.build.bind(Bun)
+    const logs = [
+      { level: "warning", message: "TS100064: this import path isn't a constant", position: null },
+      { level: "warning", message: "TS100080: this hooks the module loader", position: null },
+    ]
+    const spy = spyOn(Bun, "build").mockImplementation((config: Bun.BuildConfig) =>
+      config.compile
+        ? Promise.resolve({ success: true, outputs: [], logs } as unknown as Bun.BuildOutput)
+        : real(config),
+    )
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const printed = async (bytecode: string) => {
+        warn.mockClear()
+        const created = await make(app, `, build: { bytecode: ${bytecode} }`)
+        await build(await createContext({ rootDir: created.root }))
+        return warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("HAMUR_W2487"))
+      }
+      const lines = await printed(`"aot"`)
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain(
+        "Bun's ahead-of-time compiler warns about code that may fail when it runs:\nTS100064: this import path isn't a constant\nTS100080: this hooks the module loader\nRequest those routes from the executable before you deploy it, or set build.bytecode to true; see ",
+      )
+      expect(await printed("true")).toEqual([])
+    } finally {
+      warn.mockRestore()
+      spy.mockRestore()
+    }
+  }, 120_000)
+
+  test("a warning is shown with its place and the source around the column, and Hamur's own are left out", () => {
+    const lineText = `${"a".repeat(500)}import(name)${"b".repeat(500)}`
+    const at = (message: string, text: string, column: number, level: BuildMessage["level"] = "warning") => ({
+      level,
+      message,
+      position: {
+        file: "/app/.output/server/index.mjs",
+        namespace: "file",
+        line: 3,
+        column,
+        length: 1,
+        offset: 0,
+        lineText: text,
+      },
+    })
+    expect(
+      aotWarnings("/app", [
+        at("TS100064: this import path isn't a constant", lineText, 501),
+        at("TS100302: short", "fn.caller", 1),
+        { level: "warning", message: "no place", position: null },
+        at("TS100064: a report", lineText, 501, "verbose"),
+        at('TS100098: This reads "public-assets.json", but the executable has no file at that path', "x", 1),
+        at("TS100064: this import path isn't a constant", 'const s="cloudflare:workers";import(s)', 30),
+      ]),
+    ).toEqual([
+      `.output/server/index.mjs:3:501: TS100064: this import path isn't a constant\n  ${"a".repeat(80)}import(name)${"b".repeat(68)}`,
+      ".output/server/index.mjs:3:1: TS100302: short\n  fn.caller",
+      "no place",
+    ])
   })
 
   test("the executable built with the default bytecode answers /", async () => {
