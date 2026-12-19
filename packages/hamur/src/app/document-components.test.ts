@@ -3,7 +3,14 @@ import type { MdRoot } from "../markdown/ast.ts"
 import { appGlobal } from "../shared/app-id.ts"
 import type { AppContext } from "./app.ts"
 import { documentComponents, documentFiles, loadDocument, type DocumentFiles } from "./document-components.ts"
-import { documentReady, documentsSettled, renderedDocumentComponents, startDocument } from "./document-names.ts"
+import {
+  documentBridge,
+  documentReady,
+  documentsSettled,
+  renderedDocumentComponents,
+  startDocument,
+  type ChunkStyles,
+} from "./document-names.ts"
 
 const doc = (...names: string[]): MdRoot => ["root", {}, ...names.map((name): MdRoot[2] => [name, {}, "text"])]
 
@@ -97,6 +104,22 @@ test("the same document gets the same promise until its files loaded, and each f
   expect(documentComponents(undefined, doc("alert"), files, undefined).loading).toBeUndefined()
 })
 
+test("a document keeps its promise while some of its files are there", async () => {
+  const alert = Promise.withResolvers<{ default: string }>()
+  const card = Promise.withResolvers<{ default: string }>()
+  const files = documentFiles({ alert: () => alert.promise, card: () => card.promise })
+  const render = () => documentComponents<string>(undefined, doc("alert", "card"), files, undefined)
+  const first = render()
+  alert.resolve({ default: "alert" })
+  await Bun.sleep(0)
+  const between = render()
+  expect(between.components).toEqual({ alert: "alert" })
+  expect(between.loading).toBe(first.loading!)
+  card.resolve({ default: "card" })
+  await first.loading
+  expect(render()).toEqual({ components: { alert: "alert", card: "card" } })
+})
+
 test("loadDocument loads what a document names, and nothing for a name without a file", async () => {
   const { loads, files } = list(["alert", "badge"])
   await loadDocument({ ast: doc("alert", "gone") })
@@ -172,6 +195,40 @@ test("the start loads the names of the payload, and a part that hydrates later w
   expect(documentReady()).toBeUndefined()
   expect(documentComponents<string>(undefined, doc("alert"), files, undefined)).toEqual({
     components: { alert: "file:alert" },
+  })
+})
+
+test("a navigation's names get their stylesheets linked and wait for them; the names of the document's own payload link none", async () => {
+  const links: Array<{ href: string; listeners: Record<string, () => void> }> = []
+  const createElement = () => {
+    const listeners: Record<string, () => void> = {}
+    return {
+      href: "",
+      listeners,
+      setAttribute() {},
+      addEventListener: (type: string, fn: () => void) => void (listeners[type] = fn),
+    }
+  }
+  const head = { append: (link: (typeof links)[number]) => void links.push(link) }
+  Object.assign(globalThis, {
+    document: { head, createElement, querySelector: () => null, querySelectorAll: () => [] },
+  })
+  const { files } = list(["alert", "badge"])
+  const styles = {
+    cssURL: async (key: string) => `/${key}.css`,
+    loadGraph: async () => ({ graph: { css: {}, styles: [] }, folder: "", query: "" }),
+  } as unknown as ChunkStyles
+  await startDocument(["alert"], () => styles)
+  expect(links).toEqual([])
+  let done = false
+  const navigation = documentBridge().load!(["alert", "badge"], false, true)!.then(() => void (done = true))
+  await Bun.sleep(5)
+  expect(links.map((link) => link.href)).toEqual(["/component/badge.css"])
+  expect(done).toBe(false)
+  links[0]!.listeners.load!()
+  await navigation
+  expect(documentComponents<string>(undefined, doc("badge"), files, undefined).components).toEqual({
+    badge: "file:badge",
   })
 })
 
