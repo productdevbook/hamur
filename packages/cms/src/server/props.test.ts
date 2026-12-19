@@ -19,7 +19,7 @@ import type { AdminDeps } from "./admin/types.ts"
 import { createEntryCheck, createEntryStore, publishedEntries } from "./entries.ts"
 import { mergeRows } from "./mixed.ts"
 import { refuseDocuments, type AppBlocks } from "./props.ts"
-import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
+import { MarkdownTree } from "../../../adapter-html/src/markdown-tree.ts"
 import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 
@@ -565,7 +565,7 @@ describe("a read", () => {
       `${line}a slot "href", which cannot be the name of a slot; it is left out`,
       `${line}a slot "onclick", which cannot be the name of a slot; it is left out`,
     ])
-    const html = MarkdownRenderer({
+    const html = MarkdownTree({
       value: body as MdNode,
       components: {
         callout: (props) =>
