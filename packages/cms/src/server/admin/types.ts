@@ -12,6 +12,7 @@ import type { Announcement } from "../publish.ts"
 import type { TellReview } from "../review-notice.ts"
 import type { PlanLimits } from "../usage.ts"
 import type { DnsFetch } from "../dns.ts"
+import type { SiteLocales } from "../locales.ts"
 import type { AdminTenancy, CmsUsers } from "../../types.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
@@ -70,8 +71,8 @@ export interface AdminDeps {
   users?: CmsUsers
   /** `auth.redirect.login`, the app path of the app's sign-in page. */
   login: string
-  /** `path`, an app path, in the locale `code` through `@hamur/i18n`; unset without the module, `undefined` for a code it does not list. */
-  localePath?(event: HamurEvent, path: string, code: string): Promise<string> | undefined
+  /** The locales of `@hamur/i18n`; unset without the module, when no entry is linked as a translation. */
+  locales?: SiteLocales | undefined
   /** How a committed write is announced; default `enqueue("cms:announce", …)`. */
   announce?(announcement: Announcement | MenuAnnouncement | MediaAnnouncement): Promise<void>
   /** The collections of a site whose search index the last run could not store; none when it is not set. */

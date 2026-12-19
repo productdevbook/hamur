@@ -1,4 +1,5 @@
 /// <reference path="../env.d.ts" />
+import { locales } from "#hamur/cms/locales"
 import { connection } from "#hamur/cms/publish"
 import { admin, adminPath, baseURL, limits, login, tenancy, trailingSlash } from "#hamur/cms/tenancy"
 import { useDatabase } from "@hamur/db/server"
@@ -18,6 +19,7 @@ const options = {
   adminPath,
   trailingSlash,
   files: appFiles,
+  ...(locales ? { locales } : {}),
   outputAt,
 }
 const step = createRequestStep(options)

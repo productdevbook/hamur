@@ -86,7 +86,7 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 
 /**
  * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login`, whether the app has `auth.accessTokens`, and the Standard Schema
- * of each collection that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
+ * of each collection that has one, read from `content.config.ts` itself; `loadMail` of `mail`,
  * the `@hamur/mail/server`, of an app that has the module; `loadUsers` of `users`, the file of `cms.users`; `markdown`, what reads the source
  * of a document, in a build that runs on Bun.
  */
@@ -95,12 +95,10 @@ export function adminModule(
   { connection, mixed }: Pick<ResolvedCmsOptions, "connection" | "mixed">,
   contentConfig: string,
   {
-    i18n,
     mail,
     users,
     markdown,
   }: {
-    i18n?: string | undefined
     mail?: string | undefined
     users?: string | undefined
     markdown?: { file: string; syntax: MarkdownSyntax } | undefined
@@ -111,21 +109,12 @@ export function adminModule(
     ...(config.collections.length ? [`import contentConfig from ${JSON.stringify(contentConfig)};`] : []),
     `import { accessTokens } from "#hamur/auth/access-tokens";`,
     `import { redirect } from "#hamur/auth/guards";`,
-    ...(i18n === undefined
-      ? []
-      : [
-          `import { locales } from "#hamur/i18n/options";`,
-          `import { localePath as pathIn } from ${JSON.stringify(i18n)};`,
-        ]),
     "",
     `export const admin = ${JSON.stringify(config)};`,
     `export const connection = ${JSON.stringify(connection)};`,
     `export const maxRows = ${mixed.maxRows};`,
     "export const login = redirect.login;",
     "export const takesTokens = accessTokens !== undefined;",
-    i18n === undefined
-      ? "export const localePath = undefined;"
-      : "export const localePath = (event, path, code) => locales.some((locale) => locale.code === code) ? pathIn(event, path, code) : undefined;",
     mail === undefined
       ? "export const loadMail = undefined;"
       : `export const loadMail = () => import(${JSON.stringify(mail)});`,
@@ -141,6 +130,17 @@ export function adminModule(
     "",
   ].join("\n")
 }
+
+/** `#hamur/cms/locales`: the locales of the app and `localePath` of `i18n`, its `@hamur/i18n/server`. */
+export const localesModule = (i18n: string | undefined): string =>
+  i18n === undefined
+    ? "export const locales = undefined;\n"
+    : [
+        'import { defaultLocale, locales as list } from "#hamur/i18n/options";',
+        `import { localePath } from ${JSON.stringify(i18n)};`,
+        "export const locales = { list, defaultLocale, localePath };",
+        "",
+      ].join("\n")
 
 /**
  * The admin at `cms.admin.path`: its chunks from `admin-dist/` and what its answers read; the door's plugin keeps its answers out
@@ -186,6 +186,11 @@ export function setupAdmin(
   const runsOnBun = runtimeName(hamur.options.preset) === "bun" || hamur.options.dev
   const { autolinks, hardSoftBreaks, wikiLinks } = hamur.options.markdown
   addTemplate({
+    filename: "cms/locales",
+    server: true,
+    getContents: async (_hamur, module) => localesModule(i18n && module.importPath(i18n)),
+  })
+  addTemplate({
     filename: "cms/admin",
     server: true,
     getContents: async (_hamur, module) => {
@@ -198,7 +203,6 @@ export function setupAdmin(
         ...(isSeparate(options, hamur) ? { separate: true } : {}),
       }
       return adminModule(config, { connection, mixed }, module.importPath(join(rootDir, "content.config.ts")), {
-        i18n: i18n && module.importPath(i18n),
         mail: mail && module.importPath(mail),
         users: usersFile && module.importPath(usersFile),
         markdown: runsOnBun

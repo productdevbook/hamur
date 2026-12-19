@@ -27,6 +27,8 @@ import type { CollectionReader } from "./collections.ts"
 import { feedPath, readFeeds, type Answered, type Feed } from "./feeds.ts"
 import { createLeaveOut, entryPart } from "./left-out.ts"
 import { liveTerms } from "./live.ts"
+import { localeOf, pagesFor, type SiteLocales } from "./locales.ts"
+import type { MixedFiles } from "./mixed-files.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
 import { settingsOf } from "./tenants.ts"
@@ -62,6 +64,10 @@ export interface OutputOptions {
   /** Whether the app answers a path itself, which no feed takes. */
   answered?: Answered
   query(event: HamurEvent, collection: string): PageQuery
+  /** The locales of `@hamur/i18n`, in whose paths the pages of the entries are. */
+  locales?: SiteLocales
+  /** The file entries of the collections of files and rows, whose locale no row says. */
+  files?: MixedFiles
   database(): Database
   /** `blocksFingerprint` of the build: what is written of a body is stored for the blocks it was checked with. */
   blocksFingerprint?: string
@@ -74,11 +80,14 @@ export interface OutputOptions {
   llmsFull: Readonly<Record<string, string>>
 }
 
-/** A published page of a db collection: where it is read from, its path and its row's `published_at`. */
+/** A published page of a db collection: the entry it is read from, its path in the entry's locale and its row's `published_at`. */
 export interface PagePath {
   collection: string
+  id: string
   path: string
   lastmod?: string
+  /** The entry's page in each locale that has one, itself among them; left out for an entry in one locale. */
+  alternates?: Array<{ hreflang: string; href: string }>
 }
 
 /** An output a path answers: what a person calls it, and its answer. */
@@ -161,7 +170,7 @@ function feedRows(tenant: string, collections: readonly string[], now: Date, lim
       return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
-    const select = ["collection", "id", "path", "data", "published_at"].map(column).join(", ")
+    const select = ["collection", "id", "path", "locale", "data", "published_at"].map(column).join(", ")
     const terms = [
       `${column("tenant_id")} = ${bound(tenant)}`,
       `${column("collection")} IN (${collections.map(bound).join(", ")})`,
@@ -176,7 +185,14 @@ function feedRows(tenant: string, collections: readonly string[], now: Date, lim
   })
 }
 
-type FeedRow = { collection: string; id: string; path: string; data: Record<string, unknown>; published_at: unknown }
+interface FeedRow {
+  collection: string
+  id: string
+  path: string
+  locale: string
+  data: Record<string, unknown>
+  published_at: unknown
+}
 
 /** The `limit` latest published rows no access rule protects, read on past the protected ones to `FEED_ROWS_MAX` rows. */
 async function latestRows(db: Database, tenant: string, collections: readonly string[], now: Date, limit: number) {
@@ -191,7 +207,7 @@ async function latestRows(db: Database, tenant: string, collections: readonly st
       if (seen.has(key) || !isOpen(path)) continue
       seen.add(key)
       const data = (json(db, row.data) ?? {}) as Record<string, unknown>
-      open.push({ collection, id, path, data, published_at: row.published_at })
+      open.push({ collection, id, path, locale: String(row.locale), data, published_at: row.published_at })
     }
     if (rows.length < size) break
   }
@@ -211,6 +227,8 @@ export function createOutputs({
   collections: made,
   answered,
   query,
+  locales,
+  files,
   database,
   baseURL,
   adminPath,
@@ -218,6 +236,7 @@ export function createOutputs({
   llmsFull,
   blocksFingerprint = "",
 }: OutputOptions) {
+  const base = baseURL.replace(/\/+$/, "")
   const leaveOut = createLeaveOut(database)
   const markdown = (body: unknown) => stringifyMarkdown(withoutHeadingLinks(body as MdRoot), { unwritten: "text" })
 
@@ -230,8 +249,70 @@ export function createOutputs({
     ...(await madePages(tenant)).map(({ name }) => name),
   ]
 
+  /** Which locales have their pages on a domain other than the request's, which an answer kept for one domain must not be read for on another. */
+  const domainsOf = async (event: HamurEvent): Promise<string[]> => {
+    if (!locales) return []
+    const pages = pagesFor(event, locales, baseURL)
+    return Promise.all(locales.list.map(async ({ code }) => (await pages.at("/", code)).origin))
+  }
+
+  /** The open pages of one collection, those in a locale of another domain as alternates alone. */
+  async function localizedPages(
+    event: HamurEvent,
+    collection: string,
+    entries: ReadonlyArray<{ id: string; path: string }>,
+    rows: ReadonlyMap<string, { locale: string; source: string | undefined; lastmod: string | undefined }>,
+  ): Promise<PagePath[]> {
+    const places = pagesFor(event, locales, baseURL)
+    const fromFiles = new Map(
+      locales && files?.collections.includes(collection)
+        ? (await files.files(collection)).map((file) => [file.id, (file as unknown as { locale?: string }).locale])
+        : [],
+    )
+    const found = await Promise.all(
+      entries.map(async ({ id, path }) => {
+        const row = rows.get(id)
+        const locale = row?.locale || fromFiles.get(id)
+        return { id, stored: path, locale, root: row?.source ?? id, row, place: await places.at(path, locale) }
+      }),
+    )
+    const open = found.filter(({ stored, place }) => isOpen(stored) && isOpen(place.path))
+    const groups = Map.groupBy(open, ({ root }) => root)
+    const alternatesOf = (root: string) => {
+      const group = groups.get(root)!
+      if (!locales || group.length < 2) return undefined
+      const inLocale = (code: string) =>
+        group.find(({ locale }) => localeOf(locale, locales.defaultLocale) === code)?.place
+      const links = [
+        ...locales.list.map(({ code, language = code }) => [language, inLocale(code)] as const),
+        ["x-default", inLocale(locales.defaultLocale)] as const,
+      ]
+      return links.flatMap(([hreflang, place]) =>
+        place ? [{ hreflang, href: place.origin ? `${place.origin}${base}${place.path}` : place.path }] : [],
+      )
+    }
+    return open.flatMap(({ id, root, row, place }): PagePath[] => {
+      if (place.origin !== "") return []
+      const alternates = alternatesOf(root)
+      return [
+        {
+          collection,
+          id,
+          path: place.path,
+          ...(row?.lastmod ? { lastmod: row.lastmod } : {}),
+          ...(alternates ? { alternates } : {}),
+        },
+      ]
+    })
+  }
+
   const pageList = defineCachedFunction(
-    async function cmsPages(tenant: string, _origin: string, fork: HamurEvent): Promise<PagePath[]> {
+    async function cmsPages(
+      tenant: string,
+      _origin: string,
+      _domains: readonly string[],
+      fork: HamurEvent,
+    ): Promise<PagePath[]> {
       const event = fillEvent(fork)
       const db = database()
       const now = new Date()
@@ -241,23 +322,29 @@ export function createOutputs({
             query(event, collection).select("id", "path").all(),
             db.sql<{
               id: unknown
+              locale: unknown
+              translation_of: unknown
               published_at: unknown
-            }>`select id, published_at from cms_entries where ${entryGates(collection, { tenant, drafts: false, now })}`,
+            }>`select id, locale, translation_of, published_at from cms_entries where ${entryGates(collection, { tenant, drafts: false, now })}`,
           ])
-          const published = new Map(rows.map((row) => [String(row.id), iso(row.published_at)]))
-          return entries.flatMap((entry): PagePath[] => {
+          const published = new Map(
+            rows.map((row) => [
+              String(row.id),
+              { locale: String(row.locale ?? ""), source: text(row.translation_of), lastmod: iso(row.published_at) },
+            ]),
+          )
+          const paged = entries.flatMap((entry) => {
             const path = pathOf(entry)
-            if (path === undefined || !isOpen(path)) return []
-            const lastmod = published.get(String((entry as { id?: unknown }).id))
-            return [{ collection, path, ...(lastmod ? { lastmod } : {}) }]
+            return path === undefined ? [] : [{ id: String((entry as { id?: unknown }).id), path }]
           })
+          return localizedPages(event, collection, paged, published)
         }),
       )
       return lists.flat()
     },
     {
       ...CACHE,
-      getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin]),
+      getKey: (_tenant, origin, domains, fork) => JSON.stringify([tenantKey(fork), origin, ...domains]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         ...(await pagesOf(tenant)).map((collection) => collectionTag(tenant, collection)),
@@ -271,17 +358,19 @@ export function createOutputs({
       _origin: string,
       path: string,
       collection: string,
+      id: string,
       fork: HamurEvent,
     ): Promise<string | null> {
-      const entry = (await query(fillEvent(fork), collection).path(path).first()) as Record<string, unknown> | undefined
+      const entry = (await query(fillEvent(fork), collection).where("id", "=", id).first()) as
+        Record<string, unknown> | undefined
       if (!entry || isEmpty(entry.body)) return null
-      const part = { tenant, collection, id: String(entry.id) }
+      const part = { tenant, collection, id }
       return (await entryPart(leaveOut, part, rawPath(path), () => markdown(entry.body))) ?? null
     },
     {
       ...CACHE,
-      getKey: (_tenant, origin, path, collection, fork) =>
-        JSON.stringify([tenantKey(fork), origin, path, collection, blocksFingerprint]),
+      getKey: (_tenant, origin, path, collection, id, fork) =>
+        JSON.stringify([tenantKey(fork), origin, path, collection, id, blocksFingerprint]),
       tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection), mediaTag(tenant)],
     },
   )
@@ -289,8 +378,14 @@ export function createOutputs({
   const dbSections = llms.sections.filter(({ entries }) => entries === undefined).map(({ collection }) => collection)
 
   const llmsFiles = defineCachedFunction(
-    async function cmsLlms(tenant: string, origin: string, fork: HamurEvent): Promise<{ index: string; full: string }> {
+    async function cmsLlms(
+      tenant: string,
+      origin: string,
+      _domains: readonly string[],
+      fork: HamurEvent,
+    ): Promise<{ index: string; full: string }> {
       const event = fillEvent(fork)
+      const pages = pagesFor(event, locales, baseURL)
       const site = useSiteConfig(event)
       const base = useSiteConfig()
       const own = (key: "name" | "description") => (site[key] === base[key] ? undefined : site[key])
@@ -307,11 +402,13 @@ export function createOutputs({
         const listed: Listed[] = []
         for (const entry of found) {
           const id = String(entry.id)
+          const stored = pathOf(entry)
+          const page = stored === undefined ? undefined : await pages.at(stored, text(entry.locale))
+          if (page?.origin) continue
           const one = await entryPart(leaveOut, { tenant, collection, id }, "/llms.txt", (): Listed | undefined => {
-            const path = pathOf(entry)
-            if (path === undefined || !isOpen(path)) return undefined
+            if (stored === undefined || !page || !isOpen(stored) || !isOpen(page.path)) return undefined
             const [title, description] = [text(entry.title), text(entry.description)]
-            return { collection, id, path, title, description, body: entry.body, built: false }
+            return { collection, id, path: page.path, title, description, body: entry.body, built: false }
           })
           if (one) listed.push(one)
         }
@@ -347,7 +444,8 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin, blocksFingerprint]),
+      getKey: (_tenant, origin, domains, fork) =>
+        JSON.stringify([tenantKey(fork), origin, blocksFingerprint, ...domains]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         mediaTag(tenant),
@@ -399,11 +497,16 @@ export function createOutputs({
     return read.feeds
   }
 
-  const base = baseURL.replace(/\/+$/, "")
-
   const feedOf = defineCachedFunction(
-    async function cmsFeed(tenant: string, origin: string, settings: Feed, fork: HamurEvent): Promise<FeedAnswer> {
+    async function cmsFeed(
+      tenant: string,
+      origin: string,
+      _domains: readonly string[],
+      settings: Feed,
+      fork: HamurEvent,
+    ): Promise<FeedAnswer> {
       const event = fillEvent(fork)
+      const pages = pagesFor(event, locales, baseURL)
       const site = useSiteConfig(event)
       const has = await pagesOf(tenant)
       const collections = settings.collections.filter((collection) => {
@@ -427,15 +530,16 @@ export function createOutputs({
           id: unknown
         }>)
           merged.set(`${collection}\0${String(entry.id)}`, entry)
-      const urlOf = (path: string) => new URL(`${origin}${base}${path}`).href
+      const urlOf = (path: string, on = origin) => new URL(`${on}${base}${path}`).href
       const items: FeedInput["items"][number][] = []
       for (const row of rows) {
+        const page = await pages.at(row.path, row.locale)
         const item = await entryPart(leaveOut, { ...row, tenant }, settings.path, () => {
           const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
           const description = text(fields.description)
           return {
             title: text(fields.title) ?? row.path,
-            link: urlOf(row.path),
+            link: urlOf(page.path, page.origin || origin),
             published: iso(row.published_at)!,
             ...(description ? { description } : {}),
           }
@@ -456,9 +560,9 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (_tenant, origin, settings, fork) =>
-        JSON.stringify([tenantKey(fork), origin, settings, blocksFingerprint]),
-      tags: (tenant, _origin, { collections }) => [
+      getKey: (_tenant, origin, domains, settings, fork) =>
+        JSON.stringify([tenantKey(fork), origin, settings, blocksFingerprint, ...domains]),
+      tags: (tenant, _origin, _domains, { collections }) => [
         settingsTag(tenant),
         ...collections.map((collection) => collectionTag(tenant, collection)),
       ],
@@ -480,13 +584,15 @@ export function createOutputs({
       return {
         name: `the site's ${file.slice(1)}`,
         respond: async () => {
-          const { index, full } = await llmsFiles(tenant, origin, fork)
+          const { index, full } = await llmsFiles(tenant, origin, await domainsOf(event), fork)
           return reply(event, file === "/llms.txt" ? index : full, TEXT)
         },
       }
     if (llms.raw && file.endsWith(".md")) {
-      const page = (await pageList(tenant, origin, fork)).find(({ path }) => rawPath(path) === file)
-      const markdown = page ? await markdownOf(tenant, origin, page.path, page.collection, fork) : null
+      const page = (await pageList(tenant, origin, await domainsOf(event), fork)).find(
+        ({ path }) => rawPath(path) === file,
+      )
+      const markdown = page ? await markdownOf(tenant, origin, page.path, page.collection, page.id, fork) : null
       if (page && markdown !== null)
         return {
           name: `the Markdown of ${page.path}`,
@@ -499,7 +605,7 @@ export function createOutputs({
     return {
       name: "a feed",
       respond: async () => {
-        const { input } = await feedOf(tenant, origin, settings, fork)
+        const { input } = await feedOf(tenant, origin, await domainsOf(event), settings, fork)
         const response = await feed(() => input)(undefined, { event } as Parameters<ReturnType<typeof feed>>[1])
         return event.request.method === "HEAD" ? new Response(null, { headers: response.headers }) : response
       },
@@ -528,12 +634,14 @@ export function createOutputs({
     /** The sitemap source's part `[offset, offset + limit)` of the site's published db pages, of `total`. */
     async sitemap(event: HamurEvent, { offset, limit }: { offset: number; limit: number }) {
       const { tenant, origin, fork } = siteOf(event)
-      const list = await pageList(tenant, origin, fork)
+      const list = await pageList(tenant, origin, await domainsOf(event), fork)
       return {
         total: list.length,
-        entries: list
-          .slice(offset, offset + limit)
-          .map(({ path, lastmod }) => ({ loc: path, ...(lastmod ? { lastmod } : {}) })),
+        entries: list.slice(offset, offset + limit).map(({ path, lastmod, alternates }) => ({
+          loc: path,
+          ...(lastmod ? { lastmod } : {}),
+          ...(alternates ? { alternates } : {}),
+        })),
       }
     },
   }

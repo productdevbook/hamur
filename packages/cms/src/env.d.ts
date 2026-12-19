@@ -67,8 +67,6 @@ declare module "#hamur/cms/admin" {
   export const takesTokens: boolean
   /** `cms.mixed.maxRows`: the rows one tenant may hold in a collection of files and rows. */
   export const maxRows: number
-  /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
-  export const localePath: import("./server/admin/types.ts").AdminDeps["localePath"]
   /** `@hamur/mail/server`; `undefined` without the module. */
   export const loadMail:
     (() => Promise<{ sendMail: NonNullable<import("./server/admin/types.ts").AdminDeps["mail"]> }>) | undefined
@@ -83,6 +81,11 @@ declare module "#hamur/cms/admin" {
     | undefined
   /** The Standard Schema of each collection the admin edits that has one. */
   export const schemas: Readonly<Record<string, import("hamur/server").StandardSchemaV1>>
+}
+
+declare module "#hamur/cms/locales" {
+  /** `i18n.locales`, `i18n.defaultLocale` and `localePath` of `@hamur/i18n/server`; `undefined` without the module. */
+  export const locales: import("./server/locales.ts").SiteLocales | undefined
 }
 
 declare module "#hamur/cms/search" {

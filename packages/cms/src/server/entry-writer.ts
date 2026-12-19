@@ -18,9 +18,9 @@ export interface CmsEntryInput {
 
 /** The changes of the entries of one collection; each takes the `version` the entry was read at. */
 export interface CmsEntryWriter {
-  /** A draft; `id` is a UUID when it is left out. */
+  /** A draft; `id` is a UUID when it is left out. With `translationOf`, an entry of the collection, it is its translation in `locale`. */
   create(
-    entry: CmsEntryInput & { id?: string; locale?: string; data: Record<string, unknown> },
+    entry: CmsEntryInput & { id?: string; locale?: string; translationOf?: string; data: Record<string, unknown> },
   ): Promise<{ id: string; version: number }>
   update(id: string, change: CmsEntryInput & { version: number }): Promise<{ version: number }>
   /** From `at`, scheduled when it is in the future, until `until`. */

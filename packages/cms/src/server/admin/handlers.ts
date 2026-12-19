@@ -5,7 +5,6 @@ import {
   connection,
   loadMail,
   loadUsers,
-  localePath,
   login,
   markdown,
   maxRows,
@@ -13,6 +12,7 @@ import {
   takesTokens,
 } from "#hamur/cms/admin"
 import { admin as adminURL, limits, tenancy } from "#hamur/cms/tenancy"
+import { locales } from "#hamur/cms/locales"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig, type HamurEvent } from "hamur/server"
 import { appFiles } from "../app-files.ts"
@@ -60,7 +60,7 @@ export const deps: AdminDeps = {
   media: mediaLibrary,
   limits,
   exports: siteExports,
-  ...(localePath ? { localePath } : {}),
+  locales,
   ...(tenancy ? { tenancy } : {}),
   siteOf: siteById,
   handoff: (event, tenant) => handoffURL(event, tenant, adminURL),

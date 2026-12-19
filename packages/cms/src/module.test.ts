@@ -201,6 +201,7 @@ test(
         "cms:0013_media_uploads.sql",
         "cms:0014_removed_tenants.sql",
         "cms:0015_usage_counts.sql",
+        "cms:0016_translations.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -224,6 +225,7 @@ test(
         "cms:0013",
         "cms:0014",
         "cms:0015",
+        "cms:0016",
       ])
     } finally {
       await db.close()
@@ -520,7 +522,7 @@ test(
 )
 
 test(
-  "the admin reads localePath from the app's own @hamur/i18n when it is in use, before or after cms()",
+  "the locales are those of the app's own @hamur/i18n when it is in use, before or after cms()",
   async () => {
     const i18n = `i18n({ locales: [{ code: "en", language: "en" }, { code: "fr", language: "fr" }], defaultLocale: "en" })`
     const sourceOf = async (calls: string[], cms: string) => {
@@ -531,16 +533,16 @@ test(
 import { defineModule } from ${JSON.stringify(join(PACKAGES, "hamur/src/kit/index.ts"))}
 `
       await Bun.write(config, `${imports}${text}`)
-      return (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/admin", "server")
+      return (await createContext({ rootDir: app.root })).vfs.source("#hamur/cms/locales", "server")
     }
     const calls = Object.values(CALLS)
     for (const source of [await sourceOf([...calls, i18n], "cms()"), await sourceOf(calls, `cms(), ${i18n}`)]) {
-      expect(source).toContain('import { locales } from "#hamur/i18n/options";')
-      expect(source).toMatch(/^import \{ localePath as pathIn \} from ".*i18n\/src\/server\/index\.ts";$/m)
+      expect(source).toContain('import { defaultLocale, locales as list } from "#hamur/i18n/options";')
+      expect(source).toMatch(/^import \{ localePath \} from ".*i18n\/src\/server\/index\.ts";$/m)
     }
-    expect(await sourceOf(calls, "cms()")).toContain("export const localePath = undefined;")
+    expect(await sourceOf(calls, "cms()")).toContain("export const locales = undefined;")
     const own = `defineModule({ meta: { name: "i18n" }, setup() {} })()`
-    expect(await sourceOf([...calls, own], "cms()")).toContain("export const localePath = undefined;")
+    expect(await sourceOf([...calls, own], "cms()")).toContain("export const locales = undefined;")
   },
   TIMEOUT,
 )

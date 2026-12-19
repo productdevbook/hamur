@@ -6,12 +6,19 @@ import { unlocked } from "./admin/domains.ts"
 import { statement, type Bind } from "./publish.ts"
 
 /** What each plan of `cms.plans` limits, by its name. */
-export type PlanLimits = Readonly<Record<string, Pick<CmsPlan, "entries" | "mediaBytes" | "users" | "requests">>>
+export type PlanLimits = Readonly<
+  Record<string, Pick<CmsPlan, "entries" | "mediaBytes" | "users" | "requests" | "locales">>
+>
 
 /** The key of a plan that limits each metric, in the order the admin shows them. */
 const LIMITED_BY = { entries: "entries", media_bytes: "mediaBytes", users: "users", requests: "requests" } as const
 
 export type UsageMetric = keyof typeof LIMITED_BY
+
+/** What a plan limits: the metrics, and the locales a site has entries in, which nothing counts beforehand. */
+const LIMITS = { ...LIMITED_BY, locales: "locales" } as const
+
+type Limited = keyof typeof LIMITS
 
 /** The metrics `cms_usage` keeps in one row a site; `requests` has a row a day. */
 export type Counter = Exclude<UsageMetric, "requests">
@@ -55,21 +62,21 @@ function heldTo(limits: PlanLimits, { id, plan }: Planned): string | undefined {
 }
 
 /** The limit the plan of `site` sets on a metric, `undefined` for none. */
-export function limitIn(limits: PlanLimits, site: Planned, metric: UsageMetric): number | undefined {
+export function limitIn(limits: PlanLimits, site: Planned, metric: Limited): number | undefined {
   const plan = heldTo(limits, site)
-  return plan === undefined ? undefined : limits[plan]![LIMITED_BY[metric]]
+  return plan === undefined ? undefined : limits[plan]![LIMITS[metric]]
 }
 
 /** Whether any plan limits the metric. */
-export const isLimited = (limits: PlanLimits, metric: UsageMetric): boolean =>
-  Object.values(limits).some((plan) => plan[LIMITED_BY[metric]] !== undefined)
+export const isLimited = (limits: PlanLimits, metric: Limited): boolean =>
+  Object.values(limits).some((plan) => plan[LIMITS[metric]] !== undefined)
 
 /** The limit the plan of `tenant` sets on a metric; the database is asked only when some plan limits it. */
 export async function limitOf(
   db: Database,
   tenant: string,
   limits: PlanLimits | undefined,
-  metric: UsageMetric,
+  metric: Limited,
 ): Promise<number | undefined> {
   if (!limits || !isLimited(limits, metric)) return undefined
   const row = await db.first<{ plan: string }>`SELECT plan FROM cms_tenants WHERE id = ${tenant}`
@@ -77,7 +84,7 @@ export async function limitOf(
 }
 
 /** The 403 of a write that would pass the limit of the site's plan. */
-export const overPlan = (limit: number, metric: "entries" | "users") =>
+export const overPlan = (limit: number, metric: "entries" | "users" | "locales") =>
   createError({
     status: 403,
     message: `This site's plan allows ${limit} ${metric}. Delete some or change the plan.`,

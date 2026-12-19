@@ -24,9 +24,9 @@ function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | un
 /** The limits of `cms.plans` a site's writes and requests are held to, by plan. */
 const planLimits = ({ plans }: ResolvedCmsOptions) =>
   Object.fromEntries(
-    Object.entries(plans).map(([name, { entries, mediaBytes, users, requests }]) => [
+    Object.entries(plans).map(([name, { entries, mediaBytes, users, requests, locales }]) => [
       name,
-      { entries, mediaBytes, users, requests },
+      { entries, mediaBytes, users, requests, locales },
     ]),
   )
 

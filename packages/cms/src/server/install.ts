@@ -1,6 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { blocks, blocksFingerprint } from "#hamur/cms/blocks"
 import { markdown, store } from "#hamur/cms/files"
+import { locales } from "#hamur/cms/locales"
 import { baseURL } from "#hamur/cms/tenancy"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
@@ -32,6 +33,7 @@ export const installEntries = (connection: string, maxValues?: number) =>
           schemaOf: (tag) => blockSchemas.get(tag),
           read: (ids) => mediaReader.files(event!, ids),
         }),
+        ...(locales ? { defaultLocale: locales.defaultLocale } : {}),
         ...(maxValues === undefined ? {} : { maxValues }),
       }),
       searchIndex: searchIndexes.reader,
