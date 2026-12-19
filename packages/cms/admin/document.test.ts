@@ -5,6 +5,7 @@ import {
   astOf,
   change,
   changeTable,
+  holderOf,
   indent,
   insert,
   insertNodes,
@@ -12,6 +13,7 @@ import {
   move,
   newTable,
   outdent,
+  paragraph,
   remove,
   retag,
   rootOf,
@@ -29,6 +31,22 @@ const nodes = (root: Block) => astOf(root).slice(2)
 const p = (...children: MdNode[]): MdNode => ["p", {}, ...children]
 const li = (...children: MdNode[]): MdNode => ["li", {}, ...children]
 const ul = (...items: MdNode[]): MdNode => ["ul", {}, ...items]
+
+test("the block that holds a place of the AST, in which an empty text has no node, and the place in that block", () => {
+  const opened = open(p("a"), ul(li("b", ["callout", { type: "tip" }], "c", ul(li(p("d"))))), ["callout", {}, p("e")])
+  const root = { ...opened, blocks: [paragraph(), ...opened.blocks!] }
+  const [, a, list, callout] = root.blocks
+  const at = (...path: Array<string | number>) => holderOf(root, path)
+  expect(at()).toEqual({ id: root.id, path: [] })
+  expect(at("children", 0, "props", "id")).toEqual({ id: a!.id, path: ["props", "id"] })
+  const item = ["children", 1, "children", 0] as const
+  expect(at(...item, "children", 1, "props", "type")).toEqual({
+    id: list!.blocks![0]!.blocks![0]!.id,
+    path: ["children", 1, "props", "type"],
+  })
+  expect(at(...item, "children", 3, "children", 0, "children", 0)).toEqual({ id: textId(root, "d"), path: [] })
+  expect(at("children", 2, "props", "title")).toEqual({ id: callout!.id, path: ["props", "title"] })
+})
 
 describe("a document read and written unchanged", () => {
   test("each block of the AST, lists in lists, tasks, slots, an image alone, HTML and a component without a schema", () => {

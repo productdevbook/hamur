@@ -1,10 +1,10 @@
 import type { AdminBlock, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
 import type { CursorPage } from "hamur/server"
-import { segment, type AdminApi, type Answer } from "./api.ts"
+import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
-import { editorField, entryForm, type Control, type FormContext } from "./form.ts"
+import { editorField, entryForm, issuesAt, type Control, type FormContext } from "./form.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
 
 export interface EditorContext {
@@ -63,8 +63,15 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
           ? "Not saved yet"
           : `${opened?.trashed ? "In the trash · " : ""}${status} · version ${version}${origin === undefined ? "" : ` · ${origin}`}`,
       )
-    const failed = (answer: Answer<unknown> & { ok: false }) => {
-      notice.replaceChildren(answer.message)
+    const refuse = (issues: readonly Issue[]) => {
+      body?.refuse(issuesAt(issues, "body"))
+      form.refuse(body ? issues.filter(({ path }) => path[0] !== "body") : issues)
+    }
+    const failed = (answer: Answer<unknown> & { ok: false }, act: string) => {
+      refuse(answer.issues ?? [])
+      notice.replaceChildren(
+        answer.message === "Forbidden" ? `You are not allowed to ${act} this entry` : answer.message,
+      )
       if (answer.status === 409 && id !== undefined)
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
@@ -114,16 +121,18 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const write = async (
       run: () => Promise<Answer<{ version: number; status?: string; state?: AdminEntry["state"] }>>,
       done: string,
+      act: string,
     ): Promise<boolean> => {
       const result = await run()
       if (!result.ok) {
-        failed(result)
+        failed(result, act)
         return false
       }
       version = result.data.version
       status = result.data.status ?? (origin === "file" ? "draft" : status)
       origin = stateText(result.data.state) ?? origin
       showState()
+      refuse([])
       notice.replaceChildren(done)
       return true
     }
@@ -142,13 +151,14 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         ...(sentBody === "null" ? {} : { body: JSON.parse(sentBody) }),
         ...(path && path.value !== "" ? { path: path.value } : {}),
       })
-      if (!answer.ok) return failed(answer)
+      if (!answer.ok) return failed(answer, "save")
       id = answer.data.id
       version = answer.data.version
       savedBody = sentBody
       heading.textContent = id
       for (const native of later) native.disabled = false
       showState()
+      refuse([])
       notice.replaceChildren("Saved")
       ctx.created?.(`/${target()}`)
       await readPage()
@@ -165,6 +175,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
             ...(sentBody === savedBody ? {} : { body: JSON.parse(sentBody) }),
           }),
         "Saved",
+        "save",
       )
       if (isSaved) savedBody = sentBody
       if (path?.value !== saved) await readPage()
@@ -177,14 +188,15 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
             ...(at.value ? { at: new Date(at.value).toISOString() } : {}),
           }),
         at.value ? "Scheduled" : "Published",
+        at.value ? "schedule" : "publish",
       )
     }
     const unpublish = async () => {
-      await write(() => api.send("POST", `${target()}/unpublish`, { version }), "Unpublished")
+      await write(() => api.send("POST", `${target()}/unpublish`, { version }), "Unpublished", "unpublish")
     }
     const trash = async () => {
       const result = await api.send<{ version: number }>("DELETE", target(), { version })
-      if (!result.ok) return failed(result)
+      if (!result.ok) return failed(result, "trash")
       ctx.open(`/${list}`)
     }
     const share = async () => {
@@ -193,7 +205,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         `${target()}/preview`,
         pageSent(page.value.trim(), own, doc.baseURI),
       )
-      if (!result.ok) return failed(result)
+      if (!result.ok) return failed(result, "share")
       const { href } = new URL(result.data.url, doc.baseURI)
       notice.replaceChildren("Preview link, open to anyone who has it for 24 hours: ", el(doc, "a", { href }, [href]))
     }

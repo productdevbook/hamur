@@ -245,6 +245,41 @@ describe("a value its control cannot show", () => {
   })
 })
 
+test("a refused value shows each issue beside the field it names, which it describes, until the next answer", () => {
+  const text = { type: "string" }
+  const links = { type: "array", items: { type: "object", properties: { url: text } } }
+  const form = entryForm(
+    ctx(),
+    { type: "object", properties: { title: text, seo: { type: "object", properties: { image: text } }, links } },
+    { title: "Hi", seo: {}, links: [{ url: "/a" }, { url: "b" }] },
+  )
+  doc.body.replaceChildren(form.element)
+  const refused = () =>
+    [...doc.body.querySelectorAll("[aria-invalid=true]")].map((input) => [
+      (input as HTMLInputElement).value,
+      doc.getElementById(input.getAttribute("aria-describedby")!)!.textContent,
+      input.closest(".cms-field")!.contains(doc.getElementById(input.getAttribute("aria-describedby")!)),
+    ])
+  form.refuse([
+    { message: "Too short", path: ["title"] },
+    { message: "Taken", path: ["title"] },
+    { message: "Required", path: ["seo", "image"] },
+    { message: "No path", path: ["links", 1, "url"] },
+    { message: "Not a field here", path: ["other", 0] },
+  ])
+  expect(refused()).toEqual([
+    ["Hi", "Too short; Taken", true],
+    ["", "Required", true],
+    ["b", "No path", true],
+  ])
+  expect(form.element.lastElementChild!.textContent).toBe("other.0: Not a field here")
+  form.refuse([{ message: "Not a path", path: ["links"] }])
+  expect(refused()).toEqual([])
+  expect([...doc.body.querySelectorAll(".cms-error")].map((line) => line.textContent)).toEqual(["Not a path"])
+  form.refuse([])
+  expect(doc.body.querySelector(".cms-error")).toBeNull()
+})
+
 test("the entry form is the schema's fields, labelled by title or key, each with its description", () => {
   const form = entryForm(
     ctx(),

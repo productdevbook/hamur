@@ -97,6 +97,29 @@ function blockOf(node: MdElement, known: ReadonlySet<string>): Block {
   return block(tag, props, { blocks: blocksOf(children, known) })
 }
 
+/** The block whose node holds `path` of the AST of `root`, and the path left in that node; a text without a paragraph has the one it stands in. */
+export function holderOf(
+  root: Block,
+  path: ReadonlyArray<string | number>,
+): { id: number; path: Array<string | number> } {
+  let one = root
+  let rest = [...path]
+  while (rest[0] === "children" && one.blocks) {
+    let index = Number(rest[1])
+    const child = one.blocks.find((each) => {
+      const { length } = nodesOf(each)
+      if (index < length) return true
+      index -= length
+      return false
+    })
+    if (!child) break
+    one = child
+    if (one.bare) break
+    rest = rest.slice(2)
+  }
+  return { id: one.id, path: rest }
+}
+
 export const rootOf = (value: MdRoot | undefined, known: ReadonlySet<string>): Block =>
   filled(block("root", value?.[1] ?? {}, { blocks: blocksOf((value?.slice(2) ?? []) as MdNode[], known) }))
 

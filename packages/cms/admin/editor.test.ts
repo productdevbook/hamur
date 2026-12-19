@@ -114,6 +114,24 @@ test("a save that changes the path reads the entry's page again, and leaves an a
   expect(await save("/again")).toBe("/list")
 })
 
+test("a refusal of the policies names what the member may not do", async () => {
+  const said = async (name: string, message: string) => {
+    await mount("page", [403, { message }])
+    byText(name).click()
+    for (let i = 0; i < 5; i++) await settle()
+    return doc.body.querySelector(".cms-notice")!.textContent
+  }
+  const acts: Array<[string, string]> = [
+    ["Save", "save"],
+    ["Publish", "publish"],
+    ["Unpublish", "unpublish"],
+    ["Share preview", "share"],
+    ["Move to trash", "trash"],
+  ]
+  for (const [name, act] of acts) expect(await said(name, "Forbidden")).toBe(`You are not allowed to ${act} this entry`)
+  expect(await said("Save", "You are not a member of this site.")).toBe("You are not a member of this site.")
+})
+
 const CALLOUT: AdminBlock = {
   name: "callout",
   schema: {
@@ -512,6 +530,60 @@ describe("the block editor", () => {
     expect(doc.activeElement as unknown).toBe(tools.at(-1))
     expect(tools.filter((one) => one.tabIndex === 0)).toEqual([tools.at(-1)!])
   })
+})
+
+test("a refused save shows each issue at its block, a prop's beside its field, until a save passes", async () => {
+  const body: MdNode[] = [
+    ["p", {}, "a"],
+    ["callout", { type: "tip", title: "Long" }, ["p", {}, "in ", ["callout", { type: "tip" }, "text"]]],
+  ]
+  let answer: [number, unknown] = [200, { version: 2 }]
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) return Response.json(answer[1], { status: answer[0] })
+    const entry = {
+      id: "hello",
+      collection: "posts",
+      locale: "",
+      path: "/hello",
+      data: {},
+      body: ["root", {}, ...body],
+    }
+    return Response.json({ entry, status: "draft", version: 1, trashed: false, page: "/hello" })
+  })
+  const collection = {
+    name: "posts",
+    type: "page" as const,
+    schema: { type: "object", properties: { summary: { type: "string" } } },
+  }
+  const page = editorPage({ doc, api, base: "/admin", collection, id: "hello", blocks: [CALLOUT], open: () => {} })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  const errors = () => [...doc.body.querySelectorAll(".cms-error")].map((line) => line.textContent)
+  const save = async (status: number, data: unknown) => {
+    answer = [status, data]
+    byText("Save").click()
+    for (let i = 0; i < 5; i++) await settle()
+  }
+  const at = ["body", "children", 1]
+  await save(422, {
+    message: "first",
+    issues: [
+      { message: "Too long", path: [...at, "props", "title"] },
+      { message: "Not here", path: [...at, "children", 0, "children", 1, "props", "type"] },
+      { message: "Required", path: ["summary"] },
+    ],
+  })
+  expect(doc.body.querySelector(".cms-notice")!.textContent).toBe("first")
+  const callout = doc.body.querySelector(".cms-component")!
+  const title = [...callout.querySelectorAll("input")].find((input) => input.value === "Long")!
+  expect([title.getAttribute("aria-invalid"), title.closest(".cms-field")!.lastElementChild!.textContent]).toEqual([
+    "true",
+    "Too long",
+  ])
+  expect(callout.querySelector(".cms-slot [data-block] > .cms-error")!.textContent).toBe("type: Not here")
+  expect(errors().toSorted()).toEqual(["Required", "Too long", "type: Not here"])
+  await save(200, { version: 2 })
+  expect([doc.body.querySelector(".cms-notice")!.textContent, errors()]).toEqual(["Saved", []])
 })
 
 describe("an entry in the editor", () => {

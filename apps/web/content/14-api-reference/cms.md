@@ -350,6 +350,8 @@ The body of an entry of a `page` collection and every rich text field are edited
 - **Keys** (Command on a Mac where it says Control): Control+B, I, E and K for bold, italic, code and a link, Control+Shift+X for strikethrough, Control+Z and Control+Shift+Z to undo and redo, Alt+Shift with the up and down arrows to move a block and with the right and left ones to nest an item or take it out. Tab leaves the text, and the arrows move in the toolbar.
 - **Pasted HTML** keeps the elements listed here with their `href`, `src`, `alt` and `title`; of any other element its text stays, and a script or a style leaves nothing.
 
+A save the server refuses shows each of its issues beside the field it names: an input of the form, a prop in the form of its block, or the block itself.
+
 A component is a block by its schema, with no second list to keep. The form of its props is built from the JSON Schema of `propsSchema`, with the fields of the table above, and its content is edited inside it. An export that is no [Standard Schema](https://standardschema.dev) fails the build with `HAMUR_E7127`. A `.vue` or `.svelte` component keeps the schema in a sibling `Callout.props.ts`:
 
 @include samples/cms/callout.ts

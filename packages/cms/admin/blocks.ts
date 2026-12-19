@@ -1,11 +1,13 @@
 import type { MdElement, MdNode, MdProps, MdRoot } from "hamur/markdown"
 import { allowedBlock, componentName, documentProblem, isComponent, placeText } from "../src/body.ts"
+import type { Issue } from "./api.ts"
 import { el } from "./dom.ts"
 import {
   astOf,
   block,
   change,
   changeTable,
+  holderOf,
   indent,
   insert,
   insertInline,
@@ -29,7 +31,7 @@ import {
   type Change,
   type Focus,
 } from "./document.ts"
-import { codeControl, entryForm, type Control, type FormContext } from "./form.ts"
+import { codeControl, entryForm, issuesAt, refusalLine, type Control, type FormContext } from "./form.ts"
 import {
   linkAt,
   marked,
@@ -132,7 +134,10 @@ function parsedPaste(view: Window & typeof globalThis, html: string): HTMLElemen
  */
 export function blockEditor(ctx: FormContext, label: string, value: unknown): Control {
   const problem = value === undefined || value === null ? undefined : documentProblem(value, [])
-  const asCode = (reason: string) => codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${reason}`)
+  const asCode = (reason: string): Control => {
+    const control = codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${reason}`)
+    return { ...control, refuse: refusalLine(ctx.doc, control.element) }
+  }
   if (problem) return asCode(`${problem.path.length ? `${placeText(problem.path)}: ` : ""}${problem.message}`)
   try {
     return documentEditor(ctx, label, (value ?? undefined) as MdRoot | undefined)
@@ -158,6 +163,8 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
   let step: { key: string; at: number } | undefined
   let elements = new Map<Block, HTMLElement>()
   const forms = new Map<number, { control: Control; last: string }>()
+  let sent = first
+  let refused: Array<Control["refuse"]> = []
 
   const surface = el(doc, "div", { class: "cms-blocks" })
   const panel = el(doc, "div", { class: "cms-panel" })
@@ -949,13 +956,39 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     if (to) run(() => (focusOn(to), refresh()))
   })
 
+  const refuse = (issues: readonly Issue[]) => {
+    for (const line of refused) line([])
+    for (const { control } of forms.values()) control.refuse([])
+    const found = new Map<number, Issue[]>()
+    for (const { message, path } of issues) {
+      const holder = holderOf(sent, path)
+      found.set(holder.id, [...(found.get(holder.id) ?? []), { message, path: holder.path }])
+    }
+    refused = [...found].map(([id, own]) => {
+      const form = forms.get(id)
+      form?.control.refuse(issuesAt(own, "props"))
+      const line = refusalLine(doc, surface.querySelector<HTMLElement>(`[data-block="${id}"]`) ?? element)
+      line(
+        own
+          .filter(({ path }) => !form || path[0] !== "props")
+          .map(({ message, path }) => {
+            const props = path.lastIndexOf("props")
+            return { message, path: props === -1 ? [] : path.slice(props + 1) }
+          }),
+      )
+      return line
+    })
+  }
+
   render()
   refresh()
   element.append(toolbar, panel, surface, status)
   return {
     element,
+    refuse,
     value: () => {
       readForms()
+      sent = root
       if (root === first && opened) return opened
       const ast = astOf(root)
       return ast.length > 2 ? ast : undefined
