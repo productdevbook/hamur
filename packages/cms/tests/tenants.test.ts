@@ -124,7 +124,7 @@ const API_WRITES: Array<{ route: string; ask: (owner: Site) => Ask; says: string
     ask: (o) => ({ path: API + "posts/" + only(o), method: "PATCH", json: { version: 2, data: { title: "Taken" } } }),
     says: "does not exist",
   },
-  ...(["publish", "unpublish"] as const).map((action) => ({
+  ...(["publish", "unpublish", "restore"] as const).map((action) => ({
     route: "POST /api/_cms/posts/<own>/" + action,
     ask: (o: Site): Ask => ({ path: API + "posts/" + only(o) + "/" + action, method: "POST", json: { version: 2 } }),
     says: "does not exist",

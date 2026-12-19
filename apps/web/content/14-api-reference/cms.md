@@ -194,33 +194,36 @@ A collection the site does not have, one of another site and one with `expose: f
 
 The same paths take writes, from a server with an [access token](/api-reference/auth#requireaccesstoken) of `@hamur/auth` or from a page of the site with the session of the signed-in user. They make the changes the admin makes, in the same [write batch](#publishing), with the same checks:
 
-| Route                                      | Body                                   | Answer                                                         |
-| ------------------------------------------ | -------------------------------------- | -------------------------------------------------------------- |
-| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }` | 201 `{ id, version }`: a draft                                 |
-| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`     | 200 `{ version }`                                              |
-| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`             | 200 `{ version, status }`; an `at` later than now schedules it |
-| `POST …/<id>/unpublish`                    | `{ version }`                          | 200 `{ version, status }`                                      |
-| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                          | 200 `{ version }`: it is in the trash                          |
-| `DELETE …/<id>?purge=1`                    | `{ version }`                          | 200 `{ id }`: an entry that is in the trash already is gone    |
+| Route                                      | Body                                   | Answer                                                                  |
+| ------------------------------------------ | -------------------------------------- | ----------------------------------------------------------------------- |
+| `POST /api/_cms/<collection>`              | `{ id?, path?, locale?, data, body? }` | 201 `{ id, version }`: a draft                                          |
+| `PATCH /api/_cms/<collection>/<id>`        | `{ version, data?, body?, path? }`     | 200 `{ version }`                                                       |
+| `POST /api/_cms/<collection>/<id>/publish` | `{ version, at?, until? }`             | 200 `{ version, status }`; an `at` later than now schedules it          |
+| `POST …/<id>/unpublish`                    | `{ version }`                          | 200 `{ version, status }`                                               |
+| `DELETE /api/_cms/<collection>/<id>`       | `{ version }`                          | 200 `{ version }`: it is in the trash                                   |
+| `POST …/<id>/restore`                      | `{ version }`                          | 200 `{ version, status }`: it is out of the trash, in the status it had |
+| `DELETE …/<id>?purge=1`                    | `{ version }`                          | 200 `{ id }`: an entry that is in the trash already is gone             |
 
 `data` is the whole form, as in the admin: a field it leaves out is dropped. `version` is the version the caller last read or wrote. A `/` in an id is written `%2F`.
+
+No read shows an entry in the trash, so keep the `version` the `DELETE` answered: the restore takes it. A published entry is public again at once, and a scheduled one whose time has passed is published by the next sweep. The delete of a file entry in a [collection of files and rows](#collections-of-files-and-rows) hides it and puts nothing in the trash, so its restore answers 409 `docs/a is not in the trash`. It comes back once its row is deleted from `cms_entries`, which no route of this API does.
 
 @include samples/cms/write-api.sh
 
 An app turns tokens on with [`auth.accessTokens`](/api-reference/auth) and makes one with `createAccessToken`. The caller is the token's user, and has the rights its membership gives it at that moment: a changed role, a removed member and a revoked token count on the next request. A request with an `Authorization: Bearer` header is the token's alone and needs no `Origin`; a session next to it is not used. Without the header the session is, and a write the browser sends from another origin is refused.
 
-| Refusal                                                                                                | Status | Answer                                                |
-| ------------------------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------- |
-| No session and no token, or a token that is unknown, expired or revoked                                | 401    | `{"message":"Unauthorized"}`                          |
-| A token or a session of another site                                                                   | 401    | `{"message":"This token is not valid for this site"}` |
-| A user who is no member of the site                                                                    | 403    | `{"message":"You are not a member of this site."}`    |
-| What the [policies](#roles-and-policies) refuse                                                        | 403    | `{"message":"Forbidden"}`                             |
-| A session's write from another origin                                                                  | 403    | `{"message":"Cross-origin request blocked"}`          |
-| No such entry or collection                                                                            | 404    | `{"message":"posts/a does not exist"}`                |
-| Another version, an id or a path that is taken, a move the status refuses, or a purge before the trash | 409    | `{"message"}` with the reason                         |
-| A body over `server.maxBodySize` or an entry over 1.9 MB                                               | 413    | `{"message"}`                                         |
-| A body that is not `application/json`                                                                  | 415    | `{"message":"CMS writes take application/json"}`      |
-| `data` the schema refuses                                                                              | 422    | `{"message","issues":[{"message","path"}]}`           |
+| Refusal                                                                                                                                 | Status | Answer                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------- |
+| No session and no token, or a token that is unknown, expired or revoked                                                                 | 401    | `{"message":"Unauthorized"}`                          |
+| A token or a session of another site                                                                                                    | 401    | `{"message":"This token is not valid for this site"}` |
+| A user who is no member of the site                                                                                                     | 403    | `{"message":"You are not a member of this site."}`    |
+| What the [policies](#roles-and-policies) refuse                                                                                         | 403    | `{"message":"Forbidden"}`                             |
+| A session's write from another origin                                                                                                   | 403    | `{"message":"Cross-origin request blocked"}`          |
+| No such entry or collection                                                                                                             | 404    | `{"message":"posts/a does not exist"}`                |
+| Another version, an id or a path that is taken, a move the status refuses, or a purge or a restore of an entry that is not in the trash | 409    | `{"message"}` with the reason                         |
+| A body over `server.maxBodySize` or an entry over 1.9 MB                                                                                | 413    | `{"message"}`                                         |
+| A body that is not `application/json`                                                                                                   | 415    | `{"message":"CMS writes take application/json"}`      |
+| `data` the schema refuses                                                                                                               | 422    | `{"message","issues":[{"message","path"}]}`           |
 
 The API counts no requests of its own. Give it the limit your app needs with a [route rule](/route-rules), counted per site:
 
@@ -290,6 +293,8 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 ### Singletons
 
 A collection made in the admin as a singleton ("One entry" at `/collections`) holds one entry with the id `main`: a create without an id makes it, and one with another id answers 409 `header is a singleton; its one entry is header/main`. A collection that holds another entry is not made one: 409 `events holds 1 entry beside events/main; a singleton holds events/main alone`. Its queries and writes carry the tag `cms:<tenant>:settings` beside its own.
+
+A write of the admin, the write API or [`cmsEntry`](#cmsentry) expires the tag `cms:<tenant>:<collection>` before it answers, so the next read of its process sees it; when that fails the write stands, the error is logged and the announce expires it.
 
 Once the batch has committed, never inside it, the write enqueues the task `cms:announce` with `{ tenant, collection, id, version }`. It revalidates `cms:<tenant>:<collection>` and `cms:<tenant>:<collection>:<id>` with `{ mode: "expire" }`, then sets the row's `announced_version` to the version, where it is lower. A delete has no row left to mark: its batch adds a row to `cms_deletes` with the row's `announced_version`, which the announce removes once the tags are revalidated and the events of the writes it had not announced are told. Each step is safe to repeat, and only the tags and the database can fail an announce. What else fails is kept on its own and holds back nothing: a [search index](#search-at-run-time) that cannot be asked for as a row in `cms_search_asks`, which each sweep asks again until one succeeds; a [webhook](#webhooks) no queue took and an event a listener refused as rows in `cms_retries`; and the rebuild of [a static site](#the-admin-of-a-static-site) as the key `cms:rebuild` of the `data` storage.
 
@@ -704,11 +709,18 @@ interface CmsEntryWriter {
     id: string,
     options: { version: number },
   ): Promise<{ version: number; status: "draft" | "scheduled" | "published" | "archived" }>
-  delete(id: string, options: { version: number; purge?: boolean }): Promise<void> // the trash; with purge, for good
+  delete(id: string, options: { version: number; purge?: false }): Promise<{ version: number }> // to the trash
+  delete(id: string, options: { version: number; purge: true }): Promise<void> // one in the trash, for good
+  restore(
+    id: string,
+    options: { version: number },
+  ): Promise<{ version: number; status: "draft" | "scheduled" | "published" | "archived" }>
 }
 ```
 
-What `cmsEntry` returns, and the fields of an entry it takes.
+What `cmsEntry` returns, and the fields of an entry it takes. `restore` takes the `version` that `delete` resolved.
+
+Once a call has resolved, the next read of the same process sees the write, in the same request too; other processes see it with its [announce](#publishing). An invalid `Date` anywhere in the argument throws a `TypeError` with its place before anything is written: `cmsEntry: until is an invalid Date`, or `data.startsAt` for a field. `until: null` stays "no end".
 
 ### `CmsUser`, `CmsUsers`
 

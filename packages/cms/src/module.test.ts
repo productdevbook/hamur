@@ -433,7 +433,7 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
 })
 
 const CONTENT_HANDLERS =
-  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryOther"
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryRestore, cmsEntryOther"
 
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
@@ -598,6 +598,7 @@ test(
       "PATCH /api/_cms/:collection/:id",
       "POST /api/_cms/:collection",
       "POST /api/_cms/:collection/:id/publish",
+      "POST /api/_cms/:collection/:id/restore",
       "POST /api/_cms/:collection/:id/unpublish",
     ])
     expect(hamur.options.server.openapi).toMatchObject({

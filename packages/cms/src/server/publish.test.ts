@@ -499,6 +499,24 @@ function suite(
       expect(announced.map(({ version }) => version)).toEqual([1, 2, 3, 4, 5, 6, 7])
     })
 
+    test("a restore past cms.mixed.maxRows is refused, since it adds a row again", async () => {
+      const mixed = { maxRows: 1, files: async (name: string) => (name === "docs" ? [] : undefined) }
+      const one = { ...writer(), mixed }
+      await createEntry(one, "docs", post("a"))
+      await trashEntry(one, "docs", "a", { version: 1 })
+      await createEntry(one, "docs", post("b"))
+      expect(await failure(restoreEntry(one, "docs", "a", { version: 1 }))).toEqual({
+        status: 409,
+        message: CHANGED(1, 2),
+      })
+      expect(await failure(restoreEntry(one, "docs", "a", { version: 2 }))).toEqual({
+        status: 403,
+        message: "docs holds at most 1 edited entries; drop some edits or move the collection to the database",
+      })
+      await trashEntry(one, "docs", "b", { version: 1 })
+      expect(await restoreEntry(one, "docs", "a", { version: 2 })).toEqual({ version: 3, status: "draft" })
+    })
+
     test("trash hides an entry in every status, restore brings it back as it was, and a delete from the trash keeps its revisions", async () => {
       await createEntry(writer(), "posts", post("a"))
       await publishEntry(writer(), "posts", "a", { version: 1 })
@@ -518,7 +536,7 @@ function suite(
         status: 409,
         message: "posts/a is in the trash already",
       })
-      expect(await restoreEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4 })
+      expect(await restoreEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4, status: "published" })
       expect(await visible()).toEqual(["a"])
       expect(await failure(restoreEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
         status: 409,

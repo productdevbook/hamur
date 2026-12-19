@@ -28,14 +28,30 @@ export interface CmsEntryWriter {
     options: { version: number; at?: Date | string; until?: Date | string | null },
   ): Promise<{ version: number; status: EntryStatus }>
   unpublish(id: string, options: { version: number }): Promise<{ version: number; status: EntryStatus }>
-  /** To the trash; with `purge`, an entry in the trash for good. */
-  delete(id: string, options: { version: number; purge?: boolean }): Promise<void>
+  /** To the trash; the version is the one `restore` takes. */
+  delete(id: string, options: { version: number; purge?: false }): Promise<{ version: number }>
+  /** An entry in the trash for good. */
+  delete(id: string, options: { version: number; purge: true }): Promise<void>
+  /** Out of the trash, in the status it had. */
+  restore(id: string, options: { version: number }): Promise<{ version: number; status: EntryStatus }>
 }
 
 type Sent = Record<string, unknown>
 
-/** What is sent, as JSON holds it: what the routes check. */
-const sent = (value: object): Sent => JSON.parse(JSON.stringify(value)) as Sent
+/** What is sent, as JSON holds it: what the routes check. An invalid `Date`, which JSON holds as `null`, is refused. */
+function sent(value: object): Sent {
+  const paths = new Map<unknown, string>()
+  const text = JSON.stringify(value, function (this: Record<string, unknown>, key: string, held: unknown) {
+    const above = paths.get(this)
+    const path = above ? `${above}.${key}` : key
+    const given = this[key]
+    if (given instanceof Date && Number.isNaN(given.getTime()))
+      throw new TypeError(`cmsEntry: ${path} is an invalid Date`)
+    if (typeof held === "object" && held !== null) paths.set(held, path)
+    return held
+  })
+  return JSON.parse(text) as Sent
+}
 
 /**
  * `cmsEntry` over `deps`: the checks and writes of the routes for the user of `event`, whose refusals it throws. Each change is decided as
@@ -59,9 +75,12 @@ export function createEntryWriter(event: HamurEvent, collection: string, deps: A
       }),
     publish: (id, options) => change((open) => entryChanges.publish(open, id, sent(options))),
     unpublish: (id, options) => change((open) => entryChanges.unpublish(open, id, sent(options))),
-    delete: (id, { purge = false, ...options }) =>
+    delete: (id: string, { purge = false, ...options }: { version: number; purge?: boolean }): Promise<any> =>
       change(async (open) => {
-        await entryChanges[purge ? "purge" : "trash"](open, id, sent(options))
+        if (purge) return void (await entryChanges.purge(open, id, sent(options)))
+        const { version } = await entryChanges.trash(open, id, sent(options))
+        return { version }
       }),
+    restore: (id, options) => change((open) => entryChanges.restore(open, id, sent(options))),
   }
 }

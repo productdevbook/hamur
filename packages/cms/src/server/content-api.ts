@@ -41,6 +41,9 @@ function asked(event: HamurEvent, name: "drafts" | "purge"): boolean {
 const usesToken = ({ request }: HamurEvent) =>
   /^bearer(?: |$)/i.test(request.headers.get("authorization")?.trim() ?? "")
 
+/** The `POST` actions on an entry. */
+const ACTIONS = ["publish", "unpublish", "restore"] as const
+
 /**
  * `/api/_cms/**`. A `GET` answers everyone what a visitor reads. `?drafts=1` and the writes act as the access token's user, or without one as
  * the session's, a member of the request's site whom the policies `allow`; a token is never answered as the session beside it.
@@ -77,7 +80,7 @@ export function createContentApi({ deps, visitor, asToken, baseURL, orderOf, max
     const body = await bodyOf(event)
     const open = await openCollection(event, deps, user, collection)
     if (id === undefined) return answer(await entryChanges.create(open, body), 201)
-    if (action !== undefined) return answer(await entryChanges[action as "publish" | "unpublish"](open, id, body))
+    if (action !== undefined) return answer(await entryChanges[action as (typeof ACTIONS)[number]](open, id, body))
     if (method === "PATCH") return answer({ version: (await entryChanges.update(open, id, body)).version })
     return answer(await entryChanges[asked(event, "purge") ? "purge" : "trash"](open, id, body))
   }
@@ -87,7 +90,7 @@ export function createContentApi({ deps, visitor, asToken, baseURL, orderOf, max
       ? method === "POST"
       : action === undefined
         ? method === "PATCH" || method === "DELETE"
-        : method === "POST" && (action === "publish" || action === "unpublish")
+        : method === "POST" && (ACTIONS as readonly string[]).includes(action)
 
   return async (event: HamurEvent): Promise<Response> => {
     const segments = segmentsOf(event, baseURL, 3) as [string, string?, string?] | undefined

@@ -358,7 +358,9 @@ describe("the admin as served", () => {
     expect(await write("POST", `${one}/publish`, { version: 2 })).toEqual([200, { version: 3, status: "published" }])
     expect(await answer(await call("a.test", one))).toMatchObject([200, { title: "Written" }])
     expect(await write("DELETE", one, { version: 3 })).toEqual([200, { version: 4 }])
-    expect(await write("DELETE", `${one}?purge=1`, { version: 4 })).toEqual([200, { id: "api/one" }])
+    expect(await write("POST", `${one}/restore`, { version: 4 })).toEqual([200, { version: 5, status: "published" }])
+    expect(await write("DELETE", one, { version: 5 })).toEqual([200, { version: 6 }])
+    expect(await write("DELETE", `${one}?purge=1`, { version: 6 })).toEqual([200, { id: "api/one" }])
   })
 
   test("a feed at a path the app answers itself is refused; one under its catch-all page is not", async () => {

@@ -236,6 +236,22 @@ export const cmsEntryUnpublish = defineHandler({
   handler: answer,
 })
 
+export const cmsEntryRestore = defineHandler({
+  route: "/api/_cms/:collection/:id/restore",
+  method: "POST",
+  raw: true,
+  input: parameters(IDS),
+  meta: {
+    ...WRITE,
+    summary: "Take an entry out of the trash",
+    description: `It has the status it had before. ${WRITE_AS}`,
+    operationId: "restoreCmsEntry",
+    requestBody: body(WRITTEN),
+    responses: { 200: { description: "Out of the trash", ...content(MOVED) }, ...WRITE.responses },
+  },
+  handler: answer,
+})
+
 /** Any other path below `/api/_cms/`: 404. */
 export const cmsEntryOther = defineHandler({
   route: "/api/_cms/**:path",

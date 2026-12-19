@@ -764,20 +764,24 @@ export async function trashEntry(
   return { version: await write({ ...writer, now }, collection, id, version, change) }
 }
 
-/** An entry out of the trash, in the status it had. */
+/** An entry out of the trash, in the status it had. In a mixed collection one more row past `cms.mixed.maxRows` is refused with 403. */
 export async function restoreEntry(
   writer: Writer,
   collection: string,
   id: string,
   { version }: { version: number },
-): Promise<{ version: number }> {
+): Promise<{ version: number; status: EntryStatus }> {
+  const { db, tenant, mixed } = writer
+  const row = await readRow(db, tenant, collection, id)
+  if (mixed && row && inTrash(row) && versionOf(row.version) === version && (await mixed.files(collection)))
+    await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
   const change: Change = {
     action: "restore",
     set: () => "trashed_at = NULL",
     where: "trashed_at IS NOT NULL",
     refused: (_row, name) => `${name} is not in the trash`,
   }
-  return { version: await write(writer, collection, id, version, change) }
+  return { version: await write(writer, collection, id, version, change), status: row!.status }
 }
 
 /**

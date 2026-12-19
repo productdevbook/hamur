@@ -15,6 +15,7 @@ import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.t
 import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { siteBase } from "../../../hamur/src/shared/site.ts"
 import { mockAuthTemplates } from "../../../auth/test/oauth.ts"
+import { queryStore } from "../../../content/src/runtime/query.ts"
 import { setDbStore } from "../../../content/src/runtime/server-store.ts"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
@@ -33,6 +34,7 @@ import { createCollection, createCollectionReader } from "./collections.ts"
 import { asksDrafts, createEntriesApi, type EntriesApiOptions } from "./entries-api.ts"
 import { createEntryStore } from "./entries.ts"
 import type { MixedFiles } from "./mixed-files.ts"
+import { announceEntry } from "./publish.ts"
 
 let db: Database
 mockAuthTemplates()
@@ -160,6 +162,36 @@ function serve(maxValues?: number, routeRules: Record<string, unknown> = {}, tak
         )
     return answers
   }
+  /** The titles of `docs` a visitor reads in one request: before its changes of the file entry `one`, and after each. */
+  const readBack = async (event: HamurEvent) => {
+    const docs = createEntryWriter(event, "docs", deps)
+    const title = async () =>
+      ((await queryStore(store, "docs", {}, event)) as Array<{ id: string; title: string }>).find(
+        ({ id }) => id === "one",
+      )?.title
+    const seen = [await title()]
+    const { version } = await docs.update("one", { version: 0, data: { title: "Edited" } })
+    await docs.publish("one", { version })
+    seen.push(await title())
+    await docs.unpublish("one", { version: version + 1 })
+    seen.push(await title())
+    await docs.delete("one", { version: version + 2 })
+    return [...seen, (await title()) ?? null]
+  }
+  /** What changes of `posts/a` with an invalid date in them throw. */
+  const invalidDates = async (event: HamurEvent) => {
+    const posts = createEntryWriter(event, "posts", deps)
+    const bad = new Date(Number.NaN)
+    const calls: Array<() => Promise<unknown>> = [
+      () => posts.publish("a", { version: 1, until: bad }),
+      () => posts.publish("a", { version: 1, at: bad }),
+      () => posts.update("a", { version: 1, data: { title: "X", startsAt: bad } }),
+      () => posts.create({ id: "new", data: { title: "X", days: [{ at: new Date() }, { at: bad }] } }),
+    ]
+    const thrown: string[] = []
+    for (const run of calls) thrown.push(await run().then(() => "resolved", String))
+    return thrown
+  }
   const handler = createAppHandler({
     routes: [],
     adapter: { render: async () => ({ body: "" }) },
@@ -201,6 +233,8 @@ function serve(maxValues?: number, routeRules: Record<string, unknown> = {}, tak
             { route: "/draft", handler: json(async (event) => useDraftMode(event).enable()) },
             { route: "/write", handler: json(write) },
             { route: "/writes", handler: json(writes) },
+            { route: "/read-back", handler: json(readBack) },
+            { route: "/invalid-dates", handler: json(invalidDates) },
             { route: "/token-write", handler: requireAccessToken },
             { route: "/token-write", handler: json(write) },
           ],
@@ -402,6 +436,45 @@ function suite(
             "ada trash",
             "ada delete",
           ])
+        })
+
+        test("a restore takes an entry out of the trash in the status it had, as the user", async () => {
+          const statuses = { draft: null, scheduled: LATER, published: OLD, archived: OLD }
+          for (const [status, published_at] of Object.entries(statuses)) {
+            await insert(status, { status, published_at })
+            expect(await write("bob", "DELETE", `posts/${status}`, { version: 1 })).toEqual([200, { version: 2 }])
+            expect((await call(`/api/_cms/posts/${status}`)).status).toBe(404)
+            expect(await write("bob", "POST", `posts/${status}/restore`, { version: 2 })).toEqual([
+              200,
+              { version: 3, status },
+            ])
+            expect((await call(`/api/_cms/posts/${status}`)).status).toBe(status === "published" ? 200 : 404)
+          }
+          const audit = await db.sql<{
+            user_id: string
+            action: string
+          }>`select user_id, action from cms_audit where entry_id = 'draft' order by version`
+          expect(audit.map(({ user_id, action }) => `${user_id} ${action}`)).toEqual(["bob trash", "bob restore"])
+        })
+
+        test("a restore is refused at another version, out of the trash, for a hidden file entry and without the right", async () => {
+          await insert("a", { trashed_at: OLD })
+          await insert("own", { author: "dee", trashed_at: OLD })
+          await insert("public", { author: "dee", status: "published", published_at: OLD, trashed_at: OLD })
+          const restore = (user: string, path: string, version: number) =>
+            write(user, "POST", `${path}/restore`, { version })
+          expect(await restore("ada", "posts/a", 4)).toEqual(changed(4, 1))
+          expect((await restore("ada", "posts/a", 1))[0]).toBe(200)
+          expect(await restore("ada", "posts/a", 1)).toEqual(changed(1, 2))
+          expect(await restore("ada", "posts/a", 2)).toEqual([409, { message: "posts/a is not in the trash" }])
+          expect(await restore("ada", "posts/nope", 1)).toEqual([404, { message: "posts/nope does not exist" }])
+          expect(await write("ada", "DELETE", "docs/two", { version: 0 })).toEqual([200, { version: 1 }])
+          expect(await restore("ada", "docs/two", 1)).toEqual([409, { message: "docs/two is not in the trash" }])
+          expect(await restore("dee", "posts/public", 1)).toEqual(FORBIDDEN)
+          expect(await restore("dee", "posts/own", 1)).toEqual([200, { version: 2, status: "draft" }])
+          expect(await restore("zoe", "posts/public", 1)).toEqual(NOT_A_MEMBER)
+          const answer = call("/api/_cms/posts/public/restore", { method: "POST", json: { version: 1 } })
+          expect(await read(answer)).toEqual(UNAUTHORIZED)
         })
 
         test("400, 404, 409, 413, 415 and 422 of a write", async () => {
@@ -755,14 +828,16 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           ["POST", "posts/a/unpublish", { version: 3 }],
           ["POST", "posts/a/publish", { version: 4, at: LATER }],
           ["DELETE", "posts/a", { version: 5 }],
-          ["DELETE", "posts/a?purge=1", { version: 6 }],
+          ["POST", "posts/a/restore", { version: 6 }],
+          ["DELETE", "posts/a", { version: 7 }],
+          ["DELETE", "posts/a?purge=1", { version: 8 }],
         ] as const)
           asked.push((await call(`/api/_cms/${path}`, { method, json, headers })).status)
         return asked
       }
       const { status } = await call("/api/_cms/posts/a?drafts=1", { headers: await token("ada") })
       expect(status).toBe(200)
-      expect(await statuses(await token("ada", ["cms:write"]))).toEqual([201, 200, 200, 200, 200, 200, 200])
+      expect(await statuses(await token("ada", ["cms:write"]))).toEqual([201, 200, 200, 200, 200, 200, 200, 200, 200])
       await db.exec("delete from cms_entries")
       await insert("a")
       const refused = await statuses(await token("ada"))
@@ -793,8 +868,14 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           422,
           { data: { issues: [{ message: "Expected a string", path: ["title"] }] } },
         ])
-        expect(await run(path, ada, "delete", "a", { version: 4 })).toEqual([200, null])
-        expect(await run(path, ada, "delete", "a", { version: 5, purge: true })).toEqual([200, null])
+        expect(await run(path, ada, "restore", "a", { version: 4 })).toMatchObject([
+          409,
+          { message: "posts/a is not in the trash" },
+        ])
+        expect(await run(path, ada, "delete", "a", { version: 4 })).toEqual([200, { version: 5 }])
+        expect(await run(path, ada, "restore", "a", { version: 5 })).toEqual([200, { version: 6, status: "draft" }])
+        expect(await run(path, ada, "delete", "a", { version: 6 })).toEqual([200, { version: 7 }])
+        expect(await run(path, ada, "delete", "a", { version: 7, purge: true })).toEqual([200, null])
         expect(await db.sql`select id from cms_entries`).toEqual([])
         expect(await run(path, await as("zoe"), "create", { data })).toMatchObject(NOT_A_MEMBER)
         expect(await run(path, {}, "create", { data })).toMatchObject(UNAUTHORIZED)
@@ -829,6 +910,46 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           step("publish", "new", { version: 3 }),
         ]),
       ).toEqual([{ version: 3, status: "draft" }, [403, "Forbidden"]])
+    })
+
+    test("cmsEntry refuses an invalid Date with its place before anything is written", async () => {
+      await insert("a")
+      expect(await read(call("/invalid-dates", { headers: await session("ada") }))).toEqual([
+        200,
+        ["until", "at", "data.startsAt", "data.days.1.at"].map((at) => `TypeError: cmsEntry: ${at} is an invalid Date`),
+      ])
+      const rows = await db.sql<{ id: string; version: unknown }>`select id, version from cms_entries`
+      expect(rows.map(({ id, version }) => [id, Number(version)])).toEqual([["a", 1]])
+    })
+
+    test("a request reads the published rows of a collection of files as its own changes left them, before any announce", async () => {
+      expect(await read(call("/read-back", { headers: await session("ada") }))).toEqual([
+        200,
+        ["File one", "Edited", "File one", null],
+      ])
+    })
+
+    test("a write whose tag cannot be expired stands, and its announce expires it", async () => {
+      let down = false
+      const driver = memoryDriver()
+      mountStorage("cache", {
+        ...driver,
+        increment: (...args) =>
+          down ? Promise.reject(new Error("the tag storage is down")) : driver.increment!(...args),
+      })
+      const headers = await session("ada")
+      const change = (method: string, path: string, json: unknown) =>
+        read(call(`/api/_cms/docs/${path}`, { method, json, headers }))
+      const title = async () => ((await (await call("/api/_cms/docs/one")).json()) as { title: string }).title
+      expect(await change("PATCH", "one", { version: 0, data: { title: "Edited" } })).toEqual([200, { version: 1 }])
+      expect(await title()).toBe("File one")
+      down = true
+      const published = [200, { version: 2, status: "published" }]
+      expect(await change("POST", "one/publish", { version: 1 })).toEqual(published)
+      expect(await title()).toBe("File one")
+      down = false
+      await announceEntry(db, { tenant: "a", collection: "docs", id: "one", version: 2 })
+      expect(await title()).toBe("Edited")
     })
 
     test("under a caching route rule ?drafts=1 is read for its caller and stored nowhere", async () => {
@@ -908,6 +1029,7 @@ describe("the OpenAPI document", () => {
       [`patch ${id}`, ["200", ...write, "422"], ["version"]],
       ["post /api/_cms/{collection}", ["201", ...write, "422"], ["data"]],
       [`post ${id}/publish`, ["200", ...write], ["version"]],
+      [`post ${id}/restore`, ["200", ...write], ["version"]],
       [`post ${id}/unpublish`, ["200", ...write], ["version"]],
     ])
     for (const name of ["get /api/_cms/{collection}", `get ${id}`]) {

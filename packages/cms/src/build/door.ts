@@ -10,6 +10,7 @@ const CONTENT_HANDLERS = [
   "cmsEntryDelete",
   "cmsEntryPublish",
   "cmsEntryUnpublish",
+  "cmsEntryRestore",
   "cmsEntryOther",
 ]
 const FILE = "cms/server/door.ts"

@@ -8,6 +8,7 @@ forbid (
     Cms::Action::"schedule",
     Cms::Action::"unpublish",
     Cms::Action::"trash",
+    Cms::Action::"restore",
     Cms::Action::"delete"
   ],
   resource

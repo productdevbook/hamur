@@ -1,5 +1,13 @@
 import type { Database } from "@hamur/db"
-import { isHamurError, readBody, createError, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
+import {
+  isHamurError,
+  readBody,
+  createError,
+  revalidateTag,
+  useLogger,
+  type HamurEvent,
+  type StandardSchemaV1,
+} from "hamur/server"
 import { clearMemo, slashForm } from "hamur/server/internal"
 import {
   changed,
@@ -7,6 +15,7 @@ import {
   deleteEntry,
   entryVersion,
   publishEntry,
+  restoreEntry,
   trashEntry,
   unpublishEntry,
   updateEntry,
@@ -22,6 +31,7 @@ import {
   updateCollection,
   type SiteCollection,
 } from "../collections.ts"
+import { collectionTag } from "../cache-tags.ts"
 import { jsonSchema } from "../json-schema.ts"
 import { createMenu, deleteMenu, listMenus, menuItems, updateMenu, type MenuWriter } from "../menus.ts"
 import { deleteRedirect, listRedirects, saveRedirect, type RedirectSite } from "../redirects.ts"
@@ -512,9 +522,22 @@ export async function openCollection(
   return { event, deps, edited, writer }
 }
 
+/** The answer of a write once what this process keeps of the collection is expired; a tag that cannot be is left to the announce. */
+async function written<T>({ tenant }: Writer, collection: string, write: Promise<T>): Promise<T> {
+  const result = await write
+  try {
+    await revalidateTag(collectionTag(tenant, collection), { mode: "expire" })
+  } catch (error) {
+    useLogger()
+      .child({ name: "cms" })
+      .error(error, `cms: ${collection} of ${tenant} was written but not revalidated; its announce tries again`)
+  }
+  return result
+}
+
 /**
  * The changes of an entry, the same for the admin, the write API and `cmsEntry`: each asks its action, checks the `body` sent against the
- * version and the schema, writes one batch and answers it, or throws the refusal.
+ * version and the schema, writes one batch and answers it, or throws the refusal. What this process reads after it sees the write.
  */
 export const entryChanges = {
   async create({ event, edited, writer }: OpenCollection, body: Body) {
@@ -522,7 +545,7 @@ export const entryChanges = {
     await allow(event, writer.tenant, "Cms::create", { collection })
     const entry = await newEntry(body, writer, collection)
     await refuseData(edited, entry.id, entry.data)
-    return createEntry(writer, collection, entry)
+    return written(writer, collection, createEntry(writer, collection, entry))
   },
   async update({ event, deps, edited, writer }: OpenCollection, id: string, body: Body) {
     const collection = edited.name
@@ -532,16 +555,20 @@ export const entryChanges = {
       readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection)),
     )
     await refuseData(edited, id, data)
-    return updateEntry(writer, collection, id, edit)
+    return written(writer, collection, updateEntry(writer, collection, id, edit))
   },
   async trash({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
     const version = await allowChange(event, writer, "Cms::trash", { collection, id }, body)
-    return trashEntry(writer, collection, id, { version })
+    return written(writer, collection, trashEntry(writer, collection, id, { version }))
+  },
+  async restore({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::restore", { collection, id }, body)
+    return written(writer, collection, restoreEntry(writer, collection, id, { version }))
   },
   /** An entry in the trash for good. */
   async purge({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
     const version = await allowChange(event, writer, "Cms::delete", { collection, id }, body)
-    await deleteEntry(writer, collection, id, { version })
+    await written(writer, collection, deleteEntry(writer, collection, id, { version }))
     return { id }
   },
   async publish({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
@@ -549,15 +576,19 @@ export const entryChanges = {
     const asked = at && at > writer.now! ? "Cms::schedule" : "Cms::publish"
     const version = await allowChange(event, writer, asked, { collection, id }, body)
     const until = dateOf(body, "until")
-    return publishEntry(writer, collection, id, {
-      version,
-      ...(at ? { at } : {}),
-      ...(until === undefined ? {} : { until }),
-    })
+    return written(
+      writer,
+      collection,
+      publishEntry(writer, collection, id, {
+        version,
+        ...(at ? { at } : {}),
+        ...(until === undefined ? {} : { until }),
+      }),
+    )
   },
   async unpublish({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
     const version = await allowChange(event, writer, "Cms::unpublish", { collection, id }, body)
-    return unpublishEntry(writer, collection, id, { version })
+    return written(writer, collection, unpublishEntry(writer, collection, id, { version }))
   },
 }
 
