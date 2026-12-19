@@ -9,6 +9,7 @@ import type { AdminDeps } from "./admin/types.ts"
 import { asToken } from "./as-token.ts"
 import { createContentApi } from "./content-api.ts"
 import { createEntryWriter } from "./entry-writer.ts"
+import { createFormsApi } from "./forms-api.ts"
 import { boundValues } from "./install.ts"
 import { entriesApi, siteCollections } from "./site-api.ts"
 
@@ -25,5 +26,8 @@ export const contentApi = createContentApi({
     Object.hasOwn(store.collections, collection) ? store.collections[collection]!.order : undefined,
   maxValues: () => boundValues,
 })
+
+/** The answer of `/api/_cms/forms/<form>`, which no session and no token changes. */
+export const formsApi = createFormsApi({ deps, baseURL })
 
 export const entryWriter = (event: HamurEvent, collection: string) => createEntryWriter(event, collection, deps)

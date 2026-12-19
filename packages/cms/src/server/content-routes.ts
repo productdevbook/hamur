@@ -1,5 +1,5 @@
 import { defineHandler, type HamurEvent, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
-import { contentApi } from "./site-content.ts"
+import { contentApi, formsApi } from "./site-content.ts"
 
 type Json = Record<string, unknown>
 
@@ -418,6 +418,49 @@ export const cmsMediaCancel = defineHandler({
     },
   },
   handler: answer,
+})
+
+export const cmsForm = defineHandler({
+  route: "/api/_cms/forms/:form",
+  method: "POST",
+  status: 201,
+  raw: true,
+  meta: {
+    tags: ["cms"],
+    summary: "Send a message with a form",
+    description:
+      "Stores what a visitor sends with a form of the site: an object of its fields, or the fields of an HTML form. A browser that posts the form itself, whose `Accept` has `text/html`, is answered with a page. At most 64 KB, and five a minute from one address.",
+    operationId: "sendCmsForm",
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": { schema: { type: "object", additionalProperties: true } },
+        "multipart/form-data": { schema: { type: "object", additionalProperties: true } },
+      },
+    },
+    responses: {
+      201: { description: "Stored", ...content(object({ form: STRING })) },
+      303: { description: "Stored; the page that says so, for a browser" },
+      400: refusal("A bad body"),
+      403: refusal("A request of another site"),
+      404: refusal("The site has no such form"),
+      413: refusal("The body is over 64 KB"),
+      415: refusal("The body is not application/json or the fields of a form"),
+      422: { description: "The message does not pass the form", ...content(INVALID) },
+      429: refusal("More than five a minute"),
+      503: refusal("The site is suspended, or the form takes no messages at the moment"),
+    },
+  },
+  handler: (_, { event }) => formsApi(event),
+})
+
+/** The page a browser without a script is led to once its message is stored. */
+export const cmsFormThanks = defineHandler({
+  route: "/api/_cms/forms/:form",
+  method: "GET",
+  raw: true,
+  meta: { hidden: true },
+  handler: (_, { event }) => formsApi(event),
 })
 
 /** Any other path below `/api/_cms/`: 404. */

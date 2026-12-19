@@ -59,6 +59,8 @@ import {
   removeDomain,
   type AdminDomain,
 } from "./domains.ts"
+import { isForm } from "../../form.ts"
+import { checkFormsTo } from "../forms-to.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { auditQuery, listAudit } from "./audit.ts"
@@ -104,6 +106,7 @@ import { appPathOf, urlOf } from "./shell.ts"
 import { setUp } from "./setup.ts"
 import { offersSignup, signUp } from "./signup.ts"
 import { listSites, openSite } from "./sites.ts"
+import { submissions } from "./submissions.ts"
 import type { AdminCollection, AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
 
@@ -126,6 +129,9 @@ export const NO_PREVIEW = "This deployment serves the admin; a preview link need
 
 /** The refusal of webhooks in an app without `@hamur/notifications`, which the settings page shows in their place. */
 export const WEBHOOKS_NEED = "Webhooks need @hamur/notifications in the app"
+
+/** The refusal of an address for the messages of forms in an app without `@hamur/mail`. */
+export const FORMS_MAIL_NEEDS = "settings.formsTo needs @hamur/mail in the app"
 
 /** The fields `@hamur/content` gives every page entry, set or not. */
 const PAGE_FIELDS = ["title", "description", "seo", "navigation", "draft"]
@@ -548,17 +554,18 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   return answerMessage(404, "Not Found")
 }
 
-/** `PATCH settings`: the feeds, the time zone and the webhooks, each key sent checked whole before one write. */
+/** `PATCH settings`: the feeds, the time zone, the address of the forms' mail and the webhooks, each key sent checked whole before one write. */
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
   stored: StoredSettings,
   pages: readonly string[],
 ): Promise<SettingsChange> {
-  const { feeds, timeZone, webhooks } = body
+  const { feeds, timeZone, formsTo, webhooks } = body
   return {
     ...(timeZone === undefined ? {} : { timeZone: checkTimeZone(timeZone) }),
-    ...(feeds === undefined && (webhooks !== undefined || timeZone !== undefined)
+    ...(formsTo === undefined ? {} : { formsTo: checkFormsTo(formsTo) }),
+    ...(feeds === undefined && [webhooks, timeZone, formsTo].some((value) => value !== undefined)
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
@@ -767,6 +774,8 @@ export async function openCollection(
   await allow(event, tenant, "Cms::read")
   const edited = editedOf(deps, made ?? (await listCollections(db, tenant, deps.appCollections)), name)
   if (!edited) throw createError({ status: 404, message: `no collection ${JSON.stringify(name)} on this site` })
+  if (edited.made && isForm(edited.form))
+    throw createError({ status: 409, message: `${name} is a form; its messages are no entries` })
   const writer: Writer = {
     db,
     tenant,
@@ -1007,21 +1016,27 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return domains(event, deps, tenant, access.user, [collection, id], body)
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
+  if (first === "forms" && collection !== undefined && action === undefined)
+    return submissions(event, { db, tenant, user: access.user }, made, [collection, id], body)
   if (first === "media")
     return media(event, deps, { db, tenant, user: access.user }, [collection, id, action, ...more], body)
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
-    const read = { webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")) }
+    const mayChange = await allows(event, tenant, "Cms::settings")
+    const read = { formsTo: mayChange, webhooks: deps.webhooks === true && mayChange }
     if (method === "GET") {
       const stored = await storedSettings(db, tenant)
       const usage = (await shownUsage(db, [{ id: tenant, plan: stored.plan }], deps.limits)).get(tenant)!
       return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
     }
-    const other = Object.keys(body).find((key) => !["version", "feeds", "timeZone", "webhooks"].includes(key))
+    const other = Object.keys(body).find(
+      (key) => !["version", "feeds", "timeZone", "formsTo", "webhooks"].includes(key),
+    )
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")
     if (body.webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
+    if (typeof body.formsTo === "string" && !deps.mail) throw createError({ status: 409, message: FORMS_MAIL_NEEDS })
     const stored = await storedSettings(db, tenant)
     if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)

@@ -114,7 +114,8 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
     if (value[key] !== undefined && typeof value[key] !== "string")
       return `${at}.${key} must be a string (got ${shown(value[key])})`
   const cms = value["x-hamur-cms"]
-  if (cms !== undefined && !WIDGETS.includes(cms) && !(isRecord(cms) && typeof cms.reference === "string"))
+  const isWidget = WIDGETS.includes(cms) || (depth === 0 && cms === "form")
+  if (cms !== undefined && !isWidget && !(isRecord(cms) && typeof cms.reference === "string"))
     return `${at}.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got ${shown(cms)})`
   if (value.format !== undefined && !FORMATS.includes(value.format))
     return `${at}.format must be "date" or "date-time" (got ${shown(value.format)})`

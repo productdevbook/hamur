@@ -183,10 +183,10 @@ export const DIAGNOSTICS = {
     fix: "Export a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType, or rename the export.",
   },
   HAMUR_E7128: {
-    title: "A collection of rows is named media",
-    message: 'collection "media" has store: "db", but /api/_cms/media is the media library; give it another name',
+    title: "A collection of rows is named media or forms",
+    message: 'collection "{name}" has store: "db", but /api/_cms/{name} is {what}; give it another name',
     cause:
-      'A collection of `content.config.ts` with `store: "db"` is named `media`. Its entries would answer at `/api/_cms/media`, where the media library answers.',
+      'A collection of `content.config.ts` with `store: "db"` is named `media` or `forms`. Its entries would answer at `/api/_cms/media`, where the media library answers, or at `/api/_cms/forms`, where the forms of a site post to.',
     fix: "Rename the collection.",
   },
   HAMUR_W7129: {

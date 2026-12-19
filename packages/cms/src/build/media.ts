@@ -11,6 +11,7 @@ import {
 } from "hamur/kit"
 import { HAMUR_E7128 } from "../diagnostics/HAMUR_E7128.ts"
 import { HAMUR_W7129 } from "../diagnostics/HAMUR_W7129.ts"
+import { FORMS_NAME } from "../form.ts"
 import { RUNS_AS_PAGE } from "../server/media-type.ts"
 import { mediaFileName, MEDIA_NAME, MEDIA_ROUTE } from "../server/media-url.ts"
 import { dbCollections } from "./search.ts"
@@ -75,7 +76,10 @@ export async function setupMedia(hamur: HamurContext): Promise<void> {
   })
   if (runtimeName(hamur.options.preset) === "static" && !hamur.options.dev) guardStaticFiles(hamur)
   hamur.hooks.hook("modules:done", async () => {
-    if ((await dbCollections(hamur.options.rootDir)).has(MEDIA_NAME)) throw new DiagnosticError(HAMUR_E7128, {})
+    const names = await dbCollections(hamur.options.rootDir)
+    if (names.has(MEDIA_NAME)) throw new DiagnosticError(HAMUR_E7128, { name: MEDIA_NAME, what: "the media library" })
+    if (names.has(FORMS_NAME))
+      throw new DiagnosticError(HAMUR_E7128, { name: FORMS_NAME, what: "where the forms of a site post to" })
   })
   if (!hasModule("@hamur/image")) return
   const { addImageBlobStore } = await import("@hamur/image")

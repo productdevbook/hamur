@@ -46,10 +46,13 @@ const shown = (value: unknown) => JSON.stringify(value) ?? String(value)
  */
 export const addressOf = (email: string): string => email.replace(/[A-Z]+/g, (letters) => letters.toLowerCase())
 
+/** Whether `value` is one bare address a mail can be sent to. */
+export const isMailAddress = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= 254 && value.isWellFormed() && ADDRESS.test(value)
+
 /** The `email`, as it is stored, and `role` of an invite. */
 export function inviteOf({ email, role }: Record<string, unknown>): { email: string; role: AdminRole } {
-  if (typeof email !== "string" || email.length > 254 || !email.isWellFormed() || !ADDRESS.test(email))
-    throw bad(`email must be one address, such as "ada@example.com" (got ${shown(email)})`)
+  if (!isMailAddress(email)) throw bad(`email must be one address, such as "ada@example.com" (got ${shown(email)})`)
   return { email: addressOf(email), role: roleOf(role) }
 }
 
