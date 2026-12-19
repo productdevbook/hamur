@@ -40,7 +40,10 @@ export interface EndpointEnvironment {
   readSource(path: string): Promise<Uint8Array | undefined>
   /** The bytes of an asset URL below `app.baseURL` (`_hamur/<name>`), `undefined` when there is none. */
   readAsset(path: string): Promise<Uint8Array | undefined>
+  /** What a `src` below `endpoint.blobPrefix` is read from. */
   blob?: ImageBlobStore
+  /** The stores of modules, each for the `src` below its own prefix. */
+  stores?: ReadonlyArray<{ prefix: string; store: () => ImageBlobStore }>
   cache(): ImageCache
   transform?: ImageTransform
   /** Told once when a result cannot be written to the cache; the answer is sent anyway. */
@@ -299,13 +302,24 @@ export function createImageEndpoint(
   const blobIndexKey = async (key: string) => `image-blob:${(await sha256(encoder.encode(key))).slice(0, 16)}`
   const blobNotFound = (key: string) => refuse(404, `blob ${JSON.stringify(key)} not found`)
 
-  /** The tag is the hash of the bytes read, so a put between two reads can never file new bytes under an old tag; `index` remembers it. */
-  async function readBlob(store: ImageBlobStore, key: string, index: string): Promise<Found | ImageRefusal> {
-    const file = await store.get(key)
+  interface BlobSource {
+    store: ImageBlobStore
+    /** The key of the URL, for a message. */
+    key: string
+    pathname: string
+    /** What the hash of the bytes is remembered under. */
+    index: string
+    /** `pathname`, and the prefix of a module's store, whose blobs may be others. */
+    name: string
+  }
+
+  /** The tag is the hash of the bytes read, so a put between two reads can never file new bytes under an old tag. */
+  async function readBlob({ store, key, pathname, index, name }: BlobSource): Promise<Found | ImageRefusal> {
+    const file = await store.get(pathname)
     if (file === undefined) return blobNotFound(key)
     if (file.size > endpoint.maxBytes) return refuse(413, "blob source is larger than image.maxBytes")
     const bytes = new Uint8Array(await file.arrayBuffer())
-    const tag = `blob:${key}\n#${await sha256(bytes)}`
+    const tag = `blob:${name}\n#${await sha256(bytes)}`
     if (!endpoint.dev) {
       try {
         await env.cache().setItemRaw(index, encoder.encode(JSON.stringify({ tag, at: Date.now() })))
@@ -321,22 +335,26 @@ export function createImageEndpoint(
   }
 
   async function findBlob(
+    store: ImageBlobStore | undefined,
     key: string,
     event: HamurEvent | undefined,
-    v: string | undefined,
+    prefix?: string,
   ): Promise<Found | ImageRefusal> {
     if (encoder.encode(key).length > MAX_BLOB_KEY_BYTES)
       return refuse(400, `blob key is longer than ${MAX_BLOB_KEY_BYTES} bytes`)
-    const store = env.blob
     if (store === undefined || key.split("/").some((segment) => segment.startsWith("."))) return blobNotFound(key)
-    if (store.allow !== undefined && (event === undefined || !(await store.allow(key, event, v))))
-      return blobNotFound(key)
-    // A `v` the store allowed is remembered on its own, so a new version never finds the bytes of the one before.
-    const index = await blobIndexKey(store.allow === undefined || v === undefined ? key : `${key}\n${v}`)
-    const known = await knownTag(index, BLOB_FRESH)
-    if (known === undefined) return readBlob(store, key, index)
+    let pathname = key
+    if (store.allow !== undefined) {
+      const answer = event !== undefined && (await store.allow(key, event))
+      if (!answer) return blobNotFound(key)
+      if (typeof answer === "string") pathname = answer
+    }
+    const name = prefix === undefined ? pathname : `${prefix}\n${pathname}`
+    const source: BlobSource = { store, key, pathname, name, index: await blobIndexKey(name) }
+    const known = await knownTag(source.index, BLOB_FRESH)
+    if (known === undefined) return readBlob(source)
     let fresh: Promise<Found | ImageRefusal> | undefined
-    const reread = () => (fresh ??= readBlob(store, key, index))
+    const reread = () => (fresh ??= readBlob(source))
     const load = async () => {
       const found = await reread()
       return isRefusal(found) ? found : found.load()
@@ -356,7 +374,9 @@ export function createImageEndpoint(
     const shown = `/${path}`
     const notFound = refuse(404, `source ${JSON.stringify(shown)} not found`)
     if (endpoint.blobPrefix !== undefined && shown.startsWith(endpoint.blobPrefix))
-      return findBlob(shown.slice(endpoint.blobPrefix.length), event, parsed.v)
+      return findBlob(env.blob, shown.slice(endpoint.blobPrefix.length), event)
+    const added = env.stores?.find((store) => shown.startsWith(store.prefix))
+    if (added !== undefined) return findBlob(added.store(), shown.slice(added.prefix.length), event, added.prefix)
     if (
       path.split("/").some((segment) => segment.startsWith(".")) ||
       path.startsWith(IMAGE_ROUTE) ||

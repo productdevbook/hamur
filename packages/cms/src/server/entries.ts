@@ -16,6 +16,7 @@ import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
 import { readableDrafts } from "./drafts.ts"
+import { withMedia, type EntryMedia } from "./entry-media.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
@@ -61,6 +62,8 @@ export interface EntryStoreOptions {
   maxValues?: number
   /** Every collection of `content.config.ts`: a collection a site made in the admin never takes the name of one. */
   app?: readonly string[]
+  /** How a query of a request reads the files its entries name; left out, the entries are as they are stored. */
+  media?(event: HamurEvent | undefined): EntryMedia
 }
 
 /** An app without policies, or whose set does not declare `Cms::readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -219,9 +222,18 @@ const isLookup = (query: CollectionQuery): boolean =>
  * `cms:<tenant>:<collection>` before it runs, a singleton's `cms:<tenant>:settings` too, and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
  * published rows are read through a cached function keyed `["<tenant>","<collection>"]`, tagged `cms:<tenant>:<collection>` and
  * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
- * are read each time. `collection` is the one the site of the request made in the admin.
+ * are read each time. The files of the media library an entry names are read last, for the entries themselves and never for stored rows, whose
+ * tags do not change with a file. `collection` is the one the site of the request made in the admin.
  */
-export function createEntryStore({ database, request = fromRequest, maxValues, app = [] }: EntryStoreOptions): DbStore {
+export function createEntryStore({
+  database,
+  request = fromRequest,
+  maxValues,
+  app = [],
+  media,
+}: EntryStoreOptions): DbStore {
+  const shown = async <T extends object>(entries: T[], event: HamurEvent | undefined): Promise<T[]> =>
+    media ? withMedia(entries, media(event)) : entries
   const collections = createCollectionReader(database, app)
   const made = async (tenant: string, name: string) =>
     app.includes(name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
@@ -257,7 +269,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
           : await mixedRows(database(), name, asked)
-      return mergeRows(files, rows)
+      return mergeRows(files, await shown(rows, event))
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -283,7 +295,10 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
         )
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
-      const entries = rows.map((row) => entryOf(db.dialect, row))
+      const entries = await shown(
+        rows.map((row) => entryOf(db.dialect, row)),
+        event,
+      )
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
       return entries

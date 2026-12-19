@@ -283,7 +283,8 @@ test("/api/_cms/ answers what a visitor reads and asks no policy, for an editor 
   setDbStore(createEntryStore({ database: () => db }))
   mountStorage("cache", memoryDriver())
   const collections = createCollectionReader(() => db, ["posts"])
-  const answer = createEntriesApi({ store, collections, baseURL: "/" })
+  const media = async () => new Response('"the library"')
+  const answer = createEntriesApi({ store, collections, baseURL: "/", media })
   const now = new Date()
   let asks = 0
   try {
@@ -309,6 +310,8 @@ test("/api/_cms/ answers what a visitor reads and asks no policy, for an editor 
     expect(asks).toBe(1)
     expect(idsOf(await (await answer(asked("events"))).json())).toEqual(["fair"])
     expect(idsOf(await (await answer(asked("posts"))).json())).toEqual(["pub"])
+    expect(await (await answer(asked("media"))).json()).toBe("the library")
+    expect((await answer(asked("media/x"))).status).toBe(404)
     expect((await answer(asked("events/plan"))).status).toBe(404)
     expect((await answer(asked("posts/draft"))).status).toBe(404)
     expect(asks).toBe(1)

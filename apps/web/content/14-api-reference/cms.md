@@ -103,6 +103,21 @@ interface CmsEntry {
 
 An entry of a collection made in the admin, as `queryCollection(event, name)` returns it; `hamur cms pull` gives each collection its own type in its place. The columns of publishing (status, dates, version) are not fields of it.
 
+### `CmsMedia`
+
+```ts
+interface CmsMedia {
+  url: string // for <img src>, Img, <video src> or a link; another one after a replace
+  alt: string // "" without one
+  width?: number // of an image whose size is known, with `height`
+  height?: number
+  type: string // "image/jpeg"
+  position: string // the focal point as a CSS object-position, "50% 50%" without one
+}
+```
+
+A file of the [media library](#the-media-library) as [`useMedia`](#usemedia) gives it.
+
 ### `CmsMenuItem`
 
 ```ts
@@ -188,6 +203,12 @@ A server preset serves the published entries of a collection made in the admin, 
 Draft mode and a [preview link](#preview-links) change no answer here, and no policy is asked: an editor reads what a visitor does.
 
 A collection the site does not have, one of another site and one with `expose: false` answer 404 `{"message":"no collection \"x\" on this site"}`; an entry no visitor reads, one whose `path` an access rule protects included, 404 `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
+
+#### `GET /api/_cms/media`
+
+`/api/_cms/media?id=<id>&id=<id>` answers the files of 1 to 100 ids, as [`useMedia`](#usemedia) gives them, in an object by id: `{ "<id>": { "url", "alt", "width", "height", "type", "position" } }`, with `null` for an id that is no file a visitor of the site may read. It lists nothing. Without an `id` or with more than 100 the answer is 400 `{"message":"id must be given 1 to 100 times (got 0)"}`, with another parameter 400 `{"message":"the media library has no parameter \"page\"; it takes id"}`.
+
+So no collection of rows may be named `media`: in `content.config.ts` the load fails with `collection "media" has store: "db", but /api/_cms/media is the media library; give it another name`, and in the admin the answer is 409 `media is the address of the media library; choose another name`.
 
 ### Collections of files and rows
 
@@ -451,8 +472,16 @@ A file in the **trash** answers 404 at every URL at once, and `restore` brings i
 
 #### Media URLs
 
-- With `@hamur/image` in `use`, on a preset where its endpoint runs, a JPEG, PNG or WebP image that does not move, of a size the endpoint takes, is served by it: `/_hamur/image/v_<version>/blob/<tenant>/media/<id>.png`, below `image.sources.blob.prefix`, which the CMS then needs (`@hamur/cms needs image.sources.blob.prefix when @hamur/image is in use (such as "/blob/")`). The CMS adds its library as the endpoint's store, so the prefix reads the library alone and no other blob of the app; only a complete file of the request's own site, not in the trash, is answered, and the answer is `private`.
-- Everything else, and every file without that endpoint, is `/_hamur/cms/media/<id>.<version>.<ext>`, with `cache-control: public, max-age=31536000, immutable`. The URL of an earlier version is a 302 to the current one. SVG, PDF and types the server does not know are sent with `content-disposition: attachment`, and every file with a policy that keeps it from running script on the site's origin.
+A file has one URL on every preset, `/_hamur/cms/media/<id>.<version>.<ext>` below `app.baseURL`, with `cache-control: public, max-age=31536000, immutable`. The URL of an earlier version is a 302 to the current one. SVG, PDF and types the server does not know are sent with `content-disposition: attachment`, and every file with a policy that keeps it from running script on the site's origin.
+
+- With `@hamur/image` in `use`, on a preset where its endpoint runs, `Img` and `getImage` make a smaller copy of a JPEG, PNG or WebP from that URL. The CMS adds its library as a store of the endpoint, so `image.sources.blob.prefix` stays free for the app's own blobs. Only a complete file of the request's own site, not in the trash, is answered, and the answer is `private`.
+- A picture the endpoint does not make (one that moves, or is over `image.maxBytes` or `image.maxPixels`) has `raw` as its `<ext>`, so `Img` shows it as it is. The route answers `raw` for every file.
+- A file is served as it was uploaded. The location a phone writes into a photo is not removed.
+- Where the driver signs no upload URL, the platform's own limit on a request's size may be lower than `server.maxRequestBodySize`.
+
+The document of an entry stores `/_hamur/cms/media/<id>`, without version and extension, which answers a 302 to the current URL. When an entry is read, each image of its `body` that names a file gets that file's URL, `width`, `height`, `loading="lazy"`, `decoding="async"` and, when it has no `alt` of its own, the library's. An image whose file is gone or in the trash renders nothing. A replace or a new alt text therefore shows on every page without a save of its entries.
+
+A `static` build writes each file that a document or a `useMedia` of its pages names to `.output/public/_hamur/cms/media/`; a change shows at the next build.
 
 ### Roles and policies
 
@@ -551,6 +580,22 @@ A session holds the tenant it was written on, and `@hamur/auth` refuses it on an
 Server code of the app.
 
 @include samples/cms/site.ts
+
+### `useMedia`
+
+```ts
+function useMedia(event: HamurEvent, id: string | null | undefined): Promise<CmsMedia | null>
+```
+
+The file an entry's media field holds by its id, as a page shows it. `null` for an empty field, and for a file that is not there, is in the trash or is another site's.
+
+@include samples/cms/covers.ts
+
+`url` goes into `Img` as it is, which makes the sizes a page needs; `position` keeps the focal point in view where CSS crops the picture.
+
+@include samples/image/react/covers.tsx
+
+The calls of one request that do not wait for each other make one query, as under `Promise.all` above; an `await` in a `for` loop makes one query a round. In a cached answer it adds the tag `cms:<tenant>:media`, which a replace, a new alt text or focal point, the trash and a restore revalidate, so a cached page is right at the next request. A page prerendered by any preset but `static` fails with `/about was prerendered and read the media library; a prerendered file never shows a change; remove prerender from its route rule or use swr`.
 
 ### `useMenu`
 

@@ -168,4 +168,11 @@ export const DIAGNOSTICS = {
     cause: "`cms.users` names a file that does not exist under the app's root.",
     fix: 'Set `cms.users` to the path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`.',
   },
+  HAMUR_E7128: {
+    title: "A collection of rows is named media",
+    message: 'collection "media" has store: "db", but /api/_cms/media is the media library; give it another name',
+    cause:
+      'A collection of `content.config.ts` with `store: "db"` is named `media`. Its entries would answer at `/api/_cms/media`, where the media library answers.',
+    fix: "Rename the collection.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -11,6 +11,7 @@ import {
   type HamurContext,
 } from "hamur/kit"
 import type { ImageRuntimeOptions, ImageSources, ImageBuildOptions } from "../types.ts"
+import { blobStoresOf } from "./blob-store.ts"
 import { blobsUntransformed } from "./endpoint.ts"
 import { HAMUR_W6006 } from "../diagnostics/HAMUR_W6006.ts"
 import { HAMUR_W6007 } from "../diagnostics/HAMUR_W6007.ts"
@@ -83,16 +84,26 @@ export function setupRuntime(options: ImageBuildOptions, hamur: HamurContext): v
     alias: options.alias,
     ...(options.endpoint.path === "/_hamur/image/" ? {} : { path: options.endpoint.path.slice(1) }),
   }
-  if (options.sources.blob !== undefined && blobsUntransformed(options, hamur)) {
+  const untransformed = (): Pick<ImageRuntimeOptions, "blobUntransformed"> => {
+    const prefixes = [
+      ...(options.sources.blob === undefined ? [] : [options.sources.blob.prefix]),
+      ...blobStoresOf(hamur).map(({ prefix }) => prefix),
+    ]
+    if (!prefixes.length || !blobsUntransformed(options, hamur)) return {}
     const named = Object.entries(options.providers).flatMap(([name, entry]) =>
       entry.builtIn === "hamur" ? [name] : [],
     )
-    runtime.blobUntransformed = {
-      prefix: options.sources.blob.prefix,
-      providers: Object.hasOwn(options.providers, "hamur") ? named : ["hamur", ...named],
+    return {
+      blobUntransformed: {
+        prefixes,
+        providers: Object.hasOwn(options.providers, "hamur") ? named : ["hamur", ...named],
+      },
     }
   }
-  addTemplate({ filename: "image/options", getContents: () => `export default ${JSON.stringify(runtime)};\n` })
+  addTemplate({
+    filename: "image/options",
+    getContents: () => `export default ${JSON.stringify({ ...runtime, ...untransformed() })};\n`,
+  })
   addTemplate({
     filename: "image/providers",
     getContents: (_hamur, module) => {

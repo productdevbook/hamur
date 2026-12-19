@@ -13,7 +13,7 @@ export default defineConfig(() => ({
     db({ connections: { default: { connector: "bun-sqlite", path: ".data/site.sqlite" } } }),
     auth(),
     blob(),
-    image({ sources: { blob: { prefix: "/blob/" } } }),
+    image(),
     cms({ tenancy: { baseDomain: "sites.example.com" }, search: { collections: ["posts"] } }),
   ],
 }))

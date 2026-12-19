@@ -1,9 +1,10 @@
 import { Database } from "bun:sqlite"
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, symlink } from "node:fs/promises"
+import { mkdir, readdir, readFile, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
 import { failureText } from "../../hamur/src/cli/output.ts"
+import { MIGRATIONS_DIR } from "./build/migrations.ts"
 import { collectionTypes } from "./build/types.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 
@@ -79,12 +80,13 @@ test(
       .all()
       .map((row) => row.name)
     sqlite.close()
-    expect(tables).toContain("cms_entries")
-    expect(tables).toContain("cms_tenants")
-    expect(tables).toContain("cms_deletes")
-    expect(tables).toContain("cms_redirects")
-    expect(tables).toContain("cms_redirect_sets")
-    expect(tables).toHaveLength(19)
+    const dir = join(MIGRATIONS_DIR, "sqlite")
+    const files = await Promise.all((await readdir(dir)).map((name) => readFile(join(dir, name), "utf8")))
+    const named = (statement: RegExp) => files.flatMap((sql) => [...sql.matchAll(statement)].map(([, name]) => name!))
+    const renamed = named(/^alter table (\w+) rename to/gm)
+    const made = new Set(named(/^create table (\w+)/gm).filter((name) => !renamed.includes(name)))
+    expect(made.size).toBeGreaterThan(18)
+    expect(tables).toEqual([...made].toSorted())
   },
   TIMEOUT,
 )

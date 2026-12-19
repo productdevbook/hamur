@@ -6,6 +6,9 @@ import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
+import { png } from "../../../tests/utils/png.ts"
+import { openFsDriver } from "../../blob/src/drivers/fs.ts"
+import { createBlobStore } from "../../blob/src/runtime/store.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { dbStore } from "../../content/src/runtime/server-store.ts"
 import { searchIndexOf } from "../../content/src/runtime/search-index.ts"
@@ -320,6 +323,48 @@ test(
     expect(llms).not.toContain("/docs/c")
     expect(await Bun.file(join(output, "docs/a.md")).text()).toBe("Written in the admin.\n")
     expect(await Bun.file(join(output, "docs/b.md")).exists()).toBe(false)
+  },
+  TIMEOUT,
+)
+
+test(
+  "a static build writes the media files its pages and its collections name, and no other",
+  async () => {
+    const server = JSON.stringify(join(PACKAGES, "cms/src/server/index.ts"))
+    const [named, shown, unused] = ["1", "2", "3"].map((n) => `0b6f2f5e-31a0-4d52-9d5b-1c1e6c1a000${n}`)
+    const app = await appOf({
+      content: `{ raw: true, prerender: false, ${LLMS.slice(1, -1)} }`,
+      config: `preset: "static", ${SITE} routeRules: { "/api/cover": { prerender: true } },`,
+      files: {
+        "GET /api/cover": `import { useMedia } from ${server};\nexport default (event) => useMedia(event, "${shown}");`,
+      },
+    })
+    await mkdir(join(app.root, ".data"), { recursive: true })
+    const dev = await createContext({ rootDir: app.root, dev: true })
+    expect(await runDbCommand({ command: "migrate", out: () => {} }, dev)).toBe(0)
+    await dev.hooks.callHook("close")
+    await seed(app.root)
+    const driver = openFsDriver({ driver: "fs", base: join(app.root, ".data/blob") }, () => undefined)
+    const blobs = createBlobStore(async () => driver)
+    const db = new Database(join(app.root, ".data/site.sqlite"))
+    const now = new Date().toISOString()
+    for (const [index, id] of [named, shown, unused].entries()) {
+      await blobs.put(`base/media/${id}`, png(index + 1, 1), { contentType: "image/png" })
+      db.prepare(
+        "insert into cms_media (tenant_id, id, key, name, type, bytes, width, height, status, created_at) values ('base', ?, ?, ?, 'image/png', 1, 1, 1, 'ready', ?)",
+      ).run(id!, `base/media/${id}`, `${id}.png`, now)
+    }
+    db.prepare("update cms_entries set body = ? where id = 'a'").run(
+      JSON.stringify(["root", {}, ["p", {}, ["img", { src: `/_hamur/cms/media/${named}`, alt: "" }]]]),
+    )
+    db.close()
+    await build(await createContext({ rootDir: app.root }))
+    const output = join(app.root, ".output/public")
+    const cover = (await Bun.file(join(output, "api/cover")).json()) as { url: string }
+    expect(cover.url).toBe(`/_hamur/cms/media/${shown}.1.png`)
+    for (const [index, id] of [named, shown].entries())
+      expect(await Bun.file(join(output, `_hamur/cms/media/${id}.1.png`)).bytes()).toEqual(png(index + 1, 1))
+    expect((await readdir(join(output, "_hamur/cms/media"))).toSorted()).toEqual([`${named}.1.png`, `${shown}.1.png`])
   },
   TIMEOUT,
 )

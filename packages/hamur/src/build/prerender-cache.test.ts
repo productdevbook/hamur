@@ -116,6 +116,21 @@ test("a reused page's stored links are crawled, so a page only it links to is st
   expect((await readPrerenderIndex(join(root, ".hamur/cache/prerender")))?.pages["/"]?.links).toEqual(["/about"])
 })
 
+test("the paths prerenderRoutes named while a reused page rendered are written again", async () => {
+  reset()
+  const { root } = await app({
+    ...files,
+    "app/pages/about.load.ts": `import { prerenderRoutes } from "hamur/server";\nexport const load = ({ event }) => { globalThis.__loads.push("about"); prerenderRoutes(event, "/_hamur/x/a.jpg"); return { at: "about" }; };`,
+    "/_hamur/x/a.jpg": `export default () => new Response("picture", { headers: { "content-type": "image/jpeg" } });`,
+  })
+  await generate(root)
+  const second = await generate(root)
+  expect(second.loads).toEqual([])
+  expect(await Bun.file(join(root, ".output/public/_hamur/x/a.jpg")).text()).toBe("picture")
+  const page = (await readPrerenderIndex(join(root, ".hamur/cache/prerender")))?.pages["/about"]
+  expect([page?.handed, page?.links]).toEqual([["/_hamur/x/a.jpg"], []])
+})
+
 test("a changed server bundle re-renders every page", async () => {
   reset()
   const created = await app()
@@ -257,6 +272,7 @@ test("readPrerenderIndex answers undefined for a missing, corrupt or misshapen i
     "[]",
     `{"bundle":1,"crawl":true,"pages":{}}`,
     `{"bundle":"x","crawl":true,"pages":{"/":{"cacheKey":1,"status":200,"files":[],"links":[]}}}`,
+    `{"bundle":"x","crawl":true,"pages":{"/":{"cacheKey":"k","status":200,"files":[],"links":[],"handed":[1]}}}`,
   ]) {
     await writeFile(join(dir, "index.json"), text)
     expect(await readPrerenderIndex(dir)).toBeUndefined()

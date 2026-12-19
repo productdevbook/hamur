@@ -1,9 +1,8 @@
 import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
 import { createError, readBodyStream, signURL, verifySignedURL, type HamurEvent } from "hamur/server"
-import { tenantBlobPath } from "./keys.ts"
 import { extensionOf, showsInline } from "./media-type.ts"
-import { MEDIA_ROUTE, versionTag, type MediaUrls } from "./media-url.ts"
+import { MEDIA_ROUTE, mediaFileName, type MediaUrls } from "./media-url.ts"
 import { servedMedia, stagedUpload, UPLOAD_TTL, type StagedUpload } from "./media.ts"
 
 export interface MediaFiles {
@@ -18,15 +17,14 @@ export interface MediaFiles {
 }
 
 const IMMUTABLE = "public, max-age=31536000, immutable"
-const FILE = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:\.([1-9]\d{0,14})\.([a-z0-9]+))?$/
 
 const notFound = () => createError({ status: 404, message: "Blob not found" })
 
 const purposeOf = ({ tenant, id, key, type, bytes }: StagedUpload) =>
   `cms-upload:${JSON.stringify([tenant, id, key, type, bytes])}`
 
-/** The last segment of the request's path, decoded, `""` for one that is no media file's. */
-const segmentOf = (event: HamurEvent): string => event.url.pathname.split("/").at(-1)!
+/** What the last segment of the request's path names. */
+const askedBy = (event: HamurEvent) => mediaFileName(event.url.pathname.split("/").at(-1)!)
 
 /** `attachment` with the file's own name, both forms of it (RFC 6266 §4.3). */
 function attachment(name: string): string {
@@ -50,20 +48,19 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
 
     /**
      * `GET /_hamur/cms/media/<id>.<version>.<ext>`: the file as it was uploaded, kept for good since a replace has another version.
-     * An earlier version sends to the current one. Anything a visitor of the site may not read is the 404 of a missing blob.
+     * An earlier version and the `<id>` alone send to the current one. The extension is the type's own or `raw`, each for every file,
+     * since a limit of the image endpoint may change. Anything a visitor of the site may not read is the 404 of a missing blob.
      */
     async answer(event: HamurEvent): Promise<Response> {
-      const [, id, v, extension] = FILE.exec(segmentOf(event)) ?? []
-      if (id === undefined || v === undefined) throw notFound()
-      const file = await servedMedia(db(), tenant(event), id)
-      const version = Number(v)
+      const { id, version = 0, extension } = askedBy(event) ?? {}
+      const file = id === undefined ? undefined : await servedMedia(db(), tenant(event), id)
       if (!file || version > file.version) throw notFound()
       if (version < file.version)
         return new Response(null, {
           status: 302,
-          headers: { location: urls().file(file), "cache-control": "no-store" },
+          headers: { location: urls().url(file), "cache-control": "no-store" },
         })
-      if (extension !== extensionOf(file.type)) throw notFound()
+      if (extension !== "raw" && extension !== extensionOf(file.type)) throw notFound()
       const response = await store().serve(event, file.key, { cacheControl: IMMUTABLE })
       if (!showsInline(file.type)) response.headers.set("content-disposition", attachment(file.name))
       return response
@@ -71,9 +68,9 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
 
     /** `PUT /_hamur/cms/media/<id>`: the bytes of one upload, whose signed URL names the site, the path, the type and the size. */
     async receive(event: HamurEvent): Promise<Response> {
-      const [, id, v] = FILE.exec(segmentOf(event)) ?? []
+      const { id, version } = askedBy(event) ?? {}
       const site = tenant(event)
-      const upload = id === undefined || v !== undefined ? undefined : await stagedUpload(db(), site, id)
+      const upload = id === undefined || version !== undefined ? undefined : await stagedUpload(db(), site, id)
       if (!upload) throw createError({ status: 403, message: "Invalid or expired link" })
       await verifySignedURL(event, { purpose: purposeOf(upload) })
       const { headers } = event.request
@@ -87,21 +84,20 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
       return new Response(null, { status: 204, headers: { "cache-control": "no-store" } })
     },
 
-    /** The store the image endpoint reads, under `<tenant>/media/<id>`. */
+    /** The store of the image endpoint for a `src` below `/_hamur/cms/media/`. */
     images: {
-      /** Only a picture the endpoint makes, judged by its row before any byte is read, of the request's own site, complete and not in the trash; `v` is never a version it has not had. */
-      async allow(key: string, event: HamurEvent, v?: string): Promise<boolean> {
-        const site = tenant(event)
-        const id = key.split("/").at(-1)!
-        if (key !== tenantBlobPath(site, "media", id)) return false
-        const file = await servedMedia(db(), site, id)
-        return file !== undefined && urls().made(file) && (v === undefined || v <= versionTag(file.version))
+      /**
+       * The blob path of a picture the endpoint makes, judged by its row before any byte is read: of the request's own site, complete, not in
+       * the trash, and at no version it has not had. An earlier version is made from the current bytes.
+       */
+      async allow(key: string, event: HamurEvent): Promise<string | false> {
+        const { id, version, extension } = mediaFileName(key) ?? {}
+        if (id === undefined || version === undefined) return false
+        const file = await servedMedia(db(), tenant(event), id)
+        if (!file || version > file.version || !urls().made(file)) return false
+        return version < file.version || extension === extensionOf(file.type) ? file.key : false
       },
-      async get(key: string): Promise<Blob | undefined> {
-        const [site, , id] = key.split("/").map(decodeURIComponent)
-        const file = await servedMedia(db(), site!, id!)
-        return file && urls().made(file) ? store().get(file.key) : undefined
-      },
+      get: (pathname: string): Promise<Blob | undefined> => store().get(pathname),
     },
   }
 }

@@ -16,6 +16,8 @@ declare module "#hamur/cms/media" {
   export const plans: Readonly<Record<string, number>>
   /** Whether the blob driver signs upload URLs of its own. */
   export const presigns: boolean
+  /** Whether the build writes the site as files, the media its pages show among them. */
+  export const isStatic: boolean
   /** The image endpoint, where it runs; called at a request, once its module is loaded. */
   export const images: (() => import("./server/media-url.ts").MediaImages) | undefined
 }

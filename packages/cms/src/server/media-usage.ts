@@ -9,7 +9,7 @@ export const mediaIdsOf = (content: unknown): string[] => [
 ]
 
 /** The strings of a JSON array bound as one value, as rows of one column. */
-function listed(bind: Bind, dialect: Dialect, values: readonly string[]): string {
+export function listed(bind: Bind, dialect: Dialect, values: readonly string[]): string {
   const json = JSON.stringify(values)
   if (dialect === "postgres") return `SELECT jsonb_array_elements_text(CAST(CAST(${bind(json)} AS text) AS jsonb))`
   if (dialect === "mysql")

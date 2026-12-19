@@ -7,6 +7,7 @@ const MEDIA = "/_hamur/cms/media/:file"
 const ENTRIES_API = "/api/_cms"
 const FILE = "cms/server/door.ts"
 const ADMIN_FILE = "cms/server/admin.ts"
+const MEDIA_FILE = "cms/server/media.ts"
 
 /** The arguments of `installEntries`; `maxValues` is set for D1. */
 export interface EntriesPlugin {
@@ -46,10 +47,21 @@ export function cmsAdminHandlers(answers: string, path: string, entries: string)
   ].join("\n")
 }
 
+/** `.hamur/cms/server/media.ts`: the files of the media library alone, for a build without the admin, whose prerender writes those its pages show. */
+export function cmsMediaHandler(media: string): string {
+  return [
+    `import { defineHandler } from "hamur/server";`,
+    `import { mediaFiles } from ${JSON.stringify(media)};`,
+    "",
+    adminHandler("cmsMedia", MEDIA, "GET", "mediaFiles.answer"),
+    "",
+  ].join("\n")
+}
+
 /**
  * `.hamur/cms/server/door.ts`: the tag index warning, with `entries` the plugin that sets the store of the collections with
  * `store: "db"`, the preview link's `request` hook without tenancy, the request list: the CMS's request step and the handoff, and
- * with `admin` the admin's handlers and policy plugin of `.hamur/cms/server/admin.ts`.
+ * with `admin` the admin's handlers and policy plugin of `.hamur/cms/server/admin.ts`, without it the media files of `.hamur/cms/server/media.ts`.
  */
 export function cmsDoor(
   paths: { tagIndex: string; install: string; steps: string },
@@ -82,9 +94,10 @@ export function cmsDoor(
   return [
     ...imports,
     "",
-    ...(admin
-      ? ['export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries, cmsMedia, cmsMediaUpload } from "./admin.ts";', ""]
-      : []),
+    admin
+      ? 'export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries, cmsMedia, cmsMediaUpload } from "./admin.ts";'
+      : 'export { cmsMedia } from "./media.ts";',
+    "",
     `export default defineServer({ plugins: [${plugins.join(", ")}], middleware: [${middleware.join(", ")}] });`,
     "",
   ].join("\n")
@@ -113,6 +126,13 @@ export function setupDoor(
           admin,
           importPath(file, resolve("../server/site-api.ts")),
         ),
+    })
+  } else {
+    const file = join(hamur.options.buildDir, MEDIA_FILE)
+    addTemplate({
+      filename: MEDIA_FILE,
+      write: true,
+      getContents: () => cmsMediaHandler(importPath(file, resolve("../server/media-app.ts"))),
     })
   }
   addTemplate({

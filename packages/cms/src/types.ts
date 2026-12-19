@@ -104,6 +104,21 @@ export interface CmsEntry {
   [field: string]: unknown
 }
 
+/** A file of the media library as `useMedia` gives it to a page. */
+export interface CmsMedia {
+  /** Where the file is, for `<img src>`, `Img`, `<video src>` or a link; another one after a replace. */
+  url: string
+  /** The alternative text of the library, `""` without one. */
+  alt: string
+  /** The size in pixels, of an image whose size is known. */
+  width?: number
+  height?: number
+  /** The media type, such as `"image/jpeg"`. */
+  type: string
+  /** The focal point as a CSS `object-position`, such as `"30% 70%"`; `"50% 50%"` without one. */
+  position: string
+}
+
 /** An item of a menu, as it is stored and as `useMenu` returns it. */
 export interface CmsMenuItem {
   label: string

@@ -213,12 +213,12 @@ export function linkFragment(href: string, from: string): string | undefined {
   return hash === "" || hash === "top" || hash.startsWith(":~:") ? undefined : hash
 }
 
-/** An app path (below `baseURL`, no query or hash) for a same-origin link, else `undefined`; a link on the public `origin` is same-origin too. */
+/** An app path (below `baseURL`, no query or hash) for a same-origin link, else `undefined`; a link on the public `origin` is same-origin too. One below `buildAssetsDir` is no page, unless that is `false`. */
 export function linkPath(
   href: string,
   from: string,
   baseURL: string,
-  buildAssetsDir = "/_hamur/",
+  buildAssetsDir: string | false = "/_hamur/",
   origin?: string,
 ): string | undefined {
   let url: URL
@@ -230,10 +230,10 @@ export function linkPath(
   if (url.origin !== ORIGIN && url.origin !== origin) return undefined
   const path = stripBase(url.pathname, baseURL)
   if (path === undefined) return undefined
-  const assets = `/${buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`
-  if (path.startsWith(assets)) return undefined
-  return path
+  return buildAssetsDir !== false && path.startsWith(assetsPath(buildAssetsDir)) ? undefined : path
 }
+
+const assetsPath = (buildAssetsDir: string): string => `/${buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`
 
 /** The request form of an app path: percent-encoded, so a seed written as `/blog/çalı` and a link `/blog/%C3%A7al%C4%B1` are one page. */
 function canonical(path: string): string {
@@ -1237,16 +1237,25 @@ async function prerenderRoutes(
     }
   }
 
-  async function follow(href: string, from: string): Promise<void> {
+  /** A file of the build below `app.buildAssetsDir`, which no answer of a route takes the place of. */
+  async function isBuildFile(path: string): Promise<boolean> {
+    if (!path.startsWith(assetsPath(options.app.buildAssetsDir))) return false
+    const own = inside(publicDir, fileName(path).replace(/^\/+/, ""))
+    return own !== undefined && (await isFile(own))
+  }
+
+  /** Queues a crawled link, or with `handed` a path a handler or a hook named, which may be below `app.buildAssetsDir`. */
+  async function follow(href: string, from: string, handed = false): Promise<void> {
     const next = linkPath(
       href,
       `${ORIGIN}${base}${from}`,
       options.app.baseURL,
-      options.app.buildAssetsDir,
+      !handed && options.app.buildAssetsDir,
       publicOrigin,
     )
     if (next === undefined || seen.has(next)) return
     seen.add(next)
+    if (handed && (await isBuildFile(next))) return
     linkedFrom.set(next, from)
     if (excluded(next) || unlisted(next) || (await isFileLink(next))) return
     queue.push(next)
@@ -1425,7 +1434,7 @@ async function prerenderRoutes(
     )
     if (!wrote) return false
     pages.push({ path: page.path, status: page.status, file: nameOf(file) })
-    for (const next of queued) await follow(next, page.path)
+    for (const next of queued) await follow(next, page.path, true)
     return true
   }
 
@@ -1555,7 +1564,8 @@ async function prerenderRoutes(
             cacheKey,
             status: response.status,
             files: [nameOf(file)],
-            links: [...handed, ...(crawl && isHtml ? links : [])],
+            links: crawl && isHtml ? links : [],
+            ...(handed.length ? { handed } : {}),
           })
       }
     }
@@ -1567,7 +1577,7 @@ async function prerenderRoutes(
         for (const { query, text, islandKeys } of queryRenders)
           await writePayloadFile(path, text, islandKeys, files, undefined, query, text)
     }
-    for (const handedPath of handed) await follow(handedPath, path)
+    for (const handedPath of handed) await follow(handedPath, path, true)
     if (!crawl || !isHtml) return
     await followLinks(links, path)
   }
@@ -1644,6 +1654,7 @@ async function prerenderRoutes(
           : undefined
       if (query !== undefined) payloadFiles.set(payloadKey(path, query), name)
     }
+    for (const handedPath of page.handed ?? []) await follow(handedPath, path, true)
     await followLinks(page.links, path)
     return true
   }

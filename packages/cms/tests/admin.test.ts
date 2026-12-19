@@ -127,7 +127,7 @@ export default defineConfig(() => ({
   app: { origin: "https://base.test" },
   site: ${TENANTS},
   routeRules: { "/**": { headers: { "content-security-policy": ${JSON.stringify(APP_POLICY)} } } },
-  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] } }), image({ sources: { blob: { prefix: "/blob/" } } })],
+  use: [content(), db({ connections: { default: { connector: "bun-sqlite", path: ${JSON.stringify(database)} } } }), auth({ redirect: { login: "/enter" } }), blob(), cms({ users: "server/cms-users.ts", search: { collections: ["posts"] } }), image({ widths: [256] })],
 }))`,
   )
   await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
@@ -407,20 +407,36 @@ describe("the admin as served", () => {
     })
     expect(sent.status).toBe(204)
     const complete = await call("a.test", `/admin/api/media/${id}/complete`, { method: "POST", user: "cy", json: {} })
-    const file = (await complete.json()) as { url: string; width: number }
+    const file = (await complete.json()) as { url: string; thumb: string; width: number }
     expect([complete.status, file.width]).toEqual([200, 8])
-    const own = `/_hamur/cms/media/${id}.1.png`
-    const shown = await call("a.test", file.url)
-    expect([shown.status, shown.headers.get("content-type")]).toEqual([200, "image/png"])
+    expect(file.url).toBe(`/_hamur/cms/media/${id}.1.png`)
+    const made = `/_hamur/image/w_256${file.url}.webp`
+    expect(file.thumb).toBe(made)
+    const shown = await call("a.test", made)
+    expect([shown.status, shown.headers.get("content-type")]).toEqual([200, "image/webp"])
     expect(shown.headers.get("cache-control")).toStartWith("private")
-    const raw = await call("a.test", own)
-    expect(new Uint8Array(await raw.arrayBuffer())).toEqual(picture)
-    for (const url of [file.url, own]) expect([url, (await call("b.test", url)).status]).toEqual([url, 404])
+    const own = await call("a.test", file.url)
+    expect(own.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
+    expect(new Uint8Array(await own.arrayBuffer())).toEqual(picture)
+    const reference = await call("a.test", `/_hamur/cms/media/${id}`)
+    expect([reference.status, reference.headers.get("location")]).toEqual([302, file.url])
+    const read = async (host: string) =>
+      ((await (await call(host, `/api/_cms/media?id=${id}`)).json()) as Record<string, unknown>)[id]
+    expect(await read("a.test")).toEqual({
+      url: file.url,
+      alt: "",
+      width: 8,
+      height: 4,
+      type: "image/png",
+      position: "50% 50%",
+    })
+    expect(await read("b.test")).toBeNull()
+    for (const url of [file.url, made]) expect([url, (await call("b.test", url)).status]).toEqual([url, 404])
     expect((await call("b.test", `/admin/api/media/${id}`, { user: "grace" })).status).toBe(404)
     expect((await call("a.test", `/admin/api/media/${id}`, { method: "DELETE", user: "cy", json: {} })).status).toBe(
       200,
     )
-    for (const url of [file.url, own]) expect([url, (await call("a.test", url)).status]).toEqual([url, 404])
+    for (const url of [file.url, made]) expect([url, (await call("a.test", url)).status]).toEqual([url, 404])
   })
 
   test("across tenants: an admin of one site is no member of another, and an entry of another site is not found", async () => {

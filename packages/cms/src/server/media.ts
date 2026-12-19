@@ -2,11 +2,13 @@ import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
 import { createError, revalidateTag, useLogger, type HamurEvent, type SqlFragment } from "hamur/server"
 import { fromBase64Url, readImageMeta, toBase64Url } from "hamur/server/internal"
-import { entryTags } from "./cache-tags.ts"
+import type { CmsMedia } from "../types.ts"
+import { mediaTag } from "./cache-tags.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
+import { listed } from "./media-usage.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
 
@@ -90,6 +92,8 @@ export const UPLOAD_TTL = 900
 const RESERVED_FOR = 7_200_000
 /** What a `PUT` slower still left behind is looked for once more this much later. */
 const LATE_PUT = 86_400_000
+/** A blob that could not be deleted is tried again this much later, so it keeps no other upload waiting. */
+const RETRY_AFTER = 3_600_000
 /** The largest file of a library: what one `PUT` to a bucket takes. */
 const FILE_MAX = 5_000_000_000
 const TEXT_MAX = 255
@@ -142,7 +146,7 @@ const fileOf = (row: Row): MediaFile => ({
   version: Number(row.version),
 })
 
-function adminMedia({ tenant, urls }: Pick<MediaSite, "tenant" | "urls">, row: Row): AdminMedia {
+function adminMedia({ urls }: Pick<MediaSite, "urls">, row: Row): AdminMedia {
   const media = fileOf(row)
   const { asIs: _, ...file } = media
   return {
@@ -151,8 +155,8 @@ function adminMedia({ tenant, urls }: Pick<MediaSite, "tenant" | "urls">, row: R
     folder: row.folder,
     alt: row.alt,
     focal: row.focal_x === null || row.focal_y === null ? null : { x: Number(row.focal_x), y: Number(row.focal_y) },
-    url: urls.url(tenant, media),
-    thumb: urls.thumb(tenant, media),
+    url: urls.url(media),
+    thumb: urls.thumb(media),
     uses: Number(row.uses ?? 0),
     trashed: isTrashed(row),
     createdAt: iso(row.created_at)!,
@@ -173,6 +177,35 @@ export async function servedMedia(
 ): Promise<(MediaFile & { key: string; name: string }) | undefined> {
   const row = await rowAt(db, tenant, id)
   return row && row.status === "ready" && !isTrashed(row) ? { ...fileOf(row), key: row.key, name: row.name } : undefined
+}
+
+const percent = (part: number) => `${Number((part * 100).toFixed(2))}%`
+
+/** The files `ids` of the site of `tenant` as a page shows them, by id; one that is not complete, in the trash or another site's is left out. */
+export async function mediaOf(
+  { db, tenant, urls }: Pick<MediaSite, "db" | "tenant" | "urls">,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, CmsMedia>> {
+  const rows = await db.sql<Row>`${statement(
+    (bind, dialect) =>
+      `SELECT ${COLUMNS(dialect)} FROM cms_media m WHERE m.tenant_id = ${bind(tenant)} AND m.status = 'ready' AND m.trashed_at IS NULL AND m.id IN (${listed(bind, dialect, ids)})`,
+  )}`
+  return new Map(
+    rows.map((row) => {
+      const file = fileOf(row)
+      const media: CmsMedia = {
+        url: urls.url(file),
+        alt: row.alt ?? "",
+        ...(file.width === null || file.height === null ? {} : { width: file.width, height: file.height }),
+        type: file.type,
+        position:
+          row.focal_x === null || row.focal_y === null
+            ? "50% 50%"
+            : `${percent(Number(row.focal_x))} ${percent(Number(row.focal_y))}`,
+      }
+      return [file.id, media]
+    }),
+  )
 }
 
 /** The row of an upload not completed yet, as its URL was signed. */
@@ -630,7 +663,7 @@ export async function replaceMedia(
     throw overPlan(limit ?? 0)
   }
   await dropBlobs(site, id, [row.key, before.key])
-  await refreshUses(db, tenant, id)
+  await dropPages(tenant, id)
   return readMedia(site, id)
 }
 
@@ -695,7 +728,7 @@ export async function editMedia(site: MediaSite, id: string, body: Record<string
     throw (await taken()) ?? error
   })
   if (!done) await liveRow(site, id)
-  await refreshUses(site.db, site.tenant, id)
+  await dropPages(site.tenant, id)
   return readMedia(site, id)
 }
 
@@ -712,20 +745,16 @@ export const mediaUses = async ({ db, tenant }: Pick<MediaSite, "db" | "tenant">
       `SELECT collection, entry_id AS id FROM cms_media_usage WHERE tenant_id = ${bind(tenant)} AND media_id = ${bind(id)} ORDER BY collection, entry_id LIMIT ${MEDIA_PAGE}`,
   )}`
 
-/** Drops the cached pages that read an entry naming the file. The write is committed: a storage that does not answer is logged. */
-async function refreshUses(db: Database, tenant: string, id: string): Promise<void> {
-  const uses =
-    await db.sql<MediaUse>`SELECT collection, entry_id AS id FROM cms_media_usage WHERE tenant_id = ${tenant} AND media_id = ${id}`
-  const tags = [...new Set(uses.flatMap((use) => entryTags(tenant, use.collection, use.id)))]
-  if (!tags.length) return
+/** Drops every cached answer that read the library. The write is committed: a storage that does not answer is logged. */
+async function dropPages(tenant: string, id: string): Promise<void> {
   try {
-    await revalidateTag(tags, { mode: "expire" })
+    await revalidateTag(mediaTag(tenant), { mode: "expire" })
   } catch (error) {
     useLogger()
       .child({ name: "cms" })
       .error(
         error,
-        `cms: media file ${id} of ${tenant} was changed, but the pages that show it were not dropped from the cache`,
+        `cms: media file ${id} of site ${tenant} was changed, but the pages that show it were not dropped from the cache`,
       )
   }
 }
@@ -749,7 +778,7 @@ export async function trashMedia(site: MediaSite, id: string, confirm: boolean):
     run: (bind) => `UPDATE cms_media SET trashed_at = ${bind(site.now ?? new Date())}`,
   })
   if (!done) await liveRow(site, id)
-  await refreshUses(site.db, site.tenant, id)
+  await dropPages(site.tenant, id)
   return readMedia(site, id)
 }
 
@@ -764,7 +793,7 @@ export async function restoreMedia(site: MediaSite, id: string): Promise<AdminMe
     run: () => "UPDATE cms_media SET trashed_at = NULL",
   })
   if (!done) throw notInTrash(row.name)
-  await refreshUses(site.db, site.tenant, id)
+  await dropPages(site.tenant, id)
   return readMedia(site, id)
 }
 
@@ -895,7 +924,9 @@ export async function sweepUploads(
       else await db.run`UPDATE cms_media_uploads SET swept = 1 WHERE tenant_id = ${tenant} AND id = ${id}`
     } catch (error) {
       const logger = log ?? useLogger().child({ name: "cms" })
-      logger.error(error, `cms: the ended upload ${id} of ${tenant} could not be dropped`)
+      logger.error(error, `cms: the ended upload ${id} of site ${tenant} could not be dropped`)
+      const next = new Date((Number(swept) === 0 ? now : late).getTime() + RETRY_AFTER)
+      await db.run`UPDATE cms_media_uploads SET expires_at = ${next} WHERE tenant_id = ${tenant} AND id = ${id}`
     }
   }
 }

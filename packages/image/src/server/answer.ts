@@ -1,5 +1,5 @@
 /// <reference path="../env.d.ts" />
-import endpoint, { useBlob } from "#hamur/image/endpoint"
+import endpoint, { stores, useBlob } from "#hamur/image/endpoint"
 import options from "#hamur/image/options"
 import sources from "#hamur/image/sources"
 import { readAsset, useLogger, useStorage, type HamurEvent } from "hamur/server"
@@ -22,6 +22,7 @@ const answer = createImageEndpoint({
       : readPublic,
   readAsset: readPublic,
   ...(useBlob === undefined ? {} : { blob: useBlob() }),
+  stores,
   cache: () => useStorage("cache"),
   warn: (message) => useLogger().warn(message),
 })

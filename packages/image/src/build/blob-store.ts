@@ -5,7 +5,13 @@ import { HAMUR_E6045 } from "../diagnostics/HAMUR_E6045.ts"
 import { HAMUR_E6046 } from "../diagnostics/HAMUR_E6046.ts"
 import { HAMUR_E6047 } from "../diagnostics/HAMUR_E6047.ts"
 
-const added = new WeakMap<HamurContext, string>()
+export interface AddedBlobStore {
+  prefix: string
+  /** The file whose default export is the store. */
+  file: string
+}
+
+const added = new WeakMap<HamurContext, AddedBlobStore[]>()
 
 /** The name of the package `file` is in, else the file itself. */
 function ownerOf(file: string): string {
@@ -18,21 +24,37 @@ function ownerOf(file: string): string {
   return file
 }
 
-/** `path` is a file whose default export, an `ImageBlobStore`, the image endpoint reads in place of `useBlob()`. An app has one. Call it in a module's setup. */
-export function addImageBlobStore(path: string): void {
+const shown = (value: unknown): string => (typeof value === "string" ? JSON.stringify(value) : String(value))
+
+/**
+ * Gives the image endpoint a blob store for every `src` below `prefix`, beside `image.sources.blob.prefix`, which stays the app's.
+ * `path` is a file whose default export is an `ImageBlobStore`. Call it in a module's setup.
+ */
+export function addImageBlobStore(path: string, prefix: string): void {
   if (typeof path !== "string" || !isAbsolute(path) || !/\.(?:ts|m?js)$/.test(path))
-    throw new DiagnosticError(HAMUR_E6046, { shown: typeof path === "string" ? JSON.stringify(path) : String(path) })
+    throw new DiagnosticError(HAMUR_E6046, { shown: shown(path) })
+  if (typeof prefix !== "string" || !/^\/(?:.*\/)?$/.test(prefix))
+    throw new DiagnosticError(HAMUR_E6047, { shown: shown(prefix) })
   const hamur = useHamur()
-  const first = added.get(hamur)
-  if (first !== undefined) throw new DiagnosticError(HAMUR_E6045, { by: ownerOf(first) })
-  added.set(hamur, path)
+  added.set(hamur, [...blobStoresOf(hamur), { prefix, file: path }])
 }
 
-/** The file a module added. */
-export const blobStoreOf = (hamur: HamurContext): string | undefined => added.get(hamur)
+/** The stores of modules, in the order they were added. */
+export const blobStoresOf = (hamur: HamurContext): readonly AddedBlobStore[] => added.get(hamur) ?? []
 
-/** A store a module added reads nothing without `image.sources.blob.prefix`, which says which `src` is a key. */
-export function checkBlobStore(prefix: string | undefined, hamur: HamurContext): void {
-  const file = blobStoreOf(hamur)
-  if (file !== undefined && prefix === undefined) throw new DiagnosticError(HAMUR_E6047, { by: ownerOf(file) })
+/** A `src` is the key of one store, so no prefix may be below another. */
+export function checkBlobStores(prefix: string | undefined, hamur: HamurContext): void {
+  const stores = blobStoresOf(hamur).map((store) => ({ prefix: store.prefix, by: ownerOf(store.file) }))
+  if (prefix !== undefined) stores.push({ prefix, by: "image.sources.blob.prefix" })
+  stores.forEach((first, index) => {
+    for (const second of stores.slice(index + 1)) {
+      if (!first.prefix.startsWith(second.prefix) && !second.prefix.startsWith(first.prefix)) continue
+      throw new DiagnosticError(HAMUR_E6045, {
+        first: JSON.stringify(first.prefix),
+        by: first.by,
+        second: JSON.stringify(second.prefix),
+        other: second.by,
+      })
+    }
+  })
 }

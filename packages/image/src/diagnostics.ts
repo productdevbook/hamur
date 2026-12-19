@@ -281,10 +281,11 @@ export const DIAGNOSTICS = {
     fix: "Use a provider for this source, or drop the query string.",
   },
   HAMUR_E6045: {
-    title: "A second image blob store",
-    message: "image: an image blob store is already added by {by}; an app has one",
-    cause: "Two modules called `addImageBlobStore`, and the image endpoint reads one store.",
-    fix: "Remove one of the two modules from `use`, or set the option of one that keeps it from adding its store.",
+    title: "Two image blob stores have overlapping prefixes",
+    message: "image: {first} of {by} and {second} of {other} overlap; give each blob store its own prefix",
+    cause:
+      "A `src` below both prefixes would be a key of two blob stores: of two modules that called `addImageBlobStore`, or of one and of the app's `image.sources.blob.prefix`.",
+    fix: "Change `image.sources.blob.prefix`, or the option of a module that names its prefix, so that neither is below the other.",
   },
   HAMUR_E6046: {
     title: "addImageBlobStore takes a file path",
@@ -294,10 +295,9 @@ export const DIAGNOSTICS = {
     fix: 'Pass the path through `createResolver(import.meta.url).resolve("./store.ts")`.',
   },
   HAMUR_E6047: {
-    title: "A module's image blob store needs a prefix",
-    message: '{by} needs image.sources.blob.prefix when @hamur/image is in use (such as "/blob/")',
-    cause:
-      "A module added an image blob store, and `image.sources.blob.prefix`, which says which `src` is a key of it, is not set.",
-    fix: 'Set `image: { sources: { blob: { prefix: "/blob/" } } }` in the options of `image()`.',
+    title: "addImageBlobStore takes a prefix",
+    message: 'addImageBlobStore takes a prefix that starts and ends with "/" (got {shown})',
+    cause: "`addImageBlobStore` was called without the path below which a `src` is a key of the store.",
+    fix: 'Pass a path such as `"/files/"` as the second argument.',
   },
 } as const satisfies Record<string, DiagnosticRow>

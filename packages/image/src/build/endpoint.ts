@@ -10,7 +10,7 @@ import {
   useLogger,
   type HamurContext,
 } from "hamur/kit"
-import { blobStoreOf } from "./blob-store.ts"
+import { blobStoresOf } from "./blob-store.ts"
 import type { ImageBuildOptions, ImageEndpointOptions, ImageProviderName } from "../types.ts"
 import { HAMUR_W6005 } from "../diagnostics/HAMUR_W6005.ts"
 
@@ -29,7 +29,7 @@ export function resolveProvider(provider: string, hamur: HamurContext): ImagePro
 
 /** Blob sources need run-time transforms: the build has no blob to read. */
 export function blobsUntransformed(options: ImageBuildOptions, hamur: HamurContext): boolean {
-  return options.sources.blob !== undefined && providersUsed(options).has("hamur") && !transformsAtRunTime(hamur)
+  return providersUsed(options).has("hamur") && !transformsAtRunTime(hamur)
 }
 
 /** The built-in providers a build may call: the default, the presets' and every configured entry. */
@@ -87,7 +87,7 @@ function addDoor(options: ImageBuildOptions, hamur: HamurContext, name: "imageEn
 
 /** The door with `/_hamur/image/**`, or the route of `image.endpoint.path`, where transforms run at run time; the 404 route on a build-variants preset with a server, none on a static preset. */
 export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): void {
-  if (blobsUntransformed(options, hamur)) {
+  if (options.sources.blob !== undefined && blobsUntransformed(options, hamur)) {
     useLogger("image").warn(diagnostic(HAMUR_W6005, { preset: hamur.options.preset }))
   }
   if (!providersUsed(options).has("hamur")) return
@@ -113,14 +113,16 @@ export function setupEndpoint(options: ImageBuildOptions, hamur: HamurContext): 
   addTemplate({
     filename: "image/endpoint",
     getContents: (_hamur, module) => {
-      const store = blob === undefined ? undefined : blobStoreOf(hamur)
-      const reads =
+      const stores = blobStoresOf(hamur)
+      return [
+        ...stores.map(({ file }, i) => `import s${i} from ${JSON.stringify(module.importPath(file))};`),
+        `export default ${JSON.stringify(endpoint)};`,
         blob === undefined
           ? "export const useBlob = undefined;"
-          : store === undefined
-            ? `export { useBlob } from ${JSON.stringify(module.importPath(blob))};`
-            : `import store from ${JSON.stringify(module.importPath(store))};\nexport const useBlob = () => store;`
-      return `export default ${JSON.stringify(endpoint)};\n${reads}\n`
+          : `export { useBlob } from ${JSON.stringify(module.importPath(blob))};`,
+        `export const stores = [${stores.map(({ prefix }, i) => `{ prefix: ${JSON.stringify(prefix)}, store: () => s${i} }`).join(", ")}];`,
+        "",
+      ].join("\n")
     },
   })
   addDoor(options, hamur, "imageEndpoint")

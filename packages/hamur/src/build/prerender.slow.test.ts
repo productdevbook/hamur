@@ -46,6 +46,7 @@ test("linkPath keeps same-origin app paths below baseURL without query or hash",
   expect(linkPath("second", "http://localhost/blog/first", "/")).toBe("/blog/second")
   expect(linkPath("https://example.com/a", "http://localhost/", "/")).toBeUndefined()
   expect(linkPath("/_hamur/client-entry.js", "http://localhost/", "/")).toBeUndefined()
+  expect(linkPath("/_hamur/x/a.jpg", "http://localhost/", "/", false)).toBe("/_hamur/x/a.jpg")
   expect(linkPath("/app/docs", "http://localhost/app/", "/app/")).toBe("/docs")
   expect(linkPath("/other", "http://localhost/app/", "/app/")).toBeUndefined()
   expect(linkPath("mailto:a@b.c", "http://localhost/", "/")).toBeUndefined()
@@ -613,6 +614,25 @@ test("prerenderRoutes queues the paths a seeded handler names, as a crawled link
   expect(await out("public/part-2.xml").text()).toBe("<two/>")
   expect(await out("public/part-3.xml").exists()).toBe(false)
   expect((await out("hamur.json").json()).prerendered.sort()).toEqual(["/list.xml", "/part-1.xml", "/part-2.xml"])
+})
+
+test("a path prerenderRoutes hands over is written from below app.buildAssetsDir, where a crawled link is not followed and a file of the build stays", async () => {
+  const bytes = (first: number) =>
+    `export default () => new Response(new Uint8Array([${first}, 216, 0, 255, 128]), { headers: { "content-type": "image/jpeg" } });`
+  const { root } = await app(
+    {
+      "public/_hamur/own.txt": "own",
+      "app/pages/index.ts": `export default () => '<a href="/_hamur/x/linked.jpg">a</a>';`,
+      "/list.xml": `import { prerenderRoutes } from "hamur/server";\nexport default (event) => { prerenderRoutes(event, "/_hamur/x/a.jpg", "/_hamur/own.txt"); return "<list/>"; };`,
+      "/_hamur/x/a.jpg": bytes(1),
+      "/_hamur/x/linked.jpg": bytes(2),
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", prerender: { routes: ["/", "/list.xml"], crawl: true } }));`,
+  )
+  await build(await createContext({ rootDir: root }))
+  expect([...(await outFile(root, "public/_hamur/x/a.jpg").bytes())]).toEqual([1, 216, 0, 255, 128])
+  expect(await outFile(root, "public/_hamur/x/linked.jpg").exists()).toBe(false)
+  expect(await outFile(root, "public/_hamur/own.txt").text()).toBe("own")
 })
 
 test("a warm route cache does not keep a handler under swr from handing over its paths", async () => {

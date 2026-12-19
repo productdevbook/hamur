@@ -249,6 +249,10 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           409,
           { message: "pages is a collection of the app; choose another name" },
         ])
+        expect(await json(await create({ ...events, name: "media" }))).toEqual([
+          409,
+          { message: "media is the address of the media library; choose another name" },
+        ])
         expect((await create(events)).status).toBe(201)
         expect(await json(await create(events))).toEqual([409, { message: 'the collection "events" exists already' }])
         expect((await create({ ...events, name: "a/b" })).status).toBe(400)

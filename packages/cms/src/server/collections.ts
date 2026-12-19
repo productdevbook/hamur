@@ -2,6 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
 import { DRAFT, schemaProblem, type JsonSchema } from "./json-schema.ts"
+import { MEDIA_NAME } from "./media-url.ts"
 import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import { SINGLETON_ID } from "./singletons.ts"
 
@@ -155,6 +156,8 @@ export async function createCollection(
   const { db, tenant, app, now = new Date() } = writer
   if (typeof name !== "string" || !NAME.test(name))
     throw bad(`name must start with a small letter and hold at most 64 letters and digits (got ${shown(name)})`)
+  if (name === MEDIA_NAME)
+    throw createError({ status: 409, message: "media is the address of the media library; choose another name" })
   if (app.includes(name))
     throw createError({ status: 409, message: `${name} is a collection of the app; choose another name` })
   if (singleton) await refuseOthers(writer, name)

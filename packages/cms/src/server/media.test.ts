@@ -18,14 +18,23 @@ import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
-import { createEvent } from "../../../hamur/src/server/event.ts"
+import { answerTags, cachedHandler } from "../../../hamur/src/server/cache.ts"
+import { createEvent, eventInternals } from "../../../hamur/src/server/event.ts"
+import { runHandler } from "../../../hamur/src/server/handler.ts"
+import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
+import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
+import { collectPrerenderRoutes, markPrerender } from "../../../hamur/src/shared/prerender.ts"
+import type { SiteConfig } from "../../../hamur/src/shared/site.ts"
 import { createImageEndpoint } from "../../../image/src/server/endpoint.ts"
 import { isHamurError, type HamurEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { answerAdminApi } from "./admin/api.ts"
 import type { AdminMediaFile } from "./admin/media.ts"
 import type { AdminDeps } from "./admin/types.ts"
+import { createEntryStore } from "./entries.ts"
 import { createMediaFiles } from "./media-files.ts"
+import { createMediaApi } from "./media-api.ts"
+import { createMediaReader } from "./media-reader.ts"
 import { createMediaUrls } from "./media-url.ts"
 import { sweepUploads, type AdminMedia } from "./media.ts"
 import { createEntry, deleteEntry, statement, trashEntry, updateEntry, type Writer } from "./publish.ts"
@@ -55,7 +64,7 @@ afterAll(async () => {
 })
 
 const tenant = (event: HamurEvent) => event.request.headers.get("x-tenant") ?? "a"
-const images = { route: "/_hamur/image/", prefix: "/blob/", maxBytes: 1e6, maxPixels: 1e6, widths: [256] }
+const images = { route: "/_hamur/image/", maxBytes: 1e6, maxPixels: 1e6, widths: [256] }
 const filesWith = (presigns: boolean, over?: BlobStore) =>
   createMediaFiles({
     db: () => db,
@@ -150,6 +159,13 @@ async function upload(
   expect([done.status, done.body.message]).toEqual([200, undefined])
   return done.body
 }
+
+const atSite = (event: HamurEvent, site = "a"): HamurEvent => {
+  eventInternals(event).tenant = { tenant: site } as SiteConfig
+  return event
+}
+/** The request of a page of `site`. */
+const pageOf = (site = "a") => atSite(createEvent(new Request(`${SITE}/page`)), site)
 
 /** A served file, read whole so its handle is closed. */
 async function get(path: string, site = "a"): Promise<Response> {
@@ -255,8 +271,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         version: 1,
         uses: 0,
         trashed: false,
-        url: `/_hamur/image/v_00000001/blob/a/media/${file.id}.png`,
-        thumb: `/_hamur/image/v_00000001,w_256/blob/a/media/${file.id}.png`,
+        url: `/_hamur/cms/media/${file.id}.1.png`,
+        thumb: `/_hamur/image/w_256/_hamur/cms/media/${file.id}.1.png.webp`,
       })
       expect(await held()).toBe(5000 + PNG.length * 2)
     })
@@ -519,7 +535,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const id = await next()
       const replaced = await api(`/${file.id}/replace`, { json: { upload: id, version: 1 } })
       expect(replaced.body).toMatchObject({ id: file.id, name: "photo.png", version: 2, width: 6, bytes: OTHER.length })
-      expect(replaced.body.url).not.toBe(file.url)
+      expect(replaced.body.url).toBe(`/_hamur/cms/media/${file.id}.2.png`)
+      const reference = await get(`/_hamur/cms/media/${file.id}`)
+      expect([reference.status, reference.headers.get("location"), reference.headers.get("cache-control")]).toEqual([
+        302,
+        replaced.body.url,
+        "no-store",
+      ])
       expect([await held(), (await blobs()).length, await rows()]).toEqual([OTHER.length, 1, 1])
       const old = await get(from)
       expect([old.status, old.headers.get("location"), old.headers.get("cache-control")]).toEqual([
@@ -554,19 +576,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     test("an upload for the place of a file holds the larger of the two, and goes nowhere else", async () => {
       await settings("a", "small")
       const sized = (bytes: Uint8Array, size: number) => Buffer.concat([bytes, new Uint8Array(size - bytes.length)])
-      const file = await upload(sized(PNG, 200))
+      const file = await upload(sized(PNG, 150))
       const other = await upload(PNG, { name: "other.png" })
-      const full = 200 + PNG.length
+      const full = 150 + PNG.length
       const asked = (replaces: string, bytes: number, user = "ada", site = "a") =>
         api<{ id: string }>("", { user, site, json: { name: "new.png", type: "image/png", bytes, replaces } })
       expect((await reserve("image/png", 200)).status).toBe(413)
       expect((await asked(file.id, 200, "dee")).status).toBe(403)
       expect((await asked(file.id, 200, "grace", "b")).status).toBe(404)
       expect((await asked(file.id, 301)).status).toBe(413)
-      const made = await asked(file.id, 200)
+      const made = await asked(file.id, 150)
       expect([made.status, await held()]).toEqual([201, full])
-      expect((await asked(file.id, 200)).status).toBe(413)
-      await store.put(`a/media/${made.body.id}`, sized(OTHER, 200))
+      expect((await asked(file.id, 150)).status).toBe(413)
+      await store.put(`a/media/${made.body.id}`, sized(OTHER, 150))
       const ELSEWHERE = "new.png was uploaded for the place of another file; replace that file with it"
       expect(await api(`/${made.body.id}/complete`, { json: {} })).toMatchObject({
         status: 409,
@@ -597,10 +619,15 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         PNG.subarray(33),
       ])
       const file = await upload(moving)
-      const own = `/_hamur/cms/media/${file.id}.1.png`
-      expect(file).toMatchObject({ width: 8, height: 4, url: own, thumb: own })
+      const own = `/_hamur/cms/media/${file.id}.1`
+      expect(file).toMatchObject({ width: 8, height: 4, url: `${own}.raw`, thumb: `${own}.raw` })
       expect(Object.keys(file)).not.toContain("asIs")
-      expect(await files.images.allow(`a/media/${file.id}`, eventOf("/"))).toBe(false)
+      for (const extension of ["raw", "png"]) {
+        const served = await get(`${own}.${extension}`)
+        expect([served.status, served.headers.get("content-type")]).toEqual([200, "image/png"])
+        expect(await files.images.allow(`${file.id}.1.${extension}`, eventOf("/"))).toBe(false)
+      }
+      expect(await outcome(get(`${own}.jpg`))).toEqual(MISSING)
     })
 
     test("the image endpoint's store refuses a file it makes no picture of by its row, with no byte read", async () => {
@@ -617,15 +644,19 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(video.type).toBe("video/mp4")
       const huge = await upload(PNG, { name: "huge.png" })
       await db.run`UPDATE cms_media SET bytes = 1000001 WHERE id = ${huge.id}`
-      for (const { id } of [video, huge]) {
-        expect([await own.allow(`a/media/${id}`, eventOf("/")), await own.get(`a/media/${id}`)]).toEqual([
-          false,
-          undefined,
-        ])
-      }
+      for (const key of [
+        `${video.id}.1.mp4`,
+        `${huge.id}.1.png`,
+        `${huge.id}.1.raw`,
+        picture.id,
+        `${picture.id}.2.png`,
+      ])
+        expect([key, await own.allow(key, eventOf("/"))]).toEqual([key, false])
       expect(gets).toEqual([])
-      expect(await own.allow(`a/media/${picture.id}`, eventOf("/"))).toBe(true)
-      expect((await own.get(`a/media/${picture.id}`))?.size).toBe(PNG.length)
+      expect((await api(`/${huge.id}`)).body.url).toEndWith(".1.raw")
+      const blob = await own.allow(`${picture.id}.1.png`, eventOf("/"))
+      expect(blob).toStartWith(`a/media/${picture.id}.`)
+      expect((await own.get(blob as string))?.size).toBe(PNG.length)
     })
 
     test("a file in the trash is 404 at once and comes back; a delete takes its row, bytes and usage", async () => {
@@ -636,8 +667,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await api(`/${file.id}/delete`, { json: {} })).body.message).toBe("photo.png is not in the trash")
       expect((await api(`/${file.id}`, { method: "DELETE" })).body.trashed).toBe(true)
       expect(await outcome(get(path))).toEqual(MISSING)
-      expect(await files.images.allow(`a/media/${file.id}`, eventOf("/"))).toBe(false)
-      expect(await files.images.get(`a/media/${file.id}`)).toBeUndefined()
+      expect(await outcome(get(`/_hamur/cms/media/${file.id}`))).toEqual(MISSING)
+      expect(await files.images.allow(`${file.id}.1.png`, eventOf("/"))).toBe(false)
       const listed = async (query: string) => (await api<{ items: AdminMedia[] }>(query)).body.items.map(({ id }) => id)
       expect([await listed(""), await listed("?trash=true")]).toEqual([[], [file.id]])
       expect((await api(`/${file.id}`, { method: "PATCH", json: { alt: "x" } })).status).toBe(409)
@@ -763,13 +794,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       )
       expect(await outcome(get(`/_hamur/cms/media/${file.id}.1.png`, "b"))).toEqual(MISSING)
       const atB = eventOf("/", { site: "b" })
-      for (const key of [`a/media/${file.id}`, `b/media/${file.id}`, `b/other/${theirs.id}`, "b/media/x/y"])
+      for (const key of [`${file.id}.1.png`, `a/media/${file.id}`, `b/media/${theirs.id}`, theirs.id, "x"])
         expect([key, await files.images.allow(key, atB)]).toEqual([key, false])
-      expect(await files.images.allow(`b/media/${theirs.id}`, atB)).toBe(true)
+      expect(await files.images.allow(`${theirs.id}.1.png`, atB)).toStartWith(`b/media/${theirs.id}.`)
       expect([await held("a"), await held("b")]).toEqual([PNG.length * 2, PNG.length * 2])
     })
 
-    test("through the image endpoint: tenant B gets the answer of a missing blob, a new version never the old bytes", async () => {
+    test("through the image endpoint: tenant B gets the answer of a missing blob, a new version never the old bytes, and the app's blobs stay its own", async () => {
       const cache = new Map<string, Uint8Array>()
       const endpoint = createImageEndpoint({
         options: { baseURL: "/", widths: [256], domains: [], alias: {} },
@@ -777,7 +808,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         endpoint: { dev: false, dirs: [], assets: false, maxPixels: 1e6, maxBytes: 1e6, blobPrefix: "/blob/" },
         readSource: async () => undefined,
         readAsset: async () => undefined,
-        blob: files.images,
+        blob: { get: async (pathname) => (pathname === "app.png" ? new Blob([OTHER]) : undefined) },
+        stores: [{ prefix: "/_hamur/cms/media/", store: () => files.images }],
         cache: () => ({
           getItemRaw: async (key) => cache.get(key),
           setItemRaw: async (key, value) => void cache.set(key, value),
@@ -785,7 +817,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         transform: async (bytes) => bytes,
       })
       const ask = async (url: string, site = "a") => {
-        const event = eventOf(url, { site })
+        const event = eventOf(`/_hamur/image/w_256${url}.webp`, { site })
         const response = await endpoint(event.request, undefined, event)
         return {
           status: response.status,
@@ -797,16 +829,218 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const file = await upload()
       expect(await ask(file.url)).toEqual({ status: 200, bytes: new Uint8Array(PNG), cached: "private, max-age=3600" })
       const refused = await ask(file.url, "b")
-      expect([refused.status, textOf(refused.bytes)]).toEqual([404, `image: blob "a/media/${file.id}" not found`])
-      const v2 = file.url.replace("v_00000001", "v_00000002")
+      expect([refused.status, textOf(refused.bytes)]).toEqual([404, `image: blob "${file.id}.1.png" not found`])
+      const v2 = file.url.replace(".1.png", ".2.png")
       expect((await ask(v2)).status).toBe(404)
       const made = await reserve("image/png", OTHER.length, { name: "new.png" })
       await send(made.body.uploadURL, OTHER, "image/png")
       const { body } = await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })
       expect(body.url).toBe(v2)
       expect((await ask(v2)).bytes).toEqual(new Uint8Array(OTHER))
+      expect((await ask(file.url)).bytes).toEqual(new Uint8Array(OTHER))
       await api(`/${file.id}`, { method: "DELETE" })
       expect([(await ask(v2)).status, (await ask(file.url)).status]).toEqual([404, 404])
+      expect((await ask("/blob/app.png")).bytes).toEqual(new Uint8Array(OTHER))
+    })
+
+    test("an ended upload whose blob cannot be deleted is tried again an hour on and keeps no other waiting", async () => {
+      const stuck = (await reserve("image/png", 10)).body.id
+      const other = (await reserve("image/png", 10, { name: "other.png" })).body.id
+      const lines: string[] = []
+      let failing = true
+      const broken: BlobStore = {
+        ...store,
+        delete: async (paths) => {
+          if (failing && paths === `a/media/${stuck}`) throw new Error("the bucket said no")
+          return store.delete(paths)
+        },
+      }
+      const sweep = (seconds: number) =>
+        sweepUploads(db, broken, {
+          now: new Date(Date.now() + seconds * 1000),
+          log: { error: (_error, line) => void lines.push(line) },
+        })
+      const sweptOf = async (id: string) =>
+        Number((await db.first<{ swept: number }>`SELECT swept FROM cms_media_uploads WHERE id = ${id}`)!.swept)
+      await sweep(7300)
+      expect(lines).toEqual([`cms: the ended upload ${stuck} of site a could not be dropped`])
+      expect([await sweptOf(stuck), await sweptOf(other), await held()]).toEqual([0, 1, 0])
+      failing = false
+      await sweep(7300 + 3500)
+      expect(await sweptOf(stuck)).toBe(0)
+      await sweep(7300 + 3700)
+      expect(await sweptOf(stuck)).toBe(1)
+    })
+
+    test("useMedia gives a page what it renders, and null for what no visitor of the site may read", async () => {
+      const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/docs/", images) })
+      const use = (id: string | null | undefined, site = "a") => reader.one(pageOf(site), id)
+      const picture = await upload()
+      const base = {
+        url: `/docs/_hamur/cms/media/${picture.id}.1.png`,
+        alt: "",
+        width: 8,
+        height: 4,
+        type: "image/png",
+        position: "50% 50%",
+      }
+      expect(await use(picture.id)).toEqual(base)
+      await api(`/${picture.id}`, { method: "PATCH", json: { alt: "A cat", focal: { x: 0.3, y: 0.12345 } } })
+      expect(await use(picture.id)).toEqual({ ...base, alt: "A cat", position: "30% 12.35%" })
+      for (const [name, type, text, extension] of [
+        ["a.mp4", "video/mp4", "\0\0\0\x18ftypisom", "mp4"],
+        ["a.pdf", "application/pdf", "%PDF-1.7", "pdf"],
+      ] as const) {
+        const file = await upload(new TextEncoder().encode(text), { type, name })
+        const url = `/docs/_hamur/cms/media/${file.id}.1.${extension}`
+        expect(await use(file.id)).toStrictEqual({ url, alt: "", type, position: "50% 50%" })
+      }
+      const theirs = await upload(PNG, { site: "b", user: "grace" })
+      const pending = await reserve("image/png", PNG.length, { name: "pending.png" })
+      const trashed = await upload(PNG, { name: "trashed.png" })
+      await api(`/${trashed.id}`, { method: "DELETE" })
+      for (const id of [theirs.id, pending.body.id, trashed.id, crypto.randomUUID(), "x\0", "", null, undefined])
+        expect([id, await use(id)]).toEqual([id, null])
+      expect((await use(theirs.id, "b"))?.type).toBe("image/png")
+    })
+
+    test("the calls of one request share one query, and an empty field reads nothing", async () => {
+      const ids = await Promise.all([1, 2, 3].map(async (n) => (await upload(PNG, { name: `${n}.png` })).id))
+      let queries = 0
+      const counted = new Proxy(db, {
+        get(target, key) {
+          if (key === "sql") queries++
+          const value: unknown = Reflect.get(target, key, target)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+      const reader = createMediaReader({ database: () => counted, urls: () => createMediaUrls("/", images) })
+      const event = pageOf()
+      const others = Array.from({ length: 150 }, () => crypto.randomUUID())
+      const found = await Promise.all([...ids, ...ids, ...others].map((id) => reader.one(event, id)))
+      expect([queries, found.filter(Boolean).length]).toEqual([1, 6])
+      await reader.one(event, ids[0])
+      expect(queries).toBe(2)
+      expect(await Promise.all([reader.one(event, null), reader.one(event, "")])).toEqual([null, null])
+      expect(queries).toBe(2)
+    })
+
+    test("a cached page shows an alt text, a focal point, a replace, a trash and a restore at the next request", async () => {
+      mountStorage("cache", memoryDriver())
+      try {
+        const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) })
+        const file = await upload()
+        let renders = 0
+        const page = cachedHandler(
+          async (event) => {
+            renders++
+            return JSON.stringify(await reader.one(event, file.id))
+          },
+          { maxAge: 60 },
+        )
+        const shown = async () => {
+          const event = pageOf()
+          const text = await (await runHandler(page, event)).text()
+          expect(answerTags(event)).toContain("cms:a:media")
+          return JSON.parse(text) as { alt: string; url: string; position: string } | null
+        }
+        expect(await shown()).toMatchObject({ alt: "", url: file.url })
+        await upload(PNG, { name: "unrelated.png" })
+        await shown()
+        expect(renders).toBe(1)
+        await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } })
+        expect((await shown())?.alt).toBe("A cat")
+        await api(`/${file.id}`, { method: "PATCH", json: { focal: { x: 0, y: 1 } } })
+        expect((await shown())?.position).toBe("0% 100%")
+        const made = await reserve("image/png", OTHER.length, { name: "new.png" })
+        await send(made.body.uploadURL, OTHER, "image/png")
+        await api(`/${file.id}/replace`, { json: { upload: made.body.id, version: 1 } })
+        expect((await shown())?.url).toBe(`/_hamur/cms/media/${file.id}.2.png`)
+        await api(`/${file.id}`, { method: "DELETE" })
+        expect(await shown()).toBeNull()
+        await api(`/${file.id}/restore`, { json: {} })
+        expect((await shown())?.alt).toBe("A cat")
+      } finally {
+        await unmountStorage("cache")
+      }
+    })
+
+    test("a cached page shows the current file of an entry's body, and the edit drops the library's tag alone", async () => {
+      mountStorage("cache", memoryDriver())
+      try {
+        const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) })
+        const entries = createEntryStore({
+          database: () => db,
+          request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
+          app: ["posts"],
+          media: (event) => ({ baseURL: "/", read: (ids) => reader.files(event!, ids) }),
+        })
+        const file = await upload()
+        const body = ["root", {}, ["img", { src: `/_hamur/cms/media/${file.id}`, alt: "" }]]
+        await createEntry(writer(), "posts", { id: "one", data: { title: "One" }, body })
+        const now = new Date(Date.now() - 1000)
+        await db.run`UPDATE cms_entries SET status = 'published', published_at = ${now} WHERE tenant_id = 'a' AND id = 'one'`
+        const page = cachedHandler(
+          async (event) => JSON.stringify(await entries.query("posts", { select: ["body"] }, event)),
+          { maxAge: 60 },
+        )
+        const shown = async () => {
+          const event = pageOf()
+          const text = await (await runHandler(page, event)).text()
+          expect(answerTags(event)).toContain("cms:a:media")
+          return text
+        }
+        expect(await shown()).toContain(`"src":"${file.url}","alt":""`)
+        await api(`/${file.id}`, { method: "PATCH", json: { alt: "A cat" } })
+        expect(await shown()).toContain(`"src":"${file.url}","alt":"A cat"`)
+        await api(`/${file.id}`, { method: "DELETE", json: { confirm: true } })
+        expect(await shown()).not.toContain(file.id)
+      } finally {
+        await unmountStorage("cache")
+      }
+    })
+
+    test("a prerendered page that reads the library is refused, and a static build's hands each URL to the prerender", async () => {
+      const file = await upload()
+      const options = { database: () => db, urls: () => createMediaUrls("/") }
+      const request = () => markPrerender(new Request(`${SITE}/about`))
+      await expect(createMediaReader(options).one(createEvent(request()), file.id)).rejects.toThrow(
+        "/about was prerendered and read the media library; a prerendered file never shows a change; remove prerender from its route rule or use swr",
+      )
+      const asked = request()
+      const routes = collectPrerenderRoutes(asked)
+      const { url } = (await createMediaReader({ ...options, isStatic: true }).one(
+        atSite(createEvent(asked)),
+        file.id,
+      ))!
+      expect(routes).toEqual([url])
+    })
+
+    test("GET /api/_cms/media answers each id asked for, and lists nothing", async () => {
+      const answer = createMediaApi(createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) }))
+      const ask = async (query: string) => {
+        const event = atSite(createEvent(new Request(`${SITE}/api/_cms/media${query}`)))
+        const response = await answer(event)
+        return [response.status, await response.json()]
+      }
+      const file = await upload()
+      const theirs = await upload(PNG, { site: "b", user: "grace" })
+      expect(await ask(`?id=${file.id}&id=${theirs.id}`)).toEqual([
+        200,
+        {
+          [file.id]: { url: file.url, alt: "", width: 8, height: 4, type: "image/png", position: "50% 50%" },
+          [theirs.id]: null,
+        },
+      ])
+      expect(await ask("")).toEqual([400, { message: "id must be given 1 to 100 times (got 0)" }])
+      expect(await ask(`?${Array.from({ length: 101 }, (_, n) => `id=${n}`).join("&")}`)).toEqual([
+        400,
+        { message: "id must be given 1 to 100 times (got 101)" },
+      ])
+      expect(await ask("?id=x&page=2")).toEqual([
+        400,
+        { message: 'the media library has no parameter "page"; it takes id' },
+      ])
     })
   })
 }

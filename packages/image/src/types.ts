@@ -197,7 +197,7 @@ export interface ImageRuntimeOptions {
   /** The `hamur` route below `baseURL`, `image.endpoint.path` without its leading `/`; default `"_hamur/image/"`. */
   path?: string
   /** Where the `hamur` provider transforms at build, which reads no blob: `providers` are the keys naming it. */
-  blobUntransformed?: { prefix: string; providers: string[] }
+  blobUntransformed?: { prefixes: string[]; providers: string[] }
 }
 
 /** `#hamur/image/sources`: `"/<path>"` to `[width, height, format, v, animated?]`. */
@@ -223,6 +223,6 @@ export interface ImageEndpointOptions {
 /** What the endpoint reads blob sources from. Declared here, since `@hamur/image` does not depend on `@hamur/blob`. */
 export interface ImageBlobStore {
   get(pathname: string): Promise<Blob | undefined>
-  /** Called with the request's event, and the URL's `v` when it has one, before `get`; `false` answers 404 as a missing blob does. */
-  allow?(key: string, event: HamurEvent, v?: string): boolean | Promise<boolean>
+  /** Called with the request's event before `get`; `false` answers 404 as a missing blob does, and a string is the pathname `get` is called with in place of `key`. */
+  allow?(key: string, event: HamurEvent): boolean | string | Promise<boolean | string>
 }
