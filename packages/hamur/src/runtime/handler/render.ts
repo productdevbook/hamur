@@ -151,8 +151,12 @@ import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { CDN_CACHE_HEADERS, type ShellHole } from "../../shared/shells.ts"
 import { cachesAnswers, ruleNoindex } from "../../shared/route-rules.ts"
 import { formatTraceparent } from "../../server/telemetry/traceparent.ts"
+import { renderedDocumentComponents } from "../../app/document-names.ts"
 import {
   chunkTable,
+  clientDocumentComponents,
+  documentComponentAssets,
+  type DocumentComponentAssets,
   foreignIslandAssets,
   islandAssets,
   islandModules,
@@ -368,11 +372,12 @@ function routeAssetTags(
   lost = false,
   slots: string[] = [],
   islandCss: string[] = [],
+  components?: DocumentComponentAssets,
 ): RouteTags {
   const { manifest, importMap, subresources, assetTagCache } = context
   const leaf = chain.at(-1)
   const tagsOf = (): RouteTags => {
-    const assets = routeAssets(manifest, chain, layout, lost, slots)
+    const assets = routeAssets(manifest, chain, layout, lost, slots, components)
     return {
       styles: importMap ? stylePreloads(assets, nonce, subresources) : [],
       assets: assetTags({ ...assets, islandCss }, nonce, bare, subresources),
@@ -381,7 +386,7 @@ function routeAssetTags(
   if (nonce || !leaf) return tagsOf()
   let byLayout = assetTagCache.get(leaf)
   if (!byLayout) assetTagCache.set(leaf, (byLayout = new Map()))
-  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}`
+  const key = `${bare ? "bare" : "full"}:${lost ? "lost:" : ""}${layout ?? ""}${slots.length ? `\0${slots.join("\0")}` : ""}${islandCss.length ? `\0css:${islandCss.join("\0")}` : ""}${components ? `\0components:${[...components.js, ...components.css].join("\0")}` : ""}`
   let tags = byLayout.get(key)
   if (!tags) byLayout.set(key, (tags = tagsOf()))
   return tags
@@ -1061,6 +1066,10 @@ export async function pageResponse(
           if (dev) log.hamur.warn(diagnostic(HAMUR_W2018, { to: JSON.stringify(redirected.to), path: url.pathname }))
         }
         payload.state = app.state.dump()
+        if (!resumes) {
+          const names = clientDocumentComponents(manifest, renderedDocumentComponents(app))
+          if (names.length) payload.documentComponents = names
+        }
         const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
         if (Object.keys(signedCookies).length) payload.signedCookies = signedCookies
         writeDecisions(app, event)
@@ -1135,12 +1144,16 @@ export async function pageResponse(
       app?.asyncData.redirected() === undefined
         ? triggerText
         : ""
+    const documentNames = renderedDocumentComponents(app)
+    const components = documentNames.length
+      ? documentComponentAssets(manifest, documentNames, !resumed && !unscripted && islandPage === undefined)
+      : undefined
     const pageChunks =
       unscripted || islandPage !== undefined
         ? undefined
         : chunkTable(
             manifest,
-            routeRoots(manifest, chain, layout, outlet, slotAssets).roots,
+            [...routeRoots(manifest, chain, layout, outlet, slotAssets).roots, ...(components?.js ?? [])],
             foreignRendered?.keys.length ? tableIslandKeys(foreignRendered.keys, true) : [],
             appId,
           )
@@ -1162,7 +1175,9 @@ export async function pageResponse(
         scriptHashes ?? [],
         unscripted,
         url.pathname,
-        islandPage ? (shipped ?? { entry: "", js: [] }) : routeAssets(manifest, chain, layout, outlet, slotAssets),
+        islandPage
+          ? (shipped ?? { entry: "", js: [] })
+          : routeAssets(manifest, chain, layout, outlet, slotAssets, components),
         !bare,
       ))
     const routeTags = routeAssetTags(
@@ -1174,6 +1189,7 @@ export async function pageResponse(
       outlet,
       slotAssets,
       (shipped ?? foreignAssets)?.css,
+      components,
     )
     const registration = bare ? undefined : registrationOf(manifest)
     let headTags = withImportMap(
@@ -1225,6 +1241,7 @@ export async function pageResponse(
                   ...path,
                   ...(islandChunks ? { chunks: islandChunks } : {}),
                   ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
+                  ...(payload.documentComponents ? { documentComponents: payload.documentComponents } : {}),
                   ...islandModules(
                     app?.modulePayload,
                     !manifest.islands

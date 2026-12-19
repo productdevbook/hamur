@@ -677,6 +677,8 @@ export function installHead(
   const base = document as unknown as Record<string, unknown>
   const matches = (node: FakeLink, selector: string) => {
     if (selector === "link[data-hamur-css], style[data-hamur-css]") return node.attributes.has("data-hamur-css")
+    if (selector === "link[data-hamur-css], style[data-hamur-css], [data-hamur-component]")
+      return node.attributes.has("data-hamur-css") || node.attributes.has("data-hamur-component")
     if (selector === 'link[rel="stylesheet"], style[data-hamur-href]')
       return node.rel === "stylesheet" || node.attributes.has("data-hamur-href")
     if (selector === "link[data-hamur-prefetched]") return node.attributes.has("data-hamur-prefetched")

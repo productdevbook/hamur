@@ -11,9 +11,10 @@ import { MARKDOWN_AST, expectMarkdownHtml } from "../../../../../tests/utils/mar
 
 export { MARKDOWN_AST }
 
-/** The build writes `#hamur/markdown-components` and the page source; a unit test has no app, so the app has no prose files and the two collections `docs` (page) and `authors` (data). It also installs the one search collection a unit test has. */
+/** The build writes `#hamur/markdown-prose`, `#hamur/markdown-components` and the page source; a unit test has no app, so the app has no component files and the two collections `docs` (page) and `authors` (data). It also installs the one search collection a unit test has. */
 export const noProseFiles = (): void => {
-  mock.module("#hamur/markdown-components", () => ({ prose: {}, default: {} }))
+  mock.module("#hamur/markdown-prose", () => ({ prose: {} }))
+  mock.module("#hamur/markdown-components", () => ({ default: {} }))
   setPageSource({
     query: () => {
       throw new Error("no query in a unit test")

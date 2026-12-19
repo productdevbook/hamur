@@ -32,8 +32,6 @@
     "LinkSlot",
     "LoadingIndicator",
     "LoadingIndicatorProps",
-    "MarkdownRenderer",
-    "MarkdownRendererProps",
     "MatchedRoute",
     "Navigate",
     "NavigateHook",
@@ -222,14 +220,6 @@
         {
           "names": ["useDeferred", "useFormStatus", "useLinkStatus", "useOptimistic"],
           "reason": "Not implemented yet."
-        }
-      ]
-    },
-    "svelte": {
-      "exceptions": [
-        {
-          "names": ["MarkdownRendererProps"],
-          "reason": "The markdown renderer type is not exported yet."
         }
       ]
     },

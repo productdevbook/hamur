@@ -15,6 +15,8 @@ export const PREFETCHED_MARK = "data-hamur-prefetched"
 /** A stylesheet is a link or an inlined `<style data-hamur-href>`; route CSS carries `data-hamur-css` on either. */
 const STYLESHEETS = 'link[rel="stylesheet"], style[data-hamur-href]'
 const ROUTE_SHEETS = "link[data-hamur-css], style[data-hamur-css]"
+/** The stylesheets of document components stay for the document's life, in front of every page's. */
+const PLACED_SHEETS = `${ROUTE_SHEETS}, [data-hamur-component]`
 const sheetURL = (sheet: Element) => sheet.getAttribute("href") ?? sheet.getAttribute("data-hamur-href") ?? ""
 
 /** What the stylesheets and the head of a navigation read of `createNavigator`'s closure. */
@@ -120,7 +122,7 @@ export function createAssets(context: AssetsContext) {
         .slice(at + 1)
         .map(stylesheet)
         .find((element) => element !== undefined)
-      const last = Array.from(document.querySelectorAll(ROUTE_SHEETS)).at(-1)
+      const last = Array.from(document.querySelectorAll(PLACED_SHEETS)).at(-1)
       if (next) next.before(link)
       else if (last) last.after(link)
       else document.head.append(link)

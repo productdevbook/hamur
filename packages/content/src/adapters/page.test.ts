@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { documentFiles } from "hamur/adapter"
 import type { HamurError } from "hamur/app"
 import { noProseFiles } from "./test/support.ts"
 
@@ -26,6 +27,24 @@ test("pageSource throws HAMUR_E5382 until a source is set", async () => {
   // @ts-expect-error a query string gives the module a fresh state, which TypeScript cannot resolve
   const fresh = await import("../runtime/page-source.ts?unset")
   expect(() => fresh.pageSource()).toThrow(expect.objectContaining({ code: "HAMUR_E5382" }))
+})
+
+test("loadPage loads the component files the entry's body names before it resolves", async () => {
+  const source = pageSource()
+  const entry = { path: "/docs/a", body: ["root", {}, ["alert", {}]] }
+  const loads: string[] = []
+  documentFiles({ alert: async () => (loads.push("alert"), { default: "Alert" }) })
+  const query = (found: object | undefined) => () => ({ path: () => ({ first: async () => found }) })
+  try {
+    setPageSource({ ...source, query: query(entry) as never })
+    expect(await loadPage("docs", "/docs/a")).toBe(entry as never)
+    expect(loads).toEqual(["alert"])
+    setPageSource({ ...source, query: query(undefined) as never })
+    expect(await loadPage("docs", "/docs/b")).toBeNull()
+  } finally {
+    documentFiles({})
+    setPageSource(source)
+  }
 })
 
 test("the head gets seo, with title and description from the entry where seo has none", () => {

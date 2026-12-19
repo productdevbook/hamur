@@ -24,6 +24,8 @@ export const adapterDir = (name: string): string => `adapter-${name}`
 const ADAPTERS = FIRST_PARTY_ADAPTERS.filter((name) => !UNPUBLISHED_ADAPTERS.includes(name))
 
 const ADAPTER_DIRS: ReadonlySet<string> = new Set(ADAPTERS.map(adapterDir))
+/** The adapter entries only Hamur's own generated modules import, documented with the adapter contract. */
+const CONTRACT_ADAPTER_ENTRIES: ReadonlySet<string> = new Set(["./markdown-tree"])
 
 /** A missing docs root or page, or a `FIRST_PARTY_ADAPTERS` entry without its folder, fails the check instead of passing on nothing. */
 export function missingRoots(root: string): string[] {
@@ -166,15 +168,18 @@ function checkExports(root: string): Violation[] {
     }
     if (!exportsMap) continue
     const adapter = ADAPTER_DIRS.has(dir)
-    const base = adapter ? "@hamur/adapter-<library>" : (name ?? "hamur")
     for (const [key, value] of Object.entries(exportsMap)) {
       if (key === "./package.json" || value === null) continue
+      const contract = dir.startsWith("adapter-") && CONTRACT_ADAPTER_ENTRIES.has(key)
+      const base = adapter || contract ? "@hamur/adapter-<library>" : (name ?? "hamur")
       const specifier = `${base}${key === "." ? "" : key.slice(1)}`
       if (seen.has(specifier)) continue
       seen.add(specifier)
-      const target = adapter
-        ? `${API_DIR}/adapters.md`
-        : entryPoints(root).find((entry) => entry.name === specifier)?.page
+      const target = contract
+        ? `${API_DIR}/adapter.md`
+        : adapter
+          ? `${API_DIR}/adapters.md`
+          : entryPoints(root).find((entry) => entry.name === specifier)?.page
       const file = relativePath(root, manifest)
       if (!target) {
         violations.push({

@@ -54,6 +54,9 @@ export interface DocumentAssets {
   islandCss?: string[]
   /** The CSS of the app root, the layout and the matched routes, outermost first; linked with `data-hamur-css`. */
   routeCss?: string[]
+  /** The CSS of the components the page's documents took from files, linked with `data-hamur-component` after the first `layoutCss` of `routeCss`, the root's and the layout's. */
+  componentCss?: string[]
+  layoutCss?: number
 }
 
 const nonceAttr = (nonce: string | undefined) => (nonce ? ` nonce="${escapeHtml(nonce)}"` : "")
@@ -83,7 +86,7 @@ const LOW_PRIORITY = ' fetchpriority="low"'
 const styleText = (css: string) => css.replace(/<\/(style)/gi, "<\\/$1")
 
 export function assetTags(
-  { entry, js, css, islandCss = [], routeCss = [] }: DocumentAssets,
+  { entry, js, css, islandCss = [], routeCss = [], componentCss = [], layoutCss = 0 }: DocumentAssets,
   nonce?: string,
   bare = false,
   subresources: Subresources = {},
@@ -102,7 +105,9 @@ export function assetTags(
     ...(bare ? [] : once([entry, ...js])).map((url) => link("modulepreload", url, LOW_PRIORITY)),
     ...once(css).map((url) => sheet(url)),
     ...once(islandCss.filter((url) => !routeCss.includes(url))).map((url) => sheet(url)),
-    ...once(routeCss).map((url) => sheet(url, " data-hamur-css")),
+    ...once(routeCss.slice(0, layoutCss)).map((url) => sheet(url, " data-hamur-css")),
+    ...once(componentCss).map((url) => sheet(url, " data-hamur-component")),
+    ...once(routeCss.slice(layoutCss)).map((url) => sheet(url, " data-hamur-css")),
   ]
 }
 

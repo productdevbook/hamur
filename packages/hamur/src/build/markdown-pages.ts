@@ -11,7 +11,7 @@ import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
 import { renderMarkdownAst } from "../markdown/render.ts"
 import { markdownAssetCode } from "../adapter/markdown.ts"
-import { componentName, type ComponentEntry } from "../scan/components.ts"
+import { componentName, markdownName, type ComponentEntry } from "../scan/components.ts"
 import { transpiledScripts } from "../scan/page-meta.ts"
 import { ScanError } from "../scan/pages.ts"
 import { MARKDOWN_TAGS } from "../markdown/nodes.ts"
@@ -25,10 +25,10 @@ import { QUERY_NAMESPACE } from "./query.ts"
 import { matches } from "./transform-chain.ts"
 import { writeGenerated } from "./server-only-pages.ts"
 import { importPath, namespacePath, realPath } from "./paths.ts"
-import { scanLayeredMarkdownComponents } from "./layers.ts"
+import { PROSE_FILE, scanLayeredMarkdownComponents } from "./layers.ts"
+import type { BuildTarget } from "./vfs.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
 
-const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
 const RENDER = join(import.meta.dir, "../markdown/render.ts")
 const pageFiles = new WeakMap<RouteRecord[], Map<string, string>>()
 
@@ -275,15 +275,32 @@ export async function proseImportsContent(hamur: HamurContext): Promise<boolean>
 
 export const isProseFile = (file: string): boolean => PROSE_FILE.test(basename(file, extname(file)))
 
-/** `#hamur/markdown-components`, a loader per `app/components/content/<PascalName>.<ext>` by its Markdown name (`MyCard` → `my-card`), for documents rendered at run time, and `prose`, the `Prose<Tag>` files imported by `Prose<Tag>` and read through getters, since such a file may import the content entry that imports this module. */
-export async function markdownComponentsModule(hamur: HamurContext): Promise<string> {
-  const { prose, rest } = await proseFiles(hamur)
-  const q = (value: string) => JSON.stringify(value)
-  const imports = prose.map(({ file }, index) => `import Prose${index} from ${q(file)};\n`).join("")
-  return `${imports}export const prose = {${prose.map(({ name }, index) => `\n  get ${q(name)}() { return Prose${index} },`).join("")}${prose.length ? "\n" : ""}};\nexport default {${rest.map(({ name, file }) => `\n  ${q(markdownName(name))}: () => import(${q(file)}),`).join("")}${rest.length ? "\n" : ""}};\n`
+const q = (value: string) => JSON.stringify(value)
+
+/** The components a document names without an import: each `app/components/content/<PascalName>.<ext>` of the app and its layers but the `Prose<Tag>` files, by its Markdown name (`MyCard` → `my-card`). */
+export async function markdownComponentFiles(hamur: HamurContext): Promise<Array<{ name: string; file: string }>> {
+  const { rest } = await proseFiles(hamur)
+  return rest.map(({ name, file }) => ({ name: markdownName(name), file }))
 }
 
-const markdownName = (pascal: string) => pascal.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "-").toLowerCase()
+/** `#hamur/markdown-components`, a loader per component of `markdownComponentFiles`, for documents rendered at run time; but in a production browser each holds its `file` as errors show it. */
+export async function markdownComponentsModule(hamur: HamurContext, target: BuildTarget): Promise<string> {
+  // Without scripts no document renders in the browser, and a component may import server code.
+  if (target === "client" && !hamur.options.app.scripts) return "export default {};\n"
+  const files = await markdownComponentFiles(hamur)
+  const load = (file: string) =>
+    target === "client" && !hamur.options.dev
+      ? `() => import(${q(file)})`
+      : `Object.assign(() => import(${q(file)}), { file: ${q(shownPath(hamur.options.rootDir, file))} })`
+  return `export default {${files.map(({ name, file }) => `\n  ${q(name)}: ${load(file)},`).join("")}${files.length ? "\n" : ""}};\n`
+}
+
+/** `#hamur/markdown-prose`, the `Prose<Tag>` files imported by `Prose<Tag>` and read through getters, since such a file may import the content entry that imports this module. */
+export async function markdownProseModule(hamur: HamurContext): Promise<string> {
+  const { prose } = await proseFiles(hamur)
+  const imports = prose.map(({ file }, index) => `import Prose${index} from ${q(file)};\n`).join("")
+  return `${imports}export const prose = {${prose.map(({ name }, index) => `\n  get ${q(name)}() { return Prose${index} },`).join("")}${prose.length ? "\n" : ""}};\n`
+}
 
 /** The file of each component the document names, from `app/components/content/`; a name no file provides is a build warning. */
 async function pageComponents(

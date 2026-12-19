@@ -6,7 +6,7 @@ import { ignoreOf } from "../scan/ignore.ts"
 import { scanDocuments } from "../scan/documents.ts"
 import { scanLayouts } from "../scan/layouts.ts"
 import { checkRouteTable, scanPages, scanRootNotFound, ScanError } from "../scan/pages.ts"
-import { scanComponents, type ComponentEntry } from "../scan/components.ts"
+import { markdownName, scanComponents, type ComponentEntry } from "../scan/components.ts"
 import { scanParams } from "../scan/params.ts"
 import { scanPlugins } from "../scan/plugins.ts"
 import { scanTools } from "../scan/tools.ts"
@@ -220,7 +220,12 @@ export async function scanLayeredLayouts(options: ResolvedConfig, extensions: st
   return byPriority(lists, (layout) => layout.name)
 }
 
-/** The `app/components/content/<PascalName>.<ext>` of the app and its layers, the highest layer's file for a name two have. */
+/** The name of a `Prose<Tag>` file, which renders a Markdown element and is no component a document names. */
+export const PROSE_FILE = /^Prose([A-Z][A-Za-z\d]*)$/
+/** The schema beside a component, which `fromComponent` of `@hamur/content` reads. */
+const PROPS_FILE = /\.props\.[^./\\]+$/
+
+/** The `app/components/content/<PascalName>.<ext>` of the app and its layers but the `<Name>.props.<ext>` files, the highest layer's file for a name two have. */
 export async function scanLayeredMarkdownComponents(
   options: ResolvedConfig,
   extensions: string[],
@@ -230,7 +235,18 @@ export async function scanLayeredMarkdownComponents(
       scanComponents({ componentsDir: join(srcDir, "components", "content"), extensions, ignore: ignoreOf(options) }),
     ),
   )
-  return byPriority(lists, (entry) => entry.name)
+  return byPriority(
+    lists.map((list) => list.filter(({ file }) => !PROPS_FILE.test(file))),
+    (entry) => entry.name,
+  )
+}
+
+/** The components a document names, by their Markdown names. */
+export async function scanDocumentComponents(options: ResolvedConfig, extensions: string[]): Promise<ComponentEntry[]> {
+  const entries = await scanLayeredMarkdownComponents(options, extensions)
+  return entries
+    .filter(({ name }) => !PROSE_FILE.test(name))
+    .map(({ name, file }) => ({ name: markdownName(name), file }))
 }
 
 /** The `app/documents/*.html` of the app and its layers, the highest layer's file for a name two have. */

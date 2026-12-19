@@ -39,6 +39,33 @@ export const serverIslandsImport = (hamur: HamurContext): string[] =>
 export const serverIslandsOption = (hamur: HamurContext): string[] =>
   holdsServerIslands(hamur) ? ["serverIslands: startServerIslands"] : []
 
+const DOCUMENT_NAMES = join(import.meta.dir, "../app/document-names.ts")
+const CHUNK = join(import.meta.dir, "../app/chunk.ts")
+const PRELOAD = join(import.meta.dir, "../runtime/preload.ts")
+/** What a component loaded after the start links its stylesheet with (`ChunkStyles`). */
+export const CHUNK_STYLES = "cssURL, integrityOf, loadGraph"
+export const holdsDocuments = (hamur: HamurContext) => (hamur.documentComponents?.length ?? 0) > 0
+/** The client entry and the islands runtimes load a document's components before they hydrate only when the app or a layer has a component file. */
+export const documentsImport = (hamur: HamurContext): string[] =>
+  holdsDocuments(hamur) ? [`import { startDocument } from ${q(DOCUMENT_NAMES)};`] : []
+export const documentsOption = (hamur: HamurContext): string[] =>
+  holdsDocuments(hamur) ? ["documents: startDocument"] : []
+/** The client entry loads them as it loads a route, so a chunk that fails is a chunk error of the start. */
+export const startDocumentsImport = (hamur: HamurContext): string[] =>
+  holdsDocuments(hamur)
+    ? [
+        ...documentsImport(hamur),
+        `import { loadChunk } from ${q(CHUNK)};`,
+        `import { ${CHUNK_STYLES} } from ${q(PRELOAD)};`,
+      ]
+    : []
+export const startDocumentsOption = (hamur: HamurContext): string[] =>
+  holdsDocuments(hamur)
+    ? [
+        "documents: (payload) => loadChunk(() => startDocument(payload.documentComponents, () => ({ cssURL, integrityOf, loadGraph })))",
+      ]
+    : []
+
 const records = (routes: RouteRecord[]): RouteRecord[] =>
   routes.flatMap((route) => [
     route,
@@ -370,8 +397,13 @@ export function islandsRuntimeFile(hamur: HamurContext): string {
     [
       `import { app } from "#hamur/config";`,
       `import { defineIslands as define } from ${q(DEFINE_ISLANDS)};`,
+      ...documentsImport(hamur),
       `export function defineIslands(options) {`,
-      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash });`,
+      `  define({ ...options, libraries: ${q(libraries.map(({ name }) => name))}, appLibraries: ${q(islandAppLibraries(hamur))}, baseURL: app.baseURL, buildAssetsDir: app.buildAssetsDir, trailingSlash: app.trailingSlash${documentsOption(
+        hamur,
+      )
+        .map((option) => `, ${option}`)
+        .join("")} });`,
       `}`,
       "",
     ].join("\n"),
@@ -548,6 +580,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     "trailingSlash: app.trailingSlash",
     ...(hamur.options.dev ? [] : ["cdnURL: app.cdnURL", `chunkGraph: () => import(${q(ISLAND_CHUNK_GRAPH)})`]),
     ...serverIslandsOption(hamur),
+    ...documentsOption(hamur),
     "viewTransition: app.viewTransition",
     ...(plugins ? ["plugins"] : []),
   ]
@@ -559,6 +592,7 @@ export function islandsRuntimeModule(hamur: HamurContext): string {
     ...(links.length ? [`import { setLinkPlugins } from ${q(ISLAND_LINK)};`] : []),
     ...(plugins ? [`import plugins from "#hamur/plugins";`] : []),
     ...serverIslandsImport(hamur),
+    ...documentsImport(hamur),
     ...config.imports,
     ...config.calls,
     ...(links.length ? [`setLinkPlugins(${q(links)});`] : []),

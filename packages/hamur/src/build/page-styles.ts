@@ -62,9 +62,19 @@ interface Listed {
   entry: string
 }
 
+/** Answers the list of document components with none, so a page with a renderer lists no stylesheet of them: each is listed by itself. */
+const noDocumentComponents: Bun.BunPlugin = {
+  name: "hamur-no-document-components",
+  setup(build) {
+    const namespace = "hamur-no-document-components"
+    build.onResolve({ filter: /^#hamur\/markdown-components$/ }, ({ path }) => ({ path, namespace }))
+    build.onLoad({ filter: /.*/, namespace }, () => ({ contents: "export default {};\n", loader: "js" }))
+  },
+}
+
 const ofFiles = (files: string[]): Listed[] => files.map((file) => ({ file, entry: file }))
 
-/** The pages whose client module stands for the page file, and the server-only components and server islands. */
+/** The pages whose client module stands for the page file, the server-only components, the server islands and the components documents name. */
 function listedFiles(hamur: HamurContext): Listed[] {
   return [
     ...ofFiles(generatedPages(hamur).map((route) => route.file)),
@@ -101,7 +111,7 @@ async function readPageStyles(hamur: HamurContext, listed: Listed[], graph: Serv
   const entrypoints = [...new Set(listed.map(({ entry }) => entry))]
   resetIslandOnly(hamur)
   const marks = createStyleMarks(hamur)
-  const config = await graph(hamur, entrypoints, marks.plugins)
+  const config = await graph(hamur, entrypoints, [noDocumentComponents, ...marks.plugins])
   // With a page of a layer outside the app, `[dir]` of its output would leave the output directory.
   const outside = entrypoints.some((file) => !isInside(realPath(hamur.options.rootDir), realPath(file)))
   const output = await runBuild(

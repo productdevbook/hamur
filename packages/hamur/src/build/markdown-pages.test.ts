@@ -16,10 +16,12 @@ import { addHighlightLanguage } from "../kit/markdown.ts"
 import { withHamur } from "../kit/context.ts"
 import {
   checkHighlightLanguages,
+  markdownComponentFiles,
   markdownComponentsModule,
   markdownImportModule,
   markdownPageModule,
   markdownPagePlugin,
+  markdownProseModule,
 } from "./markdown-pages.ts"
 import { queryPlugin } from "./query.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -148,7 +150,7 @@ test("config markdown.html keeps html nodes and passes the core's trustedHTML, i
   expect((await page("# A\n")).seen[0]!.html).toBe(false)
 })
 
-test("a page's component nodes resolve to app/components/content/<PascalName>, imported by name into MarkdownRenderer's components; a missing one warns", async () => {
+test("a page's component nodes resolve to app/components/content/<PascalName>, imported by name into MarkdownTree's components; a missing one warns", async () => {
   const lines: string[] = []
   const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
   const { seen, root, hamur } = await page(
@@ -172,12 +174,38 @@ test("a page's component nodes resolve to app/components/content/<PascalName>, i
     `import MarkdownComponent0 from ${JSON.stringify(join(root, "app/components/content/Alert.tsx"))};\nimport MarkdownComponent1 from ${JSON.stringify(join(root, "app/components/content/MyBadge.tsx"))};\n`,
   )
   expect(code.props).toBe('{ value, components: { "alert": MarkdownComponent0, "my-badge": MarkdownComponent1 } }')
-  expect(await markdownComponentsModule(hamur)).toBe(
-    `export const prose = {};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n  "my-badge": () => import(${JSON.stringify(join(root, "app/components/content/MyBadge.tsx"))}),\n};\n`,
+  const alert = join(root, "app/components/content/Alert.tsx")
+  const badge = join(root, "app/components/content/MyBadge.tsx")
+  expect(await markdownComponentFiles(hamur)).toEqual([
+    { name: "alert", file: alert },
+    { name: "my-badge", file: badge },
+  ])
+  const scripts = { ...hamur, options: { ...hamur.options, app: { scripts: true } } } as HamurContext
+  expect(await markdownComponentsModule(scripts, "client")).toBe(
+    `export default {\n  "alert": () => import(${JSON.stringify(alert)}),\n  "my-badge": () => import(${JSON.stringify(badge)}),\n};\n`,
   )
+  expect(await markdownComponentsModule(scripts, "server")).toBe(
+    `export default {\n  "alert": Object.assign(() => import(${JSON.stringify(alert)}), { file: "app/components/content/Alert.tsx" }),\n  "my-badge": Object.assign(() => import(${JSON.stringify(badge)}), { file: "app/components/content/MyBadge.tsx" }),\n};\n`,
+  )
+  const still = { ...hamur, options: { ...hamur.options, app: { scripts: false } } } as HamurContext
+  expect(await markdownComponentsModule(still, "client")).toBe("export default {};\n")
 })
 
-test("a Prose<Tag> file is a page component and a named export of the components module, not a lazy Markdown component; a name that is no Markdown element fails", async () => {
+test("a <Name>.props file in app/components/content is no component", async () => {
+  const { root, hamur } = await page(
+    "# Hi\n",
+    {},
+    {
+      "app/components/content/Alert.tsx": "export default () => null;\n",
+      "app/components/content/Alert.props.ts": "export const props = {};\n",
+    },
+  )
+  expect(await markdownComponentFiles(hamur)).toEqual([
+    { name: "alert", file: join(root, "app/components/content/Alert.tsx") },
+  ])
+})
+
+test("a Prose<Tag> file is a page component and in #hamur/markdown-prose, not a Markdown component loaded by name; a name that is no Markdown element fails", async () => {
   const { seen, root, hamur } = await page(
     "# Hi\n",
     {},
@@ -189,9 +217,12 @@ test("a Prose<Tag> file is a page component and a named export of the components
   const file = join(root, "app/components/content/ProseA.tsx")
   expect(seen[0]!.components).toEqual({ ProseA: file })
   expect(markdownPageCode(seen[0]!).props).toBe('{ value, components: { "ProseA": MarkdownComponent0 } }')
-  expect(await markdownComponentsModule(hamur)).toBe(
-    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  get "ProseA"() { return Prose0 },\n};\nexport default {\n  "alert": () => import(${JSON.stringify(join(root, "app/components/content/Alert.tsx"))}),\n};\n`,
+  expect(await markdownProseModule(hamur)).toBe(
+    `import Prose0 from ${JSON.stringify(file)};\nexport const prose = {\n  get "ProseA"() { return Prose0 },\n};\n`,
   )
+  expect(await markdownComponentFiles(hamur)).toEqual([
+    { name: "alert", file: join(root, "app/components/content/Alert.tsx") },
+  ])
   const wrong = await page(
     "# Hi\n",
     {},

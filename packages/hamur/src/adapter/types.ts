@@ -224,7 +224,7 @@ export interface Adapter {
   trustedTypesPolicies?: string[]
   /** `./logo.svg?component`; `types` is the default export's type, `module` the source of a component rendering one sanitised SVG. */
   svgComponent?: { types: string; module(svg: SvgSource): { contents: string; extension: string } }
-  /** The source of the component a Markdown page (`app/pages/**\/*.md`) default-exports: its `MarkdownRenderer` over `document.ast`; without it a Markdown page fails the scan. */
+  /** The source of the component a Markdown page (`app/pages/**\/*.md`) default-exports: its `MarkdownTree` over `document.ast`; without it a Markdown page fails the scan. */
   markdownComponent?: { module(source: MarkdownSource): { contents: string; extension: string } }
   /** MDX pages and `.mdx` imports: the core compiles them with `@mdx-js/mdx` to this library's JSX runtime calls (`jsxImportSource`) or, with `jsx`, to JSX this adapter's own transform compiles; without it an `.mdx` file fails. */
   mdx?: {

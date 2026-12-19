@@ -41,7 +41,7 @@ import {
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { preparePageStyles } from "./page-styles.ts"
-import { pageComponentFile, serverStyleEntries, serverStyleModule } from "./server-only-pages.ts"
+import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"
 import {
   buildsIslandPages,
   foreignIslands,
@@ -173,8 +173,8 @@ async function dropRouteChunks(
   }
 }
 
-/** The entries of the client build that exist for the stylesheets of a server-only component or a server island alone, with the module of each. */
-const serverStyleModules = (hamur: HamurContext): Array<{ kind: "component" | "island"; name: string; file: string }> =>
+/** The entries of the client build that exist for the stylesheets of a server-only component, a server island or a document's component alone, with the module of each. */
+const serverStyleModules = (hamur: HamurContext): ServerStyleEntry[] =>
   serverStyleEntries(hamur).flatMap(({ kind, name, file }) => {
     const module = serverStyleModule(hamur, { kind, name, file })
     return module === undefined ? [] : [{ kind, name, file: module }]
@@ -248,14 +248,14 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const islands = stylesOnly ? [] : islandChunkEntries(hamur)
   const once = !stylesOnly && bundlesOnce(hamur)
   const registration = stylesOnly || once ? [] : registrationEntries(hamur)
-  const serverStyles = stylesOnly || once ? [] : serverStyleModules(hamur)
+  const serverStyles = once ? [] : serverStyleModules(hamur).filter(({ kind }) => !stylesOnly || kind === "document")
   if (once && islands.length) throw islandsBundleError(hamur)
   const inline = once && options.build.clientBundle === "inline"
   const maps = clientSourcemap(options)
   const assetUrl = buildAssetUrl(hamur)
   const config: Bun.BuildConfig = {
     entrypoints: stylesOnly
-      ? styleEntries(hamur)
+      ? [...styleEntries(hamur), ...serverStyles.map(({ file }) => file)]
       : [
           "#hamur/client-entry",
           ...(lazy ? ["#hamur/route-chunks"] : []),
@@ -324,6 +324,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
       publicPath: publicPath(hamur),
       stylesOnly,
       pageFile: (route) => pageComponentFile(hamur, route, "client"),
+      serverStyles,
     })
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
@@ -392,6 +393,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     islands,
     islandAppLibraries: islandAppLibraries(hamur),
     serverStyles,
+    documentComponents: hamur.documentComponents ?? [],
     ...(registration[0] ? { registration: registration[0].file } : {}),
     plugins: pluginsFor(hamur.plugins, "client").map((plugin) => plugin.src),
     chunkURLs: urls,

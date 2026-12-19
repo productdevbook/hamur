@@ -58,7 +58,7 @@ export function markdownAssetCode(
 
 /**
  * What every adapter's `markdownComponent.module` writes alike, as JavaScript safe inside a `<script>` block: `imports`,
- * lines for the top of the module, `value`, the document's AST, `props`, the `MarkdownRenderer` props over `value` (with `raw`,
+ * lines for the top of the module, `value`, the document's AST, `props`, the `MarkdownTree` props over `value` (with `raw`,
  * the core's `trustedHTML`, when config `markdown.html` is on, and `components`, the files of `source.components` imported by name), and `head`, the input of the page's `useHead` (`title`, else the
  * first `h1`, and `description`), `undefined` when the page sets neither.
  */
