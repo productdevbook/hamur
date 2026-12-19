@@ -841,11 +841,14 @@ const isSet = (value: unknown) => value !== null && value !== undefined
 
 const isHidden = (entry: Record<string, unknown>) => Number(entry.hidden) === 1
 
-/** Whether the app has a file entry of this id, which visitors read where they do not read the row. */
-const hasFile = async (
+/** The file entry of an id, where the app has one. */
+type FileFields = Record<string, unknown> | undefined
+
+/** The app's file entry of this id, which visitors read where they do not read the row. */
+const fileOf = async (
   files: MixedCollections["files"] | undefined,
   { collection, id }: Pick<Announcement, "collection" | "id">,
-): Promise<boolean> => ((await files?.(collection)) ?? []).some((file) => file.id === id)
+): Promise<FileFields> => ((await files?.(collection)) ?? []).find((file) => file.id === id) as unknown as FileFields
 
 /** Whether the read gate passes the row of a revision at `at`, hidden or not. */
 function passesGate(entry: Record<string, unknown>, at: number): boolean {
@@ -861,7 +864,7 @@ function passesGate(entry: Record<string, unknown>, at: number): boolean {
 /** What visitors read of an entry at `at`: its row, the file entry under a row the gate holds back, or nothing. */
 type Seen = "row" | "file" | "none"
 
-function seenOf(entry: Record<string, unknown>, file: boolean, at: number): Seen {
+function seenOf(entry: Record<string, unknown>, file: FileFields, at: number): Seen {
   if (passesGate(entry, at)) return isHidden(entry) ? "none" : "row"
   return file ? "file" : "none"
 }
@@ -879,9 +882,10 @@ const pathIn = (entry: Record<string, unknown>) => (typeof entry.path === "strin
  * The app event of the write of `version`, decided by its revision and the one before it at the moment of that write, so a late
  * announce of an older version emits what that write did: `cms.published` when visitors read the entry the write left and either
  * read its row or now read something else, `cms.unpublished` when the write took from them an entry they read; none for a write that
- * leaves what visitors read as it was, unless they read its row. `file` says whether the app has a file entry of its id.
+ * leaves what visitors read as it was, unless they read its row. `file` is the file entry of its id; the event names its path when
+ * visitors read it again.
  */
-function entryEvent(revisions: readonly Revision[], version: number, file: boolean): EntryEvent | undefined {
+function entryEvent(revisions: readonly Revision[], version: number, file: FileFields): EntryEvent | undefined {
   const revisionOf = (at: number) => revisions.find((row) => row.version === at)
   const written = revisionOf(version)
   if (!written) return undefined
@@ -894,23 +898,25 @@ function entryEvent(revisions: readonly Revision[], version: number, file: boole
   const before = revisionOf(version - 1)?.entry
   const was = before ? seenOf(before, file, time) : file ? "file" : "none"
   if (now === was) return undefined
-  return { name: now === "file" ? "cms.published" : "cms.unpublished", path, at }
+  return file && now === "file"
+    ? { name: "cms.published", path: pathIn(file), at }
+    : { name: "cms.unpublished", path, at }
 }
 
 /**
  * Whether the `unpublish_at` of a revision has passed by `time` and took something from visitors: they read its row, or a hidden one hid
  * the file entry, between its write and that time. One that was public between two sweeps counts, one never public does not.
  */
-function endedBy({ entry, at }: Revision, file: boolean, time: number): boolean {
+function endedBy({ entry, at }: Revision, file: FileFields, time: number): boolean {
   const { published_at: from, unpublish_at: until } = entry
   if (!isSet(from) || !isSet(until) || timeOf(until) > time || (isHidden(entry) && !file)) return false
   return passesGate(entry, Math.max(at, timeOf(from)))
 }
 
 /** The event of an entry whose `unpublish_at` passed: the file entry under its row is public again, or nothing is. */
-const expiryEvent = ({ entry }: Revision, file: boolean): EntryEvent => ({
+const expiryEvent = ({ entry }: Revision, file: FileFields): EntryEvent => ({
   name: file ? "cms.published" : "cms.unpublished",
-  path: pathIn(entry),
+  path: pathIn(file ?? entry),
   at: isoOf(entry.unpublish_at),
 })
 
@@ -918,7 +924,7 @@ const expiryEvent = ({ entry }: Revision, file: boolean): EntryEvent => ({
 async function deletedBody(
   db: Database,
   { tenant, collection, id, version }: Announcement,
-  file: boolean,
+  file: FileFields,
 ): Promise<EntryWebhook | undefined> {
   if (file) return undefined
   const audit = await db.first<{
@@ -955,7 +961,7 @@ interface Told {
 async function eventsOf(
   db: Database,
   { tenant, collection, id }: EntryKey,
-  { from, to, expired, file }: { from: number; to: number; expired: boolean; file: boolean },
+  { from, to, expired, file }: { from: number; to: number; expired: boolean; file: FileFields },
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
@@ -1079,7 +1085,7 @@ async function bodiesOf(
   db: Database,
   entry: EntryKey,
   { version, expired, announced, deletes }: Unannounced,
-  file: boolean,
+  file: FileFields,
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
@@ -1098,7 +1104,7 @@ async function bodiesOf(
 }
 
 /** The events of the passed `unpublish_at` of the revisions `versions`, of those not told yet. */
-async function expiriesOf(db: Database, entry: EntryKey, versions: readonly number[], file: boolean): Promise<Told> {
+async function expiriesOf(db: Database, entry: EntryKey, versions: readonly number[], file: FileFields): Promise<Told> {
   const told = await Promise.all(
     versions.map((version) => eventsOf(db, entry, { from: version, to: version, expired: true, file })),
   )
@@ -1106,7 +1112,7 @@ async function expiriesOf(db: Database, entry: EntryKey, versions: readonly numb
 }
 
 /** Whether a write of the entry after `version` has an event, which the listeners got or will get. */
-async function hasLaterEvent(db: Database, entry: EntryKey, version: number, file: boolean): Promise<boolean> {
+async function hasLaterEvent(db: Database, entry: EntryKey, version: number, file: FileFields): Promise<boolean> {
   const { tenant, collection, id } = entry
   const last = await db.first<{
     version: number | string | null
@@ -1275,7 +1281,7 @@ export async function announceEntry(
     await db.run`${unasked(tenant, collection)}`
     logger().error(error, notAsked(tenant, collection))
   }
-  const file = await hasFile(files, entry)
+  const file = await fileOf(files, entry)
   const sent = new Set<string>()
   let asked = false
   let kept: Kept | undefined

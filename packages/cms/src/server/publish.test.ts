@@ -821,6 +821,18 @@ function suite(
       ])
     })
 
+    test("the unpublish of an edit that moved a file entry names the file's path, which visitors read again", async () => {
+      const announcing = announcingFiles()
+      await updateEntry(announcing, "docs", "setup", { version: 0, path: "/start" })
+      await publishEntry(announcing, "docs", "setup", { version: 1 })
+      await unpublishEntry(announcing, "docs", "setup", { version: 2 })
+      const entry = { tenant, collection: "docs", id: "setup" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2, path: "/start" }],
+        ["cms.published", { ...entry, version: 3, path: "/setup" }],
+      ])
+    })
+
     test("the trash and the delete of a row whose file is gone are told as those of any other entry", async () => {
       const told: string[] = []
       const announcing = announcingFiles(async ({ type }) => void told.push(type))
@@ -2011,15 +2023,15 @@ function suite(
         test("is told that visitors read the file entry under its row again", async () => {
           const now = new Date(Math.floor(Date.now() / 1000) * 1000)
           const until = new Date(now.getTime() + HOUR)
-          const files = async () => [{ id: "a" }] as never
+          const files = async () => [{ id: "a", path: "/file" }] as never
           await createEntry(writer(now), "posts", post("a"))
           await publishEntry(writer(now), "posts", "a", { version: 1, until })
           await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { files, log })
           clock(61)
           await unpublishEntry(writer(), "posts", "a", { version: 2 })
           await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 }, { files, webhooks, log })
-          expect(sent.map(({ type, version, at }) => [type, version, at])).toEqual([
-            ["cms.published", 2, until.toISOString()],
+          expect(sent.map(({ type, version, path, at }) => [type, version, path, at])).toEqual([
+            ["cms.published", 2, "/file", until.toISOString()],
           ])
         })
 
