@@ -76,7 +76,7 @@ test("the module is named cms", () => {
 })
 
 test(
-  "the module adds cms:announce, cms:due, cms:export and cms:search and runs cms:due every minute, after the app's own tasks of that expression",
+  "the module adds its tasks and runs cms:due every minute and cms:purge every night, after the app's own tasks of those expressions",
   async () => {
     const app = await appOf(Object.values(CALLS), "cms()", {
       "server/tasks/ping.ts":
@@ -87,14 +87,19 @@ test(
       "cms:announce",
       "cms:due",
       "cms:export",
+      "cms:purge",
       "cms:search",
     ])
-    expect(plain.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
+    expect(plain.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"], "30 3 * * *": ["cms:purge"] })
     const shared = await createContext({
       rootDir: app.root,
-      overrides: { scheduledTasks: { "* * * * *": "ping", "@daily": "ping" } },
+      overrides: { scheduledTasks: { "* * * * *": "ping", "30 3 * * *": ["ping"], "@daily": "ping" } },
     })
-    expect(shared.options.scheduledTasks).toEqual({ "* * * * *": ["ping", "cms:due"], "@daily": "ping" })
+    expect(shared.options.scheduledTasks).toEqual({
+      "* * * * *": ["ping", "cms:due"],
+      "30 3 * * *": ["ping", "cms:purge"],
+      "@daily": "ping",
+    })
   },
   TIMEOUT,
 )
@@ -120,31 +125,27 @@ test(
 )
 
 test(
-  "with cms.tenancy the module adds cms:purge, every night after the app's own tasks of that expression",
+  "cms:purge runs once a night with cms.tenancy too, and gets cms.retentionDays",
   async () => {
-    const app = await appOf(Object.values(CALLS), TENANCY, {
-      "server/tasks/ping.ts":
-        'import { defineTask } from "hamur/server"\nexport default defineTask({ run: () => "pong" })\n',
-    })
-    const hamur = await createContext({
-      rootDir: app.root,
-      overrides: { scheduledTasks: { "30 3 * * *": ["ping"] } },
-    })
-    expect(hamur.tasks.map(({ name }) => name)).toContain("cms:purge")
-    expect(hamur.options.scheduledTasks).toEqual({ "30 3 * * *": ["ping", "cms:purge"], "* * * * *": ["cms:due"] })
+    const app = await appOf(Object.values(CALLS), TENANCY)
+    const hamur = await createContext({ rootDir: app.root })
+    expect(hamur.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"], "30 3 * * *": ["cms:purge"] })
+    expect(await hamur.vfs.source("#hamur/cms/publish", "server")).toContain("retentionDays = 30")
+    const own = await createContext({ rootDir: (await appOf(Object.values(CALLS), "cms({ retentionDays: 7 })")).root })
+    expect(await own.vfs.source("#hamur/cms/publish", "server")).toContain("retentionDays = 7")
   },
   TIMEOUT,
 )
 
 test(
-  "on cloudflare-pages, which has no cron triggers, nothing is scheduled; on bun cms:due runs every minute",
+  "on cloudflare-pages, which has no cron triggers, nothing is scheduled; on bun both tasks are",
   async () => {
     const app = await appOf(Object.values(CALLS))
     const pages = await createContext({ rootDir: app.root, overrides: { preset: "cloudflare-pages" } })
     expect(pages.options.scheduledTasks).toEqual({})
     expect(pages.tasks.map(({ name }) => name)).toContain("cms:due")
     const bun = await createContext({ rootDir: app.root, overrides: { preset: "bun" } })
-    expect(bun.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"] })
+    expect(bun.options.scheduledTasks).toEqual({ "* * * * *": ["cms:due"], "30 3 * * *": ["cms:purge"] })
   },
   TIMEOUT,
 )
