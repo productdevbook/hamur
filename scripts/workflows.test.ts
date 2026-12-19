@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
+import { atLeast, MIN_BUN } from "../packages/hamur/src/shared/runtimes.ts"
 import { SHARDS } from "./select-checks.ts"
 import { testFiles } from "./shard-tests.ts"
 
@@ -496,6 +497,22 @@ jq -r "$4" "${dir}/$file.json"
     const others = ["tested", "metrics", "metrics-comment", "check-windows", "check-node-latest"]
     const required = Object.keys(check.jobs).filter((name) => !others.includes(name))
     expect([tested.needs!].flat().sort()).toEqual(required.sort())
+  })
+
+  test("every job runs one Bun, and `minimum-bun` the MIN_BUN of the sources while that is an older one", async () => {
+    const versions = (entries: typeof steps) =>
+      entries.flatMap(({ step }) => (step.uses?.startsWith("oven-sh/setup-bun@") ? step.with?.["bun-version"] : []))
+    const minimum = check.jobs["minimum-bun"]
+    const own = new Set<unknown>(versions(steps.filter(({ at }) => !at.startsWith("check.yml minimum-bun "))))
+    expect(own.size).toBe(1)
+    const [ci] = [...own] as [string]
+    expect(atLeast(ci, MIN_BUN)).toBe(true)
+    expect(minimum !== undefined).toBe(ci !== MIN_BUN)
+    if (!minimum) return
+    expect(versions(minimum.steps.map((step) => ({ at: "", step })))).toEqual(["${{ steps.minimum.outputs.version }}"])
+    const root = join(import.meta.dir, "..")
+    const read = await runStep(`cd ${JSON.stringify(root)}\n${script("minimum-bun", "minimum")}`, {})
+    expect([read.code, read.output]).toEqual([0, `version=${MIN_BUN}\n`])
   })
 
   test("every job runs unless the selection names that job", () => {

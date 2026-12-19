@@ -8,12 +8,23 @@ const OPTIONAL = [
   "conformance",
   "browser",
   "webkit",
+  "minimum-bun",
   "check-macos",
   "metrics",
   "preview",
 ] as const
 /** The jobs that a pull request's full run has passed already when `main` gets the same tree. */
-const TESTED = ["static", "check", "packed", "workerd", "wrangler-dev", "conformance", "browser", "webkit"] as const
+const TESTED = [
+  "static",
+  "check",
+  "packed",
+  "workerd",
+  "wrangler-dev",
+  "conformance",
+  "browser",
+  "webkit",
+  "minimum-bun",
+] as const
 
 /** The shards of the job `check` when every test runs. */
 export const SHARDS = [1, 2]

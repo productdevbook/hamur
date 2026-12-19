@@ -12,7 +12,8 @@ const CLI = join(REPO, "packages/hamur/bin/hamur.ts")
 
 /** The Vite plugins are devDependencies of their fixture only, so a temp copy gets symlinks to what `bun install` put in the repo. */
 export async function linkFixtureDeps(root: string, name: string): Promise<void> {
-  const manifest = JSON.parse(await readFile(join(FIXTURES, name, "package.json"), "utf8")) as {
+  const file = join(FIXTURES, name, "package.json")
+  const manifest = (existsSync(file) ? JSON.parse(await readFile(file, "utf8")) : {}) as {
     devDependencies?: Record<string, string>
   }
   for (const dep of Object.keys(manifest.devDependencies ?? {})) {

@@ -518,6 +518,50 @@ jobs:
           HAMUR_PUBLISHED_TYPES: "0"
         run: bun scripts/published.ts bun test tests/browser/create-page-webkit.test.ts tests/browser/create-page-qwik-webkit.test.ts tests/browser/create-page-reopen.test.ts tests/browser/page-styles-webkit.test.ts tests/browser/page-scripts-webkit.test.ts tests/browser/app-hydrate-webkit.test.ts
 
+  # The oldest Bun `engines` promises. The job goes when the version CI runs is that minimum.
+  minimum-bun:
+    needs: gate
+    if: ${{ !cancelled() && github.event_name != 'schedule' && !contains(fromJSON(needs.gate.outputs.skip || '[]'), 'minimum-bun') }}
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-8x16-with-cache
+      - nscloud-cache-tag-hamur-public
+      - nscloud-cache-allow-commit-from-main
+      - nscloud-cache-size-20gb
+      - nscloud-container-image-cache
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: minimum
+        name: Read MIN_BUN
+        run: |
+          version=$(sed -n 's/^export const MIN_BUN = "\(.*\)"$/\1/p' packages/hamur/src/shared/runtimes.ts)
+          if [ -z "$version" ]; then
+            echo "::error::no MIN_BUN in packages/hamur/src/shared/runtimes.ts"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ steps.minimum.outputs.version }}
+      - uses: namespacelabs/nscloud-cache-action@1124a6f3ce44e5cf84cc22111530961f4d2a15f9 # v1.7.0
+        with:
+          cache: bun
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: bun run typegen
+      - name: The build, the dev server, the presets and one fixture per adapter
+        run: |
+          files=$(bun scripts/shard-tests.ts 1/1 tests/timings/check.json packages/hamur/src/build/ packages/hamur/src/dev/ packages/hamur/src/presets/ tests/adapter-fixtures. tests/bun-upstream. tests/css-targets.)
+          bun scripts/published.ts bun test --parallel=7 --timeout 60000 --timings=tests/timings/check.json $files
+      - name: What Bun's dev bundler does on its own, in Chrome
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: bun scripts/published.ts bun test --preload ./tests/browser/setup.ts ./tests/browser/dev-qwik.test.ts ./tests/browser/package-cycle.test.ts
+
   # New apps from the packages as a release packs them, outside the workspace, where everything resolves to the sources.
   packed:
     needs: gate
@@ -562,7 +606,7 @@ jobs:
         run: bun scripts/packed-content-qwik.ts "$RUNNER_TEMP/tarballs"
 
   tested:
-    needs: [gate, static, check, check-macos, packed, workerd, wrangler-dev, conformance, browser, webkit]
+    needs: [gate, static, check, check-macos, packed, workerd, wrangler-dev, conformance, browser, webkit, minimum-bun]
     if: ${{ always() && github.event_name == 'pull_request' }}
     runs-on:
       - nscloud-ubuntu-24.04-amd64-2x4
