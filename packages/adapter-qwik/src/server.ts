@@ -8,6 +8,7 @@ import { HamurQwikApp } from "./app.tsx"
 import { pushAppHost } from "./app-host.ts"
 import { renderBase } from "./base.ts"
 import { settleCaught, shownError } from "./boundary.tsx"
+import { waitingDocuments } from "./document-waits.ts"
 import { headSeed } from "./head-entries.ts"
 import { pushQwikLoader } from "./qwik-loader.ts"
 import { COMPONENT_REFUSAL, pageRefusal, renderScriptFree } from "./script-free.ts"
@@ -80,9 +81,10 @@ const runningData = (ctx: RenderContext): string[] =>
     .filter((key) => ctx.app.asyncData.get(key)?.status === "pending" && !ctx.app.asyncData.isLazy(key))
 
 /**
- * The body as a stream from Qwik's first write, held while the render waits on async data: the status and the boundaries
- * the data leads to (a catch-all page that finds no entry) still set the answer. A write while the data it held for still
- * runs means the render does not wait on that data, and ends the hold. A render that fails before the answer, or whose error
+ * The body as a stream from Qwik's first write, which comes before its first wait, held while the render waits on async data
+ * or on the component files of a document: the status and the boundaries the data leads to (a catch-all page that finds no
+ * entry) still set the answer, and the head links the stylesheets of the document's components. A write while what it held
+ * for still runs means the render does not wait on that, and ends the hold. A render that fails before the answer, or whose error
  * no boundary shows before it, throws here, so the core answers with its error page or the redirect; Qwik's further output
  * is dropped.
  */
@@ -99,7 +101,7 @@ function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
     let answered = false
     let failed: { error: unknown } | undefined
     let held: string[] = []
-    let waited: string[] = []
+    let waited: unknown[] = []
     let caught = false
     const answer = () => {
       failed = settleCaught(ctx, caught)
@@ -124,9 +126,10 @@ function toStream(ctx: RenderContext): Promise<ReadableStream<Uint8Array>> {
           if (failed) return
           if (answered) return controller.enqueue(encoder.encode(chunk))
           held.push(chunk)
-          if (waited.some((key) => ctx.app.asyncData.get(key)?.status === "pending")) return answer()
-          // Qwik renders a component again before its wait on the data ends, so a write follows what the settled data led to.
-          waited = runningData(ctx)
+          const running: unknown[] = [...runningData(ctx), ...waitingDocuments(ctx.app)]
+          if (waited.some((wait) => running.includes(wait))) return answer()
+          // Qwik renders a component again before its wait ends, so a write follows what the settled data or files led to.
+          waited = running
           if (!waited.length) answer()
         },
       },

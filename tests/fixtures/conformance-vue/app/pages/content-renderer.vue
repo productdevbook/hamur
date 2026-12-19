@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Link } from "@hamur/adapter-vue"
 import { ContentRenderer } from "@hamur/content/vue"
 import type { MdRoot } from "hamur/markdown"
 
@@ -15,5 +16,6 @@ const body: MdRoot = [
   <main>
     <h1>Content renderer</h1>
     <ContentRenderer :value="body" />
+    <Link to="/run-time-components">Run-time components</Link>
   </main>
 </template>
