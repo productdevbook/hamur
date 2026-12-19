@@ -10,13 +10,14 @@ import {
   setAdapterInstance,
 } from "hamur/adapter"
 import type { ComponentRenderContext, RenderContext, RenderResult } from "hamur/adapter"
+import type { AppContext } from "hamur/app"
 import ClientFallback from "../components/ClientFallback.vue"
 import { ssrRender as clientFallbackRender } from "../components/ClientFallback.server.ts"
 import ErrorBoundary from "../components/ErrorBoundary.vue"
 import { ssrRender } from "../components/ErrorBoundary.server.ts"
 import { RouteBoundary } from "../route-boundary.ts"
 import { ssrRender as routeBoundaryRender } from "../route-boundary.server.ts"
-import { HeadPatchesKey, createIslandRoot, createRoot, installKeepAlive } from "../context.ts"
+import { DocumentWaitsKey, HeadPatchesKey, createIslandRoot, createRoot, installKeepAlive } from "../context.ts"
 import * as keepAlive from "../keepalive.ts"
 
 installKeepAlive(keepAlive)
@@ -45,10 +46,13 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
   }
   const ssrContext: SSRContext = {}
   if (ctx.stream) {
+    const waits: Array<Promise<void>> = []
+    app.provide(DocumentWaitsKey, waits)
     const body = await afterShell(renderToWebStream(app, ssrContext), (error) => void publicError(ctx.app, error))
+    await documentsRendered(ctx.app, waits)
     shellRead = true
     if (failed) {
-      void body.cancel()
+      void body.cancel().catch(() => {})
       throw failed.error
     }
     for (const patch of headPatches) patch()
@@ -99,6 +103,18 @@ export async function renderComponent(
       islandsRendering.delete(ctx.app)
       ctx.app.adapter = rendering.page
     }
+  }
+}
+
+/** Settles once the render waits on no async data and on no component file: the head the core writes next names the components of the documents rendered until then. A file that failed throws where its document renders. */
+async function documentsRendered(app: AppContext, waits: Array<Promise<void>>): Promise<void> {
+  const { asyncData } = app
+  for (;;) {
+    // Vue renders below a component that waited in the microtasks after its wait.
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const loading = waits.splice(0)
+    if (!loading.length && !asyncData?.keys().some((key) => asyncData.get(key)?.status === "pending")) return
+    await Promise.all([asyncData?.settled(), ...loading.map((file) => file.catch(() => {}))])
   }
 }
 
