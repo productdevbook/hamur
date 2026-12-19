@@ -1,0 +1,63 @@
+import { afterAll, beforeEach, expect, test } from "bun:test"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { exportSite } from "./export-command.ts"
+
+const NAME = "2026-12-18T10-00-00-000Z.tar.gz"
+const calls: string[] = []
+let listings: object[] = []
+let refusal: Response | undefined
+
+const server = Bun.serve({
+  port: 0,
+  async fetch(request) {
+    const { pathname, search } = new URL(request.url)
+    calls.push(`${request.method} ${pathname}${search} ${request.headers.get("authorization")}`)
+    if (refusal) return refusal.clone()
+    if (request.method === "POST") return Response.json({ name: NAME }, { status: 202 })
+    if (pathname.endsWith("/exports")) return Response.json(listings.length > 1 ? listings.shift() : listings[0])
+    return new Response("the archive")
+  },
+})
+const dir = await mkdtemp(join(tmpdir(), "cms-export-"))
+afterAll(async () => {
+  await server.stop(true)
+  await rm(dir, { recursive: true, force: true })
+})
+beforeEach(() => {
+  calls.length = 0
+  refusal = undefined
+})
+
+const origin = `http://localhost:${server.port}`
+const to = join(dir, "site.tar.gz")
+const lines: string[] = []
+const run = (more: Parameters<typeof exportSite>[0] = { out: () => {} }) =>
+  exportSite({ to, site: `${origin}/blog/`, token: "t-1", ...more, out: (line) => void lines.push(line) }, "/admin", 1)
+
+test("asks for an archive with the token, waits for it and writes the bytes of its link, which gets no token", async () => {
+  const url = `/blog/admin/api/exports/a/${NAME}?expires=1&signature=s`
+  listings = [{ items: [], pending: NAME }, { items: [{ name: NAME, bytes: 11, createdAt: "", url }] }]
+  expect(await run()).toBe(0)
+  expect(await Bun.file(to).text()).toBe("the archive")
+  expect(lines).toEqual([`Wrote ${to}`])
+  expect(calls).toEqual([
+    "POST /blog/admin/api/exports Bearer t-1",
+    "GET /blog/admin/api/exports Bearer t-1",
+    "GET /blog/admin/api/exports Bearer t-1",
+    `GET ${url} null`,
+  ])
+})
+
+test("says what the site answered, that the export failed, and which options it needs", async () => {
+  listings = [{ items: [], failed: NAME }]
+  await expect(run()).rejects.toThrow(`${origin} could not make the export; its server's log says why`)
+  refusal = Response.json({ message: "This site is suspended; the admin is read-only." }, { status: 403 })
+  await expect(run()).rejects.toThrow(`${origin} answered 403: This site is suspended; the admin is read-only.`)
+  calls.length = 0
+  const needs = "hamur cms export needs --to <file>, --site <site URL> and --token <access token>"
+  for (const given of [{ to: "" }, { token: "" }, { site: "example.com" }, { site: "ftp://example.com" }])
+    await expect(run({ ...given, out: () => {} })).rejects.toThrow(needs)
+  expect(calls).toEqual([])
+})

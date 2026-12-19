@@ -408,7 +408,9 @@ test(
     const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
     const result = await hamur("cms", "sync", app.root)
     expect(result.code).toBe(2)
-    expect(result.err).toBe(failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use init, migrate or pull'))
+    expect(result.err).toBe(
+      failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use init, migrate, pull or export'),
+    )
   },
   TIMEOUT,
 )

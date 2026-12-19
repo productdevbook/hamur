@@ -2172,3 +2172,5 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7127](/errors/HAMUR_E7127) | The propsSchema of a block is not a Standard Schema |  |
 | [HAMUR_E7128](/errors/HAMUR_E7128) | A collection of rows is named media |  |
 | [HAMUR_W7129](/errors/HAMUR_W7129) | A media file is left out of a static build |  |
+| [HAMUR_E7130](/errors/HAMUR_E7130) | hamur cms export lacks an option |  |
+| [HAMUR_E7131](/errors/HAMUR_E7131) | hamur cms export could not fetch the export |  |

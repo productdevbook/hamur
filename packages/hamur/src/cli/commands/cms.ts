@@ -2,22 +2,32 @@ import { createContext } from "../../build/context.ts"
 import { CliError, defineCommand } from "../types.ts"
 import { diagnostic } from "../../shared/diagnostics/index.ts"
 
-const SUBCOMMANDS = ["init", "migrate", "pull"]
+const SUBCOMMANDS = ["init", "migrate", "pull", "export"]
 const NEEDS = () => diagnostic("HAMUR_E0102", { command: "cms", package: "@hamur/cms" })
 
-type RunCmsCommand = (args: { command: string; out(line: string): void }, hamur: unknown) => Promise<number>
+type RunCmsCommand = (
+  args: { command: string; to?: string; site?: string; token?: string; out(line: string): void },
+  hamur: unknown,
+) => Promise<number>
 
 /** The module's command; the core resolves the context and hands it to `runCmsCommand` of `@hamur/cms/cli`. */
 export const cms = defineCommand({
   name: "cms",
   summary: "Run the commands of @hamur/cms",
-  usage: "hamur cms <init|migrate|pull> [root] [--prod] [--mode <name>] [--debug]",
+  usage:
+    "hamur cms <init|migrate|pull|export> [root] [--prod] [--mode <name>] [--to <file> --site <url> --token <token>] [--debug]",
   positional: "root",
   positionals: 2,
   subcommands: SUBCOMMANDS,
   rootOf: (positionals) => positionals[1],
   loadsConfig: true,
-  options: { prod: { type: "boolean" }, mode: { type: "string" } },
+  options: {
+    prod: { type: "boolean" },
+    mode: { type: "string" },
+    to: { type: "string" },
+    site: { type: "string" },
+    token: { type: "string" },
+  },
   async run({ positionals, values, debug, config, out }) {
     const [command = "", ...rest] = positionals
     if (!SUBCOMMANDS.includes(command))
@@ -26,7 +36,7 @@ export const cms = defineCommand({
         diagnostic("HAMUR_E0073", {
           group: "cms",
           sub: command ? ` ${command}` : "",
-          commands: "init, migrate or pull",
+          commands: "init, migrate, pull or export",
         }),
       )
     const prod = values.prod === true
@@ -45,7 +55,13 @@ export const cms = defineCommand({
         throw new CliError("HAMUR_E0102", NEEDS())
       }
       const { runCmsCommand } = (await import(entry)) as { runCmsCommand: RunCmsCommand }
-      return await runCmsCommand({ command, out: out.line }, hamur)
+      const { to, site, token } = values
+      const given = {
+        ...(to === undefined ? {} : { to }),
+        ...(site === undefined ? {} : { site }),
+        ...(token === undefined ? {} : { token }),
+      }
+      return await runCmsCommand({ command, ...given, out: out.line }, hamur)
     } finally {
       await hamur.hooks.callHook("close")
     }
