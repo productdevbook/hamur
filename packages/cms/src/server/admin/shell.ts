@@ -64,7 +64,7 @@ export async function editedCollections(
   return [...admin.collections, ...made.map(({ version: _, ...collection }) => collection)]
 }
 
-/** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. */
+/** The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. Its referrer policy goes before the app's `Referrer-Policy` header, since a handoff opens only with the `Referer` of this host. */
 export function adminShell(admin: AdminConfig, state: AdminState | InviteState | SignupState, nonce?: string): string {
   const title =
     "invite" in state
@@ -79,6 +79,7 @@ export function adminShell(admin: AdminConfig, state: AdminState | InviteState |
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <title>${title}</title>
 ${admin.assets.styles.map((href) => html`<link rel="stylesheet" href="${href}">`)}
 <script type="application/json" id="hamur-cms-admin">${unsafeHTML(json)}</script>
