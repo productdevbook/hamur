@@ -160,7 +160,6 @@ const MODULE_HEADING = "Use a first-party module before you add a package"
 
 /** Published `@hamur/*` packages that are not modules, with the reason. */
 const NOT_MODULES: Record<string, string> = {
-  "@hamur/cms": "its options, tables and command only: no app can use it until its admin, API and site render ship",
   "@hamur/fumadocs": "the Fumadocs provider",
   "@hamur/starters": "the files of `hamur init --template`",
 }

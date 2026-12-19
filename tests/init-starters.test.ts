@@ -5,7 +5,8 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
-import { linkPackages } from "./utils/app.ts"
+import { linkPackages, serveOutput } from "./utils/app.ts"
+import { adminBuilt } from "./utils/cms-admin.ts"
 import { posix } from "./utils/paths.ts"
 
 const STARTERS = join(import.meta.dir, "../packages/starters")
@@ -76,6 +77,7 @@ test("hamur.starters lists basic and each starter.json of packages/starters, and
     "i18n",
     "realtime",
     "saas",
+    "cms",
   ])
 })
 
@@ -92,6 +94,24 @@ test("a starter's package.json has no dependency on a workspace range and names 
       expect(manifest.dependencies.hamur, starter.name).toBe(pkg.hamur.templateVersions.hamur)
     }
   }
+})
+
+test("a folder named as a domain gives the Worker, the database and the bucket names Cloudflare takes", async () => {
+  const dir = join(parent, "My_Site.example.com")
+  const proc = Bun.spawn([process.execPath, bin, "init", dir, "--template", "cms", "--framework", "html"], {
+    cwd: parent,
+    stdout: "ignore",
+    stderr: "pipe",
+    env: { ...process.env, NO_COLOR: "1", npm_config_registry: server!.url.href },
+  })
+  const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
+  expect({ code, stderr }).toEqual({ code: 0, stderr: "" })
+  expect((await Bun.file(join(dir, "package.json")).json()).name).toBe("my_site.example.com")
+  expect(await Bun.file(join(dir, "wrangler.json")).json()).toMatchObject({
+    name: "my-site-example-com",
+    d1_databases: [{ database_name: "my-site-example-com" }],
+    r2_buckets: [{ bucket_name: "my-site-example-com" }],
+  })
 })
 
 describe("each (starter, library) pair: init from the packed tarball, build, and / answers 200", () => {
@@ -130,12 +150,41 @@ describe("each (starter, library) pair: init from the packed tarball, build, and
                 await Bun.file(
                   join(STARTERS, starter.name, library, path === ".gitignore" ? "_gitignore" : path),
                 ).text()
-              ).replaceAll("{{name}}", starter.name + "-" + library),
+              )
+                .replaceAll("{{name}}", starter.name + "-" + library)
+                .replaceAll("{{name:resource}}", starter.name + "-" + library),
             )
           }
 
           await linkPackages(dir)
+          if (starter.name === "cms") await adminBuilt()
           await build(await createContext({ rootDir: dir }))
+          const { dependencies } = (await Bun.file(join(dir, "package.json")).json()) as {
+            dependencies: Record<string, string>
+          }
+          if (dependencies["@hamur/db"] !== undefined) {
+            const migrated = Bun.spawn([process.execPath, bin, "db", "migrate", "--prod"], {
+              cwd: dir,
+              stdout: "pipe",
+              stderr: "pipe",
+              env: { ...process.env },
+            })
+            const [out, err, exit] = await Promise.all([
+              new Response(migrated.stdout).text(),
+              new Response(migrated.stderr).text(),
+              migrated.exited,
+            ])
+            expect({ exit, text: exit === 0 ? "" : out + err }).toEqual({ exit: 0, text: "" })
+            // its database is below the folder it runs in
+            const served = await serveOutput(dir, "bun")
+            try {
+              const { status } = await fetch(served.origin, { headers: { accept: "text/html" } })
+              expect({ status, output: status === 200 ? "" : served.output() }).toEqual({ status: 200, output: "" })
+            } finally {
+              await served.stop()
+            }
+            return
+          }
           const mod = (await import(join(dir, ".output/server/index.mjs"))) as {
             default: { fetch(request: Request): Promise<Response> }
           }

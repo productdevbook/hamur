@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect } from "bun:test"
 import { Database } from "bun:sqlite"
-import { mkdir, rm, symlink } from "node:fs/promises"
+import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { browserTest, previewFixture, SERVER_TIMEOUT, type Page } from "./runner.ts"
 
@@ -343,10 +343,6 @@ export function serveCms(label: string, app: CmsApp = {}) {
       await mkdir(join(root, ".data"), { recursive: true })
       await Bun.write(join(root, "hamur.config.ts"), configOf(join(root, ".data/cms.sqlite"), app))
       for (const [file, source] of Object.entries({ ...FILES, ...app.files })) await Bun.write(join(root, file), source)
-      // The published modules hold a copy of this package beside the sources the others import, and the CMS sets its store in one of them.
-      const linked = join(root, "node_modules/@hamur/content")
-      await rm(linked)
-      await symlink(join(import.meta.dir, "../../packages/content"), linked)
     })
     const sqlite = new Database(join(server.root, ".data/cms.sqlite"))
     sqlite.run("pragma busy_timeout = 5000")

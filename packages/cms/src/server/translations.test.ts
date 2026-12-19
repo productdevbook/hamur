@@ -345,7 +345,10 @@ function suite(
     })
 
     test("the plan limits the locales a site has entries in, of two new ones at once too", async () => {
-      const held = writer(at(0), { limits: { small: { locales: 2 } } })
+      // No plan holds the base site.
+      const acme = "acme"
+      await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (${acme}, ${acme}, 'Acme', 'small', 'active', '{}', ${new Date()})`
+      const held = writer(at(0), { tenant: acme, limits: { small: { locales: 2 } } })
       await make("hello", {}, held)
       const answers = await Promise.all(
         ["fr", "tr"].map((locale) => failure(make(locale, { locale, translationOf: "hello" }, held))),

@@ -11,16 +11,23 @@ import {
   writeFileSync,
 } from "node:fs"
 import { basename, join } from "node:path"
+import type { angularPartials } from "./release.ts"
 import { packageDirs, readPackageJson } from "./lib/source.ts"
 
 const ROOT = join(import.meta.dir, "..")
 const CACHE = join(ROOT, "node_modules/.cache/hamur-published")
-const SHIPPED = ["src", "bin", "templates", "skills"]
+const SHIPPED = ["src", "bin", "templates", "migrations", "skills"]
 const INPUTS = ["bun.lock", "scripts/release.ts", "scripts/published.ts", "scripts/lib/source.ts"]
 const STALE_LOCK_MS = 15 * 60_000
 const WITH_TYPES = process.env.HAMUR_PUBLISHED_TYPES !== "0"
 
 type Json = Record<string, any>
+
+interface Laid {
+  dir: string
+  out: string
+  pkg: Json
+}
 
 function filesBelow(dir: string): string[] {
   if (!existsSync(dir)) return []
@@ -41,7 +48,8 @@ export function inputHash(root = ROOT): string {
   for (const file of filesBelow(join(root, "tsconfig"))) add(join(root, "tsconfig", file))
   for (const dir of packageDirs(root)) {
     if (existsSync(join(dir, "package.json"))) add(join(dir, "package.json"))
-    for (const sub of ["src", "bin"]) for (const file of filesBelow(join(dir, sub))) add(join(dir, sub, file))
+    for (const sub of ["src", "bin", "migrations"])
+      for (const file of filesBelow(join(dir, sub))) add(join(dir, sub, file))
   }
   return hash.digest("hex").slice(0, 16)
 }
@@ -75,12 +83,26 @@ function linkDependencies(dir: string, out: string): void {
   }
 }
 
+/**
+ * The packages whose sources are copied: those `compiled` holds, and each that peers on a copied one. A linked source is loaded from
+ * `packages/`, where its imports find the workspace's siblings, so a linked package would load a second instance of a copied one.
+ */
+function copiedDirs(packages: readonly Laid[], compiled: ReadonlyMap<string, unknown>): Set<string> {
+  const copied = new Set(compiled.keys())
+  for (let size = -1; size !== copied.size;) {
+    size = copied.size
+    const names = new Set(packages.filter(({ dir }) => copied.has(dir)).map(({ pkg }) => pkg.name as string))
+    for (const { dir, pkg } of packages)
+      if (Object.keys(pkg.peerDependencies ?? {}).some((name) => names.has(name))) copied.add(dir)
+  }
+  return copied
+}
+
 async function build(root: string, target: string): Promise<void> {
   const modules = join(target, "node_modules")
   mkdirSync(join(modules, "@hamur"), { recursive: true })
-  const { angularPartials, copySources, declarations, isScript, qwikLibrary, writeAngularFiles, writeQwikFiles } =
-    await import("./release.ts")
-  const packages: { dir: string; out: string; pkg: Json }[] = []
+  const { angularPartials, declarations } = await import("./release.ts")
+  const packages: Laid[] = []
   for (const dir of packageDirs(root)) {
     const name = basename(dir)
     const out = name === "hamur" ? join(modules, "hamur") : join(modules, "@hamur", name)
@@ -93,9 +115,24 @@ async function build(root: string, target: string): Promise<void> {
   const [angular] = WITH_TYPES
     ? await Promise.all([angularPartials(packages), declarations(root, targets)])
     : [new Map<string, never>()]
+  await layPackages(packages, angular)
+}
+
+/** Writes each package's sources, a copy or a link, its dependencies and its manifest into its `out`; `angular` holds the partial compiles by package folder. */
+export async function layPackages(
+  packages: readonly Laid[],
+  angular: Awaited<ReturnType<typeof angularPartials>>,
+): Promise<void> {
+  const { copySources, isScript, qwikLibrary, writeAngularFiles, writeQwikFiles } = await import("./release.ts")
+  const copied = copiedDirs(packages, angular)
   for (const { dir, out, pkg } of packages) {
     const compiled = angular.get(dir)
-    if (compiled) copySources(dir, out, pkg.name === "hamur")
+    if (copied.has(dir)) copySources(dir, out, pkg.name === "hamur")
+    if (existsSync(join(dir, "admin/main.ts"))) {
+      // A test builds the admin after this folder is made.
+      rmSync(join(out, "admin-dist"), { recursive: true, force: true })
+      symlinkSync(join(dir, "admin-dist"), join(out, "admin-dist"), "dir")
+    }
     for (const entry of SHIPPED)
       if (existsSync(join(dir, entry)) && !existsSync(join(out, entry))) symlinkSync(join(dir, entry), join(out, entry))
     if (compiled) {
