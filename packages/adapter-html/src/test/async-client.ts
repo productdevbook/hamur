@@ -162,9 +162,22 @@ const page: unknown[] = []
 const draft = [await shows("Old", page)]
 draftApp.asyncData.setData("list", "typed")
 draft.push(await shows("New", page), await shows("Next", []))
+const idleRoot = { innerHTML: "" }
+const Idle = () =>
+  `<p>${useAsyncData("idle", async () => "run", { immediate: false, default: () => "default" }).data}</p>`
+update({
+  ...(ctx as object),
+  tree: { components: [{ id: "idle", component: Idle }] },
+  app: draftApp,
+  ...at(idleRoot),
+} as never)
+await new Promise((resolve) => setTimeout(resolve, 20))
+draftApp.asyncData.setData("idle", "typed")
+await new Promise((resolve) => setTimeout(resolve, 20))
 console.log(
   JSON.stringify({
     draft,
+    idle: idleRoot.innerHTML,
     handlerFirst,
     handlerKeyed,
     causes,

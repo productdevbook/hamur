@@ -1368,15 +1368,17 @@ let holds: Hold[] = []
 
 // Every key a paint read stays subscribed until a later paint has subscribed its own, so the store never purges an
 // entry the page still shows; the earlier paint's keys are let go only then, purged and their runs aborted. A paint
-// that `follows` is painted again by every change of a settled entry, else only by the first value of one it waited for.
+// that `follows` is painted again by every change of the data it shows, else only by the first value of one it waited for.
 function holdForPaint(store: AsyncData, key: string, pending: boolean, follows: boolean): void {
   const paint = paintCount()
   let hold = holds.find((item) => item.paint === paint && item.store === store && item.key === key)
   if (!hold) {
     const created: Hold = { paint, store, key, waiting: false, stop: () => {} }
+    const painted = store.get(key)?.data
     created.stop = store.subscribe(key, () => {
-      const status = store.get(key)?.status
-      if (!(created.waiting || follows) || status === "pending" || status === "idle") return
+      const { status, data } = store.get(key) ?? {}
+      if (!(created.waiting || follows) || status === "pending") return
+      if (status === "idle" && (!follows || data === painted)) return
       created.waiting = false
       queueMicrotask(() => repaintWithData(paint))
     })
