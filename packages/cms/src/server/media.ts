@@ -529,15 +529,9 @@ async function recordPath({ db, tenant, now = new Date() }: MediaSite, id: strin
 /**
  * Reads what was uploaded to the path of `row`, once, into a new path of the file `id` that no upload URL names, so the bytes served are the bytes
  * judged here: at most those reserved, and of a type the site takes by what they are. Anything else is deleted with its row. `copy` is in
- * the new path, which is recorded under it first where `id` is not the upload's own.
+ * the new path, which is recorded under it first.
  */
-async function judge(
-  site: MediaSite,
-  id: string,
-  row: Row,
-  types: readonly string[],
-  copy: string = crypto.randomUUID(),
-): Promise<Judged> {
+async function judge(site: MediaSite, id: string, row: Row, types: readonly string[], copy: string): Promise<Judged> {
   const { store, tenant } = site
   const reserved = Number(row.reserved_bytes)
   const staged = await store.head(row.key)
@@ -589,7 +583,7 @@ async function judge(
     cancel: (reason) => reader.cancel(reason),
   })
   const key = tenantBlobPath(tenant, FOLDER, `${id}.${copy}.${extensionOf(type)}`)
-  if (id !== row.id) await recordPath(site, copy, key)
+  await recordPath(site, copy, key)
   try {
     await store.put(key, rest, { contentType: type })
   } catch (error) {
@@ -602,6 +596,10 @@ async function judge(
 
 const kept = (bind: Bind, dialect: Dialect, judged: Judged) =>
   `${column(dialect)} = ${bind(judged.key)}, type = ${bind(judged.type)}, bytes = ${bind(judged.bytes)}, reserved_bytes = 0, width = ${bind(judged.width)}, height = ${bind(judged.height)}, as_is = ${judged.asIs ? 1 : 0}`
+
+/** Whether the sweep has not taken the path recorded under `copy`. */
+const unswept = (bind: Bind, tenant: string, copy: string) =>
+  `EXISTS (SELECT 1 FROM cms_media_uploads u WHERE u.tenant_id = ${bind(tenant)} AND u.id = ${bind(copy)} AND u.swept = 0)`
 
 /** An upload of the site that waits for its `complete`. */
 async function uploadAt({ db, tenant }: MediaSite, id: string): Promise<Row> {
@@ -616,24 +614,29 @@ const replacement = (name: string) =>
 
 /** Ends an upload: the bytes judged, then the row `ready` with what they are, under the plan as it is now. */
 export async function completeUpload(site: MediaSite, id: string): Promise<AdminMedia> {
-  const { tenant, store } = site
+  const { tenant } = site
   const row = await uploadAt(site, id)
   if (row.replaces !== null) throw replacement(row.name)
   const { limit, types } = await rulesOf(site)
-  const judged = await judge(site, id, row, types)
-  const done = await writeRow(site, id, {
+  const copy = crypto.randomUUID()
+  const judged = await judge(site, id, row, types, copy)
+  const named = statement(
+    (bind, dialect) =>
+      `DELETE FROM cms_media_uploads WHERE tenant_id = ${bind(tenant)} AND id = ${bind(copy)} AND EXISTS (SELECT 1 FROM cms_media m WHERE m.tenant_id = ${bind(tenant)} AND m.id = ${bind(id)} AND m.${column(dialect)} = ${bind(judged.key)})`,
+  )
+  const write: MediaWrite = {
     action: "media:upload",
     where: (bind, dialect) => {
       const change = { stored: { id, bytes: judged.bytes }, ended: id }
-      return `status = 'uploading' AND reserved_bytes >= ${bind(judged.bytes)}${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
+      return `status = 'uploading' AND reserved_bytes >= ${bind(judged.bytes)} AND ${unswept(bind, tenant, copy)}${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
     },
     run: (bind, dialect) => `UPDATE cms_media SET ${kept(bind, dialect, judged)}, status = 'ready'`,
-  })
-  if (!done) {
-    await store.delete(judged.key)
+  }
+  if (!(await writeRow(site, id, write, [named]))) {
+    await dropBlobs(site, id, [judged.key])
     await uploadAt(site, id)
     await discard(site, id)
-    throw overPlan(limit ?? 0)
+    throw limit === undefined ? noFile(id) : overPlan(limit)
   }
   await dropBlobs(site, id, [row.key])
   return readMedia(site, id)
@@ -675,7 +678,7 @@ export async function replaceMedia(
       action: "media:replace",
       where: (bind, dialect) => {
         const change = { stored: { id, bytes: judged.bytes }, ended: upload }
-        return `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${waiting(bind)} IS NOT NULL AND EXISTS (SELECT 1 FROM cms_media_uploads u WHERE u.tenant_id = ${bind(tenant)} AND u.id = ${bind(copy)} AND u.swept = 0)${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
+        return `status = 'ready' AND trashed_at IS NULL AND version = ${bind(version)} AND ${waiting(bind)} IS NOT NULL AND ${unswept(bind, tenant, copy)}${limit === undefined ? "" : ` AND ${heldBytes(bind, dialect, tenant, change)} <= ${whole(bind, dialect, limit)}`}`
       },
       run: (bind, dialect) => `UPDATE cms_media SET ${kept(bind, dialect, judged)}, version = version + 1`,
     },
@@ -926,7 +929,7 @@ export async function mediaFolders({ db, tenant }: Pick<MediaSite, "db" | "tenan
   return rows.map(({ folder }) => folder)
 }
 
-/** Takes a recorded path for deletion, unless a replace gave its file that path meanwhile; under the counter's lock, as every media write is. */
+/** Takes a recorded path for deletion, unless a complete or a replace gave its file that path meanwhile; under the counter's lock, as every media write is. */
 async function claimPath(db: Database, tenant: string, id: string, key: string): Promise<boolean> {
   const claim = statement(
     (bind, dialect) =>
@@ -938,7 +941,7 @@ async function claimPath(db: Database, tenant: string, id: string, key: string):
 
 /**
  * Of every site: ends the uploads no `complete` followed while their reservation held, and deletes what was sent to the URL of each
- * upload whose time is over, also of one that was refused, cancelled or completed, and what a replace left at a path no file has. A day
+ * upload whose time is over, also of one that was refused, cancelled or completed, and what a complete or a replace left at a path no file has. A day
  * later the path is cleared a last time, for a `PUT` that had not ended, and forgotten.
  */
 export async function sweepUploads(

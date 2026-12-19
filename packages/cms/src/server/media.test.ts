@@ -515,6 +515,65 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       }
     })
 
+    test("the copy of a complete that failed or ended is deleted by the sweep", async () => {
+      const over = (methods: Partial<BlobStore>): AdminDeps => ({
+        ...deps,
+        media: () => ({ ...deps.media!(), store: { ...store, ...methods } }),
+      })
+      const staged = async () => {
+        const { id } = (await reserve("image/png", PNG.length)).body
+        await store.put(`a/.media/${id}`, PNG)
+        return id
+      }
+      const sweeps = async () => {
+        await sweepIn(7300)
+        const left = await blobs()
+        await sweepIn(7300 + DAY)
+        return [left, await signed(), await rows(), await held()]
+      }
+
+      const cancelled = await staged()
+      const late = over({
+        put: async (path, body, options) => {
+          expect((await api(`/${cancelled}/cancel`, { json: {} })).status).toBe(200)
+          return store.put(path, body, options)
+        },
+        delete: async () => {
+          throw new Error("the bucket said no")
+        },
+      })
+      expect((await api(`/${cancelled}/complete`, { json: {} }, late)).status).toBe(404)
+      const [copy, ...others] = await blobs()
+      expect([copy?.startsWith(`a/.media/${cancelled}.`), others]).toEqual([true, []])
+      expect(await sweeps()).toEqual([[], 0, 0, 0])
+
+      const stopped = over({
+        put: async (path, body, options) => {
+          await store.put(path, body, options)
+          throw new Error("the process ended")
+        },
+      })
+      await expect(api(`/${await staged()}/complete`, { json: {} }, stopped)).rejects.toThrow("the process ended")
+      expect((await blobs()).length).toBe(2)
+      expect(await sweeps()).toEqual([[], 0, 0, 0])
+
+      const file = await upload()
+      expect(await signed()).toBe(1)
+      const [key] = await blobs()
+      expect(await sweeps()).toEqual([[key], 0, 1, PNG.length])
+      expect((await get(file.url)).status).toBe(200)
+    })
+
+    test("a complete loses to the sweep that took the path of its copy", async () => {
+      const { id } = (await reserve("image/png", PNG.length)).body
+      await store.put(`a/.media/${id}`, PNG)
+      beforeBatch(async () => {
+        await db.run`UPDATE cms_media_uploads SET swept = 1 WHERE id <> ${id}`
+      })
+      expect((await api(`/${id}/complete`, { json: {} })).status).toBe(404)
+      expect([await held(), await blobs(), await rows()]).toEqual([0, [], 0])
+    })
+
     test("a file holds at most 5 GB, so no reservation is past what a sum holds", async () => {
       for (const bytes of [5_000_000_001, Number.MAX_SAFE_INTEGER])
         expect((await reserve("video/mp4", bytes)).status).toBe(413)
