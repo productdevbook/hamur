@@ -10,7 +10,8 @@ import { publishedEntries } from "./entries.ts"
 import { createSearchIndexes } from "./search-index.ts"
 import { sweptTenants } from "./tenants.ts"
 
-const mixedFiles = async (collection: string) =>
+/** The file entries of `collection` when it has files and rows, `undefined` for any other collection. */
+export const mixedFiles = async (collection: string) =>
   store.collections[collection]?.mixed ? await store.entries(collection) : undefined
 
 /** The app's search indexes of `cms.search.collections`. */

@@ -34,7 +34,7 @@ const CALLS: Record<string, string> = {
 
 /** An app on the html adapter whose `use` is the given calls, in order, and `cms(options)` after them. */
 async function appOf(calls: string[], cms = "cms()", files: Record<string, string> = {}): Promise<FakeApp> {
-  const imports = ["content", "db", "auth", "blob", "cms", "seo", "mail"]
+  const imports = ["content", "db", "auth", "blob", "cms", "seo", "mail", "notifications"]
     .map((name) => `import ${name} from ${JSON.stringify(join(PACKAGES, name, "src/index.ts"))}`)
     .join("\n")
   const config = `${imports}
@@ -172,6 +172,9 @@ test(
         "cms:0006_redirect_rules.sql",
         "cms:0007_menu_writes.sql",
         "cms:0008_search_asks.sql",
+        "cms:0009_retries.sql",
+        "cms:0010_settings_version.sql",
+        "cms:0011_end_announced.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -188,6 +191,9 @@ test(
         "cms:0006",
         "cms:0007",
         "cms:0008",
+        "cms:0009",
+        "cms:0010",
+        "cms:0011",
       ])
     } finally {
       await db.close()
@@ -559,10 +565,62 @@ test(
     expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
       'import { adminApi, adminPage } from "./a.ts";\nimport { entriesApi } from "./e.ts";',
     )
-    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts" })).not.toContain("cmsAdmin")
+    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" })).not.toContain(
+      "cmsAdmin",
+    )
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
     expect(await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()).not.toContain("cmsAdmin")
+  },
+  TIMEOUT,
+)
+
+test(
+  'cms.admin.deployment "separate" adds the gate and the rebuild hook to a build on a server preset, not to hamur dev; a static build needs it',
+  async () => {
+    const separate = 'cms({ admin: { deployment: "separate" }, rebuildHook: "https://ci.example.com/hook" })'
+    const gate = "plugins: [deploymentGate, warnTagIndex"
+    const read = async (cms: string, overrides = {}, dev = false) => {
+      const app = await appOf(Object.values(CALLS), cms)
+      const hamur = await createContext({ rootDir: app.root, overrides, dev })
+      return {
+        door: await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text(),
+        publish: await hamur.vfs.source("#hamur/cms/publish", "server"),
+        before: await failure(hamur.hooks.callHook("build:before")),
+      }
+    }
+    const admin = await read(separate)
+    expect(admin.door).toContain(gate)
+    expect(admin.publish).toContain("https://ci.example.com/hook")
+    for (const other of [await read("cms()"), await read(separate, {}, true)]) {
+      expect(other.door).not.toContain("deploymentGate")
+      expect(other.publish).toContain("rebuildHook = undefined")
+    }
+    const refused =
+      '@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin'
+    expect((await read("cms()", { preset: "static" })).before).toBe(
+      diagnostic({ code: "HAMUR_E7126", message: refused }, {}),
+    )
+    const site = await read(separate, { preset: "static" })
+    expect(site.before).toBe("")
+    expect(site.door).not.toContain("deploymentGate")
+  },
+  TIMEOUT,
+)
+
+test(
+  "with notifications() in use the module adds cms:entry, whichever is listed first, and sends nothing without it",
+  async () => {
+    const webhooks = async (calls: string[]) => {
+      const hamur = await createContext({ rootDir: (await appOf(calls)).root })
+      const config = calls.length > 4 ? await hamur.vfs.source("#hamur/notifications/config", "server") : ""
+      return [await hamur.vfs.source("#hamur/cms/webhooks", "server"), config] as const
+    }
+    const calls = Object.values(CALLS)
+    expect((await webhooks(calls))[0]).toBe("export const loadNotify = undefined;\n")
+    const [sender, config] = await webhooks([...calls, "notifications()"])
+    expect(sender).toMatch(/loadNotify = \(\) => import\(".*notifications\/src\/server\/index\.ts"\)/)
+    expect(config).toMatch(/"cms:entry": \(\) => import\(".*server\/notifications\/entry\.ts"\)/)
   },
   TIMEOUT,
 )

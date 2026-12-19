@@ -168,4 +168,12 @@ export const DIAGNOSTICS = {
     cause: "`cms.users` names a file that does not exist under the app's root.",
     fix: 'Set `cms.users` to the path of the file that default-exports `CmsUsers`, such as `"server/cms-users.ts"`.',
   },
+  HAMUR_E7126: {
+    title: "A static build whose admin has no server",
+    message:
+      '@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin',
+    cause:
+      'The app is built on a static preset, whose output is files, and `cms.admin.deployment` is `"same"`. The admin needs a server to write with, so this site could never be edited.',
+    fix: 'Set `cms.admin.deployment` to `"separate"` and deploy the same app a second time on a server preset with the same database. Set `cms.rebuildHook` to the URL that builds the site again.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

@@ -32,9 +32,15 @@ export interface ChannelSupport {
 }
 
 const IGNORED = /\.(?:test|spec|d)\.ts$/
-const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
+export const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_-]*$/
 
 const slashes = (path: string): string => path.split(sep).join("/")
+
+/** `file` as a message shows it: below `rootDir`, or whole outside it. */
+export function shownFile(rootDir: string, file: string): string {
+  const path = relative(rootDir, file)
+  return slashes(path.startsWith("..") || isAbsolute(path) ? file : path)
+}
 
 function filesOf(dir: string, prefix: string): NotificationFile[] {
   let entries
@@ -53,12 +59,16 @@ function filesOf(dir: string, prefix: string): NotificationFile[] {
     })
 }
 
-/** `notifications/**` of the app's server folder, then each layer's; the first of a name wins. */
-export function scanNotifications(serverDirs: readonly string[]): NotificationFile[] {
+/** `notifications/**` of the app's server folder, then each layer's, then those modules `added`; the first of a name wins. */
+export function scanNotifications(
+  serverDirs: readonly string[],
+  added: readonly NotificationFile[] = [],
+): NotificationFile[] {
   const found = new Map<string, NotificationFile>()
   for (const dir of serverDirs)
     for (const entry of filesOf(join(dir, "notifications"), ""))
       if (!found.has(entry.name)) found.set(entry.name, entry)
+  for (const entry of added) if (!found.has(entry.name)) found.set(entry.name, entry)
   return [...found.values()].sort((a, b) => (a.name < b.name ? -1 : 1))
 }
 
@@ -69,8 +79,7 @@ export function readNotifications(
   support: ChannelSupport,
 ): NotificationRecord[] {
   return files.map(({ name, file }) => {
-    const path = relative(rootDir, file)
-    const shown = slashes(path.startsWith("..") || isAbsolute(path) ? file : path)
+    const shown = shownFile(rootDir, file)
     const bad = name.split(":").find((segment) => !SEGMENT.test(segment))
     if (bad !== undefined) throw new DiagnosticError(HAMUR_E6807, { file: shown, segment: JSON.stringify(bad) })
     const keys = defaultCallKeys(readFileSync(file, "utf8"), "defineNotification", false)

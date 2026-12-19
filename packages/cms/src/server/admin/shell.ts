@@ -14,6 +14,8 @@ export interface AdminState {
   can: CmsAction[]
   /** None for a user the policies refuse `Cms::read`. */
   collections: AdminCollection[]
+  /** On the admin deployment of a static site, where no preview link opens a page. */
+  separate?: boolean
   /** Why no one can be invited, shown in place of the form. */
   noInvites?: string
 }
@@ -126,5 +128,6 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     can: await siteActions(event, tenant),
     collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
+    ...(admin.separate ? { separate: true } : {}),
   })
 }
