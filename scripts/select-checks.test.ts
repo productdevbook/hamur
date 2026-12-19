@@ -11,7 +11,6 @@ const LIGHT: Job[] = [
   "conformance",
   "browser",
   "webkit",
-  "minimum-bun",
   "check-macos",
   "metrics",
   "preview",
@@ -91,17 +90,7 @@ test("a change to the tests runs every test and publishes no preview", () => {
   expect(selectChecks(["tests/cli.slow.test.ts", "README.md"])).toEqual({ skip: ["preview"], tests: [] })
 })
 
-const TESTED: Job[] = [
-  "static",
-  "check",
-  "packed",
-  "workerd",
-  "wrangler-dev",
-  "conformance",
-  "browser",
-  "webkit",
-  "minimum-bun",
-]
+const TESTED: Job[] = ["static", "check", "packed", "workerd", "wrangler-dev", "conformance", "browser", "webkit"]
 
 test("after a pull request passed on a base main has not changed since, main runs none of the jobs it passed", () => {
   const { skip } = selectAfterPullRequest(everything, [])
