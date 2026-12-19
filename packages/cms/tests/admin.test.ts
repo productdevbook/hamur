@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { Database } from "bun:sqlite"
 import { mkdir, readFile, readdir, symlink } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { png } from "../../../tests/utils/png.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
+import { openSqlite } from "../../../tests/utils/sqlite.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { parse } from "../../hamur/src/shared/serialize.ts"
 
@@ -137,7 +137,7 @@ export default defineConfig(() => ({
   const migrating = await createContext({ rootDir: app.root })
   expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
   await migrating.hooks.callHook("close")
-  const sqlite = new Database(database)
+  const sqlite = openSqlite(database)
   const now = new Date().toISOString()
   const member = sqlite.prepare(
     "insert into cms_memberships (tenant_id, user_id, role, created_at) values (?, ?, ?, ?)",
@@ -276,7 +276,7 @@ describe("the admin as served", () => {
       { message: "An invite is mailed: add mail() of @hamur/mail to use in hamur.config.ts" },
     ])
     const token = "t".repeat(43)
-    const sqlite = new Database(database)
+    const sqlite = openSqlite(database)
     sqlite
       .prepare(
         "insert into cms_invites (tenant_id, token_hash, email, role, invited_by, expires_at) values ('a', ?, 'new@a.test', 'editor', 'ada', ?)",
@@ -334,7 +334,7 @@ describe("the admin as served", () => {
           await call("a.test", "/admin/api/settings", {
             method: "PATCH",
             user: "ada",
-            json: { feeds: [{ path, collections: ["posts"] }] },
+            json: { version: 0, feeds: [{ path, collections: ["posts"] }] },
           }),
         )
       )[1]

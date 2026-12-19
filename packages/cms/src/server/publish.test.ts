@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { cachedHandler } from "../../../hamur/src/server/cache.ts"
+import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
@@ -27,11 +28,13 @@ import { FILE_CHANGED, FILE_HASH, fileHash, mixedState } from "./mixed.ts"
 import {
   announceEntry,
   archiveEntry,
+  bindJson,
   createEntry,
   deleteEntry,
   publishEntry,
   restoreEntry,
   runDue,
+  statement,
   sweepDue,
   trashEntry,
   unpublishEntry,
@@ -39,9 +42,15 @@ import {
   type Announcement,
   type Writer,
 } from "./publish.ts"
+import { keptBody, listenersId } from "./listeners.ts"
+import { createRebuild } from "./rebuild.ts"
+import { dropOldWebhooks, keepRetry } from "./retries.ts"
+import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Webhook } from "./webhooks.ts"
+import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
-const HOUR = 3_600_000
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
 const CHANGED = (from: number, now: number) =>
   `This entry changed since you opened it (version ${from}, now ${now}). Reload to see the changes.`
 
@@ -72,7 +81,11 @@ const failure = (promise: Promise<unknown>) =>
   )
 
 const emitted: Array<[string, CmsEntryEvent]> = []
-let listenerFails = false
+/** What the listeners do with an event before it counts as emitted. */
+let listen: (event: CmsEntryEvent) => void | Promise<void> = () => {}
+const refuse = () => {
+  throw new Error("the listener failed")
+}
 setAppEvents({
   events: [async () => ({ default: cmsEvents })],
   listeners: (["cms.published", "cms.unpublished"] as const).map((on) => ({
@@ -82,8 +95,8 @@ setAppEvents({
     load: async () => ({
       default: defineListener({
         on,
-        run: (payload) => {
-          if (listenerFails) throw new Error("the listener failed")
+        run: async (payload) => {
+          await listen(payload as CmsEntryEvent)
           emitted.push([on, payload as CmsEntryEvent])
         },
       }),
@@ -141,7 +154,9 @@ function suite(
       await db.close()
     })
 
-    beforeEach(() => {
+    beforeEach(async () => {
+      listen = () => {}
+      await db.run`delete from cms_retries`
       tenant = `t${++seq}`
       announced.length = 0
       emitted.length = 0
@@ -173,6 +188,24 @@ function suite(
           user_id: string | null
         }>`select action, version, user_id from cms_audit where tenant_id = ${tenant} and entry_id = ${id} order by version, at`
       ).map(({ action, version, user_id }) => [action, Number(version), user_id])
+    /** A run of `cms:due`, `minutes` from now. */
+    const due = async (minutes: number, ...more: [Parameters<typeof runDue>[1]?]) => {
+      setSystemTime(new Date(Date.now() + minutes * MINUTE))
+      try {
+        await useStorage("data").removeItem("lock:cms:due")
+        await runDue(db, ...more)
+      } finally {
+        setSystemTime()
+      }
+    }
+    const owed = async () =>
+      (
+        await db.sql<{
+          tenant_id: string
+          what: string
+          attempts: number | string
+        }>`select tenant_id, what, attempts from cms_retries order by tenant_id, what`
+      ).map(({ tenant_id, what, attempts }) => [tenant_id, what, Number(attempts)])
     const post = (id: string, title = id) => ({ id, path: `/${id}`, data: { title }, body: ["root", {}] })
     /** The ids of posts a fresh render of the tenant reads at `now`. */
     const visible = async (now = new Date()) => {
@@ -182,7 +215,13 @@ function suite(
     }
     const mixedWriter = (maxRows = 5000): Writer => ({
       ...writer(),
-      mixed: { maxRows, files: async (collection) => (collection === "docs" ? docFiles : undefined) },
+      mixed: { maxRows, files },
+    })
+    const files = async (collection: string) => (collection === "docs" ? docFiles : undefined)
+    /** Announces each write of a file entry at once, its events to `tell`. */
+    const announcingFiles = (tell?: (body: EntryWebhook) => Promise<void>): Writer => ({
+      ...mixedWriter(),
+      announce: (announcement) => announceEntry(db, announcement, { files, webhooks: tell }),
     })
     /** The entries of docs a fresh render of the tenant reads, files and rows merged. */
     const docs = async (drafts = false) => {
@@ -659,7 +698,7 @@ function suite(
         await announceEntry(db, announcement)
       }
       const logged: string[] = []
-      const log = { error: (_error: unknown, message: string) => void logged.push(message) }
+      const log = { error: (...args: unknown[]) => void logged.push(String(args.at(-1))) }
       expect(
         await updateEntry(writer(new Date(), queue), "posts", "a", { version: 2, data: { title: "two" } }),
       ).toEqual({
@@ -705,20 +744,19 @@ function suite(
       ])
     })
 
-    test("a listener that throws fails cms:announce before announced_version is set, and the retry emits and sets it", async () => {
+    test("a listener that throws holds back no mark: its event is kept and cms:due emits it again", async () => {
       await createEntry(writer(), "posts", post("a"))
       await publishEntry(writer(), "posts", "a", { version: 1 })
       const announcement = { tenant, collection: "posts", id: "a", version: 2 }
-      listenerFails = true
-      try {
-        expect(await failure(announceEntry(db, announcement))).toMatchObject({ message: "the listener failed" })
-      } finally {
-        listenerFails = false
-      }
-      expect(Number((await row("a"))!.announced_version)).toBe(0)
-      await announceEntry(db, announcement)
+      listen = refuse
+      await announceEntry(db, announcement, { log: { error: () => {} } })
       expect(Number((await row("a"))!.announced_version)).toBe(2)
+      listen = () => {}
+      await announceEntry(db, announcement)
+      expect(emitted).toEqual([])
+      await due(1)
       expect(emitted).toEqual([["cms.published", { ...announcement, path: "/a" }]])
+      expect(await owed()).toEqual([])
     })
 
     test("cms.unpublished is emitted only for an entry visitors read before the write", async () => {
@@ -758,7 +796,7 @@ function suite(
     })
 
     test("a hide emits cms.unpublished: the file entry it hides stops being public; a second hide emits nothing", async () => {
-      const announcing: Writer = { ...mixedWriter(), announce: (announcement) => announceEntry(db, announcement) }
+      const announcing = announcingFiles()
       await trashEntry(announcing, "docs", "intro", { version: 0 })
       await trashEntry(announcing, "docs", "intro", { version: 1 })
       await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
@@ -771,7 +809,7 @@ function suite(
     })
 
     test("the unpublish of a published edit of a file entry emits cms.published: visitors read the file entry again", async () => {
-      const announcing: Writer = { ...mixedWriter(), announce: (announcement) => announceEntry(db, announcement) }
+      const announcing = announcingFiles()
       await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
       await publishEntry(announcing, "docs", "setup", { version: 1 })
       await unpublishEntry(announcing, "docs", "setup", { version: 2 })
@@ -783,19 +821,43 @@ function suite(
       ])
     })
 
-    test("a trash whose listener threw emits cms.unpublished once the entry is deleted, from its row in cms_deletes", async () => {
+    test("the unpublish of an edit that moved a file entry names the file's path, which visitors read again", async () => {
+      const announcing = announcingFiles()
+      await updateEntry(announcing, "docs", "setup", { version: 0, path: "/start" })
+      await publishEntry(announcing, "docs", "setup", { version: 1 })
+      await unpublishEntry(announcing, "docs", "setup", { version: 2 })
+      const entry = { tenant, collection: "docs", id: "setup" }
+      expect(emitted).toEqual([
+        ["cms.published", { ...entry, version: 2, path: "/start" }],
+        ["cms.published", { ...entry, version: 3, path: "/setup" }],
+      ])
+    })
+
+    test("the trash and the delete of a row whose file is gone are told as those of any other entry", async () => {
+      const told: string[] = []
+      const announcing = announcingFiles(async ({ type }) => void told.push(type))
+      await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
+      await publishEntry(announcing, "docs", "setup", { version: 1 })
+      expect(told.splice(0)).toEqual(["cms.published"])
+      const { mixed: _, ...asRow } = announcing
+      await trashEntry(asRow, "docs", "setup", { version: 2 })
+      expect(told.splice(0)).toEqual(["cms.published"])
+      await restoreEntry(announcing, "docs", "setup", { version: 3 })
+      told.length = 0
+      docFiles = docFiles.filter(({ id }) => id !== "setup")
+      await trashEntry(announcing, "docs", "setup", { version: 4 })
+      expect((await docs()).map(({ id }) => id)).toEqual(["intro"])
+      await deleteEntry(announcing, "docs", "setup", { version: 5 })
+      expect(told).toEqual(["cms.unpublished", "cms.deleted"])
+    })
+
+    test("a trash whose announce was lost emits cms.unpublished once the entry is deleted, from its row in cms_deletes", async () => {
       const announcing = writer(new Date(), (announcement) => announceEntry(db, announcement))
       await createEntry(announcing, "posts", post("a"))
       await publishEntry(announcing, "posts", "a", { version: 1 })
       await trashEntry(writer(), "posts", "a", { version: 2 })
-      const trashed = { tenant, collection: "posts", id: "a", version: 3 }
-      listenerFails = true
-      try {
-        expect(await failure(announceEntry(db, trashed))).toMatchObject({ message: "the listener failed" })
-      } finally {
-        listenerFails = false
-      }
       await deleteEntry(writer(), "posts", "a", { version: 3 })
+      const trashed = { tenant, collection: "posts", id: "a", version: 3 }
       await announceEntry(db, trashed)
       await announceEntry(db, trashed)
       const entry = { tenant, collection: "posts", id: "a", path: "/a" }
@@ -806,26 +868,62 @@ function suite(
       expect(await db.sql`select version from cms_deletes where tenant_id = ${tenant}`).toEqual([])
     })
 
-    test("a write whose listener threw is emitted by the announce of a later version, before that version's event", async () => {
+    test("a later event takes the place of one a listener refused, which is never emitted", async () => {
       await createEntry(writer(), "posts", post("a"))
       await publishEntry(writer(), "posts", "a", { version: 1 })
-      listenerFails = true
-      try {
-        expect(await failure(announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }))).toMatchObject({
-          message: "the listener failed",
-        })
-      } finally {
-        listenerFails = false
-      }
+      listen = refuse
+      const silent = { log: { error: () => {} } }
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, silent)
+      listen = () => {}
       await unpublishEntry(writer(), "posts", "a", { version: 2 })
       await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
-      expect(Number((await row("a"))!.announced_version)).toBe(3)
-      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 })
+      expect([emitted, Number((await row("a"))!.announced_version)]).toEqual([[], 3])
+      expect(await owed()).toEqual([[tenant, "listeners", 0]])
+      await due(0.5)
+      expect(emitted).toEqual([])
+      await due(1)
       const entry = { tenant, collection: "posts", id: "a", path: "/a" }
-      expect(emitted).toEqual([
-        ["cms.published", { ...entry, version: 2 }],
-        ["cms.unpublished", { ...entry, version: 3 }],
-      ])
+      expect(emitted).toEqual([["cms.unpublished", { ...entry, version: 3 }]])
+      expect(await owed()).toEqual([])
+    })
+
+    test("an announce that covers a publish and an unpublish emits the unpublish alone", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      await unpublishEntry(writer(), "posts", "a", { version: 2 })
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 })
+      expect(emitted.map(([name, { version }]) => [name, version])).toEqual([["cms.unpublished", 3]])
+      expect(await owed()).toEqual([])
+    })
+
+    test("an event kept while a slow or failing listener has the one before is emitted once that is done, also when a sweep runs meanwhile", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      await unpublishEntry(writer(), "posts", "a", { version: 2 })
+      for (const fails of [false, true]) {
+        if (fails) {
+          await publishEntry(writer(), "posts", "a", { version: 3 })
+          await unpublishEntry(writer(), "posts", "a", { version: 4 })
+        }
+        const version = fails ? 4 : 2
+        emitted.length = 0
+        let calls = 0
+        listen = async () => {
+          if (calls++) return
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: version + 1 })
+          await due(0.5)
+          expect([calls, emitted]).toEqual([1, []])
+          if (fails) refuse()
+        }
+        const lines: unknown[] = []
+        const log = { error: (...args: unknown[]) => void lines.push(args.at(-1)) }
+        await announceEntry(db, { tenant, collection: "posts", id: "a", version }, { log })
+        expect(emitted.map(([name, event]) => [name, event.version])).toEqual([
+          ...(fails ? [] : [["cms.published", version]]),
+          ["cms.unpublished", version + 1],
+        ])
+        expect([calls, lines, await owed()]).toEqual([2, [], []])
+      }
     })
 
     test("a sweep whose lease ends stops before its next step, and the next sweep does the rest", async () => {
@@ -886,7 +984,7 @@ function suite(
 
     test("an ask for a search index that fails holds back no event and is asked again by each sweep until one succeeds", async () => {
       const failures: string[] = []
-      const log = { error: (_error: unknown, message: string) => void failures.push(message) }
+      const log = { error: (...args: unknown[]) => void failures.push(String(args.at(-1))) }
       const asks: string[] = []
       let down = true
       const ask = async (site: string, collection: string) => {
@@ -989,7 +1087,7 @@ function suite(
       } finally {
         setSystemTime()
       }
-      expect(asks).toBe(4)
+      expect(asks).toBe(3)
       expect(left[0]).toBeGreaterThan(0)
       await sweepDue(db, { log })
     })
@@ -1169,28 +1267,1108 @@ function suite(
       expect(expired).toEqual(["x", "y"])
     })
 
-    test("an expired entry whose announce failed is announced again by the next sweep", async () => {
-      const now = new Date()
-      const until = new Date(now.getTime() + 200 * HOUR)
-      await createEntry(writer(now), "posts", post("x"))
-      await publishEntry(writer(now), "posts", "x", { version: 1, until })
-      const sweepAt = new Date(until.getTime() + HOUR)
-      const since = { at: new Date(until.getTime() - HOUR) }
+    test("an expired entry whose announce failed is kept, holds back no entry after it and is announced once it succeeds", async () => {
+      const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+      const before = new Date(now.getTime() - 3 * HOUR)
+      for (const [id, hours] of [
+        ["x", -2],
+        ["y", -1],
+      ] as const) {
+        await createEntry(writer(before), "posts", post(id))
+        await publishEntry(writer(before), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
+      }
+      const since = { at: new Date(now.getTime() - 3 * HOUR) }
       let down = true
       const expired: string[] = []
       const announce = async (announcement: Announcement, isExpired: boolean) => {
         if (!isExpired || announcement.tenant !== tenant) return
-        if (down) {
-          down = false
-          throw new Error("the tag storage is down")
-        }
+        if (down && announcement.id === "x") throw new Error("the tag storage is down")
         expired.push(announcement.id)
       }
-      const log = { error: () => {} }
-      const first = await sweepDue(db, { now: sweepAt, since, announce, log })
-      expect(first).toEqual(since)
-      await sweepDue(db, { now: sweepAt, since: first, announce, log })
-      expect(expired).toEqual(["x"])
+      const lines: string[] = []
+      const log = { error: (_: unknown, message = "") => void lines.push(message) }
+      expect(await sweepDue(db, { now, since, announce, log })).toEqual({ at: now })
+      expect(lines).toEqual([`cms: posts/x of site ${tenant} could not be announced; cms:due tries again in 1 minute`])
+      await sweepDue(db, { now, since, announce, log })
+      expect([expired, lines.length]).toEqual([["y", "y"], 1])
+      down = false
+      await sweepDue(db, { now, since: { at: now }, log })
+      await useStorage("data").setItem("cms:due:since", { at: now.toISOString() })
+      emitted.length = 0
+      await due(1, log)
+      expect(emitted.map(([name, { id }]) => [name, id])).toEqual([["cms.unpublished", "x"]])
+      expect(await owed()).toEqual([])
+    })
+
+    test("a failed announce that cannot be kept ends the sweep before it, and nothing after it was announced", async () => {
+      await db.run`delete from cms_entries`
+      const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+      for (const [id, hours] of [
+        ["x", -3],
+        ["y", -2],
+        ["z", -1],
+      ] as const) {
+        await createEntry(writer(now), "posts", post(id))
+        await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
+      }
+      const down = new Proxy(db, {
+        get: (target, key) => (key === "run" ? () => Promise.reject(new Error("gone")) : Reflect.get(target, key)),
+      })
+      const tried: string[] = []
+      const announce = async ({ id }: Announcement) => {
+        tried.push(id)
+        if (id === "y") throw new Error("gone")
+      }
+      const lines: string[] = []
+      const log = { error: (_: unknown, message = "") => void lines.push(message) }
+      const since = { at: new Date(now.getTime() - 4 * HOUR) }
+      expect(await sweepDue(down, { now, since, announce, log })).toEqual({
+        at: new Date(now.getTime() - 3 * HOUR),
+        entry: { tenant, collection: "posts", id: "x" },
+      })
+      expect(tried).toEqual(["x", "y"])
+      expect(lines).toEqual([`cms: the sweep stopped at posts/y of site ${tenant}, whose failure could not be kept`])
+    })
+
+    describe("what an announce tells outside the app", () => {
+      let hooks: string[] = []
+      let status = 200
+      let hook: ReturnType<typeof Bun.serve>
+      const logged: Array<[string, string]> = []
+      const log = {
+        warn: (message: string) => void logged.push(["", message]),
+        error: (error: unknown, message = "") =>
+          void logged.push(message ? [String(error), message] : ["", String(error)]),
+      }
+      const rebuild = createRebuild({
+        url: () => "https://hooks.test/build/t0ken?branch=main",
+        storage: () => useStorage("data"),
+        log: () => log,
+        send: (url, init) => fetch(new URL(new URL(url).pathname + new URL(url).search, hook.url), init),
+      })
+      const sent: EntryWebhook[] = []
+      const webhooks = async (body: EntryWebhook) => void sent.push(body)
+
+      beforeAll(() => {
+        hook = Bun.serve({
+          port: 0,
+          async fetch(request) {
+            const { pathname, search } = new URL(request.url)
+            const type = request.headers.get("content-type")
+            hooks.push(`${request.method} ${pathname}${search} ${type} ${JSON.stringify(await request.text())}`)
+            return new Response(null, { status, headers: { location: "/elsewhere" } })
+          },
+        })
+      })
+      afterAll(() => hook.stop(true))
+      afterEach(() => void setSystemTime())
+      beforeEach(async () => {
+        await useStorage("data").removeItem("lock:cms:due")
+        await useStorage("data").removeItem("cms:rebuild")
+        await db.run`delete from cms_entries`
+        await runDue(db, log)
+        hooks = []
+        status = 200
+        emitted.length = 0
+        sent.length = 0
+        logged.length = 0
+      })
+
+      const POST = 'POST /build/t0ken?branch=main application/json ""'
+      const announce = (version: number) =>
+        announceEntry(db, { tenant, collection: "posts", id: "a", version }, { webhooks, rebuild, log })
+
+      test("a publish posts the rebuild hook once, with an empty body; a draft and a repeat post nothing", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await announce(1)
+        expect(hooks).toEqual([])
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        await announce(2)
+        await announce(2)
+        expect(hooks).toEqual([POST])
+        await db.run`insert into cms_menu_writes (tenant_id, write_id) values (${tenant}, 'm')`
+        await announceMenus(db, { tenant, menus: "other" }, rebuild)
+        expect(hooks).toEqual([POST])
+        await runDue(db, log, undefined, { rebuild })
+        await announceMenus(db, { tenant, menus: "m" }, rebuild)
+        expect(hooks).toEqual([POST, POST])
+      })
+
+      test("a rebuild hook that answers 500 holds back no event and no mark, and a sweep posts it once its wait is over", async () => {
+        status = 500
+        await createEntry(writer(), "posts", post("a"))
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        await announce(2)
+        expect(emitted.map(([name]) => name)).toEqual(["cms.published"])
+        expect(Number((await row("a"))!.announced_version)).toBe(2)
+        const sweep = () => runDue(db, log, undefined, { rebuild })
+        await sweep()
+        expect(hooks).toEqual([POST])
+        expect(logged).toEqual([
+          ["Error: hooks.test answered 500", "cms: the rebuild hook failed; cms:due posts it again in 1 minute"],
+        ])
+        status = 200
+        try {
+          setSystemTime(new Date(Date.now() + MINUTE))
+          await sweep()
+          await sweep()
+        } finally {
+          setSystemTime()
+        }
+        expect(hooks).toEqual([POST, POST])
+      })
+
+      test("the steps of a sweep after the announces each have time of their own: the hook is posted when those fill the sweep", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        await publishEntry(writer(), "posts", "a", { version: 1 })
+        const left: Record<string, number> = {}
+        const pass = (ms: number) => void setSystemTime(new Date(Date.now() + ms))
+        try {
+          await runDue(
+            db,
+            log,
+            { ask: async () => pass(24_000), sweep: async ({ until }) => void (left.search = until - Date.now()) },
+            {
+              rebuild: {
+                ...rebuild,
+                post: async () => {
+                  await rebuild.post()
+                  pass(10_000)
+                },
+              },
+              webhooks: {
+                send: webhooks,
+                again: async ({ until }) => {
+                  left.webhooks = until - Date.now()
+                  pass(left.webhooks)
+                },
+              },
+            },
+          )
+        } finally {
+          setSystemTime()
+        }
+        expect(hooks).toEqual([POST])
+        expect(left.webhooks).toBeGreaterThan(0)
+        expect(left.search).toBeGreaterThan(0)
+      })
+
+      test("the ended uploads come last, until the end of the sweep, and wait for the next one when no time is left", async () => {
+        const steps: string[] = []
+        let left = 0
+        const sweep = (searchFor: number) =>
+          runDue(
+            db,
+            log,
+            {
+              ask: async () => {},
+              sweep: async () => {
+                steps.push("search")
+                setSystemTime(new Date(Date.now() + searchFor))
+              },
+            },
+            {
+              uploads: async ({ until }) => {
+                steps.push("uploads")
+                left = until - Date.now()
+              },
+            },
+          )
+        try {
+          await sweep(50_000)
+          expect(steps).toEqual(["search"])
+          setSystemTime()
+          await sweep(1000)
+          expect(steps).toEqual(["search", "search", "uploads"])
+          expect(left).toBeGreaterThan(0)
+          expect(left).toBeLessThanOrEqual(49_000)
+        } finally {
+          setSystemTime()
+        }
+      })
+
+      test("a sweep that announces two entries posts the rebuild hook once", async () => {
+        for (const id of ["a", "b"]) {
+          await createEntry(writer(), "posts", post(id))
+          await publishEntry(writer(), "posts", id, { version: 1 })
+        }
+        await runDue(db, log, undefined, { rebuild })
+        expect(hooks).toEqual([POST])
+      })
+
+      test("each event goes to the webhooks with its path, version and time, the same in a repeat; a delete from the trash too", async () => {
+        const at = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const later = new Date(at.getTime() + 1000)
+        await createEntry(writer(at), "posts", post("a"))
+        await publishEntry(writer(at), "posts", "a", { version: 1 })
+        await announce(2)
+        const body = { site: tenant, collection: "posts", id: "a", path: "/a" }
+        const published = { ...body, type: "cms.published" as const, version: 2, at: at.toISOString() }
+        expect(sent).toEqual([published])
+        await db.run`update cms_entries set announced_version = 1 where tenant_id = ${tenant} and id = 'a'`
+        await announce(2)
+        expect(sent).toEqual([published, published])
+        await trashEntry(writer(later), "posts", "a", { version: 2 })
+        await deleteEntry(writer(later), "posts", "a", { version: 3 })
+        sent.length = 0
+        await announce(3)
+        const gone = { ...body, version: 3, at: later.toISOString() }
+        expect(sent).toEqual([
+          { ...gone, type: "cms.unpublished" },
+          { ...gone, type: "cms.deleted" },
+        ])
+        sent.length = 0
+        await announce(3)
+        expect(sent).toEqual([])
+      })
+
+      test("an entry past its unpublish_at is cms.unpublished at that time", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const until = new Date(now.getTime() + HOUR)
+        await createEntry(writer(now), "posts", post("a"))
+        await publishEntry(writer(now), "posts", "a", { version: 1, until })
+        await announce(2)
+        sent.length = 0
+        await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { expired: true, webhooks })
+        expect(sent).toMatchObject([{ type: "cms.unpublished", version: 2, at: until.toISOString() }])
+      })
+
+      describe("webhooks the queue does not take", () => {
+        const silent = { dev: false, warn: () => {} }
+        beforeAll(() => configureAppKey(btoa("k".repeat(32)), silent))
+        afterAll(() => configureAppKey(undefined, silent))
+        beforeEach(async () => {
+          queued.length = 0
+          refused = () => true
+        })
+        afterEach(() => void setSystemTime())
+
+        const SECRET = `whsec_${btoa("s".repeat(32))}`
+        const queued: Array<{ to: string; secret: string; body: EntryWebhook }> = []
+        let refused: (to: string) => boolean
+        const notify: Notify = async ([to], _name, body) => {
+          if (refused(to!.id)) throw new Error("the queue is down")
+          queued.push({ to: to!.id, secret: to!.webhook.secret, body })
+        }
+        const sender = createWebhooks({
+          database: () => db,
+          notify,
+          log: () => log,
+        })
+        const hookOf = (path: string, secret = SECRET) => ({
+          url: `https://hooks.example.com/${path}`,
+          secret,
+          events: ["published", "unpublished", "deleted"],
+        })
+        const webhooksOf = async (site: string, webhooks: Webhook[]) => {
+          await db.run`delete from cms_tenants where id = ${site}`
+          await db.run`${statement(
+            (bind, dialect) =>
+              `insert into cms_tenants (id, slug, name, status, settings, created_at) values (${bind(site)}, ${bind(site)}, ${bind(site)}, 'active', ${bindJson(bind, dialect, { webhooks })}, ${bind(new Date())})`,
+          )}`
+          return webhooks
+        }
+        const kept = async () =>
+          (
+            await db.sql<{
+              tenant_id: string
+              attempts: number | string
+            }>`select tenant_id, attempts from cms_retries order by tenant_id, next_at`
+          ).map(({ tenant_id, attempts }) => [tenant_id, Number(attempts)])
+        const later = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * MINUTE))
+        const until = () => Date.now() + 5000
+
+        test("they hold back no event, search ask or mark, repeat none of them, and the sweep queues only them", async () => {
+          const [down, up] = await webhooksOf(tenant, await checkWebhooks([hookOf("down"), hookOf("up")], []))
+          refused = (to) => to === `${tenant}/${down!.id}`
+          const asked: string[] = []
+          const options = { search: async (site: string) => void (site === tenant && asked.push(site)), log }
+          await createEntry(writer(), "posts", post("a"))
+          await publishEntry(writer(), "posts", "a", { version: 1 })
+          const announcement = { tenant, collection: "posts", id: "a", version: 2 }
+          await announceEntry(db, announcement, { ...options, webhooks: sender.send, rebuild })
+          await announceEntry(db, announcement, { ...options, webhooks: sender.send, rebuild })
+          expect([emitted.length, asked.length, hooks.length]).toEqual([1, 1, 1])
+          expect(Number((await row("a"))!.announced_version)).toBe(2)
+          expect(queued.map(({ to }) => to)).toEqual([`${tenant}/${up!.id}`])
+          expect(await kept()).toEqual([[tenant, 1]])
+          expect(logged).toEqual([
+            [
+              "Error: the queue is down",
+              `cms: webhook ${down!.id} of site ${tenant} could not be queued; cms:due tries again in 1 minute`,
+            ],
+          ])
+          const stored = JSON.stringify(await db.sql`select * from cms_retries`)
+          for (const hidden of ["whsec_", down!.secret, "hooks.example.com"]) expect(stored).not.toContain(hidden)
+          refused = () => false
+          const sweep = () => runDue(db, log, undefined, { webhooks: sender, rebuild })
+          await sweep()
+          expect(queued).toHaveLength(1)
+          later(1)
+          await sweep()
+          await sweep()
+          expect(queued.map(({ to }) => to)).toEqual([up, down].map((webhook) => `${tenant}/${webhook!.id}`))
+          expect(JSON.stringify(queued[1]!.body)).toBe(JSON.stringify(queued[0]!.body))
+          expect(await kept()).toEqual([])
+          expect([emitted.length, hooks.length]).toEqual([1, 1])
+        })
+
+        test("an expired entry whose webhook is not queued is announced once, and so are those after it", async () => {
+          await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          for (const id of ["a", "b"]) {
+            await createEntry(writer(now), "posts", post(id))
+            await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + HOUR) })
+          }
+          for (const announcement of announced.splice(0)) await announceEntry(db, announcement)
+          emitted.length = 0
+          const after = new Date(now.getTime() + 2 * HOUR)
+          const sweep = (at: Date, since: Date) =>
+            sweepDue(db, { now: at, since: { at: since }, webhooks: sender.send, log })
+          expect(await sweep(after, now)).toEqual({ at: after })
+          await sweep(new Date(after.getTime() + MINUTE), after)
+          expect(emitted.flatMap(([, event]) => (event.tenant === tenant ? [event.id] : []))).toEqual(["a", "b"])
+          expect(await kept()).toEqual([
+            [tenant, 1],
+            [tenant, 1],
+          ])
+        })
+
+        const body = (site: string, id = "a"): EntryWebhook => ({
+          type: "cms.published",
+          site,
+          collection: "posts",
+          id,
+          version: 2,
+          path: null,
+          at: "2026-12-18T10:00:00.000Z",
+        })
+
+        test("one is tried after growing waits without a line, and dropped after 24 hours with one line for all of its webhook", async () => {
+          const [webhook] = await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          let tries = 0
+          refused = () => {
+            tries++
+            return true
+          }
+          setSystemTime(new Date(1_800_000_000_000))
+          await sender.send(body(tenant))
+          await sender.send(body(tenant))
+          expect(await kept()).toEqual([[tenant, 1]])
+          await sender.send(body(tenant, "b"))
+          logged.length = tries = 0
+          const minutes: number[] = []
+          for (let minute = 1; minute <= 24 * 60; minute++) {
+            later(1)
+            const before = tries
+            await dropOldWebhooks(db, { until: until(), log })
+            await sender.again({ until: until() })
+            if (tries > before) minutes.push(minute)
+            if (minute === 24 * 60 - 1) expect(await kept()).toHaveLength(2)
+          }
+          expect(minutes.slice(0, 8)).toEqual([1, 3, 7, 15, 31, 63, 123, 183])
+          expect(await kept()).toEqual([])
+          const gaveUp = `cms: gave up on webhook ${webhook!.id} of site ${tenant} after 24 hours; events not sent: 2`
+          expect(logged).toEqual([["", gaveUp]])
+        })
+
+        test("without HAMUR_KEY one is kept, and sent once the deployment has the key", async () => {
+          await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          refused = () => false
+          configureAppKey(undefined, silent)
+          await sender.send(body(tenant))
+          configureAppKey(btoa("k".repeat(32)), silent)
+          expect([queued.length, await kept()]).toEqual([0, [[tenant, 1]]])
+          later(1)
+          await sender.again({ until: until() })
+          expect([queued.length, await kept()]).toEqual([1, []])
+        })
+
+        test("one of a removed webhook is dropped, and one whose secret changed is signed with the new one", async () => {
+          const webhooks = await webhooksOf(tenant, await checkWebhooks([hookOf("gone"), hookOf("kept")], []))
+          await sender.send(body(tenant))
+          expect(await kept()).toHaveLength(2)
+          const { id } = webhooks[1]!
+          const secret = `whsec_${btoa("n".repeat(32))}`
+          await webhooksOf(tenant, await checkWebhooks([{ ...hookOf("kept", secret), id }], webhooks))
+          refused = () => false
+          later(1)
+          await sender.again({ until: until() })
+          expect(queued).toEqual([{ to: `${tenant}/${id}`, secret, body: body(tenant) }])
+          expect(await kept()).toEqual([])
+        })
+
+        test("one is not queued when its 24 hours or the time of the sweep ended as the settings were read", async () => {
+          await webhooksOf(tenant, await checkWebhooks([hookOf("a")], []))
+          await sender.send(body(tenant))
+          refused = () => false
+          let wait = 0
+          const slow = createWebhooks({
+            database: () =>
+              new Proxy(db, {
+                get: (target, key) =>
+                  key === "first"
+                    ? async (strings: TemplateStringsArray, ...values: never[]) => {
+                        const found = await target.first(strings, ...values)
+                        setSystemTime(new Date(Date.now() + wait))
+                        return found
+                      }
+                    : Reflect.get(target, key),
+              }),
+            notify,
+            log: () => log,
+          })
+          later(1)
+          wait = 5000
+          await slow.again({ until: until() })
+          expect([queued, await kept()]).toEqual([[], [[tenant, 1]]])
+          later(24 * 60 - 2)
+          wait = MINUTE
+          await slow.again({ until: Date.now() + 2 * MINUTE })
+          expect([queued, await kept()]).toEqual([[], [[tenant, 1]]])
+          wait = 0
+        })
+
+        test("a site with many of them does not hold up another site's", async () => {
+          const other = `${tenant}-other`
+          for (const site of [tenant, other]) await webhooksOf(site, await checkWebhooks([hookOf("a")], []))
+          for (let i = 0; i < 30; i++) await sender.send(body(tenant, `e${i}`))
+          setSystemTime(new Date(Date.now() + 1000))
+          await sender.send(body(other))
+          let slow = 2500
+          refused = () => {
+            setSystemTime(new Date(Date.now() + slow))
+            return false
+          }
+          later(1)
+          await sender.again({ until: until() })
+          const sites = queued.map(({ body: { site } }) => site)
+          expect(sites.slice(0, 2).toSorted()).toEqual([tenant, other].toSorted())
+          expect([sites.length, (await kept()).length]).toEqual([2, 29])
+          slow = 0
+          await sender.again({ until: until() })
+          expect([queued.length, (await kept()).length]).toEqual([22, 9])
+          await sender.again({ until: Date.now() })
+          expect(await kept()).toHaveLength(9)
+          await sender.again({ until: until() })
+          expect(await kept()).toEqual([])
+        })
+      })
+
+      const clock = (minutes: number) => setSystemTime(new Date(Date.now() + minutes * MINUTE))
+      const published = async (id: string) => {
+        await createEntry(writer(), "posts", post(id))
+        await publishEntry(writer(), "posts", id, { version: 1 })
+      }
+      const failedFor = (wait: string) =>
+        `cms: a listener of cms.published failed for posts/a of site ${tenant}; cms:due emits it again in ${wait}`
+
+      test("a listener that throws holds back no webhook, search ask, rebuild or other entry, and its event is tried after growing waits", async () => {
+        for (const id of ["a", "b"]) await published(id)
+        const tries: number[] = []
+        let minute = 0
+        listen = ({ id }) => {
+          if (id !== "a") return
+          tries.push(minute)
+          throw new Error("the listener failed")
+        }
+        const asked: string[] = []
+        const search = { ask: async (site: string) => void asked.push(site), sweep: async () => {} }
+        const sweep = () => runDue(db, log, search, { rebuild, webhooks: { send: webhooks, again: async () => {} } })
+        await sweep()
+        expect(emitted.map(([, { id }]) => id)).toEqual(["b"])
+        expect(sent.map(({ id }) => id).toSorted()).toEqual(["a", "b"])
+        expect([asked, hooks]).toEqual([[tenant, tenant], [POST]])
+        expect(Number((await row("a"))!.announced_version)).toBe(2)
+        const pass = async (minutes: number) => {
+          minute += minutes
+          clock(minutes)
+          await sweep()
+        }
+        while (minute < 63) await pass(1)
+        while (minute < 23 * 60 + 3) await pass(60)
+        expect(tries.slice(0, 8)).toEqual([0, 1, 3, 7, 15, 31, 63, 123])
+        expect(logged.slice(0, 3).map(([, line]) => line)).toEqual(
+          ["1 minute", "2 minutes", "4 minutes"].map(failedFor),
+        )
+        expect(await owed()).toHaveLength(1)
+        await pass(60)
+        expect(await owed()).toEqual([])
+        expect(logged.at(-1)).toEqual([
+          "Error: the listener failed",
+          `cms: gave up on the listeners for posts/a of site ${tenant} after 24 hours; cms.published of version 2 was not emitted`,
+        ])
+        expect([sent.length, asked.length, hooks.length, emitted.length]).toEqual([2, 2, 1, 1])
+      })
+
+      test("an announce that a newer one overtakes emits nothing after it, whether the newer one's events are out or kept", async () => {
+        for (const fails of [false, true]) {
+          tenant = `t${++seq}`
+          emitted.length = 0
+          await published("a")
+          if (fails) listen = refuse
+          let overtaken = false
+          const slow = async () => {
+            if (overtaken) return
+            overtaken = true
+            await unpublishEntry(writer(), "posts", "a", { version: 2 })
+            await announce(3)
+          }
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { webhooks: slow, log })
+          listen = () => {}
+          clock(1)
+          await runDue(db, log)
+          const own = emitted.filter(([, event]) => event.tenant === tenant)
+          expect([fails, own.map(([name, { version }]) => [name, version])]).toEqual([fails, [["cms.unpublished", 3]]])
+          expect(Number((await row("a"))!.announced_version)).toBe(3)
+          expect(await owed()).toEqual([])
+        }
+      })
+
+      test("an expired entry that is published again while the sweep runs is not told as unpublished after that", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        for (const [id, hours] of [
+          ["a", 1],
+          ["b", 2],
+        ] as const) {
+          await createEntry(writer(now), "posts", post(id))
+          await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
+        }
+        await runDue(db, log)
+        emitted.length = 0
+        clock(3 * 60)
+        let again = 0
+        const send = async ({ id }: EntryWebhook) => {
+          if (id !== "a" || again++) return
+          await unpublishEntry(writer(), "posts", "b", { version: 2 })
+          await publishEntry(writer(), "posts", "b", { version: 3, until: null })
+          await announceEntry(db, { tenant, collection: "posts", id: "b", version: 4 }, { log })
+        }
+        await runDue(db, log, undefined, { webhooks: { send, again: async () => {} } })
+        const own = emitted.filter(([, { id }]) => id === "b")
+        expect([again, own.at(-1)?.[0], own.at(-1)?.[1].version]).toEqual([1, "cms.published", 4])
+      })
+
+      test("an event that takes over in the 24th hour has waits and 24 hours of its own", async () => {
+        await published("a")
+        listen = refuse
+        await announce(2)
+        clock(23 * 60)
+        await runDue(db, log)
+        await unpublishEntry(writer(), "posts", "a", { version: 2 })
+        await announce(3)
+        logged.length = 0
+        for (const minutes of [61, 1, 2]) {
+          clock(minutes)
+          await runDue(db, log)
+        }
+        expect(logged.map(([, line]) => line)).toEqual(
+          ["1 minute", "2 minutes", "4 minutes"].map((wait) => failedFor(wait).replace("published", "unpublished")),
+        )
+        clock(22 * 60)
+        await runDue(db, log)
+        expect(await owed()).toHaveLength(1)
+        clock(2 * 60)
+        await runDue(db, log)
+        expect(await owed()).toEqual([])
+        expect(logged.at(-1)![1]).toBe(
+          `cms: gave up on the listeners for posts/a of site ${tenant} after 24 hours; cms.unpublished of version 3 was not emitted`,
+        )
+        expect(emitted).toEqual([])
+      })
+
+      test("a listener that never settles holds up neither the other steps of a sweep nor the next sweep, which repeats nothing", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        for (const [id, hours] of [
+          ["a", 1],
+          ["b", 2],
+          ["c", 3],
+        ] as const) {
+          await createEntry(writer(now), "posts", post(id))
+          await publishEntry(writer(now), "posts", id, { version: 1, until: new Date(now.getTime() + hours * HOUR) })
+        }
+        await runDue(db, log)
+        emitted.length = 0
+        clock(4 * 60)
+        listen = ({ id }) => (id === "b" ? new Promise<void>(() => {}) : undefined)
+        const asked: string[] = []
+        const steps: string[] = []
+        const sweep = () =>
+          runDue(
+            db,
+            log,
+            { ask: async (site) => void asked.push(site), sweep: async () => void steps.push("search") },
+            {
+              webhooks: { send: webhooks, again: async () => void steps.push("webhooks") },
+              rebuild,
+              listenerWait: 500,
+            },
+          )
+        expect(await sweep()).toBe(true)
+        const names = (events: Array<{ id: string }>) => events.map(({ id }) => id)
+        expect([names(emitted.map(([, event]) => event)), names(sent)]).toEqual([["a"], ["a", "b", "c"]])
+        expect([steps, hooks, asked.length]).toEqual([["webhooks", "search"], [POST], 3])
+        expect(await owed()).toEqual([
+          [tenant, "listeners", 1],
+          [tenant, "listeners", 1],
+        ])
+        clock(1.5)
+        await sweep()
+        expect(steps).toHaveLength(4)
+        listen = () => {}
+        clock(2.5)
+        await sweep()
+        expect(names(emitted.map(([, event]) => event)).toSorted()).toEqual(["a", "b", "c"])
+        expect([names(sent), hooks, await owed()]).toEqual([["a", "b", "c"], [POST], []])
+      })
+
+      test("a slow listener that ends after the sweep went on takes its event out of the row", async () => {
+        await published("a")
+        const end = Promise.withResolvers<void>()
+        listen = () => end.promise
+        await runDue(db, log, undefined, { listenerWait: 5 })
+        expect([emitted.length, await owed()]).toEqual([0, [[tenant, "listeners", 1]]])
+        end.resolve()
+        for (let i = 0; i < 100 && (await owed()).length; i++) await Bun.sleep(5)
+        expect([emitted.length, await owed()]).toEqual([1, []])
+        clock(2)
+        await runDue(db, log)
+        expect(emitted).toHaveLength(1)
+      })
+
+      test("an expiry whose announce failed is told later with its own version and time, whatever was written meanwhile", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const until = new Date(now.getTime() + HOUR)
+        const end = { type: "cms.unpublished", version: 2, at: until.toISOString() }
+        const written = {
+          nothing: async () => {},
+          unpublish: async (id: string) => void (await unpublishEntry(writer(), "posts", id, { version: 2 })),
+          publish: async (id: string) => {
+            await unpublishEntry(writer(), "posts", id, { version: 2 })
+            await publishEntry(writer(), "posts", id, { version: 3, until: null })
+          },
+          delete: async (id: string) => {
+            await trashEntry(writer(), "posts", id, { version: 2 })
+            await deleteEntry(writer(), "posts", id, { version: 3 })
+          },
+        }
+        for (const [id, write] of Object.entries(written)) {
+          setSystemTime(now)
+          await useStorage("data").removeItem("cms:due:since")
+          await db.run`delete from cms_entries`
+          tenant = `t${++seq}`
+          await createEntry(writer(now), "posts", post(id))
+          await publishEntry(writer(now), "posts", id, { version: 1, until })
+          const sweep = (on = db) => runDue(on, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+          await sweep()
+          emitted.length = sent.length = 0
+          clock(61)
+          let refused = 0
+          const failing = new Proxy(db, {
+            get: (target, key) =>
+              key === "first"
+                ? (strings: TemplateStringsArray, ...values: unknown[]) =>
+                    strings[0]!.startsWith("SELECT announced_version") && values[0] === tenant
+                      ? (refused++, Promise.reject(new Error("the tag storage is down")))
+                      : Reflect.get(target, key).call(target, strings, ...(values as never[]))
+                : Reflect.get(target, key),
+          })
+          await sweep(failing)
+          expect([id, refused, sent]).toEqual([id, 1, []])
+          await write(id)
+          const last = (await row(id))?.version ?? 4
+          await announceEntry(db, { tenant, collection: "posts", id, version: Number(last) }, { webhooks, log })
+          clock(1)
+          await sweep()
+          const told = sent.filter((body) => body.version === 2)
+          expect([id, told.map(({ type, version, at }) => ({ type, version, at }))]).toEqual([id, [end as never]])
+          expect([id, emitted.map(([name, event]) => [name, event.version])]).toEqual([
+            id,
+            [id === "publish" ? ["cms.published", 4] : ["cms.unpublished", 2]],
+          ])
+          expect(await owed()).toEqual([])
+        }
+      })
+
+      describe("an entry last announced as live whose unpublish_at passed before the next write", () => {
+        const at = (id: string, version: number) => [writer(), "posts", id, { version }] as const
+        const ways: Record<string, { write: (id: string) => Promise<unknown>; version: number; then?: string[] }> = {
+          unpublish: { write: (id) => unpublishEntry(...at(id, 2)), version: 3 },
+          archive: { write: (id) => archiveEntry(...at(id, 2)), version: 3 },
+          trash: { write: (id) => trashEntry(...at(id, 2)), version: 3 },
+          delete: {
+            write: async (id) => {
+              await trashEntry(...at(id, 2))
+              await deleteEntry(...at(id, 3))
+            },
+            version: 3,
+            then: ["cms.deleted 3"],
+          },
+          republish: {
+            write: async (id) => {
+              await unpublishEntry(...at(id, 2))
+              await publishEntry(writer(), "posts", id, { version: 3, until: null })
+            },
+            version: 4,
+            then: ["cms.published 4"],
+          },
+        }
+        for (const [way, { write, version, then = [] }] of Object.entries(ways))
+          for (const first of ["the write", "the sweep", "a sweep before the write"])
+            test(`is told to have ended once: ${way}, announced by ${first}`, async () => {
+              const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+              const until = new Date(now.getTime() + HOUR)
+              const sweep = () => runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+              await createEntry(writer(now), "posts", post("a"))
+              await publishEntry(writer(now), "posts", "a", { version: 1, until })
+              await sweep()
+              emitted.length = sent.length = 0
+              clock(61)
+              if (first === "a sweep before the write") await sweep()
+              await write("a")
+              if (first === "the write")
+                await announceEntry(db, { tenant, collection: "posts", id: "a", version }, { webhooks, log })
+              await sweep()
+              clock(2)
+              await sweep()
+              expect(sent.map((body) => `${body.type} ${body.version}`)).toEqual(["cms.unpublished 2", ...then])
+              expect(sent[0]!.at).toBe(until.toISOString())
+              const last = way === "republish" ? "cms.published 4" : "cms.unpublished 2"
+              expect(`${emitted.at(-1)![0]} ${emitted.at(-1)![1].version}`).toBe(last)
+              expect(emitted).toHaveLength(first === "a sweep before the write" && way === "republish" ? 2 : 1)
+            })
+
+        test("is told to have ended once when an edit, a sweep and an unpublish follow", async () => {
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, until: new Date(now.getTime() + HOUR) })
+          await announce(2)
+          sent.length = emitted.length = 0
+          clock(61)
+          await updateEntry(writer(), "posts", "a", { version: 2, data: { title: "Edited" } })
+          await useStorage("data").setItem("cms:due:since", { at: now.toISOString() })
+          await runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+          await unpublishEntry(writer(), "posts", "a", { version: 3 })
+          await announce(4)
+          expect(sent.map(({ type, version }) => [type, version])).toEqual([["cms.unpublished", 2]])
+          expect(emitted).toHaveLength(1)
+        })
+
+        test("is told that visitors read the file entry under its row again", async () => {
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          const until = new Date(now.getTime() + HOUR)
+          const files = async () => [{ id: "a", path: "/file" }] as never
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, until })
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { files, log })
+          clock(61)
+          await unpublishEntry(writer(), "posts", "a", { version: 2 })
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 }, { files, webhooks, log })
+          expect(sent.map(({ type, version, path, at }) => [type, version, path, at])).toEqual([
+            ["cms.published", 2, "/file", until.toISOString()],
+          ])
+        })
+
+        test("two announces of its end at once tell the listeners once, and the webhooks with one body", async () => {
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, until: new Date(now.getTime() + HOUR) })
+          await announce(2)
+          emitted.length = sent.length = 0
+          clock(61)
+          const end = () =>
+            announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { expired: true, webhooks, log })
+          await Promise.all([end(), end()])
+          await end()
+          expect(new Set(sent.map((body) => JSON.stringify(body))).size).toBe(1)
+          expect(emitted.map(([name, { version }]) => [name, version])).toEqual([["cms.unpublished", 2]])
+        })
+      })
+
+      test("an entry that was public only between two sweeps is told to have ended once, whether an editor or the sweep comes next", async () => {
+        for (const next of ["an unpublish", "an edit", "the sweep"]) {
+          setSystemTime()
+          tenant = `t${++seq}`
+          await db.run`delete from cms_entries`
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          const at = new Date(now.getTime() + HOUR)
+          const until = new Date(at.getTime() + 5 * MINUTE)
+          const sweep = () => runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, at, until })
+          await sweep()
+          emitted.length = sent.length = 0
+          clock(66)
+          if (next === "an unpublish") await unpublishEntry(writer(), "posts", "a", { version: 2 })
+          if (next === "an edit") await updateEntry(writer(), "posts", "a", { version: 2, data: { title: "Edited" } })
+          if (next !== "the sweep") await announce(3)
+          await sweep()
+          clock(2)
+          await sweep()
+          const told = sent.map(({ type, version, at }) => [type, version, at])
+          expect([next, told]).toEqual([next, [["cms.unpublished", 2, until.toISOString()]]])
+          expect([next, emitted.map(([name]) => name)]).toEqual([next, ["cms.unpublished"]])
+        }
+      })
+
+      test("an entry that was never public has no end, and the sweep goes on to the next one", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const in30 = new Date(now.getTime() + 30 * MINUTE)
+        await createEntry(writer(now), "posts", post("never"))
+        await publishEntry(writer(now), "posts", "never", { version: 1, until: new Date(now.getTime() - HOUR) })
+        await createEntry(writer(now), "posts", post("empty"))
+        await publishEntry(writer(now), "posts", "empty", {
+          version: 1,
+          at: new Date(in30.getTime() + HOUR),
+          until: in30,
+        })
+        await createEntry(writer(now), "posts", post("cancelled"))
+        const at = new Date(now.getTime() + 2 * HOUR)
+        await publishEntry(writer(now), "posts", "cancelled", { version: 1, at, until: new Date(at.getTime() + HOUR) })
+        await unpublishEntry(writer(now), "posts", "cancelled", { version: 2 })
+        await createEntry(writer(now), "posts", post("ends"))
+        await publishEntry(writer(now), "posts", "ends", { version: 1, until: in30 })
+        await useStorage("data").removeItem("cms:due:since")
+        clock(4 * 60)
+        const swept = new Date()
+        await runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+        expect(sent.map(({ id, type }) => [id, type])).toEqual([
+          ["ends", "cms.published"],
+          ["ends", "cms.unpublished"],
+        ])
+        const cursor = (await useStorage("data").getItem("cms:due:since")) as { at: string; entry?: unknown }
+        expect([Date.parse(cursor.at) >= swept.getTime(), cursor.entry]).toEqual([true, undefined])
+        expect(await owed()).toEqual([])
+      })
+
+      test("an entry that owes 30 deletes and 118 ends is announced at once", async () => {
+        await createEntry(writer(), "posts", post("a"))
+        const from = Date.now() - 4 * HOUR
+        const isoAt = (minutes: number) => new Date(from + minutes * MINUTE)
+        const revision = (version: number) =>
+          statement(
+            (bind, dialect) =>
+              `insert into cms_revisions (tenant_id, collection, entry_id, version, entry, created_at) values (${bind(tenant)}, 'posts', 'a', ${bind(version)}, ${bindJson(bind, dialect, { status: "published", path: "/a", hidden: 0, trashed_at: null, published_at: isoAt(version), unpublish_at: isoAt(version + 0.5) })}, ${bind(isoAt(version))})`,
+          )
+        await db.batch([
+          ...Array.from({ length: 119 }, (_, index) => db.run`${revision(index + 2)}`),
+          ...Array.from(
+            { length: 30 },
+            (_, index) =>
+              db.run`insert into cms_deletes (tenant_id, collection, entry_id, version, announced_version) values (${tenant}, 'posts', 'a', ${index + 1}, ${index + 1})`,
+          ),
+          db.run`update cms_entries set version = 120, announced_version = 1 where tenant_id = ${tenant}`,
+        ])
+        await announce(120)
+        expect(sent.filter(({ type }) => type === "cms.unpublished")).toHaveLength(118)
+        expect(emitted.map(([name, { version }]) => [name, version])).toEqual([["cms.published", 120]])
+        expect(Number((await row("a"))!.announced_version)).toBe(120)
+        expect(await db.sql`select version from cms_deletes where tenant_id = ${tenant}`).toEqual([])
+        const ended = await db.sql`select version from cms_revisions where tenant_id = ${tenant} and end_announced = 1`
+        expect(ended).toHaveLength(118)
+      })
+
+      test("an announce that is held up before its listeners emits nothing after a later event", async () => {
+        for (const swept of [true, false]) {
+          setSystemTime()
+          tenant = `t${++seq}`
+          emitted.length = 0
+          await published("a")
+          const held = {
+            ask: async () => {},
+            post: async () => {
+              await unpublishEntry(writer(), "posts", "a", { version: 2 })
+              await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 }, { log })
+              if (!swept) return
+              clock(1.1)
+              await runDue(db, log)
+            },
+          }
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { rebuild: held, log })
+          const own = emitted.filter(([, event]) => event.tenant === tenant)
+          expect([swept, own.map(([name, { version }]) => [name, version])]).toEqual([swept, [["cms.unpublished", 3]]])
+          expect(await owed()).toEqual([])
+        }
+      })
+
+      test("an unpublish_at that passes while the announce of its publish waits for its next try is told too", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const until = new Date(now.getTime() + MINUTE / 2)
+        await createEntry(writer(now), "posts", post("a"))
+        await publishEntry(writer(now), "posts", "a", { version: 1, until })
+        const failing = new Proxy(db, {
+          get: (target, key) =>
+            key === "first" ? () => Promise.reject(new Error("the tag storage is down")) : Reflect.get(target, key),
+        })
+        await runDue(failing, log)
+        clock(0.7)
+        await runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+        expect([sent, await owed()]).toEqual([[], [[tenant, "announce", 1]]])
+        await unpublishEntry(writer(), "posts", "a", { version: 2 })
+        clock(1)
+        await runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+        expect(sent.map(({ type, version, at }) => [type, version, at])).toEqual([
+          ["cms.published", 2, now.toISOString()],
+          ["cms.unpublished", 2, until.toISOString()],
+        ])
+        expect(emitted.map(([name]) => name)).toEqual(["cms.unpublished"])
+        expect(await owed()).toEqual([])
+      })
+
+      test("an announce whose revalidation fails waits 1, 2 and 4 minutes and leaves the others alone", async () => {
+        for (const id of ["a", "b"]) await published(id)
+        let minute = 0
+        const tries: number[] = []
+        const failing = new Proxy(db, {
+          get: (target, key) =>
+            key === "first"
+              ? (strings: TemplateStringsArray, ...values: unknown[]) => {
+                  if (strings[0]!.startsWith("SELECT announced_version") && values[2] === "a") {
+                    tries.push(minute)
+                    return Promise.reject(new Error("the tag storage is down"))
+                  }
+                  return Reflect.get(target, key).call(target, strings, ...(values as never[]))
+                }
+              : Reflect.get(target, key),
+        })
+        for (; minute < 16; minute++) {
+          await runDue(failing, log)
+          clock(1)
+        }
+        expect(tries).toEqual([0, 1, 3, 7, 15])
+        expect(emitted.map(([, { id }]) => id)).toEqual(["b"])
+        const line = (wait: string) =>
+          `cms: posts/a of site ${tenant} could not be announced; cms:due tries again in ${wait}`
+        expect(logged.slice(0, 3).map(([, message]) => message)).toEqual(
+          ["1 minute", "2 minutes", "4 minutes"].map(line),
+        )
+        clock(60)
+        await runDue(db, log)
+        expect(emitted.map(([, { id }]) => id)).toEqual(["b", "a"])
+        expect([await owed(), Number((await row("a"))!.announced_version)]).toEqual([[], 2])
+      })
+
+      test("100 entries one site owes leave the first tries to another site's", async () => {
+        listen = refuse
+        const first = tenant
+        const at = new Date().toISOString()
+        for (let i = 0; i < 100; i++) {
+          const entry = { collection: "posts", id: `e${i}` }
+          const event: EntryWebhook = { type: "cms.published", site: first, ...entry, version: 2, path: null, at }
+          await keepRetry(db, await listenersId({ tenant: first, ...entry }), "listeners", keptBody(event))
+        }
+        clock(0.5)
+        tenant = `t${++seq}`
+        await published("other")
+        await runDue(db, { error: () => {} })
+        const tried: string[] = []
+        listen = ({ tenant: site }) => {
+          tried.push(site)
+          setSystemTime(new Date(Date.now() + 3000))
+        }
+        clock(2)
+        await runDue(db, log)
+        expect(tried.slice(0, 2).toSorted()).toEqual([first, tenant].toSorted())
+      })
+
+      test("a publish never announced before its unpublish_at passed is told to the webhooks before its end, and its end alone to the listeners", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const until = new Date(now.getTime() + HOUR)
+        await createEntry(writer(now), "posts", post("a"))
+        await publishEntry(writer(now), "posts", "a", { version: 1, until })
+        clock(120)
+        await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { expired: true, webhooks })
+        await announce(2)
+        expect(emitted.map(([name]) => name)).toEqual(["cms.unpublished"])
+        expect(sent.map(({ type, at }) => [type, at])).toEqual([
+          ["cms.published", now.toISOString()],
+          ["cms.unpublished", until.toISOString()],
+        ])
+      })
+
+      test("an announce that stops at any of its steps loses nothing and repeats a webhook only with the same body", async () => {
+        const run = async (stopAt: number) => {
+          tenant = `t${++seq}`
+          await published("gone")
+          await trashEntry(writer(), "posts", "gone", { version: 2 })
+          await deleteEntry(writer(), "posts", "gone", { version: 3 })
+          emitted.length = sent.length = logged.length = 0
+          hooks = []
+          let steps = 0
+          const alive = () => {
+            if (steps++ >= stopAt) throw new Error("the process stopped")
+          }
+          const guarded = <T extends object>(target: T): T =>
+            new Proxy(target, {
+              get: (_, key) => {
+                const value = Reflect.get(target, key) as unknown
+                return typeof value === "function"
+                  ? (...args: unknown[]) => {
+                      alive()
+                      return value.apply(target, args)
+                    }
+                  : value
+              },
+            })
+          const asked: string[] = []
+          const ask = async (site: string) => {
+            alive()
+            asked.push(site)
+          }
+          const tell = async (body: EntryWebhook) => {
+            alive()
+            sent.push(body)
+          }
+          const hooked = {
+            ask: async () => {
+              alive()
+              await rebuild.ask()
+            },
+            post: async () => {
+              alive()
+              await rebuild.post()
+            },
+          }
+          listen = alive
+          await announceEntry(
+            guarded(db),
+            { tenant, collection: "posts", id: "gone", version: 3 },
+            { search: ask, webhooks: tell, rebuild: hooked, log },
+          ).catch(() => {})
+          listen = () => {}
+          for (let minute = 0; minute < 3; minute++) {
+            await runDue(
+              db,
+              log,
+              { ask: async (site) => void asked.push(site), sweep: async () => {} },
+              { webhooks: { send: webhooks, again: async () => {} }, rebuild },
+            )
+            clock(1)
+          }
+          const types: Array<EntryWebhook["type"]> = ["cms.published", "cms.unpublished", "cms.deleted"]
+          const own = <T extends { tenant?: string; site?: string }>(list: T[]) =>
+            list.filter(({ tenant: one, site }) => (one ?? site) === tenant)
+          const bodies = [...new Set(own(sent).map((body) => JSON.stringify(body)))].map(
+            (body) => (JSON.parse(body) as EntryWebhook).type,
+          )
+          expect([stopAt, bodies]).toEqual([stopAt, types])
+          // an event whose listeners ran just before the stop is emitted once more
+          const names = emitted.map(([name]) => name)
+          expect([stopAt, names.filter((name, at) => name !== names[at - 1])]).toEqual([stopAt, types.slice(1, 2)])
+          expect(names.length).toBeLessThan(3)
+          expect([stopAt, asked.includes(tenant), hooks.length > 0]).toEqual([stopAt, true, true])
+          const posts = hooks.length
+          clock(61)
+          await runDue(db, log, undefined, { rebuild })
+          expect([stopAt, hooks.length]).toEqual([stopAt, posts])
+          expect([stopAt, await owed()]).toEqual([stopAt, []])
+          expect(await db.sql`select version from cms_deletes where tenant_id = ${tenant}`).toEqual([])
+          return steps
+        }
+        let stopAt = 0
+        while ((await run(stopAt)) > stopAt) stopAt++
+        expect(stopAt).toBeGreaterThan(12)
+      })
     })
 
     if (options.batches)
@@ -1214,7 +2392,16 @@ suite(
   () =>
     openD1({ name: "default", dialect: "sqlite", binding: "DB" }, async () => {
       const DB = fakeD1()
-      const batch = DB.batch
+      const { batch, prepare } = DB
+      DB.prepare = (text) => {
+        const prepared = prepare(text)
+        const bind = prepared.bind.bind(prepared)
+        prepared.bind = (...values) => {
+          if (values.length > 100) throw new Error("D1_ERROR: too many SQL variables")
+          return bind(...values)
+        }
+        return prepared
+      }
       DB.batch = (statements) => {
         batches.push(statements.length)
         return batch(statements)

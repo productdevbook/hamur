@@ -1,4 +1,3 @@
-import { Database } from "bun:sqlite"
 import { afterEach, expect, test } from "bun:test"
 import { mkdir, readdir, readFile, symlink } from "node:fs/promises"
 import { join } from "node:path"
@@ -7,6 +6,7 @@ import { failureText } from "../../hamur/src/cli/output.ts"
 import { MIGRATIONS_DIR } from "./build/migrations.ts"
 import { collectionTypes } from "./build/types.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
+import { openSqlite } from "../../../tests/utils/sqlite.ts"
 
 const PACKAGES = join(import.meta.dir, "../..")
 const BIN = join(PACKAGES, "hamur/bin/hamur.ts")
@@ -72,7 +72,7 @@ test(
     expect(result.err).toBe("")
     expect(result.code).toBe(0)
     expect(result.out).toContain("0001_tenants")
-    const sqlite = new Database(join(app.root, ".data/site.sqlite"), { readonly: true })
+    const sqlite = openSqlite(join(app.root, ".data/site.sqlite"), { readonly: true })
     const tables = sqlite
       .query<{ name: string }, []>(
         "select name from sqlite_master where type = 'table' and name like 'cms_%' order by name",
@@ -128,7 +128,7 @@ test(
   async () => {
     const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
     expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
-    const sqlite = new Database(join(app.root, ".data/site.sqlite"))
+    const sqlite = openSqlite(join(app.root, ".data/site.sqlite"))
     const now = new Date().toISOString()
     const schema = {
       type: "object",
@@ -172,7 +172,7 @@ test(
       await app.write("server/titles.ts", serverFile("return events.length", name))
       expect([name, (await typecheck(app.root)).length]).toEqual([name, errors])
     }
-    const emptied = new Database(join(app.root, ".data/site.sqlite"))
+    const emptied = openSqlite(join(app.root, ".data/site.sqlite"))
     emptied.run("delete from cms_collections")
     emptied.close()
     expect((await hamur("cms", "pull", app.root)).code).toBe(0)
@@ -247,7 +247,7 @@ test(
       '{ migrate: "build", connections: { default: { connector: "bun-sqlite", path: ".data/site.sqlite", dev: { connector: "bun-sqlite", path: ".data/dev.sqlite" } } } }',
     )
     expect((await hamur("cms", "migrate", app.root)).code).toBe(0)
-    const sqlite = new Database(join(app.root, ".data/dev.sqlite"))
+    const sqlite = openSqlite(join(app.root, ".data/dev.sqlite"))
     sqlite.run(
       "insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values ('base', 'events', 'page', 0, '{}', 1, '', '')",
     )
@@ -279,7 +279,7 @@ test(
     ] as const) {
       const migrated = await hamur("cms", "migrate", ...flags, app.root)
       expect([migrated.err, migrated.code]).toEqual(["", 0])
-      const sqlite = new Database(join(app.root, `.data/${file}.sqlite`))
+      const sqlite = openSqlite(join(app.root, `.data/${file}.sqlite`))
       sqlite.run(
         "insert into cms_collections (tenant_id, name, type, singleton, schema, version, created_at, updated_at) values ('base', ?, 'page', 0, '{}', 1, '', '')",
         [name],
@@ -293,7 +293,7 @@ test(
       out: "Wrote .hamur/types/cms.d.ts: events",
     })
     expect(await Bun.file(join(app.root, ".hamur/types/cms.d.ts")).text()).toContain("events")
-    const live = new Database(join(app.root, ".data/live.sqlite"), { readonly: true })
+    const live = openSqlite(join(app.root, ".data/live.sqlite"), { readonly: true })
     expect(live.query("select name from sqlite_master where name = 'later'").all()).toEqual([])
     live.close()
     expect((await hamur("cms", "pull", app.root)).out).toBe("Wrote .hamur/types/cms.d.ts: drafts")

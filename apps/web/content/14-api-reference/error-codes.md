@@ -2124,6 +2124,10 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6822](/errors/HAMUR_E6822) | A function of @hamur/notifications got an invalid argument (wrong value without the value) |  |
 | [HAMUR_E6823](/errors/HAMUR_E6823) | A function of @hamur/notifications got an invalid argument (missing requirement) |  |
 | [HAMUR_E6824](/errors/HAMUR_E6824) | A function of @hamur/notifications got an invalid argument (The topic of a notification recipient is well-formed text of at most … characters (got …)) |  |
+| [HAMUR_E6825](/errors/HAMUR_E6825) | addNotification got a path the build cannot read |  |
+| [HAMUR_E6826](/errors/HAMUR_E6826) | addNotification got a name no notification can have |  |
+| [HAMUR_E6827](/errors/HAMUR_E6827) | addNotification without @hamur/notifications |  |
+| [HAMUR_E6828](/errors/HAMUR_E6828) | Two modules add one notification name |  |
 
 ## @hamur/tailwind (7001 – 7100)
 
@@ -2161,5 +2165,6 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7123](/errors/HAMUR_E7123) | useSearchCollection on a page without a search index |  |
 | [HAMUR_E7124](/errors/HAMUR_E7124) | hamur cms pull runs in an app with tenants |  |
 | [HAMUR_E7125](/errors/HAMUR_E7125) | The file of cms.users is missing |  |
+| [HAMUR_E7126](/errors/HAMUR_E7126) | A static build whose admin has no server |  |
 | [HAMUR_E7128](/errors/HAMUR_E7128) | A collection of rows is named media |  |
 | [HAMUR_W7129](/errors/HAMUR_W7129) | A media file is left out of a static build |  |

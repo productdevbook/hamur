@@ -14,13 +14,15 @@ const press = (text: string, at = 0) => {
     [at]!.click()
 }
 
-async function mount(feeds: unknown[], editable = true, refuse?: string) {
+async function mount(feeds: unknown[], editable = true, refuse?: string, webhooks?: unknown[]) {
   const writes: Array<{ method: string; url: string; type: string | null; body: unknown }> = []
   const api = createApi("/admin", async (url, init = {}) => {
-    if (!init.method) return Response.json({ feeds })
-    const body = JSON.parse(String(init.body)) as unknown
+    if (!init.method) return Response.json({ version: 4, feeds, webhooks })
+    const body = JSON.parse(String(init.body)) as { version: number }
     writes.push({ method: init.method, url, type: new Headers(init.headers).get("content-type"), body })
-    return refuse === undefined ? Response.json(body) : Response.json({ message: refuse }, { status: 422 })
+    return refuse === undefined
+      ? Response.json({ ...body, version: body.version + 1 })
+      : Response.json({ message: refuse }, { status: 422 })
   })
   const collections = [
     { name: "posts", type: "page" as const, schema: {} },
@@ -54,6 +56,7 @@ test("each feed is a row with the page collections; a save sends every feed as J
       url: "/admin/api/settings",
       type: "application/json",
       body: {
+        version: 4,
         feeds: [
           { path: "/feed.xml", collections: ["posts"], limit: 5 },
           { path: "/news.xml", collections: ["news"] },
@@ -65,7 +68,7 @@ test("each feed is a row with the page collections; a save sends every feed as J
   press("Remove")
   press("Save")
   await settle()
-  expect(writes[1]!.body).toEqual({ feeds: [{ path: "/news.xml", collections: ["news"] }] })
+  expect(writes[1]!.body).toEqual({ version: 5, feeds: [{ path: "/news.xml", collections: ["news"] }] })
 })
 
 test("a 422 shows on the row of the feed it names, and a collection the site no longer has is sent, not dropped", async () => {
@@ -77,7 +80,7 @@ test("a 422 shows on the row of the feed it names, and a collection the site no 
   const writes = await mount(feeds, true, message)
   press("Save")
   await settle()
-  expect(writes[0]!.body).toEqual({ feeds })
+  expect(writes[0]!.body).toEqual({ version: 4, feeds })
   expect(all("li > .cms-error").map(({ textContent }) => textContent)).toEqual(["", message])
 })
 
@@ -86,4 +89,46 @@ test("a member the policies do not let save reads the feeds and has no save", as
   expect(all<HTMLInputElement>("li input")[0]!.value).toBe("/feed.xml")
   expect(all("button").map(({ textContent }) => textContent)).not.toContain("Save")
   expect(all("[inert]")).toHaveLength(1)
+})
+
+test("a saved webhook keeps its id and shows no secret; Generate fills the field, and a refusal shows on its row", async () => {
+  const saved = { id: "w1", url: "https://a.example.com/", events: ["deleted"] }
+  const message = "settings.webhooks[1].url cannot be used: http: is not https:"
+  const writes = await mount([], true, message, [saved])
+  const inputs = () => all<HTMLElement>("li").map((row) => [...row.querySelectorAll("input")])
+  expect(inputs()[0]!.map(({ value }) => value)).toEqual(["https://a.example.com/", ""])
+  press("Add webhook")
+  const [url, secret] = inputs()[1]!
+  expect(secret!.value).toBe("")
+  press("Generate", 1)
+  expect(atob(/^whsec_(.+)$/.exec(secret!.value)![1]!)).toHaveLength(32)
+  url!.value = "http://b.example.com/"
+  all<HTMLSelectElement>("li")[1]!.querySelector("select")!.options[0]!.selected = true
+  press("Save")
+  await settle()
+  expect(writes[0]!.body).toEqual({
+    version: 4,
+    feeds: [],
+    webhooks: [saved, { url: "http://b.example.com/", secret: secret!.value, events: ["published"] }],
+  })
+  expect(all("li > .cms-error").map(({ textContent }) => textContent)).toEqual(["", message])
+})
+
+test("without webhooks in the answer an admin reads what they need, and a save sends none", async () => {
+  const writes = await mount([])
+  expect(doc.body.textContent).toContain("Webhooks need @hamur/notifications in the app")
+  expect(all("button").map(({ textContent }) => textContent)).not.toContain("Add webhook")
+  press("Save")
+  await settle()
+  expect(writes[0]!.body).toEqual({ version: 4, feeds: [] })
+})
+
+test("the page takes no edit and no second save while one runs, so its answer replaces nothing typed meanwhile", async () => {
+  const writes = await mount([], true, undefined, [{ id: "w", url: "https://a.test/", events: ["deleted"] }])
+  const page = all<HTMLElement>(".cms-page")[0]!
+  press("Save")
+  expect(page.hasAttribute("inert")).toBe(true)
+  press("Save")
+  await settle()
+  expect([page.hasAttribute("inert"), writes.length]).toEqual([false, 1])
 })

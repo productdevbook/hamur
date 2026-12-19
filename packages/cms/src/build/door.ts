@@ -20,6 +20,8 @@ export interface DoorSteps {
   handoff?: string
   /** Without `cms.tenancy`, the plugin that reads a preview link in the `request` hook, since there is no gate. */
   previewHook?: boolean
+  /** On the admin deployment of a static site, the plugin that answers every path but the admin's with a 404. */
+  separate?: boolean
 }
 
 /** A raw handler on `route`, which `call` answers. */
@@ -64,7 +66,7 @@ export function cmsMediaHandler(media: string): string {
  * with `admin` the admin's handlers and policy plugin of `.hamur/cms/server/admin.ts`, without it the media files of `.hamur/cms/server/media.ts`.
  */
 export function cmsDoor(
-  paths: { tagIndex: string; install: string; steps: string },
+  paths: { tagIndex: string; install: string; steps: string; separate: string },
   entries?: EntriesPlugin,
   steps: DoorSteps = {},
   admin = false,
@@ -74,7 +76,12 @@ export function cmsDoor(
     `import { warnTagIndex } from ${JSON.stringify(paths.tagIndex)};`,
     `import { ${["cmsStep", ...(steps.handoff === undefined ? [] : ["handoffStep"]), ...(steps.previewHook ? ["previewHook"] : [])].join(", ")} } from ${JSON.stringify(paths.steps)};`,
   ]
-  const plugins = ["warnTagIndex", ...(steps.previewHook ? ["previewHook"] : [])]
+  if (steps.separate) imports.push(`import { deploymentGate } from ${JSON.stringify(paths.separate)};`)
+  const plugins = [
+    ...(steps.separate ? ["deploymentGate"] : []),
+    "warnTagIndex",
+    ...(steps.previewHook ? ["previewHook"] : []),
+  ]
   if (entries) {
     const args = [
       JSON.stringify(entries.connection),
@@ -144,6 +151,7 @@ export function setupDoor(
           tagIndex: importPath(door, resolve("../server/tag-index.ts")),
           install: importPath(door, resolve("../server/install.ts")),
           steps: importPath(door, resolve("../server/steps.ts")),
+          separate: importPath(door, resolve("../server/separate.ts")),
         },
         entries?.(),
         steps,

@@ -1039,6 +1039,15 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await sweptOf(stuck)).toBe(1)
     })
 
+    test("a sweep takes no ended upload once its time is over", async () => {
+      await reserve("image/png", 10)
+      const now = new Date(Date.now() + 7_300_000)
+      await sweepUploads(db, store, { now, until: Date.now() })
+      expect([await rows(), await held()]).toEqual([1, 10])
+      await sweepUploads(db, store, { now, until: Date.now() + 60_000 })
+      expect([await rows(), await held()]).toEqual([0, 0])
+    })
+
     test("useMedia gives a page what it renders, and null for what no visitor of the site may read", async () => {
       const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/docs/", images) })
       const use = (id: string | null | undefined, site = "a") => reader.one(pageOf(site), id)

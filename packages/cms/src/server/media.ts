@@ -942,12 +942,16 @@ async function claimPath(db: Database, tenant: string, id: string, key: string):
 /**
  * Of every site: ends the uploads no `complete` followed while their reservation held, and deletes what was sent to the URL of each
  * upload whose time is over, also of one that was refused, cancelled or completed, and what a complete or a replace left at a path no file has. A day
- * later the path is cleared a last time, for a `PUT` that had not ended, and forgotten.
+ * later the path is cleared a last time, for a `PUT` that had not ended, and forgotten. Takes no upload after the time `until`, in ms.
  */
 export async function sweepUploads(
   db: Database,
   store: BlobStore,
-  { now = new Date(), log }: { now?: Date; log?: { error(error: unknown, message: string): void } } = {},
+  {
+    now = new Date(),
+    until = Infinity,
+    log,
+  }: { now?: Date; until?: number; log?: { error(error: unknown, message: string): void } } = {},
 ): Promise<void> {
   const late = new Date(now.getTime() - LATE_PUT)
   const rows = await db.sql<{ tenant_id: string; id: string; key: string; swept: number | string }>`${statement(
@@ -955,6 +959,7 @@ export async function sweepUploads(
       `SELECT tenant_id, id, ${column(dialect)} AS ${column(dialect)}, swept FROM cms_media_uploads WHERE (swept = 0 AND expires_at <= ${bind(now)}) OR (swept = 1 AND expires_at <= ${bind(late)}) ORDER BY expires_at LIMIT 100`,
   )}`
   for (const { tenant_id: tenant, id, key, swept } of rows) {
+    if (Date.now() >= until) return
     try {
       const last = Number(swept) !== 0
       if (!last) {
