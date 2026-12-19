@@ -401,9 +401,17 @@ function typeArgumentsEnd(masked: string, open: number): number {
   return -1
 }
 
+const AFTER_GET_OR_SET = /(?<=(?<![\w$.])[gs]et\s+)/y
+
+/** Whether the name at `at` is an accessor's: a body follows its parameters, where a call after a variable `get` and a line break has none. */
+function isAccessor(masked: string, at: number, close: number): boolean {
+  AFTER_GET_OR_SET.lastIndex = at
+  return AFTER_GET_OR_SET.test(masked) && /^\s*[:{]/.test(masked.slice(close + 1))
+}
+
 /** Every call `callee(…)` or `callee<T>(…)` in masked code, where `callees` are regular expression sources, that is not a property access or an accessor (`get callee() {…}`), outermost first and not overlapping. `T` nests to any depth. */
 export function findCalls(masked: string, callees: readonly string[]): CallSite[] {
-  const pattern = new RegExp(`(?<![\\w$.]|(?<![\\w$.])[gs]et\\s+)(${callees.join("|")})(?![\\w$])`, "g")
+  const pattern = new RegExp(`(?<![\\w$.])(${callees.join("|")})(?![\\w$])`, "g")
   const calls: CallSite[] = []
   let until = -1
   for (const found of masked.matchAll(pattern)) {
@@ -418,6 +426,7 @@ export function findCalls(masked: string, callees: readonly string[]): CallSite[
     if (masked[open] !== "(") continue
     const close = closing(masked, open)
     if (close === -1) continue
+    if (isAccessor(masked, found.index, close)) continue
     calls.push({ name: found[1]!, start: found.index, open, close })
     until = close
   }

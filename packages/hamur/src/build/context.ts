@@ -20,7 +20,7 @@ import { createHookStats } from "../dev/hook-stats.ts"
 import { buildLogger } from "../log/index.ts"
 import { findPreset, type Preset } from "../presets/index.ts"
 import { markPlatformFiles } from "../shared/platform-files.ts"
-import { checkHighlightLanguages } from "./markdown-pages.ts"
+import { checkHighlightLanguages, documentListFor } from "./markdown-pages.ts"
 import {
   adapterLabelOf,
   kitState,
@@ -80,6 +80,7 @@ import {
   checkRemovedMiddlewareNames,
   findLayered,
   scanLayeredAppRoot,
+  scanDocumentComponents,
   scanLayeredDocuments,
   scanLayeredLayouts,
   scanLayeredPages,
@@ -173,6 +174,12 @@ export interface Manifest {
    * and `/_hamur/islands/<Name>` answer in `css`; no page's `css` lists them. Absent when none has, in dev and with a single client bundle.
    */
   serverStyles?: { components: Record<string, string[]>; islands: Record<string, string[]> }
+  /**
+   * The assets of each component file a document rendered at run time may name, by that name: its chunk, when the client build holds the
+   * list of those files, and its stylesheets, which the document links when its render took the component from the file. Absent without
+   * such files, in dev and with a single client bundle.
+   */
+  documentComponents?: Record<string, { js: string[]; css: string[] }>
   /** The registration script of the service worker, `src/runtime/register-sw.ts`, which every document with scripts loads after its entry; only when the build registers or unregisters a worker. */
   registerSW?: string
   /** The route names, `layout:<name>`, `<name>:not-found` (a route's not-found components) and `:not-found` (the root not-found page), held only on a miss or a failure, and `root` (the app root, plugins and error page) whose module graph, dynamic imports included, reaches an island of a library folder: such a page is buffered and loads `islands-runtime`. */
@@ -289,6 +296,8 @@ export interface HamurContext {
   clientComponents?: ComponentEntry[]
   /** `app/server-islands/**`, the components `/_hamur/islands/<Name>` renders. */
   serverIslands?: ComponentEntry[]
+  /** `app/components/content/**` but the `Prose<Tag>` files, by the names documents give them. */
+  documentComponents?: ComponentEntry[]
   /** `app/islands/**` of the app and its layers: the framework's own under `islands` with an adapter `islandEntry`, and each library folder's. */
   islands?: IslandEntry[]
   /** The adapters of `experimental.islandLibraries`, in the order listed. */
@@ -491,6 +500,7 @@ async function scanAgain(hamur: HamurContext) {
   const serverComponents = await scanServerComponentFiles(options, adapter)
   const clientComponents = await scanClientComponentFiles(options, adapter, serverComponents)
   const serverIslands = await scanServerIslandFiles(options, adapter)
+  const documentComponents = await scanDocumentComponents(options, adapter.extensions)
   const islands = await scanIslandFiles(options, adapter, hamur.islandLibraries)
   const plugins = await scanLayeredPlugins(options)
   const serverRoutes = handlerRouteRecords(hamur)
@@ -512,6 +522,7 @@ async function scanAgain(hamur: HamurContext) {
     serverComponents,
     clientComponents,
     serverIslands,
+    documentComponents,
     islands,
     plugins,
     serverRoutes,
@@ -578,6 +589,7 @@ async function resolveConfig(options: CreateContextOptions, trace = createTrace(
     serverComponents: [],
     clientComponents: [],
     serverIslands: [],
+    documentComponents: [],
     islands: [],
     layouts: [],
     documents: [],
@@ -719,6 +731,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       async onSource(_id, source, _target, path) {
         if (debug) await Bun.write(path, source)
       },
+      answer: (id, importer) => documentListFor(hamur, id, importer),
       generator: (id) => unlistedGenerator(id, hamur.options.rootDir, modulePackages(hamur.options.modules)),
     })
 
@@ -773,16 +786,17 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       layoutCounts,
     )
     const componentCounts: TraceArgs = {}
-    const { serverComponents, clientComponents, serverIslands, islands } = await trace.step(
+    const { serverComponents, clientComponents, serverIslands, documentComponents, islands } = await trace.step(
       "scan/components",
       async () => {
         const serverComponents = await scanServerComponentFiles(resolved, adapter)
         const clientComponents = await scanClientComponentFiles(resolved, adapter, serverComponents)
         const serverIslands = await scanServerIslandFiles(resolved, adapter)
+        const documentComponents = await scanDocumentComponents(resolved, adapter.extensions)
         const islands = await scanIslandFiles(resolved, adapter, islandLibraries)
         componentCounts.files =
           serverComponents.length + clientComponents.length + serverIslands.length + islands.length
-        return { serverComponents, clientComponents, serverIslands, islands }
+        return { serverComponents, clientComponents, serverIslands, documentComponents, islands }
       },
       componentCounts,
     )
@@ -835,6 +849,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
       serverComponents,
       clientComponents,
       serverIslands,
+      documentComponents,
       islands,
       islandLibraries,
       plugins,

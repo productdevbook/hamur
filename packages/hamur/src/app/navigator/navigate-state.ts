@@ -142,6 +142,7 @@ export interface NavigateState extends BaseFunctions {
   showPending(...args: Parameters<ShowPending>): Promise<void>
   preloadRender(chain: LazyRoute[] | undefined, layout?: string): void
   preloadIslands(result: DataResult): void
+  loadDocuments(result: DataResult & { type: "data" }): Promise<void>
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   resumeShown(record?: Attempt): Promise<void>
   layoutOf(route: ResolvedRoute): string | undefined

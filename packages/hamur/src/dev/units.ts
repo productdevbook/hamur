@@ -107,13 +107,15 @@ export function absoluteInputs(inputs: Inputs, cwd: string): Inputs {
   return out
 }
 
-/** Each module's importers in the graph; with `lazy`, only those that import it without a dynamic import. */
+const DOCUMENT_COMPONENTS = `${VIRTUAL}#hamur/markdown-components`
+
+/** Each module's importers in the graph; without `lazy`, only those that hold it without a dynamic import, and the list of document components, whose files any page with a renderer may load. */
 export function importersOf(inputs: Inputs, lazy = true): Map<string, string[]> {
   const importers = new Map<string, string[]>()
   for (const [key, input] of Object.entries(inputs))
     for (const entry of input.imports) {
       const target = targetOf(entry)
-      if (!(target in inputs) || (!lazy && entry.kind === "dynamic-import")) continue
+      if (!(target in inputs) || (!lazy && entry.kind === "dynamic-import" && key !== DOCUMENT_COMPONENTS)) continue
       const list = importers.get(target)
       if (list) list.push(key)
       else importers.set(target, [key])

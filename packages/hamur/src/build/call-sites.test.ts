@@ -139,6 +139,24 @@ test("isomorphic keeps the value of the build's side, for every member shape", (
   expect(rewriteCallSites(`${head}export const f = isomorphic(impl);`, "client", false)).toBeUndefined()
 })
 
+test("a call inside another call is rewritten, whichever part of it stays", () => {
+  const head = `import { clientOnly, defineMiddleware, isomorphic, serverOnly } from "hamur/app";\nimport { secret } from "./secret.ts";\n`
+  const inner = `isomorphic({ server: () => secret(), client: () => "kept" })`
+  for (const [outer, rest] of [
+    [`clientOnly(() => ${inner})`, `clientOnly(() => (() => "kept"))`],
+    [`isomorphic({ server: secret, client: () => ${inner} })`, `(() => (() => "kept"))`],
+    [`isomorphic({ server: secret, client: serverOnly(() => secret()) })`, `(${THROW_BROWSER})`],
+    [
+      `defineMiddleware({ server: () => secret(), client: () => ${inner}, })`,
+      `defineMiddleware({ client: () => (() => "kept"), })`,
+    ],
+  ] as const) {
+    const out = rewriteCallSites(`${head}export const a = ${outer};`, "client", false)!
+    expect(out).toContain(`export const a = ${rest};`)
+    expect(out).not.toContain("secret")
+  }
+})
+
 test("the rewritten module is valid", () => {
   const source = `import { serverOnly, isomorphic } from "hamur/app";\nimport { db } from "./db.ts";\nexport const a = serverOnly(() => db.query());\nexport const f = isomorphic({ server: () => 1, client: () => 2 });`
   const out = rewriteCallSites(source, "client", false)!

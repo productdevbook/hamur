@@ -20,8 +20,11 @@ import { isDraftRequest } from "../../server/draft.ts"
 import { taintCheck } from "../../server/taint.ts"
 import { isPrerender, type RedirectPageProps } from "../../shared/prerender.ts"
 import { chunkClosure } from "../chunk-closure.ts"
+import { renderedDocumentComponents } from "../../app/document-names.ts"
 import {
   chunkTable,
+  clientDocumentComponents,
+  documentComponentAssets,
   islandAssets,
   islandModules,
   islandPageRender,
@@ -287,6 +290,10 @@ export async function standaloneResponse(
   })
   const result = bare ? rendered : await placePrehydrate(rendered, app, nonce, scriptHashes)
   sealResponse(app, ignoredWrite(url))
+  const documentNames = renderedDocumentComponents(app)
+  const clientNames = context.resumes ? [] : clientDocumentComponents(manifest, documentNames)
+  if (clientNames.length) payload.documentComponents = clientNames
+  const components = documentComponentAssets(manifest, documentNames, scripted && !context.resumes)
   const signedCookies = app.cookies?.signedValues?.(lateSignedCookie(url)) ?? {}
   if (Object.keys(signedCookies).length) payload.signedCookies = signedCookies
   writeDecisions(app, event)
@@ -301,8 +308,13 @@ export async function standaloneResponse(
   })
   const renderedHead = requestHead.render()
   const documentHead = scripted && !context.resumes ? preloadPageScripts(renderedHead) : renderedHead
-  const roots = [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? [])]
-  const assets = { entry: manifest.entry, js: chunkClosure(manifest, roots), css: manifest.css }
+  const roots = [...(manifest.app?.js ?? []), ...(manifest.plugins?.js ?? []), ...components.js]
+  const assets = {
+    entry: manifest.entry,
+    js: chunkClosure(manifest, roots),
+    css: manifest.css,
+    componentCss: components.css,
+  }
   const islands = island ? renderedIslands(app) : undefined
   const shipped =
     !bare && islands && (islands.keys.length > 0 || renderedServerIslands(app).length > 0) && manifest.islands
@@ -364,6 +376,7 @@ export async function standaloneResponse(
               ...(islandChunks ? { chunks: islandChunks } : {}),
               ...(page.props ? { error: page.props } : {}),
               ...(islandPlugins?.length ? { plugins: islandPlugins } : {}),
+              ...(clientNames.length ? { documentComponents: clientNames } : {}),
               ...islandModules(
                 app.modulePayload,
                 islandPlugins && manifest.islands ? islandPayloadKeys(manifest.islands, islandPlugins) : [],

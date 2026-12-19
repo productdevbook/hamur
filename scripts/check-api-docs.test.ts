@@ -128,6 +128,21 @@ test("an exports entry with no heading is named, and a documented one passes", (
   ])
 })
 
+test("an adapter's markdown-tree entry has its heading on the contract's page, and its other entries on the adapters' page", () => {
+  const root = tree({
+    "packages/adapter-react/package.json": JSON.stringify({
+      name: "@hamur/adapter-react",
+      exports: { "./markdown": "./src/markdown.ts", "./markdown-tree": "./src/markdown-tree.ts" },
+    }),
+    "apps/web/content/14-api-reference/adapters.md": "### `@hamur/adapter-<library>/markdown`\n",
+    "apps/web/content/14-api-reference/adapter.md": "# `hamur/adapter`\n",
+  })
+  const problems = () => checkApiDocs(root).filter((v) => v.file === "packages/adapter-react/package.json")
+  expect(problems().map((v) => v.detail)).toEqual([
+    'exports "./markdown-tree" of adapter-react has no heading naming `@hamur/adapter-<library>/markdown-tree` in apps/web/content/14-api-reference/adapter.md',
+  ])
+})
+
 test("an exports key set to null is not exported and needs no docs page", () => {
   const root = tree({
     "packages/hamur/package.json": manifest({ ".": "./src/index.ts", "./hidden": null }),

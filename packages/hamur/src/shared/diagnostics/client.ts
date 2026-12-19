@@ -520,4 +520,11 @@ export const DIAGNOSTICS = {
       "An object given to `Link to`, `navigate`, `redirect` or another call that takes a location has both a `name` and a `path` or none of `name`, `path` and `query`, or its `path` holds a query or a hash or does not start with `/`.",
     fix: "Write `{ name, params?, query?, hash? }`, `{ path, query?, hash? }` with a path that starts with `/`, or `{ query, hash? }` for the page on screen.",
   },
+  HAMUR_E3080: {
+    title: "A Markdown component has no default export",
+    message: "{file} has no default export; a Markdown component is the default export of its file",
+    cause:
+      "A document rendered at run time names a component, and the file of that name in `app/components/content/` exports no default.",
+    fix: "Export the component as the file's default export, or move a file that holds no component out of `app/components/content/`.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

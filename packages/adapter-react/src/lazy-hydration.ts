@@ -10,20 +10,34 @@ import {
   type ReactNode,
 } from "react"
 import { LazyPartContext, NeverHydratedContext } from "./context.ts"
-import { HYDRATE_ELEMENT, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
+import { HYDRATE_ELEMENT, documentReady, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 
 type Loaded<P> = Promise<{ default: ComponentType<P> }>
 
 const isServer = typeof window === "undefined"
 const pending = new Set<Promise<unknown>>()
+/** The files of the documents each store's page waits on. */
+const documents = new WeakMap<object, Set<Promise<unknown>>>()
 
-/** Stores whose lazy part suspended on async data this pass; the server renders again once they settled, since the part's own boundary would otherwise stream its fallback. */
+/** Stores whose lazy part suspended on async data this pass, or whose page on a document's files; the server renders again once they settled, since a boundary around them would otherwise stream its fallback. */
 export const lazyWaiting = new WeakSet<object>()
 
-/** A part whose module is still loading would suspend and be outlined, so `render` awaits the lazy modules before each pass. */
-export function lazyModules(): Promise<unknown> | undefined {
-  return pending.size ? Promise.allSettled(pending) : undefined
+/** A part whose module is still loading would suspend and be outlined, so `render` awaits the lazy modules before each pass, with the files of the documents of its own `store`. */
+export function lazyModules(store: object | undefined): Promise<unknown> | undefined {
+  const waits = [...pending, ...((store && documents.get(store)) ?? [])]
+  return waits.length ? Promise.allSettled(waits) : undefined
+}
+
+/** Makes the server render the page again once `loading` settled, for a document that suspended on it. */
+export function renderAgainAfter(store: object, loading: Promise<unknown>): void {
+  if (!isServer) return
+  lazyWaiting.add(store)
+  let own = documents.get(store)
+  if (!own) documents.set(store, (own = new Set()))
+  own.add(loading)
+  const settled = () => void own.delete(loading)
+  loading.then(settled, settled)
 }
 
 /** Hydration keeps the server markup in the element; a client render has put nothing there yet. */
@@ -69,7 +83,8 @@ export function defineLazyHydrationComponent<P extends object>(
       if (server) return { loaded: server }
       let release!: () => void
       const triggered = new Promise<void>((resolve) => (release = resolve))
-      return { loaded: triggered.then(loader), release }
+      const loaded = triggered.then(loader).then((module) => documentReady()?.then(() => module) ?? module)
+      return { loaded, release }
     })
     const [done] = useState(() => {
       let called = false

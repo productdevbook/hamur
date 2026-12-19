@@ -15,7 +15,17 @@ export interface VirtualModule {
   path: string
   importPath(file: string): string
 }
-export type VirtualSource = string | ((target: BuildTarget, module: VirtualModule) => string | Promise<string>)
+/** What a source that depends on the rest of its build reads; a module read outside a build has none. */
+export interface VirtualBuild {
+  /** Whether `id` is an entry point of the build. */
+  entry(id: string): boolean
+  /** Whether the build loads `id`, answered once every other module is parsed; a module calls it once. */
+  loads(id: string): Promise<boolean>
+  /** Whether `loads(id)` answered `false`: the module came after the answer, from another module that waited. */
+  missed(id: string): boolean
+}
+export type VirtualSource =
+  string | ((target: BuildTarget, module: VirtualModule, build?: VirtualBuild) => string | Promise<string>)
 export type VirtualLoader = "js" | "jsx" | "ts" | "tsx" | "json" | "css"
 /** One `#hamur/*` module of `build/modules/`: `source` runs when the modules are registered and returns nothing for a module this build does not have. */
 export interface VirtualModuleSpec {
@@ -32,6 +42,8 @@ export interface Vfs {
   /** A module's template: its text is kept as `getContents` wrote it. */
   setTemplate(id: string, source: VirtualSource, loader?: VirtualLoader): void
   has(id: string): boolean
+  /** The module an import of `id` in `importer` gets. */
+  answer(id: string, importer: string): string
   loader(id: string): VirtualLoader
   delete(id: string): boolean
   ids(): string[]
@@ -40,7 +52,7 @@ export interface Vfs {
    * `rootDir`: Bun resolves the module's imports from its folder, a package as from the app; only `--debug` writes it.
    */
   path(id: string, target: BuildTarget): string
-  source(id: string, target: BuildTarget, path?: string): Promise<string>
+  source(id: string, target: BuildTarget, path?: string, build?: VirtualBuild): Promise<string>
   plugin(target: BuildTarget): BunPlugin
 }
 
@@ -51,6 +63,8 @@ export interface VfsOptions {
   checkImports?: boolean
   /** Called with every module's final source and its `vfs.path` each time a build loads it. */
   onSource?: (id: string, source: string, target: BuildTarget, path: string) => void | Promise<void>
+  /** The id of the module an import of `id` in `importer` gets instead; `id` itself by default. */
+  answer?: (id: string, importer: string) => string
   /** The installed `@hamur/<name>` package that generates an unknown `#hamur/<name>/…` id but is not in `use`. */
   generator?: (id: string) => string | undefined
 }
@@ -218,6 +232,7 @@ export function createVfs(options: VfsOptions): Vfs {
       templates.add(id)
     },
     has: (id) => sources.has(id),
+    answer: (id, importer) => options.answer?.(id, importer) ?? id,
     loader: (id) => loaders.get(id) ?? "js",
     delete(id) {
       loaders.delete(id)
@@ -226,18 +241,19 @@ export function createVfs(options: VfsOptions): Vfs {
     },
     ids: () => [...sources.keys()],
     path: (id, target) => join(dirOf(target), virtualFileName(id, loaders.get(id))),
-    async source(id, target, path = vfs.path(id, target)) {
+    async source(id, target, path = vfs.path(id, target), build) {
       const source = sources.get(id)
       if (source === undefined) throw unknownVirtualModule(id, [...sources.keys()], options.generator?.(id))
       if (typeof source !== "function") return source
-      return source(target, { id, path, importPath: (file) => importPath(path, file) })
+      return source(target, { id, path, importPath: (file) => importPath(path, file) }, build)
     },
     plugin(target) {
       const hooks = [
         importHook({
           name: "hamur:virtual",
           filter: { id: /^#hamur\// },
-          resolve: ({ path: id }) => {
+          resolve: ({ path, importer }) => {
+            const id = vfs.answer(path, importer)
             if (!sources.has(id)) throw unknownVirtualModule(id, [...sources.keys()], options.generator?.(id))
             return { path: id, namespace: VIRTUAL_NAMESPACE }
           },
@@ -246,10 +262,23 @@ export function createVfs(options: VfsOptions): Vfs {
       const loads: Bun.BunPlugin = {
         name: `hamur-virtual-${target}`,
         setup(build) {
-          build.onLoad({ filter: /.*/, namespace: VIRTUAL_NAMESPACE }, async ({ path: id }) => {
+          const loaded = new Set<string>()
+          const missed = new Set<string>()
+          build.onLoad({ filter: /.*/, namespace: VIRTUAL_NAMESPACE }, async (args) => {
+            const id = args.path
+            loaded.add(id)
             const loader = vfs.loader(id)
             const path = vfs.path(id, target)
-            const text = await vfs.source(id, target, path)
+            const text = await vfs.source(id, target, path, {
+              entry: (other) => build.config?.entrypoints?.includes(other) ?? false,
+              async loads(other) {
+                await args.defer()
+                if (loaded.has(other)) return true
+                missed.add(other)
+                return false
+              },
+              missed: (other) => missed.has(other),
+            })
             const contents =
               templates.has(id) || !isScript(loader) ? text : relativeImports(text, path, loader !== "ts")
             checkImports(id, contents, loader, path)

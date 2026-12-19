@@ -112,6 +112,8 @@ export interface IslandPayload {
   chunks?: Record<string, string>
   /** The page's island plugins, by `file`: the client plugins its islands can read, which run on the islands' app. */
   plugins?: string[]
+  /** The components the page's documents took from files, which an island that renders a document loads. */
+  documentComponents?: string[]
 }
 
 export type SharedIslandContext = Omit<IslandContext, "idPrefix" | "slots">

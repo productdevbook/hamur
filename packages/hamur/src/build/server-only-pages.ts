@@ -63,28 +63,45 @@ export const styleImports = (hamur: HamurContext, path: string, file: string): s
     .map((id) => `import ${JSON.stringify(isAbsolute(id) ? importPath(path, id) : id)};\n`)
     .join("")
 
-/** A server-only component or a server island, whose stylesheets reach the browser through no page's module. */
+/** A server-only component, a server island or a component a document names, whose stylesheets reach the browser through no page's module. */
 export interface ServerStyleEntry {
-  kind: "component" | "island"
+  kind: "component" | "island" | "document"
   name: string
   /** The component's own file, which its list is kept under. */
   file: string
 }
 
-/** The server-only components and the server islands of the build. */
-export const serverStyleEntries = (hamur: HamurContext): ServerStyleEntry[] => [
+const serverRendered = (hamur: HamurContext): ServerStyleEntry[] => [
   ...(hamur.adapter?.serverComponent === undefined
     ? []
     : (hamur.serverComponents ?? []).map(({ name, file }): ServerStyleEntry => ({ kind: "component", name, file }))),
   ...(hamur.serverIslands ?? []).map(({ name, file }): ServerStyleEntry => ({ kind: "island", name, file })),
 ]
 
+/** The components documents name, when the build may render one whose chunk the client build does not hold; all of them in dev, whose client entry imports their stylesheets. */
+export const documentStyleEntries = (hamur: HamurContext): ServerStyleEntry[] => {
+  const components = hamur.documentComponents ?? []
+  if (!components.length) return []
+  const needed =
+    hamur.options.dev ||
+    !hamur.options.app.scripts ||
+    generatedPages(hamur).length > 0 ||
+    serverRendered(hamur).length > 0
+  return needed ? components.map(({ name, file }) => ({ kind: "document", name, file })) : []
+}
+
+/** The server-only components, the server islands and the components documents name. */
+export const serverStyleEntries = (hamur: HamurContext): ServerStyleEntry[] => [
+  ...serverRendered(hamur),
+  ...documentStyleEntries(hamur),
+]
+
 /**
- * The module the styles pass builds for `entry`: a server island's own file, and for a server-only component a module of
+ * The module the styles pass builds for `entry`: the own file of a server island or a document's component, and for a server-only component a module of
  * its folder that imports the file, which the import guard hands to the build as it hands it to the component's server wrapper.
  */
 export function serverStyleSource(hamur: HamurContext, { kind, name, file }: ServerStyleEntry): string {
-  if (kind === "island") return file
+  if (kind !== "component") return file
   return writeGenerated(
     join(hamur.options.buildDir, "server-components", `${name}-styles.js`),
     `import ${JSON.stringify(file)};\n`,
@@ -101,6 +118,12 @@ export function serverStyleModule(hamur: HamurContext, { kind, name, file }: Ser
 /** The imports of the stylesheets of every server island, for a module that is not a file, as the dev client entry is; the build links them through each island's own entry. */
 export const serverIslandStyleImports = (hamur: HamurContext): string[] =>
   (hamur.serverIslands ?? []).flatMap(({ file }) =>
+    styleListOf(hamur, file).map((id) => `import ${JSON.stringify(id)};`),
+  )
+
+/** The same of every component a document may name, for the dev client entry and the entry of a single client bundle. */
+export const documentStyleImports = (hamur: HamurContext): string[] =>
+  documentStyleEntries(hamur).flatMap(({ file }) =>
     styleListOf(hamur, file).map((id) => `import ${JSON.stringify(id)};`),
   )
 

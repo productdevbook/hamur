@@ -73,6 +73,46 @@ test("the islands' CSS is linked after the global CSS and before the routes', a 
   ])
 })
 
+test("the stylesheets of document components stand between the layout's and the page's; one that is also another's keeps its place, and each is marked", () => {
+  const css = (name: string, mark = "") => `<link rel="stylesheet" href="/_hamur/${name}"${mark}>`
+  expect(
+    assetTags(
+      {
+        ...assets,
+        css: ["/_hamur/app.css", "/_hamur/global.css"],
+        routeCss: ["/_hamur/root.css", "/_hamur/layout.css", "/_hamur/route.css"],
+        layoutCss: 2,
+        componentCss: ["/_hamur/global.css", "/_hamur/layout.css", "/_hamur/alert.css", "/_hamur/route.css"],
+      },
+      undefined,
+      true,
+    ),
+  ).toEqual([
+    css("app.css"),
+    css("global.css", " data-hamur-component"),
+    css("root.css", " data-hamur-css"),
+    css("layout.css", " data-hamur-css data-hamur-component"),
+    css("alert.css", " data-hamur-component"),
+    css("route.css", " data-hamur-css data-hamur-component"),
+  ])
+})
+
+test("a document component's stylesheet that is also a route's does not move in front of the route around it", () => {
+  const tags = assetTags(
+    {
+      ...assets,
+      css: [],
+      routeCss: ["/_hamur/parent.css", "/_hamur/page.css"],
+      layoutCss: 0,
+      componentCss: ["/_hamur/page.css", "/_hamur/alert.css"],
+    },
+    undefined,
+    true,
+  )
+  expect(tags.map((tag) => /href="\/_hamur\/(\w+)\.css"/.exec(tag)![1])).toEqual(["alert", "parent", "page"])
+  expect(tags[2]).toContain(" data-hamur-css data-hamur-component")
+})
+
 test("without a nonce every tag is what it was", () => {
   expect(importMapTag(importMapText(imports))).toBe(
     `<script type="importmap">{"imports":{"#hamur-chunk/entry":"/_hamur/entry-1.js"}}</script>`,
