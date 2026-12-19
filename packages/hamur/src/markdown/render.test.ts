@@ -231,7 +231,7 @@ test("markdown.headingLinks writes anchors into the AST that renderMarkdownAst p
   expect(prepend.ast[3]).toEqual([
     "h2",
     { id: "a-b" },
-    ["a", { class: "heading-anchor", href: "#a-b", "aria-hidden": "true" }, "#"],
+    ["a", { class: "heading-anchor", href: "#a-b", "aria-hidden": "true", $headingLink: "prepend" }, "#"],
     "A ",
     ["em", {}, "b"],
   ])
