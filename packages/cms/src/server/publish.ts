@@ -976,8 +976,6 @@ interface Told {
   events: EntryWebhook[]
   /** The versions whose passed `unpublish_at` is among them. */
   ended: number[]
-  /** Those ends, as events. */
-  expiries: EntryWebhook[]
 }
 
 /**
@@ -999,8 +997,7 @@ async function eventsOf(
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
-  const expiries: EntryWebhook[] = []
-  if (to <= from && !expired) return { events, ended, expiries }
+  if (to <= from && !expired) return { events, ended }
   const rows = await db.sql<{
     version: number | string
     entry: unknown
@@ -1021,12 +1018,10 @@ async function eventsOf(
   const end = (revision: Revision | undefined, time: number) => {
     if (!revision || revision.ended) return
     const first = ends.find(({ version }) => version === revision.version)
-    const before = events.length
     if (first) events.push(first)
     else if (endedBy(revision, file, time)) add(revision.version, expiryEvent(revision, file))
     else return
     ended.push(revision.version)
-    expiries.push(...events.slice(before))
   }
   const revisionOf = (version: number) => revisions.find((revision) => revision.version === version)
   for (let version = from + 1; version <= to; version++) {
@@ -1035,7 +1030,7 @@ async function eventsOf(
     add(version, entryEvent(revisions, version, file))
   }
   if (expired) end(revisionOf(to), Infinity)
-  return { events, ended, expiries }
+  return { events, ended }
 }
 
 /** Asks for a new search index of a collection a write changed: `cms:search` for one of `cms.search.collections`. */
@@ -1132,21 +1127,18 @@ async function bodiesOf(
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
-  const expiries: EntryWebhook[] = []
   for (const { version: to, announced: from } of deletes) {
     const told = await eventsOf(db, entry, { from, to, expired: false, file, ends })
     const body = await deletedBody(db, { ...entry, version: to }, file)
     events.push(...told.events, ...(body ? [body] : []))
     ended.push(...told.ended)
-    expiries.push(...told.expiries)
   }
   if (announced !== undefined) {
     const told = await eventsOf(db, entry, { from: announced, to: version, expired, file, ends })
     events.push(...told.events)
     ended.push(...told.ended)
-    expiries.push(...told.expiries)
   }
-  return { events, ended, expiries }
+  return { events, ended }
 }
 
 /** The events of the passed `unpublish_at` of the revisions `versions`, of those not told yet. */
@@ -1160,11 +1152,7 @@ async function expiriesOf(
   const told = await Promise.all(
     versions.map((version) => eventsOf(db, entry, { from: version, to: version, expired: true, file, ends })),
   )
-  return {
-    events: told.flatMap(({ events }) => events),
-    ended: told.flatMap(({ ended }) => ended),
-    expiries: told.flatMap(({ expiries }) => expiries),
-  }
+  return { events: told.flatMap(({ events }) => events), ended: told.flatMap(({ ended }) => ended) }
 }
 
 /** Whether a write of the entry after `version` has an event, which the listeners got or will get. */
@@ -1431,7 +1419,7 @@ export interface Sweep {
 
 type Log = NonNullable<Sweep["log"]>
 
-const announcer = (db: Database, sweep: Sweep, log: Log, sent: EntryWebhook[]): NonNullable<Sweep["announce"]> =>
+const announcer = (db: Database, sweep: Sweep, log: Log): NonNullable<Sweep["announce"]> =>
   sweep.announce ??
   ((announcement, expired, marked, late, ends) =>
     announceEntry(db, announcement, {
@@ -1441,7 +1429,7 @@ const announcer = (db: Database, sweep: Sweep, log: Log, sent: EntryWebhook[]): 
       expired,
       files: sweep.files,
       search: sweep.search,
-      webhooks: sweep.webhooks && (async (body) => (await sweep.webhooks!(body), void sent.push(body))),
+      webhooks: sweep.webhooks,
       rebuild: sweep.rebuild,
       log,
       marked,
@@ -1493,24 +1481,11 @@ async function keepAnnounce(
   { tenant, collection, id, version }: Announcement,
   expired: boolean,
   files: MixedCollections["files"] | undefined,
-  sent: readonly EntryWebhook[],
 ): Promise<void> {
   const entry = { tenant, collection, id }
-  const endsOf = async (): Promise<EntryWebhook[]> => {
-    const file = await fileOf(files, entry)
-    const told = new Set(sent.map((body) => JSON.stringify(body)))
-    const owed = told.size
-      ? await unannounced(db, { tenant, collection, id, version }, { expired, late: false })
-      : undefined
-    const own = owed
-      ? (await bodiesOf(db, entry, owed, file, [])).expiries.filter((one) => told.has(JSON.stringify(one)))
-      : []
-    if (!expired) return own
-    const requested = (await expiriesOf(db, entry, [version], file)).events
-    return [...own, ...requested.filter((one) => !own.some(({ version }) => version === one.version))]
-  }
+  const endOf = async () => (await expiriesOf(db, entry, [version], await fileOf(files, entry))).events
   // files that cannot be read failed the announce before it told anything
-  const end = await endsOf().catch(() => [])
+  const end = expired ? await endOf().catch(() => []) : []
   const key = { tenant, id: await retryId("announce", collection, id) }
   await keepRetry(
     db,
@@ -1519,21 +1494,17 @@ async function keepAnnounce(
     JSON.stringify({
       collection,
       id,
-      ...(expired ? { expired: [version] } : {}),
-      ...(end.length ? { ends: end } : {}),
+      ...(expired ? { expired: [version], ends: end } : {}),
     } satisfies OwedAnnounce),
   )
-  while (expired || end.length) {
+  while (expired) {
     const row = await keptRow(db, key)
     const owed = row && (JSON.parse(row.body) as OwedAnnounce)
-    if (!owed) return
-    const has = owed.ends ?? []
-    const newEnds = end.filter((one) => !has.some(({ version }) => version === one.version))
-    if ((!expired || owed.expired?.includes(version)) && !newEnds.length) return
+    if (!owed || owed.expired?.includes(version)) return
     const next = JSON.stringify({
       ...owed,
-      ...(expired && !owed.expired?.includes(version) ? { expired: [...(owed.expired ?? []), version] } : {}),
-      ...(newEnds.length ? { ends: [...has, ...newEnds] } : {}),
+      expired: [...(owed.expired ?? []), version],
+      ends: [...(owed.ends ?? []), ...end],
     } satisfies OwedAnnounce)
     const { changes } =
       await db.run`UPDATE cms_retries SET body = ${next} WHERE tenant_id = ${tenant} AND id = ${key.id} AND body = ${row.body}`
@@ -1567,8 +1538,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const now = sweep.now ?? new Date()
   const holds = sweep.holds ?? (() => true)
   const log = sweep.log ?? useLogger().child({ name: "cms" })
-  const sent: EntryWebhook[] = []
-  const announce = announcer(db, sweep, log, sent)
+  const announce = announcer(db, sweep, log)
   const announcementOf = (row: Due): Announcement => ({
     tenant: row.tenant_id,
     collection: row.collection,
@@ -1606,10 +1576,9 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
   const step = async (row: Due, isExpired: boolean, marked?: () => Promise<void>): Promise<boolean> => {
     const announcement = announcementOf(row)
     const { tenant, collection, id } = announcement
-    sent.length = 0
     const keep = async (): Promise<boolean> => {
       try {
-        await keepAnnounce(db, announcement, isExpired, sweep.files, sent)
+        await keepAnnounce(db, announcement, isExpired, sweep.files)
         return true
       } catch (lost) {
         log.error(
