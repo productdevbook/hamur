@@ -295,7 +295,7 @@ async function commit(
   )
   const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
   const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
-  const usage = "content" in change ? usageOf({ tenant, collection, id, writeId }, change.content) : []
+  const usage = "content" in change ? usageOf(db.dialect, { tenant, collection, id, writeId }, change.content) : []
   const [, written] = await db.batch([
     db.run`${update}`,
     db.run`${revision!}`,
@@ -416,7 +416,7 @@ async function insertRow(
   const redirects = left.flatMap((from) => slugRedirect({ tenant, collection, id: row.id, writeId, now }, from))
   const usage = row.hidden
     ? []
-    : usageOf({ tenant, collection, id: row.id, writeId }, row.content ?? [row.data, row.body])
+    : usageOf(db.dialect, { tenant, collection, id: row.id, writeId }, row.content ?? [row.data, row.body])
   const [, written] = await db.batch([
     db.run`${insert}`,
     db.run`${revision!}`,

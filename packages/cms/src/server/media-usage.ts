@@ -17,11 +17,22 @@ export function listed(bind: Bind, dialect: Dialect, values: readonly string[]):
   return `SELECT value FROM json_each(${bind(json)})`
 }
 
+/** The counter of the bytes a site's media library holds, as SQL. */
+export const METRIC = "'media_bytes'"
+
+/** The site's counter row, locked until the batch ends, so every media write of one site runs after the other. */
+export const lockUsage = (tenant: string): SqlFragment =>
+  statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_usage (tenant_id, metric, value) VALUES (${bind(tenant)}, ${METRIC}, 0) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE value = cms_usage.value" : "ON CONFLICT (tenant_id, metric) DO UPDATE SET value = cms_usage.value"}`,
+  )
+
 /**
  * The statements of an entry's write that make `cms_media_usage` name the files of `content`, its fields and body, for the row
  * `writeId` wrote: a write another one beat changes nothing. Only files of the entry's own site are named.
  */
 export function usageOf(
+  dialect: Dialect,
   entry: { tenant: string; collection: string; id: string; writeId: string },
   content: unknown,
 ): SqlFragment[] {
@@ -34,10 +45,11 @@ export function usageOf(
   const ids = mediaIdsOf(content)
   if (!ids.length) return [clear]
   const add = statement(
-    (bind, dialect) =>
+    (bind) =>
       `INSERT INTO cms_media_usage (tenant_id, media_id, collection, entry_id) SELECT m.tenant_id, m.id, e.collection, e.id FROM cms_entries e JOIN cms_media m ON m.tenant_id = e.tenant_id AND m.status = 'ready' WHERE ${written(bind)} AND m.id IN (${listed(bind, dialect, ids)})`,
   )
-  return [clear, add]
+  // MySQL locks the rows an INSERT ... SELECT reads: without the lock of the media writes first, a save and one of them, or two saves, can deadlock.
+  return dialect === "mysql" ? [lockUsage(entry.tenant), clear, add] : [clear, add]
 }
 
 /** Drops the usage of an entry that is gone, in the batch that deleted it. */

@@ -7,7 +7,7 @@ import { tenantBlobPath } from "./keys.ts"
 import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
-import { listed } from "./media-usage.ts"
+import { listed, lockUsage, METRIC } from "./media-usage.ts"
 import { announced, differs, unannounced, type MediaAnnouncement, type MediaChange } from "./media-writes.ts"
 import { contains, startsWith } from "./text-match.ts"
 import { settingsOf } from "./tenants.ts"
@@ -232,15 +232,6 @@ async function rulesOf({ db, tenant, plans }: MediaSite): Promise<{ limit: numbe
       : [],
   }
 }
-
-const METRIC = "'media_bytes'"
-
-/** The site's counter row, locked until the batch ends, so every media write of one site runs after the other. */
-const lockUsage = (tenant: string) =>
-  statement(
-    (bind, dialect) =>
-      `INSERT INTO cms_usage (tenant_id, metric, value) VALUES (${bind(tenant)}, ${METRIC}, 0) ${dialect === "mysql" ? "ON DUPLICATE KEY UPDATE value = cms_usage.value" : "ON CONFLICT (tenant_id, metric) DO UPDATE SET value = cms_usage.value"}`,
-  )
 
 const whole = (bind: Bind, dialect: Dialect, value: number) =>
   dialect === "postgres" ? `CAST(${bind(value)} AS bigint)` : bind(value)

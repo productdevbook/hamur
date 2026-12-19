@@ -1177,6 +1177,96 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await owed()).toEqual([])
     })
 
+    if (dialect === "mysql")
+      test("a change of a file and a save that names it, or two saves, wait for each other and never deadlock", async () => {
+        /** A second connection whose batches stop before their first statement that starts with `text`, until `go`. */
+        const stopsAt = (text: string) => {
+          let reach!: () => void
+          let go!: () => void
+          const reached = new Promise<void>((resolve) => (reach = resolve))
+          const gone = new Promise<void>((resolve) => (go = resolve))
+          const other = createDatabase("stopped", dialect, async () => {
+            const connector = await open()
+            return {
+              ...connector,
+              transaction: (fn) =>
+                connector.transaction((session) =>
+                  fn({
+                    ...session,
+                    async run(statement, params) {
+                      if (statement.startsWith(text)) {
+                        reach()
+                        await gone
+                      }
+                      return session.run(statement, params)
+                    },
+                  }),
+                ),
+            }
+          })
+          return { other, reached, go }
+        }
+        /** Runs `first` up to `text`, starts `second`, and lets both end. */
+        const beside = async (
+          text: string,
+          first: (other: Database) => Promise<unknown>,
+          second: () => Promise<unknown>,
+        ) => {
+          const { other, reached, go } = stopsAt(text)
+          try {
+            const one = first(other)
+            await Promise.race([reached, one.then(() => Promise.reject(new Error(`no statement starts with ${text}`)))])
+            const two = second()
+            await Bun.sleep(300)
+            go()
+            const ended = await Promise.allSettled([one, two])
+            expect(ended.map((end) => (end.status === "rejected" ? String(end.reason) : end.status))).toEqual([
+              "fulfilled",
+              "fulfilled",
+            ])
+          } finally {
+            go()
+            await other.close()
+          }
+        }
+        const ok = async (path: string, init: Init, over: Database = db) =>
+          expect((await api(path, init, { ...deps, db: () => over })).status).toBe(200)
+        const trash: Init = { method: "DELETE", json: { confirm: true } }
+        const create = (id: string, file: AdminMedia, over: Database = db) =>
+          createEntry({ ...writer(), db: over }, "posts", { id, data: { title: id, cover: file.id } })
+        const save = (version: number, file: AdminMedia, over: Database) =>
+          updateEntry({ ...writer(), db: over }, "posts", "one", { version, data: { title: "One", cover: file.id } })
+        const uses = async (file: AdminMedia) => (await api(`/${file.id}`)).body.uses
+        const USAGE = "INSERT INTO cms_media_usage"
+
+        const file = await upload()
+        await beside(
+          "UPDATE cms_media SET",
+          (other) => ok(`/${file.id}`, trash, other),
+          () => create("one", file),
+        )
+        expect(await uses(file)).toBe(1)
+        await ok(`/${file.id}/restore`, { json: {} })
+        await beside(
+          USAGE,
+          (other) => save(1, file, other),
+          () => ok(`/${file.id}`, trash),
+        )
+        expect(await uses(file)).toBe(1)
+        await beside(
+          USAGE,
+          (other) => save(2, file, other),
+          () => ok(`/${file.id}/delete`, { json: { confirm: true } }),
+        )
+        const next = await upload()
+        await beside(
+          USAGE,
+          (other) => create("two", next, other),
+          () => create("three", next),
+        )
+        expect(await uses(next)).toBe(2)
+      })
+
     test("a queue that refuses the announce leaves the change and its row", async () => {
       const file = await upload()
       const refusing: AdminDeps = {
