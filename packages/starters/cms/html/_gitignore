@@ -1,0 +1,9 @@
+node_modules
+.hamur
+.output
+.env
+.env.*
+!.env.example
+.data/
+.dev.vars
+.wrangler/

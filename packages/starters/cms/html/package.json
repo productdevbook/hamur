@@ -1,0 +1,31 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#app/*": "./app/*",
+    "#shared/*": "./shared/*"
+  },
+  "scripts": {
+    "dev": "hamur dev",
+    "build": "hamur build",
+    "migrate": "hamur db migrate --prod",
+    "preview": "hamur preview",
+    "typecheck": "hamur typecheck",
+    "test": "bun test",
+    "postinstall": "hamur typegen"
+  },
+  "dependencies": {
+    "@hamur/adapter-html": "0.3.3",
+    "@hamur/auth": "0.3.3",
+    "@hamur/blob": "0.3.3",
+    "@hamur/cms": "0.3.3",
+    "@hamur/content": "0.3.3",
+    "@hamur/db": "0.3.3",
+    "hamur": "0.3.3"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.0.2"
+  }
+}
