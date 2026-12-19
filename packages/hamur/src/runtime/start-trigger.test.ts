@@ -200,6 +200,10 @@ function fire(
   return state
 }
 
+async function until(done: () => boolean, ms = 10_000): Promise<void> {
+  for (const end = Date.now() + ms; !done() && Date.now() < end;) await Bun.sleep(5)
+}
+
 /** Waits for the entry the trigger imported to evaluate, settles it and awaits each start, so no import outlives the test. */
 async function finish(settle: () => void, ...starts: StartFunction[]): Promise<void> {
   while (loads() === 0) await Bun.sleep(1)
@@ -217,7 +221,7 @@ test("a hover or focus of an app link imports the entry once; every call returns
   fire("focusin", anchor("/docs/api"))
   const first = startOf()()
   expect(startOf()()).toBe(first)
-  await Bun.sleep(20)
+  await until(() => loads() > 0)
   expect(loads()).toBe(1)
   settle()
   await first
@@ -239,7 +243,7 @@ test("a plain click on an app link is prevented, held and handed over; the start
   const { url, settle } = entry()
   startTrigger(NAME, url, "/docs/")
   expect(fire("click", anchor("/docs/guide")).prevented).toBe(true)
-  await Bun.sleep(20)
+  await until(() => loads() > 0)
   expect(loads()).toBe(1)
   expect(startOf().clicks.stop()?.href).toBe("http://localhost/docs/guide")
   expect(startOf().clicks.stop()).toBeUndefined()
@@ -355,7 +359,7 @@ test("handing the clicks over removes the listeners, so a later click is the nav
   startOf().clicks.stop()
   expect(listeners).toEqual([])
   expect(fire("click", anchor("/docs/guide")).prevented).toBe(false)
-  await Bun.sleep(20)
+  await until(() => loads() > 0)
   expect(loads()).toBe(1)
   settle()
   await startOf()()
@@ -370,7 +374,7 @@ test("with a root id only a link inside that root starts the app", async () => {
   await Bun.sleep(20)
   expect(loads()).toBe(0)
   expect(fire("click", inside).prevented).toBe(true)
-  await Bun.sleep(20)
+  await until(() => loads() > 0)
   expect(loads()).toBe(1)
   settle()
   await startOf()()
@@ -381,7 +385,7 @@ test("an entry that did not start rejects the start, and a click still held load
   startTrigger(NAME, url, "/docs/")
   fire("click", anchor("/docs/guide"))
   await expect(startOf()()).rejects.toThrow("[hamur] the app did not start")
-  await Bun.sleep(20)
+  await until(() => assigned.length > 0 && listeners.length === 0)
   expect(assigned).toEqual(["http://localhost/docs/guide"])
   expect(listeners).toEqual([])
 })
@@ -451,13 +455,13 @@ test("the idle callback links nothing until no resource of the page finished for
     idles[0]!.run()
     expect(appended).toEqual([])
     expect(idles).toHaveLength(1)
-    await Bun.sleep(50)
+    await until(() => idles.length > 1)
     expect(idles).toHaveLength(2)
     now = 1950
     observed!({ getEntries: () => [{ responseEnd: 1460 }] })
     idles[1]!.run()
     expect(appended).toEqual([])
-    await Bun.sleep(30)
+    await until(() => idles.length > 2)
     expect(idles).toHaveLength(3)
     now = 1970
     idles[2]!.run()
@@ -486,7 +490,7 @@ test("on a document already loaded the idle callback is asked at once, and witho
   holder.requestIdleCallback = undefined
   startTrigger(NAME, entry().url, "/docs/", null, FILES.slice(0, 1))
   expect(appended).toEqual([])
-  await Bun.sleep(10)
+  await until(() => appended.length > 0)
   expect(appended.map((link) => link.href)).toEqual(["http://localhost/_hamur/e.js"])
 })
 
@@ -550,11 +554,12 @@ const render = (value?: unknown) => {
   }
 }
 
-/** Runs the idle callback and waits for the graph's import and walk to settle. */
-async function idleWalk(): Promise<void> {
+/** Runs the idle callback and waits for the `links` the walk appends, or without a number for 30 ms in which it may append some. */
+async function idleWalk(links?: number): Promise<void> {
   load()
   for (const idle of idles) idle.run()
-  await Bun.sleep(30)
+  if (links === undefined) await Bun.sleep(30)
+  else await until(() => appended.length >= links)
 }
 
 test("at idle the graph is read and its chunks are linked in __hamur_render's order, with the import map's integrity, the nonce and crossorigin; none is evaluated", async () => {
@@ -564,7 +569,7 @@ test("at idle the graph is read and its chunks are linked in __hamur_render's or
   const names = ["guide", "app:root", "layout:docs", "missing"]
   render(names)
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph, as: "fetch" }], "anonymous", graph)
-  await idleWalk()
+  await idleWalk(6)
   const trigger = appended.map((link) => link.href)
   expect(trigger[0]).toBe(graph)
   expect(appended[0]).toMatchObject({ rel: "preload", as: "fetch", attributes: { crossorigin: "anonymous" } })
@@ -599,7 +604,7 @@ test("the render walk links nothing without the attribute or with a null graph, 
   idles = []
   render(["missing"])
   startTrigger(NAME, entry().url, "/docs/", null, [{ url: graph }], null, graph)
-  await idleWalk()
+  await idleWalk(2)
   expect(appended.map((link) => link.href)).toEqual([graph, `${folder}fe.js`])
 })
 
@@ -656,6 +661,6 @@ test("a walk that began finishes when a hover starts the app while the graph loa
   for (const idle of idles) idle.run()
   fire("pointerover", anchor("/docs/guide"))
   await finish(settle, startOf())
-  await Bun.sleep(30)
+  await until(() => appended.length >= 5)
   expect(appended.length).toBe(5)
 })
