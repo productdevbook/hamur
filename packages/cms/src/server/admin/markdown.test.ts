@@ -58,11 +58,10 @@ test("a source that does not parse names its line", async () => {
 test("what the visual editor does not add is refused with its line", async () => {
   const url = "a path, or a URL of http"
   for (const [markdown, message] of [
-    ['One\n\n<div onclick="x()">a</div>', 'Line 3: Raw HTML is not taken: <div onclick="x()">a</div>;'],
-    ["One <img src=x onerror=x()>", "Line 1: Raw HTML is not taken: <img src=x onerror=x()>;"],
+    ['One\n\n<div onclick="x()">a</div>', 'Line 3: Raw HTML is not taken: <div onclick="x()">a</div>'],
     ["One\n\n[a](javascript:alert)", `Line 3: A link is ${url}, https, mailto, tel or sms (got "javascript:alert")`],
     ["![a](data:text/html)", `Line 1: An image is ${url} or https (got "data:text/html")`],
-    ['[a]{onclick="x()"}', 'Line 1: "onclick" cannot be an attribute of a span'],
+    ['[a]{onclick="x()"}', 'Line 1: "onclick" cannot be an attribute of "span"'],
     ["One\n\n::script-tag", "Line 3: ScriptTag is no block of this site:"],
     ['::wild{a="1"}', "Line 1: Wild is no block of this site:"],
     ['One\n\n::callout{type="tip" onclick="x()"}', 'Line 3: "onclick" is not a prop Callout declares'],
@@ -71,6 +70,49 @@ test("what the visual editor does not add is refused with its line", async () =>
     expect([status, String(text).slice(0, message!.length)]).toEqual([422, message!])
   }
 })
+
+test("HTML within a line is text, as it is for the parser", async () => {
+  expect(await read("One <img src=x onerror=x()>")).toEqual([["p", {}, "One <img src=x onerror=x()>"]])
+})
+
+test("the document in a prop holds what the body may hold, refused with the place of the prop", async () => {
+  const items = (...nodes: MdNode[]) => `::callout{:items='${JSON.stringify(["root", {}, ...nodes])}'}`
+  const place = "children[0].props.items.children[0]"
+  const link: MdNode = ["p", {}, ["a", { href: "javascript:x" }, "a"]]
+  for (const [node, message] of [
+    [["html", {}, "<b>x</b>"], `${place}: Raw HTML is not taken: <b>x</b>`],
+    [link, `${place}.children[0]: A link is a path`],
+    [["p", { onclick: "x()" }, "a"], `${place}: "onclick" cannot be an attribute of "p"`],
+    [["wild", {}], `${place}: Wild is no block of this site`],
+    [["Script", {}], `${place}: "Script" is not a Markdown element`],
+  ] as Array<[MdNode, string]>)
+    expect(await refused(items(node))).toEqual([422, expect.stringContaining(message)])
+  const stored: MdNode = ["callout", { items: ["root", {}, link] }]
+  expect(await read(items(link), stored)).toEqual([stored])
+})
+
+test("the work of a source grows with its length", async () => {
+  const time = async (source: string) => {
+    let best = Infinity
+    for (let run = 0; run < 3; run++) {
+      const started = performance.now()
+      await read(source).catch(() => {})
+      best = Math.min(best, performance.now() - started)
+    }
+    return best
+  }
+  for (const source of [
+    (size: number) => `${"[a]{".repeat(size)}}`,
+    (size: number) =>
+      `${Array.from({ length: size }, (_, index) => `[x${index}]: /a\n`).join("")}\n${"[b]{.c} ".repeat(size)}`,
+    (size: number) => `\`\`\`a ${"[".repeat(8 * size)}\n`,
+    (size: number) => `${"- ".repeat(8 * size)}a\n${"\n".repeat(8 * size)}`,
+  ]) {
+    const [small, large] = [await time(source(4_000)), await time(source(32_000))]
+    // real clock: how the time grows is the behaviour under test; eight times the source takes 64 times as long when it is not linear
+    expect(large / small).toBeLessThan(32)
+  }
+}, 60_000)
 
 test("what the entry holds already is kept, and nothing beside it", async () => {
   const html: MdNode = ["html", {}, "<div>x</div>\n"]

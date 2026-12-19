@@ -1,18 +1,9 @@
 import { parseMarkdown, type MdElement, type MdRoot, type ParseMarkdownOptions } from "hamur/markdown"
 import { createError } from "hamur/server"
 import { DiagnosticError } from "hamur/server/internal"
-import {
-  ACTING_SLOTS,
-  allowedBlock,
-  componentName,
-  documentElements,
-  documentProblem,
-  IMAGE_SCHEMES,
-  isComponent,
-  safeUrl,
-} from "../../body.ts"
+import { allowedBlock, componentName, isComponent, placeText, type Problem } from "../../body.ts"
 import { assertEntryFits } from "../entry-size.ts"
-import { keptKey, storedElements } from "../props.ts"
+import { contentProblem, keptIn, walkDocuments, type StoredEntry } from "../props.ts"
 import type { AdminBlock } from "./types.ts"
 
 /** The `markdown` options of the app that say how a text is read; `u` and `math` are never made, as no save takes them. */
@@ -44,51 +35,12 @@ async function parsed(source: string, syntax: MarkdownSyntax): Promise<MdRoot> {
   }
 }
 
-const htmlOf = (node: MdElement) =>
-  node
-    .slice(2)
-    .filter((child) => typeof child === "string")
-    .join("")
-    .trim()
-
-/** What an element has in common with a stored one to be kept, whatever the checks say of it. */
-function identityOf(node: MdElement): string | undefined {
-  const [tag, props] = node
-  if (tag === "html") return `html ${htmlOf(node)}`
-  if (tag === "a") return `a ${props.href}`
-  if (tag === "img") return `img ${props.src}`
-  return keptKey(node)
-}
-
-/** Why the visual editor would not add `node`, and the texts it may stand as in the source. */
-function problemOf(node: MdElement, blocks: readonly AdminBlock[]): { message: string; texts: string[] } | undefined {
-  const [tag, props] = node
-  if (tag === "html") {
-    const html = htmlOf(node)
-    const [first = ""] = html.split("\n")
-    if (html === "") return undefined
-    return {
-      message: `Raw HTML is not taken: ${first.slice(0, 60)}; write "\\<" for a "<" in a text`,
-      texts: [html, first],
-    }
-  }
-  if (tag === "a" && typeof props.href === "string" && !safeUrl(props.href))
-    return {
-      message: `A link is a path, or a URL of http, https, mailto, tel or sms (got ${JSON.stringify(props.href)})`,
-      texts: [props.href],
-    }
-  if (tag === "img" && !(typeof props.src === "string" && props.src !== "" && safeUrl(props.src, IMAGE_SCHEMES)))
-    return {
-      message: `An image is a path, or a URL of http or https (got ${JSON.stringify(props.src ?? "")})`,
-      texts: typeof props.src === "string" && props.src !== "" ? [props.src] : [],
-    }
-  if (tag === "span") {
-    const name = Object.keys(props).find((key) => /^on/i.test(key) || ACTING_SLOTS.has(key.toLowerCase()))
-    return name === undefined
-      ? undefined
-      : { message: `${JSON.stringify(name)} cannot be an attribute of a span`, texts: [name] }
-  }
-  if (!isComponent(tag)) return undefined
+/** Why the block `node` is would not be added, and the texts it may stand as in the source. */
+function blockProblem(
+  node: MdElement,
+  blocks: readonly AdminBlock[],
+): { message: string; texts: string[] } | undefined {
+  const [tag] = node
   const component = componentName(tag)
   const declared = blocks.find(({ name }) => name === tag)?.props
   if (!declared)
@@ -121,7 +73,7 @@ function lineOf(source: string, texts: readonly string[]): number | undefined {
 /**
  * The nodes of `markdown`, the source of a document in the editor. Throws a 422 that names the line where it does not parse, or where it holds
  * what the visual editor does not add: raw HTML, a link or an image of another scheme, a component that is no block, or a prop it does not
- * declare. What `stored`, the entry as it is, holds already is kept. A save checks the document again, the values of its props too.
+ * declare, in the props of a component too, whose place it names. What `stored`, the entry as it is, holds already is kept. A save checks the document again, the values of its props too.
  */
 export async function readMarkdown(
   markdown: string,
@@ -132,25 +84,24 @@ export async function readMarkdown(
   }: {
     syntax: MarkdownSyntax
     blocks: readonly AdminBlock[]
-    stored(): Promise<{ data: unknown; body: unknown } | undefined>
+    stored: StoredEntry
   },
 ): Promise<MdRoot> {
   assertEntryFits({ markdown })
   const source = markdown.replace(/\r\n?/g, "\n")
   const ast = await parsed(source, syntax)
-  const problem = documentProblem(ast, [])
-  if (problem) throw refusal(problem.message)
-  let kept: Set<string | undefined> | undefined
-  for (const { node } of documentElements(ast, () => [])) {
-    const found = problemOf(node, blocks)
-    if (!found) continue
-    if (!kept) {
-      const entry = await stored()
-      kept = new Set(storedElements([entry?.body, entry?.data]).map(identityOf))
-    }
-    const identity = identityOf(node)
-    if (identity === undefined || !kept.has(identity)) throw refusal(found.message, lineOf(source, found.texts))
-  }
+  const isKept = keptIn(stored)
+  const refused = ({ message, path }: Problem, texts: string[] = []) =>
+    refusal(path.includes("props") ? `${placeText(path)}: ${message}` : message, lineOf(source, texts))
+  const { document } = walkDocuments(async (node, at) => {
+    const content = isComponent(node[0]) ? undefined : contentProblem(node)
+    const problem = isComponent(node[0]) ? blockProblem(node, blocks) : content && { ...content, texts: [content.text] }
+    return problem && !(await isKept(node))
+      ? refused({ message: problem.message, path: at() }, problem.texts)
+      : undefined
+  }, refused)
+  const problem = await document({ value: ast, at: [], required: false }, () => [])
+  if (problem) throw problem
   assertEntryFits({ body: ast })
   return ast
 }
