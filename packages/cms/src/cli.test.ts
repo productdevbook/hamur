@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { loadRows } from "../../hamur/src/cli/diagnostic.ts"
@@ -435,13 +435,45 @@ test.each([[["--to", "site.tar.gz"]], [["--to=site.tar.gz"]]])(
 )
 
 test(
+  "hamur cms import reads the file where it was typed, and asks the site --to names",
+  async () => {
+    const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
+    const calls: string[] = []
+    await using server = Bun.serve({
+      port: 0,
+      fetch(request) {
+        calls.push(new URL(request.url).pathname)
+        return Response.json({ message: "Unauthorized" }, { status: 401 })
+      },
+    })
+    const folder = await realpath(await mkdtemp(join(tmpdir(), "cms-cli-")))
+    try {
+      await cp(join(import.meta.dir, "../tests/fixtures/wordpress.xml"), join(folder, "export.xml"))
+      const dry = await hamurIn(folder, "cms", "import", "wxr", "export.xml", app.root, "--dry-run")
+      expect([dry.err, dry.code]).toEqual(["", 0])
+      expect(dry.out).toContain("would import 6 posts, 3 pages, 2 media; 1 shortcode left as text")
+      const origin = `http://localhost:${server.port}`
+      await loadRows(["HAMUR_E7134"], app.root)
+      const to = ["--to", origin, "--token", "t"]
+      const real = await hamurIn(folder, "cms", "import", "wxr", "export.xml", app.root, ...to)
+      expect(real.code).toBe(1)
+      expect(real.err).toBe(failureText("HAMUR_E7134", `hamur cms import: ${origin} answered 401: Unauthorized`))
+      expect(calls).toEqual(["/admin/api/collections"])
+    } finally {
+      await rm(folder, { recursive: true, force: true })
+    }
+  },
+  TIMEOUT,
+)
+
+test(
   "another subcommand is refused",
   async () => {
     const app = await appOf(["content", "db", "auth", "blob", "cms"], true)
     const result = await hamur("cms", "sync", app.root)
     expect(result.code).toBe(2)
     expect(result.err).toBe(
-      failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use init, migrate, pull or export'),
+      failureText("HAMUR_E0073", 'Unknown command "hamur cms sync"; use init, migrate, pull, export or import'),
     )
   },
   TIMEOUT,

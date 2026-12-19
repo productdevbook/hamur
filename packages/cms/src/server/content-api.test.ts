@@ -5,6 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { ContentEntry } from "@hamur/content"
 import { bypassCache, defineMiddleware, useDraftMode, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
+import { createSite } from "../import/site.ts"
+import { importWordPress, TYPES } from "../import/wordpress.ts"
 import { createAppHandler } from "../../../hamur/src/runtime/handler.ts"
 import { functionInternals } from "../../../hamur/src/runtime/function.ts"
 import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
@@ -33,6 +35,7 @@ import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { setupOpenAPI } from "../build/openapi.ts"
+import { answerAdminApi, answerRefusal } from "./admin/api.ts"
 import type { AdminDeps } from "./admin/types.ts"
 import { createCollection, createCollectionReader } from "./collections.ts"
 import { asksDrafts, createEntriesApi, type EntriesApiOptions } from "./entries-api.ts"
@@ -303,6 +306,12 @@ function serve(maxValues?: number, routeRules: Record<string, unknown> = {}, tak
               ),
             },
             { route: "/revoke", handler: json((event) => revokeAccessToken(event, event.url.searchParams.get("id")!)) },
+            {
+              route: "/admin/**",
+              handler: defineMiddleware(({ event }) =>
+                asToken(event, () => answerAdminApi(event, deps)).catch(answerRefusal),
+              ),
+            },
             { route: "/draft", handler: json(async (event) => useDraftMode(event).enable()) },
             { route: "/write", handler: json(write) },
             { route: "/writes", handler: json(writes) },
@@ -1159,6 +1168,95 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
       expect(await count("/api/_cms/posts?drafts=1", await token("ada"))).toBe(2)
       expect(await count("/api/_cms/posts", headers)).toBe(1)
       expect((await call("/api/_cms/posts?drafts=1")).status).toBe(401)
+    })
+
+    describe("an import from WordPress", () => {
+      const item = (id: number, name: string, status: string, content = "") => `<item>
+        <title>${name}</title><link>https://old.test/2024/${name}/</link><content:encoded>${content}</content:encoded>
+        <wp:post_id>${id}</wp:post_id><wp:post_date_gmt>2024-05-01 09:00:00</wp:post_date_gmt>
+        <wp:post_name>${name}</wp:post_name><wp:status>${status}</wp:status><wp:post_type>post</wp:post_type></item>`
+      const text = `<rss><channel><wp:wxr_version>1.2</wp:wxr_version><wp:base_blog_url>https://old.test</wp:base_blog_url>
+        ${item(1, "hello", "publish", '&lt;img src="/wp-content/uploads/2024/05/cat.png" onerror="x()"&gt;')}
+        ${item(2, "secret", "private")}${item(3, "old", "trash")}</channel></rss>`
+      const run = async (scopes: string[]) => {
+        const { authorization } = await token("ada", scopes)
+        const lines: string[] = []
+        const fail = (problem: string) => new Error(problem)
+        const site = createSite({
+          url: "https://a.test",
+          adminPath: "/admin",
+          token: authorization!.slice("Bearer ".length),
+          fail,
+          send: async (url, init) => {
+            const upload = /\/up\/(.+)$/.exec(url)?.[1]
+            if (upload === undefined) return fetchApp(new Request(url, init))
+            await blobs.put(`a/.media/${upload}`, await new Response(init.body).bytes())
+            return new Response(null, { status: 204 })
+          },
+        })
+        const code = await importWordPress({
+          read: () => new Blob([text]).stream(),
+          types: new Map(TYPES),
+          prefixes: new Map(),
+          site,
+          send: async () => new Response(TAGGED),
+          out: (line) => void lines.push(line),
+          failFile: fail,
+          failSite: fail,
+        })
+        return [code, lines.at(-1)]
+      }
+      beforeEach(async () => {
+        for (const table of ["cms_redirects", "cms_redirect_sets"]) await db.exec(`delete from ${table}`)
+      })
+
+      test("is written by the writes of an editor, once however often it runs", async () => {
+        expect(await run(["cms:import"])).toEqual([0, "imported 3 posts, 0 pages, 1 media"])
+        const [file] = await db.sql<{ id: string; name: string }>`select id, name from cms_media`
+        expect(file!.name).toMatch(/^cat-[0-9a-f]{12}\.png$/)
+        const rows = async () =>
+          (
+            await db.sql<{ path: string; status: string; trashed_at: unknown; body: unknown }>`
+              select path, status, trashed_at, body from cms_entries order by id`
+          ).map(({ path, status, trashed_at, body }) => [path, status, trashed_at !== null, JSON.stringify(body)])
+        const before = await rows()
+        expect(before.map((row) => row.slice(0, 3))).toEqual([
+          ["/posts/hello", "published", false],
+          ["/posts/secret", "draft", false],
+          ["/posts/old", "draft", true],
+        ])
+        expect(before[0]![3]).toContain(`/_hamur/cms/media/${file!.id}`)
+        expect(before[0]![3]).not.toContain("onerror")
+        expect(await db.sql`select from_path, to_path, source from cms_redirects`).toEqual([
+          { from_path: "/2024/hello", to_path: "/posts/hello", source: "manual" },
+        ])
+        expect(await run(["cms:import"])).toEqual([0, "imported 0 posts, 0 pages, 0 media; skipped 3 (exists)"])
+        expect(await rows()).toEqual(before)
+        expect(await db.sql`select id from cms_media`).toHaveLength(1)
+      })
+
+      test("needs a token with the scope cms:import, which opens nothing else of the admin", async () => {
+        for (const scopes of [[], ["cms:export"], ["cms:write"]])
+          await expect(run(scopes)).rejects.toThrow(
+            'answered 403: An access token asks this of the admin only with the scope "cms:import"',
+          )
+        const headers = await token("ada", ["cms:import"])
+        const ask = async (method: string, path: string) =>
+          (await call(`/admin/api/${path}`, { method, headers, ...(method === "GET" ? {} : { json: {} }) })).status
+        expect(await ask("GET", "collections")).toBe(200)
+        expect(await ask("GET", "media")).toBe(200)
+        for (const [method, path] of [
+          ["GET", "redirects"],
+          ["DELETE", "redirects"],
+          ["POST", "collections"],
+          ["GET", "settings"],
+          ["PATCH", "settings"],
+          ["POST", "invites"],
+          ["DELETE", "media/x"],
+          ["GET", "exports"],
+        ] as const)
+          expect([method, path, await ask(method, path)]).toEqual([method, path, 403])
+      })
     })
 
     if (maxValues !== undefined) {
