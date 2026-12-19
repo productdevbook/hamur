@@ -113,6 +113,13 @@
           "react",
           "html"
         ]
+      },
+      {
+        "name": "cms",
+        "description": "Pages and posts edited in an admin, on SQLite or Cloudflare D1 and R2",
+        "libraries": [
+          "html"
+        ]
       }
     ],
     "templateVersions": {

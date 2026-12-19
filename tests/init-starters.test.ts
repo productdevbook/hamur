@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
-import { linkPackages } from "./utils/app.ts"
+import { linkPackages, serveOutput } from "./utils/app.ts"
 import { posix } from "./utils/paths.ts"
 
 const STARTERS = join(import.meta.dir, "../packages/starters")
@@ -76,6 +76,7 @@ test("hamur.starters lists basic and each starter.json of packages/starters, and
     "i18n",
     "realtime",
     "saas",
+    "cms",
   ])
 })
 
@@ -136,6 +137,31 @@ describe("each (starter, library) pair: init from the packed tarball, build, and
 
           await linkPackages(dir)
           await build(await createContext({ rootDir: dir }))
+          const { dependencies } = (await Bun.file(join(dir, "package.json")).json()) as {
+            dependencies: Record<string, string>
+          }
+          if (dependencies["@hamur/db"] !== undefined) {
+            const migrated = Bun.spawn([process.execPath, bin, "db", "migrate", "--prod"], {
+              cwd: dir,
+              stdout: "pipe",
+              stderr: "pipe",
+              env: { ...process.env },
+            })
+            const [out, err, exit] = await Promise.all([
+              new Response(migrated.stdout).text(),
+              new Response(migrated.stderr).text(),
+              migrated.exited,
+            ])
+            expect({ exit, text: exit === 0 ? "" : out + err }).toEqual({ exit: 0, text: "" })
+            // its database is below the folder it runs in
+            const served = await serveOutput(dir, "bun")
+            try {
+              expect((await fetch(served.origin, { headers: { accept: "text/html" } })).status).toBe(200)
+            } finally {
+              await served.stop()
+            }
+            return
+          }
           const mod = (await import(join(dir, ".output/server/index.mjs"))) as {
             default: { fetch(request: Request): Promise<Response> }
           }
