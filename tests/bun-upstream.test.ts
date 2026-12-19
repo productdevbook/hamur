@@ -479,6 +479,7 @@ describe("what Bun still does wrong: when one fails, Bun has fixed it and our wo
     }
   })
 
+  // oven-sh/bun#51238
   // A file replaced by a rename leaves Bun's watch list, and only a load that succeeds puts it back. On Linux the watch of its directory names it too.
   describe("a file whose onLoad threw after a rename replaced it is watched no more on macOS and Windows", () => {
     for (const broken of ["by rename", "in place"] as const)
