@@ -105,6 +105,48 @@ browserDescribe("Bun on its own, a virtual module of two importers (oven-sh/bun#
   )
 })
 
+browserDescribe("Bun on its own, an onResolve of one namespace (oven-sh/bun#50146)", () => {
+  let server: BunPage
+  beforeAll(async () => {
+    server = await bunPage(
+      {
+        "entry.ts": 'import "./page.ts"\n',
+        "page.ts": shown("page", 'import "./library.ts"\nimport "virtual:made"'),
+        "library.ts": counted("library"),
+        "other.ts": counted("other"),
+      },
+      {
+        plugin: `export default {
+  name: "virtual",
+  setup(build: Bun.PluginBuilder) {
+    build.onResolve({ filter: /^virtual:/ }, ({ path }) => ({ path: path.slice("virtual:".length), namespace: "virtual" }))
+    build.onResolve({ filter: /.*/, namespace: "virtual" }, () => ({ path: import.meta.dir + "/other.ts" }))
+    build.onLoad({ filter: /./, namespace: "virtual" }, () => ({ contents: 'import "./library.ts"', loader: "ts" }))
+  },
+}
+`,
+      },
+    )
+  }, SERVER_TIMEOUT)
+  afterAll(() => server?.stop())
+
+  browserTest(
+    "it answers for the imports of the virtual module and for none of a file",
+    { label: "bun-resolve-namespace", origin: () => server.origin },
+    async (page) => {
+      await page.gotoScriptFree("/")
+      await editTwice(page, server.root, "page.ts", "page")
+      expect({
+        page: await runs(page, "page"),
+        library: await runs(page, "library"),
+        other: await runs(page, "other"),
+      }).toEqual({ page: 3, library: 1, other: 1 })
+      expect(page.documents).toHaveLength(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
+})
+
 browserDescribe("Bun on its own, a file a plugin puts in an import's place (oven-sh/bun#47398)", () => {
   let server: BunPage
   beforeAll(async () => {

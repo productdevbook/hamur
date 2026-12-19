@@ -2055,7 +2055,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6603](/errors/HAMUR_E6603) | A Vite plugin asks for the file name of an asset that was not emitted |  |
 | [HAMUR_W6604](/errors/HAMUR_W6604) | A Vite plugin's config() returns a key Hamur does not read |  |
 | [HAMUR_W6605](/errors/HAMUR_W6605) | A Vite plugin has a hook that @hamur/vite-compat does not run |  |
-| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import |  |
+| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import | retired |
 
 ## @hamur/mail (6701 – 6800)
 

@@ -63,8 +63,9 @@ test("development.allowedHosts lets the dev server answer a name, and no other",
 }, 60_000)
 
 // oven-sh/bun#50146
-test("an onResolve with a namespace runs for the imports of a module in it", async () => {
-  const importers: string[] = []
+test("an onResolve with a namespace runs for every import of a module in it and for none of a file", async () => {
+  const root = await folder({ "file.ts": 'import "./beside.ts"\n', "beside.ts": 'console.log("beside ran")\n' })
+  const asked: string[] = []
   const result = await Bun.build({
     entrypoints: ["virtual:entry"],
     throw: false,
@@ -73,12 +74,12 @@ test("an onResolve with a namespace runs for the imports of a module in it", asy
         name: "virtual",
         setup(build) {
           build.onResolve({ filter: /^virtual:entry$/ }, () => ({ path: "entry", namespace: "virtual" }))
-          build.onResolve({ filter: /^virtual:dep$/, namespace: "virtual" }, ({ namespace }) => {
-            importers.push(namespace)
-            return { path: "dep", namespace: "virtual" }
+          build.onResolve({ filter: /.*/, namespace: "virtual" }, ({ path, namespace }) => {
+            asked.push(`${namespace} ${path}`)
+            return path === "virtual:dep" ? { path: "dep", namespace: "virtual" } : { path: join(root, "file.ts") }
           })
           build.onLoad({ filter: /^entry$/, namespace: "virtual" }, () => ({
-            contents: 'import "virtual:dep"',
+            contents: 'import "virtual:dep"; import "./anything.ts"',
             loader: "js",
           }))
           build.onLoad({ filter: /^dep$/, namespace: "virtual" }, () => ({
@@ -90,8 +91,10 @@ test("an onResolve with a namespace runs for the imports of a module in it", asy
     ],
   })
   expect(result.logs.map(String)).toEqual([])
-  expect(new Set(importers)).toEqual(new Set(["virtual"]))
-  expect(await result.outputs[0]!.text()).toContain("dep ran")
+  expect([...new Set(asked)].sort()).toEqual(["virtual ./anything.ts", "virtual virtual:dep"])
+  const text = await result.outputs[0]!.text()
+  expect(text).toContain("dep ran")
+  expect(text).toContain("beside ran")
 })
 
 // oven-sh/bun#8994

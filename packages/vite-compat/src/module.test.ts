@@ -61,19 +61,14 @@ function capture(
   return captured
 }
 
-async function resolveWith(
-  captured: Captured,
-  path: string,
-  importer = "/app/app/pages/index.ts",
-  _namespace = "file",
-) {
+async function resolveWith(captured: Captured, path: string, importer = "/app/app/pages/index.ts", namespace = "file") {
   for (const { constraints, callback } of captured.resolves) {
-    if (constraints.namespace !== undefined && constraints.namespace !== "file") continue
+    if (constraints.namespace !== undefined && constraints.namespace !== namespace) continue
     if (!constraints.filter.test(path)) continue
     const out = await callback({
       path,
       importer,
-      namespace: "file",
+      namespace,
       resolveDir: "/app/app/pages",
       kind: "import-statement",
     } as OnResolveArgs)
@@ -464,33 +459,6 @@ test("an unsupported hook logs once per plugin and hook, and a resolveId without
         ),
     ),
   ])
-  const dev = await warnings(() =>
-    context(
-      [
-        plugin,
-        { name: "filtered", resolveId: { filter: { id: /^virtual:/ }, handler: () => null } },
-        { name: "glob", resolveId: { filter: { id: "virtual:*" }, handler: () => null } },
-        { name: "flagged", resolveId: { filter: { id: /^virtual:x$/i }, handler: () => null } },
-      ],
-      { dev: true },
-    ),
-  )
-  const line = (name: string) =>
-    expect.stringContaining(
-      "[hamur] " +
-        diagnostic(
-          {
-            code: "HAMUR_W6606",
-            message: `vite plugin "${name}" resolves every import, so each edit reloads the page. A resolveId hook filter avoids it`,
-          },
-          {},
-        ),
-    )
-  expect(dev.filter((entry) => entry.includes("HAMUR_W6606"))).toEqual([
-    line("unocss:global"),
-    line("glob"),
-    line("flagged"),
-  ])
 })
 
 test("buildStart, buildEnd and closeBundle run on build:before, build:done and close", async () => {
@@ -728,15 +696,26 @@ test("a vite-namespace module's imports resolve from the importer's folder and t
   expect(await resolveWith(client, "../dep.ts", join(app.root, "app/pages/other.ts"))).toBeUndefined()
 })
 
-test("in hamur dev the client has no onResolve for every import of a plugin whose resolveId has a filter, and the server has one", async () => {
-  const { hamur } = await context(
-    { name: "x", resolveId: { filter: { id: /^virtual:/ }, handler: () => null }, load: () => null },
-    { dev: true },
+test("in hamur dev the client leaves a vite-namespace module's packages to Bun, the server does not, and hot updates stay on", async () => {
+  const { app, hamur } = await context(
+    {
+      name: "x",
+      resolveId: (source: string) => (source === "virtual:a" ? "\0a" : null),
+      load: () => null,
+    },
+    { dev: true, files: { "app/dep.ts": "export default 1;" } },
   )
-  const matching = (captured: Captured) =>
-    captured.resolves.filter(({ constraints }) => constraints.filter.test("react")).length
-  expect(matching(capture(bunPlugin(hamur, "x")))).toBe(0)
-  expect(matching(capture(bunPlugin(hamur, "x"), { target: "bun", define: { "import.meta.server": "true" } }))).toBe(1)
+  const importer = join(app.root, "app/pages/index.ts")
+  const client = capture(bunPlugin(hamur, "x"))
+  const server = capture(bunPlugin(hamur, "x"), { target: "bun", define: { "import.meta.server": "true" } })
+  for (const side of [client, server]) {
+    expect(await resolveWith(side, "virtual:a", importer)).toEqual({ path: "a", namespace: "vite" })
+    expect(await resolveWith(side, "../dep.ts", "a", "vite")).toEqual({ path: join(app.root, "app/dep.ts") })
+  }
+  const packages = (side: Captured) =>
+    side.resolves.filter(({ constraints }) => constraints.namespace === "vite" && constraints.filter.test("react"))
+      .length
+  expect([packages(client), packages(server)]).toEqual([0, 1])
   expect(hamur.options.devServer.hmr).toBe(true)
 })
 
