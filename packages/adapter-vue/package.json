@@ -10,6 +10,8 @@
     ".": "./src/index.ts",
     "./adapter": "./src/adapter.ts",
     "./diagnostics": "./src/diagnostics.ts",
+    "./markdown": "./src/markdown.ts",
+    "./markdown-tree": "./src/markdown-tree.ts",
     "./error-page": "./src/components/DefaultErrorPage.vue",
     "./runtime/server": "./src/runtime/server.ts",
     "./runtime/client": "./src/runtime/client.ts",

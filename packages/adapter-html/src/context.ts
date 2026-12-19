@@ -172,6 +172,24 @@ export function repaintWithData(count: number): void {
   }
 }
 
+/** The documents the paint in progress and the one before it showed, by the entry and the order they render in. */
+let documents = { paint: 0, shown: new Map<string, unknown>(), before: new Map<string, unknown>() }
+let documentPlaces = new Map<string, number>()
+
+/** Keeps what a document shows in this paint; for one whose files load, `shown` unset, gives what the paint before showed in its place. */
+export function keepDocument<T>(entry: string | undefined, shown: T | undefined): T | undefined {
+  if (documents.paint !== paints) {
+    documents = { paint: paints, shown: new Map(), before: documents.shown }
+    documentPlaces = new Map()
+  }
+  const at = documentPlaces.get(entry ?? "") ?? 0
+  documentPlaces.set(entry ?? "", at + 1)
+  const place = `${entry ?? ""} ${at}`
+  const kept = shown ?? (documents.before.get(place) as T | undefined)
+  if (kept) documents.shown.set(place, kept)
+  return kept
+}
+
 export function isRepaintingWithData(): boolean {
   return keepingData
 }

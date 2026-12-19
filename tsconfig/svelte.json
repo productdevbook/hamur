@@ -23,6 +23,8 @@
       "@hamur/og-image/svelte": ["../packages/og-image/src/adapters/svelte.ts"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
+      "@hamur/adapter-svelte/markdown": ["../packages/adapter-svelte/src/markdown.ts"],
+      "@hamur/adapter-svelte/markdown-tree": ["../packages/adapter-svelte/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
       "svelte": ["../packages/adapter-svelte/node_modules/svelte"],
       "svelte/*": ["../packages/adapter-svelte/node_modules/svelte/*"]

@@ -26,6 +26,8 @@
       "@hamur/og-image/solid": ["../packages/og-image/src/adapters/solid.ts"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
+      "@hamur/adapter-solid/markdown": ["../packages/adapter-solid/src/markdown.ts"],
+      "@hamur/adapter-solid/markdown-tree": ["../packages/adapter-solid/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
       "solid-js": ["../packages/adapter-solid/node_modules/solid-js"],
       "solid-js/*": ["../packages/adapter-solid/node_modules/solid-js/*"],

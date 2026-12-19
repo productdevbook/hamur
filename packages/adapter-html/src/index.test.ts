@@ -2892,7 +2892,7 @@ describe("renderComponent", () => {
   })
 })
 
-import { MarkdownRenderer } from "./index.ts"
+import { MarkdownTree } from "./markdown-tree.ts"
 import {
   COMPONENT_AST,
   MARKDOWN_AST,
@@ -2902,22 +2902,22 @@ import {
   expectPropertyHtml,
 } from "../../../tests/utils/markdown-renderer.ts"
 
-describe("MarkdownRenderer", () => {
+describe("MarkdownTree", () => {
   test("renders the Markdown AST on the server, an internal link through Link", async () => {
-    expectMarkdownHtml(MarkdownRenderer({ value: MARKDOWN_AST }))
-    const Page = () => MarkdownRenderer({ value: ["html", {}, "<b>raw</b>"], raw: (raw) => raw.toUpperCase() })
+    expectMarkdownHtml(MarkdownTree({ value: MARKDOWN_AST }))
+    const Page = () => MarkdownTree({ value: ["html", {}, "<b>raw</b>"], raw: (raw) => raw.toUpperCase() })
     expect(String((await render(context([{ id: "p", component: Page }]))).body)).toBe(
       '<hamur-html style="display:contents"><B>RAW</B></hamur-html>',
     )
-    expect(MarkdownRenderer({ value: ["html", {}, "<b>raw</b>"] })).toBe("")
-    expectPropertyHtml(MarkdownRenderer({ value: PROPERTY_AST }))
+    expect(MarkdownTree({ value: ["html", {}, "<b>raw</b>"] })).toBe("")
+    expectPropertyHtml(MarkdownTree({ value: PROPERTY_AST }))
   })
 
   test("a component node calls its function with props as written, children and a string argument per named slot", () => {
     const alert = ({ type, title = "", children = "" }: Record<string, any>) =>
       `<div data-type="${type}"><div class="title">${title}</div><div class="body">${children}</div></div>`
     const badge = ({ color, children = "" }: Record<string, any>) => `<span data-color="${color}">${children}</span>`
-    expectComponentHtml(MarkdownRenderer({ value: COMPONENT_AST, components: { alert, badge } }))
+    expectComponentHtml(MarkdownTree({ value: COMPONENT_AST, components: { alert, badge } }))
   })
 })
 

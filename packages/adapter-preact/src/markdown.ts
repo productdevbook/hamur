@@ -1,58 +1,31 @@
-import { Fragment, createElement, type ComponentChildren, type ComponentType, type VNode } from "preact"
-import { markdownLink, markdownProse, markdownView, type MdView } from "hamur/adapter"
-import type { MarkdownDocument, MdNode } from "hamur/markdown"
-import { Link } from "./index.ts"
+import { createElement, type ComponentType, type VNode } from "preact"
+import { useContext, useEffect, useRef, useState } from "preact/hooks"
+import { documentComponents, documentFiles } from "hamur/adapter"
+import list from "#hamur/markdown-components"
+import { AppContextContext } from "./context.ts"
+import { renderAgainAfter } from "./island-html.ts"
+import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
-export interface MarkdownRendererProps {
-  /** A Markdown AST node, a list of nodes, or a document, which renders its `ast`. */
-  value: MdNode | MdNode[] | MarkdownDocument
-  /** Components by Markdown component name (kebab case); each gets the node's props as written, `children` and a prop per named slot. */
-  components?: Record<string, ComponentType<any>>
-  /** Renders `html` nodes, writing what it returns as their inner HTML; without it they are left out. A Markdown page under config `markdown.html` passes the core's Trusted Types writer. */
-  raw?: (html: string) => string
+export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "components"> {
+  /** Components by Markdown component name (kebab case), each in place of its file `app/components/content/<PascalName>.<ext>`; each gets the node's props as written, `children` and a prop per named slot. `false` renders with no component. */
+  components?: Record<string, ComponentType<any>> | false
 }
 
-type Components = Record<string, ComponentType<any>>
+const files = /* @__PURE__ */ documentFiles(list)
 
-function render(view: MdView, raw: (html: string) => string, components: Components): ComponentChildren {
-  if (typeof view === "string") return view
-  if ("html" in view)
-    return createElement("hamur-html", {
-      style: "display:contents",
-      dangerouslySetInnerHTML: { __html: raw(view.html) },
-    })
-  const children = view.children.map((child) => render(child, raw, components))
-  if ("component" in view) {
-    const component = Object.hasOwn(components, view.component) ? components[view.component] : undefined
-    if (component) {
-      const slots = Object.fromEntries(
-        Object.entries(view.slots).map(([name, views]) => [
-          name,
-          createElement(Fragment, null, ...views.map((slot) => render(slot, raw, components))),
-        ]),
-      )
-      return createElement(component, { ...view.props, ...slots } as unknown as Record<string, unknown>, ...children)
-    }
-    return view.attrs
-      ? createElement(view.component, view.attrs, ...children)
-      : createElement(Fragment, null, ...children)
-  }
-  const link = markdownLink(view)
-  if (link)
-    return createElement(
-      Link as unknown as (props: Record<string, unknown>) => VNode,
-      { ...link.attrs, to: link.to },
-      ...children,
-    )
-  return createElement(view.tag, view.attrs, ...children)
-}
-
-/** Renders the Markdown AST as Preact elements, an internal link as `Link`, a component node as its component in `components`. */
-export function MarkdownRenderer({ value, components: given = {}, raw }: MarkdownRendererProps): VNode {
-  const { value: nodes, components } = markdownProse(value, given)
-  return createElement(
-    Fragment,
-    null,
-    ...markdownView(nodes, { html: raw !== undefined, components }).map((view) => render(view, raw!, components)),
-  )
+/** Renders the Markdown AST with the component files its names have, loaded before it renders; a new `value` keeps the document on screen until its files are loaded. */
+export function MarkdownRenderer({ value, components: given, raw }: MarkdownRendererProps): VNode | null {
+  const app = useContext(AppContextContext) ?? undefined
+  const shown = useRef<Pick<MarkdownTreeProps, "value" | "components">>()
+  const [, repaint] = useState(0)
+  const { components, loading } = documentComponents(app, value, files, given)
+  useEffect(() => {
+    if (!loading) return
+    let mounted = true
+    void loading.then(() => mounted && repaint((count) => count + 1))
+    return () => void (mounted = false)
+  }, [loading])
+  if (loading) renderAgainAfter(loading)
+  else shown.current = { value, components }
+  return shown.current ? createElement(MarkdownTree, { ...shown.current, raw }) : null
 }

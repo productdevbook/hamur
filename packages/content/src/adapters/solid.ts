@@ -31,7 +31,9 @@ import {
   type Component,
 } from "solid-js"
 import type { JSX } from "@solidjs/web"
-import { MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-solid"
+import { useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-solid"
+import { MarkdownRenderer } from "@hamur/adapter-solid/markdown"
+import { MarkdownTree } from "@hamur/adapter-solid/markdown-tree"
 import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
@@ -54,7 +56,7 @@ export type { ContentPage, SearchHit, SearchOptions, SearchStatus, UseSearchColl
 export interface ContentRendererProps {
   /** A page entry, which renders its `body`, or a Markdown AST. */
   value: PageFields | MdRoot
-  /** Markdown components by kebab-case name and prose components by `Prose<Tag>` name; `false` registers none. */
+  /** Markdown components by kebab-case name, each in place of its file in `app/components/content`, and prose components by `Prose<Tag>` name; `false` registers none. */
   components?: Record<string, Component<any>> | false
   /** The wrapper element; `"div"` by default. */
   tag?: string
@@ -67,20 +69,35 @@ export interface ContentRendererProps {
 /** A page entry's body, or a Markdown AST, through `MarkdownRenderer` with the prose components of `components`. */
 export function ContentRenderer(props: ContentRendererProps): JSX.Element {
   const app = useApp()
-  return createMemo(() => {
-    const prepared = prepare({
+  const prepared = createMemo(() =>
+    prepare({
       value: props.value,
       components: props.components,
       defaults: DEFAULTS,
       excerpt: props.excerpt,
       unwrap: props.unwrap,
       edit: previewDraft(app),
-    })
-    if (!prepared) return undefined
+    }),
+  )
+  const shown = createMemo(() => prepared() !== undefined)
+  const edit = createMemo(() => prepared()?.edit)
+  const bare = createMemo(() => props.components === false)
+  // A new value keeps the element and its renderer, which shows the old document until the files of the new one are loaded.
+  return createMemo(() => {
+    if (!shown()) return undefined
+    const mark = edit()
+    const Renderer = bare() ? MarkdownTree : MarkdownRenderer
     return createComponent(element(props.tag ?? "div"), {
-      ...(prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : {}),
+      ...(mark ? { [EDIT_ATTRIBUTE]: mark } : {}),
       get children() {
-        return createComponent(MarkdownRenderer, { value: prepared.root, components: prepared.components })
+        return createComponent(Renderer, {
+          get value() {
+            return prepared()?.root ?? []
+          },
+          get components() {
+            return prepared()?.components
+          },
+        })
       },
     })
   }) as unknown as JSX.Element

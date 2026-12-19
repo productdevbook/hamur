@@ -1,5 +1,5 @@
 import type { Component } from "svelte"
-import { hydrateOnAttribute, markWaiting } from "hamur/adapter"
+import { documentReady, hydrateOnAttribute, markWaiting } from "hamur/adapter"
 import { NEVER_HYDRATED_KEY } from "./context.ts"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 import type { AppContext } from "hamur/app"
@@ -67,7 +67,7 @@ export function defineLazyHydrationComponent<P extends Props>(
     on,
     attributes: isServer ? { on: attribute } : {},
     options,
-    load,
+    load: () => load().then((component) => documentReady()?.then(() => component) ?? component),
     html(props, context, app) {
       if (!isServer) return keptServerHTML()
       if (failed) throw failed.error

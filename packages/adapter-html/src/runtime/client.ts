@@ -264,12 +264,13 @@ export async function hydrate(ctx: ClientContext): Promise<void> {
   // Rendered to a string that is thrown away: the composables meet their keys, so a restored entry gets its handler for
   // `router.refresh(key)`, a deferred `server: false` run repaints when it settles, a live handler's entry follows its stream,
   // a `useSyncedState` call opens its socket, the `useHead` entries the server wrote are pushed so the next `apply()` keeps their tags,
-  // and the `Link` states of the server's HTML are found by the same href and occurrence.
+  // the `Link` states of the server's HTML are found by the same href and occurrence, and the documents on screen are kept for a paint that waits on another's files.
   const data = ctx.payload.data as { $deferred?: unknown; $async?: Record<string, { live?: unknown }> } | undefined
   const rendered =
     data?.$deferred === true ||
     Object.keys(data?.$async ?? {}).length > 0 ||
     ctx.app?.state?.get(RERUN_STATE_KEY) === true ||
+    (ctx.payload as { documentComponents?: unknown }).documentComponents !== undefined ||
     ctx.root.querySelector(`a[${LINK_STATE_ATTRIBUTE}]`)
   takeIndicatorRendered()
   takeAnnouncerRendered()
