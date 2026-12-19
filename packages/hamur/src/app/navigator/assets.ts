@@ -81,6 +81,10 @@ export function createAssets(context: AssetsContext) {
     return keys.every((key) => knownCss.has(key)) ? cssList(keys.map((key) => knownCss.get(key))) : undefined
   }
 
+  /** Whether `url` is the stylesheet of the root or of a layout, whose place is in front of the document components'. */
+  const aroundPage = (url: string): boolean =>
+    [...knownCss].some(([key, known]) => known === url && (key === "root" || key.startsWith("layout/")))
+
   function stylesheet(url: string): Element | undefined {
     return Array.from(document.querySelectorAll(STYLESHEETS)).find((sheet) => sheetURL(sheet) === url)
   }
@@ -123,8 +127,14 @@ export function createAssets(context: AssetsContext) {
         .slice(at + 1)
         .map(stylesheet)
         .find((element) => element !== undefined)
-      const last = Array.from(document.querySelectorAll(PLACED_SHEETS)).at(-1)
-      if (next) next.before(link)
+      const placed = Array.from(document.querySelectorAll(PLACED_SHEETS))
+      const component = aroundPage(url)
+        ? placed.find((sheet) => ofComponent(sheet) && sheet.getAttribute("data-hamur-css") === null)
+        : undefined
+      const last = placed.at(-1)
+      if (component && !(next && placed.indexOf(next) >= 0 && placed.indexOf(next) < placed.indexOf(component)))
+        component.before(link)
+      else if (next) next.before(link)
       else if (last) last.after(link)
       else document.head.append(link)
       added.push(link)

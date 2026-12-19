@@ -100,6 +100,15 @@ test("a navigation keeps the old page's stylesheet a document's component also h
   expect(dom.hrefs()).not.toContain("/index.css")
 })
 
+test("a navigation links a missing layout's stylesheet in front of a document component's, and the page's after it", async () => {
+  const dom = installHead([{ href: "/old.css" }, { href: "/alert.css", scoped: false, component: true }])
+  const done = cssNavigator(() => {}).navigate("/plain")
+  await idle()
+  for (const href of ["/root.css", "/layout.css", "/plain.css"]) dom.find(href).fire("load")
+  await done
+  expect(dom.hrefs()).toEqual(["/root.css", "/layout.css", "/alert.css (global)", "/plain.css"])
+})
+
 test("the stylesheets a navigation links get .nonce from the csp-nonce meta", async () => {
   const dom = installHead(
     [{ href: "/global.css", scoped: false }, { href: "/layout.css" }, { href: "/index.css" }],

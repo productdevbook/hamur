@@ -59,18 +59,22 @@ export interface DocumentComponentAssets {
   css: string[]
 }
 
+/** The own entry of `name`, which may be `constructor`. */
+const documentEntry = ({ documentComponents = {} }: Manifest, name: string): DocumentComponentAssets | undefined =>
+  Object.hasOwn(documentComponents, name) ? documentComponents[name] : undefined
+
 export const documentComponentAssets = (
   manifest: Manifest,
   names: readonly string[],
   scripts: boolean,
 ): DocumentComponentAssets => {
-  const found = names.flatMap((name) => manifest.documentComponents?.[name] ?? [])
+  const found = names.flatMap((name) => documentEntry(manifest, name) ?? [])
   return { js: scripts ? found.flatMap(({ js }) => js) : [], css: found.flatMap(({ css }) => css) }
 }
 
 /** Those of `names` the browser can load: each whose chunk the client build holds, and every one in dev and with a single client bundle. */
 export const clientDocumentComponents = (manifest: Manifest, names: readonly string[]): string[] =>
-  manifest.documentComponents ? names.filter((name) => manifest.documentComponents![name]?.js.length) : [...names]
+  manifest.documentComponents ? names.filter((name) => documentEntry(manifest, name)?.js.length) : [...names]
 
 /** The entry, the static closure of `routeRoots` and `components` and the CSS of a page; the other arguments are `routeRoots`'. */
 export function routeAssets(
