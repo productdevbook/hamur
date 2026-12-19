@@ -95,7 +95,13 @@ const enroll = (user: string, role: string) =>
 
 const sites = () => db.sql`select id, slug, name, plan, status from cms_tenants`
 const members = () => db.sql`select tenant_id, user_id, role from cms_memberships order by user_id`
-const entries = () => db.sql`select collection, id, path, status, version from cms_entries order by collection`
+/** Postgres answers a `bigint` as text. */
+const entries = async () =>
+  (
+    await db.sql<{
+      version: number | string
+    }>`select collection, id, path, status, version from cms_entries order by collection`
+  ).map((row) => ({ ...row, version: Number(row.version) }))
 
 const MADE: [number, unknown] = [201, { url: "/admin" }]
 const GONE: [number, unknown] = [404, { message: "Not Found" }]

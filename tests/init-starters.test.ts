@@ -6,6 +6,7 @@ import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
 import pkg from "../packages/hamur/package.json" with { type: "json" }
 import { linkPackages, serveOutput } from "./utils/app.ts"
+import { adminBuilt } from "./utils/cms-admin.ts"
 import { posix } from "./utils/paths.ts"
 
 const STARTERS = join(import.meta.dir, "../packages/starters")
@@ -156,6 +157,7 @@ describe("each (starter, library) pair: init from the packed tarball, build, and
           }
 
           await linkPackages(dir)
+          if (starter.name === "cms") await adminBuilt()
           await build(await createContext({ rootDir: dir }))
           const { dependencies } = (await Bun.file(join(dir, "package.json")).json()) as {
             dependencies: Record<string, string>
@@ -176,7 +178,8 @@ describe("each (starter, library) pair: init from the packed tarball, build, and
             // its database is below the folder it runs in
             const served = await serveOutput(dir, "bun")
             try {
-              expect((await fetch(served.origin, { headers: { accept: "text/html" } })).status).toBe(200)
+              const { status } = await fetch(served.origin, { headers: { accept: "text/html" } })
+              expect({ status, output: status === 200 ? "" : served.output() }).toEqual({ status: 200, output: "" })
             } finally {
               await served.stop()
             }

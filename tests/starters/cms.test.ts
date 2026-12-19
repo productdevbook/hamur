@@ -8,6 +8,7 @@ import { configureAppKey } from "../../packages/hamur/src/server/crypto/app-key.
 import { derivedCode } from "../../packages/hamur/src/server/crypto/derived-code.ts"
 import { resourceName } from "../../packages/hamur/src/shared/platform-name.ts"
 import { linkPackages, serveOutput, type ServedOutput } from "../utils/app.ts"
+import { adminBuilt } from "../utils/cms-admin.ts"
 import { trackDirectory } from "../utils/processes.ts"
 import { removeDirectory } from "../utils/remove.ts"
 import { runWrangler, serveWrangler, WRANGLER } from "../utils/wrangler.ts"
@@ -134,6 +135,10 @@ class Browser {
       else this.cookies.set(name!, value!)
     }
     const text = await response.text()
+    if (response.status === 500)
+      throw new Error(
+        `${init.method ?? "GET"} ${path} answered 500; the server wrote:\n${this.server().output().slice(-8000)}`,
+      )
     return { status: response.status, headers: response.headers, text }
   }
 
@@ -157,6 +162,8 @@ class Browser {
 
 const account = (name: string) => ({ name, email: name.toLowerCase() + "@example.com", password: "a long password" })
 const markdown = (text: string) => ["root", {}, ["p", {}, text]]
+
+beforeAll(adminBuilt, TIMEOUT)
 
 for (const runtime of RUNTIMES) {
   describe(runtime, () => {
