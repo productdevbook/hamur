@@ -1,6 +1,6 @@
 import { documentComponents, documentFiles } from "hamur/adapter/documents"
 import list from "#hamur/markdown-components"
-import { currentState, keepDocument, paintCount, repaintWithData } from "./context.ts"
+import { currentState, keepDocument, keepingDocuments, paintCount, repaintAfter, repaintWithData } from "./context.ts"
 import { renderAgainAfter } from "./island-html.ts"
 import { MarkdownTree, type MarkdownTreeProps } from "./markdown-tree.ts"
 
@@ -11,7 +11,7 @@ export interface MarkdownRendererProps extends Omit<MarkdownTreeProps, "componen
   components?: Components | false
 }
 
-const files = /* @__PURE__ */ documentFiles(list)
+const files = /* @__PURE__ */ keepingDocuments(/* @__PURE__ */ documentFiles(list))
 const isServer = typeof document === "undefined"
 
 /** Renders the Markdown AST as an HTML string with the component files its names have. While they load, the server renders again and the browser writes the document the page showed there, `""` without one, and paints again. */
@@ -24,7 +24,7 @@ export function MarkdownRenderer({ value, components: given, raw }: MarkdownRend
   }
   if (loading) {
     const paint = paintCount()
-    void loading.then(() => repaintWithData(paint))
+    repaintAfter(loading, state?.app, () => repaintWithData(paint))
   }
   const shown = isServer ? { value, components } : keepDocument(state?.id, loading ? undefined : { value, components })
   return shown ? MarkdownTree({ ...shown, raw }) : ""

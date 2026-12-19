@@ -257,6 +257,19 @@ test("onResolve runs for an importer of the library and not for a page", async (
   expect(resolve({ path: "vue", importer: join(rootDir, "app/pages/index.tsx"), namespace: "file" })).toBeUndefined()
 })
 
+test("onResolve runs for an import of a virtual module in the framework's plugins only", async () => {
+  const rootDir = await root()
+  const plugins = (path: string) => () => [
+    { name: path, setup: (build: Bun.PluginBuilder) => void build.onResolve({ filter: /^pkg$/ }, () => ({ path })) },
+  ]
+  const hamur = context(rootDir, adapter("react", { plugins: plugins("/react.js") }), [
+    adapter("vue", { plugins: plugins("/vue.js") }),
+  ])
+  const { resolves } = await loaded(hamur)
+  const given = { path: "pkg", importer: "#hamur/routes", namespace: "hamur-virtual" }
+  expect(resolves.map(({ callback }) => callback(given))).toEqual([{ path: "/react.js" }, undefined])
+})
+
 test("onResolve answers a library's own style id for any importer, as the client module of a page has it", async () => {
   const rootDir = await root()
   const id = "hamur-vue-style:/app/islands/vue/Card.vue.0.css"

@@ -44,12 +44,14 @@ const rootOf = (body: unknown): MdRoot =>
     ? (body as unknown as MdRoot)
     : ["root", {}, ...markdownNodes(body)]
 
-/** The `seo` of `file` as its front matter set it: without the title and the description the build added. */
-const ownSeo = (file: ContentEntry): Fields => {
+/** The `seo` of `file` without the title and the description the build added, where `isStale` says the row changed what they were made of. */
+const ownSeo = (file: ContentEntry, isStale: (field: string) => boolean): Fields => {
   const generated: readonly string[] = generatedIn(file)
   const { seo } = file as Fields
   return Object.fromEntries(
-    Object.entries(isRecord(seo) ? seo : {}).filter(([field]) => !generated.includes(`seo.${field}`)),
+    Object.entries(isRecord(seo) ? seo : {}).filter(
+      ([field]) => !(generated.includes(`seo.${field}`) && isStale(field)),
+    ),
   )
 }
 
@@ -82,7 +84,11 @@ export function rowPage(entry: ContentEntry, markdown: ParseMarkdownOptions = {}
   const fields: Record<string, () => unknown> = {
     title,
     description,
-    seo: () => seoOf(isWritten("seo") ? data.seo : ownSeo(over!.file), { title: title(), description: description() }),
+    seo: () =>
+      seoOf(isWritten("seo") ? data.seo : ownSeo(over!.file, (field) => hasBody || isWritten(field)), {
+        title: title(),
+        description: description(),
+      }),
     navigation: () => navigationFieldOf(data),
     draft: () => draftOf(data),
     navigationDirs: () => file?.navigationDirs,

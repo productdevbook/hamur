@@ -121,6 +121,16 @@ test("two fromVite calls whose first plugin has one name both run", async () => 
   expect(transforms(hamur).map(({ name }) => name)).toEqual(["vite:dup", "vite:dup:2"])
 })
 
+test("a virtual module of Hamur imports as the path its imports resolve from", async () => {
+  const seen: Array<string | undefined> = []
+  const { hamur } = await context({
+    name: "x",
+    resolveId: (_source: string, importer: string | undefined) => (seen.push(importer), null),
+  })
+  await resolveWith(capture(bunPlugin(hamur, "x")), "../../../app/a.vue", "#hamur/routes", "hamur-virtual")
+  expect(seen).toEqual([slashPath(hamur.vfs.path("#hamur/routes", "client"))])
+})
+
 test("ssr follows the build's side: a Workers or edge server build has Bun's browser target and is still ssr", async () => {
   const seen: boolean[] = []
   const { hamur } = await context({

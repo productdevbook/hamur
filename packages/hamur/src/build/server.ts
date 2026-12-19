@@ -1,7 +1,7 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { importHook, withImportHooks } from "./import-hooks.ts"
 import { buildLogger } from "../log/index.ts"
-import { dirname, join, resolve } from "node:path"
+import { join } from "node:path"
 import { getPreset, runtimeName, serverTargetOf } from "../presets/index.ts"
 import { removedAliasPlugin } from "./imports.ts"
 import { buildAssetPlugin, buildAssetUrl, loaderGuard, preprocessorGuard } from "./assets.ts"
@@ -18,7 +18,7 @@ import { resetIslandOnly } from "./island-only.ts"
 import { SOURCE_CONDITION } from "./source-condition.ts"
 import { externalPackages, nativePackages, traceExternals } from "./trace-externals.ts"
 import { resolveSourcemap, sourcemapWarning } from "./sourcemap.ts"
-import { virtualId } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 
 /** An app's Durable Object class imports `cloudflare:workers`, a module only workerd has. */
 const workersModules: Bun.BunPlugin = withImportHooks(
@@ -212,8 +212,6 @@ function warnSourcemap(hamur: HamurContext): void {
   buildLogger("hamur").warn(warning)
 }
 
-const NOT_A_PATH = /^[a-z][a-z0-9+.-]*:/i
-const DRIVE = /^[a-z]:[\\/]/i
 // A large app writes tens of thousands of maps; opening them all at once runs out of file handles.
 const MAP_CONCURRENCY = 32
 
@@ -236,11 +234,9 @@ export async function trimServerMaps(outdir: string, contentless: string, keepSo
       const path = join(outdir, files[next++]!)
       const map = JSON.parse(await readFile(path, "utf8")) as ServerMap
       if (!map.sources) continue
-      const dir = dirname(path)
       let changed = false
       for (const [at, source] of map.sources.entries()) {
-        if (NOT_A_PATH.test(source) && !DRIVE.test(source)) continue
-        if (typeof map.sourcesContent?.[at] !== "string" || virtualId(resolve(dir, source)) !== contentless) continue
+        if (typeof map.sourcesContent?.[at] !== "string" || source !== `${VIRTUAL_NAMESPACE}:${contentless}`) continue
         map.sourcesContent[at] = null
         changed = true
       }

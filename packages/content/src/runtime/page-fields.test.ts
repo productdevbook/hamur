@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { collectionEntries } from "../build/index.ts"
+import { collectionEntries, type IndexContext } from "../build/index.ts"
 import type { ContentEntry } from "../types.ts"
 import { generatedIn, type LoadedChunk } from "./generated.ts"
 import { rowPage } from "./page-fields.ts"
@@ -44,7 +44,7 @@ test("a body that is no document reads as the nodes it holds", () => {
 })
 
 /** The entry of `docs/a.md` with this text, as the store of a mixed collection gives it: from the index, through the chunk its module exports. */
-async function fileEntry(text: string): Promise<ContentEntry> {
+async function fileEntry(text: string, hooks?: NonNullable<IndexContext["hooks"]>): Promise<ContentEntry> {
   const root = await mkdtemp(join(tmpdir(), "hamur-content-page-fields-"))
   try {
     await Bun.write(join(root, "content/docs/a.md"), text)
@@ -52,7 +52,15 @@ async function fileEntry(text: string): Promise<ContentEntry> {
       collectionEntries(
         "docs",
         { type: "page", source: "docs/*.md" },
-        { rootDir: root, buildDir: join(root, ".hamur"), digest: "one", markdown: {}, dev: false, log: () => {} },
+        {
+          rootDir: root,
+          buildDir: join(root, ".hamur"),
+          digest: "one",
+          markdown: {},
+          dev: false,
+          log: () => {},
+          ...(hooks ? { hooks } : {}),
+        },
       )
     await entries()
     const cached = await entries()
@@ -105,5 +113,20 @@ test("a row without a body keeps the file's document, and its title reaches the 
     ...file,
     title: "New",
     seo: { title: "New", description: "Old words." },
+  })
+})
+
+test("a seo title the build made follows the row when a hook changed the title alone", async () => {
+  const file = await fileEntry("# Old\n\nOld words.\n", {
+    beforeParse: async () => {},
+    afterParse: async (_file, entry) => void (entry.title = `Docs: ${entry.title}`),
+  })
+  expect(file as unknown).toMatchObject({ title: "Docs: Old", seo: { title: "Old" } })
+  expect(overlaid(file, { title: "New" })).toMatchObject({ title: "New", seo: { title: "New" } })
+  expect(overlaid(file)).toMatchObject({ title: "Docs: Old", seo: { title: "Docs: Old" } })
+  const data = { order: 1 }
+  expect(rowPage({ ...file, ...data } as ContentEntry, {}, { file, row: { data } }) as unknown).toMatchObject({
+    title: "Docs: Old",
+    seo: { title: "Old" },
   })
 })

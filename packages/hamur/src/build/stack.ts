@@ -4,6 +4,9 @@ import { createSourceMapper, type SourceMapV3 } from "../shared/sourcemap.ts"
 
 const FRAME = /^(\s*at (?:.*? \()?)(.+?):(\d+):(\d+)(\)?\s*)$/
 
+/** A source Bun names by its plugin namespace, such as `hamur-virtual:#hamur/routes`; a drive has one letter. */
+const NAMESPACED = /^[a-z][\w-]+:/i
+
 type Mapper = ReturnType<typeof createSourceMapper>
 
 async function mapperOf(file: string, maps: Map<string, Mapper | undefined>): Promise<Mapper | undefined> {
@@ -27,7 +30,8 @@ const shown = (rootDir: string, file: string) => {
 
 /**
  * `stack` with each frame in a built server file of `serverDir` replaced by the source file, line and column its
- * map gives, below `rootDir` (`app/pages/x.load.ts:3:9`); a source resolves beside its map.
+ * map gives, below `rootDir` (`app/pages/x.load.ts:3:9`); a source resolves beside its map, and a
+ * virtual module keeps its name (`hamur-virtual:#hamur/routes:3:9`).
  */
 export async function mapStack(stack: string, serverDir: string, rootDir: string): Promise<string> {
   const maps = new Map<string, Mapper | undefined>()
@@ -41,8 +45,9 @@ export async function mapStack(stack: string, serverDir: string, rootDir: string
       lines.push(file && frame ? `${frame[1]}${shown(rootDir, file)}:${frame[3]}:${frame[4]}${frame[5]}` : line)
       continue
     }
-    const source = resolve(dirname(file!), original.source)
-    lines.push(`${frame[1]}${shown(rootDir, source)}:${original.line}:${original.column}${frame[5]}`)
+    const { source } = original
+    const name = NAMESPACED.test(source) ? source : shown(rootDir, resolve(dirname(file!), source))
+    lines.push(`${frame[1]}${name}:${original.line}:${original.column}${frame[5]}`)
   }
   return lines.join("\n")
 }

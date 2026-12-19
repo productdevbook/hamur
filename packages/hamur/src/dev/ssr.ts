@@ -993,7 +993,7 @@ export function createSsrWorkers(
     },
     async close() {
       closed = true
-      units?.drop()
+      if (units) void work.track(units.close())
       for (const generation of [...live]) void end(generation)
       await work.settled()
       current = undefined

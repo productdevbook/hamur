@@ -1,6 +1,7 @@
 import { createError } from "hamur/server"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
+import { ownFields } from "../body.ts"
 
 /** The key of `data` under which a row of a file entry keeps the hash of the file entry it was written over. */
 export const FILE_HASH = "$fileHash"
@@ -39,32 +40,41 @@ export function same(a: unknown, b: unknown): boolean {
   )
 }
 
-function overlay(file: ContentEntry | undefined, { id, path, locale, data, body }: MixedRow): ContentEntry {
+function overlay(
+  collection: string,
+  file: ContentEntry | undefined,
+  { id, path, locale, data, body }: MixedRow,
+): ContentEntry {
   const { [FILE_HASH]: _, ...fields } = data
   return {
     ...file,
-    ...fields,
+    ...ownFields(fields),
     ...(path === undefined ? {} : { path }),
     ...(locale === undefined ? {} : { locale }),
     ...(body === undefined ? {} : { body }),
     id,
+    collection,
   } as ContentEntry
 }
 
 /**
- * The file entries with the rows over them: a row overrides the entry of its `id` field by field, `body` whole, and a hidden row
+ * The file entries of `collection` with the rows over them: a row overrides the entry of its `id` field by field, `body` whole, and a hidden row
  * removes it. The entries of rows without a file follow the files, in the rows' order.
  */
-export function mergeRows(files: readonly ContentEntry[], rows: readonly MixedRow[]): ContentEntry[] {
+export function mergeRows(
+  collection: string,
+  files: readonly ContentEntry[],
+  rows: readonly MixedRow[],
+): ContentEntry[] {
   const byId = new Map(rows.map((row) => [row.id, row]))
   const merged: ContentEntry[] = []
   for (const file of files) {
     const row = byId.get(file.id)
     if (!row) merged.push(file)
-    else if (!row.hidden) merged.push(overlay(file, row))
+    else if (!row.hidden) merged.push(overlay(collection, file, row))
     byId.delete(file.id)
   }
-  for (const row of byId.values()) if (!row.hidden) merged.push(overlay(undefined, row))
+  for (const row of byId.values()) if (!row.hidden) merged.push(overlay(collection, undefined, row))
   return merged
 }
 

@@ -2172,6 +2172,21 @@ describe("MarkdownTree", () => {
     expect(code).toBe(0)
     expect(JSON.parse(out)).toEqual(["One", "Two"])
   })
+
+  test("MarkdownRenderer keeps the components of the document on screen while the files of a new one load", async () => {
+    const run = Bun.spawn(["bun", "--conditions=browser", join(import.meta.dir, "test/document-client.ts")], {
+      stdout: "pipe",
+      stderr: "pipe",
+    })
+    const [out, err, code] = await Promise.all([
+      new Response(run.stdout).text(),
+      new Response(run.stderr).text(),
+      run.exited,
+    ])
+    expect(err).toBe("")
+    expect(code).toBe(0)
+    expect(JSON.parse(out)).toEqual(["panel 1", "panel 1", "alert"])
+  })
 })
 
 describe("an OG component template", () => {

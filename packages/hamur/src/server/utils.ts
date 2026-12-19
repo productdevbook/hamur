@@ -225,6 +225,9 @@ export function cdnMixesHosts(event: HamurEvent): boolean {
   return event.runtime.name === "netlify" && eventInternals(event).tenantResolver?.active === true
 }
 
+/** The public origin, `app.origin` or `HAMUR_ORIGIN`, for a tenant's request too; `undefined` without one. */
+export const publicOrigin = (event: HamurEvent): string | undefined => eventInternals(event).origin
+
 /** The origin `getRequestURL` takes whatever the request sent: none without a public origin, else the tenant's for a tenant's request, else the public origin. */
 export function pinnedOrigin(event: HamurEvent, own = ownRequestURL(event)): string | undefined {
   const { origin } = eventInternals(event)

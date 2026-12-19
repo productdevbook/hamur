@@ -151,7 +151,10 @@ export const cmsEntryCreate = defineHandler({
       201: { description: "Created", ...content(object({ id: STRING, version: VERSION })) },
       ...WRITE.responses,
       409: refusal("The id or the path is taken"),
-      422: refusal("`data` does not pass the collection's schema", INVALID),
+      422: refusal(
+        "`data` does not pass the collection's schema, or a document holds what the CMS does not store",
+        INVALID,
+      ),
     },
   },
   handler: answer,
@@ -171,7 +174,10 @@ export const cmsEntryUpdate = defineHandler({
     responses: {
       200: { description: "Saved", ...content(WRITTEN) },
       ...WRITE.responses,
-      422: refusal("`data` does not pass the collection's schema", INVALID),
+      422: refusal(
+        "`data` does not pass the collection's schema, or a document holds what the CMS does not store",
+        INVALID,
+      ),
     },
   },
   handler: answer,

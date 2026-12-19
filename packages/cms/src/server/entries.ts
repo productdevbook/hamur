@@ -10,19 +10,22 @@ import {
   type SqlFragment,
 } from "hamur/server"
 import { createSqlFragment, declaresAction, isCacheFork, isPrerender, sqlFragment } from "hamur/server/internal"
-import { QueryError, toSql, type DbStore, type SqlTable } from "@hamur/content/db"
+import { QueryError, rowPage, toSql, type DbStore, type QueriedCollection, type SqlTable } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
+import type { ParseMarkdownOptions } from "hamur/markdown"
 import type { Database } from "@hamur/db"
+import { ownFields } from "../body.ts"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
 import { readableDrafts } from "./drafts.ts"
 import { liveTerms } from "./live.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
 import { createCollectionReader } from "./collections.ts"
+import { createBlockCheck, type AppBlocks } from "./props.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
-export const COLUMNS = { id: "id", path: "path", locale: "locale", body: "body" } as const
+export const COLUMNS = { id: "id", collection: "collection", path: "path", locale: "locale", body: "body" } as const
 
 /** Columns of publishing and of the row itself, never fields of an entry: the request's gates read them. */
 const INTERNAL = new Set([
@@ -53,14 +56,60 @@ export interface EntryRequest {
   prerender?: boolean
 }
 
+/** Checks the blocks of the rows of a collection as they are read. */
+export type EntryCheck = <T extends { id: string; body?: unknown }>(
+  tenant: string,
+  collection: string,
+  rows: readonly T[],
+) => Promise<T[]>
+
+/** The ids one lookup of versions names: D1 binds at most 100 values. Of more entries it reads the versions of the whole collection. */
+const NAMED_MAX = 50
+
+/** The versions of the entries `ids`, as one statement however many they are. */
+const versionsOf = (tenant: string, collection: string, ids: readonly string[]) =>
+  createSqlFragment((dialect, first) => {
+    const values: string[] = []
+    const bound = (value: string) => {
+      values.push(value)
+      const index = first + values.length - 1
+      return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
+    }
+    const terms = [`tenant_id = ${bound(tenant)}`, `collection = ${bound(collection)}`]
+    if (ids.length <= NAMED_MAX) terms.push(`id IN (${ids.map(bound).join(", ")})`)
+    return { text: `SELECT id, version FROM cms_entries WHERE ${terms.join(" AND ")}`, values }
+  })
+
+/**
+ * The check every answer made from rows reads them through: pages, the search index, the raw Markdown, `/llms.txt` and feeds. A block its
+ * `propsSchema` refuses, and a prop it does not declare, gives none of them anything; one check for all of them logs it once.
+ */
+export function createEntryCheck(database: () => Database, blocks: AppBlocks): EntryCheck {
+  const checkBlocks = createBlockCheck(blocks)
+  return (tenant, collection, rows) =>
+    checkBlocks(tenant, collection, rows, async (ids) => {
+      const found = await database().sql<{
+        id: string
+        version: number | string
+      }>`${versionsOf(tenant, collection, ids)}`
+      return new Map(found.map(({ id, version }) => [String(id), Number(version)]))
+    })
+}
+
 export interface EntryStoreOptions {
   database(): Database
   /** The tenant, the drafts and the clock of a query of `collection`; default the request's, `useEvent()` when the query names none. */
   request?(event: HamurEvent | undefined, collection: string): Promise<EntryRequest>
   /** The most values one statement binds: `100` on a `d1` connection, none on the others. */
   maxValues?: number
-  /** Every collection of `content.config.ts`: a collection a site made in the admin never takes the name of one. */
-  app?: readonly string[]
+  /** Every collection of `content.config.ts`, by name: a collection a site made in the admin never takes the name of one. */
+  app?: Readonly<Record<string, Pick<QueriedCollection, "type">>>
+  /** The `markdown` options and `site.url` of the app, which the fields made from a row's body follow as a file's do. */
+  markdown?: ParseMarkdownOptions
+  /** The check the rows are read through, `createEntryCheck`; none by default. */
+  check?: EntryCheck
+  /** `blocksFingerprint` of the build: the checked rows of a mixed collection are stored for the blocks they were checked with. */
+  blocksFingerprint?: string
 }
 
 /** An app without policies, or whose set does not declare `Cms::readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -140,8 +189,12 @@ export function entryGates(
 const json = (dialect: Database["dialect"], value: unknown): unknown =>
   dialect === "sqlite" && typeof value === "string" ? JSON.parse(value) : value
 
-export function entryOf(dialect: Database["dialect"], row: Record<string, unknown>): ContentEntry {
-  const entry = { ...(json(dialect, row.data) as Record<string, unknown>), id: row.id } as Record<string, unknown>
+export function entryOf(dialect: Database["dialect"], collection: string, row: Record<string, unknown>): ContentEntry {
+  const entry: Record<string, unknown> = {
+    ...ownFields(json(dialect, row.data) as Record<string, unknown>),
+    id: row.id,
+    collection,
+  }
   for (const field of ["path", "locale"] as const)
     if (row[field] !== null && row[field] !== undefined) entry[field] = row[field]
   if (row.body !== null && row.body !== undefined) entry.body = json(dialect, row.body)
@@ -157,24 +210,77 @@ async function mixedRows(db: Database, collection: string, asked: EntryRequest):
     id: String(row.id),
     ...(typeof row.path === "string" ? { path: row.path } : {}),
     ...(typeof row.locale === "string" && row.locale !== "" ? { locale: row.locale } : {}),
-    data: json(db.dialect, row.data) as Record<string, unknown>,
+    data: ownFields(json(db.dialect, row.data) as Record<string, unknown>),
     ...(row.body === null || row.body === undefined ? {} : { body: json(db.dialect, row.body) }),
     hidden: Number(row.hidden) === 1,
   }))
 }
 
-/** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order; with `files`, those of a mixed collection, its rows merged over them. */
+/** `rows` read through `check`, which takes an entry with its fields beside its `body`. */
+async function checkedRows(
+  check: EntryCheck,
+  tenant: string,
+  collection: string,
+  rows: readonly MixedRow[],
+): Promise<MixedRow[]> {
+  const entries = await check(
+    tenant,
+    collection,
+    rows.map(({ id, data, body }) => ({ ...data, id, ...(body === undefined ? {} : { body }) })),
+  )
+  return rows.map((row, index) => {
+    const { id: _, body, ...data } = entries[index]!
+    return { ...row, data, ...(body === undefined ? {} : { body }) }
+  })
+}
+
+/** `mergeRows` with the page fields, when `pages` are the options they are read with, in each entry a row changed or added; a file entry alone has them. */
+function mergedEntries(
+  collection: string,
+  files: readonly ContentEntry[],
+  rows: readonly MixedRow[],
+  pages: ParseMarkdownOptions | undefined,
+): ContentEntry[] {
+  const merged = mergeRows(collection, files, rows)
+  if (!pages) return merged
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const fileOf = new Map(files.map((file) => [file.id, file]))
+  return merged.map((entry) => {
+    const row = byId.get(entry.id)
+    const file = fileOf.get(entry.id)
+    return row ? rowPage(entry, pages, file && { file, row }) : entry
+  })
+}
+
+/** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order, those of a page collection with the page fields `pages` gives; with `files`, those of a mixed collection, its rows merged over them. */
 export async function publishedEntries(
   db: Database,
-  { tenant, collection, now }: { tenant: string; collection: string; now: Date },
+  {
+    tenant,
+    collection,
+    now,
+    check,
+    pages,
+  }: { tenant: string; collection: string; now: Date; check: EntryCheck; pages?: ParseMarkdownOptions },
   files?: readonly ContentEntry[],
 ): Promise<ContentEntry[]> {
   const asked: EntryRequest = { tenant, drafts: false, now }
-  if (files) return mergeRows(files, await mixedRows(db, collection, asked))
+  if (files)
+    return mergedEntries(
+      collection,
+      files,
+      await checkedRows(check, tenant, collection, await mixedRows(db, collection, asked)),
+      pages,
+    )
   const rows = await db.sql<
     Record<string, unknown>
   >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
-  return rows.map((row) => entryOf(db.dialect, row))
+  const entries = await check(
+    tenant,
+    collection,
+    rows.map((row) => entryOf(db.dialect, collection, row)),
+  )
+  return pages ? entries.map((entry) => rowPage(entry, pages)) : entries
 }
 
 const epoch = (value: unknown): number | undefined =>
@@ -217,20 +323,33 @@ const isLookup = (query: CollectionQuery): boolean =>
 /**
  * The store of the collections with `store: "db"`: each query is `toSql` over `cms_entries` with the request's gates, tagged
  * `cms:<tenant>:<collection>` before it runs, a singleton's `cms:<tenant>:settings` too, and `cms:<tenant>:<collection>:<id>` for the entry a lookup finds. A mixed collection's
- * published rows are read through a cached function keyed `["<tenant>","<collection>"]`, tagged `cms:<tenant>:<collection>` and
+ * published rows are read through a cached function keyed `["<tenant>","<collection>","<blocksFingerprint>"]`, tagged `cms:<tenant>:<collection>` and
  * fresh until the next of its rows is published or unpublished; the rows a request that reads drafts sees, and those read at build,
  * are read each time. `collection` is the one the site of the request made in the admin.
  */
-export function createEntryStore({ database, request = fromRequest, maxValues, app = [] }: EntryStoreOptions): DbStore {
-  const collections = createCollectionReader(database, app)
+export function createEntryStore({
+  database,
+  request = fromRequest,
+  maxValues,
+  app = {},
+  markdown = {},
+  check = async (_tenant, _collection, rows) => [...rows],
+  blocksFingerprint = "",
+}: EntryStoreOptions): DbStore {
+  const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
+    checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
+  const collections = createCollectionReader(database, Object.keys(app))
+  const appCollection = (name: string) => (Object.hasOwn(app, name) ? app[name] : undefined)
+  const pagesOf = (collection: Pick<QueriedCollection, "type"> | undefined) =>
+    collection?.type === "page" ? markdown : undefined
   const made = async (tenant: string, name: string) =>
-    app.includes(name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
+    Object.hasOwn(app, name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
   const published = defineCachedFunction(
     async function cmsMixedRows(tenant: string, collection: string): Promise<PublishedRows> {
       const db = database()
       const now = new Date()
       const [rows, due] = await Promise.all([
-        mixedRows(db, collection, { tenant, drafts: false, now }),
+        mixedOf(db, collection, { tenant, drafts: false, now }),
         nextDue(db, collection, tenant, now),
       ])
       return due === undefined ? { rows } : { rows, due }
@@ -238,7 +357,7 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
     {
       profile: "max",
       swr: false,
-      getKey: (tenant, collection) => JSON.stringify([tenant, collection]),
+      getKey: (tenant, collection) => JSON.stringify([tenant, collection, blocksFingerprint]),
       tags: (tenant, collection) => [collectionTag(tenant, collection)],
       getMaxAge: ({ value }) => (value.due === undefined ? 0 : Math.max((value.due - Date.now()) / 1000, 0.001)),
     },
@@ -256,8 +375,8 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
       const rows =
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
-          : await mixedRows(database(), name, asked)
-      return mergeRows(files, rows)
+          : await mixedOf(database(), name, asked)
+      return mergedEntries(name, files, rows, pagesOf(appCollection(name)))
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -265,28 +384,29 @@ export function createEntryStore({ database, request = fromRequest, maxValues, a
       const { tenant, event } = asked
       refusePrerender(name, asked)
       const db = database()
+      const own = await made(tenant, name)
+      const pages = pagesOf(appCollection(name) ?? own)
       const table: SqlTable = {
         name: "cms_entries",
         dialect: db.dialect,
-        columns: COLUMNS,
+        columns: pages ? { ...COLUMNS, stem: "id" } : COLUMNS,
         data: "data",
         conditions: [entryGates(name, asked)],
         ...(maxValues === undefined ? {} : { maxValues }),
       }
       const fragment = toSql(query, table)
       const tagged = event !== undefined && isCacheFork(event)
-      if (tagged)
-        await cacheTag(
-          event,
-          collectionTag(tenant, name),
-          ...((await made(tenant, name))?.singleton ? [settingsTag(tenant)] : []),
-        )
+      if (tagged) await cacheTag(event, collectionTag(tenant, name), ...(own?.singleton ? [settingsTag(tenant)] : []))
       const rows = await db.sql<Record<string, unknown>>`${fragment}`
       if (query.count) return Number(rows[0]?.count ?? 0)
-      const entries = rows.map((row) => entryOf(db.dialect, row))
+      const entries = await check(
+        tenant,
+        name,
+        rows.map((row) => entryOf(db.dialect, name, row)),
+      )
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
-      return entries
+      return pages ? entries.map((entry) => rowPage(entry, pages)) : entries
     },
   }
 }

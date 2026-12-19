@@ -26,7 +26,7 @@ import { ENV_PRIVATE, ENV_PUBLIC } from "./env.ts"
 import { AUTHZ_POLICIES_MODULE } from "./authz.ts"
 import type { ChainStep } from "./transform-chain.ts"
 import { importHook, importTargets, withImportHooks, type ImportHook } from "./import-hooks.ts"
-import { VIRTUAL_NAMESPACE, virtualId, type BuildTarget } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
 import type { ComponentEntry } from "../scan/components.ts"
 import { serverComponentFile, writeGenerated } from "./server-only-pages.ts"
 import { islandReferenceFile, islandServerDir, islandServerFile } from "./islands.ts"
@@ -412,8 +412,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
     if (builtTable?.inputs.has(file)) inputChanged = true
     for (const cache of [scopes, packageDirs, resolutions, verdicts, places, reals, builtinsScanned]) cache.clear()
   }
-  const virtual = (name: string) =>
-    name.startsWith("#hamur/") || inside(name, buildDir) !== undefined || virtualId(name) !== undefined
+  const virtual = (name: string) => name.startsWith("#hamur/") || inside(name, buildDir) !== undefined
 
   /** What `check` refuses or redirects by the specifier alone. The `RegExp` deny entries have an `onResolve` each. */
   function resolveFilter(): RegExp {
@@ -917,7 +916,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
 
   function check(path: string, reported: string | undefined, resolveDir: string): Bun.OnResolveResult | undefined {
     if (reported?.startsWith(BUN_POLYFILLS)) return undefined
-    const importer = reported ? (virtualId(reported) ?? appPath(reported)) : undefined
+    const importer = reported ? appPath(reported) : undefined
     const real = importer !== undefined && isAbsolute(importer) ? importer : undefined
 
     if (refusedMarkers.includes(path)) {
@@ -1162,7 +1161,7 @@ export function serverOnlyGuard(hamur: HamurContext, target: BuildTarget): Impor
       matches(deny, path)
     )
       return undefined
-    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer) || virtualId(importer)) return undefined
+    if (importer.startsWith(BUN_POLYFILLS) || !isAbsolute(importer)) return undefined
     const file = appPath(importer)
     if (appModule(file)) return undefined
     const owner = packageOf(file)

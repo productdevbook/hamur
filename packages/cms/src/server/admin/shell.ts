@@ -7,7 +7,7 @@ import { hasDomains } from "./domains.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import { isPlatform, onBaseHost, PLATFORM_ONLY } from "./platform.ts"
 import { NO_DATABASES, offersSignup } from "./signup.ts"
-import type { AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
+import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminRole } from "./types.ts"
 
 /** What the prebuilt admin reads from its shell: where it is, who uses it and what it edits. */
 export interface AdminState {
@@ -18,6 +18,8 @@ export interface AdminState {
   can: CmsAction[]
   /** None for a user the policies refuse `Cms::read`. */
   collections: AdminCollection[]
+  /** The components the editor inserts as blocks. */
+  blocks: readonly AdminBlock[]
   /** On the admin deployment of a static site, where no preview link opens a page. */
   separate?: boolean
   /** Why no one can be invited, shown in place of the form. */
@@ -120,10 +122,15 @@ ${admin.assets.script === undefined ? "" : html`<script type="module" src="${adm
 `.value
 }
 
-/** The page of the user's sites: a path on the base host, and elsewhere on the origin of the base site's `url`, never a request's Host. */
-async function allSitesURL({ tenancy, siteOf }: AdminDeps, base: string, atBase: boolean): Promise<string | undefined> {
+/** The page of the user's sites: a path on the base host, and elsewhere on the origin `siteOf` gives the base site, never a request's Host. */
+async function allSitesURL(
+  event: HamurEvent,
+  { tenancy, siteOf }: AdminDeps,
+  base: string,
+  atBase: boolean,
+): Promise<string | undefined> {
   if (atBase) return `${base}/sites`
-  const url = tenancy && (await siteOf?.(BASE_TENANT))?.url
+  const url = tenancy && (await siteOf?.(event, BASE_TENANT))?.url
   return url ? `${new URL(url).origin}${base}/sites` : undefined
 }
 
@@ -184,13 +191,14 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   const access = await adminAccess(db, tenant, user)
   if (access.state !== "member") return refused(403, NOT_A_MEMBER)
   const missing = noInvites(event, deps)
-  const allSites = await allSitesURL(deps, base, atBase)
+  const allSites = await allSitesURL(event, deps, base, atBase)
   return shell({
     base,
     user: access.user,
     can: await siteActions(event, tenant),
     collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
+    blocks: deps.blocks?.list ?? [],
     ...(hasDomains(event, deps) ? { domains: true as const } : {}),
     ...(allSites === undefined ? {} : { allSites }),
     ...(atBase && (await isPlatform(deps, user)) ? { platformRole: true as const } : {}),

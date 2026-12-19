@@ -175,4 +175,11 @@ export const DIAGNOSTICS = {
       'The app is built on a static preset, whose output is files, and `cms.admin.deployment` is `"same"`. The admin needs a server to write with, so this site could never be edited.',
     fix: 'Set `cms.admin.deployment` to `"separate"` and deploy the same app a second time on a server preset with the same database. Set `cms.rebuildHook` to the URL that builds the site again.',
   },
+  HAMUR_E7127: {
+    title: "The propsSchema of a block is not a Standard Schema",
+    message: "propsSchema of {file} must be a Standard Schema; the CMS admin builds the form of the block from it",
+    cause:
+      "A component of `components/content/` exports a `propsSchema` without a `~standard.validate` function. The CMS checks the props of the block with it at every save and read.",
+    fix: "Export a schema from a library that implements Standard Schema, such as Valibot, Zod or ArkType, or rename the export.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

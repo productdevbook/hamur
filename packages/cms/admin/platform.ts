@@ -14,10 +14,12 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
   more.element.hidden = true
 
   async function load(after: string | null): Promise<void> {
+    more.native.disabled = true
     const answer = await api.get<ListedTenants>(
       "platform",
       after === null ? undefined : new URLSearchParams({ cursor: after }),
     )
+    more.native.disabled = false
     if (!answer.ok) {
       notice.textContent = answer.message
       return
@@ -31,6 +33,8 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
   function lineOf(tenant: PlatformTenant, plans: readonly string[]): HTMLElement {
     const { id, name, domains, usage } = tenant
     const change = async (sent: { plan: string } | { status: "active" | "suspended" }): Promise<void> => {
+      for (const control of line.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select"))
+        control.disabled = true
       const answer = await api.send<Pick<PlatformTenant, "plan" | "status"> & { notice?: string }>(
         "PATCH",
         `platform/${segment(id)}`,
@@ -51,10 +55,7 @@ export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: F
         el(doc, "option", { value, ...(value === tenant.plan ? { selected: "" } : {}) }, [value]),
       ),
     ) as HTMLSelectElement
-    select.addEventListener("change", () => {
-      select.disabled = true
-      void change({ plan: select.value })
-    })
+    select.addEventListener("change", () => void change({ plan: select.value }))
     const status = tenant.status === "active" ? "suspended" : "active"
     const label = status === "active" ? "Activate" : "Suspend"
     const move = () => {

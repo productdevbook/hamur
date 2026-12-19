@@ -1,5 +1,6 @@
 /// <reference path="../env.d.ts" />
-import { store } from "#hamur/cms/files"
+import { blocksFingerprint } from "#hamur/cms/blocks"
+import { markdown, store } from "#hamur/cms/files"
 import { connection } from "#hamur/cms/publish"
 import { accessFingerprint, collections, maxBytes, siteTenants, tenancy } from "#hamur/cms/search"
 import { baseURL } from "#hamur/cms/tenancy"
@@ -7,7 +8,9 @@ import { useBlob } from "@hamur/blob/server"
 import { useDatabase } from "@hamur/db/server"
 import { enqueue, type TaskName } from "hamur/server"
 import { publishedEntries } from "./entries.ts"
+import { createLeaveOut } from "./left-out.ts"
 import { createSearchIndexes } from "./search-index.ts"
+import { checkEntries } from "./site-entries.ts"
 import { sweptTenants } from "./tenants.ts"
 
 /** The file entries of `collection` when it has files and rows, `undefined` for any other collection. */
@@ -22,8 +25,21 @@ export const searchIndexes = createSearchIndexes({
   accessFingerprint,
   blob: useBlob,
   files: async (collection) => (await mixedFiles(collection)) ?? [],
+  blocksFingerprint,
+  leaveOut: createLeaveOut(() => useDatabase(connection)),
   tenants: () => sweptTenants(useDatabase(connection), siteTenants, tenancy),
   entries: async (tenant, collection) =>
-    publishedEntries(useDatabase(connection), { tenant, collection, now: new Date() }, await mixedFiles(collection)),
+    publishedEntries(
+      useDatabase(connection),
+      {
+        tenant,
+        collection,
+        now: new Date(),
+        check: checkEntries,
+        // The link a heading gets is no text of it.
+        pages: { ...markdown, headingLinks: false },
+      },
+      await mixedFiles(collection),
+    ),
   enqueue: (run) => enqueue("cms:search" as TaskName, run as never),
 })
