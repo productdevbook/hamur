@@ -56,10 +56,13 @@ export function sniffMedia(head: Uint8Array, claimed: string = ""): string | und
 }
 
 const SVG = "image/svg+xml"
+/** The types a site takes only when its settings list them: one can carry script, the other is made of its metadata. */
+const LISTED_ONLY: readonly string[] = [SVG, "image/tiff"]
 
-/** Whether a site takes files of `type`: an image, video, audio or PDF but SVG, which can carry script, and what `listed` names. */
+/** Whether a site takes files of `type`: an image, video, audio or PDF but those of `LISTED_ONLY`, and what `listed` names. */
 export const takesType = (type: string, listed: readonly string[]): boolean =>
-  listed.includes(type) || (type !== SVG && (/^(?:image|video|audio)\//.test(type) || type === "application/pdf"))
+  listed.includes(type) ||
+  (!LISTED_ONLY.includes(type) && (/^(?:image|video|audio)\//.test(type) || type === "application/pdf"))
 
 const EXTENSIONS: Record<string, string> = {
   "image/png": "png",

@@ -109,6 +109,12 @@ const store: EntriesApiOptions["store"] = {
 const app = Object.keys(store.collections)
 
 const PICTURE = png(8, 4)
+/** The same picture with a text chunk that names a place. */
+const TAGGED = Buffer.concat([
+  PICTURE.subarray(0, 33),
+  new Uint8Array([0, 0, 0, 8, ...new TextEncoder().encode("tEXt41.0082N"), 0, 0, 0, 0]),
+  PICTURE.subarray(33),
+])
 const blobDir = await mkdtemp(join(tmpdir(), "cms-content-api-"))
 const blobDriver = openFsDriver({ driver: "fs", base: blobDir }, () => undefined)
 const blobs = createBlobStore(async () => blobDriver)
@@ -464,7 +470,7 @@ function suite(
           read(call(`/api/_cms/${path}`, { method, json, headers: await as(user) }))
 
         test("an upload is reserved, completed and cancelled by its user, and no other change of a file is answered below media", async () => {
-          const picture = { name: "cat.png", type: "image/png", bytes: PICTURE.length }
+          const picture = { name: "cat.png", type: "image/png", bytes: TAGGED.length }
           const none = (id: string) => [404, { message: `no file "${id}" in the media library of this site` }]
           const reserve = async () => {
             const [status, made] = (await write("cy", "POST", "media", picture)) as [
@@ -478,11 +484,13 @@ function suite(
           const sent = door === "token" ? undefined : {}
           const complete = () => write("cy", "POST", `media/${id}/complete`, sent)
           expect(await complete()).toEqual([409, { message: "cat.png has not been uploaded yet" }])
-          await blobs.put(`a/.media/${id}`, PICTURE)
+          await blobs.put(`a/.media/${id}`, TAGGED)
           expect(await complete()).toMatchObject([200, { id, name: "cat.png", width: 8, height: 4, version: 1 }])
           const file = { url: `/_hamur/cms/media/${id}.1.png`, alt: "", type: "image/png" }
           expect(await read(call(`/api/_cms/media?id=${id}`))).toMatchObject([200, { [id]: file }])
           expect(await write("cy", "POST", `media/${id}/cancel`, sent)).toEqual(none(id))
+          const [stored] = (await blobs.list({ prefix: `a/.media/${id}.` })).blobs
+          expect(new Uint8Array(await (await blobs.get(stored!.pathname))!.arrayBuffer())).toEqual(PICTURE)
 
           const other = await reserve()
           expect(await write("bob", "POST", `media/${other}/cancel`, sent)).toEqual(none(other))
