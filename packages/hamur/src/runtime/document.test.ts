@@ -93,7 +93,7 @@ test("the stylesheets of document components stand between the layout's and the 
     css("root.css", " data-hamur-css"),
     css("layout.css", " data-hamur-css data-hamur-component"),
     css("alert.css", " data-hamur-component"),
-    css("route.css", " data-hamur-component"),
+    css("route.css", " data-hamur-css data-hamur-component"),
   ])
 })
 
