@@ -1943,6 +1943,100 @@ function suite(
         }
       })
 
+      describe("an entry last announced as live whose unpublish_at passed before the next write", () => {
+        const at = (id: string, version: number) => [writer(), "posts", id, { version }] as const
+        const ways: Record<string, { write: (id: string) => Promise<unknown>; version: number; then?: string[] }> = {
+          unpublish: { write: (id) => unpublishEntry(...at(id, 2)), version: 3 },
+          archive: { write: (id) => archiveEntry(...at(id, 2)), version: 3 },
+          trash: { write: (id) => trashEntry(...at(id, 2)), version: 3 },
+          delete: {
+            write: async (id) => {
+              await trashEntry(...at(id, 2))
+              await deleteEntry(...at(id, 3))
+            },
+            version: 3,
+            then: ["cms.deleted 3"],
+          },
+          republish: {
+            write: async (id) => {
+              await unpublishEntry(...at(id, 2))
+              await publishEntry(writer(), "posts", id, { version: 3, until: null })
+            },
+            version: 4,
+            then: ["cms.published 4"],
+          },
+        }
+        for (const [way, { write, version, then = [] }] of Object.entries(ways))
+          for (const first of ["the write", "the sweep", "a sweep before the write"])
+            test(`is told to have ended once: ${way}, announced by ${first}`, async () => {
+              const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+              const until = new Date(now.getTime() + HOUR)
+              const sweep = () => runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+              await createEntry(writer(now), "posts", post("a"))
+              await publishEntry(writer(now), "posts", "a", { version: 1, until })
+              await sweep()
+              emitted.length = sent.length = 0
+              clock(61)
+              if (first === "a sweep before the write") await sweep()
+              await write("a")
+              if (first === "the write")
+                await announceEntry(db, { tenant, collection: "posts", id: "a", version }, { webhooks, log })
+              await sweep()
+              clock(2)
+              await sweep()
+              expect(sent.map((body) => `${body.type} ${body.version}`)).toEqual(["cms.unpublished 2", ...then])
+              expect(sent[0]!.at).toBe(until.toISOString())
+              const last = way === "republish" ? "cms.published 4" : "cms.unpublished 2"
+              expect(`${emitted.at(-1)![0]} ${emitted.at(-1)![1].version}`).toBe(last)
+              expect(emitted).toHaveLength(first === "a sweep before the write" && way === "republish" ? 2 : 1)
+            })
+
+        test("is told to have ended once when an edit, a sweep and an unpublish follow", async () => {
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, until: new Date(now.getTime() + HOUR) })
+          await announce(2)
+          sent.length = emitted.length = 0
+          clock(61)
+          await updateEntry(writer(), "posts", "a", { version: 2, data: { title: "Edited" } })
+          await useStorage("data").setItem("cms:due:since", { at: now.toISOString() })
+          await runDue(db, log, undefined, { webhooks: { send: webhooks, again: async () => {} } })
+          await unpublishEntry(writer(), "posts", "a", { version: 3 })
+          await announce(4)
+          expect(sent.map(({ type, version }) => [type, version])).toEqual([["cms.unpublished", 2]])
+          expect(emitted).toHaveLength(1)
+        })
+
+        test("is told that visitors read the file entry under its row again", async () => {
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          const until = new Date(now.getTime() + HOUR)
+          const files = async () => [{ id: "a" }] as never
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, until })
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { files, log })
+          clock(61)
+          await unpublishEntry(writer(), "posts", "a", { version: 2 })
+          await announceEntry(db, { tenant, collection: "posts", id: "a", version: 3 }, { files, webhooks, log })
+          expect(sent.map(({ type, version, at }) => [type, version, at])).toEqual([
+            ["cms.published", 2, until.toISOString()],
+          ])
+        })
+
+        test("two announces of its end at once tell the listeners once", async () => {
+          const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+          await createEntry(writer(now), "posts", post("a"))
+          await publishEntry(writer(now), "posts", "a", { version: 1, until: new Date(now.getTime() + HOUR) })
+          await announce(2)
+          emitted.length = 0
+          clock(61)
+          const end = () =>
+            announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 }, { expired: true, log })
+          await Promise.all([end(), end()])
+          await end()
+          expect(emitted.map(([name, { version }]) => [name, version])).toEqual([["cms.unpublished", 2]])
+        })
+      })
+
       test("an unpublish_at that passes while the announce of its publish waits for its next try is told too", async () => {
         const now = new Date(Math.floor(Date.now() / 1000) * 1000)
         const until = new Date(now.getTime() + MINUTE / 2)

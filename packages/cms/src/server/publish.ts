@@ -811,7 +811,14 @@ export async function deleteEntry(
   await announced(writer, { tenant, collection, id, version })
 }
 
-type Revision = { version: number; entry: Record<string, unknown>; at: number }
+interface Revision {
+  version: number
+  entry: Record<string, unknown>
+  /** When it was written. */
+  at: number
+  /** Whether the end its `unpublish_at` made was announced. */
+  ended: boolean
+}
 
 /** A time as a dialect reads it back, from a column or from the JSON of a revision. */
 export function timeOf(value: unknown): number {
@@ -881,6 +888,9 @@ function entryEvent(revisions: readonly Revision[], version: number, file: boole
   return { name: now === "file" ? "cms.published" : "cms.unpublished", path, at }
 }
 
+const hasPassed = (entry: Record<string, unknown>, at: number) =>
+  isSet(entry.unpublish_at) && timeOf(entry.unpublish_at) <= at
+
 /** The event of an entry whose `unpublish_at` passed: the file entry under its row is public again, or nothing is. */
 const expiryEvent = ({ entry }: Revision, file: boolean): EntryEvent => ({
   name: file ? "cms.published" : "cms.unpublished",
@@ -914,31 +924,64 @@ async function deletedBody(
   }
 }
 
-/** The events of the writes of an entry after `from` up to `to`, in order, then, with `expired`, that of its passed `unpublish_at`. */
+/** The events of an entry to announce, in order. */
+interface Told {
+  events: EntryWebhook[]
+  /** The versions whose passed `unpublish_at` needs no event after these. */
+  ended: number[]
+}
+
+/**
+ * The events of the writes of an entry after `from` up to `to`, in order, then, with `expired`, that of its passed `unpublish_at`. A
+ * version that was live and whose `unpublish_at` passed before the next write has that end told before the write, which found nothing
+ * left to end. An end is told once: a version written after it, past its own `unpublish_at`, has no second one.
+ */
 async function eventsOf(
   db: Database,
   { tenant, collection, id }: EntryKey,
   { from, to, expired, file }: { from: number; to: number; expired: boolean; file: boolean },
-): Promise<EntryWebhook[]> {
-  if (to <= from && !expired) return []
+): Promise<Told> {
+  const events: EntryWebhook[] = []
+  const ended: number[] = []
+  if (to <= from && !expired) return { events, ended }
   const rows = await db.sql<{
     version: number | string
     entry: unknown
     created_at: unknown
-  }>`SELECT version, entry, created_at FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${Math.min(from, to)} AND version <= ${to}`
-  const revisions = rows.map(({ version, entry, created_at }) => ({
+    end_announced: number | string
+  }>`SELECT version, entry, created_at, end_announced FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} AND version >= ${Math.min(from, to)} AND version <= ${to}`
+  const revisions = rows.map(({ version, entry, created_at, end_announced }): Revision => ({
     version: versionOf(version),
     entry: readJson(db.dialect, entry) as Record<string, unknown>,
     at: timeOf(created_at),
+    ended: Number(end_announced) === 1,
   }))
-  const events: EntryWebhook[] = []
   const add = (version: number, event: EntryEvent | undefined) => {
     if (event) events.push({ type: event.name, site: tenant, collection, id, version, path: event.path, at: event.at })
   }
-  for (let version = from + 1; version <= to; version++) add(version, entryEvent(revisions, version, file))
-  const last = expired && revisions.find(({ version }) => version === to)
-  if (last) add(to, expiryEvent(last, file))
-  return events
+  const end = (revision: Revision) => {
+    revision.ended = true
+    ended.push(revision.version)
+  }
+  const revisionOf = (version: number) => revisions.find((revision) => revision.version === version)
+  for (let version = from + 1; version <= to; version++) {
+    const before = revisionOf(version - 1)
+    const written = revisionOf(version)
+    if (before && written && hasPassed(before.entry, written.at)) {
+      if (!before.ended && seenOf(before.entry, file, before.at) === "row") {
+        add(before.version, expiryEvent(before, file))
+        end(before)
+      }
+      if (before.ended && hasPassed(written.entry, written.at)) end(written)
+    }
+    add(version, entryEvent(revisions, version, file))
+  }
+  const last = expired ? revisionOf(to) : undefined
+  if (last && !last.ended) {
+    add(to, expiryEvent(last, file))
+    end(last)
+  }
+  return { events, ended }
 }
 
 /** Asks for a new search index of a collection a write changed: `cms:search` for one of `cms.search.collections`. */
@@ -1031,29 +1074,29 @@ async function bodiesOf(
   entry: EntryKey,
   { version, expired, announced, deletes }: Unannounced,
   file: boolean,
-): Promise<EntryWebhook[]> {
-  const told: EntryWebhook[] = []
+): Promise<Told> {
+  const events: EntryWebhook[] = []
+  const ended: number[] = []
   for (const { version: to, announced: from } of deletes) {
-    told.push(...(await eventsOf(db, entry, { from, to, expired: false, file })))
+    const told = await eventsOf(db, entry, { from, to, expired: false, file })
     const body = await deletedBody(db, { ...entry, version: to }, file)
-    if (body) told.push(body)
+    events.push(...told.events, ...(body ? [body] : []))
+    ended.push(...told.ended)
   }
-  if (announced !== undefined)
-    told.push(...(await eventsOf(db, entry, { from: announced, to: version, expired, file })))
-  return told
+  if (announced !== undefined) {
+    const told = await eventsOf(db, entry, { from: announced, to: version, expired, file })
+    events.push(...told.events)
+    ended.push(...told.ended)
+  }
+  return { events, ended }
 }
 
-/** The events of the passed `unpublish_at` of the revisions `versions`. */
-async function expiriesOf(
-  db: Database,
-  entry: EntryKey,
-  versions: readonly number[],
-  file: boolean,
-): Promise<EntryWebhook[]> {
-  const told: EntryWebhook[] = []
-  for (const version of versions)
-    told.push(...(await eventsOf(db, entry, { from: version, to: version, expired: true, file })))
-  return told
+/** The events of the passed `unpublish_at` of the revisions `versions`, of those not told yet. */
+async function expiriesOf(db: Database, entry: EntryKey, versions: readonly number[], file: boolean): Promise<Told> {
+  const told = await Promise.all(
+    versions.map((version) => eventsOf(db, entry, { from: version, to: version, expired: true, file })),
+  )
+  return { events: told.flatMap(({ events }) => events), ended: told.flatMap(({ ended }) => ended) }
 }
 
 /** Whether a write of the entry after `version` has an event, which the listeners got or will get. */
@@ -1063,7 +1106,8 @@ async function hasLaterEvent(db: Database, entry: EntryKey, version: number, fil
     version: number | string | null
   }>`SELECT MAX(version) AS version FROM cms_revisions WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id}`
   const to = versionOf(last?.version ?? version)
-  return (await eventsOf(db, entry, { from: version, to, expired: false, file })).length > 0
+  const { events } = await eventsOf(db, entry, { from: version, to, expired: false, file })
+  return events.some((event) => event.version > version)
 }
 
 /** An event that was kept; `row`, as its first try claimed it, for the announce that made the row and emits it. */
@@ -1072,15 +1116,16 @@ interface Kept {
 }
 
 /**
- * Keeps `event` for the listeners and marks the version, as one batch that writes nothing when another announce marked the entry since
- * it was read: a later event is then out, or kept in the row, so an older one must not follow it. Resolves nothing in that case. An
- * event in the row is an older one: the new one takes its place, with waits and 24 hours of its own.
+ * Keeps `event` for the listeners and marks the version and the ends of the versions `ended`, as one batch that writes nothing when
+ * another announce marked the entry since it was read: a later event is then out, or kept in the row, so an older one must not follow
+ * it. Resolves nothing in that case. An event in the row is an older one: the new one takes its place, with waits and 24 hours of its
+ * own.
  */
 async function keepAndMark(
   db: Database,
   entry: EntryKey,
   { version, announced, deletes }: Unannounced,
-  event: EntryWebhook | undefined,
+  { event, ended }: { event: EntryWebhook | undefined; ended: readonly number[] },
 ): Promise<Kept | undefined> {
   const { tenant, collection, id } = entry
   const key = await listenersId(entry)
@@ -1098,13 +1143,18 @@ async function keepAndMark(
       : [`EXISTS (SELECT 1 FROM cms_entries WHERE ${ofEntry(bind, at)})`]
   const pending = (bind: Bind) =>
     deletes.map((one) => `EXISTS (SELECT 1 FROM cms_deletes WHERE ${ofDelete(bind, one.version)})`)
+  const ofEnded = (bind: Bind, told: 0 | 1) =>
+    `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND version IN (${ended.map((version) => bind(version)).join(", ")}) AND end_announced = ${told}`
+  // telling an end moves no version, so that of another announce shows only here
+  const endsOpen = (bind: Bind) =>
+    ended.length ? [`NOT EXISTS (SELECT 1 FROM cms_revisions WHERE ${ofEnded(bind, 1)})`] : []
   const textKept = (bind: Bind) =>
     text === undefined
       ? []
       : [
           `EXISTS (SELECT 1 FROM cms_retries WHERE tenant_id = ${bind(key.tenant)} AND id = ${bind(key.id)} AND body = ${bind(text)})`,
         ]
-  const asRead = (bind: Bind) => [...entryAt(bind, announced), ...pending(bind)].join(" AND ")
+  const asRead = (bind: Bind) => [...entryAt(bind, announced), ...pending(bind), ...endsOpen(bind)].join(" AND ")
 
   const locks =
     db.dialect === "sqlite"
@@ -1134,22 +1184,29 @@ async function keepAndMark(
     ? [
         statement(
           (bind) =>
-            `UPDATE cms_entries SET announced_version = ${bind(version)} WHERE ${[ofEntry(bind, announced), ...pending(bind), ...textKept(bind)].join(" AND ")}`,
+            `UPDATE cms_entries SET announced_version = ${bind(version)} WHERE ${[ofEntry(bind, announced), ...pending(bind), ...endsOpen(bind), ...textKept(bind)].join(" AND ")}`,
         ),
       ]
     : []
   const remove = deletes.map((one) =>
     statement(
       (bind) =>
-        `DELETE FROM cms_deletes WHERE ${[ofDelete(bind, one.version), ...entryAt(bind, moves ? version : announced), ...textKept(bind)].join(" AND ")}`,
+        `DELETE FROM cms_deletes WHERE ${[ofDelete(bind, one.version), ...entryAt(bind, moves ? version : announced), ...endsOpen(bind), ...textKept(bind)].join(" AND ")}`,
     ),
   )
-  const steps = [...locks, ...keep, ...mark, ...remove]
-  if (!steps.length) return {}
+  const end = ended.length
+    ? [
+        statement(
+          (bind) =>
+            `UPDATE cms_revisions SET end_announced = 1 WHERE ${[ofEnded(bind, 0), ...entryAt(bind, moves ? version : announced), ...textKept(bind)].join(" AND ")}`,
+        ),
+      ]
+    : []
+  if (!mark.length && !remove.length && !end.length) return {}
+  const steps = [...locks, ...keep, ...mark, ...remove, ...end]
   const written = await db.batch(steps.map((step) => db.run`${step}`))
-  // the mark or the delete proves the whole batch; an expiry that moves no version has only the event to show for it
-  const proof = mark.length || remove.length ? locks.length + keep.length : locks.length
-  if ((keep.length || mark.length || remove.length) && !written[proof]!.changes) return undefined
+  // the first statement after the kept event proves the whole batch
+  if (!written[locks.length + keep.length]!.changes) return undefined
   if (text === undefined || there !== undefined) return {}
   return {
     row: { tenant_id: key.tenant, id: key.id, what: "listeners", body: text, attempts: 1, created_at: new Date() },
@@ -1211,7 +1268,8 @@ export async function announceEntry(
   let kept: Kept | undefined
   while (owed && !kept) {
     const past = await expiriesOf(db, entry, late, file)
-    const told = [...(await bodiesOf(db, entry, owed, file)), ...past].toSorted((a, b) => a.version - b.version)
+    const own = await bodiesOf(db, entry, owed, file)
+    const told = [...own.events, ...past.events].toSorted((a, b) => a.version - b.version)
     for (const body of told) {
       const text = JSON.stringify(body)
       if (!sent.has(text)) await webhooks?.(body)
@@ -1224,8 +1282,11 @@ export async function announceEntry(
     }
     const newest = events.at(-1)
     const overtaken =
-      newest !== undefined && past.includes(newest) && (await hasLaterEvent(db, entry, newest.version, file))
-    kept = await keepAndMark(db, entry, owed, overtaken ? undefined : newest)
+      newest !== undefined && past.events.includes(newest) && (await hasLaterEvent(db, entry, newest.version, file))
+    kept = await keepAndMark(db, entry, owed, {
+      event: overtaken ? undefined : newest,
+      ended: [...new Set([...own.ended, ...past.ended])],
+    })
     if (!kept) owed = await unannounced(db, announcement, as)
   }
   if (asked) await rebuild?.post?.()
