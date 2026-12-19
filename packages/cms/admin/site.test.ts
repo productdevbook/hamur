@@ -185,6 +185,41 @@ test.each(["POST", "DELETE"])(
   },
 )
 
+test("an entry with an edit that is not saved is left only when the member says so", async () => {
+  const schema = { type: "object", properties: { title: { type: "string" } } }
+  const asked: string[] = []
+  const { window } = new JSDOM('<!doctype html><body><div id="admin"></div></body>', {
+    url: "https://a.test/admin/new/posts",
+  })
+  const doc = window.document as unknown as Document
+  let isLeft = false
+  window.confirm = (question) => {
+    asked.push(question!)
+    return isLeft
+  }
+  mountAdmin(
+    doc,
+    { base: "/admin", user: "ada", can: [], collections: [{ name: "posts", type: "page", singleton: false, schema }] },
+    async () => Response.json({ items: [], nextCursor: null }),
+  )
+  await settle()
+  const isHeld = () => !window.dispatchEvent(new window.Event("beforeunload", { cancelable: true }))
+  const leave = () => doc.querySelectorAll<HTMLAnchorElement>("nav a")[1]!.click()
+  expect(isHeld()).toBe(false)
+  const label = [...doc.querySelectorAll("label")].find((one) => one.textContent === "title")!
+  const title = doc.getElementById(label.htmlFor) as HTMLInputElement
+  title.value = "Mine"
+  title.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+  expect(isHeld()).toBe(true)
+  leave()
+  expect([window.location.pathname, title.isConnected]).toEqual(["/admin/new/posts", true])
+  isLeft = true
+  leave()
+  await settle()
+  expect([window.location.pathname, title.isConnected, isHeld()]).toEqual(["/admin/c/posts", false, false])
+  expect(asked).toHaveLength(2)
+})
+
 test("a menu is edited as a tree and saved at its version; a refusal is shown", async () => {
   let saves = 0
   const { doc, calls, click, field } = await mount("/admin/menus", (call) => {

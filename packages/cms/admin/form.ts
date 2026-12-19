@@ -1,11 +1,11 @@
-import type { MdNode } from "hamur/markdown"
+import type { MdNode, MdRoot } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
-import type { Issue } from "./api.ts"
-import { blockEditor } from "./blocks.ts"
+import type { Answer, Issue } from "./api.ts"
 import { checkedOf, el } from "./dom.ts"
 import type { MediaClient } from "./media-client.ts"
 import { mediaPicker } from "./media-picker.ts"
 import { emptyOf, fieldOf, type Field, type JsonSchema } from "./schema.ts"
+import { documentEditor } from "./source.ts"
 
 /** What a form reads beside its schema. */
 export interface FormContext {
@@ -16,6 +16,10 @@ export interface FormContext {
   media?: MediaClient | undefined
   /** The components a rich text field offers as blocks. */
   blocks?: readonly AdminBlock[]
+  /** The nodes of a Markdown source; without it a source is read-only. */
+  readMarkdown?: ((markdown: string) => Promise<Answer<{ body: MdRoot }>>) | undefined
+  /** Each document of the form adds how the source it shows is read to its end, and whether it is. */
+  sources?: Set<{ read(): Promise<void>; isRead(): boolean }>
 }
 
 /** An element and the value it holds now. */
@@ -46,6 +50,8 @@ export interface DocumentControl extends Control {
     put(id: number, inline: MdNode[]): void
     /** Moves the focus to the block the child `index` is. */
     focus(index: number): void
+    /** Puts another document in place of this one, as one step that undo takes back. */
+    replace(document: MdRoot | undefined): void
   }
 }
 
@@ -332,7 +338,7 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
 /** A Markdown document under its name: the block editor names itself, as no label reaches into it. */
 export function editorField(ctx: FormContext, label: string, schema: JsonSchema, value: unknown): DocumentControl {
   const { doc } = ctx
-  const control = blockEditor(ctx, label, value)
+  const control = documentEditor(ctx, label, value)
   const element = el(doc, "div", { class: "cms-field" }, [
     el(doc, "span", { class: "cms-label", "aria-hidden": "true" }, [label]),
     control.element,

@@ -1,4 +1,5 @@
 import type { Database } from "@hamur/db"
+import type { MdRoot } from "hamur/markdown"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import type { Answered } from "../feeds.ts"
 import type { SiteExports } from "../export.ts"
@@ -81,6 +82,8 @@ export interface AdminDeps {
   answered?: Answered
   /** Called once the feeds of a site are saved. */
   feedsSaved?(tenant: string): void
+  /** `readMarkdown` with the blocks and the Markdown options of the app; unset where the server does not run on Bun, which alone parses Markdown. */
+  markdown?(markdown: string, stored: () => Promise<{ data: unknown; body: unknown } | undefined>): Promise<MdRoot>
   /** Whether the app has `@hamur/notifications`, which sends the webhooks of a site. */
   webhooks?: boolean
   /** The media library's store, plans and URLs. */

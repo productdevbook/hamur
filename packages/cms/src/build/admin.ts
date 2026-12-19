@@ -19,6 +19,7 @@ import type { StandardJSONSchemaV1 } from "hamur/server"
 import { HAMUR_E7125 } from "../diagnostics/HAMUR_E7125.ts"
 import { HAMUR_E7126 } from "../diagnostics/HAMUR_E7126.ts"
 import { HAMUR_W7120 } from "../diagnostics/HAMUR_W7120.ts"
+import type { MarkdownSyntax } from "../server/admin/markdown.ts"
 import type { AdminCollection, AdminConfig } from "../server/admin/types.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
 
@@ -86,13 +87,24 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 /**
  * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login`, whether the app has `auth.accessTokens`, and the Standard Schema
  * of each collection that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
- * the `@hamur/mail/server`, of an app that has the module; `loadUsers` of `users`, the file of `cms.users`.
+ * the `@hamur/mail/server`, of an app that has the module; `loadUsers` of `users`, the file of `cms.users`; `markdown`, what reads the source
+ * of a document, in a build that runs on Bun.
  */
 export function adminModule(
   config: AdminConfig,
   { connection, mixed }: Pick<ResolvedCmsOptions, "connection" | "mixed">,
   contentConfig: string,
-  { i18n, mail, users }: { i18n?: string | undefined; mail?: string | undefined; users?: string | undefined } = {},
+  {
+    i18n,
+    mail,
+    users,
+    markdown,
+  }: {
+    i18n?: string | undefined
+    mail?: string | undefined
+    users?: string | undefined
+    markdown?: { file: string; syntax: MarkdownSyntax } | undefined
+  } = {},
 ): string {
   const names = JSON.stringify(config.collections.map(({ name }) => name))
   return [
@@ -120,6 +132,9 @@ export function adminModule(
     users === undefined
       ? "export const loadUsers = undefined;"
       : `export const loadUsers = () => import(${JSON.stringify(users)});`,
+    markdown === undefined
+      ? "export const markdown = undefined;"
+      : `export const markdown = { syntax: ${JSON.stringify(markdown.syntax)}, load: () => import(${JSON.stringify(markdown.file)}) };`,
     config.collections.length
       ? `export const schemas = Object.fromEntries(${names}.map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));`
       : "export const schemas = {};",
@@ -168,6 +183,8 @@ export function setupAdmin(
     i18n = serverOf("i18n")
     mail = serverOf("mail")
   })
+  const runsOnBun = runtimeName(hamur.options.preset) === "bun" || hamur.options.dev
+  const { autolinks, hardSoftBreaks, wikiLinks } = hamur.options.markdown
   addTemplate({
     filename: "cms/admin",
     server: true,
@@ -184,6 +201,12 @@ export function setupAdmin(
         i18n: i18n && module.importPath(i18n),
         mail: mail && module.importPath(mail),
         users: usersFile && module.importPath(usersFile),
+        markdown: runsOnBun
+          ? {
+              file: module.importPath(createResolver(import.meta.url).resolve("../server/admin/markdown.ts")),
+              syntax: { autolinks, hardSoftBreaks, wikiLinks },
+            }
+          : undefined,
       })
     },
   })

@@ -28,6 +28,7 @@ import { SITE_ACTIONS, allows, type CmsAction, type CmsTarget } from "./access.t
 import { answerAdminApi, NO_PREVIEW, WEBHOOKS_NEED } from "./api.ts"
 import { PAGE_SIZE } from "./entries.ts"
 import type { AdminInvite } from "./invites.ts"
+import { readMarkdown } from "./markdown.ts"
 import { ADMIN_POLICY, withAdminPolicy } from "./policy.ts"
 import { adminShell, answerAdminPage, type AdminState } from "./shell.ts"
 import type { AdminConfig, AdminDeps } from "./types.ts"
@@ -356,6 +357,44 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           expect((await write("PATCH", "/fair", { version: 1, ...fields }, "dee"))[0]).toBe(422)
         expect((await write("PATCH", "/fair", { version: 1, body: bad }, "cy"))[0]).toBe(403)
         expect((await write("PATCH", "/fair", { version: 1, body: root("y") }, "dee"))[0]).toBe(200)
+      })
+
+      test("the source of a document is read for a member who may save the entry, and for no one where nothing parses it", async () => {
+        const blocks = [{ name: "wild", schema: {}, props: null }]
+        const own: AdminDeps = {
+          ...deps,
+          markdown: (markdown, stored) => readMarkdown(markdown, { syntax: {}, blocks, stored }),
+        }
+        const read = async (body: unknown, init: Parameters<typeof request>[1] = {}, using = own) =>
+          json(
+            await answerAdminApi(
+              request("/admin/api/markdown", { method: "POST", user: "ada", json: body, ...init }),
+              using,
+            ),
+          )
+        await api("c/posts", { method: "POST", json: { id: "a", data: { title: "A" } } })
+        const source = { collection: "posts", id: "a", markdown: "Hi *there*" }
+        const nodes = [200, { body: ["root", {}, ["p", {}, "Hi ", ["em", {}, "there"]]] }]
+        expect(await read(source)).toEqual(nodes)
+        expect(await read({ ...source, id: undefined }, { user: "dee" })).toEqual(nodes)
+        expect(await read(source, { user: "dee" })).toEqual([403, FORBIDDEN])
+        expect(await read(source, { user: "grace" })).toEqual([403, { message: "You are not a member of this site." }])
+        expect((await read(source, { user: "grace", headers: { "x-tenant": "b" } }))[0]).toBe(404)
+        expect((await read(source, { headers: { "sec-fetch-site": "cross-site" } }))[0]).toBe(403)
+        expect((await read(source, { method: "PATCH" }))[0]).toBe(404)
+        expect(await read({ ...source, collection: "nope" })).toEqual([
+          404,
+          { message: 'no collection "nope" on this site' },
+        ])
+        expect((await read({ ...source, markdown: 1 }))[0]).toBe(400)
+        expect((await read({ ...source, markdown: "::wild" }))[0]).toBe(422)
+        await db.run`${statement((bind, dialect) => `update cms_entries set body = ${bindJson(bind, dialect, ["root", {}, ["wild", {}]])} where id = 'a'`)}`
+        expect(await read({ ...source, markdown: "::wild" })).toEqual([200, { body: ["root", {}, ["wild", {}]] }])
+        expect(await read(source, {}, deps)).toEqual([404, { message: "Not Found" }])
+        const shell = async (using: AdminDeps) =>
+          (await answerAdminPage(request("/admin", { user: "ada" }), using)).text()
+        expect(await shell(own)).toContain('"markdown":true')
+        expect(await shell(deps)).not.toContain('"markdown":true')
       })
 
       test("its name never changes; its label is the title of its schema", async () => {

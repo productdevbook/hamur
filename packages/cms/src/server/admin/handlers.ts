@@ -7,6 +7,7 @@ import {
   loadUsers,
   localePath,
   login,
+  markdown,
   maxRows,
   schemas,
   takesTokens,
@@ -42,6 +43,12 @@ export const deps: AdminDeps = {
   site: inviteSite,
   ...(loadMail ? { mail: async (message, options) => (await loadMail!()).sendMail(message, options) } : {}),
   ...(loadUsers ? { users: async (ids) => (await loadUsers!()).default(ids) } : {}),
+  ...(markdown
+    ? {
+        markdown: async (source, stored) =>
+          (await markdown!.load()).readMarkdown(source, { syntax: markdown!.syntax, blocks, stored }),
+      }
+    : {}),
   login,
   searchIndex: searchIndexes.problems,
   mixed: { ...appFiles, maxRows },

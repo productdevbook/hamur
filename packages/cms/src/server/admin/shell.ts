@@ -20,6 +20,8 @@ export interface AdminState {
   collections: AdminCollection[]
   /** The components the editor inserts as blocks. */
   blocks: readonly AdminBlock[]
+  /** Set where the server runs on Bun, which parses Markdown: the source of a document is edited, and only shown elsewhere. */
+  markdown?: true
   /** On the admin deployment of a static site, where no preview link opens a page. */
   separate?: boolean
   /** Why no one can be invited, shown in place of the form. */
@@ -205,6 +207,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     ...(deps.exports ? { exports: true as const } : {}),
     ...(allSites === undefined ? {} : { allSites }),
     ...(atBase && (await isPlatform(deps, user)) ? { platformRole: true as const } : {}),
+    ...(deps.markdown ? { markdown: true as const } : {}),
     ...(admin.separate ? { separate: true } : {}),
   })
 }
