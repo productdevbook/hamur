@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
+import { atLeast } from "../packages/hamur/src/shared/runtimes.ts"
 import { createApp, linkPackages } from "./utils/app.ts"
 import { devFixture, outputText } from "./utils/vite-compat.ts"
 
@@ -24,7 +25,8 @@ function expectOlder(text: string, name: string): void {
 
 test("hamur build writes a stylesheet and ?inline for the browsers of CSS_TARGET, whatever Bun's default is", async () => {
   const app = await createApp({
-    "app/pages/page.css": css("page"),
+    "app/pages/page.css":
+      css("page") + ".scheme{color:#333}@supports (color:light-dark(red,red)){.scheme{color:light-dark(#333,#eee)}}",
     "app/pages/text.css": css("text"),
     "app/pages/index.ts": `import "./page.css";\nimport text from "./text.css?inline";\nexport default () => text;\n`,
   })
@@ -33,6 +35,10 @@ test("hamur build writes a stylesheet and ?inline for the browsers of CSS_TARGET
   await build(await createContext({ rootDir: app.root }))
   const text = await outputText(join(app.root, ".output/public"))
   for (const name of ["page", "text"]) expectOlder(text, name)
+  expect(text).toContain(".scheme{color:#333}")
+  expect(text).toMatch(/@supports ?\(color: ?light-dark\(/)
+  // Bun 1.5 leaves `light-dark()` as written for every target.
+  expect(text.includes(".scheme{color:light-dark(#333,#eee)}")).toBe(atLeast(Bun.version, "1.5.0"))
 }, 60_000)
 
 test("hamur dev writes a stylesheet for the same browsers", async () => {

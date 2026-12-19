@@ -69,17 +69,24 @@ export function renderDevBunfig(
   return `${rest ? `${rest}\n\n` : ""}[serve.static]\n${table.join("\n")}\n`
 }
 
-/** True when a bunfig's `[serve.static]` already loads the bridge plugin and holds every `define` the dev bunfig would write. */
+interface ServeStatic {
+  plugins?: unknown
+  define?: unknown
+  cssTarget?: unknown
+}
+
+/** True when a bunfig's `[serve.static]` already loads the bridge plugin, names a `cssTarget` (Bun's default differs by version) and holds every `define` the dev bunfig would write. */
 export function holdsDevConfig(text: string, dir: string, define: Record<string, string>): boolean {
-  let section: { plugins?: unknown; define?: unknown } | undefined
+  let section: ServeStatic | undefined
   try {
-    section = (Bun.TOML.parse(text) as { serve?: { static?: { plugins?: unknown; define?: unknown } } }).serve?.static
+    section = (Bun.TOML.parse(text) as { serve?: { static?: ServeStatic } }).serve?.static
   } catch {
     return false
   }
   const plugins = Array.isArray(section?.plugins) ? section.plugins : []
   const defined = (section?.define ?? {}) as Record<string, unknown>
   return (
+    section?.cssTarget !== undefined &&
     plugins.some((plugin) => typeof plugin === "string" && isBridge(plugin, dir)) &&
     Object.entries(define).every(([key, value]) => defined[key] === value)
   )

@@ -24,6 +24,8 @@ test("a root bunfig.toml that loads the bridge and holds every define counts as 
   expect(holdsDevConfig(generated, "/app", define)).toBe(true)
   expect(holdsDevConfig(generated, "/app", { ...define, "import.meta.worker": "false" })).toBe(false)
   expect(holdsDevConfig("[serve.static]\nplugins = []\n", "/app", {})).toBe(false)
+  expect(holdsDevConfig(generated.replace(/^cssTarget.*\n/m, ""), "/app", define)).toBe(false)
+  expect(holdsDevConfig(generated.replace(/^cssTarget.*$/m, 'cssTarget = "chrome120"'), "/app", define)).toBe(true)
   expect(holdsDevConfig("not = [toml", "/app", {})).toBe(false)
   const again = Bun.TOML.parse(renderDevBunfig(generated, "/app", define)) as {
     serve: { static: { plugins: string[] } }
