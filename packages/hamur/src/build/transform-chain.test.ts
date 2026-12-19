@@ -320,7 +320,7 @@ test("a build through withChain records the files a step changed when options.in
 })
 
 test("hamur:css-imports rewrites #, bare and relative @imports, leaves url() alone and throws the ~ message with its line", async () => {
-  const { cssImportsStep } = await import("./css-rules.ts")
+  const { cssImportsStep } = await import("./css-imports.ts")
   const root = realpathSync(await mkdtemp(join(tmpdir(), "css-imports-")))
   try {
     await Bun.write(join(root, "package.json"), JSON.stringify({ imports: { "#app/*": "./app/*" } }))
