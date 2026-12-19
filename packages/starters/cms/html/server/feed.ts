@@ -10,7 +10,8 @@ export const feed = defineHandler({
     const { origin } = new URL(useSiteConfig(event).url || getRequestURL(event))
     const items = (await listPosts()).map(({ title, description, path, date }) => {
       const url = escapeHtml(origin + path)
-      const published = date ? "<pubDate>" + new Date(date).toUTCString() + "</pubDate>" : ""
+      const at = new Date(date)
+      const published = Number.isNaN(at.getTime()) ? "" : "<pubDate>" + at.toUTCString() + "</pubDate>"
       return (
         "<item><title>" +
         escapeHtml(title) +
