@@ -1611,6 +1611,255 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       })
     })
 
+    describe("the trash, the revisions and the audit log", () => {
+      const own: AdminDeps = { ...deps, users: async () => [{ id: "ada", name: "Ada", email: "ada@a.test" }] }
+      const send = (path: string, init: Parameters<typeof request>[1] = {}, given = own) =>
+        answerAdminApi(request(`/admin/api/${path}`, { user: "ada", ...init }), given)
+      const asked = async (path: string, init?: Parameters<typeof send>[1], given?: AdminDeps) => {
+        const response = await send(path, init, given)
+        return [response.status, await response.json()] as [number, Record<string, unknown>]
+      }
+      const items = async <T = Record<string, unknown>>(path: string, init?: Parameters<typeof send>[1]) =>
+        (await asked(path, init))[1].items as T[]
+      const post = (json: unknown, user = "ada") => ({ method: "POST", json, user })
+      const body = (...texts: string[]) => ["root", {}, ...texts.map((text) => ["p", {}, text])]
+      const clear = async () => {
+        for (const table of ["cms_menus", "cms_redirects", "cms_media"]) await db.exec(`delete from ${table}`)
+      }
+      beforeEach(clear)
+      afterAll(clear)
+
+      test("the trash lists the entries of every collection of the site alone, with what each role may do there", async () => {
+        await insert("gone", { trashed_at: at(2), author: "dee" })
+        await insert("old", { collection: "authors", trashed_at: at(1) })
+        await insert("kept")
+        await insert("theirs", { trashed_at: at(3) }, "b")
+        const seen = async (user: string) =>
+          (
+            await items<{ collection: string; id: string; may: { restore: boolean; delete: boolean } }>("trash", {
+              user,
+            })
+          ).map(({ collection, id, may }) => [`${collection}/${id}`, may.restore, may.delete])
+        for (const user of ["ada", "bob"])
+          expect(await seen(user)).toEqual([
+            ["posts/gone", true, true],
+            ["authors/old", true, true],
+          ])
+        expect(await seen("cy")).toEqual([
+          ["posts/gone", false, false],
+          ["authors/old", false, false],
+        ])
+        expect(await seen("dee")).toEqual([
+          ["posts/gone", true, false],
+          ["authors/old", false, false],
+        ])
+        expect(await asked("c/posts/gone/restore", post({ version: 1 }, "cy"))).toEqual([403, FORBIDDEN])
+        expect(await asked("c/posts/gone/restore", post({ version: 4 }))).toEqual([409, { message: CHANGED(4, 1) }])
+        expect((await asked("c/posts/gone/restore", post({ version: 1 }, "dee")))[0]).toBe(200)
+        expect(await asked("c/authors/old/delete", post({ version: 1 }, "cy"))).toEqual([403, FORBIDDEN])
+        expect(await asked("c/authors/old/delete", post({ version: 1 }, "bob"))).toEqual([200, { id: "old" }])
+        expect(await seen("ada")).toEqual([])
+        expect(await items("trash", { user: "grace", headers: { "x-tenant": "b" } })).toMatchObject([{ id: "theirs" }])
+      })
+
+      test("a long trash is read by cursor, each entry once", async () => {
+        const names = Array.from({ length: PAGE_SIZE + 1 }, (_, index) => `e${String(index).padStart(2, "0")}`)
+        for (const name of names) await insert(name, { trashed_at: at(1) })
+        const [, first] = await asked("trash")
+        const [, second] = await asked(`trash?cursor=${encodeURIComponent(String(first.nextCursor))}`)
+        const ids = [first, second].map((page) => (page.items as Array<{ id: string }>).map(({ id }) => id))
+        expect(ids).toEqual([names.slice(0, PAGE_SIZE), names.slice(PAGE_SIZE)])
+        expect(second.nextCursor).toBeNull()
+        expect(await asked("trash?cursor=x")).toEqual([400, { message: "cursor must be a cursor this API returned" }])
+      })
+
+      test("two revisions are told apart by field and block, and a restore of one is a new version", async () => {
+        const made = { id: "a", path: "/a", data: { title: "One" }, body: body("Hello") }
+        expect((await asked("c/posts", post(made)))[0]).toBe(201)
+        const change = { version: 1, data: { title: "Two" }, body: body("Hello there", "More") }
+        expect((await asked("c/posts/a", { method: "PATCH", json: change, user: "bob" }))[0]).toBe(200)
+        expect(await items("c/posts/a/revisions")).toMatchObject([
+          { version: 2, action: "update", status: "draft", author: { id: "bob" } },
+          { version: 1, action: "create", status: "draft", author: { id: "ada", name: "Ada" } },
+        ])
+        expect(JSON.stringify(await items("c/posts/a/revisions"))).not.toContain("ada@a.test")
+        expect(await asked("c/posts/a/differences?from=1")).toEqual([
+          200,
+          {
+            from: 1,
+            to: 2,
+            items: [
+              { label: "title", change: "changed", before: "One", after: "Two" },
+              { label: "Body › 1. Paragraph", change: "changed", before: "Hello", after: "Hello there" },
+              { label: "Body › 2. Paragraph", change: "added", after: "More" },
+            ],
+          },
+        ])
+        expect(await asked("c/posts/a/revisions", post({ version: 2, revision: 1 }, "cy"))).toEqual([403, FORBIDDEN])
+        expect((await asked("c/posts/a/revisions", post({ version: 2, revision: 1 })))[1]).toMatchObject({ version: 3 })
+        expect((await asked("c/posts/a"))[1]).toMatchObject({
+          version: 3,
+          entry: { data: { title: "One" }, body: body("Hello") },
+        })
+        expect((await items("c/posts/a/revisions"))[0]).toMatchObject({ version: 3, action: "update", revision: 1 })
+        expect((await asked("c/posts/a/differences?from=1&to=3"))[1].items).toEqual([])
+      })
+
+      test("a restore of a revision is refused when the entry changed, the version is none or the schema no longer takes it", async () => {
+        await asked("c/posts", post({ id: "a", path: "/a", data: { title: "Long" } }))
+        await asked("c/posts/a", { method: "PATCH", json: { version: 1, data: { title: "Hi" } } })
+        expect(await asked("c/posts/a/revisions", post({ version: 1, revision: 1 }))).toEqual([
+          409,
+          { message: CHANGED(1, 2) },
+        ])
+        expect(await asked("c/posts/a/revisions", post({ version: 2, revision: 9 }))).toEqual([
+          404,
+          { message: "posts/a has no revision 9" },
+        ])
+        expect((await asked("c/posts/a/revisions", post({ version: 2 })))[0]).toBe(400)
+        const short = jsonSchema({ type: "object", properties: { title: { type: "string", maxLength: 2 } } })
+        const strict: AdminDeps = { ...own, schemas: { posts: short } }
+        const [status, refused] = await asked("c/posts/a/revisions", post({ version: 2, revision: 1 }), strict)
+        expect([status, refused.issues]).toEqual([422, [{ message: "Must be at most 2 characters", path: ["title"] }]])
+        for (const path of ["c/posts/a/revisions", "c/posts/a/differences?from=1", "c/gone/a/revisions"])
+          expect((await asked(path, { user: "grace", headers: { "x-tenant": "b" } }))[0]).toBe(404)
+      })
+
+      test("an entry made again under the id of a deleted one does not show the revisions of that one", async () => {
+        await asked("c/posts", post({ id: "a", path: "/a", data: { title: "Secret" } }))
+        await asked("c/posts/a", { method: "DELETE", json: { version: 1 } })
+        expect((await asked("c/posts/a/delete", post({ version: 2 })))[0]).toBe(200)
+        await Bun.sleep(5)
+        expect((await asked("c/posts", post({ id: "a", path: "/a", data: { title: "New" } })))[0]).toBe(201)
+        expect(await items("c/posts/a/revisions")).toMatchObject([{ action: "create" }])
+        expect((await asked("c/posts/a/differences?from=1"))[0]).toBe(404)
+      })
+
+      test("a file of a revision is named as the library has it now, in the trash or gone", async () => {
+        const cover = crypto.randomUUID()
+        const properties = {
+          title: { type: "string" },
+          cover: { type: "string", title: "Cover", "x-hamur-cms": "media" },
+        }
+        const [posts] = admin.collections
+        const given: AdminDeps = {
+          ...own,
+          admin: { ...admin, collections: [{ ...posts!, schema: { type: "object", properties } }] },
+        }
+        const shown = async () => (await asked("c/posts/a/differences?from=1", {}, given))[1].items
+        const was = (before: string) => [{ label: "Cover", change: "removed", before }]
+        await asked("c/posts", post({ id: "a", path: "/a", data: { title: "One", cover } }), given)
+        await asked("c/posts/a", { method: "PATCH", json: { version: 1, data: { title: "One" } } }, given)
+        expect(await shown()).toEqual(was("a file that is no longer in the library"))
+        await db.run`${statement((bind, dialect) => `insert into cms_media (tenant_id, id, ${dialect === "mysql" ? "`key`" : '"key"'}, name, type, status, created_at) values ('a', ${bind(cover)}, 'a/m', 'm.png', 'image/png', 'ready', ${bind(new Date())})`)}`
+        expect(await shown()).toEqual(was("m.png"))
+        await db.run`update cms_media set trashed_at = ${at(1)} where id = ${cover}`
+        expect(await shown()).toEqual(was("m.png (in the trash)"))
+        await db.run`delete from cms_media`
+        expect((await asked("c/posts/a/revisions", post({ version: 2, revision: 1 }), given))[0]).toBe(200)
+        expect((await asked("c/posts/a", {}, given))[1]).toMatchObject({ entry: { data: { cover } } })
+      })
+
+      test("an edited file entry shows its difference with the file, and drops the edit for who may trash it", async () => {
+        const file = { collection: "posts", id: "intro", path: "/intro", title: "Intro" } as unknown as ContentEntry
+        appFiles = { collections: ["posts"], files: async () => [file] }
+        const mixed: AdminDeps = { ...own, mixed: { ...appFiles, maxRows: 5 } }
+        const drop = (version: number, user = "bob") => ({ method: "DELETE", json: { version }, user })
+        const save = (version: number) =>
+          asked("c/posts/intro", { method: "PATCH", json: { version, data: { title: "Hi" } } }, mixed)
+        expect((await save(0))[0]).toBe(200)
+        expect((await asked("c/posts/intro/differences?from=file", {}, mixed))[1].items).toEqual([
+          { label: "title", change: "changed", before: "Intro", after: "Hi" },
+        ])
+        expect(await asked("c/posts/intro/edit", drop(1, "cy"), mixed)).toEqual([403, FORBIDDEN])
+        expect(await asked("c/posts/intro/edit", drop(1), mixed)).toEqual([200, { id: "intro" }])
+        expect((await asked("c/posts/intro", {}, mixed))[1]).toMatchObject({
+          version: 0,
+          state: { state: "file" },
+          entry: { data: { title: "Intro" } },
+        })
+        expect(await asked("c/posts/intro/edit", drop(0), mixed)).toEqual([
+          409,
+          { message: "posts/intro has no edit to drop" },
+        ])
+        expect((await save(0))[0]).toBe(200)
+        const listed = (await asked("c/posts/intro/revisions", {}, mixed))[1].items as Array<{ edit?: true }>
+        expect(listed.map(({ edit }) => edit)).toEqual([undefined, true, undefined])
+        await asked("c/posts", post({ id: "own", path: "/own", data: { title: "Own" } }), mixed)
+        expect(await asked("c/posts/own/differences?from=file", {}, mixed)).toEqual([
+          409,
+          { message: "posts/own is not from a file" },
+        ])
+        expect(await asked("c/posts/own/edit", drop(1), mixed)).toEqual([
+          409,
+          { message: "posts/own is not from a file, so it has no edit to drop" },
+        ])
+      })
+
+      test("the log holds every write of the site, menus and redirects too, for an admin of it alone", async () => {
+        await asked("menus", post({ name: "main", items: [] }))
+        await asked("menus/main", { method: "PATCH", json: { version: 1, items: [] } })
+        await asked("menus/main", { method: "DELETE", json: { version: 2 } })
+        await asked("redirects", post({ from: "/x", to: "/y" }))
+        await asked("redirects", { method: "DELETE", json: { from: "/x" } })
+        await asked("c/posts", post({ id: "a", path: "/a", data: { title: "A" } }, "bob"))
+        const there = { headers: { "x-tenant": "b" }, user: "grace" }
+        await asked("c/posts", { ...post({ id: "theirs", path: "/a", data: { title: "B" } }), ...there })
+
+        const menus = await items<{ version: number; detail: { name: string; change: string }; user: unknown }>(
+          "audit?action=menu",
+        )
+        expect(menus.map(({ version, detail }) => `${detail.change} ${detail.name} ${version}`).sort()).toEqual([
+          "create main 1",
+          "delete main 2",
+          "update main 2",
+        ])
+        expect(menus[0]!.user).toEqual({ id: "ada", name: "Ada", email: "ada@a.test" })
+        const redirects = await items<{ detail: { from: string; change: string } }>("audit?action=redirect")
+        expect(redirects.map(({ detail }) => `${detail.change} ${detail.from}`).sort()).toEqual([
+          "delete /x",
+          "save /x",
+        ])
+        expect(await items("audit")).toHaveLength(6)
+        for (const filter of ["user=bob", "entry=posts%2Fa"])
+          expect(await items(`audit?${filter}`)).toMatchObject([
+            { action: "create", entry: "posts/a", version: 1, user: { id: "bob" }, collection: null, media: null },
+          ])
+        expect(await items("audit", there)).toMatchObject([{ entry: "posts/theirs", user: { id: "grace" } }])
+        expect((await asked("audit?entry=posts"))[0]).toBe(400)
+        for (const user of ["bob", "cy", "dee"]) expect(await asked("audit", { user })).toEqual([403, FORBIDDEN])
+      })
+
+      test("the log names no entry the reader may not open, and the member a change of a role was about", async () => {
+        await asked("c/posts", post({ id: "a", path: "/a", data: { title: "A" } }, "bob"))
+        await policies({
+          "closed.cedar": `@id("closed") forbid (principal, action == Cms::Action::"readDrafts", resource is Cms::Entry) when { resource.id == "a" };`,
+        })
+        try {
+          expect(await items("audit")).toMatchObject([{ entry: "another entry" }])
+          expect(await asked("audit?entry=posts%2Fa")).toEqual([403, FORBIDDEN])
+        } finally {
+          await policies()
+        }
+        await db.run`delete from cms_audit`
+        await db.run`${statement((bind, dialect) => `insert into cms_audit (tenant_id, id, at, user_id, action, detail) values ('a', 'r', ${bind(at(0))}, 'ada', 'role', ${bindJson(bind, dialect, { user: "bob", role: "admin" })})`)}`
+        expect(await items("audit")).toMatchObject([
+          { action: "role", member: { id: "bob" }, detail: { role: "admin" }, entry: null },
+        ])
+      })
+
+      test("a long log is read by cursor, each row once, also where many have one time", async () => {
+        const ids = Array.from({ length: 51 }, (_, index) => `r${String(index).padStart(2, "0")}`)
+        for (const id of ids)
+          await db.run`insert into cms_audit (tenant_id, id, at, action) values ('a', ${id}, ${at(0)}, 'settings')`
+        const [, first] = await asked("audit")
+        const [, second] = await asked(`audit?cursor=${encodeURIComponent(String(first.nextCursor))}`)
+        const read = [first, second].flatMap((page) => (page.items as Array<{ id: string }>).map(({ id }) => id))
+        expect(read).toEqual(ids.toReversed())
+        expect(second.nextCursor).toBeNull()
+      })
+    })
+
     describe("a forbid of Cms::readDrafts on an entry", () => {
       type Page = { items: Array<{ id: string }>; nextCursor: string | null }
       const list = async (path: string, user: string) => (await (await api(path, { user })).json()) as Page

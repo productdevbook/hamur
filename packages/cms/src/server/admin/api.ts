@@ -15,6 +15,7 @@ import {
   changed,
   createEntry,
   deleteEntry,
+  dropEdit,
   entryVersion,
   publishEntry,
   restoreEntry,
@@ -56,9 +57,19 @@ import {
 } from "./domains.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
-import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
+import { auditQuery, listAudit } from "./audit.ts"
+import {
+  dashboard,
+  listEntries,
+  listMixedEntries,
+  listQuery,
+  listTrash,
+  readEntry,
+  type AdminEntry,
+} from "./entries.ts"
 import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
+import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
 import {
   saveSettings,
   settingsChanged,
@@ -528,6 +539,18 @@ async function invites(
   return answer(await sendInvite(event, deps, user, invite), 201)
 }
 
+/** `trash`: the entries in the trash of every collection of the site. */
+async function trash(event: HamurEvent, db: Database, tenant: string, collections: readonly string[]) {
+  return answer(
+    await listTrash(db, tenant, collections, cursorOf(event), await draftsReader(event, tenant), async (entries) => {
+      const [restore, remove] = await Promise.all(
+        (["Cms::restore", "Cms::delete"] as const).map((action) => allowsEach(event, tenant, action, entries)),
+      )
+      return entries.map((_, index) => ({ restore: restore![index]!, delete: remove![index]! }))
+    }),
+  )
+}
+
 const cursorOf = (event: HamurEvent) => new URL(event.request.url).searchParams.get("cursor") ?? ""
 
 /** `members` and `members/<id>`. */
@@ -739,6 +762,22 @@ export const entryChanges = {
     const version = await allowChange(event, writer, "Cms::restore", { collection, id }, body)
     return written(writer, collection, restoreEntry(writer, collection, id, { version }))
   },
+  /** A save of the content a revision of the entry holds. */
+  async restoreRevision({ event, deps, edited, writer }: OpenCollection, id: string, body: Body) {
+    const entry = { tenant: writer.tenant, collection: edited.name, id }
+    const version = await allowChange(event, writer, "Cms::update", { collection: edited.name, id }, body)
+    const files = await filesOf(deps, edited.name)
+    const edit = await revisionEdit(writer.db, { ...entry, file: files?.find((file) => file.id === id) }, body.revision)
+    const read = () => readEntry(writer.db, writer.tenant, edited.name, id, files)
+    await refuseData(edited, id, await savedData(edited, edit.data, read))
+    return written(writer, edited.name, updateEntry(writer, edited.name, id, { ...edit, version }))
+  },
+  /** The edit of a file entry, so the file is read again. */
+  async dropEdit({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
+    const version = await allowChange(event, writer, "Cms::trash", { collection, id }, body)
+    await written(writer, collection, dropEdit(writer, collection, id, { version }))
+    return { id }
+  },
   /** An entry in the trash for good. */
   async purge({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
     const version = await allowChange(event, writer, "Cms::delete", { collection, id }, body)
@@ -806,10 +845,15 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answer(
       await dashboard(db, tenant, names, await draftsReader(event, tenant), await deps.searchIndex?.(tenant)),
     )
+  if (first === "trash" && collection === undefined && method === "GET") return trash(event, db, tenant, names)
+  if (first === "audit" && collection === undefined && method === "GET") {
+    await Promise.all([allow(event, tenant, "Cms::settings"), allow(event, tenant, "Cms::users")])
+    return answer(await listAudit(event, deps, access.user, auditQuery(new URL(event.request.url).searchParams)))
+  }
   if (first === "preview" && collection === undefined) return livePreview(event, deps, db, tenant, body)
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
-    return menus(event, { db, tenant, ...announce }, names, collection, body)
+    return menus(event, { db, tenant, user: access.user, ...announce }, names, collection, body)
   }
   if (first === "redirects" && collection === undefined) {
     await allow(event, tenant, "Cms::redirects")
@@ -817,6 +861,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     const site: RedirectSite = {
       db,
       tenant,
+      user: access.user,
       ...(files ? { files } : {}),
       ...(outputAt ? { outputAt: (path) => outputAt(event, path) } : {}),
     }
@@ -887,12 +932,27 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answerMessage(404, "Not Found")
   }
   if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
-  if (method !== "POST" || (action !== "publish" && action !== "unpublish")) return answerMessage(404, "Not Found")
+  if (method === "GET" && (action === "revisions" || action === "differences")) {
+    const entry = await readableEntry(event, deps, db, tenant, collection, id)
+    if (!entry) return noEntry(collection, id)
+    const file = (await filesOf(deps, collection))?.find((one) => one.id === id)
+    const revised = { tenant, collection, id, file }
+    return answer(
+      action === "revisions"
+        ? await entryRevisions(deps, revised, cursorOf(event))
+        : await entryDifferences(deps, revised, entry, open.edited.form, new URL(event.request.url).searchParams),
+    )
+  }
+  if (method === "POST" && action === "revisions") return answer(await entryChanges.restoreRevision(open, id, body))
+  if (method === "DELETE" && action === "edit") return answer(await entryChanges.dropEdit(open, id, body))
+  if (method === "POST" && action === "delete") return answer(await entryChanges.purge(open, id, body))
+  if (method !== "POST" || (action !== "publish" && action !== "unpublish" && action !== "restore"))
+    return answerMessage(404, "Not Found")
   return answer(await entryChanges[action](open, id, body))
 }
 
 /**
- * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the collections, the menus, the media library, the redirects, the members, the invites,
+ * `<admin.path>/api/**`: the dashboard, the lists, the entry writes, the revisions, the trash, the audit log, the collections, the menus, the media library, the redirects, the members, the invites,
  * the domains, the exports and the settings, for a member of the request's tenant whom the policies `allow` the route's action; and on the base host
  * alone the user's own sites and the signup, for any signed-in user, and the sites of the platform, for the platform role. A signed link
  * of an export needs no session. Every write passes `refuseWrite` first and is one write batch, whose 409 answers as it is thrown; a
