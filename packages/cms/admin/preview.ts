@@ -70,8 +70,15 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   let post: ((message: AdminMessage) => void) | undefined
   let isAsked = false
   let opens = 0
-  let opening: Promise<unknown> | undefined
+  let requests: Promise<unknown> = Promise.resolve()
   let placed: { field: string; block?: number } | undefined
+
+  /** One request at a time, in the order of the clicks: each answer turns draft mode on or off, and the last one stays. */
+  const send = <T>(method: "POST" | "DELETE", sent: object): Promise<Answer<T>> => {
+    const answer = requests.then(() => api.send<T>(method, "preview", sent))
+    requests = answer
+    return answer
+  }
 
   const entryName = () => {
     const { collection, id } = ctx.entry()
@@ -166,9 +173,7 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   const open = async () => {
     const { collection, id } = ctx.entry()
     const own = ++opens
-    const asked = api.send<{ url: string }>("POST", "preview", { collection, id, ...ctx.page() })
-    opening = asked
-    const answer = await asked
+    const answer = await send<{ url: string }>("POST", { collection, id, ...ctx.page() })
     if (own !== opens) return
     if (!answer.ok) return ctx.failed(answer)
     close?.()
@@ -189,9 +194,7 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     const end = button(doc, "Close preview", async () => {
       const own = close
       opens++
-      // The answer of an open still on its way turns draft mode on.
-      await opening
-      const answer = await api.send("DELETE", "preview", {})
+      const answer = await send("DELETE", {})
       if (!answer.ok) return ctx.failed(answer)
       if (close === own) own?.()
     })

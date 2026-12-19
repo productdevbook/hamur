@@ -180,6 +180,22 @@ test("Close preview ends an open still on its way, and one that is refused says 
   expect(doc.querySelector("iframe")).toBeNull()
 })
 
+test("a preview opened again while the one before closes is asked for after it, so draft mode stays on", async () => {
+  const { calls, frame, server } = await opened()
+  let go = () => {}
+  server.wait = new Promise((resolve) => void (go = resolve))
+  button("Close preview").click()
+  button("Live preview").click()
+  await settle()
+  expect(calls.slice(1).map(([method]) => method)).toEqual(["DELETE"])
+  go()
+  await settle()
+  await settle()
+  expect(calls.slice(1).map(([method]) => method)).toEqual(["DELETE", "POST"])
+  const frames = [...doc.querySelectorAll("iframe")]
+  expect([frames.length, frames[0] === (frame as unknown)]).toEqual([1, false])
+})
+
 test("an editor that is left follows its frame no more", async () => {
   const { editor, sent, say } = await opened()
   editor.leave()
