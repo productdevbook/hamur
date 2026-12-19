@@ -198,6 +198,8 @@ const heicKept = (file: Uint8Array) => overwritten(file, [...ITEMS], [DESCRIBED,
 const USER = [1, 2, 3].map((n) => box("udta", box("\xa9xyz", n, SECRET)))
 const KEYS = box("meta", handler("mdta"), box("keys", SECRET))
 const FILE_META = full("meta", 0, handler("ID32"), box("ID32", SECRET))
+const USER_OF_FRAGMENT = [4, 5].map((n) => box("udta", box("\xa9xyz", n, SECRET)))
+const KEYS_OF_FRAGMENT = box("meta", handler("mdta"), box("keys", "of a fragment", SECRET))
 const FREED = [...USER, KEYS, FILE_META, BEHIND]
 const movie = (mdat: number) =>
   box(
@@ -217,6 +219,19 @@ const LATE = join(
   ...[FILE_META, BEHIND],
 )
 
+const PROTECTION = box("uuid", "0123456789abcdef", "a key")
+const FRAGMENTED = join(
+  ...[FTYP, movie(0)],
+  box(
+    "moof",
+    box("mfhd", "one"),
+    USER_OF_FRAGMENT[0]!,
+    PROTECTION,
+    box("traf", box("tfhd", "a"), USER_OF_FRAGMENT[1]!, KEYS_OF_FRAGMENT, box("trun", "b")),
+  ),
+  box("mdat", PIXELS),
+)
+
 const SAMPLES: Record<string, [file: Uint8Array, kept: Uint8Array]> = {
   JPEG: [JPEG, JPEG_KEPT],
   PNG: [PNG, PNG_KEPT],
@@ -225,6 +240,7 @@ const SAMPLES: Record<string, [file: Uint8Array, kept: Uint8Array]> = {
   HEIC: [heic("heic"), heicKept(heic("heic"))],
   "AVIF with its EXIF in idat": [heic("avif", true), heicKept(heic("avif", true))],
   "MP4 with moov in front": [FRONT, overwritten(FRONT, [], FREED)],
+  "MP4 of fragments": [FRAGMENTED, overwritten(FRAGMENTED, [], [...USER, KEYS, ...USER_OF_FRAGMENT, KEYS_OF_FRAGMENT])],
   "QuickTime with moov behind": [LATE, overwritten(LATE, [], [WIDE, ...FREED])],
 }
 
@@ -387,6 +403,31 @@ describe("a file without its metadata", () => {
     expect(await pixels(cleaned)).toEqual(await pixels(source))
   })
 
+  test("a GIF ends at a byte behind a frame that starts no block, and nothing after it stays", async () => {
+    const kept = join(GIF_START, GIF_FRAME, 0x3b)
+    for (const rest of [join(0), new Uint8Array(500), join(0, GIF_FRAME, 0x3b), join(7, SECRET, 0x3b)]) {
+      const file = join(GIF_START, GIF_FRAME, rest)
+      for (const size of [file.length, 1]) expect([size, same(await clean(file, size), kept)]).toEqual([size, true])
+    }
+  })
+
+  test("a GIF of one-byte sub-blocks goes on in chunks of a few thousand parts and is the same", async () => {
+    const image = [0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0, 2]
+    const file = join(GIF_START, image, new Uint8Array(100_000).fill(1), 0, 0x3b)
+    const sizes: number[] = []
+    const source = new Blob([file]).stream().pipeThrough(cleanMedia(file)!)
+    const counted = source.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(part, controller) {
+          sizes.push(part.length)
+          controller.enqueue(part)
+        },
+      }),
+    )
+    expect(same(await read(counted), file)).toBe(true)
+    expect(Math.max(...sizes)).toBeLessThan(10_000)
+  })
+
   test("a file of another kind is stored as it came", () => {
     for (const start of [
       "%PDF-1.7",
@@ -421,7 +462,7 @@ describe("a file that cannot be cleaned is refused", () => {
     "bytes in a WebP that are no chunk": webp(webpChunk("VP8 ", "x"), join(0, 1, 2, 3, le32(0))),
     "a WebP whose length leaves its picture out": join("RIFF", le32(4), "WEBP", webpChunk("VP8 ", "x")),
     "a GIF of no version": join("GIF8xx", 2, 0, 2, 0, 0, 0, 0, GIF_FRAME, 0x3b),
-    "bytes in a GIF that are no block": join(GIF_START, GIF_FRAME, 7, GIF_FRAME, 0x3b),
+    "bytes in a GIF that are no block, before any frame": join(GIF_START, 7, GIF_FRAME, 0x3b),
     "a HEIC without its list of items": box("ftyp", "heic", be32(0)),
     "a HEIC whose list of items is cut": join(
       box("ftyp", "heic", be32(0)),

@@ -5,6 +5,8 @@ import { sniffMedia } from "./media-type.ts"
 export const HEAD_BYTES = 1_048_576
 /** How many bytes of an EXIF block are held to find its orientation. */
 const EXIF_BYTES = 65_536
+/** How many parts of a copy are held before they go on as one chunk: each is an object, however few bytes it has. */
+const PARTS = 4096
 
 /** A file whose metadata cannot be told from its picture. */
 export class UncleanMedia extends Error {}
@@ -102,9 +104,15 @@ function cleaner(walk: (write: Write) => Read<void>): TransformStream<Uint8Array
     return found + 2
   }
 
+  function send(controller: TransformStreamDefaultController<Uint8Array>): void {
+    if (out.length) controller.enqueue(joined(out))
+    out = []
+  }
+
   return new TransformStream<Uint8Array, Uint8Array>({
     transform(chunk, controller) {
       for (let at = 0; at < chunk.length && !step.done;) {
+        if (out.length >= PARTS) send(controller)
         const wanted = step.value
         if ("marker" in wanted) {
           at = seek(chunk, at, wanted.marker)
@@ -118,8 +126,7 @@ function cleaner(walk: (write: Write) => Read<void>): TransformStream<Uint8Array
         else put(part, wanted.as)
         if (count === size) next("hold" in wanted ? joined(held) : NONE)
       }
-      if (out.length) controller.enqueue(joined(out))
-      out = []
+      send(controller)
     },
     flush() {
       if (step.done) return
@@ -322,6 +329,7 @@ function* gif(write: Write): Read<void> {
   if (!/^GIF8[79]a$/.test(ascii(screen, 0, 6))) throw new UncleanMedia()
   write(screen)
   yield* pass(colourTable(screen[10]!))
+  let framed = false
   for (;;) {
     const kind = yield* hold(1)
     if (kind[0] === GIF_TRAILER) return write(kind)
@@ -331,6 +339,7 @@ function* gif(write: Write): Read<void> {
       write(image)
       yield* pass(colourTable(image[8]!) + 1)
       yield* gifBlocks(write, "keep")
+      framed = true
     } else if (kind[0] === GIF_EXTENSION) {
       const label = yield* hold(1)
       const size = yield* hold(1)
@@ -340,17 +349,21 @@ function* gif(write: Write): Read<void> {
         (label[0] === GIF_APPLICATION && GIF_APPLICATIONS.has(ascii(first, 0, first.length)))
       if (kept) for (const part of [kind, label, size, first]) write(part)
       if (size[0]! > 0) yield* gifBlocks(write, kept ? "keep" : "drop")
-    } else throw new UncleanMedia()
+    } else {
+      if (!framed) throw new UncleanMedia()
+      // A browser ends the picture at a byte that starts no block, such as padding, and shows the frames before it.
+      return write(Uint8Array.of(GIF_TRAILER))
+    }
   }
 }
 
-/** The boxes of a media file that stay as they are; `moov` and `meta` are walked. */
-const FILE_BOXES: ReadonlySet<string> = new Set([
-  ...["ftyp", "styp", "mdat", "moof", "mfra", "sidx", "ssix", "prft", "pdin"],
-])
+/** The boxes of a media file that stay as they are; `moov`, `moof` and `meta` are walked. */
+const FILE_BOXES: ReadonlySet<string> = new Set([...["ftyp", "styp", "mdat", "mfra", "sidx", "ssix", "prft", "pdin"]])
 /** The box inside each that is walked too. */
-const WALKED: Record<string, string> = { moov: "trak", trak: "mdia" }
-const MOVIE_METADATA: ReadonlySet<string> = new Set(["udta", "meta", "uuid"])
+const WALKED: Record<string, string> = { moov: "trak", trak: "mdia", moof: "traf" }
+const MOVIE_METADATA: ReadonlySet<string> = new Set(["udta", "meta"])
+/** The boxes whose `uuid` boxes stay: a fragment holds its times and its encryption there. */
+const FRAGMENT: ReadonlySet<string> = new Set(["moof", "traf"])
 /** The boxes of a picture's `meta` box that stay. */
 const PICTURE_BOXES: ReadonlySet<string> = new Set([
   ...["hdlr", "pitm", "iinf", "iloc", "iprp", "iref", "idat", "dinf", "grpl", "ipro"],
@@ -553,7 +566,7 @@ function* boxedMedia(write: Write, isPicture: boolean): Read<void> {
       const { type, head, body } = yield* header(left)
       left -= head.length + body
       if (type === "cmov") throw new UncleanMedia()
-      if (MOVIE_METADATA.has(type)) {
+      if (MOVIE_METADATA.has(type) || (type === "uuid" && !FRAGMENT.has(container))) {
         writeFree(head)
         yield* clear(body)
         continue
@@ -589,9 +602,9 @@ function* boxedMedia(write: Write, isPicture: boolean): Read<void> {
         described = false
         yield* meta(head, body)
         described ||= before
-      } else if (type === "moov") {
+      } else if (type === "moov" || type === "moof") {
         write(head)
-        described = true
+        described ||= type === "moov"
         yield* movie(type, body)
       } else if (FILE_BOXES.has(type)) {
         write(head)

@@ -640,9 +640,9 @@ A phone writes the place a photo was taken into the file, and a camera its seria
 - A photo taken on its side still stands upright: the EXIF orientation of a JPEG, a PNG and a WebP is kept, alone.
 - The author, the copyright and the caption go too. A credit is for the reader, so write it on the page: in a field of the entry or beside the picture. No setting keeps the metadata.
 - The brightness map that gives a phone's photo its HDR look is a second picture behind the first, so a JPEG shows in standard range, and a 360° photo loses its projection.
-- PDF, audio, WebM, Matroska, AVI, Ogg, BMP and ICO files, and those of a type only `mediaTypes` lets in, SVG and TIFF among them, are stored as they came. So is a track of a video that holds positions by time, as an action camera writes.
+- PDF, audio, WebM, Matroska, AVI, Ogg, BMP and ICO files, and those of a type only `mediaTypes` lets in, SVG and TIFF among them, are stored as they came. Audio in an MP4 file is too when the file's brand is `M4A` or `M4B`; any other MP4 loses its title, artist and cover, also one sent as `audio/mp4`. Kept as well is a track of a video that holds positions by time, as an action camera writes.
 
-A file whose parts cannot be told apart is deleted and answers 415: `The metadata of a.heic could not be removed, so the file was not kept. Save the picture again as a JPEG or PNG and upload that.` One that only ends too early is kept as far as it goes.
+A file whose parts cannot be told apart is deleted and answers 415: `The metadata of a.heic could not be removed, so the file was not kept. Save the picture again as a JPEG or PNG and upload that.` One that only ends too early is kept as far as it goes, and a GIF with stray bytes behind a frame up to them, as a browser shows it.
 
 #### Media URLs
 
