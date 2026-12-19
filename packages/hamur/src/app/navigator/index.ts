@@ -152,6 +152,7 @@ import { browserHistory, checkedState, createHistory, entryState, sameState, typ
 import { createSwap, sameParams } from "./swap.ts"
 import { createAssets, PREFETCHED_MARK } from "./assets.ts"
 import { setLayoutTarget } from "../page-layout.ts"
+import { previewDraft, shareDraftPage } from "../preview.ts"
 import {
   setNavigationHookTarget,
   setNavigationTiming,
@@ -1677,5 +1678,28 @@ export function createNavigator({
       )
     },
   })
+  if (previewDraft(app)) {
+    // What `show` paints with, so that the first edit of a live preview waits for no script.
+    featureOf(features, "navigate", FEATURE_CHUNKS.navigate).catch(() => {})
+    shareDraftPage({
+      app,
+      data() {
+        const { $async: _, $deferred: __, ...loads } = (state.shownPayload.data ?? {}) as Record<string, unknown>
+        return loads
+      },
+      async show(data) {
+        if (!state.currentRoute || state.errorPageRendered || state.destroyed) return
+        const next = (state.shownPayload = {
+          ...state.shownPayload,
+          data: { ...(state.shownPayload.data as Record<string, unknown> | undefined), ...data },
+        })
+        try {
+          await repaint(() => next !== state.shownPayload || state.destroyed, next)
+        } catch (error) {
+          logClient("error", error)
+        }
+      },
+    })
+  }
   return navigator
 }

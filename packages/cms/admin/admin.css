@@ -276,3 +276,44 @@ hamur-checkbox[data-checked] {
   border-radius: 0.25rem;
   background: color-mix(in srgb, currentColor 12%, transparent);
 }
+
+.cms-preview {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  width: 50vw;
+  box-sizing: border-box;
+  padding-inline: 0.75rem;
+  border-inline-start: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  background: Canvas;
+}
+
+.cms-preview iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: white;
+}
+
+.cms-preview [aria-pressed="true"] {
+  background: #2563eb;
+  color: white;
+}
+
+.cms-page:has(> .cms-preview) {
+  margin-inline-end: calc(50vw - 1rem);
+}
+
+@media (max-width: 60rem) {
+  .cms-preview {
+    position: static;
+    width: auto;
+    height: 80vh;
+  }
+
+  .cms-page:has(> .cms-preview) {
+    margin-inline-end: 0;
+  }
+}

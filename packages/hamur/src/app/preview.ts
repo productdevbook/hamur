@@ -42,7 +42,23 @@ export function isPreviewMode(app: Pick<AppContext, "state"> | undefined): boole
 
 /** True in the browser while the first payload said `draft`; `ctx.draft` of a `load` there. */
 export function previewDraft(app: AppContext): boolean {
-  return app.state.get<StoredPreview>(PREVIEW_STATE)?.draft === true
+  return app.state?.get?.<StoredPreview>(PREVIEW_STATE)?.draft === true
+}
+
+/** The page of an app whose first page was a draft request, for a script that is not of the app's bundle. */
+export interface DraftPage {
+  app: AppContext
+  /** The `load` data of the page on screen, without what `useAsyncData` read: `app.asyncData` has that. */
+  data(): Record<string, unknown>
+  /** Paints the page on screen again with `data` as its `load` data: no request for data, no history entry. Settles once it is painted. */
+  show(data: Record<string, unknown>): Promise<void>
+}
+
+const DRAFT_PAGE = Symbol.for("hamur.draftPage")
+
+/** Leaves `page` at `globalThis[Symbol.for("hamur.draftPage")]`; only under draft mode, so a visitor's page has no such global. */
+export function shareDraftPage(page: DraftPage): void {
+  ;(globalThis as Record<symbol, unknown>)[DRAFT_PAGE] = page
 }
 
 /** Preview mode of the app: enabled by the payload's `draft` or by `?preview=true` on the first URL; it never turns draft mode on at the server. */

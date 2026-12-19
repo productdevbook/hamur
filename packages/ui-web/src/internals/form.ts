@@ -319,7 +319,7 @@ export class FormControl {
       this.sync()
       cleanups.push(() => {
         this.releaseRef?.()
-        this.releaseRef = this.refField = undefined
+        this.releaseRef = this.refField = this.latest = undefined
         this.link!.dispose()
       })
     }

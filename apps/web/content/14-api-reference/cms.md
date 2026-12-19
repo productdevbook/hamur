@@ -378,6 +378,24 @@ A link that is changed, expired, or opened at another path or on another tenant'
 
 On `netlify` the CDN answers a page under an `isr` rule before the server runs, so a preview link shows the published page there. On `vercel` it does too, unless the rule's `cache.allowQuery` is `true` or lists both `signature` and `expires`. Give such a page `swr` or `cache` instead.
 
+### Live preview
+
+"Live preview" in the editor opens the page that shows the entry in a frame beside the form, with what is in the form: each keystroke goes to the frame as a message, and nothing is stored and no data is requested. It is the page the field "Page that shows this entry" names, the one "Share preview" links to.
+
+- **Draft mode.** Opening it asks the server whether the member may read the entry (`Cms::readDrafts`) and turns on [draft mode](/api-reference/server#usedraftmode-draftmode-draftmodeoptions) in that browser, so the page shows the entry as it is stored, in any status, and writes the [edit markup](/api-reference/content#contentrenderer). A draft request reads and writes no cache. "Close preview" turns draft mode off; a member who leaves the editor without it keeps draft mode for at most a day. It holds for the site the member opened it on, no other tenant. Whatever else your app shows to a draft request (`useDraftMode(event).enabled`, `ctx.draft`) it shows to this member too, so check a permission where that matters.
+- **A click** on an element of the entry in the page goes to its field in the form. `ContentRenderer` marks the body and each of its blocks; mark any other field with [`editAttrs`](/api-reference/content#editattrs):
+
+@include samples/content/react/edit-attrs.tsx
+
+- **"Edit in place"** makes the element that is clicked editable on the page: a text or long text field, a paragraph or a heading of the body. Enter, Escape or a click elsewhere ends it. Any other field, and a text inside a list, a table or a component, is edited in the form. What is typed on the page comes back into the form as text or as Markdown nodes, never as HTML: of what is pasted the bold, italic, strikethrough, code, links and images stay, and a style or a handler never does. "Save" stores it, with the same checks, permissions and version as any other edit.
+- **After a save** the page in the frame loads again, so it shows what the server makes of the entry. A save that changes its `path` opens it at the new address.
+
+Until then the page shows an edit where it renders the entry itself: the entry of `useContentPage`, `useAsyncData` or `load`, which the UI library renders again, or, on a page without an app in the browser, the marked elements. What the server worked out from the entry, such as a table of contents, follows with the save. A component that is not on the page yet loads its script first; on a page without an app its content alone is shown until the save.
+
+The frame and the admin are on one address, and each drops a message of another origin or of another window. A page that answers on another address, such as a locale with a domain of its own, is refused with 409 and opens through "Share preview" instead. A page that its own headers keep out of a frame (`x-frame-options: DENY`, `frame-ancestors 'none'`) stays empty, and the panel says so: allow `'self'`. Under `server.csp.trustedTypes` an edit in place pastes plain text.
+
+A request without draft mode gets no edit markup and no script of `@hamur/cms`. The admin deployment of a static site has no live preview, as it renders no page.
+
 ### Outputs at run time
 
 On a server preset the build writes no file of a collection with `store: "db"`, mixed or not. The module's request step answers those outputs per site, over the page collections of `content.config.ts` and those the site made in the admin, after its redirects, none of which hides one, for `GET` and `HEAD` below `app.baseURL`; any other request passes on:
@@ -496,6 +514,8 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | Method and path                             | Body                                                       | Answer                                                                                                          |
 | ------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `GET dashboard`                             | —                                                          | `{ recent, scheduled, review, searchIndex }`                                                                    |
+| `POST preview`                              | `{ collection, id, path? }`                                | `{ url }`, the page the [live preview](#live-preview) opens; turns draft mode on                                |
+| `DELETE preview`                            | `{}`                                                       | `{}`; turns draft mode off                                                                                      |
 | `GET settings`                              | —                                                          | `{ version, feeds, webhooks }`; `webhooks` for a member who may save them, with `@hamur/notifications` in `use` |
 | `PATCH settings`                            | `{ version, feeds?, webhooks? }`, one or both, each whole  | as `GET settings`                                                                                               |
 | `GET collections`                           | —                                                          | `{ items }`, each `{ name, type, singleton, schema, app, version }`                                             |
@@ -865,7 +885,7 @@ What follows from it for your sign-in:
 - **An `app.buildAssetsDir` is served too, but not `"/"`**, which would be the whole site. Keep the build's files below a folder, or the sign-in page loads no scripts.
 - **Files of `public/` are not served.** Import the images of the sign-in page, which puts them below `/_hamur/`. A platform that answers public files from its CDN before the server runs (Cloudflare, Vercel, Netlify) still serves them.
 
-The site's pages do not render there, so the admin has no "Share preview".
+The site's pages do not render there, so the admin has no "Live preview" and no "Share preview".
 
 ### Tenants
 
@@ -1096,7 +1116,7 @@ The default export of the file `cms.users` names: it gives the users of the ids 
 
 ## `@hamur/cms/client`
 
-Browser code of the live preview. Nothing is exported yet.
+The entry has no exports, and an app imports nothing from it. The browser code of the [live preview](#live-preview) is built ahead with the admin, and the module adds its script to a page in the frame itself.
 
 ## `@hamur/cms/cli`
 

@@ -5,7 +5,7 @@ import type { CookieOptions } from "../shared/cookie.ts"
 import { peekAppKey } from "./crypto/app-key.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 import { callerOf } from "./telemetry/request-id.ts"
-import { DRAFT_COOKIE, isDraftRequest, VERCEL_BYPASS_COOKIE, type DraftState } from "./draft.ts"
+import { DRAFT_COOKIE, draftValue, isDraftRequest, VERCEL_BYPASS_COOKIE, type DraftState } from "./draft.ts"
 
 /** Seconds a draft cookie counts after `enable()` when it names no `maxAge`: one day. */
 export const DRAFT_MAX_AGE = 86_400
@@ -60,7 +60,7 @@ export function useDraftMode(event: HamurEvent): DraftMode {
       const state = stateOf(event)
       if (!state) throw new DiagnosticError(HAMUR_E2485, {})
       const options = { ...attributes(state), maxAge }
-      setCookie(event, DRAFT_COOKIE, `${state.buildId}.${Math.floor(Date.now() / 1000)}.${maxAge}`, {
+      setCookie(event, DRAFT_COOKIE, draftValue(state, Math.floor(Date.now() / 1000), maxAge), {
         ...options,
         signed: true,
       })

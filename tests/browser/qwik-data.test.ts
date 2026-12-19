@@ -28,21 +28,27 @@ browserDescribe("qwik · data, state, head and boundaries", () => {
     },
   )
 
-  browserTest("useFetch's refresh fetches again and useCookie's write sets the cookie", target, async (page) => {
-    await page.gotoScriptFree("/")
-    const first = Number(/Counted: (\d+)/.exec(await page.waitForLines(["Data page"]))?.[1])
-    await page.click("Refresh")
-    await page.waitForLines([`Counted: ${first + 1}`])
-    await page.click("Dark")
-    await page.waitForLines(["Theme: dark"])
-    await page.waitFor(
-      () => page.evaluate<string>("decodeURIComponent(document.cookie)"),
-      (cookie) => cookie.includes('theme="dark"'),
-      "the theme cookie",
-    )
-    expect(page.documents.length).toBe(1)
-    expect(page.problems()).toEqual([])
-  })
+  browserTest(
+    "useFetch's refresh and the router's fetch again, and useCookie's write sets the cookie",
+    target,
+    async (page) => {
+      await page.gotoScriptFree("/")
+      const first = Number(/Counted: (\d+)/.exec(await page.waitForLines(["Data page"]))?.[1])
+      await page.click("Refresh")
+      await page.waitForLines([`Counted: ${first + 1}`])
+      await page.click("Read the page again")
+      await page.waitForLines([`Counted: ${first + 2}`])
+      await page.click("Dark")
+      await page.waitForLines(["Theme: dark"])
+      await page.waitFor(
+        () => page.evaluate<string>("decodeURIComponent(document.cookie)"),
+        (cookie) => cookie.includes('theme="dark"'),
+        "the theme cookie",
+      )
+      expect(page.documents.length).toBe(1)
+      expect(page.problems()).toEqual([])
+    },
+  )
 
   browserTest(
     "useHead follows the component's signals in the browser, keeps the server's other tags, and on a navigation keeps the layout's and drops the page's",

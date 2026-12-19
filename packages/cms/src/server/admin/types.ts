@@ -36,8 +36,8 @@ export interface AdminConfig {
   baseURL: string
   /** `app.trailingSlash`, the form of a page's address the app answers without a redirect. */
   trailingSlash: "ignore" | "redirect" | "always" | "strict"
-  /** The URLs of the prebuilt entry and its styles; no `script` when `admin-dist/` was not built. */
-  assets: { script?: string; styles: string[] }
+  /** The URLs of the prebuilt entry, its styles and the script of a page in the live preview; no script when `admin-dist/` was not built. */
+  assets: { script?: string; live?: string; styles: string[] }
   collections: AdminCollection[]
   /** On the admin deployment of a static site, which renders no page, so no preview link opens one. */
   separate?: boolean

@@ -4,6 +4,7 @@ import {
   readBody,
   createError,
   revalidateTag,
+  useDraftMode,
   useLogger,
   type HamurEvent,
   type StandardSchemaV1,
@@ -315,16 +316,15 @@ async function readableEntry(
   return entry
 }
 
-/** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
-async function sharePreview(
+/** The page a preview shows the entry at, its own unless `path` names another, once the member may read the entry; or the refusal. */
+async function previewedPage(
   event: HamurEvent,
   deps: AdminDeps,
   db: Database,
   tenant: string,
-  collection: string,
-  id: string,
-  { path }: Body,
-) {
+  { collection, id }: { collection: string; id: string },
+  path: unknown,
+): Promise<URL | Response> {
   if (deps.admin.separate) return answerMessage(409, NO_PREVIEW)
   const found = await readableEntry(event, deps, db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
@@ -336,8 +336,49 @@ async function sharePreview(
   if (appPath === undefined)
     throw bad(`${shown(page.pathname)} is not below ${shown(baseURL.replace(/\/+$/, ""))}, where this app answers`)
   if (inAdmin(appPath, adminPath)) throw bad(`${shown(page.pathname)} is in the admin, which opens no preview link`)
+  return page
+}
+
+/** "Share preview": the link of 24 hours that shows the entry's latest row at `path`, by default its own page, to whoever holds it. */
+async function sharePreview(
+  event: HamurEvent,
+  deps: AdminDeps,
+  db: Database,
+  tenant: string,
+  collection: string,
+  id: string,
+  { path }: Body,
+) {
+  const page = await previewedPage(event, deps, db, tenant, { collection, id }, path)
+  if (page instanceof Response) return page
   const link = await previewLink(`${page.pathname}${page.search}`, { tenant, collection, id })
   return answer({ url: `${originOf(page)}${link}` })
+}
+
+/**
+ * "Live preview": `POST` turns draft mode on for the member who may read the entry and answers the page its frame opens, on the admin's
+ * own address, since the two windows exchange messages with no other; `DELETE` turns it off.
+ */
+async function livePreview(event: HamurEvent, deps: AdminDeps, db: Database, tenant: string, body: Body) {
+  const { method } = event.request
+  if (method === "DELETE") {
+    useDraftMode(event).disable()
+    return answer({})
+  }
+  if (method !== "POST") return answerMessage(404, "Not Found")
+  const { collection, id, path } = body
+  if (typeof collection !== "string") throw bad(`collection must be a string (got ${shown(collection)})`)
+  if (typeof id !== "string") throw bad(`id must be a string (got ${shown(id)})`)
+  const page = await previewedPage(event, deps, db, tenant, { collection, id }, path)
+  if (page instanceof Response) return page
+  const origin = originOf(page)
+  if (origin !== "")
+    return answerMessage(
+      409,
+      `${collection}/${id} is shown at ${origin}, and the live preview opens pages of this address only; use "Share preview"`,
+    )
+  useDraftMode(event).enable()
+  return answer({ url: `${page.pathname}${page.search}` })
 }
 
 /** The segments of the path below `<admin.path>/api/`, decoded. */
@@ -763,6 +804,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answer(
       await dashboard(db, tenant, names, await draftsReader(event, tenant), await deps.searchIndex?.(tenant)),
     )
+  if (first === "preview" && collection === undefined) return livePreview(event, deps, db, tenant, body)
   if (first === "menus" && id === undefined) {
     await allow(event, tenant, "Cms::menus")
     return menus(event, { db, tenant, ...announce }, names, collection, body)

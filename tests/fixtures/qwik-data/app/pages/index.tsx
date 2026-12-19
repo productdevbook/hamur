@@ -6,6 +6,7 @@ import {
   useFetch,
   useRequestHeader,
   useRequestURL,
+  useRouter,
   useState,
 } from "@hamur/adapter-qwik"
 import { refreshCookie, reloadApp } from "hamur/app"
@@ -27,6 +28,7 @@ export default component$(() => {
   const theme = useCookie("theme", { default: () => "light" })
   const agent = useRequestHeader("x-probe")
   const url = useRequestURL()
+  const router = useRouter()
   return (
     <main>
       <h1>Data page</h1>
@@ -37,6 +39,9 @@ export default component$(() => {
       <p id="counted">Counted: {counted.data?.count ?? "none"}</p>
       <button type="button" id="refresh" onClick$={() => counted.refresh()}>
         Refresh
+      </button>
+      <button type="button" id="refetch" onClick$={() => router.refresh()}>
+        Read the page again
       </button>
       <p id="count">Count: {count.value}</p>
       <button type="button" id="bump" onClick$={() => count.value++}>

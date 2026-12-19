@@ -4,8 +4,9 @@ import type { CursorPage } from "hamur/server"
 import { segment, type AdminApi, type Answer, type Issue } from "./api.ts"
 import { button, el } from "./dom.ts"
 import { stateText } from "./list.ts"
-import { editorField, entryForm, issuesAt, type Control, type FormContext } from "./form.ts"
+import { editorField, entryForm, issuesAt, type DocumentControl, type FormContext } from "./form.ts"
 import type { MediaClient } from "./media-client.ts"
+import { livePreview } from "./preview.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
 
 export interface EditorContext {
@@ -43,10 +44,11 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
 
 /**
  * One entry: its form from the collection's schema, its path and the blocks of its body, and save, publish, unpublish and trash, each
- * with the version it was opened at; "Share preview" makes a link to the page that shows the entry, which shows it as it is saved.
- * A new entry holds the defaults of the schema, and its first save creates it.
+ * with the version it was opened at; "Live preview" opens the page that shows the entry beside the form, and "Share preview" makes a link
+ * to it, which shows the entry as it is saved.
+ * A new entry holds the defaults of the schema, and its first save creates it. `leave` is for when another page takes its place.
  */
-export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void> } {
+export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: Promise<void>; leave(): void } {
   const { doc, api, collection } = ctx
   const list = `c/${segment(collection.name)}`
   let id = ctx.id
@@ -56,6 +58,8 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const state = el(doc, "p", { class: "cms-state" })
   const show = (text: string) => void (state.textContent = text)
+  let leavePreview: (() => void) | undefined
+  const leave = () => leavePreview?.()
 
   const mount = (opened: AdminEntry | undefined) => {
     const schema = collection.schema as JsonSchema
@@ -77,7 +81,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       notice.replaceChildren(
         answer.message === "Forbidden" ? `You are not allowed to ${act} this entry` : answer.message,
       )
-      if (answer.status === 409 && id !== undefined)
+      if (answer.status === 409 && act !== "preview" && id !== undefined)
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
     showState()
@@ -90,7 +94,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       opened ? opened.entry.data : isRecord(empty) ? (empty as Record<string, unknown>) : {},
     )
     let path: HTMLInputElement | undefined
-    let body: Control | undefined
+    let body: DocumentControl | undefined
     const fields: Node[] = []
     if (collection.type === "page") {
       path = el(doc, "input", {
@@ -116,6 +120,21 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     let isSaveAsked = false
     let stored: string | undefined
     const written = () => JSON.stringify([form.value(), bodyText(), path?.value])
+    const preview = ctx.separate
+      ? undefined
+      : livePreview({
+          doc,
+          api,
+          host: element,
+          schema,
+          form,
+          body,
+          entry: () => ({ collection: collection.name, id: id! }),
+          page: () => pageSent(page.value.trim(), own, doc.baseURI),
+          isBusy: () => isBusy,
+          failed: (answer) => failed(answer, "preview"),
+        })
+    leavePreview = preview?.leave
     /** Runs one write at a time, since each needs the version the one before it answers; a save asked for meanwhile follows when there is more to store. */
     const once = (run: () => Promise<void>) => async () => {
       if (isBusy) {
@@ -132,6 +151,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       } finally {
         isBusy = false
         isSaveAsked = false
+        preview?.sync()
       }
     }
     const write = async (
@@ -163,6 +183,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const create = async () => {
       const sent = written()
       const sentBody = bodyText()
+      const fields = preview?.fields()
       const answer = await api.send<{ id: string; version: number }>("POST", list, {
         data: form.value(),
         ...(sentBody === "null" ? {} : { body: JSON.parse(sentBody) }),
@@ -173,6 +194,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       version = answer.data.version
       stored = sent
       savedBody = sentBody
+      if (fields) preview?.saved(fields)
       heading.textContent = id
       for (const native of later) native.disabled = false
       showState()
@@ -190,12 +212,14 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
       if (id === undefined) return create()
       const sent = written()
       const sentBody = bodyText()
+      const fields = preview?.fields()
+      const sentPath = path?.value
       const isSaved = await write(
         () =>
           api.send("PATCH", target(), {
             version,
             data: form.value(),
-            ...(path ? { path: path.value === "" ? null : path.value } : {}),
+            ...(sentPath === undefined ? {} : { path: sentPath === "" ? null : sentPath }),
             ...(sentBody === savedBody ? {} : { body: JSON.parse(sentBody) }),
           }),
         "Saved",
@@ -205,7 +229,9 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         stored = sent
         savedBody = sentBody
       }
-      if (path?.value !== saved) await readPage()
+      const isMoved = sentPath !== saved
+      if (isMoved) await readPage()
+      if (isSaved && fields) preview?.saved(fields, isMoved)
     }
     const publish = async () => {
       await write(
@@ -240,7 +266,9 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const actions = [
       button(doc, "Publish", once(publish)),
       button(doc, "Unpublish", once(unpublish)),
-      ...(ctx.separate ? [] : [button(doc, "Share preview", () => void share())]),
+      ...(preview
+        ? [button(doc, "Live preview", () => void preview.open()), button(doc, "Share preview", () => void share())]
+        : []),
       button(doc, "Move to trash", once(trash)),
     ]
     const later = actions.map(({ native }) => native)
@@ -272,11 +300,11 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
 
   if (id === undefined) {
     mount(undefined)
-    return { element, loaded: Promise.resolve() }
+    return { element, loaded: Promise.resolve(), leave }
   }
   const loaded = api.get<AdminEntry>(target()).then((answer) => {
     if (answer.ok) mount(answer.data)
     else element.append(el(doc, "p", { class: "cms-notice", role: "status" }, [answer.message]))
   })
-  return { element, loaded }
+  return { element, loaded, leave }
 }

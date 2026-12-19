@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import {
+  addAppPlugin,
   addPolicies,
   addPublicAssets,
   addTemplate,
+  createResolver,
   diagnostic,
   DiagnosticError,
   hasModule,
@@ -33,9 +35,10 @@ export const POLICIES_DIR = fileURLToPath(new URL("../server/policies", import.m
 /** Where the admin's chunks are served, below `app.baseURL`. */
 export const ADMIN_ASSETS = "/_hamur/cms/admin/"
 
-/** `admin-dist/manifest.json`: the entry and its styles, file names in `admin-dist/`. */
+/** `admin-dist/manifest.json`: the entry, its styles and the script of a page in the live preview, file names in `admin-dist/`. */
 export interface AdminManifest {
   script: string
+  live: string
   styles: string[]
 }
 
@@ -77,7 +80,7 @@ export async function adminCollections(rootDir: string): Promise<AdminCollection
 export function adminAssets(baseURL: string, manifest: AdminManifest | undefined): AdminConfig["assets"] {
   if (!manifest) return { styles: [] }
   const url = (file: string) => `${baseURL.replace(/\/+$/, "")}${ADMIN_ASSETS}${file}`
-  return { script: url(manifest.script), styles: manifest.styles.map(url) }
+  return { script: url(manifest.script), live: url(manifest.live), styles: manifest.styles.map(url) }
 }
 
 /**
@@ -126,7 +129,7 @@ export function adminModule(
 
 /**
  * The admin at `cms.admin.path`: its chunks from `admin-dist/` and what its answers read; the door's plugin keeps its answers out
- * of every frame. A static build serves no admin: its admin is a deployment of its own on a server preset, and the policies of that
+ * of every frame. Where it renders the site too, a plugin gives a page in the live preview its script. A static build serves no admin: its admin is a deployment of its own on a server preset, and the policies of that
  * one app compile in both, as does what `cmsEntry` reads. Returns the path the door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
@@ -152,6 +155,8 @@ export function setupAdmin(
     hamur.hooks.hook("build:before", warn)
     hamur.hooks.hook("dev:ready", warn)
   }
+  if (!isStatic && !isSeparate(options, hamur))
+    addAppPlugin({ src: createResolver(import.meta.url).resolve("../runtime/live-preview.ts"), mode: "server" })
   let i18n: string | undefined
   let mail: string | undefined
   const serverOf = (name: string) => {

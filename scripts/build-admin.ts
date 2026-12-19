@@ -7,14 +7,14 @@ export const CMS_DIR = join(import.meta.dir, "../packages/cms")
 
 /**
  * Builds the admin of `@hamur/cms` on `@hamur/ui-web` into `<dir>/admin-dist/`: hashed chunks, which the module serves as
- * immutable, and `manifest.json`, which names the entry and its styles for the shell.
+ * immutable, and `manifest.json`, which names the entry, its styles and the script of a page in the live preview.
  */
 export async function buildAdmin(dir: string = CMS_DIR): Promise<AdminManifest> {
   const outdir = join(dir, "admin-dist")
   rmSync(outdir, { recursive: true, force: true })
   mkdirSync(outdir, { recursive: true })
   const result = await Bun.build({
-    entrypoints: [join(dir, "admin/main.ts")],
+    entrypoints: [join(dir, "admin/main.ts"), join(dir, "admin/live.ts")],
     outdir,
     target: "browser",
     format: "esm",
@@ -24,10 +24,16 @@ export async function buildAdmin(dir: string = CMS_DIR): Promise<AdminManifest> 
     define: { "process.env.NODE_ENV": '"production"' },
   })
   if (!result.success) throw new Error(`build-admin: ${result.logs.map(String).join("\n")}`)
-  const entry = result.outputs.find((output) => output.kind === "entry-point")
-  if (!entry) throw new Error("build-admin: the build wrote no entry")
+  const entryOf = (name: string) => {
+    const entry = result.outputs.find(
+      ({ kind, path }) => kind === "entry-point" && path.endsWith(".js") && basename(path).startsWith(`${name}.`),
+    )
+    if (!entry) throw new Error(`build-admin: the build wrote no entry for admin/${name}.ts`)
+    return basename(entry.path)
+  }
   const manifest: AdminManifest = {
-    script: basename(entry.path),
+    script: entryOf("main"),
+    live: entryOf("live"),
     styles: result.outputs.filter((output) => output.path.endsWith(".css")).map((output) => basename(output.path)),
   }
   writeFileSync(join(outdir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`)
