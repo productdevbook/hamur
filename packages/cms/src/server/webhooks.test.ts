@@ -206,6 +206,32 @@ test("an event told again, by an announce or by the sweep, has the webhook-id it
   expect(first).toContain(again[0]!)
 })
 
+test("one kept before bodies had previousPaths is queued with none, under one id on every try", async () => {
+  const webhooks = await checkWebhooks([hook()], [])
+  const { previousPaths: _, ...old } = body
+  const row = { tenant_id: "a", id: "r", what: webhooks[0]!.id, body: JSON.stringify(old), attempts: 1 }
+  const calls: Array<[body: string, id: string]> = []
+  const sweep = createWebhooks({
+    database: () =>
+      ({
+        first: async () => ({ settings: { webhooks } }),
+        sql: async () => [{ ...row, created_at: new Date() }],
+        run: async () => ({ changes: 1 }),
+      }) as never,
+    notify: async (_to, _name, input, { id }) => {
+      calls.push([JSON.stringify(input), id])
+      if (calls.length === 1) throw new Error("the queue is down")
+    },
+    log: () => ({ error: () => {} }),
+  })
+  for (let run = 0; run < 2; run++) await sweep.again({ until: Date.now() + 60_000 })
+  const text = JSON.stringify(body)
+  expect(calls).toEqual([
+    [text, text],
+    [text, text],
+  ])
+})
+
 test("a site without webhooks or without a row sends nothing", async () => {
   let sent = 0
   for (const settings of [undefined, {}, { webhooks: "x" }, { webhooks: [{ url: 1 }] }])

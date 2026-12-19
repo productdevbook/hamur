@@ -1,13 +1,9 @@
+import type { CmsEntryEvent } from "@hamur/cms"
 import { defineListener, revalidatePath } from "hamur/server"
-
-interface Moved {
-  path: string | null
-  previousPaths: string[]
-}
 
 export default defineListener({
   on: "cms.published",
-  async run({ path, previousPaths }: Moved) {
+  async run({ path, previousPaths }: CmsEntryEvent) {
     for (const address of [path, ...previousPaths]) if (address !== null) await revalidatePath(address)
   },
 })

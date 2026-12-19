@@ -103,6 +103,21 @@ interface CmsEntry {
 
 An entry of a collection made in the admin, as `queryCollection(event, name)` returns it; `hamur cms pull` gives each collection its own type in its place. The columns of publishing (status, dates, version) are not fields of it.
 
+### `CmsEntryEvent`
+
+```ts
+interface CmsEntryEvent {
+  tenant: string
+  collection: string
+  id: string
+  version: number
+  path: string | null // null for an entry without a page
+  previousPaths: string[]
+}
+```
+
+The payload of the app events `cms.published` and `cms.unpublished`: see [Publishing](#publishing).
+
 ### `CmsMenuItem`
 
 ```ts

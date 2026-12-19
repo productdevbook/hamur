@@ -134,14 +134,27 @@ test("calls with one id give each recipient and channel the id it had, with the 
 
 test("an id that is empty or no string rejects word for word before anything is queued", async () => {
   const notify = createNotify(depsOf())
-  for (const [id, shown] of [
+  const circular: Record<string, unknown> = {}
+  circular.self = circular
+  const wrong: Array<[id: unknown, shown: string]> = [
     ["", '""'],
     [5, "5"],
     [null, "null"],
-  ] as const)
-    expect(await messageOf(notify(ada, "invoice-paid", { invoiceId: "1" }, { id: id as string }))).toStartWith(
-      `notify("invoice-paid"): options.id must be a non-empty string (got ${shown})`,
+    [5n, "5n"],
+    [circular, "[object Object]"],
+    [() => "x", "[object Function]"],
+  ]
+  for (const [id, shown] of wrong) {
+    const call = notify(ada, "invoice-paid", { invoiceId: "1" }, { id: id as string })
+    const error = await call.then(
+      () => undefined,
+      (reason: unknown) => reason,
     )
+    expect(error).toMatchObject({
+      code: "HAMUR_E6829",
+      text: `notify("invoice-paid"): options.id must be a non-empty string (got ${shown})`,
+    })
+  }
   expect(queued).toEqual([])
 })
 

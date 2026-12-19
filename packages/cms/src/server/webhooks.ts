@@ -37,6 +37,12 @@ export interface EntryWebhook {
   at: string
 }
 
+/** The body a row of `cms_retries` keeps; one kept before bodies had `previousPaths` gets an empty list, where a new body has it. */
+function bodyOf(row: { body: string }): EntryWebhook {
+  const { previousPaths = [], at, ...body } = JSON.parse(row.body) as EntryWebhook
+  return { ...body, previousPaths, at }
+}
+
 /** The notification `@hamur/cms` adds to `@hamur/notifications`. */
 export const NOTIFICATION = "cms:entry"
 
@@ -227,7 +233,7 @@ export function createWebhooks({
       const db = database()
       for (const row of await dueRetries(db, "webhooks")) {
         if (Date.now() >= until) return
-        const body = JSON.parse(row.body) as EntryWebhook
+        const body = bodyOf(row)
         const webhook = (await listening(body)).find(({ id }) => id === row.what)
         if (Date.now() >= until) return
         const isDue = () => Date.now() < until && Date.now() - timeOf(row.created_at) < RETRY_FOR

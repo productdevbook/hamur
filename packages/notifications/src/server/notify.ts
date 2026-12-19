@@ -27,6 +27,16 @@ const recipientOf = ({ type, id, email, prefs }: Recipient): Recipient => ({
 
 const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
+/** The JSON of a value, or what it is when it has none, as a bigint, a function or an object that holds itself. */
+function shownValue(value: unknown): string {
+  if (typeof value === "bigint") return `${value}n`
+  try {
+    return JSON.stringify(value) ?? Object.prototype.toString.call(value)
+  } catch {
+    return Object.prototype.toString.call(value)
+  }
+}
+
 function uuidV7(): string {
   const time = Date.now().toString(16).padStart(12, "0")
   return `${time.slice(0, 8)}-${time.slice(8)}-7${crypto.randomUUID().slice(15)}`
@@ -69,7 +79,7 @@ export function createNotify(deps: NotifyDeps) {
     const label = `notify(${JSON.stringify(name)})`
     const { id: fact } = options
     if (fact !== undefined && (typeof fact !== "string" || fact === ""))
-      throw new DiagnosticError(HAMUR_E6829, { label, got: JSON.stringify(fact) })
+      throw new DiagnosticError(HAMUR_E6829, { label, got: shownValue(fact) })
     const site = deps.site()
     const definition = await deps.load(name)
     const result = await definition.input["~standard"].validate(input)
