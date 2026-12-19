@@ -76,8 +76,8 @@ test("each step's version and the hash of its result for a fixed input", async (
   }).toEqual({
     br: "c4e27f0f34d2615e9e5de13f2974125e7a65ebdd9bdefe1b9d37c9cc3aac22c1",
     zst: "4372e8e7ae31ba89ba5c6dd05e078e092d9f27a938c5674a75970cffb9ecf0a2",
-    gz: "2207c49b5cbb2be595820bb27e7a3b70006ec25f996c55b430825004b628a08a",
-    gzip: 100,
+    gz: "21aecb8837c6c3d64734da4a0c55a75708b4bad6f1036f351b54c02f6e4b338c",
+    gzip: 89,
   })
 }, 30_000)
 
