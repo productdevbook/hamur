@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher } from "node:fs"
+import { lstatSync, readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher } from "node:fs"
 import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
 import { basename, join, relative, sep } from "node:path"
 
@@ -10,6 +10,9 @@ const DOTENV = /^\.env(\..+)?$|^\.hamurignore$/
 /** Written by `Watcher.armed` into each watched directory; never copied into a build. */
 export const PROBE_FILE = ".hamur-probe"
 const PROBE_EVERY_MS = 100
+const RESTART_MS = 5_000
+/** All watches share one FSEvents stream there, which `fs.watch` stops and starts anew when one opens or closes: a save in between has no event. */
+const RESTARTS_LOSE_EVENTS = process.platform === "darwin"
 
 export function isIgnored(relative: string): boolean {
   const name = basename(relative)
@@ -98,8 +101,10 @@ const isDir = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDir
  * each path at once, before the burst ends. A directory inside another is watched once, unless an ignored folder
  * (`node_modules`) hides it there. A root gets one watch of its own entries and one recursive watch per top-level
  * directory that is not ignored, so `node_modules` costs no watch. A path that `skip` answers true for (the `ignore` globs and
- * `.hamurignore` files) reports nothing. With `poll` (ms), no `fs.watch` opens: every `poll` ms the roots are walked and
- * statted, and what was added, removed or changed since the last walk is reported as the same events.
+ * `.hamurignore` files) reports nothing. On macOS a top-level directory that comes or goes makes the other watches miss what is
+ * saved at that moment, so the roots are then compared with what was last reported. With `poll` (ms), no `fs.watch` opens:
+ * every `poll` ms the roots are walked and statted, and what was added, removed or changed since the last walk is reported as
+ * the same events.
  */
 export function watchFiles(
   dirs: string[],
@@ -114,6 +119,8 @@ export function watchFiles(
   const watchers = new Map<string, { watcher: FSWatcher; recursive: boolean }>()
   const probed = new Set<string>()
   let probeSeen: (() => void) | undefined
+  const seen = new Map<string, string>()
+  let closed = false
   const record = (file: string) => {
     if (skip?.(file)) return
     onEvent?.(file)
@@ -122,6 +129,7 @@ export function watchFiles(
     timer = setTimeout(() => {
       const files = [...changed]
       changed.clear()
+      if (poll === undefined && RESTARTS_LOSE_EVENTS) for (const file of files) remember(file)
       onChange(files)
     }, DEBOUNCE_MS)
   }
@@ -165,6 +173,7 @@ export function watchFiles(
     const exists = isDir(dir)
     if (exists && !watched) watchTop(root, dir)
     if (!exists && watched) unwatch(dir)
+    if (exists !== watched) void restarted(root)
     return watched && exists
   }
 
@@ -177,11 +186,29 @@ export function watchFiles(
     return opened
   }
 
+  function remember(file: string): void {
+    const info = lstatSync(file, { throwIfNoEntry: false })
+    if (info?.isDirectory()) seen.set(file, "dir")
+    else if (info?.isFile()) seen.set(file, stamp(info))
+    else for (const known of [...seen.keys()]) if (isInside(known, file)) seen.delete(known)
+  }
+
+  let restarts = 0
+  /** Reports what changed while the watches were restarted, once the watch of `root` reports again. */
+  async function restarted(root: string): Promise<void> {
+    if (!RESTARTS_LOSE_EVENTS) return
+    const restart = ++restarts
+    probed.delete(root)
+    await arm(RESTART_MS, root)
+    await ready
+    const next = await snapshotFiles(roots, skip)
+    if (closed || restart !== restarts) return
+    for (const file of changedBetween(seen, next)) record(file)
+  }
+
   let pollTimer: ReturnType<typeof setInterval> | undefined
-  const seen = new Map<string, string>()
   if (poll !== undefined) {
     let walking = false
-    let closed = false
     const ready = snapshotFiles(roots, skip).then((first) => {
       if (closed) return
       for (const [file, value] of first) seen.set(file, value)
@@ -232,53 +259,67 @@ export function watchFiles(
   for (const root of roots) {
     open(root, false, (name) => {
       // FSEvents can lose the event of a new directory and report only a change of the watched directory, under its own name.
-      if (name === basename(root) && isDir(root)) for (const dir of watchNewTops(root)) record(dir)
+      if (name === basename(root) && isDir(root)) {
+        const opened = watchNewTops(root)
+        for (const dir of opened) record(dir)
+        if (opened.length) void restarted(root)
+      }
       if (syncTop(root, name) || isIgnored(name)) return
       record(join(root, name))
     })
     watchNewTops(root)
   }
+  const ready = RESTARTS_LOSE_EVENTS
+    ? snapshotFiles(roots, skip).then((first) => {
+        for (const [file, value] of first) if (!seen.has(file)) seen.set(file, value)
+      })
+    : undefined
+
+  async function arm(ms: number, only?: string): Promise<boolean> {
+    const end = Date.now() + ms
+    const written = new Set<string>()
+    const unwritable = new Set<string>()
+    try {
+      while (true) {
+        const pending = [...watchers.keys()].filter(
+          (dir) => (only === undefined || dir === only) && !probed.has(dir) && !unwritable.has(dir),
+        )
+        if (!pending.length) return true
+        const left = end - Date.now()
+        if (left <= 0) return false
+        await Promise.all(
+          pending.map((dir) =>
+            writeFile(join(dir, PROBE_FILE), "").then(
+              () => written.add(dir),
+              () => unwritable.add(dir),
+            ),
+          ),
+        )
+        await new Promise<void>((done) => {
+          const timer = setTimeout(done, Math.min(PROBE_EVERY_MS, left))
+          probeSeen = () => {
+            if (pending.some((dir) => !probed.has(dir))) return
+            clearTimeout(timer)
+            done()
+          }
+        })
+        probeSeen = undefined
+      }
+    } finally {
+      await Promise.all([...written].map((dir) => rm(join(dir, PROBE_FILE), { force: true })))
+    }
+  }
 
   return {
     close() {
+      closed = true
       clearTimeout(timer)
       for (const dir of [...watchers.keys()]) unwatch(dir)
     },
     notify,
     touch: async () => true,
     watched: () => [...watchers].map(([dir, { recursive }]) => ({ dir, recursive })),
-    async armed(ms) {
-      const end = Date.now() + ms
-      const written = new Set<string>()
-      const unwritable = new Set<string>()
-      try {
-        while (true) {
-          const pending = [...watchers.keys()].filter((dir) => !probed.has(dir) && !unwritable.has(dir))
-          if (!pending.length) return true
-          const left = end - Date.now()
-          if (left <= 0) return false
-          await Promise.all(
-            pending.map((dir) =>
-              writeFile(join(dir, PROBE_FILE), "").then(
-                () => written.add(dir),
-                () => unwritable.add(dir),
-              ),
-            ),
-          )
-          await new Promise<void>((done) => {
-            const timer = setTimeout(done, Math.min(PROBE_EVERY_MS, left))
-            probeSeen = () => {
-              if (pending.some((dir) => !probed.has(dir))) return
-              clearTimeout(timer)
-              done()
-            }
-          })
-          probeSeen = undefined
-        }
-      } finally {
-        await Promise.all([...written].map((dir) => rm(join(dir, PROBE_FILE), { force: true })))
-      }
-    },
+    armed: (ms) => arm(ms),
   }
 }
 

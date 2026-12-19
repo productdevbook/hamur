@@ -148,6 +148,37 @@ describe("watchFiles", () => {
     expect(batches.flat()).toContain(route)
     expect(watcher.watched()).toContainEqual({ dir: join(dir, "server"), recursive: true })
   }, 30_000)
+
+  test("a new top-level directory loses no add, edit or delete made elsewhere while its watch opens", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hamur-watch-"))
+    const pages = join(dir, "app/pages")
+    await mkdir(pages, { recursive: true })
+    const rounds = Array.from({ length: 60 }, (_, index) => index)
+    const path = (kind: string, index: number) => join(pages, `${kind}${index}.ts`)
+    for (const index of rounds) {
+      await writeFile(path("edited", index), "a")
+      await writeFile(path("removed", index), "a")
+    }
+    const reported = new Set<string>()
+    watcher = watchFiles([dir], (files) => files.forEach((file) => reported.add(file)))
+    expect(await watcher.armed(5_000)).toBe(true)
+    // macOS reports the files written before the watch opened, seconds late; those must not count.
+    await Bun.sleep(1_000)
+    reported.clear()
+    await mkdir(join(dir, "public/fonts"), { recursive: true })
+    await writeFile(join(dir, "public/fonts/a.woff2"), "x")
+    for (const index of rounds) {
+      await writeFile(path("added", index), "x")
+      await writeFile(path("edited", index), "bb")
+      await unlink(path("removed", index))
+      await Bun.sleep(5)
+    }
+    const expected = rounds.flatMap((index) => ["added", "edited", "removed"].map((kind) => path(kind, index)))
+    const missing = () => expected.filter((file) => !reported.has(file))
+    await until(() => missing().length === 0)
+    expect(missing()).toEqual([])
+    expect(existsSync(join(dir, ".hamur-probe"))).toBe(false)
+  }, 30_000)
 })
 
 describe("watchFiles with poll", () => {
