@@ -5,7 +5,7 @@ import { setupMigrations } from "./build/migrations.ts"
 import { setupEntries } from "./build/entries.ts"
 import { setupBlocks } from "./build/blocks.ts"
 import { setupDoor } from "./build/door.ts"
-import { setupAdmin } from "./build/admin.ts"
+import { isSeparate, setupAdmin } from "./build/admin.ts"
 import { setupTagIndex } from "./build/tag-index.ts"
 import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
@@ -31,10 +31,13 @@ export default defineModule<CmsOptions>({
     setupDoor(
       hamur,
       entries,
-      options.tenancy === false ? { previewHook: true } : { handoff: `${options.admin.path}/handoff` },
+      {
+        ...(options.tenancy === false ? { previewHook: true } : { handoff: `${options.admin.path}/handoff` }),
+        separate: isSeparate(options, hamur),
+      },
       setupAdmin(options, hamur),
     )
-    setupPublish(options, hamur)
+    await setupPublish(options, hamur)
     setupSearch(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)

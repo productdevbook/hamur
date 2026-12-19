@@ -16,6 +16,8 @@ export interface AdminState {
   collections: AdminCollection[]
   /** The components the editor inserts as blocks. */
   blocks: readonly AdminBlock[]
+  /** On the admin deployment of a static site, where no preview link opens a page. */
+  separate?: boolean
   /** Why no one can be invited, shown in place of the form. */
   noInvites?: string
 }
@@ -129,5 +131,6 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     collections: (await allows(event, tenant, "Cms::read")) ? await editedCollections(deps, db, tenant) : [],
     ...(missing === undefined ? {} : { noInvites: missing }),
     blocks: deps.blocks?.list ?? [],
+    ...(admin.separate ? { separate: true } : {}),
   })
 }

@@ -57,6 +57,7 @@ export function notify<N extends NotificationName>(
 }
 
 export { notificationTopic } from "./topic.ts"
+export type { Notification } from "../types.ts"
 
 /** A page of the notifications the database channel keeps for `to`, the newest first. */
 export async function listNotifications(

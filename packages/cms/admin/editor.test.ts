@@ -23,7 +23,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
 const byText = (text: string) =>
   [...doc.body.querySelectorAll("button")].find((button) => button.textContent === text) as HTMLButtonElement
 
-async function mount(type: "page" | "data", share: [number, unknown], own: string | null = "/hello") {
+async function mount(type: "page" | "data", share: [number, unknown], own: string | null = "/hello", separate = false) {
   const calls: Array<[string, string, unknown]> = []
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.body !== undefined) calls.push([init.method!, url, JSON.parse(String(init.body))])
@@ -39,6 +39,7 @@ async function mount(type: "page" | "data", share: [number, unknown], own: strin
     base: "/admin",
     collection: { name: "posts", type, schema: { type: "object", properties: {} } },
     id: "hello",
+    separate,
     open: () => {},
   })
   doc.body.replaceChildren(page.element)
@@ -112,6 +113,13 @@ test("a save that changes the path reads the entry's page again, and leaves an a
   expect(await save("/moved")).toBe("/fr/moved")
   field("page").value = "/list"
   expect(await save("/again")).toBe("/list")
+})
+
+test("the admin deployment of a static site, which renders no page, has no Share preview", async () => {
+  await mount("page", [200, {}], "/hello", true)
+  expect(byText("Share preview")).toBeUndefined()
+  expect(doc.body.querySelector("#cms-entry-page")).toBeNull()
+  expect(byText("Publish")).toBeDefined()
 })
 
 test("a refusal of the policies names what the member may not do", async () => {

@@ -346,3 +346,98 @@ test("the build refuses a broadcast channel where nothing can be published", asy
     ),
   )
 }, 90_000)
+
+/** A config whose inline modules run `calls` in their setup, beside `use`. */
+const moduleConfig = (calls: string[], use = "notifications()", from = join(import.meta.dir, "../index.ts")) =>
+  `import notifications, { addNotification } from ${JSON.stringify(from)};
+import { defineModule } from "hamur/kit";
+import { join } from "node:path";
+import { defineConfig } from ${DEFINE_CONFIG};
+const at = (path) => join(import.meta.dir, path);
+export default defineConfig(() => ({ framework: "fake", preset: "cloudflare", use: [${[
+    ...calls.map((call, index) => `defineModule({ meta: { name: "m${index}" }, setup() { ${call} } })()`),
+    use,
+  ]
+    .filter(Boolean)
+    .join(", ")}] }));`
+
+const ENTRY = 'addNotification("shop:entry", at("modules/shop/entry.ts"))'
+
+const failure = (promise: Promise<unknown>) =>
+  promise.then(
+    () => "",
+    (error: Error) => error.message,
+  )
+
+async function contextOf(files: Record<string, string>, config: string) {
+  const app = await createApp({ "app/pages/index.ts": `export default () => "home";`, ...files }, config)
+  apps.push(app)
+  return createContext({ rootDir: app.root })
+}
+
+test("a notification a module adds is sent by notify and has its types, and two modules may add the same file", async () => {
+  const { root, server } = await buildApp(
+    {
+      "server/send.ts": route(", { queue: false }").replace("invoice-paid", "shop:entry"),
+      "modules/shop/entry.ts": notification("webhook: (input) => input"),
+    },
+    moduleConfig([ENTRY, ENTRY], "notifications()", "@hamur/notifications"),
+  )
+  const response: Response = await server.fetch(new Request("http://x/send"), {}, context)
+  expect(await response.text()).toStartWith('notify("shop:entry"): 1 of 1 deliveries failed: webhook to User::"7": ')
+  expect(await readFile(join(root, ".hamur/types/notifications.d.ts"), "utf8")).toContain(
+    '"shop:entry": NotificationTypes<typeof import("../../modules/shop/entry.ts").default>;',
+  )
+}, 90_000)
+
+test("the app's file of the name, or a layer's, is used in place of a module's", async () => {
+  const files = { "modules/shop/entry.ts": notification("webhook: (input) => input") }
+  const mailed = notification("webhook: (input) => input, mail: (input) => input")
+  for (const dir of ["", "layers/base/"]) {
+    const layer: Record<string, string> = dir
+      ? {
+          "layers/base/hamur.config.ts": `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({}));`,
+        }
+      : {}
+    const own = { ...files, ...layer, [`${dir}server/notifications/shop/entry.ts`]: mailed }
+    const config = dir
+      ? `import base from "./layers/base/hamur.config.ts";\n${moduleConfig([ENTRY], "notifications(), base()")}`
+      : moduleConfig([ENTRY])
+    const hamur = await contextOf(own, config)
+    expect(await failure(hamur.hooks.callHook("build:before"))).toContain(
+      `${dir}server/notifications/shop/entry.ts: the mail channel needs mail() in use`,
+    )
+  }
+}, 90_000)
+
+test("each misuse of addNotification is a build error, word for word", async () => {
+  const errorOf = (calls: string[], use?: string) => failure(contextOf({}, moduleConfig(calls, use)))
+  const refused = async (code: string, message: string, calls: string[], use?: string) =>
+    expect(await errorOf(calls, use)).toBe(diagnostic({ code: code as `HAMUR_E${number}`, message: message as "" }, {}))
+  await refused("HAMUR_E6825", 'addNotification takes an absolute .ts, .js or .mjs path (got "entry.ts")', [
+    'addNotification("shop:entry", "entry.ts")',
+  ])
+  await refused(
+    "HAMUR_E6826",
+    'addNotification: a notification name is segments of A-Z, a-z, 0-9, _ and - joined by ":" (got "shop/entry")',
+    ['addNotification("shop/entry", at("modules/shop/entry.ts"))'],
+  )
+  await refused(
+    "HAMUR_E6827",
+    'addNotification("shop:entry") needs @hamur/notifications in use; add notifications() to use',
+    [ENTRY],
+    "",
+  )
+  await refused(
+    "HAMUR_E6828",
+    'the notification "shop:entry" is added twice, by modules/shop/entry.ts and by modules/other/entry.ts; a module starts its names with its own, such as "shop:entry"',
+    [ENTRY, 'addNotification("shop:entry", at("modules/other/entry.ts"))'],
+  )
+  const hamur = await contextOf(
+    { "modules/shop/entry.ts": "export default defineNotification({ input })" },
+    moduleConfig([ENTRY]),
+  )
+  expect(await failure(hamur.hooks.callHook("build:before"))).toContain(
+    "modules/shop/entry.ts has no channel: give it mail, database, broadcast or webhook",
+  )
+}, 90_000)

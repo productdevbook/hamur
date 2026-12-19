@@ -29,11 +29,20 @@ import { same } from "../mixed.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
-import { NOT_A_MEMBER, adminAccess, allow, allowsEach, type CmsAction } from "./access.ts"
+import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, type CmsAction } from "./access.ts"
 import { draftsReader, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
+import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { dashboard, listEntries, listMixedEntries, listQuery, readEntry, type AdminEntry } from "./entries.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
+import {
+  saveSettings,
+  settingsChanged,
+  shownSettings,
+  storedSettings,
+  type SettingsChange,
+  type StoredSettings,
+} from "./settings.ts"
 import {
   acceptInvite,
   cancelInvite,
@@ -43,7 +52,6 @@ import {
   sendInvite,
   standingInvite,
 } from "./invites.ts"
-import { readSettings, saveFeeds } from "./settings.ts"
 import { appPathOf, urlOf } from "./shell.ts"
 import type { AdminCollection, AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
@@ -62,6 +70,12 @@ const answer = (value: unknown, status = 200) =>
 
 const bad = (message: string) => createError({ status: 400, message })
 
+/** The refusal of "Share preview" on the admin deployment of a static site. */
+export const NO_PREVIEW = "This deployment serves the admin; a preview link needs a server that renders the site"
+
+/** The refusal of webhooks in an app without `@hamur/notifications`, which the settings page shows in their place. */
+export const WEBHOOKS_NEED = "Webhooks need @hamur/notifications in the app"
+
 /** The fields `@hamur/content` gives every page entry, set or not. */
 const PAGE_FIELDS = ["title", "description", "seo", "navigation", "draft"]
 
@@ -76,10 +90,10 @@ async function bodyOf(event: HamurEvent): Promise<Body> {
 }
 
 /** The `version` a change carries: the version of the entry the editor opened. */
-function versionOf(body: Body): number {
+function versionOf(body: Body, opened = "entry"): number {
   const { version } = body
   if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0)
-    throw bad(`version must be the version of the entry you opened, an integer (got ${shown(version)})`)
+    throw bad(`version must be the version of the ${opened} you opened, an integer (got ${shown(version)})`)
   return version
 }
 
@@ -278,6 +292,7 @@ async function sharePreview(
   id: string,
   { path }: Body,
 ) {
+  if (deps.admin.separate) return answerMessage(409, NO_PREVIEW)
   const found = await readableEntry(event, deps, db, tenant, collection, id)
   if (!found) return noEntry(collection, id)
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
@@ -390,6 +405,22 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   return answerMessage(404, "Not Found")
 }
 
+/** `PATCH settings`: the feeds, the webhooks or both, each key checked whole before one write. */
+async function settingsChange(
+  body: Body,
+  deps: AdminDeps,
+  stored: StoredSettings,
+  pages: readonly string[],
+): Promise<SettingsChange> {
+  const { feeds, webhooks } = body
+  return {
+    ...(feeds === undefined && webhooks !== undefined
+      ? {}
+      : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
+    ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
+  }
+}
+
 /** `invites` and `invites/<id>`. */
 async function invites(
   event: HamurEvent,
@@ -477,14 +508,19 @@ async function route(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
-    if (method === "GET") return answer(await readSettings(db, tenant))
-    const other = Object.keys(body).find((key) => key !== "feeds")
+    const read = { webhooks: deps.webhooks === true && (await allows(event, tenant, "Cms::settings")) }
+    if (method === "GET") return answer(shownSettings(await storedSettings(db, tenant), read))
+    const other = Object.keys(body).find((key) => !["version", "feeds", "webhooks"].includes(key))
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
+    const version = versionOf(body, "settings")
+    if (body.webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
+    const stored = await storedSettings(db, tenant)
+    if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
-    const feeds = checkFeeds(body.feeds, pages, deps.admin.path, deps.answered)
-    const saved = await saveFeeds(db, tenant, access.user, feeds)
-    deps.feedsSaved?.(tenant)
-    return answer(saved)
+    const change = await settingsChange(body, deps, stored, pages)
+    const saved = await saveSettings(db, tenant, access.user, change, stored)
+    if (change.feeds) deps.feedsSaved?.(tenant)
+    return answer(shownSettings(saved, read))
   }
   if (first !== "c" || collection === undefined || more.length) return answerMessage(404, "Not Found")
   await allow(event, tenant, "Cms::read")

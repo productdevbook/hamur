@@ -92,7 +92,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       page.name === "list" || page.name === "entry" || page.name === "new"
         ? state.collections.find(({ name }) => name === page.collection)
         : undefined
-    const context = { doc, api, base: state.base, open }
+    const context = { doc, api, base: state.base, open, separate: state.separate === true }
     const shown =
       page.name === "dashboard"
         ? dashboardPage(context).element

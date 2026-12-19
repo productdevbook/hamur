@@ -16,6 +16,8 @@ export interface EditorContext {
   id?: string
   /** The components the editor offers as blocks. */
   blocks?: readonly AdminBlock[]
+  /** The admin deployment of a static site, which renders no page to share. */
+  separate?: boolean
   open(path: string): void
   /** Told the path of a new entry once it is created; the page stays. */
   created?(path: string): void
@@ -212,7 +214,7 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
     const actions = [
       button(doc, "Publish", once(publish)),
       button(doc, "Unpublish", once(unpublish)),
-      button(doc, "Share preview", () => void share()),
+      ...(ctx.separate ? [] : [button(doc, "Share preview", () => void share())]),
       button(doc, "Move to trash", once(trash)),
     ]
     const later = actions.map(({ native }) => native)
@@ -226,10 +228,14 @@ export function editorPage(ctx: EditorContext): { element: HTMLElement; loaded: 
         el(doc, "label", { for: "cms-entry-at" }, ["Publish at"]),
         el(doc, "hamur-input", {}, [at]),
       ]),
-      el(doc, "div", { class: "cms-field" }, [
-        el(doc, "label", { for: "cms-entry-page" }, ["Page that shows this entry"]),
-        el(doc, "hamur-input", {}, [page]),
-      ]),
+      ...(ctx.separate
+        ? []
+        : [
+            el(doc, "div", { class: "cms-field" }, [
+              el(doc, "label", { for: "cms-entry-page" }, ["Page that shows this entry"]),
+              el(doc, "hamur-input", {}, [page]),
+            ]),
+          ]),
       el(doc, "div", { class: "cms-actions" }, [
         button(doc, "Save", once(save)).element,
         ...actions.map((action) => action.element),

@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test"
-import { Database } from "bun:sqlite"
 import { mkdir, readdir, readFile, symlink } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { diagnostic } from "hamur/kit"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
+import { openSqlite } from "../../../tests/utils/sqlite.ts"
 import { runDbCommand } from "../../db/src/cli.ts"
 import { dbStore } from "../../content/src/runtime/server-store.ts"
 import { searchIndexOf } from "../../content/src/runtime/search-index.ts"
@@ -54,7 +54,7 @@ async function appOf({
     `db({ connections: { default: ${connection} } })`,
     "auth()",
     "blob()",
-    ...(cms ? ["cms()"] : []),
+    ...(cms ? [`cms(${config.includes('preset: "static"') ? '{ admin: { deployment: "separate" } }' : ""})`] : []),
   ]
   const app = await createApp({ ...(await fixtureFiles()), ...files })
   apps.push(app)
@@ -199,7 +199,7 @@ export default () => docs();`,
 
 /** A published page, a draft and a page of another tenant, in the migrated CMS tables. */
 async function seed(root: string): Promise<void> {
-  const db = new Database(join(root, ".data/site.sqlite"))
+  const db = openSqlite(join(root, ".data/site.sqlite"))
   const now = new Date().toISOString()
   const body = JSON.stringify(["root", {}, ["p", {}, "Written in the admin."]])
   const insert = db.prepare(
@@ -229,7 +229,7 @@ test(
     await build(await createContext({ rootDir: app.root }))
     const output = join(app.root, ".output/public")
     expect(await Bun.file(join(output, "llms.txt")).text()).not.toContain("/docs/")
-    const dev = new Database(join(app.root, ".data/dev.sqlite"))
+    const dev = openSqlite(join(app.root, ".data/dev.sqlite"))
     try {
       expect(dev.query("select count(*) as n from cms_entries").get()).toEqual({ n: 0 })
     } finally {
