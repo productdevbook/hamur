@@ -797,14 +797,14 @@ function suite(
           await verified("shop.com")
           setSystemTime(new Date(at))
           const driver = memoryDriver()
+          const { setItem } = driver
           let down = false
-          mountStorage("data", {
-            ...driver,
-            setItem: async (...given: Parameters<typeof driver.setItem>) => {
-              if (down && given[0].includes("cdn")) throw new Error("storage down")
-              return driver.setItem(...given)
-            },
-          })
+          // The driver itself and not a copy, which no lock accepts.
+          driver.setItem = async (...given) => {
+            if (down && given[0].includes("cdn")) throw new Error("storage down")
+            return setItem.apply(driver, given)
+          }
+          mountStorage("data", driver)
           const using: AdminDeps = {
             ...deps,
             db: () =>
