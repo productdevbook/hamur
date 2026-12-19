@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test"
+import { join } from "node:path"
 import * as adapterIndex from "./index.ts"
 import {
   Teleport,
