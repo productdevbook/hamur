@@ -116,7 +116,7 @@ export async function sourcesHash(file: string): Promise<string> {
     const text = existsSync(source) ? await Bun.file(source).text() : ""
     hashes.set(source, hexOf(text))
     if (inPackage !== undefined || !SCRIPT.test(path)) return
-    const loader = /\.[cm]?ts$/.test(path) ? "ts" : /tsx$/.test(path) ? "tsx" : "jsx"
+    const loader = /\.[cm]?ts$/.test(path) ? "ts" : path.endsWith("tsx") ? "tsx" : "jsx"
     for (const { path: specifier } of new Bun.Transpiler({ loader }).scanImports(text)) {
       const imported = importedFile(specifier, path)
       if (imported !== undefined) await read(imported)
