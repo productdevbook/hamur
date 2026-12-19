@@ -142,7 +142,7 @@ export interface NavigateState extends BaseFunctions {
   showPending(...args: Parameters<ShowPending>): Promise<void>
   preloadRender(chain: LazyRoute[] | undefined, layout?: string): void
   preloadIslands(result: DataResult): void
-  loadDocuments(result: DataResult & { type: "data" }): Promise<void>
+  loadDocuments(result: DataResult & { type: "data" }, signal: AbortSignal): Promise<void>
   loadModules(chain: LazyRoute[], retry?: boolean): Promise<PageModule[]>
   resumeShown(record?: Attempt): Promise<void>
   layoutOf(route: ResolvedRoute): string | undefined
@@ -183,7 +183,7 @@ export interface NavigateState extends BaseFunctions {
   slotNames(match: TableMatch): string[]
   readonly outlets: NavigatorHost["outlets"]
   targetCss(chain: LazyRoute[], layout: string | undefined, slots?: string[]): Promise<string[]>
-  addStyles(id: number, urls: string[]): Promise<Element[]>
+  addStyles(id: number, urls: string[], layout?: string): Promise<Element[]>
   dropStyles(id: number, added: Element[]): void
   settleStyles(id: number, urls: string[]): void
   syncHead(url: URL, loadHeads: HeadInput[], error?: boolean, files?: HeadInput): boolean

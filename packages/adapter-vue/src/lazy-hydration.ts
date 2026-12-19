@@ -1,7 +1,7 @@
 import { defineAsyncComponent, defineComponent, h, onBeforeUnmount, onMounted, provide, shallowRef } from "vue"
 import type { Component, PropType } from "vue"
 import { NeverHydratedKey } from "./context.ts"
-import { HYDRATE_ELEMENT, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
+import { HYDRATE_ELEMENT, documentReady, hydrateOnAttribute, replayInteraction, whenTriggered } from "hamur/adapter"
 import type { HydrateOn, HydrateOnOptions } from "hamur/adapter"
 
 /** Hydration keeps the server markup in the element; a client render has put at most a comment there yet. */
@@ -28,7 +28,10 @@ export function defineLazyHydrationComponent<T extends Component>(
       let release: (() => void) | undefined
       const gate = typeof window === "undefined" ? undefined : new Promise<void>((resolve) => (release = resolve))
       const Inner = defineAsyncComponent({
-        loader: () => (gate ? gate.then(loader) : loader()).then((loaded) => loaded.default),
+        loader: () =>
+          (gate ? gate.then(loader).then((loaded) => documentReady()?.then(() => loaded) ?? loaded) : loader()).then(
+            (loaded) => loaded.default,
+          ),
         suspensible: false,
       })
       const controller = new AbortController()

@@ -1543,7 +1543,7 @@ describe("keep-alive", () => {
   })
 })
 
-describe("MarkdownRenderer", () => {
+describe("MarkdownTree", () => {
   const ast = [
     "root",
     {},
@@ -1640,7 +1640,7 @@ describe("generated modules", () => {
     expect(body).toContain("{{ not an interpolation }}")
   }, 60_000)
 
-  test("a Markdown page is a component rendering its AST with MarkdownRenderer, and its head is set", async () => {
+  test("a Markdown page is a component rendering its AST with MarkdownTree, and its head is set", async () => {
     const { markdownComponent } = await import("./markdown-page.ts")
     const { contents, extension } = markdownComponent.module({
       document: {

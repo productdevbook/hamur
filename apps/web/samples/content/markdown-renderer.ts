@@ -1,8 +1,7 @@
-import { MarkdownRenderer } from "@hamur/adapter-html"
+import { MarkdownRenderer } from "@hamur/adapter-html/markdown"
 import type { MarkdownDocument } from "hamur/markdown"
-import Alert from "./app/components/content/Alert.ts"
-import Badge from "./app/components/content/Badge.ts"
 
+// `::alert` and `:badge` in the document are app/components/content/Alert.ts and Badge.ts.
 export function notes(post: MarkdownDocument): string {
-  return MarkdownRenderer({ value: post, components: { alert: Alert, badge: Badge } })
+  return MarkdownRenderer({ value: post })
 }

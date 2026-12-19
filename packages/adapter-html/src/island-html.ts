@@ -40,6 +40,11 @@ export function collectingIslands<T>(pending: Promise<void>[], render: () => T):
   }
 }
 
+/** Makes the server render in progress wait for `loading` as it waits for its islands, and render again; nothing in the browser. */
+export function renderAgainAfter(loading: Promise<void>): void {
+  current?.push(loading)
+}
+
 /** A pass of `renderInPasses` that met islands still rendering waits for them and is dropped, so the next pass renders them in place. */
 export async function islandsSettled(app: AppContext, pending: Promise<void>[]): Promise<void> {
   if (!pending.length) return

@@ -4,15 +4,15 @@ import { installFakeDom } from "../../../../tests/utils/fake-dom.ts"
 installFakeDom()
 const { createComponent, createRoot, createSignal } = await import("solid-js")
 const { insert } = await import("@solidjs/web")
-const { MarkdownRenderer } = await import("../index.ts")
-type Value = Parameters<typeof MarkdownRenderer>[0]["value"]
+const { MarkdownTree } = await import("../markdown-tree.ts")
+type Value = Parameters<typeof MarkdownTree>[0]["value"]
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10))
 const container = document.createElement("div")
 const [value, setValue] = createSignal<Value>(["root", {}, ["h1", {}, "One"]])
 const dispose = createRoot((dispose) => {
   insert(container, () =>
-    createComponent(MarkdownRenderer, {
+    createComponent(MarkdownTree, {
       get value() {
         return value()
       },

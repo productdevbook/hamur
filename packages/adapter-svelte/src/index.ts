@@ -190,7 +190,6 @@ export {
 export { defineLazyHydrationComponent } from "./lazy-hydration.ts"
 export { default as Island } from "./Island.svelte"
 export { default as ServerIsland } from "./ServerIsland.svelte"
-export { default as MarkdownRenderer } from "./MarkdownRenderer.svelte"
 import { layoutOf, layoutSegments, matchesOf, routeDataOf } from "hamur/adapter"
 import type { RenderEntry } from "hamur/adapter"
 import { equalSearch, isOnline, pollInterval, resolveRelative, startPoll, subscribeOnline } from "hamur/adapter"

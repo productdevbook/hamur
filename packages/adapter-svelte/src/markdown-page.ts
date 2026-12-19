@@ -4,12 +4,13 @@ import type { MarkdownSource } from "hamur/adapter"
 function module(source: MarkdownSource): { contents: string; extension: string } {
   const { imports, value, props, head } = markdownPageCode(source)
   const contents = `<script>
-  ${imports}import { MarkdownRenderer, useHead } from "@hamur/adapter-svelte";
+  ${imports}import { useHead } from "@hamur/adapter-svelte";
+  import { MarkdownTree } from "@hamur/adapter-svelte/markdown-tree";
 
   const value = ${value};${head ? `\n  useHead(${head});` : ""}
 </script>
 
-<MarkdownRenderer {...${props}} />
+<MarkdownTree {...${props}} />
 `
   return { contents, extension: ".svelte" }
 }

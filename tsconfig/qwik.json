@@ -13,6 +13,8 @@
       "@hamur/content": ["../packages/content/src/index.ts"],
       "@hamur/content/qwik": ["../packages/content/src/adapters/qwik.tsx"],
       "@hamur/adapter-qwik/manifest": ["../packages/adapter-qwik/src/manifest.ts"],
+      "@hamur/adapter-qwik/markdown": ["../packages/adapter-qwik/src/markdown.tsx"],
+      "@hamur/adapter-qwik/markdown-tree": ["../packages/adapter-qwik/src/markdown-tree.tsx"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]
     }
   },

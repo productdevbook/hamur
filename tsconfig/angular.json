@@ -17,6 +17,8 @@
       "@hamur/icon/angular": ["../packages/icon/src/adapters/angular.ts"],
       "@hamur/devtools": ["../packages/devtools/src/index.ts"],
       "@hamur/devtools/client": ["../packages/devtools/src/client.ts"],
+      "@hamur/adapter-angular/markdown": ["../packages/adapter-angular/src/markdown.ts"],
+      "@hamur/adapter-angular/markdown-tree": ["../packages/adapter-angular/src/markdown-tree.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"],
       "@angular/*": ["../packages/adapter-angular/node_modules/@angular/*"]
     }

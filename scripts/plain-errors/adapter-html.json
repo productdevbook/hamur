@@ -1,0 +1,8 @@
+{
+  "packages/adapter-html/src/test/document-client.ts": [
+    {
+      "message": "broken",
+      "reason": "fault"
+    }
+  ]
+}

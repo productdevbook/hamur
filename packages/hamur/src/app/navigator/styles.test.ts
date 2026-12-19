@@ -109,6 +109,45 @@ test("a navigation links a missing layout's stylesheet in front of a document co
   expect(dom.hrefs()).toEqual(["/root.css", "/layout.css", "/alert.css (global)", "/plain.css"])
 })
 
+test("a missing layout's stylesheet goes in front of one a component shares with the old page", async () => {
+  const dom = installHead([{ href: "/root.css" }, { href: "/old.css" }, { href: "/alert.css", component: true }])
+  const done = cssNavigator(() => {}).navigate("/plain")
+  await idle()
+  for (const href of ["/layout.css", "/plain.css"]) dom.find(href).fire("load")
+  await done
+  expect(dom.hrefs()).toEqual(["/root.css", "/layout.css", "/alert.css", "/plain.css"])
+})
+
+test("a page's stylesheet that was an earlier layout's goes behind a document component's", async () => {
+  const dom = installHead([{ href: "/root.css" }, { href: "/alert.css", scoped: false, component: true }])
+  const bare = (name: string): LazyRoute => ({
+    ...page(name, `/${name}`),
+    component: async () => ({ default: name, meta: { layout: false } }),
+  })
+  const css: Record<string, string> = {
+    root: "/root.css",
+    "layout/default": "/shared.css",
+    "route/last": "/shared.css",
+  }
+  const nav = cssNavigator(
+    () => {},
+    [bare("between"), bare("last")],
+    async (key) => css[key],
+  )
+  const first = nav.navigate("/plain")
+  await idle()
+  dom.find("/shared.css").fire("load")
+  await first
+  expect(dom.hrefs()).toEqual(["/root.css", "/shared.css", "/alert.css (global)"])
+  await nav.navigate("/between")
+  expect(dom.hrefs()).toEqual(["/root.css", "/alert.css (global)"])
+  const last = nav.navigate("/last")
+  await idle()
+  dom.find("/shared.css").fire("load")
+  await last
+  expect(dom.hrefs()).toEqual(["/root.css", "/alert.css (global)", "/shared.css"])
+})
+
 test("the stylesheets a navigation links get .nonce from the csp-nonce meta", async () => {
   const dom = installHead(
     [{ href: "/global.css", scoped: false }, { href: "/layout.css" }, { href: "/index.css" }],
