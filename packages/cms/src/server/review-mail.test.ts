@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import type { ReviewNotice } from "../review-notice.ts"
-import { reviewMail } from "./review.ts"
+import type { ReviewNotice } from "./review-notice.ts"
+import { reviewMail } from "./review-mail.ts"
 
 const notice: ReviewNotice = {
   kind: "requested",

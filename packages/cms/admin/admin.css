@@ -52,6 +52,11 @@ main {
   display: none;
 }
 
+/* The element sets its own `display: contents` inline, which `hidden` alone does not beat. */
+hamur-button[hidden] {
+  display: none !important;
+}
+
 .cms-list {
   width: 100%;
   border-collapse: collapse;
