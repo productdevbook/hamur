@@ -48,8 +48,9 @@ export function usageOf(
     (bind) =>
       `INSERT INTO cms_media_usage (tenant_id, media_id, collection, entry_id) SELECT m.tenant_id, m.id, e.collection, e.id FROM cms_entries e JOIN cms_media m ON m.tenant_id = e.tenant_id AND m.status = 'ready' WHERE ${written(bind)} AND m.id IN (${listed(bind, dialect, ids)})`,
   )
-  // MySQL locks the rows an INSERT ... SELECT reads: without the lock of the media writes first, a save and one of them, or two saves, can deadlock.
-  return dialect === "mysql" ? [lockUsage(entry.tenant), clear, add] : [clear, add]
+  // The lock of the media writes first, so one of them waits for this save and sees what it names. On MySQL, which locks the rows an
+  // INSERT ... SELECT reads, the two, or two saves, would deadlock without it. SQLite runs one write at a time.
+  return dialect === "sqlite" ? [clear, add] : [lockUsage(entry.tenant), clear, add]
 }
 
 /** Drops the usage of an entry that is gone, in the batch that deleted it. */

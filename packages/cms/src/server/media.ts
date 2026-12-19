@@ -276,6 +276,8 @@ interface MediaWrite {
   run(bind: Bind, dialect: Dialect): string
   /** Set for a change of a file pages may show, which leaves a row until it is announced. */
   change?: MediaChange
+  /** Records the blob path of the row for the sweep, which deletes it where the request does not get to it. */
+  dropsPath?: true
 }
 
 /**
@@ -290,12 +292,17 @@ async function writeRow(site: Writing, id: string, write: MediaWrite, also: SqlF
     const text = (value: string | null) => bindAs(bind, dialect, value, "text")
     return `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, entry_id, version) SELECT tenant_id, ${text(crypto.randomUUID())}, ${bindAs(bind, dialect, site.now ?? new Date(), "timestamptz")}, ${text(site.user ?? null)}, ${text(write.action)}, id, version FROM cms_media WHERE ${guard(bind, dialect)}`
   })
+  const path = statement(
+    (bind, dialect) =>
+      `INSERT INTO cms_media_uploads (tenant_id, id, ${column(dialect)}, expires_at) SELECT tenant_id, ${bindAs(bind, dialect, crypto.randomUUID(), "text")}, ${column(dialect)}, ${bindAs(bind, dialect, site.now ?? new Date(), "timestamptz")} FROM cms_media WHERE ${guard(bind, dialect)}`,
+  )
   const change = statement((bind, dialect) => `${write.run(bind, dialect)} WHERE ${guard(bind, dialect)}`)
   const writeId = crypto.randomUUID()
   const [, written] = await db.batch([
     db.run`${lockUsage(tenant)}`,
     db.run`${audit}`,
     ...(write.change ? [db.run`${unannounced(writeId, write.change, guard)}`] : []),
+    ...(write.dropsPath ? [db.run`${path}`] : []),
     db.run`${change}`,
     ...also.map((fragment) => db.run`${fragment}`),
     db.run`${countUsage(tenant)}`,
@@ -424,13 +431,14 @@ export async function reserveUpload(
       (bind, dialect) =>
         `INSERT INTO cms_media_uploads (tenant_id, id, ${column(dialect)}, user_id, expires_at) SELECT tenant_id, id, ${column(dialect)}, ${bindAs(bind, dialect, site.user ?? null, "text")}, ${bindAs(bind, dialect, new Date(now.getTime() + RESERVED_FOR), "timestamptz")} FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)}`,
     )
-    const [, written] = await db.batch([
+    // Judged by the second insert: a client with CLIENT_FOUND_ROWS counts the row a conflict on MySQL leaves as it is.
+    const [, , recorded] = await db.batch([
       db.run`${lockUsage(tenant)}`,
       db.run`${insert}`,
       db.run`${signed}`,
       db.run`${countUsage(tenant)}`,
     ])
-    if (written.changes > 0) break
+    if (recorded.changes > 0) break
     const taken =
       await db.first`SELECT id FROM cms_media WHERE tenant_id = ${tenant} AND folder = ${folder} AND name = ${free}`
     if (!taken && limit !== undefined) throw overPlan(limit)
@@ -439,7 +447,7 @@ export async function reserveUpload(
   return { id, uploadURL: await site.uploadURL({ tenant, id, key, type, bytes }) }
 }
 
-/** Deletes the blobs `keys` of the file `id`, all it has without them, once its row is gone; one that cannot be deleted is logged, since no row names it. */
+/** Deletes the blobs `keys` of the file `id`, all it has without them, once its row is gone; one that cannot be deleted is logged and left to the sweep. */
 async function dropBlobs(
   { store, tenant }: Pick<MediaSite, "store" | "tenant">,
   id: string,
@@ -724,47 +732,54 @@ export const readMedia = async (site: MediaSite, id: string): Promise<AdminMedia
 
 const numberIn = (value: unknown) => typeof value === "number" && value >= 0 && value <= 1
 
-/** Changes the name, the folder, the alternative text and the focal point of a file; its URL stays. */
+/** Changes those of the name, the folder, the alternative text and the focal point of a file that `body` holds; the others and its URL stay. */
 export async function editMedia(site: MediaSite, id: string, body: Record<string, unknown>): Promise<AdminMedia> {
   const other = Object.keys(body).find((key) => !["name", "folder", "alt", "focal"].includes(key))
   if (other !== undefined)
     throw bad(`a file has no key ${shown(other)} to change; it takes name, folder, alt and focal`)
   const row = await liveRow(site, id)
-  const name = body.name === undefined ? row.name : nameOf(body.name)
-  const folder = body.folder === undefined ? row.folder : folderOf(body.folder)
-  const alt = body.alt === undefined ? row.alt : body.alt
+  const { alt = null } = body
   if (alt !== null && (typeof alt !== "string" || alt.length > ALT_MAX))
     throw bad(`alt must be null or a text of at most ${ALT_MAX} characters`)
-  const focal =
-    body.focal === undefined
-      ? { x: row.focal_x, y: row.focal_y }
-      : ((body.focal ?? { x: null, y: null }) as { x?: unknown; y?: unknown })
+  const focal = (body.focal ?? { x: null, y: null }) as { x?: unknown; y?: unknown }
   if (body.focal !== undefined && body.focal !== null && !(numberIn(focal.x) && numberIn(focal.y)))
     throw bad(`focal must be null or { x, y }, each from 0 to 1 (got ${shown(body.focal)})`)
-  const taken = async () =>
-    (name !== row.name || folder !== row.folder) && (await freeName(site, folder, name, id)) !== name
+  const place: Array<[column: string, value: string]> = [
+    ...(body.name === undefined ? [] : [["name", nameOf(body.name)] as [string, string]]),
+    ...(body.folder === undefined ? [] : [["folder", folderOf(body.folder)] as [string, string]]),
+  ]
+  const onPages: Array<[column: string, value: string | number | null]> = [
+    ...(body.alt === undefined ? [] : [["alt", alt] as [string, string | null]]),
+    ...(body.focal === undefined
+      ? []
+      : ([
+          ["focal_x", focal.x],
+          ["focal_y", focal.y],
+        ] as Array<[string, number | null]>)),
+  ]
+  const given = [...place, ...onPages]
+  if (!given.length) return readMedia(site, id)
+  const taken = async (now: Row) => {
+    const { name, folder } = { name: now.name, folder: now.folder, ...Object.fromEntries(place) }
+    return (name !== now.name || folder !== now.folder) && (await freeName(site, folder, name, id)) !== name
       ? createError({
           status: 409,
           message: `${folder === "" ? "" : `${folder}/`}${name} is the name of another file, perhaps one in the trash`,
         })
       : undefined
-  const refusal = await taken()
+  }
+  const refusal = await taken(row)
   if (refusal) throw refusal
   const done = await writeRow(site, id, {
     action: "media:update",
     where: () => "status = 'ready' AND trashed_at IS NULL",
-    run: (bind) =>
-      `UPDATE cms_media SET name = ${bind(name)}, folder = ${bind(folder)}, alt = ${bind(alt)}, focal_x = ${bind(focal.x as number | null)}, focal_y = ${bind(focal.y as number | null)}`,
+    run: (bind) => `UPDATE cms_media SET ${given.map(([name, value]) => `${name} = ${bind(value)}`).join(", ")}`,
     change: {
       shows: (bind, dialect) =>
-        [
-          differs(bind, dialect, "alt", alt),
-          differs(bind, dialect, "focal_x", focal.x as number | null),
-          differs(bind, dialect, "focal_y", focal.y as number | null),
-        ].join(" OR "),
+        onPages.map(([name, value]) => differs(bind, dialect, name, value)).join(" OR ") || "1 = 0",
     },
   }).catch(async (error: unknown) => {
-    throw (await taken()) ?? error
+    throw (await taken(await liveRow(site, id))) ?? error
   })
   if (!done) await liveRow(site, id)
   return readMedia(site, id)
@@ -793,17 +808,22 @@ function confirmed(row: Row, confirm: boolean, what: string): void {
     })
 }
 
-/** A file to the trash: its URLs answer 404 at once. */
+/** The same in the write itself, for an entry saved since the row was read. */
+const unused = (confirm: boolean) =>
+  confirm
+    ? ""
+    : " AND NOT EXISTS (SELECT 1 FROM cms_media_usage u WHERE u.tenant_id = cms_media.tenant_id AND u.media_id = cms_media.id)"
+
+/** A file to the trash: its URLs answer 404 at once. A write that found the file changed meanwhile asks again. */
 export async function trashMedia(site: MediaSite, id: string, confirm: boolean): Promise<AdminMedia> {
   confirmed(await liveRow(site, id), confirm, "move it to the trash")
   const done = await writeRow(site, id, {
     action: "media:trash",
-    where: () => "status = 'ready' AND trashed_at IS NULL",
+    where: () => `status = 'ready' AND trashed_at IS NULL${unused(confirm)}`,
     run: (bind) => `UPDATE cms_media SET trashed_at = ${bind(site.now ?? new Date())}`,
     change: VISIBLE,
   })
-  if (!done) await liveRow(site, id)
-  return readMedia(site, id)
+  return done ? readMedia(site, id) : trashMedia(site, id, confirm)
 }
 
 const notInTrash = (name: string) => createError({ status: 409, message: `${name} is not in the trash` })
@@ -821,13 +841,13 @@ export async function restoreMedia(site: MediaSite, id: string): Promise<AdminMe
   return readMedia(site, id)
 }
 
-/** Deletes a file from the trash: its row and its usage in one batch, then its bytes. */
+/** Deletes a file from the trash: its row and its usage in one batch, then its bytes. A write that found the file changed meanwhile asks again. */
 export async function deleteMedia(site: MediaSite, id: string, confirm: boolean): Promise<void> {
   const { tenant } = site
   const row = await storedRow(site, id)
   if (!isTrashed(row)) throw notInTrash(row.name)
   confirmed(row, confirm, "delete it")
-  const unused = statement(
+  const usage = statement(
     (bind) =>
       `DELETE FROM cms_media_usage WHERE tenant_id = ${bind(tenant)} AND media_id = ${bind(id)} AND NOT EXISTS (SELECT 1 FROM cms_media WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)})`,
   )
@@ -836,12 +856,13 @@ export async function deleteMedia(site: MediaSite, id: string, confirm: boolean)
     id,
     {
       action: "media:delete",
-      where: () => "status = 'ready' AND trashed_at IS NOT NULL",
+      where: () => `status = 'ready' AND trashed_at IS NOT NULL${unused(confirm)}`,
       run: () => "DELETE FROM cms_media",
+      dropsPath: true,
     },
-    [unused],
+    [usage],
   )
-  if (!done) throw notInTrash(row.name)
+  if (!done) return deleteMedia(site, id, confirm)
   await dropBlobs(site, id)
 }
 
@@ -936,7 +957,7 @@ async function claimPath(db: Database, tenant: string, id: string, key: string):
 
 /**
  * Of every site: ends the uploads no `complete` followed while their reservation held, and deletes what was sent to the URL of each
- * upload whose time is over, also of one that was refused, cancelled or completed, and what a complete or a replace left at a path no file has. A day
+ * upload whose time is over, also of one that was refused, cancelled or completed, and what a complete, a replace or a delete left at a path no file has. A day
  * later the path is cleared a last time, for a `PUT` that had not ended, and forgotten. Takes no upload after the time `until`, in ms.
  */
 export async function sweepUploads(

@@ -19,13 +19,14 @@ const BRANDS: Record<string, string> = {
 
 const RIFF: Record<string, string> = { WEBP: "image/webp", WAVE: "audio/wav", "AVI ": "video/x-msvideo" }
 
+/** One part of what may stand before the root element: a prolog or an instruction, a comment, or a doctype with its own declarations. */
+const BEFORE_ROOT = /^(?:<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!doctype[^[>]*(?:\[[\s\S]*?\]\s*)?>)\s*/i
+
 /** Whether the text of `head` is an SVG document: its root element after a prolog, comments and a doctype. */
 function isSvg(head: Uint8Array): boolean {
-  const text = new TextDecoder()
-    .decode(head.subarray(0, 65_536))
-    .replace(/^\ufeff/, "")
-    .trimStart()
-  return text.startsWith("<") && /<(?:[\w.-]+:)?svg[\s/>]/i.test(text)
+  let text = new TextDecoder().decode(head.subarray(0, 65_536)).trimStart()
+  for (let before = BEFORE_ROOT.exec(text); before; before = BEFORE_ROOT.exec(text)) text = text.slice(before[0].length)
+  return /^<(?:[\w.-]+:)?svg[\s/>]/i.test(text)
 }
 
 /** A container that holds sound or pictures: `claimed` says which when it names the same container. */

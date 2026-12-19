@@ -229,6 +229,7 @@ const contentApi = createContentApi({
   visitor: entriesApi,
   asToken,
   baseURL: "/",
+  collections,
   orderOf: () => undefined,
 })
 const siteOutputs = () =>
@@ -432,6 +433,9 @@ describe("the tenant source's gate", () => {
     expect(await suspended.text()).toBe(SUSPENDED)
     for (const path of ["/ruled", "/app-step", "/pricing", "/landing.html"])
       expect((await get(`http://c.com${path}`)).status).toBe(503)
+    expect((await get("http://c.com/_hamur/cms/media/x.1.png")).status).toBe(503)
+    expect((await get("http://c.com/_hamur/cms/media/x", { method: "PUT", body: "x" })).status).not.toBe(503)
+    expect((await get("http://c.com/pricing", { method: "PUT", body: "x" })).status).toBe(503)
     expect((await get("http://c.com/admin")).status).not.toBe(503)
     expect((await get("http://c.com/admin/x")).status).not.toBe(503)
     expect((await get("http://example.com/")).status).toBe(200)

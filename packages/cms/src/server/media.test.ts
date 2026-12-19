@@ -36,6 +36,7 @@ import { createEntryStore } from "./entries.ts"
 import { createMediaFiles } from "./media-files.ts"
 import { createMediaApi } from "./media-api.ts"
 import { createMediaReader } from "./media-reader.ts"
+import { sniffMedia } from "./media-type.ts"
 import { createMediaUrls } from "./media-url.ts"
 import { sweepUploads, type AdminMedia } from "./media.ts"
 import { announceMedia, type MediaAnnouncement } from "./media-writes.ts"
@@ -447,11 +448,11 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await api(`/${gone.id}/delete`, { json: {} })).status).toBe(200)
       const ids = [refused, cancelled, kept.id, replacing, gone.id]
       for (const id of ids) await again(id)
-      expect([(await blobs()).length, await signed()]).toEqual([6, 6])
+      expect([(await blobs()).length, await signed()]).toEqual([6, 7])
       await sweepIn(7100)
       expect((await blobs()).length).toBe(6)
       await sweepIn(7300)
-      expect([(await blobs()).length, await signed()]).toEqual([1, 6])
+      expect([(await blobs()).length, await signed()]).toEqual([1, 7])
       await again(refused)
       await sweepIn(7300 + DAY)
       expect([(await blobs()).length, await signed(), await held()]).toEqual([1, 0, OTHER.length])
@@ -843,6 +844,48 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect((await api(`/${file.id}`)).status).toBe(404)
     })
 
+    test("the bytes of a file deleted for good are found by the sweep when the bucket refused to delete them", async () => {
+      const file = await upload()
+      await api(`/${file.id}`, { method: "DELETE" })
+      const broken: BlobStore = {
+        ...store,
+        delete: async () => {
+          throw new Error("the bucket said no")
+        },
+      }
+      const failing: AdminDeps = { ...deps, media: () => ({ ...deps.media!(), store: broken }) }
+      expect((await api(`/${file.id}/delete`, { json: {} }, failing)).status).toBe(200)
+      expect([await rows(), (await blobs()).length]).toEqual([0, 1])
+      await sweepIn(1)
+      expect(await blobs()).toEqual([])
+    })
+
+    test("two uploads of one name at once each get a row, also where the client counts the row a conflict leaves as it is", async () => {
+      const real = db
+      let other: string | undefined
+      db = new Proxy(real, {
+        get(target, key) {
+          if (key === "batch")
+            return async (queries: Parameters<Database["batch"]>[0]) => {
+              if (other !== undefined) return target.batch(queries)
+              db = real
+              other = (await reserve("image/png", 10)).body.id
+              const [lock, insert, ...rest] = (await target.batch(queries)) as Array<{ changes: number }>
+              return [lock, { ...insert, changes: 1 }, ...rest]
+            }
+          const value: unknown = Reflect.get(target, key, target)
+          return typeof value === "function" ? value.bind(target) : value
+        },
+      })
+      const { status, body } = await reserve("image/png", 10).finally(() => (db = real))
+      expect(status).toBe(201)
+      const stored = await db.sql<{ id: string; name: string }>`SELECT id, name FROM cms_media`
+      expect(Object.fromEntries(stored.map(({ id, name }) => [name, id]))).toEqual({
+        "photo.png": other,
+        "photo-2.png": body.id,
+      })
+    })
+
     test("usage follows what an entry names, in its fields and body, and a used file asks first", async () => {
       const file = await upload()
       const two = await upload(PNG, { name: "two.png" })
@@ -871,6 +914,26 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await deleteEntry(writer(), "posts", "one", { version: 4 })
       expect((await api(`/${file.id}`)).body.uses).toBe(0)
       expect((await api(`/${file.id}/delete`, { json: {} })).status).toBe(200)
+    })
+
+    test("an entry saved between the question and the write keeps the file it names", async () => {
+      const save = (id: string, file: AdminMedia) =>
+        beforeBatch(() => createEntry(writer(), "posts", { id, data: { title: id, cover: file.id } }))
+      const file = await upload()
+      save("one", file)
+      expect(await api(`/${file.id}`, { method: "DELETE" })).toMatchObject({
+        status: 409,
+        body: { message: "photo.png is used by 1 entry; send confirm: true to move it to the trash" },
+      })
+      expect((await api(`/${file.id}`)).body.trashed).toBe(false)
+      const two = await upload(PNG, { name: "two.png" })
+      await api(`/${two.id}`, { method: "DELETE" })
+      save("two", two)
+      expect(await api(`/${two.id}/delete`, { json: {} })).toMatchObject({
+        status: 409,
+        body: { message: "two.png is used by 1 entry; send confirm: true to delete it" },
+      })
+      expect((await api(`/${two.id}`)).body.trashed).toBe(true)
     })
 
     test("the library is searched by name, by folder and by kind, and paged, the newest first", async () => {
@@ -910,6 +973,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       )
       for (const wrong of [{ focal: { x: 2, y: 0 } }, { focal: { x: 1 } }, { alt: 5 }, { version: 2 }, { key: "x" }])
         expect((await edit(wrong)).status).toBe(400)
+    })
+
+    test("an edit of some fields leaves what another request wrote to the others meanwhile", async () => {
+      const file = await upload()
+      const edit = (json: unknown) => api(`/${file.id}`, { method: "PATCH", json })
+      const focal = { x: 0.25, y: 1 }
+      beforeBatch(() => edit({ alt: "A cat", name: "cat.png" }))
+      expect((await edit({ folder: "blog" })).body).toMatchObject({ name: "cat.png", folder: "blog", alt: "A cat" })
+      beforeBatch(() => edit({ folder: "", focal }))
+      const changed = { ...file, name: "cat.png", alt: "A dog", focal }
+      expect((await edit({ alt: "A dog" })).body).toEqual(changed)
+      expect(await edit({})).toEqual({ status: 200, body: changed })
     })
 
     test("a contributor uploads and lists and changes no file; an author changes them", async () => {
@@ -1180,7 +1255,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await owed()).toEqual([])
     })
 
-    if (dialect === "mysql")
+    if (dialect !== "sqlite")
       test("a change of a file and a save that names it, or two saves, wait for each other and never deadlock", async () => {
         /** A second connection whose batches stop before their first statement that starts with `text`, until `go`. */
         const stopsAt = (text: string) => {
@@ -1268,6 +1343,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           () => create("three", next),
         )
         expect(await uses(next)).toBe(2)
+
+        const late = await upload()
+        await beside(
+          USAGE,
+          (other) => create("four", late, other),
+          async () => expect((await api(`/${late.id}`, { method: "DELETE" })).status).toBe(409),
+        )
+        expect((await api(`/${late.id}`)).body).toMatchObject({ uses: 1, trashed: false })
       })
 
     test("a queue that refuses the announce leaves the change and its row", async () => {
@@ -1502,6 +1585,28 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
     })
   })
 }
+
+test("an SVG is told by its root element, not by one inside a page", () => {
+  const typeOf = (text: string) => sniffMedia(new TextEncoder().encode(text))
+  const doctype =
+    '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd" [<!ENTITY a "b">]>'
+  for (const text of [
+    "<svg/>",
+    '\ufeff \n<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+    '<s:svg xmlns:s="http://www.w3.org/2000/svg"/>',
+    `<?xml version="1.0"?>\n<!-- <html> -->\n${doctype}\n<?style a?><svg >`,
+  ])
+    expect([text, typeOf(text)]).toEqual([text, "image/svg+xml"])
+  for (const text of [
+    "<!doctype html><html><body><svg></svg></body></html>",
+    '<?xml version="1.0"?><!-- <svg> --><feed><svg/></feed>',
+    "<!-- <svg>",
+    "<svgs/>",
+    "text <svg/>",
+    "<!---->".repeat(9000),
+  ])
+    expect(typeOf(text)).toBeUndefined()
+})
 
 /** A finished file of the site `a` that no blob backs, for a list. */
 const insertReady = (id: string, at: Date) =>

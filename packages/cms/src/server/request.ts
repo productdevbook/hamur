@@ -3,6 +3,7 @@ import { useSiteConfig, type HamurEvent } from "hamur/server"
 import { isPrerender, sourceAnswers, unownedRequestHost } from "hamur/server/internal"
 import { domainOf } from "./dns.ts"
 import { live } from "./live.ts"
+import { MEDIA_ROUTE } from "./media-url.ts"
 import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
 import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
 import { previewOf, readPreviewLink } from "./preview.ts"
@@ -97,7 +98,7 @@ export async function answerDomainCheck(event: HamurEvent): Promise<Response> {
 /**
  * The tenant source's gate, which answers before every stage of the request: the domain check of a TLS terminator on any host, since
  * it asks at the server's own address, a host nobody owns 404, a `suspended` tenant's
- * site 503, its admin aside. A preview link is read here, before every cache.
+ * site 503, its admin and the uploads the admin signed a URL for aside. A preview link is read here, before every cache.
  */
 export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
   return async (event: HamurEvent): Promise<Response | undefined> => {
@@ -105,6 +106,7 @@ export function createGate({ baseURL, adminPath, dev = false }: GateOptions) {
     if (path === DOMAIN_CHECK) return answerDomainCheck(event)
     if (!dev && unownedRequestHost(event)) return plain(404, UNOWNED)
     if (path === undefined || inAdmin(path, adminPath)) return undefined
+    if (event.request.method === "PUT" && path.startsWith(MEDIA_ROUTE)) return undefined
     if (isSuspended(useSiteConfig(event).tenant)) return plain(503, SUSPENDED, { "retry-after": "3600" })
     await readPreviewLink(event)
     return undefined

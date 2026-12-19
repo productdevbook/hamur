@@ -190,11 +190,13 @@ const policies = (own?: Record<string, string>) =>
 
 /** The app at `https://a.test` and `https://b.test` with the routes of `/api/_cms/`. */
 function serve(maxValues?: number, routeRules: Record<string, unknown> = {}, takesTokens = true) {
+  const collections = createCollectionReader(() => db, app)
   contentApi = createContentApi({
     deps,
+    collections,
     visitor: createEntriesApi({
       store,
-      collections: createCollectionReader(() => db, app),
+      collections,
       baseURL: "/",
       media: createMediaApi(createMediaReader({ database: () => db, urls: () => urls })),
     }),
@@ -908,6 +910,40 @@ when { resource.id == "closed" || resource.id == "three" || principal.role == "c
       }
       expect(await asked(headers)).toEqual(refused)
       expect((await asked({ ...cookie, authorization: "Basic abc" }))[0]).toBe(200)
+    })
+
+    test("a collection named media that a site made before is told why its entries are not there, and uploads work beside it", async () => {
+      const headers = await session("ada")
+      const ask = (path: string, method = "GET", json?: unknown) =>
+        read(call(`/api/_cms/media${path}`, { method, json, headers }))
+      expect((await ask(""))[0]).toBe(400)
+      expect((await ask("/a", "PATCH", { version: 1 }))[0]).toBe(404)
+      await createCollection({ db, tenant: "a", user: "ada", app }, "files", {
+        type: "page",
+        singleton: false,
+        schema: { type: "object", properties: {} },
+      })
+      await db.run`update cms_collections set name = 'media' where tenant_id = 'a' and name = 'files'`
+      mountStorage("cache", memoryDriver())
+      const told = [
+        409,
+        {
+          message:
+            'collection "media" of this site is at the address of the media library; make it again under another name',
+        },
+      ]
+      for (const [path, method, json] of [
+        ["", "GET"],
+        ["?drafts=1", "GET"],
+        ["/a?drafts=1", "GET"],
+        ["", "POST", { data: { title: "A" } }],
+        ["/a", "PATCH", { version: 1, data: {} }],
+        ["/a", "DELETE", { version: 1 }],
+        ["/a/publish", "POST", { version: 1 }],
+      ] as Array<[string, string, unknown?]>)
+        expect([method, path, await ask(path, method, json)]).toEqual([method, path, told])
+      expect(await ask("?id=x")).toEqual([200, { x: null }])
+      expect((await ask("", "POST", { name: "cat.png", type: "image/png", bytes: PICTURE.length }))[0]).toBe(201)
     })
 
     test("in an app without access tokens a Bearer header is the 401, beside a session too", async () => {
