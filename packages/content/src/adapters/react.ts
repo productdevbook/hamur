@@ -22,7 +22,9 @@ export {
 } from "./react-prose.ts"
 export type { ProseProps } from "./react-prose.ts"
 import { createElement, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from "react"
-import { MarkdownRenderer, useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-react"
+import { useApp, useAsyncData, useHead, useRoute, useSeoMeta } from "@hamur/adapter-react"
+import { MarkdownRenderer } from "@hamur/adapter-react/markdown"
+import { MarkdownTree } from "@hamur/adapter-react/markdown-tree"
 import { previewDraft } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
 import type { CollectionName } from "../index.ts"
@@ -45,7 +47,7 @@ export type { ContentPage, SearchHit, SearchOptions, SearchStatus, UseSearchColl
 export interface ContentRendererProps {
   /** A page entry, which renders its `body`, or a Markdown AST. */
   value: PageFields | MdRoot
-  /** Markdown components by kebab-case name and prose components by `Prose<Tag>` name; `false` registers none. */
+  /** Markdown components by kebab-case name, each in place of its file in `app/components/content`, and prose components by `Prose<Tag>` name; `false` registers none. */
   components?: Record<string, ComponentType<any>> | false
   /** The wrapper element; `"div"` by default. */
   tag?: string
@@ -71,7 +73,10 @@ export function ContentRenderer({ value, components, tag = "div", excerpt, unwra
     ? createElement(
         tag,
         prepared.edit ? { [EDIT_ATTRIBUTE]: prepared.edit } : null,
-        createElement(MarkdownRenderer, { value: prepared.root, components: prepared.components }),
+        createElement(components === false ? MarkdownTree : MarkdownRenderer, {
+          value: prepared.root,
+          components: prepared.components,
+        }),
       )
     : null
 }

@@ -46,9 +46,10 @@ Pick by how many menus there are.
 
 ## Examples
 
-| Example | How                                                       |
-| ------- | --------------------------------------------------------- |
-| `hero`  | File, Edit, View and Help menus in a row, with a submenu. |
+| Example          | How                                                                                                                                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`           | File, Edit, View and Help menus in a row, with a submenu.                                                                                |
+| `checkbox-items` | A File menu and a View menu of three checkbox items: a click or `Space` toggles one and the menu stays open, and the Shown line follows. |
 
 ## Coming from @base-ui/react
 

@@ -7,6 +7,7 @@ import {
   createQuery,
   fieldsOf,
   QUERY_LIMITS,
+  QueryError,
   runQuery,
   type CollectionQuery,
   type CollectionQueryBuilder,
@@ -356,6 +357,30 @@ test("a field named like SQL is refused by checkQuery before any SQL is written"
   expect(() =>
     checkQuery({ where: [{ join: "AND", field: "x' OR 1=1 --", operator: "=", value: 1 }] }, FIELDS, "things"),
   ).toThrow(`unknown field "x' OR 1=1 --" in collection "things"`)
+})
+
+test('a LIKE pattern over the table\'s bytes is refused before any SQL is written, its text lower-cased and each "!" doubled', () => {
+  const ask = (operator: "LIKE" | "NOT LIKE", value: string, maxPattern?: number) =>
+    toSql(
+      { where: [{ join: "AND", field: "title", operator, value }] },
+      {
+        name: TABLE,
+        dialect: "sqlite",
+        columns: COLUMNS,
+        data: "data",
+        conditions: [],
+        ...(maxPattern === undefined ? {} : { maxPattern }),
+      },
+    )
+  const refused = (bytes: number) =>
+    `LIKE takes a pattern of at most 50 bytes on D1, where a "!" counts twice (got ${bytes} bytes)`
+  for (const operator of ["LIKE", "NOT LIKE"] as const) {
+    for (const fits of ["a".repeat(50), "é".repeat(25), "!".repeat(25)]) ask(operator, fits, 50)
+    expect(() => ask(operator, "a".repeat(51), 50)).toThrow(new QueryError(refused(51)))
+    expect(() => ask(operator, "é".repeat(26), 50)).toThrow(refused(52))
+    expect(() => ask(operator, "!".repeat(26), 50)).toThrow(refused(52))
+    ask(operator, "a".repeat(200))
+  }
 })
 
 test("a fragment is made for its table's dialect", () => {

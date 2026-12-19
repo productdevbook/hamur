@@ -32,15 +32,19 @@ export interface EntriesApiOptions {
   media?(event: HamurEvent): Promise<Response>
 }
 
-/** The segments below the route, decoded; `undefined` for a path that is not `<collection>` or `<collection>/<id>`. */
-function segmentsOf(event: HamurEvent, baseURL: string): string[] | undefined {
+/** Whether the request asks for drafts, which no cache may hold or answer. */
+export const asksDrafts = ({ url }: HamurEvent, baseURL: string): boolean =>
+  (below(url.pathname, baseURL)?.startsWith(`${ENTRIES_API}/`) ?? false) && url.searchParams.has("drafts")
+
+/** The one to `most` segments below the route, decoded, so an id may hold a `/`; `undefined` for a path of another shape. */
+export function segmentsOf(event: HamurEvent, baseURL: string, most = 2): string[] | undefined {
   const path = below(new URL(event.request.url).pathname, baseURL)
   try {
     const segments = path
       ?.slice(ENTRIES_API.length + 1)
       .split("/")
       .map(decodeURIComponent)
-    return segments && segments.length <= 2 && segments.every((segment) => segment !== "") ? segments : undefined
+    return segments && segments.length <= most && segments.every((segment) => segment !== "") ? segments : undefined
   } catch {
     return undefined
   }
@@ -60,7 +64,7 @@ export function createEntriesApi({
   async function storedAs(event: HamurEvent, name: string): Promise<StoredCollection | undefined> {
     if (Object.hasOwn(store.collections, name)) {
       const own = store.collections[name]!
-      return own.store === "db" && own.expose ? own : undefined
+      return (own.store === "db" || own.mixed) && own.expose ? own : undefined
     }
     const made = (await collections(useSiteConfig(event).tenant)).find((collection) => collection.name === name)
     // An entry of a data collection may keep a path, whose access rule holds as it does for a page.

@@ -59,7 +59,7 @@ A `search` that is not `false` or `{ collections: string[] }` fails with `conten
 
 ### `LlmsOptions`
 
-`content.llms`: `{ title, description?, sections: Array<{ title, collection, where? }> }`. `/llms.txt` is the llmstxt.org file: `# title`, `> description`, then per section `## title` and `- [entry title](URL): entry description`, with each URL made of `site.url`, `app.baseURL` and the entry's `path`. `where` is a `QueryCondition` or an array of them joined by `AND`; without it a section lists every page of its collection, drafts left out. `/llms-full.txt` is the source of every listed page, joined by a line `---`.
+`content.llms`: `{ title, description?, sections: Array<{ title, collection, where? }> }`. `/llms.txt` is the llmstxt.org file: `# title`, `> description`, then per section `## title` and `- [entry title](URL): entry description`, with each URL made of `site.url`, `app.baseURL` and the entry's `path`. `where` is a `QueryCondition` or an array of them joined by `AND`; without it a section lists every page of its collection, drafts left out. `/llms-full.txt` is the source of every listed page, joined by a line `---`. The body of an entry of the database, which the static preset writes as Markdown, has a `u` as its children and a `math` as its source; one that cannot be written is left out of the file with a warning, `entry "posts/a" is left out of /llms-full.txt: …`, and of `<path>.md` too.
 
 Without `site.url` the build fails with `content.llms needs site.url for absolute page URLs`; a `collection` that is no collection fails with `content.llms.sections[0].collection "nope" is not a collection of content.config.ts`, a data collection with `content.llms.sections[0].collection "authors" is not a page collection`.
 
@@ -680,11 +680,19 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 ### `setDbStore`
 
-`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns. When the app has an access rule, a query of a page collection reaches the store without `skip`, `limit`, `count` and `select`, and `@hamur/content` applies them to the pages the request may read.
+`setDbStore(store: DbStore)`: the store `queryCollection` (both forms), `POST /_hamur/content/query`, REST and GraphQL run a query of a collection with `store: "db"` on. `@hamur/content` checks the query first (the limits of `CollectionQuery`, any field name), adds the collection's `order` when the query has none, and applies `select` and the page access rules to the entries the store returns, whose fields may be getters, so a field no query asks for is never made. When the app has an access rule, a query of a page collection reaches the store without `skip`, `limit`, `count` and `select`, and `@hamur/content` applies them to the pages the request may read.
 
 ### `DbStore`
 
 `{ query(collection: string, query: CollectionQuery, event?: HamurEvent): Promise<ContentEntry[] | number>; merge(collection: string, files: readonly ContentEntry[], event?: HamurEvent): Promise<ContentEntry[]>; collection?(name: string, event: HamurEvent): Promise<QueriedCollection | undefined>; searchIndex?(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined }`. `query` answers the entries in the query's order, or their number with `count`. `merge` answers a mixed collection's file entries with the rows of the request's site merged over them, which `@hamur/content` then queries in memory. `collection` answers the collection `name` made at run time on the site of `event`, `undefined` without one; it is asked by `queryCollection(event, name)` for a name `content.config.ts` does not have. `searchIndex` answers what reads the search index of a collection for a request's site, `undefined` for a collection without one; `searchCollection` ranks with it. `event` is the request a handler names; without it the query is for the request in context, or for the build. A `QueryError` it throws is a refused query, its message prefixed with `queryCollection("<collection>"): ` when it does not start with `queryCollection(`.
+
+### `rowPage`
+
+`rowPage(entry: ContentEntry, markdown?: ParseMarkdownOptions, over?: RowFile): ContentEntry`: the entry of a page collection read from a row, with the fields of a [`PageEntry`](#pageentry) a file gives it, made by the same functions. A saved `title`, `description`, `seo`, `navigation` or `draft` counts as frontmatter; `body` with its heading ids, `excerpt`, `headings`, `toc` and `readingTime` come from the row's body, whatever is saved under those names, `stem` is the `id` and `extension` is `""`. Each is made when it is first read. `markdown` is the app's `markdown` config with `site.url` as `siteUrl`; code is not highlighted.
+
+### `RowFile`
+
+`{ file: ContentEntry; row: { data: Readonly<Record<string, unknown>>; body?: unknown } }`: the file entry a row of a mixed collection is merged over, and the row: the fields it writes and its body. Without a body the file's document stays; with one a title or a description the build read from the file's body is read from the row's, while a title, a description or a field of `seo` the file's frontmatter writes stays, also when it equals the one the build would make. `file` is the entry `merge` was given: the build keeps which fields it made beside the entry, so in a copy of it every field counts as written by the file. `stem`, `extension` and `navigationDirs` are the file's.
 
 ### `answerExposed`
 
@@ -694,21 +702,25 @@ What a module that keeps the rows of the collections with `store: "db"` builds o
 
 `restQuery(input: unknown): CollectionQuery`: the query of a query string in the form [REST](#get-apicontentcollection) takes; an unknown parameter or a bad value throws a `QueryError`.
 
+### `checkQuery`
+
+`checkQuery(value: unknown, fields: ReadonlySet<string> | undefined, collection: string): CollectionQuery`: the limits every query of a client is checked against; a value that breaks one throws a `QueryError` whose message names `collection`. Without `fields` any field name passes. `setDbStore` gets queries that are checked already.
+
 ### `QueriedCollection`
 
 `{ type: "page" | "data"; order?: [string, "ASC" | "DESC"]; store?: "db" }`: what a query needs to know of its collection. `DbStore.collection` answers it.
 
 ### `toSql`
 
-`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once. With `table.maxValues` a query that would bind more values throws a `QueryError`, `this query is too large for D1 (140 bound values, at most 100); use fewer conditions`, which `@hamur/content` prefixes with `queryCollection("posts"): `.
+`toSql(query: CollectionQuery, table: SqlTable): SqlFragment`: the query as one statement over `table`, every value bound, which answers what the in-memory engine answers; ties and a query without `order` keep `id` order. On sqlite and postgres a value written twice is bound once. With `table.maxValues` a query that would bind more values throws a `QueryError`, `this query is too large for D1 (140 bound values, at most 100); use fewer conditions`, which `@hamur/content` prefixes with `queryCollection("posts"): `; with `table.maxPattern`, so does a `LIKE` or `NOT LIKE` whose pattern is longer: `LIKE takes a pattern of at most 50 bytes on D1, where a "!" counts twice (got 62 bytes)`.
 
 ### `SqlTable`
 
-`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, and the most values one statement may bind (`@hamur/cms` sets `100` on a `d1` connection).
+`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number; maxPattern?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, the most values one statement may bind and the most bytes of a `LIKE` pattern (`@hamur/cms` sets `100` and `50` on a `d1` connection).
 
 ### `searchIndexOf`
 
-`searchIndexOf(entries: readonly ContentEntry[]): SearchIndex`: the search index of these pages as `content.search` builds it, code blocks left out. An entry without a body has no section.
+`searchIndexOf(entries: readonly ContentEntry[], failed?: (entry: ContentEntry, error: unknown) => void): SearchIndex`: the search index of these pages as `content.search` builds it, code blocks left out. An entry without a body has no section. One whose body cannot be cut into sections throws; with `failed` it is given to it with the error and left out.
 
 ### `SEARCH_FORMAT`
 
@@ -768,15 +780,15 @@ import { ContentRenderer } from "@hamur/content/react"
 ;<ContentRenderer value={entry} excerpt tag="section" unwrap="p" components={{ ProseA: MyLink }} />
 ```
 
-| Prop         | Type                                 | Default | Meaning                                                                                                   |
-| ------------ | ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------- |
-| `value`      | `PageFields \| MdRoot`               | —       | an entry renders its `body`; a Markdown AST renders as it is                                              |
-| `components` | `Record<string, Component> \| false` | `{}`    | Markdown components by kebab-case name, and prose components by `Prose<Tag>` name; `false` registers none |
-| `tag`        | `string`                             | `"div"` | the wrapper element                                                                                       |
-| `excerpt`    | `boolean`                            | `false` | renders the entry's `excerpt` instead of its `body`; an entry without one, or an AST, renders nothing     |
-| `unwrap`     | `string`                             | none    | space-separated tags whose element is dropped and whose children are kept (`"p"`)                         |
+| Prop         | Type                                 | Default | Meaning                                                                                                                                                                         |
+| ------------ | ------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`      | `PageFields \| MdRoot`               | —       | an entry renders its `body`; a Markdown AST renders as it is                                                                                                                    |
+| `components` | `Record<string, Component> \| false` | `{}`    | Markdown components by kebab-case name, and prose components by `Prose<Tag>` name, each in place of its file; `false` uses no Markdown component and no component of the page's |
+| `tag`        | `string`                             | `"div"` | the wrapper element                                                                                                                                                             |
+| `excerpt`    | `boolean`                            | `false` | renders the entry's `excerpt` instead of its `body`; an entry without one, or an AST, renders nothing                                                                           |
+| `unwrap`     | `string`                             | none    | space-separated tags whose element is dropped and whose children are kept (`"p"`)                                                                                               |
 
-It renders through the adapter's `MarkdownRenderer`. In Qwik `ContentRenderer` is a `component$`, so a function in `components` must be a `component$` too, and a prose component renders its children with `<Slot />`. Heading anchors are in the AST (`markdown.headingLinks`); there is no option for them. A missing `value` throws `ContentRenderer: value is required` under `hamur dev` and renders nothing in a production build. `html` nodes are left out: `ContentRenderer` gives `MarkdownRenderer` no `raw` writer.
+It renders through the adapter's [`MarkdownRenderer`](/api-reference/adapters#markdownrenderer-markdownrendererprops), so a component the document names is its file in `app/components/content/`, loaded before the document renders; `useContentPage` loads the files with the entry. In Qwik `ContentRenderer` is a `component$`, so a function in `components` must be a `component$` too, and a prose component renders its children with `<Slot />`. Heading anchors are in the AST (`markdown.headingLinks`); there is no option for them. A missing `value` throws `ContentRenderer: value is required` under `hamur dev` and renders nothing in a production build. `html` nodes are left out: `ContentRenderer` gives `MarkdownRenderer` no `raw` writer.
 
 Under draft mode (`previewDraft` of `hamur/adapter`: the request is a draft request, in the browser the first page was answered as one) it writes `data-hamur-edit="<collection>/<id>#<field path>"` on the wrapper element, with the field `body`, and on each element child of the body, with the field `body.children[<index>]`, the index counting every child of the root. Nothing is written without draft mode (`?preview=true` alone writes nothing, on the server or in the browser), for an `excerpt`, for a Markdown AST (it names no entry), or when `unwrap` is set (the blocks are no longer the entry's); the output without draft mode is what it was.
 

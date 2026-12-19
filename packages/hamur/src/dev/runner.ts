@@ -92,7 +92,7 @@ import { publicSources, readModuleAsset } from "../kit/assets.ts"
 import { devHandlerFiles, loadDevHandlers, serveDevHandler } from "./dev-handlers.ts"
 import { serveIcon } from "./icons.ts"
 import { importMapExternals } from "../build/import-map.ts"
-import { DEV_PLUGINS_KEY, SHELL_ENTRY } from "./bridge.ts"
+import { DEV_PLUGINS_KEY } from "./bridge.ts"
 import { LOGS_ENDPOINT, OPEN_IN_EDITOR_PATH, OVERLAY_ENDPOINT, openInEditorEndpoint } from "../runtime/overlay.ts"
 import { createLogBuffer, createLogWriter, logsResponse } from "./logs.ts"
 import { createDevErrors, DEV_MCP_PATH, devMcpResponse, devMcpTools } from "./mcp.ts"
@@ -205,7 +205,7 @@ function pageFiles(routes: RouteRecord[], files = new Set<string>()): Set<string
 }
 
 function shellHtml(): string {
-  return `<!doctype html>\n<html>\n  <head><meta charset="utf-8" /></head>\n  <body>\n    <div id="__hamur"></div>\n    <script type="module" src="${SHELL_ENTRY}"></script>\n  </body>\n</html>\n`
+  return `<!doctype html>\n<html>\n  <head><meta charset="utf-8" /></head>\n  <body>\n    <div id="__hamur"></div>\n    <script type="module" src="./virtual/client-entry.ts"></script>\n  </body>\n</html>\n`
 }
 
 async function publicFile(publicFolders: string[], path: string): Promise<StaticFile | undefined> {
@@ -333,6 +333,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       resolve(dirs.srcDir, hamur.options.dir.layouts),
       join(dirs.srcDir, "documents"),
       join(dirs.srcDir, "plugins"),
+      join(dirs.srcDir, "components", "content"),
       join(dirs.serverDir, "index.ts"),
       join(dirs.serverDir, "utils"),
       join(dirs.serverDir, "graphql"),
@@ -905,6 +906,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
         hostname,
         reusePort: false,
         development: {
+          allowedHosts: hosts.allowedHosts,
           hmr: devServer.hmr,
           console: false,
           chromeDevToolsAutomaticWorkspaceFolders: devServer.chromeWorkspace,

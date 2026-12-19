@@ -1,4 +1,15 @@
 import type { StandardSchemaV1 } from "hamur/server"
+import {
+  dataProblem,
+  documentProblem,
+  elementsOf,
+  isRoot,
+  outgrows,
+  richTextProblem,
+  richTexts,
+  VALUE_DEPTH_MAX,
+  VALUES_MAX,
+} from "../body.ts"
 import { assertEntryFits } from "./entry-size.ts"
 
 export type JsonSchema = Record<string, unknown>
@@ -14,10 +25,6 @@ const NAME_MAX = 100
 const BYTES_MAX = 65_536
 const ENUM_MAX = 500
 const ENUM_VALUE_MAX = 200
-/** How deep the JSON of a schema, and that of one field of an entry, nests. */
-const VALUE_DEPTH_MAX = 100
-/** The strings, numbers, booleans, `null`s, arrays and objects the data of an entry holds in all: what one save checks. */
-const VALUES_MAX = 50_000
 /** The values of an `enum` an issue names. */
 const ENUM_SHOWN = 10
 
@@ -56,6 +63,8 @@ const TAKEN = new Set([
   "review",
   "translation_of",
 ])
+/** The fields of a page the build or a read makes from the entry itself, which its data cannot set. */
+const PAGE_TAKEN = ["stem", "extension", "excerpt", "headings", "toc", "readingTime", "navigationDirs"]
 const PROTOTYPE = new Set(["__proto__", "constructor", "prototype"])
 
 const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
@@ -63,20 +72,17 @@ const shown = (value: unknown): string => JSON.stringify(value) ?? String(value)
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-/** Whether arrays and objects nest more than `left` deep in `value`, or `count`, the values before it, passes `VALUES_MAX`; it reads no further than that. */
-function outgrows(value: unknown, left: number, count: { values: number }): boolean {
-  if (++count.values > VALUES_MAX) return true
-  if (typeof value !== "object" || value === null) return false
-  if (left === 0) return true
-  if (Array.isArray(value)) return value.some((item) => outgrows(item, left - 1, count))
-  return Object.keys(value).some((name) => outgrows((value as Record<string, unknown>)[name], left - 1, count))
-}
-
 function nameProblem(at: string, name: string, root: boolean): string | undefined {
   if (name === "" || name.length > NAME_MAX || /[.[\]$\x00-\x1f\x7f]/.test(name) || PROTOTYPE.has(name))
     return `${at} has a field ${shown(name)}; a field is 1 to ${NAME_MAX} characters without ".", "[", "]" or "$"`
   if (root && TAKEN.has(name)) return `${at} has a field ${shown(name)}, which every entry has; choose another name`
   return undefined
+}
+
+/** The problem of the first field of `schema`, one `schemaProblem` takes, that every page has itself. */
+export function pageSchemaProblem({ properties }: JsonSchema): string | undefined {
+  const name = PAGE_TAKEN.find((field) => isRecord(properties) && Object.hasOwn(properties, field))
+  return name === undefined ? undefined : `schema has a field ${shown(name)}, which every page has; choose another name`
 }
 
 /** The first problem of `value` as the schema at `at`, or `undefined`. */
@@ -88,8 +94,13 @@ function problemAt(value: unknown, at: string, depth: number, count: { fields: n
   if (type === undefined && !Array.isArray(value.enum)) return `${at} must have a type or an enum`
   if (type !== undefined && !TYPES.includes(type))
     return `${at}.type must be one of ${TYPES.join(", ")} (got ${shown(type)})`
-  const own = type === undefined ? [] : KEYWORDS[type as string]!
-  const unknown = Object.keys(value).find((key) => !ANY.includes(key) && !own.includes(key))
+  const isText = value["x-hamur-cms"] === "markdown"
+  if (isText && type !== "array")
+    return `${at}.type must be "array", the Markdown AST of x-hamur-cms "markdown" (got ${shown(type)})`
+  const own = type === undefined || isText ? [] : KEYWORDS[type as string]!
+  const unknown = Object.keys(value).find(
+    (key) => (!ANY.includes(key) && !own.includes(key)) || (isText && key === "enum"),
+  )
   if (unknown !== undefined) return `${at} has ${shown(unknown)}, a keyword the CMS does not check`
   if (value.enum !== undefined && (!Array.isArray(value.enum) || !value.enum.length))
     return `${at}.enum must list at least one value (got ${shown(value.enum)})`
@@ -263,8 +274,9 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
   const fail = (message: string, ...name: string[]) => {
     if (issues.length < ISSUES_MAX) issues.push({ message, path: [...path, ...name] })
   }
-  const { type } = schema
+  const { type } = schema["x-hamur-cms"] === "markdown" ? { type: "array" } : schema
   if (type !== undefined && !isOf(type, value)) return fail(`Expected ${NAMES[type as string]}`)
+  if (schema["x-hamur-cms"] === "markdown") return
   if (Array.isArray(schema.enum) && !contents.listed(schema.enum, value))
     return fail(`Expected one of ${choices(schema.enum)}`)
   const limit = (key: string): number | undefined => schema[key] as number | undefined
@@ -302,6 +314,7 @@ function check(schema: JsonSchema, value: unknown, path: Issue["path"], issues: 
 /**
  * A stored schema as the Standard Schema a save's `data` must pass; it changes no value. Data that nests or holds more than `VALUE_DEPTH_MAX` and
  * `VALUES_MAX` allow is an issue, and data no entry can hold throws the 413 of `assertEntryFits`, both before anything is checked against the schema.
+ * A rich text field is checked before them, as the Markdown AST it holds; any other document counts as one value and is checked after them.
  */
 export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
   "~standard": {
@@ -309,12 +322,18 @@ export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
     vendor: "hamur-cms",
     validate(value) {
       if (!isRecord(value)) return { issues: [{ message: `Expected ${NAMES.object}`, path: [] }] }
-      const count = { values: 0 }
-      const over = Object.keys(value).find((name) => outgrows(value[name], VALUE_DEPTH_MAX, count))
-      if (over !== undefined)
-        return count.values > VALUES_MAX
-          ? { issues: [{ message: `Must not hold more than ${VALUES_MAX} values in all`, path: [] }] }
-          : { issues: [{ message: `Must not nest more than ${VALUE_DEPTH_MAX} deep`, path: [over] }] }
+      const texts = new Set<unknown>()
+      for (const text of richTexts(schema, value, [])) {
+        const problem = richTextProblem(text)
+        if (problem) return { issues: [problem] }
+        texts.add(text.value)
+      }
+      const over = dataProblem(value, (one) => texts.has(one) || isRoot(one))
+      if (over) return { issues: [over] }
+      for (const { node, at } of elementsOf(value, (one) => texts.has(one))) {
+        const problem = isRoot(node) ? documentProblem(node, at()) : undefined
+        if (problem) return { issues: [problem] }
+      }
       assertEntryFits({ data: value })
       const issues: Issue[] = []
       check(schema, value, [], issues, new Contents())
@@ -322,6 +341,22 @@ export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
     },
   },
 })
+
+/** `schema` as it is stored now: an earlier CMS took a rich text field, always an array, with the type `"object"` and keywords `schemaProblem` refuses there. */
+export function currentSchema(schema: JsonSchema): JsonSchema {
+  if (schema["x-hamur-cms"] === "markdown" && (schema.type === "object" || schema.type === "array")) {
+    const kept = ANY.filter((name) => name !== "enum" && (name !== "default" || Array.isArray(schema.default)))
+    return { ...Object.fromEntries(Object.entries(schema).filter(([name]) => kept.includes(name))), type: "array" }
+  }
+  const current = { ...schema }
+  for (const name of ["items", "additionalProperties"])
+    if (isRecord(schema[name])) current[name] = currentSchema(schema[name])
+  if (isRecord(schema.properties))
+    current.properties = Object.fromEntries(
+      Object.entries(schema.properties).map(([name, field]) => [name, isRecord(field) ? currentSchema(field) : field]),
+    )
+  return current
+}
 
 const key = (name: string): string => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) ? name : JSON.stringify(name))
 
@@ -337,6 +372,7 @@ export function typeOfSchema(schema: unknown): string {
     case "integer":
       return "number"
     case "array":
+      if (schema["x-hamur-cms"] === "markdown") return 'import("hamur/markdown").MdRoot'
       return `Array<${typeOfSchema(schema.items)}>`
     case "object": {
       const required = new Set(Array.isArray(schema.required) ? schema.required : [])

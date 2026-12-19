@@ -11,6 +11,7 @@ import {
   appRuleNameProblems,
   configWarnings,
   isrCookieProblems,
+  isrTenantProblems,
   moveExperimentalKeys,
   normalizePath,
   shellRuleProblems,
@@ -1964,6 +1965,24 @@ test("isr with allowCookies or varies naming cookie is a build error under verce
       "vercel",
     ),
   ).toEqual([message("/news", "vercel")])
+})
+
+test("isr in an app with tenants is a build error under vercel and netlify only, for each rule that sets it", () => {
+  const rules = {
+    "/blog/**": { isr: 60 },
+    "/blog/drafts": { isr: false },
+    "/list": [{ when: { has: [{ type: "query", key: "q" }] }, noindex: true }, { isr: true }],
+    "/swr": { swr: 60 },
+  } as never
+  const vercel = (key: string) =>
+    `routeRules["${key}"] sets isr, and this app serves tenants: the vercel preset revalidates an isr page at the deployment's own host only and can answer a tenant's visitor with the base site's prerendered page; use swr or cache instead of isr`
+  const netlify = (key: string) =>
+    `routeRules["${key}"] sets isr, and this app serves tenants: the netlify preset keeps an isr page in Netlify's durable cache, which is not known to keep one per host, so one tenant's page could answer another's; use swr or cache instead of isr`
+  expect(isrTenantProblems(rules, "vercel", true)).toEqual([vercel("/blog/**"), vercel("/list")])
+  expect(isrTenantProblems(rules, "netlify", true)).toEqual([netlify("/blog/**"), netlify("/list")])
+  for (const preset of ["vercel", "netlify"]) expect(isrTenantProblems(rules, preset, false)).toEqual([])
+  for (const preset of ["bun", "node", "cloudflare", "static"])
+    expect(isrTenantProblems(rules, preset, true)).toEqual([])
 })
 
 test("server.cache.defaults holds plain-data options only", () => {

@@ -1,0 +1,111 @@
+import type { ListedTenants, PlatformTenant } from "../src/server/admin/platform.ts"
+import type { PlatformState } from "../src/server/admin/shell.ts"
+import { createApi, segment, type Fetcher } from "./api.ts"
+import { button, el } from "./dom.ts"
+import { allSitesLink } from "./sites.ts"
+
+/** The platform page of the base host: the sites, 50 at a time, with plan, status, usage and domains, and nothing of what they hold. */
+export function mountPlatform(doc: Document, { base }: PlatformState, fetcher: Fetcher): void {
+  const api = createApi(base, fetcher)
+  const notice = el(doc, "p", { class: "cms-notice", role: "status" })
+  const body = el(doc, "tbody")
+  let cursor: string | null = null
+  const more = button(doc, "Load more", () => void load(cursor))
+  more.element.hidden = true
+
+  async function load(after: string | null): Promise<void> {
+    more.native.disabled = true
+    const answer = await api.get<ListedTenants>(
+      "platform",
+      after === null ? undefined : new URLSearchParams({ cursor: after }),
+    )
+    more.native.disabled = false
+    if (!answer.ok) {
+      notice.textContent = answer.message
+      return
+    }
+    const { items, plans, nextCursor } = answer.data
+    body.append(...items.map((tenant) => lineOf(tenant, plans)))
+    cursor = nextCursor
+    more.element.hidden = cursor === null
+  }
+
+  function lineOf(tenant: PlatformTenant, plans: readonly string[]): HTMLElement {
+    const { id, name, domains, usage } = tenant
+    const change = async (sent: { plan: string } | { status: "active" | "suspended" }): Promise<void> => {
+      for (const control of line.querySelectorAll<HTMLButtonElement | HTMLSelectElement>("button, select"))
+        control.disabled = true
+      const answer = await api.send<Pick<PlatformTenant, "plan" | "status"> & { notice?: string }>(
+        "PATCH",
+        `platform/${segment(id)}`,
+        sent,
+      )
+      const now = answer.ok ? { ...tenant, plan: answer.data.plan, status: answer.data.status } : tenant
+      line.replaceWith(lineOf(now, plans))
+      notice.textContent = answer.ok
+        ? [`${name} is ${now.status} on plan ${now.plan}`, answer.data.notice].filter(Boolean).join(". ")
+        : answer.message
+    }
+    const changes = tenant.status === "active" || tenant.status === "suspended"
+    const select = el(
+      doc,
+      "select",
+      { "aria-label": `Plan of ${name}` },
+      (plans.includes(tenant.plan) ? plans : [tenant.plan, ...plans]).map((value) =>
+        el(doc, "option", { value, ...(value === tenant.plan ? { selected: "" } : {}) }, [value]),
+      ),
+    ) as HTMLSelectElement
+    select.addEventListener("change", () => void change({ plan: select.value }))
+    const status = tenant.status === "active" ? "suspended" : "active"
+    const label = status === "active" ? "Activate" : "Suspend"
+    const move = () => {
+      if (status === "active" || doc.defaultView!.confirm(`Suspend ${name}? Its visitors then get a 503.`))
+        void change({ status })
+    }
+    const line: HTMLElement = el(doc, "tr", {}, [
+      el(doc, "td", {}, [`${name} (${id})`]),
+      el(
+        doc,
+        "td",
+        {},
+        domains.flatMap(({ host, verified }, at) => [
+          ...(at ? [", "] : []),
+          // a customer's host, which a Referer of the base host would let send the visitor on to a link of its own
+          verified ? el(doc, "a", { href: `https://${host}`, rel: "noreferrer" }, [host]) : `${host} (not verified)`,
+        ]),
+      ),
+      el(doc, "td", {}, [changes ? select : tenant.plan]),
+      el(doc, "td", {}, [tenant.status]),
+      el(doc, "td", {}, [
+        Object.entries(usage)
+          .map(([metric, value]) => `${metric}: ${value}`)
+          .join(", "),
+      ]),
+      el(doc, "td", {}, changes ? [button(doc, label, move, { "aria-label": `${label} ${name}` }).element] : []),
+    ])
+    return line
+  }
+
+  doc.getElementById("admin")!.replaceChildren(
+    el(doc, "main", {}, [
+      el(doc, "section", { class: "cms-page" }, [
+        el(doc, "h1", {}, ["Sites"]),
+        notice,
+        el(doc, "table", { class: "cms-list" }, [
+          el(doc, "thead", {}, [
+            el(
+              doc,
+              "tr",
+              {},
+              ["Site", "Domains", "Plan", "Status", "Usage", ""].map((text) => el(doc, "th", { scope: "col" }, [text])),
+            ),
+          ]),
+          body,
+        ]),
+        more.element,
+      ]),
+      allSitesLink(doc, `${base}/sites`),
+    ]),
+  )
+  void load(null)
+}

@@ -9,7 +9,7 @@ const source = [
   "",
   "## Requirements",
   "",
-  "Bun 1.4.5 or newer.",
+  "Bun 1.5.0 or newer.",
   "",
 ].join("\n")
 

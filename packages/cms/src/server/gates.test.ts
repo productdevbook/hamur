@@ -154,6 +154,15 @@ test('where status = "draft" is refused on every route with the same message', a
     await expect(queryStore(store, "posts", query, visitor)).rejects.toThrow("is not a field of the collection")
 })
 
+test("a query by the collection compares the column", async () => {
+  const of = (value: string) => ({
+    where: [{ join: "AND", field: "collection", operator: "=", value }],
+  })
+  expect(idsOf(await queryStore(store, "posts", of("posts"), visitor))).toEqual(["pub"])
+  expect(await queryStore(store, "posts", { ...of("posts"), count: true }, visitor)).toBe(1)
+  expect(idsOf(await queryStore(store, "posts", of("pages"), visitor))).toEqual([])
+})
+
 test("a page under an access rule the request does not pass is left out before skip, limit and count", async () => {
   for (const id of ["locked", "open", "zeta"]) await insert("a", id, { collection: "pages" })
   setFileAccess(createFileAccess({ "/locked": { basicAuth: { username: "admin", password: "secret" } } }))
@@ -189,6 +198,34 @@ test("on bun-sqlite the widest query a collection takes runs", async () => {
   const fits = createQuery((query) => queryStore(store, "posts", query, visitor))
   for (let index = 0; index < 99; index++) fits.orWhere("title", "=", `t${index}`)
   expect(idsOf(await fits.orWhere("title", "=", "pub").all())).toEqual(["pub"])
+})
+
+test("on D1 a LIKE pattern over 50 bytes is refused on every route before it runs, and one of 50 runs", async () => {
+  setDbStore(
+    createEntryStore({
+      database: () => d1,
+      request: async (event) => ({ ...asked.get(event!)!, event, now: new Date() }),
+      maxValues: 100,
+    }),
+  )
+  const ask = (value: string) => ({
+    where: [{ join: "AND" as const, field: "title", operator: "LIKE" as const, value }],
+  })
+  const message =
+    'queryCollection("posts"): LIKE takes a pattern of at most 50 bytes on D1, where a "!" counts twice (got 51 bytes)'
+  const long = "%".repeat(51)
+  try {
+    await expect(queryStore(store, "posts", ask(long), visitor)).rejects.toThrow(new QueryError(message))
+    await expect(
+      answerQuery(store, { collection: "posts", query: ask(long) }, accessFor(visitor), visitor),
+    ).rejects.toThrow(new QueryError(message))
+    expect(
+      await answerRest(store, "posts", { "where[title][like]": long }, visitor).catch((error) => error),
+    ).toMatchObject({ status: 400, message })
+    expect(idsOf(await queryStore(store, "posts", ask("%".repeat(50)), visitor))).toEqual(["pub"])
+  } finally {
+    setDbStore(byRequest)
+  }
 })
 
 test("on D1 a query over 100 bound values is refused on every route before it runs, and one under it runs", async () => {
@@ -356,7 +393,7 @@ test("a query of a collection made in the admin reads its definition from the ca
     createEntryStore({
       database: () => db,
       request: async (event) => ({ tenant: "base", drafts: false, now: new Date(), event }),
-      app: ["posts"],
+      app: { posts: { type: "page" } },
     }),
   )
   try {
@@ -397,7 +434,7 @@ test("a cached answer that read the collection carries cms:<tenant>:<collection>
     createEntryStore({
       database: () => db,
       request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
-      app: ["posts"],
+      app: { posts: { type: "page" } },
     }),
   )
   try {

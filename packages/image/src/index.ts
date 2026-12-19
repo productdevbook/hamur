@@ -2,6 +2,7 @@ export { default } from "./module.ts"
 export { addImageBlobStore } from "./build/blob-store.ts"
 export type { ImageMeta } from "hamur"
 export type {
+  ImageBlobAnswer,
   ImageBlobStore,
   ImageFit,
   ImageFormat,

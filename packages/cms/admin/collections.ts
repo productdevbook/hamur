@@ -25,7 +25,7 @@ export interface CollectionsContext {
 const KINDS: ReadonlyArray<[kind: string, label: string, schema: JsonSchema]> = [
   ["text", "Text", { type: "string", maxLength: 200 }],
   ["textarea", "Long text", { type: "string", "x-hamur-cms": "textarea" }],
-  ["markdown", "Rich text", { type: "object", "x-hamur-cms": "markdown" }],
+  ["markdown", "Rich text", { type: "array", "x-hamur-cms": "markdown" }],
   ["number", "Number", { type: "number" }],
   ["integer", "Whole number", { type: "integer" }],
   ["boolean", "Yes or no", { type: "boolean" }],
@@ -60,7 +60,7 @@ function kindOf(schema: JsonSchema): string {
   const cms = schema["x-hamur-cms"]
   if (schema.enum !== undefined) return isLines(schema.enum) && type === undefined ? "select" : "json"
   if (isRecord(cms)) return type === "string" && typeof cms.reference === "string" ? "reference" : "json"
-  if (cms === "markdown") return type === "object" ? "markdown" : "json"
+  if (cms === "markdown") return type === "array" ? "markdown" : "json"
   if (cms !== undefined) return type === "string" && (cms === "textarea" || cms === "media") ? cms : "json"
   if (type === "string") return format === "date" || format === "date-time" ? format : "text"
   if (type === "number" || type === "integer" || type === "boolean") return type

@@ -13,12 +13,14 @@ export interface MediaBrowserContext {
   media: MediaClient
   /** What a file's button does. */
   open(file: AdminMedia): void
+  /** Shows and takes pictures alone. */
+  images?: boolean
   /** Offers the trash too. */
   trash?: boolean
 }
 
 /** The files of the library, 50 at a time, searched by name and folder, and the upload of new ones into the folder shown. */
-export function mediaBrowser({ doc, media, open, trash = false }: MediaBrowserContext): {
+export function mediaBrowser({ doc, media, open, images = false, trash = false }: MediaBrowserContext): {
   element: HTMLElement
   reload(): Promise<void>
 } {
@@ -32,7 +34,12 @@ export function mediaBrowser({ doc, media, open, trash = false }: MediaBrowserCo
     el(doc, "option", { value: "" }, ["Library"]),
     el(doc, "option", { value: "trash" }, ["Trash"]),
   ]) as HTMLSelectElement
-  const files = el(doc, "input", { type: "file", multiple: "", "aria-label": "Upload files" }) as HTMLInputElement
+  const files = el(doc, "input", {
+    type: "file",
+    multiple: "",
+    "aria-label": "Upload files",
+    accept: images ? "image/*" : undefined,
+  }) as HTMLInputElement
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const grid = el(doc, "ul", { class: "cms-media" })
   let cursor: string | null = null
@@ -51,6 +58,7 @@ export function mediaBrowser({ doc, media, open, trash = false }: MediaBrowserCo
     const answer = await media.list({
       text: search.value.trim(),
       ...(folder.value === "*" || folder.value === "" ? {} : { folder: folder.value.slice(1) }),
+      ...(images ? { kind: "image" as const } : {}),
       trash: place.value === "trash",
       ...(after === null ? {} : { cursor: after }),
     })
@@ -107,5 +115,11 @@ export function mediaBrowser({ doc, media, open, trash = false }: MediaBrowserCo
     grid,
     more.element,
   ])
+  // A form the browser stands in would take Enter as its own.
+  element.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return
+    event.stopPropagation()
+    if (event.target === search) event.preventDefault()
+  })
   return { element, reload }
 }

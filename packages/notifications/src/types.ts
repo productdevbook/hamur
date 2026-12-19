@@ -91,7 +91,7 @@ export interface NotificationRow {
 
 /** One (recipient, channel) of a `notify` call. */
 export interface Delivery {
-  /** A UUID v7, the same on every attempt: the `webhook-id`, the row's `id`, and the left side of a mail's Message-ID. */
+  /** A UUID v7, or the v8 made from the `id` of the call, the same on every attempt: the `webhook-id`, the row's `id`, and the left side of a mail's Message-ID. */
   id: string
   name: string
   channel: NotificationChannel

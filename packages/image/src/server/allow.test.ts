@@ -150,6 +150,32 @@ describe("ImageBlobStore.allow", () => {
     expect([refused.status, await refused.text()]).toEqual([404, 'image: blob "one.1.png" not found'])
   })
 
+  test("an image whose pathname allow answers is asked for again each time, so an account gets no copy of another's", async () => {
+    const { get } = setup((_key, event) => `${(event as unknown as { name: string }).name}/1.png`)
+    const url = "/_hamur/image/w_64/blob/me.png.png"
+    const first = await get(url, eventOf("a"))
+    const again = { headers: { "if-none-match": first.headers.get("etag")! } }
+    const repeat = await get(url, eventOf("a"), again)
+    expect([first.status, first.headers.get("cache-control")]).toEqual([200, "private, no-cache"])
+    expect([repeat.status, repeat.headers.get("cache-control")]).toEqual([304, "private, no-cache"])
+    const other = await get(url, eventOf("b"), again)
+    expect([other.status, await other.text()]).toEqual([404, 'image: blob "me.png" not found'])
+  })
+
+  test("an image allow calls public has the cache header of an image without allow, and allow is still asked on every request", async () => {
+    let open = true
+    const { get, reads } = setup(async () => open && { pathname: "a/1.png", public: true })
+    const url = "/_hamur/image/w_64/blob/one.1.png.png"
+    const first = await get(url, eventOf("x"))
+    const repeat = await get(url, eventOf("y"), { headers: { "if-none-match": first.headers.get("etag")! } })
+    expect([first.status, first.headers.get("cache-control")]).toEqual([200, "public, max-age=3600"])
+    expect([repeat.status, repeat.headers.get("cache-control")]).toEqual([304, "public, max-age=3600"])
+    expect(reads).toEqual(["a/1.png"])
+    open = false
+    const refused = await get(url, eventOf("x"))
+    expect([refused.status, await refused.text()]).toEqual([404, 'image: blob "one.1.png" not found'])
+  })
+
   test("a module's store answers below its own prefix, and never with what the app's store remembers of the same pathname", async () => {
     const own: string[] = []
     const added: ImageBlobStore = {

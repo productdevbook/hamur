@@ -38,13 +38,13 @@ test("each .html file of app/documents is a document named by its base name", as
 test("a document without both markers in place fails naming its file", async () => {
   const root = await dir({ "app/documents/bare.html": "<html><head></head><body><!--hamur-body--></body></html>" })
   const scan = scanDocuments({ documentsDir: join(root, "app/documents"), rootDir: root })
-  expect(scan).rejects.toThrow(ScanError)
-  expect(scan).rejects.toThrow("app/documents/bare.html needs <!--hamur-head--> and <!--hamur-body-->")
+  await expect(scan).rejects.toThrow(ScanError)
+  await expect(scan).rejects.toThrow("app/documents/bare.html needs <!--hamur-head--> and <!--hamur-body-->")
 })
 
 test("a document name outside /^[a-z][a-z0-9-]*$/ fails", async () => {
   const root = await dir({ "app/documents/Bare.html": GOOD })
-  expect(scanDocuments({ documentsDir: join(root, "app/documents"), rootDir: root })).rejects.toThrow(
+  await expect(scanDocuments({ documentsDir: join(root, "app/documents"), rootDir: root })).rejects.toThrow(
     "app/documents/Bare.html: HAMUR_E1112 a document name must match /^[a-z][a-z0-9-]*$/",
   )
 })

@@ -1,5 +1,6 @@
 import { resetAnnouncerClaims } from "../app/announcer.ts"
 import type { AppContext } from "../app/app.ts"
+import { documentsSettled } from "../app/document-names.ts"
 import type { Head } from "../app/head.ts"
 import { snapshotResponse } from "../app/response.ts"
 import { resetPrehydrate } from "./prehydrate.ts"
@@ -43,7 +44,7 @@ export interface RenderInPassesOptions<T> {
   drop?(result: T): void | Promise<void>
 }
 
-/** Server render: renders, drops a render that started a pending non-`lazy` entry, awaits `asyncData.settled()` and renders again, up to 8 passes, then returns the last render. A dropped pass's status, status text and headers are put back too. */
+/** Server render: renders, drops a render that started a pending non-`lazy` entry, awaits `asyncData.settled()` and the files of the documents it rendered, and renders again, up to 8 passes, then returns the last render. A dropped pass's status, status text and headers are put back too. */
 export async function renderInPasses<T>({ app, head, render, drop }: RenderInPassesOptions<T>): Promise<T> {
   const store = (app as Partial<AppContext>).asyncData
   for (let pass = 1; ; pass++) {
@@ -57,6 +58,6 @@ export async function renderInPasses<T>({ app, head, render, drop }: RenderInPas
     await drop?.(result)
     tracked.discard()
     restoreResponse()
-    await store.settled()
+    await Promise.all([store.settled(), documentsSettled(app)])
   }
 }

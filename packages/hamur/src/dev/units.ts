@@ -107,13 +107,15 @@ export function absoluteInputs(inputs: Inputs, cwd: string): Inputs {
   return out
 }
 
-/** Each module's importers in the graph; with `lazy`, only those that import it without a dynamic import. */
+const DOCUMENT_COMPONENTS = `${VIRTUAL}#hamur/markdown-components`
+
+/** Each module's importers in the graph; without `lazy`, only those that hold it without a dynamic import, and the list of document components, whose files any page with a renderer may load. */
 export function importersOf(inputs: Inputs, lazy = true): Map<string, string[]> {
   const importers = new Map<string, string[]>()
   for (const [key, input] of Object.entries(inputs))
     for (const entry of input.imports) {
       const target = targetOf(entry)
-      if (!(target in inputs) || (!lazy && entry.kind === "dynamic-import")) continue
+      if (!(target in inputs) || (!lazy && entry.kind === "dynamic-import" && key !== DOCUMENT_COMPONENTS)) continue
       const list = importers.get(target)
       if (list) list.push(key)
       else importers.set(target, [key])
@@ -214,6 +216,8 @@ export interface UnitStore {
   adopt(inputs: Inputs): void
   /** Forgets the graph after a whole build that failed: until the next one serves, every edit builds the whole graph. */
   drop(): void
+  /** Forgets the graph for good and resolves once nothing writes to the store's folder any more. */
+  close(): Promise<void>
   /**
    * The files of the modules a dynamic import loads that hold the saved `files`: a request that loads none of them answers
    * as before the edit. `undefined` when one of the files is not in the graph or every request runs it.
@@ -280,6 +284,7 @@ export function createUnitStore(
   /** The store holds every unit of the graph: the background build of this graph has ended. */
   let ready = false
   let disabled = false
+  let closed = false
   /** Units of a patch that failed, so a later one never serves them as they were before it. */
   const failed = new Set<string>()
   let turn: Promise<unknown> = Promise.resolve()
@@ -551,7 +556,7 @@ export function createUnitStore(
     for (let made = true; made;) {
       await quiet()
       made = await exclusive(async () => {
-        if (copies.length >= SPARE_COPIES) return false
+        if (closed || copies.length >= SPARE_COPIES) return false
         const copy: Copy = { dir: join(dir, COPIES, String(copies.length)), owner: undefined, stale: undefined }
         copies.push(copy)
         await refresh(copy).catch(() => {})
@@ -632,13 +637,21 @@ export function createUnitStore(
     }
   }
 
+  function drop(): void {
+    inputs = undefined
+    ready = false
+    version++
+  }
+
   return {
-    drop() {
-      inputs = undefined
-      ready = false
-      version++
+    drop,
+    async close() {
+      closed = true
+      drop()
+      await turn
     },
     adopt(relativeInputs) {
+      if (closed) return
       const graph = absoluteInputs(relativeInputs, process.cwd())
       inputs = graph
       lookup = new Map()

@@ -28,7 +28,9 @@ import { createStore } from "../../content/src/runtime/store.ts"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
 import { MIGRATIONS_DIR } from "../src/build/migrations.ts"
-import { createEntryStore, publishedEntries } from "../src/server/entries.ts"
+import { createEntryCheck, createEntryStore, publishedEntries } from "../src/server/entries.ts"
+import { createLeaveOut } from "../src/server/left-out.ts"
+import type { AppBlocks } from "../src/server/props.ts"
 import { dashboard } from "../src/server/admin/entries.ts"
 import { createCollection, deleteCollection } from "../src/server/collections.ts"
 import {
@@ -49,10 +51,12 @@ import { createRequestStep } from "../src/server/request.ts"
 import { sweptTenants } from "../src/server/tenants.ts"
 import {
   announceEntry,
+  bindJson,
   createEntry,
   deleteEntry,
   publishEntry,
   runDue,
+  statement,
   trashEntry,
   unpublishEntry,
   updateEntry,
@@ -104,6 +108,7 @@ const writer = (tenant: string): Writer => ({
   tenant,
   user: "ada",
   now: new Date(Date.now() - HOUR),
+  blocks: untightened,
   announce: async (announcement) => void pending.push(announcement),
 })
 
@@ -126,16 +131,39 @@ const build = async (tenant: string, collection = "posts") => {
   await runQueued()
 }
 
+/** A callout's `propsSchema`, which takes the type "tip" only. */
+const blocks: AppBlocks = {
+  list: [{ name: "callout", schema: {}, props: ["type"] }],
+  schemas: {
+    callout: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) =>
+          (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+      },
+    },
+  },
+}
+/** The blocks as they were before `type` had to be "tip", which the rows of a test are saved under. */
+const untightened: AppBlocks = { list: blocks.list, schemas: {} }
+const check = createEntryCheck(() => db, blocks)
+
 const make = (options: Partial<SearchIndexOptions> = {}) =>
   createSearchIndexes({
     collections: ["posts", "docs"],
     maxBytes: 8 * 1024 * 1024,
     baseURL: "/",
     accessFingerprint: "rules",
+    blocksFingerprint: "blocks",
+    leaveOut: createLeaveOut(
+      () => db,
+      (line) => void logged.push(line),
+    ),
     files: async (collection) => (collection === "docs" ? [guide] : []),
     tenants: async () => [],
     entries: (tenant, collection) =>
-      publishedEntries(db, { tenant, collection, now: new Date() }, collection === "docs" ? [guide] : undefined),
+      publishedEntries(db, { tenant, collection, now: new Date(), check }, collection === "docs" ? [guide] : undefined),
     blob: () => createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never)),
     enqueue: async (run) => void queued.push(run),
     wait: async () => {},
@@ -316,6 +344,37 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const url = urlOf("a.com", "docs", (await payload("http://a.com/"))!.docs)
       expect(await found(url, "written")).toEqual(["/start"])
       expect(await found(url, "tulip")).toEqual(["/extra"])
+    })
+
+    test.each(["posts", "docs"])("a block its propsSchema refuses gives %s no word", async (collection) => {
+      const body = [
+        "root",
+        {},
+        ["callout", { type: "tip" }, ["p", {}, "tulip"]],
+        ["callout", { type: "note" }, ["p", {}, "orchid"]],
+      ]
+      await createEntry(writer("a"), collection, { id: "one", path: "/one", data: { title: "One" }, body })
+      await publishEntry(writer("a"), collection, "one", { version: 1 })
+      const { payload, found } = serve()
+      await build("a", collection)
+      const url = urlOf("a.com", collection, (await payload("http://a.com/"))![collection])
+      expect(await found(url, "tulip")).toEqual(["/one"])
+      expect(await found(url, "orchid")).toEqual([])
+    })
+
+    test("a node of a stored body that is no node is left out of the index, and the rest of the entry is indexed", async () => {
+      await published("a", "posts", "bad", "orchid")
+      await published("a", "posts", "good", "tulip")
+      await db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, ["root", {}, null, ["p", {}, "lily"]])} WHERE id = ${bind("bad")}`)}`
+      const { payload, found } = serve()
+      logged.length = 0
+      await build("a")
+      await build("a")
+      const url = urlOf("a.com", "posts", (await payload("http://a.com/"))!.posts)
+      expect(await found(url, "tulip")).toEqual(["/good"])
+      expect(await found(url, "orchid")).toEqual([])
+      expect(await found(url, "lily")).toEqual(["/bad"])
+      expect(logged.filter((line) => line.includes("left out of the search index"))).toEqual([])
     })
 
     test("a publish, a save and a trash change the hash; a run that finds nothing new stores nothing", async () => {
@@ -576,6 +635,17 @@ describe("runs and files", () => {
     expect(queued).toEqual([])
     await useStorage("data").setItem("cms:search:a:posts", { hash })
     expect(await statusOf(urlOf("a.com", "posts", hash!))).toEqual(GONE)
+    await sweep()
+    expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
+  })
+
+  test("a changed propsSchema asks for a run", async () => {
+    const options = { tenants: async () => ["a"], collections: ["posts"] }
+    own({ ...options, blocksFingerprint: "one" })
+    await build("a")
+    await sweep()
+    expect(queued).toEqual([])
+    own({ ...options, blocksFingerprint: "two" })
     await sweep()
     expect(queued).toEqual([{ tenant: "a", collection: "posts" }])
   })

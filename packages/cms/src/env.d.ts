@@ -40,6 +40,15 @@ declare module "#hamur/cms/outputs" {
   export const llmsFull: Readonly<Record<string, string>>
 }
 
+declare module "#hamur/cms/blocks" {
+  /** The components of `components/content/` that export a `propsSchema`, by Markdown name, each with the JSON Schema of its props. */
+  export const blocks: import("./server/admin/types.ts").AdminBlock[]
+  /** The `propsSchema` itself of each, by Markdown name. */
+  export const schemas: import("./server/props.ts").AppBlocks["schemas"]
+  /** The SHA-256 of the blocks' JSON Schemas and of the files that export them, in hex. */
+  export const blocksFingerprint: string
+}
+
 declare module "#hamur/cms/admin" {
   /** What the build tells the admin's answers. */
   export const admin: import("./server/admin/types.ts").AdminConfig
@@ -47,6 +56,8 @@ declare module "#hamur/cms/admin" {
   export const connection: string
   /** `auth.redirect.login`: the app path of the app's sign-in page. */
   export const login: string
+  /** Whether the app has `auth.accessTokens`. */
+  export const takesTokens: boolean
   /** `cms.mixed.maxRows`: the rows one tenant may hold in a collection of files and rows. */
   export const maxRows: number
   /** `localePath` of `@hamur/i18n/server` for a locale of `i18n.locales`; `undefined` without the module. */
@@ -90,6 +101,8 @@ declare module "#hamur/cms/files" {
     >
     entries(name: string): Promise<import("@hamur/content").ContentEntry[]>
   }
+  /** The `markdown` options of the app a row's body is read with, and its `site.url`. */
+  export const markdown: import("hamur/markdown").ParseMarkdownOptions
 }
 
 declare module "#hamur/cms/tenancy" {
@@ -103,6 +116,8 @@ declare module "#hamur/cms/tenancy" {
   export const buildAssetsDir: string
   /** The admin's path with `app.baseURL` before it. */
   export const admin: string
+  /** `cms.tenancy`, or `undefined` when it is `false`. */
+  export const tenancy: import("./types.ts").AdminTenancy | undefined
 }
 
 interface ImportMeta {

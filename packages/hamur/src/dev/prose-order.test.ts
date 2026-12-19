@@ -3,14 +3,14 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { createContext, type HamurContext } from "../build/context.ts"
 import { islandsRuntimeModule } from "../build/islands.ts"
-import { markdownComponentsModule } from "../build/markdown-pages.ts"
+import { markdownProseModule } from "../build/markdown-pages.ts"
 import { runBuild } from "../build/shared.ts"
 import { createVfs } from "../build/vfs.ts"
 import { createUnitStore } from "./units.ts"
 import { createDevVirtual } from "./virtual.ts"
 
 const DEFINE_CONFIG = JSON.stringify(join(import.meta.dir, "../config/use.ts"))
-const IMPORT = 'import "#hamur/markdown-components";'
+const IMPORT = 'import "#hamur/markdown-prose";'
 const PROSE_A = "app/components/content/ProseA.ts"
 const PAGE = { "app/pages/index.ts": `export default () => "home";` }
 const FIRST = { entry: "./entry.ts", components: "./components.ts", prose: "../app/components/content/ProseA.ts" }
@@ -55,7 +55,7 @@ async function cycle(): Promise<{ hamur: HamurContext; root: string; lib: string
   )
   const root = hamur.options.rootDir
   const lib = join(root, "lib")
-  await Bun.write(join(lib, "components.ts"), await markdownComponentsModule(hamur))
+  await Bun.write(join(lib, "components.ts"), await markdownProseModule(hamur))
   for (const order of ORDERS) {
     await Bun.write(join(lib, `${order}-first.ts`), page(FIRST[order]))
     await Bun.write(join(lib, `dev-${order}.ts`), page("./components.ts", FIRST[order]))
@@ -125,10 +125,10 @@ test("a Prose<Tag> file that extends its entry's default loads whichever module 
   }
 }, 60_000)
 
-// Runs the output of `--format=internal_bake_dev`: the loader up to its `return T;})`, then the modules object it takes.
+// Runs the output of `--format=internal_bake_dev`: the loader, which ends in `return <name>;})`, then the modules object it takes.
 const DEV_RUNNER = `const [file, id] = process.argv.slice(2);
 const source = await Bun.file(file).text();
-const cut = source.indexOf("return T;})") + "return T;})".length;
+const cut = /^[^]*?return [\\w$]+;\\}\\)(?=\\n)/.exec(source)[0].length;
 const loader = (0, eval)(source.slice(0, cut))(false, import.meta);
 const rest = source.slice(cut);
 await loader.registerUpdate((0, eval)("({" + rest.slice(0, rest.lastIndexOf("}, {\\n  main:")) + "})"), null, null);
@@ -141,11 +141,11 @@ async function runDev(lib: string, name: string): Promise<string> {
   return run(lib, "dev-runner.ts", bundle, `${name}.ts`)
 }
 
-test("with #hamur/markdown-components first, a Prose<Tag> file that extends its entry's default loads in Bun's dev format, which fails from the entry alone", async () => {
+test("with #hamur/markdown-prose first, a Prose<Tag> file that extends its entry's default loads in Bun's dev format, and from the entry alone too", async () => {
   const { lib } = await cycle()
   await Bun.write(join(lib, "dev-runner.ts"), DEV_RUNNER)
   for (const order of ORDERS) expect(await runDev(lib, `dev-${order}`), order).toBe(EXTENDED)
-  expect(await runDev(lib, "entry-first")).toContain("TypeError")
+  expect(await runDev(lib, "entry-first")).toBe(EXTENDED)
 })
 
 async function devEntry(hamur: HamurContext): Promise<string> {
@@ -166,7 +166,7 @@ import { defineConfig } from ${DEFINE_CONFIG};
 export default defineConfig(() => ({ framework: "fake", use: [base()] }));`,
 }
 
-test("the dev client entry imports #hamur/markdown-components first when a Prose<Tag> file of the app or a layer imports the library's content entry, and not for any other file", async () => {
+test("the dev client entry imports #hamur/markdown-prose first when a Prose<Tag> file of the app or a layer imports the library's content entry, and not for any other file", async () => {
   expect((await devEntry(await context({ [PROSE_A]: EXTENDS }, true))).split("\n")[0]).toBe(IMPORT)
   expect((await devEntry(await context(LAYER.files, true, LAYER.config))).split("\n")[0]).toBe(IMPORT)
   const others: Record<string, string>[] = [
@@ -203,8 +203,8 @@ test("a saved Prose<Tag> file that gains or loses the import of the content entr
   expect(await entry()).not.toContain(IMPORT)
 })
 
-test("a production client entry and the islands runtime never import #hamur/markdown-components", async () => {
+test("a production client entry and the islands runtime never import #hamur/markdown-prose", async () => {
   const hamur = await context({ [PROSE_A]: EXTENDS }, false)
-  expect(await hamur.vfs.source("#hamur/client-entry", "client")).not.toContain("#hamur/markdown-components")
-  expect(islandsRuntimeModule(hamur)).not.toContain("#hamur/markdown-components")
+  expect(await hamur.vfs.source("#hamur/client-entry", "client")).not.toContain("#hamur/markdown-prose")
+  expect(islandsRuntimeModule(hamur)).not.toContain("#hamur/markdown-prose")
 })

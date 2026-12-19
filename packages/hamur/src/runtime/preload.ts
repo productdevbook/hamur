@@ -70,7 +70,7 @@ async function readGraph(url: string, credentials: RequestCredentials): Promise<
  * The graph, read at the first call, which takes the start trigger's read when it made one; a failed read rejects every waiting call,
  * and the next call reads it again, `GRAPH_ATTEMPTS` in all.
  */
-function loadGraph(): Promise<LoadedGraph> {
+export function loadGraph(): Promise<LoadedGraph> {
   if (loaded) return Promise.resolve(loaded)
   if (loading) return loading
   if (attempts >= GRAPH_ATTEMPTS) return Promise.reject(failure)
@@ -142,7 +142,7 @@ export function importChunk(specifier: string): Promise<unknown> {
 
 /**
  * The URL of the CSS file of `key` (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`,
- * `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`) from the chunk graph, once it is loaded; `undefined` for a key with no
+ * `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`, `component/<name>`) from the chunk graph, once it is loaded; `undefined` for a key with no
  * CSS and without a graph (`hamur dev`). It rejects, as `__hamur_import` does, when the graph does not load.
  */
 export function cssURL(key: string): Promise<string | undefined> {
@@ -174,7 +174,7 @@ export interface ChunkGraph {
   files: string[]
   /** Each CSS file a CSS key names, `<16 hex>` without `.css`, each once, sorted. */
   styles: string[]
-  /** Each CSS key (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`, `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`) that has CSS, and the position of its file in `styles`. */
+  /** Each CSS key (`app`, `root`, `layout/<name>`, `route/<name>`, `error/<name>`, `not-found/<name>`, `outlet-not-found/<name>`, `template/<name>`, `pending/<name>`, `component/<name>`) that has CSS, and the position of its file in `styles`. */
   css: Record<string, number>
 }
 

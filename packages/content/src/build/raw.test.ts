@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test"
+import { afterEach, describe, expect, test, spyOn } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -182,13 +182,14 @@ describe("the files and the server templates of a build", () => {
     preset: string,
     files: Record<string, string> = {},
     modules: Array<ReturnType<typeof cms>> = [],
+    index = read,
   ) {
     const app = await createApp({ "app/pages/index.ts": 'export default () => "home";', ...files })
     apps.push(app)
     const content = defineModule({
       meta: { name: "raw-test" },
       setup: (_options, hamur) =>
-        setupRaw({ raw: "body", llms: { title: "Site", sections: llms } }, collections, read, hamur),
+        setupRaw({ raw: "body", llms: { title: "Site", sections: llms } }, collections, index, hamur),
     })
     const hamur = await createContext({
       rootDir: app.root,
@@ -237,6 +238,34 @@ describe("the files and the server templates of a build", () => {
     const { llms, files } = await built(sections, "static")
     expect(files).toEqual(["/docs/faq.md", "/docs/intro.md", "/llms-full.txt", "/llms.txt"])
     expect(llms).toContain("export const sections = [];")
+  })
+
+  test("a row the static preset cannot write is left out of its file and of /llms-full.txt with a warning, and the rest is written", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {})
+    const rows = ["bad", "good"].map((id) =>
+      entry(id, {
+        collection: "posts",
+        title: id,
+        body: ["root", {}, ["p", {}, id === "bad" ? ["Not A Tag", {}] : ["u", {}, "good"]]],
+      }),
+    )
+    try {
+      const { files } = await built(sections, "static", {}, [], {
+        ...read,
+        read: async () => ({ ...entries, posts: rows }),
+      })
+      expect(files).toContain(rawPath(rows[1]!.path as string))
+      expect(files).not.toContain(rawPath(rows[0]!.path as string))
+      expect(files).toContain("/llms-full.txt")
+      const lines = warn.mock.calls.map((call) => call.join(" ")).filter((line) => line.includes("left out"))
+      expect(lines).toHaveLength(2)
+      for (const output of [rawPath(rows[0]!.path as string), "/llms-full.txt"])
+        expect(lines.join("\n")).toContain(
+          `entry "posts/bad" is left out of ${output}: stringifyMarkdown: unknown node type "Not A Tag" at children[0].children[0]`,
+        )
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   test.each(["llms.txt", "llms-full.txt"])(

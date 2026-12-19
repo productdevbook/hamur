@@ -704,7 +704,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E1421](/errors/HAMUR_E1421) | An import has a query and a type attribute |  |
 | [HAMUR_E1422](/errors/HAMUR_E1422) | The adapter has no svgComponent |  |
 | [HAMUR_E1423](/errors/HAMUR_E1423) | An import has a query Hamur does not know |  |
-| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types |  |
+| [HAMUR_E1424](/errors/HAMUR_E1424) | A file is imported with two types in hamur dev |  |
 | [HAMUR_E1425](/errors/HAMUR_E1425) | Bun.Image could not decode a file |  |
 | [HAMUR_E1426](/errors/HAMUR_E1426) | A stylesheet needs the css module |  |
 | [HAMUR_E1427](/errors/HAMUR_E1427) | A file has no loader |  |
@@ -1347,6 +1347,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E3077](/errors/HAMUR_E3077) | An island entry reads IslandContext.app although its adapter sets islandApp: false |  |
 | [HAMUR_E3078](/errors/HAMUR_E3078) | The default export of a page script is not a function |  |
 | [HAMUR_E3079](/errors/HAMUR_E3079) | A location is none of the three forms |  |
+| [HAMUR_E3080](/errors/HAMUR_E3080) | A Markdown component has no default export |  |
 
 ## @hamur/adapter-react (4001 – 4100)
 
@@ -2058,7 +2059,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6603](/errors/HAMUR_E6603) | A Vite plugin asks for the file name of an asset that was not emitted |  |
 | [HAMUR_W6604](/errors/HAMUR_W6604) | A Vite plugin's config() returns a key Hamur does not read |  |
 | [HAMUR_W6605](/errors/HAMUR_W6605) | A Vite plugin has a hook that @hamur/vite-compat does not run |  |
-| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import |  |
+| [HAMUR_W6606](/errors/HAMUR_W6606) | A Vite plugin resolves every import | retired |
 
 ## @hamur/mail (6701 – 6800)
 
@@ -2128,6 +2129,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E6826](/errors/HAMUR_E6826) | addNotification got a name no notification can have |  |
 | [HAMUR_E6827](/errors/HAMUR_E6827) | addNotification without @hamur/notifications |  |
 | [HAMUR_E6828](/errors/HAMUR_E6828) | Two modules add one notification name |  |
+| [HAMUR_E6829](/errors/HAMUR_E6829) | The id of a notification is empty or no string |  |
 
 ## @hamur/tailwind (7001 – 7100)
 
@@ -2158,7 +2160,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7116](/errors/HAMUR_E7116) | @hamur/cms needs a tag index shared by every instance |  |
 | [HAMUR_W7117](/errors/HAMUR_W7117) | The tag index of @hamur/cms is in one process |  |
 | [HAMUR_E7118](/errors/HAMUR_E7118) | An isr rule on vercel with @hamur/cms |  |
-| [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms |  |
+| [HAMUR_E7119](/errors/HAMUR_E7119) | An isr rule on netlify with tenants and @hamur/cms | retired |
 | [HAMUR_W7120](/errors/HAMUR_W7120) | The admin of @hamur/cms is not built |  |
 | [HAMUR_E7121](/errors/HAMUR_E7121) | cms.search.collections names a data collection |  |
 | [HAMUR_E7122](/errors/HAMUR_E7122) | cms.search.collections names a collection with expose false |  |
@@ -2166,5 +2168,6 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7124](/errors/HAMUR_E7124) | hamur cms pull runs in an app with tenants |  |
 | [HAMUR_E7125](/errors/HAMUR_E7125) | The file of cms.users is missing |  |
 | [HAMUR_E7126](/errors/HAMUR_E7126) | A static build whose admin has no server |  |
+| [HAMUR_E7127](/errors/HAMUR_E7127) | The propsSchema of a block is not a Standard Schema |  |
 | [HAMUR_E7128](/errors/HAMUR_E7128) | A collection of rows is named media |  |
 | [HAMUR_W7129](/errors/HAMUR_W7129) | A media file is left out of a static build |  |

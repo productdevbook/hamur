@@ -993,7 +993,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const staged = await reserve("image/png", PNG.length, { name: "staged.png" })
       await store.put(`a/.media/${staged.body.id}`, PNG)
       const file = await upload()
-      expect(await ask(file.url)).toEqual({ status: 200, bytes: new Uint8Array(PNG), cached: "private, max-age=3600" })
+      expect(await ask(file.url)).toEqual({ status: 200, bytes: new Uint8Array(PNG), cached: "public, max-age=3600" })
       const own = (await blobs()).filter((pathname) => pathname !== "a/app.png")
       expect(own).toContain(`a/.media/${staged.body.id}`)
       for (const pathname of own) {
@@ -1391,7 +1391,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         const entries = createEntryStore({
           database: () => db,
           request: async (event) => ({ tenant: "a", drafts: false, now: new Date(), event }),
-          app: ["posts"],
+          app: { posts: { type: "data" } },
           media: (event) => ({ baseURL: "/", read: (ids) => reader.files(event!, ids) }),
         })
         const file = await upload()
@@ -1420,12 +1420,17 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       }
     })
 
-    test("a query fills in a block's file by the schema the store is given, and an entry read to edit it keeps what is stored, in the trash too", async () => {
+    test("a query fills in a block's file by the schema the store is given, after the check read its id, and an entry read to edit it keeps what is stored, in the trash too", async () => {
       const reader = createMediaReader({ database: () => db, urls: () => createMediaUrls("/", images) })
+      const checked: unknown[] = []
       const entries = createEntryStore({
         database: () => db,
         request: async (event) => ({ tenant: "a", drafts: true, now: new Date(), event }),
-        app: ["posts"],
+        app: { posts: { type: "data" } },
+        check: async (_tenant, _collection, rows) => {
+          checked.push(...rows.map((row) => (row as { body?: unknown }).body))
+          return [...rows]
+        },
         media: (event) => ({
           baseURL: "/",
           read: (ids) => reader.files(event!, ids),
@@ -1440,6 +1445,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       const shown = async () =>
         ((await entries.query("posts", { select: ["body"] }, pageOf())) as Array<{ body?: unknown }>)[0]!.body
       expect(await shown()).toMatchObject(["root", {}, ["hero", { cover: file.url }], ["img", { src: file.url }]])
+      expect(checked).toEqual([body])
       await api(`/${file.id}`, { method: "DELETE", json: { confirm: true } })
       expect(await shown()).toEqual(["root", {}, ["hero", { cover: reference }], ["html", {}]])
       const read = await readEntry(db, "a", "posts", "one")

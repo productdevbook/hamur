@@ -64,6 +64,8 @@ const NOT_MADE: Record<string, string> = { gif: "GIF", svg: "SVG", avif: "AVIF",
 const SOURCE_FILE = /\.(?:png|jpe?g|gif|webp|avif|svg)$/i
 const IMMUTABLE = "public, max-age=31536000, immutable"
 const PRIVATE = "private, no-store"
+/** A copy the browser asks for again each time, so another account of the same browser never gets it: the `304` comes after `allow`. */
+const ASKED = "private, no-cache"
 const REMOTE_TIMEOUT = 10_000
 const REMOTE_CONNECT_TIMEOUT = 2_500
 /** How long a remote URL's source ETag is trusted without asking upstream, as long as the default `image.endpoint.maxAge` lets a browser keep it. */
@@ -194,8 +196,8 @@ interface Found {
   load(): Promise<Uint8Array | ImageRefusal | undefined>
   /** Set when `tag` was remembered rather than read: what a cache miss or a width check reads instead. */
   reread?: () => Promise<Found | ImageRefusal>
-  /** The source is read under a store's `allow`: no shared cache may keep the answer. */
-  gated?: true
+  /** The `cache-control` of a source read under a store's `allow` that did not answer `public`: no shared cache may keep the answer. */
+  gated?: string | undefined
 }
 
 interface Fetched {
@@ -217,7 +219,7 @@ export function createImageEndpoint(
   const prefix = `${options.baseURL}${route}`
   const maxAge = endpoint.maxAge ?? 3600
   const shared = `public, max-age=${maxAge}`
-  const gated = `private, max-age=${maxAge}`
+  const kept = `private, max-age=${maxAge}`
   const matchers = options.domains.map(compileDomain)
   const aliases = Object.values(options.alias).map((target) => new URL(target).href)
   const running = new Map<string, Promise<Uint8Array | ImageRefusal>>()
@@ -311,10 +313,11 @@ export function createImageEndpoint(
     index: string
     /** `pathname`, and the prefix of a module's store, whose blobs may be others. */
     name: string
+    gated?: string | undefined
   }
 
   /** The tag is the hash of the bytes read, so a put between two reads can never file new bytes under an old tag. */
-  async function readBlob({ store, key, pathname, index, name }: BlobSource): Promise<Found | ImageRefusal> {
+  async function readBlob({ store, key, pathname, index, name, gated }: BlobSource): Promise<Found | ImageRefusal> {
     const file = await store.get(pathname)
     if (file === undefined) return blobNotFound(key)
     if (file.size > endpoint.maxBytes) return refuse(413, "blob source is larger than image.maxBytes")
@@ -325,13 +328,7 @@ export function createImageEndpoint(
         await env.cache().setItemRaw(index, encoder.encode(JSON.stringify({ tag, at: Date.now() })))
       } catch {}
     }
-    return {
-      tag,
-      pinned: false,
-      shown: key,
-      load: async () => bytes,
-      ...(store.allow === undefined ? {} : { gated: true }),
-    }
+    return { tag, pinned: false, shown: key, load: async () => bytes, gated }
   }
 
   async function findBlob(
@@ -344,13 +341,18 @@ export function createImageEndpoint(
       return refuse(400, `blob key is longer than ${MAX_BLOB_KEY_BYTES} bytes`)
     if (store === undefined || key.split("/").some((segment) => segment.startsWith("."))) return blobNotFound(key)
     let pathname = key
+    let gated: string | undefined
     if (store.allow !== undefined) {
       const answer = event !== undefined && (await store.allow(key, event))
       if (!answer) return blobNotFound(key)
-      if (typeof answer === "string") pathname = answer
+      if (answer === true) gated = kept
+      else if (typeof answer === "string") {
+        gated = ASKED
+        pathname = answer
+      } else pathname = answer.pathname
     }
     const name = prefix === undefined ? pathname : `${prefix}\n${pathname}`
-    const source: BlobSource = { store, key, pathname, name, index: await blobIndexKey(name) }
+    const source: BlobSource = { store, key, pathname, name, index: await blobIndexKey(name), gated }
     const known = await knownTag(source.index, BLOB_FRESH)
     if (known === undefined) return readBlob(source)
     let fresh: Promise<Found | ImageRefusal> | undefined
@@ -359,14 +361,7 @@ export function createImageEndpoint(
       const found = await reread()
       return isRefusal(found) ? found : found.load()
     }
-    return {
-      tag: known,
-      pinned: false,
-      shown: key,
-      load,
-      reread,
-      ...(store.allow === undefined ? {} : { gated: true }),
-    }
+    return { tag: known, pinned: false, shown: key, load, reread, gated }
   }
 
   async function findLocal(parsed: ImageRequest, event: HamurEvent | undefined): Promise<Found | ImageRefusal> {
@@ -472,9 +467,7 @@ export function createImageEndpoint(
           ? "no-cache"
           : found.pinned
             ? IMMUTABLE
-            : found.gated
-              ? gated
-              : shared,
+            : (found.gated ?? shared),
       "x-content-type-options": "nosniff",
     }
     if (matchesTag(incoming.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers })

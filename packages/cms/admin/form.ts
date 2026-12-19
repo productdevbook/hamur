@@ -1,3 +1,6 @@
+import type { AdminBlock } from "../src/server/admin/types.ts"
+import type { Issue } from "./api.ts"
+import { blockEditor } from "./blocks.ts"
 import { checkedOf, el } from "./dom.ts"
 import type { MediaClient } from "./media-client.ts"
 import { mediaPicker } from "./media-picker.ts"
@@ -10,13 +13,21 @@ export interface FormContext {
   references(collection: string): Promise<Array<{ id: string; title: string }>>
   /** The library a media field chooses from; without it the field is the file's id. */
   media?: MediaClient | undefined
+  /** The components a rich text field offers as blocks. */
+  blocks?: readonly AdminBlock[]
 }
 
-/** One rendered field: its element and the value it holds now. */
-export interface Control {
+/** An element and the value it holds now. */
+export interface Input {
   element: HTMLElement
   /** `undefined` for an empty field that is not required: the key is left out. */
   value(): unknown
+}
+
+/** One rendered field. */
+export interface Control extends Input {
+  /** Shows each issue of its value beside the field the path names, in place of those shown before; an empty list shows none. */
+  refuse(issues: readonly Issue[]): void
 }
 
 export const CODE_NOTE = "This field is edited in code"
@@ -29,18 +40,60 @@ const nextId = () => `cms-field-${++fields}`
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
+/** The issues at `key`, as those of the value there; a schema may write the index of an item as a string. */
+export const issuesAt = (issues: readonly Issue[], key: string | number): Issue[] =>
+  issues
+    .filter(({ path }) => path.length > 0 && String(path[0]) === String(key))
+    .map(({ message, path }) => ({ message, path: path.slice(1) }))
+
+/** The `refuse` of a control that shows its issues in one line at the end of `host`, which describes `native`. */
+export function refusalLine(doc: Document, host: HTMLElement, native?: Element | null): Control["refuse"] {
+  let line: HTMLElement | undefined
+  return (issues) => {
+    line?.remove()
+    line = undefined
+    native?.removeAttribute("aria-invalid")
+    native?.removeAttribute("aria-describedby")
+    if (!issues.length) return
+    const id = nextId()
+    const texts = issues.map(({ message, path }) => (path.length ? `${path.join(".")}: ${message}` : message))
+    line = el(doc, "p", { class: "cms-error", id }, [texts.join("; ")])
+    host.append(line)
+    native?.setAttribute("aria-invalid", "true")
+    native?.setAttribute("aria-describedby", id)
+  }
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** `control`, whose value is `value` as it was until someone edits it, since an input cannot show every value it is given. */
+function unchanged<T extends Input>(control: T, value: unknown): T {
+  if (value === undefined) return control
+  const first = control.value()
+  let isEdited = false
+  // A switch's change does not bubble, so a group sees it as it goes down.
+  for (const name of ["input", "change", "checkedchange"])
+    control.element.addEventListener(name, () => void (isEdited = true), { capture: true })
+  return {
+    ...control,
+    value: () => {
+      const now = control.value()
+      return !isEdited && same(now, first) ? value : now
+    },
+  }
+}
 
 const labelOf = (schema: JsonSchema, key: string) => (typeof schema.title === "string" ? schema.title : key)
 
 /** A label, the control and the schema's `description`. */
-function labelled(ctx: FormContext, id: string, label: string, schema: JsonSchema, control: HTMLElement): HTMLElement {
+function labelled(ctx: FormContext, id: string, label: string, schema: JsonSchema, control: Input): Control {
   const { doc } = ctx
-  return el(doc, "div", { class: "cms-field" }, [
+  const element = el(doc, "div", { class: "cms-field" }, [
     el(doc, "label", { for: id }, [label]),
-    control,
+    control.element,
     ...(typeof schema.description === "string" ? [el(doc, "p", { class: "cms-hint" }, [schema.description])] : []),
   ])
+  return { element, value: control.value, refuse: refusalLine(doc, element, element.querySelector(`#${id}`)) }
 }
 
 const twoDigits = (value: number) => String(value).padStart(2, "0")
@@ -95,7 +148,7 @@ function inputControl(
   return { element: el(ctx.doc, "hamur-input", {}, [input]), value: read }
 }
 
-function textareaControl(ctx: FormContext, id: string, value: unknown, required: boolean): Control {
+function textareaControl(ctx: FormContext, id: string, value: unknown, required: boolean): Input {
   const area = ctx.doc.createElement("textarea")
   area.id = id
   area.required = required
@@ -104,7 +157,7 @@ function textareaControl(ctx: FormContext, id: string, value: unknown, required:
   return { element: area, value: () => (area.value === "" && !required ? undefined : area.value) }
 }
 
-function switchControl(ctx: FormContext, id: string, value: unknown): Control {
+function switchControl(ctx: FormContext, id: string, value: unknown): Input {
   let checked = value === true
   const element = el(ctx.doc, "hamur-switch", { id, ...(checked ? { checked: "" } : {}) }, [
     el(ctx.doc, "hamur-switch-thumb"),
@@ -143,13 +196,7 @@ function selectControl(
 }
 
 /** The entries of `collection`, read when the field renders; the current id stays an option while they load. */
-function referenceControl(
-  ctx: FormContext,
-  id: string,
-  collection: string,
-  value: unknown,
-  required: boolean,
-): Control {
+function referenceControl(ctx: FormContext, id: string, collection: string, value: unknown, required: boolean): Input {
   const select = ctx.doc.createElement("select")
   select.id = id
   select.required = required
@@ -167,36 +214,11 @@ function referenceControl(
   return { element: select, value: () => (select.value === "" ? undefined : select.value) }
 }
 
-/** The AST of a rich text field as JSON text; text that does not parse keeps the last value that did, and says why. */
-function markdownControl(ctx: FormContext, id: string, value: unknown): Control {
-  let current = value
-  const area = ctx.doc.createElement("textarea")
-  area.id = id
-  area.rows = 10
-  area.dataset.cmsMarkdown = ""
-  area.value = value === undefined ? "" : JSON.stringify(value, null, 2)
-  const error = el(ctx.doc, "p", { class: "cms-error", role: "alert" })
-  area.addEventListener("input", () => {
-    if (area.value.trim() === "") {
-      current = undefined
-      error.textContent = ""
-      return
-    }
-    try {
-      current = JSON.parse(area.value)
-      error.textContent = ""
-    } catch (cause) {
-      error.textContent = `Not valid JSON: ${(cause as Error).message}`
-    }
-  })
-  return { element: el(ctx.doc, "div", {}, [area, error]), value: () => current }
-}
-
 /** A field the form cannot render: its value as read-only JSON, kept as it is. */
-function codeControl(ctx: FormContext, id: string, value: unknown): Control {
+export function codeControl(ctx: FormContext, id: string, value: unknown, note = CODE_NOTE): Input {
   const element = el(ctx.doc, "div", { class: "cms-code" }, [
     el(ctx.doc, "pre", { id, tabindex: "0" }, [value === undefined ? "" : JSON.stringify(value, null, 2)]),
-    el(ctx.doc, "p", { class: "cms-hint" }, [CODE_NOTE]),
+    el(ctx.doc, "p", { class: "cms-hint" }, [note]),
   ])
   return { element, value: () => value }
 }
@@ -221,7 +243,12 @@ function groupControl(ctx: FormContext, field: Group, value: unknown, legend?: s
     }
     return result
   }
-  return { element, value: read }
+  const line = refusalLine(ctx.doc, element)
+  const refuse = (issues: readonly Issue[]) => {
+    for (const [key, child] of children) child.refuse(issuesAt(issues, key))
+    line(issues.filter(({ path }) => !named.has(path[0] as string)))
+  }
+  return { element, value: read, refuse }
 }
 
 /** A list of sub-forms of `item`, each moved up or down or removed, and one added at the end. */
@@ -251,17 +278,59 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
   }
   const itemButton = (text: string, run: () => void, disabled = false) => {
     const native = el(doc, "button", { type: "button", ...(disabled ? { disabled: "" } : {}) }, [text])
-    native.addEventListener("click", run)
+    native.addEventListener("click", () => {
+      run()
+      list.dispatchEvent(new doc.defaultView!.Event("input", { bubbles: true }))
+    })
     return native
   }
-  const add = (initial: unknown) => groupControl(ctx, group, initial, label)
+  const add = (initial: unknown) => {
+    const control = groupControl(ctx, group, initial, label)
+    return isObject(initial) ? control : unchanged(control, initial)
+  }
   items = (Array.isArray(value) ? value : []).map(add)
+  // The answer to a save names the items by their places in what was sent, which may have moved since.
+  let sent = [...items]
   render()
   const more = itemButton(`Add ${label}`, () => {
     items.push(add(emptyOf(item)))
     render()
   })
-  return { element: el(doc, "div", { class: "cms-field" }, [list, more]), value: () => items.map((one) => one.value()) }
+  const element = el(doc, "div", { class: "cms-field" }, [list, more])
+  const line = refusalLine(doc, element)
+  const refuse = (issues: readonly Issue[]) => {
+    for (const one of items) one.refuse(issuesAt(issues, sent.indexOf(one)))
+    line(issues.filter(({ path }) => !sent.some((_, index) => String(index) === String(path[0]))))
+  }
+  const read = () => {
+    sent = [...items]
+    return sent.map((one) => one.value())
+  }
+  return { element, value: read, refuse }
+}
+
+/** A Markdown document under its name: the block editor names itself, as no label reaches into it. */
+export function editorField(ctx: FormContext, label: string, schema: JsonSchema, value: unknown): Control {
+  const { doc } = ctx
+  const control = blockEditor(ctx, label, value)
+  const element = el(doc, "div", { class: "cms-field" }, [
+    el(doc, "span", { class: "cms-label", "aria-hidden": "true" }, [label]),
+    control.element,
+    ...(typeof schema.description === "string" ? [el(doc, "p", { class: "cms-hint" }, [schema.description])] : []),
+  ])
+  return { element, value: control.value, refuse: control.refuse }
+}
+
+/** `control` of a group the entry does not have, whose key is left out while its fields hold what they started with. */
+function optional(control: Control): Control {
+  const first = control.value()
+  return {
+    ...control,
+    value: () => {
+      const now = control.value()
+      return same(now, first) ? undefined : now
+    },
+  }
 }
 
 /** The control of one field of `schema`, holding `value`. */
@@ -275,19 +344,26 @@ export function fieldControl(
   const field = fieldOf(schema)
   const id = nextId()
   switch (field.kind) {
-    case "group":
-      return groupControl(ctx, field, value, label)
+    case "group": {
+      const control = groupControl(ctx, field, value, label)
+      if (value === undefined) return required ? control : optional(control)
+      return isObject(value) ? control : unchanged(control, value)
+    }
     case "repeater":
-      return repeaterControl(ctx, label, field.item, value)
+      return Array.isArray(value)
+        ? repeaterControl(ctx, label, field.item, value)
+        : unchanged(repeaterControl(ctx, label, field.item, value), value)
+    case "markdown":
+      return editorField(ctx, label, schema, value)
     case "text":
     case "number":
     case "date":
     case "media": {
-      const control =
+      const input =
         field.kind === "media" && ctx.media
           ? mediaPicker(ctx.doc, ctx.media, { id, value, required })
           : inputControl(ctx, id, field, schema, value, required)
-      return { element: labelled(ctx, id, label, schema, control.element), value: control.value }
+      return labelled(ctx, id, label, schema, unchanged(input, value))
     }
     default: {
       const control =
@@ -299,10 +375,8 @@ export function fieldControl(
               ? selectControl(ctx, id, field.options, value, required, field.kind === "multiselect")
               : field.kind === "reference"
                 ? referenceControl(ctx, id, field.collection, value, required)
-                : field.kind === "markdown"
-                  ? markdownControl(ctx, id, value)
-                  : codeControl(ctx, id, value)
-      return { element: labelled(ctx, id, label, schema, control.element), value: control.value }
+                : codeControl(ctx, id, value)
+      return labelled(ctx, id, label, schema, unchanged(control, value))
     }
   }
 }
@@ -312,6 +386,5 @@ export function entryForm(ctx: FormContext, schema: JsonSchema, data: Record<str
   const field = fieldOf(schema)
   if (field.kind === "group") return groupControl(ctx, field, data)
   const id = nextId()
-  const control = codeControl(ctx, id, data)
-  return { element: labelled(ctx, id, "Data", schema, control.element), value: control.value }
+  return labelled(ctx, id, "Data", schema, codeControl(ctx, id, data))
 }

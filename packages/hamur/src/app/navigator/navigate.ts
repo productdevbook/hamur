@@ -125,6 +125,7 @@ export function createNavigate(context: NavigateState) {
     showPending,
     preloadRender,
     preloadIslands,
+    loadDocuments,
     loadModules,
     resumeShown,
     layoutOf,
@@ -1105,6 +1106,10 @@ export function createNavigate(context: NavigateState) {
         return failToErrorPage(error)
       }
       caught.failure = { index: shownAt, error }
+    }
+    if (data.documentComponents) {
+      await loadDocuments(data)
+      if (stale()) return dropStyles(id, await cssLoad)
     }
 
     const held = (state.shownPayload.data ?? {}) as Record<string, unknown>

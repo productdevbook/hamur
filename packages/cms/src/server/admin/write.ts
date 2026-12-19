@@ -9,7 +9,8 @@ export const answerMessage = (status: number, message: string): Response =>
 
 /**
  * `Sec-Fetch-Site` when the browser sends it, else the `Origin` header against the site's origin: the tenant's, scheme and port
- * included, under `app.origin`, else the request's host; `Origin: null` never passes. A request with neither is no browser's.
+ * included, or the host of it that was asked, under `app.origin`, else the request's host; `Origin: null` never passes. A request with
+ * neither is no browser's.
  */
 function sameOrigin(event: HamurEvent): boolean {
   const { headers } = event.request
@@ -17,6 +18,12 @@ function sameOrigin(event: HamurEvent): boolean {
   if (site !== null) return site === "same-origin" || site === "none"
   const origin = headers.get("origin")
   return origin === null || sameRequestOrigin(event, origin)
+}
+
+/** The 415 of a write whose body is not `application/json`. */
+export function refuseType({ request }: HamurEvent): Response | undefined {
+  const type = request.headers.get("content-type")?.split(";")[0]!.trim().toLowerCase()
+  return type === "application/json" ? undefined : answerMessage(415, "CMS writes take application/json")
 }
 
 /**
@@ -27,7 +34,5 @@ function sameOrigin(event: HamurEvent): boolean {
 export function refuseWrite(event: HamurEvent): Response | undefined {
   if (!WRITES.has(event.request.method)) return undefined
   if (!sameOrigin(event)) return answerMessage(403, "Cross-origin request blocked")
-  const type = event.request.headers.get("content-type")?.split(";")[0]!.trim().toLowerCase()
-  if (type !== "application/json") return answerMessage(415, "CMS writes take application/json")
-  return undefined
+  return refuseType(event)
 }

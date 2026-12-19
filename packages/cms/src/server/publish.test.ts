@@ -50,6 +50,8 @@ import { announceMedia } from "./media-writes.ts"
 import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
+const md = (words: string) => ["root", {}, ["p", {}, words]]
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const CHANGED = (from: number, now: number) =>
@@ -263,7 +265,7 @@ function suite(
       expect(
         await failure(updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Lost" } })),
       ).toEqual({ status: 409, message: CHANGED(0, 1) })
-      const body = { type: "root", children: [] }
+      const body = md("Edited")
       expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body })).toEqual({
         version: 2,
         state: { state: "file, edited" },
@@ -308,18 +310,28 @@ function suite(
       docFiles = [{ ...doc("intro", "Intro", "Welcome"), description: "Old", stem: "intro" } as ContentEntry]
       await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Intro" } })
       expect((await docRow("intro"))!.data).toEqual({ description: null, [FILE_HASH]: await fileHash(docFiles[0]!) })
-      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body: "Other" })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body: md("Other") })
       await publishEntry(writer(), "docs", "intro", { version: 2 })
       expect(await docs()).toEqual([
-        expect.objectContaining({ id: "intro", title: "Intro", description: null, stem: "intro", body: "Other" }),
+        expect.objectContaining({ id: "intro", title: "Intro", description: null, stem: "intro", body: md("Other") }),
       ])
     })
 
+    test("a body cleared in a save of a file entry is stored empty and no longer the file's", async () => {
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: null })
+      expect((await docRow("intro"))!.body).toEqual(["root", {}])
+      expect((await docs(true))[0]).toMatchObject({ id: "intro", title: "Intro", body: ["root", {}] })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here" } })
+      expect((await docs(true))[0]).toMatchObject({ title: "Start here", body: ["root", {}] })
+    })
+
+    /** A body written past the CMS, which its own saves refuse. */
+    const putString = (id: string) =>
+      db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, "Plain text")} WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)}`)}`
+
     test("a file entry of a mixed collection whose body is a string saves again and reads back as that string", async () => {
-      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: "Plain text" })).toEqual({
-        version: 1,
-        state: { state: "file, edited" },
-      })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: md("Other") })
+      await putString("intro")
       expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here" } })).toEqual({
         version: 2,
         state: { state: "file, edited" },
@@ -329,7 +341,8 @@ function suite(
         expect.objectContaining({ id: "intro", title: "Start here", body: "Plain text" }),
         expect.objectContaining({ id: "setup", title: "Setup" }),
       ])
-      await createEntry(writer(), "posts", { id: "note", path: "/note", data: { title: "Note" }, body: "Plain text" })
+      await createEntry(writer(), "posts", { id: "note", path: "/note", data: { title: "Note" }, body: ["root", {}] })
+      await putString("note")
       await publishEntry(writer(), "posts", "note", { version: 1 })
       expect(await queryStore(store, "posts", {})).toEqual([
         expect.objectContaining({ id: "note", body: "Plain text" }),
@@ -500,6 +513,24 @@ function suite(
       expect(announced.map(({ version }) => version)).toEqual([1, 2, 3, 4, 5, 6, 7])
     })
 
+    test("a restore past cms.mixed.maxRows is refused, since it adds a row again", async () => {
+      const mixed = { maxRows: 1, files: async (name: string) => (name === "docs" ? [] : undefined) }
+      const one = { ...writer(), mixed }
+      await createEntry(one, "docs", post("a"))
+      await trashEntry(one, "docs", "a", { version: 1 })
+      await createEntry(one, "docs", post("b"))
+      expect(await failure(restoreEntry(one, "docs", "a", { version: 1 }))).toEqual({
+        status: 409,
+        message: CHANGED(1, 2),
+      })
+      expect(await failure(restoreEntry(one, "docs", "a", { version: 2 }))).toEqual({
+        status: 403,
+        message: "docs holds at most 1 edited entries; drop some edits or move the collection to the database",
+      })
+      await trashEntry(one, "docs", "b", { version: 1 })
+      expect(await restoreEntry(one, "docs", "a", { version: 2 })).toEqual({ version: 3, status: "draft" })
+    })
+
     test("trash hides an entry in every status, restore brings it back as it was, and a delete from the trash keeps its revisions", async () => {
       await createEntry(writer(), "posts", post("a"))
       await publishEntry(writer(), "posts", "a", { version: 1 })
@@ -519,7 +550,7 @@ function suite(
         status: 409,
         message: "posts/a is in the trash already",
       })
-      expect(await restoreEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4 })
+      expect(await restoreEntry(writer(), "posts", "a", { version: 3 })).toEqual({ version: 4, status: "published" })
       expect(await visible()).toEqual(["a"])
       expect(await failure(restoreEntry(writer(), "posts", "a", { version: 4 }))).toEqual({
         status: 409,
@@ -724,7 +755,7 @@ function suite(
       await unpublishEntry(announcing, "posts", "a", { version: 2 })
       await publishEntry(announcing, "posts", "a", { version: 3 })
       await trashEntry(announcing, "posts", "a", { version: 4 })
-      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      const entry = { tenant, collection: "posts", id: "a", path: "/a", previousPaths: [] }
       expect(emitted).toEqual([
         ["cms.published", { ...entry, version: 2 }],
         ["cms.unpublished", { ...entry, version: 3 }],
@@ -741,7 +772,7 @@ function suite(
       expect(emitted).toEqual([])
       await sweepDue(db, { now: new Date(now.getTime() + 2 * HOUR) })
       expect(emitted.filter(([, payload]) => payload.tenant === tenant)).toEqual([
-        ["cms.published", { tenant, collection: "posts", id: "soon", version: 3, path: "/soon" }],
+        ["cms.published", { tenant, collection: "posts", id: "soon", version: 3, path: "/soon", previousPaths: [] }],
       ])
     })
 
@@ -756,7 +787,7 @@ function suite(
       await announceEntry(db, announcement)
       expect(emitted).toEqual([])
       await due(1)
-      expect(emitted).toEqual([["cms.published", { ...announcement, path: "/a" }]])
+      expect(emitted).toEqual([["cms.published", { ...announcement, path: "/a", previousPaths: [] }]])
       expect(await owed()).toEqual([])
     })
 
@@ -773,7 +804,7 @@ function suite(
       await publishEntry(announcing, "posts", "a", { version: 1 })
       await unpublishEntry(announcing, "posts", "a", { version: 2 })
       await trashEntry(announcing, "posts", "a", { version: 3 })
-      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      const entry = { tenant, collection: "posts", id: "a", path: "/a", previousPaths: [] }
       expect(emitted).toEqual([
         ["cms.published", { ...entry, version: 2 }],
         ["cms.unpublished", { ...entry, version: 3 }],
@@ -787,7 +818,7 @@ function suite(
       await publishEntry(writer(), "posts", "a", { version: 3 })
       await trashEntry(writer(), "posts", "a", { version: 4 })
       for (const version of [2, 3, 4, 5]) await announceEntry(db, { tenant, collection: "posts", id: "a", version })
-      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      const entry = { tenant, collection: "posts", id: "a", path: "/a", previousPaths: [] }
       expect(emitted).toEqual([
         ["cms.published", { ...entry, version: 2 }],
         ["cms.unpublished", { ...entry, version: 3 }],
@@ -802,7 +833,7 @@ function suite(
       await trashEntry(announcing, "docs", "intro", { version: 1 })
       await updateEntry(announcing, "docs", "setup", { version: 0, data: { title: "Install it" } })
       await trashEntry(announcing, "docs", "setup", { version: 1 })
-      const file = { tenant, collection: "docs" }
+      const file = { tenant, collection: "docs", previousPaths: [] }
       expect(emitted).toEqual([
         ["cms.unpublished", { ...file, id: "intro", version: 1, path: "/intro" }],
         ["cms.unpublished", { ...file, id: "setup", version: 2, path: "/setup" }],
@@ -815,7 +846,7 @@ function suite(
       await publishEntry(announcing, "docs", "setup", { version: 1 })
       await unpublishEntry(announcing, "docs", "setup", { version: 2 })
       expect((await docs()).find(({ id }) => id === "setup")).toMatchObject({ title: "Setup" })
-      const entry = { tenant, collection: "docs", id: "setup", path: "/setup" }
+      const entry = { tenant, collection: "docs", id: "setup", path: "/setup", previousPaths: [] }
       expect(emitted).toEqual([
         ["cms.published", { ...entry, version: 2 }],
         ["cms.published", { ...entry, version: 3 }],
@@ -829,9 +860,139 @@ function suite(
       await unpublishEntry(announcing, "docs", "setup", { version: 2 })
       const entry = { tenant, collection: "docs", id: "setup" }
       expect(emitted).toEqual([
-        ["cms.published", { ...entry, version: 2, path: "/start" }],
-        ["cms.published", { ...entry, version: 3, path: "/setup" }],
+        ["cms.published", { ...entry, version: 2, path: "/start", previousPaths: ["/setup"] }],
+        ["cms.published", { ...entry, version: 3, path: "/setup", previousPaths: ["/start"] }],
       ])
+    })
+
+    /** Runs `write` for a listener and a webhook, which get one event with the same addresses or none, and gives it. */
+    const toldBy = async (sent: EntryWebhook[], write: () => Promise<unknown>) => {
+      sent.length = emitted.length = 0
+      await write()
+      const own = emitted.filter(([, event]) => event.tenant === tenant)
+      const posted = sent.filter(({ site }) => site === tenant)
+      const heard = own.map(([name, { path, previousPaths }]) => [name, path, previousPaths])
+      expect(posted.map(({ type, path, previousPaths }) => [type, path, previousPaths])).toEqual(heard)
+      expect(heard.length).toBeLessThan(2)
+      return heard[0]
+    }
+
+    test("an event names the address visitors read an entry at and those they no longer do", async () => {
+      const sent: EntryWebhook[] = []
+      const by = writer(new Date(), (announcement) =>
+        announceEntry(db, announcement, { webhooks: async (body) => void sent.push(body) }),
+      )
+      await createEntry(by, "posts", post("a"))
+      const save = (version: number, edit: { path?: string | null; data?: Record<string, unknown> }) => () =>
+        updateEntry(by, "posts", "a", { version, ...edit })
+      const publish = (version: number) => () => publishEntry(by, "posts", "a", { version })
+      expect(await toldBy(sent, publish(1))).toEqual(["cms.published", "/a", []])
+      expect(await toldBy(sent, save(2, { data: { title: "Edited" } }))).toEqual(["cms.published", "/a", []])
+      expect(await toldBy(sent, save(3, { path: "/b" }))).toEqual(["cms.published", "/b", ["/a"]])
+      expect(await toldBy(sent, save(4, { path: null }))).toEqual(["cms.published", null, ["/b"]])
+      expect(await toldBy(sent, save(5, { path: "/c" }))).toEqual(["cms.published", "/c", []])
+      expect(await toldBy(sent, () => unpublishEntry(by, "posts", "a", { version: 6 }))).toEqual([
+        "cms.unpublished",
+        "/c",
+        [],
+      ])
+      expect(await toldBy(sent, save(7, { path: "/d" }))).toBeUndefined()
+      expect(await toldBy(sent, publish(8))).toEqual(["cms.published", "/d", []])
+      expect(await toldBy(sent, () => trashEntry(by, "posts", "a", { version: 9 }))).toEqual([
+        "cms.unpublished",
+        "/d",
+        [],
+      ])
+    })
+
+    test("an edit that moves a file entry takes it from the file's address, and what ends the edit gives it back", async () => {
+      const sent: EntryWebhook[] = []
+      const tell = async (body: EntryWebhook) => void sent.push(body)
+      const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+      const by = { ...announcingFiles(tell), now }
+      const there = ["cms.published", "/start", ["/setup"]]
+      const back = ["cms.published", "/setup", ["/start"]]
+      const move = () => updateEntry(by, "docs", "setup", { version: 0, path: "/start" })
+      expect(await toldBy(sent, move)).toBeUndefined()
+      expect(await toldBy(sent, () => publishEntry(by, "docs", "setup", { version: 1 }))).toEqual(there)
+      const save = () => updateEntry(by, "docs", "setup", { version: 2, data: { title: "Start" } })
+      expect(await toldBy(sent, save)).toEqual(["cms.published", "/start", []])
+      expect(await toldBy(sent, () => unpublishEntry(by, "docs", "setup", { version: 3 }))).toEqual(back)
+
+      const from = new Date(now.getTime() + HOUR)
+      const until = new Date(now.getTime() + 3 * HOUR)
+      const schedule = () => publishEntry(by, "docs", "setup", { version: 4, at: from, until })
+      expect(await toldBy(sent, schedule)).toBeUndefined()
+      const moved = new Date(now.getTime() + 2 * HOUR)
+      expect(await toldBy(sent, () => sweepDue(db, { now: moved, files, webhooks: tell }))).toEqual(there)
+      const key = { tenant, collection: "docs", id: "setup", version: 6 }
+      const end = () => announceEntry(db, key, { expired: true, files, webhooks: tell })
+      expect(await toldBy(sent, end)).toEqual(back)
+      const [first] = sent
+      expect(first!.at).toBe(until.toISOString())
+      await db.run`update cms_revisions set end_announced = 0 where tenant_id = ${tenant}`
+      await toldBy(sent, end)
+      expect(JSON.stringify(sent[0])).toBe(JSON.stringify(first))
+    })
+
+    test("the trash of a file entry that an edit moved names the address visitors read it at", async () => {
+      const announcing = announcingFiles()
+      await updateEntry(announcing, "docs", "setup", { version: 0, path: "/start" })
+      await publishEntry(announcing, "docs", "setup", { version: 1 })
+      emitted.length = 0
+      await trashEntry(announcing, "docs", "setup", { version: 2 })
+      const entry = { tenant, collection: "docs", id: "setup", version: 3 }
+      expect(emitted).toEqual([["cms.unpublished", { ...entry, path: "/start", previousPaths: [] }]])
+    })
+
+    test("two moves in one announce are two webhooks with an address each and one event with both", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 2 })
+      emitted.length = 0
+      await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
+      await updateEntry(writer(), "posts", "a", { version: 3, path: "/c" })
+      const sent: EntryWebhook[] = []
+      const webhooks = async (body: EntryWebhook) => void sent.push(body)
+      await announceEntry(db, { tenant, collection: "posts", id: "a", version: 4 }, { webhooks })
+      expect(sent.map(({ path, previousPaths }) => [path, previousPaths])).toEqual([
+        ["/b", ["/a"]],
+        ["/c", ["/b"]],
+      ])
+      expect(emitted.map(([, { path, previousPaths }]) => [path, previousPaths])).toEqual([["/c", ["/a", "/b"]]])
+    })
+
+    test("an event that takes the place of one a listener refused lists its addresses too", async () => {
+      await createEntry(writer(), "posts", post("a"))
+      await publishEntry(writer(), "posts", "a", { version: 1 })
+      const announce = (version: number) =>
+        announceEntry(db, { tenant, collection: "posts", id: "a", version }, { log: { error: () => {} } })
+      await announce(2)
+      emitted.length = 0
+      listen = refuse
+      await updateEntry(writer(), "posts", "a", { version: 2, path: "/b" })
+      await announce(3)
+      listen = () => {}
+      await updateEntry(writer(), "posts", "a", { version: 3, path: "/c" })
+      await announce(4)
+      await due(1)
+      expect(emitted.map(([, { path, previousPaths }]) => [path, previousPaths])).toEqual([["/c", ["/a", "/b"]]])
+    })
+
+    test("an event kept before events had previousPaths is emitted with none", async () => {
+      const key = { tenant, collection: "posts", id: "a" }
+      const event = {
+        type: "cms.published",
+        site: tenant,
+        collection: "posts",
+        id: "a",
+        version: 2,
+        path: "/a",
+        at: "",
+      }
+      await keepRetry(db, await listenersId(key), "listeners", keptBody(event as EntryWebhook))
+      await due(1)
+      expect(emitted).toEqual([["cms.published", { ...key, version: 2, path: "/a", previousPaths: [] }]])
     })
 
     test("the trash and the delete of a row whose file is gone are told as those of any other entry", async () => {
@@ -861,7 +1022,7 @@ function suite(
       const trashed = { tenant, collection: "posts", id: "a", version: 3 }
       await announceEntry(db, trashed)
       await announceEntry(db, trashed)
-      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      const entry = { tenant, collection: "posts", id: "a", path: "/a", previousPaths: [] }
       expect(emitted).toEqual([
         ["cms.published", { ...entry, version: 2 }],
         ["cms.unpublished", { ...entry, version: 3 }],
@@ -883,7 +1044,7 @@ function suite(
       await due(0.5)
       expect(emitted).toEqual([])
       await due(1)
-      const entry = { tenant, collection: "posts", id: "a", path: "/a" }
+      const entry = { tenant, collection: "posts", id: "a", path: "/a", previousPaths: [] }
       expect(emitted).toEqual([["cms.unpublished", { ...entry, version: 3 }]])
       expect(await owed()).toEqual([])
     })
@@ -1094,11 +1255,12 @@ function suite(
     })
 
     test("the size counts data and body as the JSON they are written as, an unchanged body of a partial save too", async () => {
-      const quotes = '"'.repeat(1_000_000)
+      const quoted = (count: number) => md('"'.repeat(count))
+      const quotes = quoted(1_000_000)
       expect((await failure(createEntry(writer(), "posts", { ...post("q"), body: quotes })))?.status).toBe(413)
       await createEntry(writer(), "posts", post("a"))
       expect((await failure(updateEntry(writer(), "posts", "a", { version: 1, body: quotes })))?.status).toBe(413)
-      expect(await updateEntry(writer(), "posts", "a", { version: 1, body: '"'.repeat(900_000) })).toEqual({
+      expect(await updateEntry(writer(), "posts", "a", { version: 1, body: quoted(900_000) })).toEqual({
         version: 2,
       })
       expect(
@@ -1523,7 +1685,7 @@ function suite(
         await createEntry(writer(at), "posts", post("a"))
         await publishEntry(writer(at), "posts", "a", { version: 1 })
         await announce(2)
-        const body = { site: tenant, collection: "posts", id: "a", path: "/a" }
+        const body = { site: tenant, collection: "posts", id: "a", path: "/a", previousPaths: [] }
         const published = { ...body, type: "cms.published" as const, version: 2, at: at.toISOString() }
         expect(sent).toEqual([published])
         await db.run`update cms_entries set announced_version = 1 where tenant_id = ${tenant} and id = 'a'`
@@ -1662,6 +1824,7 @@ function suite(
           id,
           version: 2,
           path: null,
+          previousPaths: [],
           at: "2026-12-18T10:00:00.000Z",
         })
 
@@ -2236,6 +2399,34 @@ function suite(
         expect(await owed()).toEqual([])
       })
 
+      test("an end whose announce failed is sent again with the same body, also when the file has another path by then", async () => {
+        const now = new Date(Math.floor(Date.now() / 1000) * 1000)
+        const by = { ...mixedWriter(), now }
+        await useStorage("data").removeItem("cms:due:since")
+        await updateEntry(by, "docs", "setup", { version: 0, path: "/start" })
+        await publishEntry(by, "docs", "setup", { version: 1, until: new Date(now.getTime() + HOUR) })
+        const sweep = (on = db) =>
+          runDue(on, log, undefined, { files, webhooks: { send: webhooks, again: async () => {} } })
+        await sweep()
+        emitted.length = sent.length = 0
+        clock(61)
+        const failing = new Proxy(db, {
+          get: (target, key) =>
+            key === "batch" ? () => Promise.reject(new Error("the database is down")) : Reflect.get(target, key),
+        })
+        await sweep(failing)
+        docFiles = [{ ...doc("setup", "Setup", "Install"), path: "/moved" } as ContentEntry]
+        clock(2)
+        await sweep()
+        expect(sent.map(({ path, previousPaths }) => [path, previousPaths])).toEqual([
+          ["/setup", ["/start"]],
+          ["/setup", ["/start"]],
+        ])
+        expect(JSON.stringify(sent[1])).toBe(JSON.stringify(sent[0]))
+        expect(emitted.map(([, { path, previousPaths }]) => [path, previousPaths])).toEqual([["/setup", ["/start"]]])
+        expect(await owed()).toEqual([])
+      })
+
       test("an announce whose revalidation fails waits 1, 2 and 4 minutes and leaves the others alone", async () => {
         for (const id of ["a", "b"]) await published(id)
         let minute = 0
@@ -2275,7 +2466,8 @@ function suite(
         const at = new Date().toISOString()
         for (let i = 0; i < 100; i++) {
           const entry = { collection: "posts", id: `e${i}` }
-          const event: EntryWebhook = { type: "cms.published", site: first, ...entry, version: 2, path: null, at }
+          const where = { path: null, previousPaths: [] }
+          const event: EntryWebhook = { type: "cms.published", site: first, ...entry, version: 2, ...where, at }
           await keepRetry(db, await listenersId({ tenant: first, ...entry }), "listeners", keptBody(event))
         }
         clock(0.5)
@@ -2398,9 +2590,10 @@ function suite(
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
+        expect(options.batches).toEqual([3, 3])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([4, 4, 4, 3, 4])
+        expect(options.batches).toEqual([4, 4, 3, 4])
       })
   })
 }

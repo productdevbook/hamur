@@ -3,8 +3,22 @@ import { addServer, addTemplate, createResolver, importPath, type HamurContext }
 
 /** The app path of the files of the media library and of the uploads to it. */
 const MEDIA = "/_hamur/cms/media/:file"
-/** The app path of the route that answers the entries of a site's collections. */
-const ENTRIES_API = "/api/_cms"
+/** The handlers of `/api/_cms/**`, which `server/content-routes.ts` exports. */
+const CONTENT_HANDLERS = [
+  "cmsEntries",
+  "cmsEntryRead",
+  "cmsEntryCreate",
+  "cmsEntryUpdate",
+  "cmsEntryDelete",
+  "cmsEntryPublish",
+  "cmsEntryUnpublish",
+  "cmsEntryRestore",
+  "cmsMediaRead",
+  "cmsMediaCreate",
+  "cmsMediaComplete",
+  "cmsMediaCancel",
+  "cmsEntryOther",
+]
 const FILE = "cms/server/door.ts"
 const ADMIN_FILE = "cms/server/admin.ts"
 const MEDIA_FILE = "cms/server/media.ts"
@@ -32,17 +46,16 @@ const adminHandler = (name: string, route: string, method: string, call: string)
  * `.hamur/cms/server/admin.ts`: the handlers of the admin mounted at `path`, its pages and its API, of `/api/_cms/**` and of the media library's files, which the
  * door re-exports, and the plugin that adds the admin's policy.
  */
-export function cmsAdminHandlers(answers: string, path: string, entries: string): string {
+export function cmsAdminHandlers(answers: string, path: string, content: string): string {
   return [
     `import { defineHandler } from "hamur/server";`,
     `import { adminApi, adminPage, mediaFile, mediaUpload } from ${JSON.stringify(answers)};`,
-    `import { entriesApi } from ${JSON.stringify(entries)};`,
     `export { adminFrames } from ${JSON.stringify(answers)};`,
+    `export { ${CONTENT_HANDLERS.join(", ")} } from ${JSON.stringify(content)};`,
     "",
     adminHandler("cmsAdmin", path, "GET", "adminPage"),
     adminHandler("cmsAdminPages", `${path}/**:page`, "GET", "adminPage"),
     adminHandler("cmsAdminApi", `${path}/api/**:path`, "*", "adminApi"),
-    adminHandler("cmsEntries", `${ENTRIES_API}/**:path`, "GET", "entriesApi"),
     adminHandler("cmsMedia", MEDIA, "GET", "mediaFile"),
     adminHandler("cmsMediaUpload", MEDIA, "PUT", "mediaUpload"),
     "",
@@ -102,7 +115,7 @@ export function cmsDoor(
     ...imports,
     "",
     admin
-      ? 'export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries, cmsMedia, cmsMediaUpload } from "./admin.ts";'
+      ? `export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsMedia, cmsMediaUpload, ${CONTENT_HANDLERS.join(", ")} } from "./admin.ts";`
       : 'export { cmsMedia } from "./media.ts";',
     "",
     `export default defineServer({ plugins: [${plugins.join(", ")}], middleware: [${middleware.join(", ")}] });`,
@@ -131,7 +144,7 @@ export function setupDoor(
         cmsAdminHandlers(
           importPath(file, resolve("../server/admin/handlers.ts")),
           admin,
-          importPath(file, resolve("../server/site-api.ts")),
+          importPath(file, resolve("../server/content-routes.ts")),
         ),
     })
   } else {

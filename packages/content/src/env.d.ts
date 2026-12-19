@@ -16,7 +16,7 @@ declare module "#hamur/content/live" {
   export default collections
 }
 
-declare module "#hamur/markdown-components" {
+declare module "#hamur/markdown-prose" {
   /** The app's `app/components/content/Prose<Tag>.<ext>` files by `Prose<Tag>`. */
   export const prose: Record<string, any>
 }

@@ -504,7 +504,7 @@ export async function queryRows(
   const readable = visible ? found.filter(visible) : found
   if (filtered && count) return readable.length
   const window = filtered ? readable.slice(skip, limit === undefined ? undefined : skip + limit) : readable
-  return select ? window.map((entry) => pick(entry, select)) : window
+  return window.map((entry) => (select ? pick(entry, select) : { ...entry }))
 }
 
 const rowStore = (name: string): DbStore =>

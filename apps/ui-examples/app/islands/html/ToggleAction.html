@@ -1,0 +1,36 @@
+<div class="stack">
+  <hamur-toggle id="follow">
+    <button class="toggle">Follow</button>
+  </hamur-toggle>
+  <p class="muted" id="status" role="status">
+    Every second save fails, so you can see the toggle go back.
+  </p>
+  <p class="error" id="error" role="alert" hidden></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/toggle'
+
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const status = document.querySelector('#status')
+  const error = document.querySelector('#error')
+  let saves = 0
+
+  const follow = document.querySelector('#follow')
+  follow.addEventListener('pressedchange', () => {
+    error.hidden = true
+    status.textContent = 'Saving…'
+  })
+  follow.pressedChangeAction = async () => {
+    saves += 1
+    const fails = saves % 2 === 0
+    await wait(700)
+    if (fails) throw new Error('offline')
+    status.textContent = 'Saved'
+  }
+  follow.onActionError = () => {
+    status.textContent = 'Not saved'
+    error.textContent = 'Could not save. The toggle is back to its last saved state.'
+    error.hidden = false
+  }
+</script>

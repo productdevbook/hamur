@@ -66,9 +66,11 @@ Pick by how many options can be chosen.
 
 ## Examples
 
-| Example | How                                                                 |
-| ------- | ------------------------------------------------------------------- |
-| `hero`  | Three labeled radios; the group is named through `aria-labelledby`. |
+| Example | How                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`  | Three labeled radios; the group is named through `aria-labelledby`.                                                             |
+| `cards` | Each radio is a card with a title and a detail line inside one `<label>`; `:has([data-checked])` marks the chosen card.         |
+| `form`  | `name` and `defaultValue` in a `<form>`: the checked radio submits `size=m`, and a disabled radio is skipped by the arrow keys. |
 
 ## Animation
 

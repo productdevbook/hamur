@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
-import { realpathSync } from "node:fs"
+import { existsSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -86,6 +86,21 @@ describe("unit store graph", () => {
     expect(roots("/app/pages/b.tsx")).toEqual(new Set(["/app/pages/b.tsx"]))
     expect(roots("/app/utils/shared.ts")).toBeUndefined()
   })
+
+  test("the pages with a renderer load an edited component of documents, whose list imports it lazily", () => {
+    const list = "hamur-virtual:#hamur/markdown-components"
+    const documents: Inputs = {
+      ...graph,
+      "/app/pages/a.tsx": { ...graph["/app/pages/a.tsx"]!, imports: input([["/node_modules/markdown.js"]]).imports },
+      "/node_modules/markdown.js": input([[list]]),
+      [list]: input([["/app/components/content/Alert.tsx", "dynamic-import"]]),
+      "/app/components/content/Alert.tsx": input([]),
+    }
+    const importers = importersOf(documents, false)
+    expect(
+      lazyRoots(documents, importersOf(documents), importers, ENTRY, ["/app/components/content/Alert.tsx"]),
+    ).toEqual(new Set(["/app/pages/a.tsx"]))
+  })
 })
 
 describe("unit store", () => {
@@ -151,7 +166,7 @@ describe("unit store", () => {
     },
   })
 
-  function setup() {
+  function setup(quiet?: () => Promise<void>) {
     const vfs = createVfs({ buildDir: join(root, ".hamur"), rootDir: root })
     vfs.set(ID, (_target, module) =>
       [
@@ -177,7 +192,7 @@ describe("unit store", () => {
       metafile: true,
     })
     const dir = join(root, "units")
-    const store = createUnitStore(hamur(), dir, ID, config, (file) => file)
+    const store = createUnitStore(hamur(), dir, ID, config, (file) => file, quiet)
     const whole = async () => {
       const output = await runBuild(config(), "server", hamur())
       store.adopt(output.metafile!.inputs)
@@ -305,6 +320,26 @@ describe("unit store", () => {
       ).includes('"x1 "')
     expect(old).toBe(false)
     expect((await run(await next())).x).toBe("x2 folder")
+  }, 60_000)
+
+  test("close() waits for the store write that runs, and a graph taken after it starts none", async () => {
+    let asked = 0
+    const { whole, dir, store } = setup(async () => void asked++)
+    const held = hold()
+    const inputs = await whole()
+    await held.taken()
+    let ended = false
+    const closing = store.close().then(() => (ended = true))
+    for (let i = 0; i < 10; i++) await Promise.resolve()
+    expect(ended).toBe(false)
+    held.open()
+    await closing
+    expect(existsSync(dir)).toBe(false)
+    const before = asked
+    store.adopt(inputs)
+    expect(asked).toBe(before)
+    expect(await store.patch([], join(root, "generations", "closed"))).toBeUndefined()
+    expect(existsSync(dir)).toBe(false)
   }, 60_000)
 
   test("a unit that cannot be written leaves the store to fill again, not off", async () => {

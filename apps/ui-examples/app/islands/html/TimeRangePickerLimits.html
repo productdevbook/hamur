@@ -1,0 +1,62 @@
+<div class="stack">
+  <hamur-field name="hours" class="field">
+    <hamur-field-label><label>Opening hours</label></hamur-field-label>
+    <hamur-time-range-picker locale="en-US" min="09:00" max="17:00">
+      <hamur-time-range-picker-control class="date-field date-picker-control">
+        <hamur-time-range-picker-input
+          type="start"
+          class="date-field-input date-range-picker-input"
+        ></hamur-time-range-picker-input>
+        <hamur-time-range-picker-separator class="date-range-picker-separator"
+          >–</hamur-time-range-picker-separator
+        >
+        <hamur-time-range-picker-input
+          type="end"
+          class="date-field-input date-range-picker-input"
+        ></hamur-time-range-picker-input>
+        <hamur-time-range-picker-clear
+          ><button class="date-field-clear">×</button></hamur-time-range-picker-clear
+        >
+        <hamur-time-range-picker-trigger
+          ><button class="date-picker-trigger">
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 4.5V8l2.5 1.5" />
+            </svg></button
+        ></hamur-time-range-picker-trigger>
+      </hamur-time-range-picker-control>
+      <hamur-time-range-picker-portal>
+        <hamur-time-range-picker-positioner side-offset="8">
+          <hamur-time-range-picker-popup class="popover time-picker-popup">
+            <hamur-time-range-picker-list
+              class="time-picker-list"
+              step="1800"
+            ></hamur-time-range-picker-list>
+          </hamur-time-range-picker-popup>
+        </hamur-time-range-picker-positioner>
+      </hamur-time-range-picker-portal>
+    </hamur-time-range-picker>
+  </hamur-field>
+  <p class="muted">Hours: <span id="readout">none</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/time-range-picker'
+
+  const picker = document.querySelector('hamur-time-range-picker')
+  picker.addEventListener('valuechange', (event) => {
+    const value = event.detail.value
+    picker.value = value
+    document.querySelector('#readout').textContent = value
+      ? `${value.start} to ${value.end}`
+      : 'none'
+  })
+
+  // The List renders its own options inside the popup; the example's class goes on what it renders.
+  const style = () => {
+    for (const option of document.querySelectorAll('hamur-time-range-picker-option'))
+      option.classList.add('time-picker-option')
+  }
+  new MutationObserver(style).observe(document.body, { subtree: true, childList: true })
+  style()
+</script>

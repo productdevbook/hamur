@@ -15,7 +15,7 @@ import { pageInfo } from "../runtime/markdown.ts"
 import type { SitemapUrl } from "../sitemap/xml.ts"
 import { render } from "./render.ts"
 import { sitemapUrls } from "./sitemap.ts"
-import { diagnostic } from "hamur/server/internal"
+import { diagnostic, tenantKey } from "hamur/server/internal"
 import { HAMUR_W6412 } from "../diagnostics/HAMUR_W6412.ts"
 
 const NEEDS_URL = "@hamur/seo: /llms.txt needs site.url (set site.url or HAMUR_SITE_URL)"
@@ -98,7 +98,7 @@ const cachedFiles = defineCachedFunction(
     maxAge: 600,
     swr: false,
     getKey: (event, origin) =>
-      `llms:${signature}:${origin}:${useSiteConfig(event).name}:${trailingSlash}:${title}:${description}:${exclude.join(",")}`,
+      `llms:${signature}:${tenantKey(event)}:${origin}:${useSiteConfig(event).name}:${trailingSlash}:${title}:${description}:${exclude.join(",")}`,
   },
 )
 

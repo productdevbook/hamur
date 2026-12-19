@@ -266,7 +266,7 @@ interface MdxPageSource {
 
 ### `markdownView`, `markdownLink`, `MarkdownViewOptions`, `MdView`, `MdViewElement`, `MdViewHtml`, `MdViewComponent`
 
-The nodes every `MarkdownRenderer` and `renderMarkdownAst` write for a Markdown AST node, a list of nodes or a document (its `ast`), with the safety rules applied once: only the Markdown elements and custom element names become elements, any other tag becomes a component node (`MdViewComponent`: `props` as written, for the component it resolves to; `attrs`, the same props checked as attributes, when its name is a custom element name, which renders as that element when nothing resolves it; `children`, its default slot; `slots`, each named slot's nodes by name, from its `["template", { slot }, …]` children, `slot: "default"` joining `children`); only a lowercase HTML attribute name (`/^[a-z][a-z0-9-]*$/`) or `xlink:href` becomes an attribute, never `on…`, `style`, `key` or `ref`, so no library reads one as a DOM property (`innerHTML`, `prop:x`); `href`, `src` and the other URL attributes are checked against `app.linkProtocols` (`#` for an `href`, empty otherwise) and percent-encoded as `Bun.markdown.html` writes them; `attrs` values are not HTML-escaped, `true` is a bare attribute. A task-list item gets its checkbox, a `pre`'s `language` becomes the `code`'s class, `math` is `x-equation`, an `html` node is `{ html }` with its raw HTML under `{ html: true }` and left out otherwise. With `components`, the components the renderer resolves by name, a component node whose name is not an own key of it logs `[markdown] no component for "alert"` once per name and per process; a renderer then writes its default slot (or the custom element). `markdownLink(view)` gives `{ to, attrs }` for an `a` whose `href` is an app path (`/…`, not `//…`), which a renderer writes as its `Link`; `undefined` for any other element.
+The nodes every `MarkdownRenderer` and `renderMarkdownAst` write for a Markdown AST node, a list of nodes or a document (its `ast`), with the safety rules applied once: only the Markdown elements and custom element names become elements, any other tag becomes a component node (`MdViewComponent`: `props` as written, for the component it resolves to; `attrs`, the same props checked as attributes, when its name is a custom element name, which renders as that element when nothing resolves it; `children`, its default slot; `slots`, each named slot's nodes by name, from its `["template", { slot }, …]` children, `slot: "default"` joining `children`; a `template` anywhere else is its children), and a value that is no node gives nothing; only a lowercase HTML attribute name (`/^[a-z][a-z0-9-]*$/`) or `xlink:href` becomes an attribute, never `on…`, `children`, `style`, `key` or `ref`, so no library reads one as a DOM property (`innerHTML`, `prop:x`); `href`, `src` and the other URL attributes are checked against `app.linkProtocols` (`#` for an `href`, empty otherwise) and percent-encoded as `Bun.markdown.html` writes them; `attrs` values are not HTML-escaped, `true` is a bare attribute. A task-list item gets its checkbox, a `pre`'s `language` becomes the `code`'s class, `math` is `x-equation`, an `html` node is `{ html }` with its raw HTML under `{ html: true }` and left out otherwise. With `components`, the components the renderer resolves by name, a component node whose name is not an own key of it logs `[markdown] no component for "alert"` once per name and per process; a renderer then writes its default slot (or the custom element). `markdownLink(view)` gives `{ to, attrs }` for an `a` whose `href` is an app path (`/…`, not `//…`), which a renderer writes as its `Link`; `undefined` for any other element.
 
 ```ts
 type MdView = string | MdViewElement | MdViewHtml | MdViewComponent
@@ -319,6 +319,45 @@ function markdownProse<Component>(
   options?: MarkdownProseOptions,
 ): { value: MdNode | MdNode[] | { ast: MdRoot }; components: Record<string, Component> }
 ```
+
+### `hamur/adapter/documents`, `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`
+
+Import from `hamur/adapter/documents`, a separate entry so that only a page that renders a document holds this code: a module `hamur/adapter` exports is in the browser's first files once one page of the app uses it.
+
+How an adapter's `MarkdownRenderer` finds the components a document names. `#hamur/markdown-components` default-exports a `DocumentFiles`: a loader for each `app/components/content/<PascalName>.<ext>` of the app and its layers, by Markdown name. The adapter's `./markdown` module imports it and calls `documentFiles(list)` once, marked `/* @__PURE__ */`; it returns the list, which the documents load from until another one is given. An adapter of an island library gets an empty list: its islands take components from the `components` prop.
+
+`documentComponents(app, value, files, given)` gives the components to render `value` with: each own key of `given` that is not `undefined`, then each file the document names that is loaded. `loading` is set while one still loads, the same promise for the same document until it settles; render the document once it did, and keep the previous one on screen until then. `given: false` gives none. On the server `renderInPasses` renders again after `loading`, and the document gets the stylesheet and the preload of each file taken, so pass the render's `app`.
+
+`loadDocument(value)` loads the files of a document ahead of its render, as a loader that fetches one does; it resolves at once while no module with a renderer ran.
+
+```ts
+type DocumentFiles = Readonly<Record<string, () => Promise<{ default: unknown }>>>
+interface DocumentComponents<Component> {
+  components: Record<string, Component>
+  loading?: Promise<void>
+}
+
+function documentFiles(list: DocumentFiles): DocumentFiles
+function documentComponents<Component>(
+  app: AppContext | undefined,
+  value: MdNode | MdNode[] | { ast: MdRoot },
+  files: DocumentFiles,
+  given: Readonly<Record<string, Component>> | false | undefined,
+): DocumentComponents<Component>
+function loadDocument(value: MdNode | MdNode[] | { ast: MdRoot }): Promise<void>
+```
+
+### `documentReady`
+
+The promise of the files the page's payload names while they load, and `undefined` when there are none. The browser's entry waits for them before it hydrates; a part that hydrates later, such as `defineLazyHydrationComponent`, awaits `documentReady()` after its own loader. It never rejects: a file that did not load is reported, and its name renders as an unknown one.
+
+```ts
+function documentReady(): Promise<void> | undefined
+```
+
+### `@hamur/adapter-<library>/markdown-tree`
+
+`MarkdownTree` and `MarkdownTreeProps`: the renderer below `MarkdownRenderer`, which renders `value` with the `components` it is given and looks up no file. The module of a Markdown page (`markdownComponent.module`) imports it with the components the page names, so a Markdown page brings no list into the browser.
 
 ### `writeMarkdownView`, `WriteMarkdownOptions`
 
@@ -824,7 +863,7 @@ interface ServerIslandRender {
 
 ### `mergeMappings`, `MapPiece`
 
-Import from `hamur/adapter/dev`. For a build plugin that joins several compiled parts into one module for Bun, such as a script and a template. It merges the source maps of the parts into one `mappings` string over a single source file, for the inline map the plugin ends its `contents` with (`//# sourceMappingURL=data:application/json;base64,…`). In dev, the error overlay maps a position through that inline map to the original file, line and code frame. Each piece is a part's `map` (only its `mappings` is read) with the zero-based `line` of the module where the part starts and, when the part is cut out of the original file, the zero-based `sourceLine` and `sourceColumn` where it starts there.
+Import from `hamur/adapter/dev`. For a build plugin that joins several compiled parts into one module for Bun, such as a script and a template. It merges the source maps of the parts into one `mappings` string over a single source file, for the inline map the plugin ends its `contents` with (`//# sourceMappingURL=data:application/json;base64,…`). In dev, the error overlay maps a position through that inline map to the original file, line and code frame; a production build follows it when it writes maps, so name the one source from the folder of the file (`["page.vue"]`). Each piece is a part's `map` (only its `mappings` is read) with the zero-based `line` of the module where the part starts and, when the part is cut out of the original file, the zero-based `sourceLine` and `sourceColumn` where it starts there.
 
 ```ts
 interface MapPiece {

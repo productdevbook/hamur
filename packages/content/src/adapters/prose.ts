@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { markdownProse } from "hamur/adapter"
 import type { MdRoot } from "hamur/markdown"
-import { prose as files } from "#hamur/markdown-components"
+import { prose as files } from "#hamur/markdown-prose"
 import type { PageFields } from "../types.ts"
 import { DiagnosticError } from "hamur/adapter"
 import { HAMUR_E5375 } from "../diagnostics/HAMUR_E5375.ts"

@@ -33,7 +33,6 @@ import type {
 } from "./types.ts"
 import { HAMUR_W6604 } from "./diagnostics/HAMUR_W6604.ts"
 import { HAMUR_W6605 } from "./diagnostics/HAMUR_W6605.ts"
-import { HAMUR_W6606 } from "./diagnostics/HAMUR_W6606.ts"
 
 /** Hooks that need Vite's server, an HTML entry or a bundle; a plugin with one is warned about once per hook. */
 const NOT_RUN = [
@@ -289,10 +288,7 @@ function resolveFilter(filter: RegExp): RegExp {
 
 const escape = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&")
 
-/**
- * Relative and absolute imports with a query, or with an extension neither Bun nor the adapter (`.vue`) loads.
- * Bun's dev bundler runs a module again on each hot update of its importer once an `onResolve` matched the import.
- */
+/** Relative and absolute imports with a query, or with an extension neither Bun nor the adapter (`.vue`) loads. */
 function claimFilter(adapterExtensions: string[]): RegExp {
   const loaded = [...SCRIPT_OR_DATA, ...adapterExtensions].map((extension) => escape(extension.slice(1)))
   return new RegExp(`^(?:\\.{1,2}/|/)(?:.*[?#]|.*\\.(?!(?:${loaded.join("|")})$)[^./]+$)`)
@@ -390,13 +386,16 @@ function bunPlugin(name: string, plugins: VitePluginLike[], runtime: Runtime, id
           return undefined
         })
       }
-      // Bun 1.4.4 reports a vite-namespace importer as namespace file, and never runs a namespace-scoped onResolve for its imports.
-      // Bun's dev bundler resolves them itself, and an onResolve for every import would load React a second time on a hot update.
-      if (resolvers.length && loaders.length && (ssr || !runtime.hamur.options.dev)) {
-        build.onResolve({ filter: resolveFilter(/.*/) }, (args) => {
+      if (resolvers.length && loaders.length) {
+        // Relative imports only in the dev client: Bun.resolveSync picks a package's server build, a second copy beside the browser build Bun picks for the app.
+        const filter = !ssr && runtime.hamur.options.dev ? /^\.{1,2}\// : resolveFilter(/.*/)
+        build.onResolve({ filter, namespace: NAMESPACE }, (args) => {
+          // Every `fromVite` module has this namespace.
           if (!ids.has(args.importer)) return undefined
           const first = [...ids.importersOf(args.importer)][0]
           const from = [args.path.startsWith(".") && first ? dirname(first) : root]
+          if (args.path.startsWith(".") && isAbsolute(args.importer))
+            from.unshift(dirname(args.importer.split("?")[0]!))
           const adapter = runtime.hamur.adapter?.serverEntry
           if (adapter && !args.path.startsWith(".")) {
             try {
@@ -556,15 +555,9 @@ async function setupPlugins(option: VitePluginOption, hamur: HamurContext, name:
     await hook.handler.call(pluginContext(plugin.name, runtime), view)
     await runtime.settle()
   }
-  for (const plugin of plugins) {
+  for (const plugin of plugins)
     for (const hook of NOT_RUN)
       if (plugin[hook] !== undefined) log.warn(diagnostic(HAMUR_W6605, { plugin: JSON.stringify(plugin.name), hook }))
-    const resolveId = hookOf(plugin.resolveId)
-    if (hamur.options.dev && resolveId && narrowest(resolveId.filter?.id).source === ".*") {
-      hamur.options.devServer.hmr = false
-      log.warn(diagnostic(HAMUR_W6606, { plugin: JSON.stringify(plugin.name) }))
-    }
-  }
   const ids = new Ids()
   const bun = bunPlugin(name ?? plugins[0]!.name, plugins, runtime, ids)
   if (bun) addBunPlugin(bun)

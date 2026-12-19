@@ -1,14 +1,31 @@
-import { setDbStore, type DbStore } from "@hamur/content/db"
+import { setDbStore, type DbStore, type QueriedCollection } from "@hamur/content/db"
 import { runtimeName, type HamurContext } from "hamur/kit"
+import type { ParseMarkdownOptions } from "hamur/markdown"
 import { D1_MAX_VALUES } from "../server/d1.ts"
-import { createEntryStore } from "../server/entries.ts"
+import { createEntryCheck, createEntryStore } from "../server/entries.ts"
 import { createMediaUrls } from "../server/media-url.ts"
 import { mediaOf } from "../server/media.ts"
 import type { ResolvedCmsOptions } from "../types.ts"
+import { readBlocks } from "./blocks.ts"
 import { connectionOf, dbCli } from "./db.ts"
 import type { EntriesPlugin } from "./door.ts"
+import { contentCollections } from "./search.ts"
 
 type Databases = { use(name: string): import("@hamur/db").Database; close(): Promise<void> }
+
+/** The `markdown` options and `site.url` the fields made from a row's body follow; highlighting and plugins run on files alone. */
+export function rowMarkdown({ options: { markdown, site } }: HamurContext): ParseMarkdownOptions {
+  const { toc, contentHeading, wordsPerMinute, externalLinks, headingLinks, headingLinkDepth } = markdown
+  return {
+    toc,
+    contentHeading,
+    wordsPerMinute,
+    externalLinks,
+    headingLinks,
+    headingLinkDepth,
+    ...(site?.url === undefined ? {} : { siteUrl: site.url }),
+  }
+}
 
 /**
  * On a server preset and under `hamur dev` the rows are read at run time, through the door's plugin. A static build reads the
@@ -45,17 +62,27 @@ export function setupEntries(
         }
         const databases = (opened = (await prerenderDatabases(hamur))!)
         const urls = createMediaUrls(baseURL)
+        const blocks = await readBlocks(hamur)
+        const schemas = new Map(blocks.map(({ name, schema }) => [name, schema]))
+        const database = () => databases.use(connection)
         return createEntryStore({
-          database: () => databases.use(connection),
+          database,
           media: () => ({
             baseURL,
+            schemaOf: (tag) => schemas.get(tag),
             read: async (ids) => {
-              const files = await mediaOf({ db: databases.use(connection), tenant: "base", urls }, ids)
+              const files = await mediaOf({ db: database(), tenant: "base", urls }, ids)
               for (const { url } of files.values()) shown.add(url)
               return files
             },
           }),
           request: async () => ({ tenant: "base", drafts: false, now: new Date() }),
+          app: (await contentCollections(hamur.options.rootDir)) as Record<string, Pick<QueriedCollection, "type">>,
+          markdown: rowMarkdown(hamur),
+          check: createEntryCheck(database, {
+            list: blocks,
+            schemas: Object.fromEntries(blocks.map(({ name, propsSchema }) => [name, propsSchema])),
+          }),
         })
       })())
     setDbStore({

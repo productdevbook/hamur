@@ -1,7 +1,7 @@
 import { logClient } from "../app/client-log.ts"
 import { blockedScheme } from "../shared/url.ts"
-import { childrenOf, type MdElement, type MdNode, type MdProps, type MdRoot } from "./ast.ts"
-import { MARKDOWN_TAGS } from "./walk.ts"
+import { childrenOf as itemsOf, type MdElement, type MdNode, type MdProps, type MdRoot } from "./ast.ts"
+import { isMarkdownComponent, isMarkdownNode, MARKDOWN_TAGS, markdownNodes } from "./nodes.ts"
 
 /** What every Markdown renderer writes for one node: text, an element with checked attributes, raw HTML, or a component node. */
 export type MdView = string | MdViewElement | MdViewHtml | MdViewComponent
@@ -34,8 +34,9 @@ export interface MdViewComponent {
 const URL_KEPT = /[A-Za-z0-9\-_.+!*(),%#@?=;:/$~&']/
 const CUSTOM_ELEMENT = /^[a-z][a-z\d._]*-[a-z\d._-]*$/
 const ATTRIBUTE = /^[a-z][a-z0-9-]*$/
-const NOT_ATTRIBUTES = new Set(["style", "key", "ref"])
-const URL_ATTRIBUTES = new Set([
+// `children` is the content of a prose component, which the html adapter writes as HTML.
+export const NOT_ATTRIBUTES: ReadonlySet<string> = new Set(["style", "key", "ref", "children"])
+export const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
   "href",
   "src",
   "xlink:href",
@@ -53,18 +54,28 @@ const encoder = new TextEncoder()
 export interface MarkdownViewOptions {
   /** Keep `html` nodes as raw HTML; without it they are left out, so an AST read at run time cannot write markup. */
   html?: boolean
-  /** The components the renderer resolves by name; a component node whose name it lacks logs `[markdown] no component for "<name>"` once per name. */
+  /** The components the renderer resolves by name; a component node whose name it lacks logs `[markdown] no component for "<name>"` once per name, but in a production browser. */
   components?: Readonly<Record<string, unknown>>
 }
 
 const unresolved = new Set<string>()
 
+/** Says once per name that no component renders it, until the list of files changes; never in a visitor's browser. */
+export function warnUnresolved(name: string, advice = ""): void {
+  if ((import.meta.dev === false && typeof document !== "undefined") || unresolved.has(name)) return
+  unresolved.add(name)
+  logClient("warn", `[markdown] no component for "${name}"${advice}`)
+}
+
+export const forgetUnresolved = (): void => unresolved.clear()
+
+/** The key a prose component has in the `components` a renderer reads; a colon keeps it clear of every Markdown component name. */
+export const proseKey = (tag: string): string => `prose:${tag}`
+export const isProseKey = (tag: string): boolean => tag.startsWith("prose:")
+
 /** The nodes to render for a Markdown AST node, a list of nodes or a document (its `ast`); `root` gives its children. */
 export function markdownView(value: MdNode | MdNode[] | { ast: MdRoot }, options: MarkdownViewOptions = {}): MdView[] {
-  const view = (node: MdNode) => viewOf(node, options)
-  if (isDocument(value)) return view(value.ast)
-  if (isElement(value) || typeof value === "string") return view(value)
-  return value.flatMap(view)
+  return markdownNodes(value).flatMap((node) => viewOf(node, options))
 }
 
 /** The `to` and the other attributes of an `a` a renderer writes as its `Link`: an `href` that is an app path (`/…`, not `//…`). */
@@ -73,19 +84,7 @@ export function markdownLink(view: MdViewElement): { to: string; attrs: Record<s
   return view.tag === "a" && typeof href === "string" && INTERNAL.test(href) ? { to: href, attrs } : undefined
 }
 
-function isDocument(value: MdNode | MdNode[] | { ast: MdRoot }): value is { ast: MdRoot } {
-  return typeof value === "object" && value !== null && !Array.isArray(value) && Array.isArray(value.ast)
-}
-
-function isElement(node: MdNode | MdNode[]): node is MdElement {
-  return (
-    Array.isArray(node) &&
-    typeof node[0] === "string" &&
-    typeof node[1] === "object" &&
-    node[1] !== null &&
-    !Array.isArray(node[1])
-  )
-}
+const childrenOf = (node: MdElement): MdNode[] => itemsOf(node).filter(isMarkdownNode)
 
 function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
   if (typeof node === "string") return [node]
@@ -94,6 +93,8 @@ function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
   const view = (child: MdNode) => viewOf(child, options)
   const children = (): MdView[] => childrenOf(node).flatMap(view)
   switch (tag) {
+    // A slot is the direct child of a component, which reads it there; any other `template` is its content.
+    case "template":
     case "root":
       return children()
     case "html":
@@ -144,18 +145,18 @@ function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
       return [{ tag: "x-equation", attrs: {}, children: children() }]
   }
   if (MARKDOWN_TAGS.has(tag)) return [{ tag, attrs: attributes(props), children: children() }]
-  if (options.components && !Object.hasOwn(options.components, tag) && !unresolved.has(tag)) {
-    unresolved.add(tag)
-    logClient("warn", `[markdown] no component for "${tag}"`)
-  }
+  const isResolved = isMarkdownComponent(tag) || isProseKey(tag)
+  if (options.components && !(isResolved && Object.hasOwn(options.components, tag))) warnUnresolved(tag)
   const content: MdView[] = []
   const slots: Record<string, MdView[]> = Object.create(null)
   for (const child of childrenOf(node)) {
-    const slot = typeof child !== "string" && child[0] === "template" ? child[1].slot : undefined
+    const slot =
+      isMarkdownComponent(tag) && typeof child !== "string" && child[0] === "template" ? child[1].slot : undefined
     if (typeof child === "string" || typeof slot !== "string") content.push(...view(child))
     else if (slot === "default") content.push(...childrenOf(child).flatMap(view))
     else (slots[slot] ??= []).push(...childrenOf(child).flatMap(view))
   }
+  if (!isResolved) return CUSTOM_ELEMENT.test(tag) ? [{ tag, attrs: attributes(props), children: content }] : content
   return [
     {
       component: tag,
@@ -169,7 +170,7 @@ function viewOf(node: MdNode, options: MarkdownViewOptions): MdView[] {
 
 /**
  * Props as attributes: lowercase HTML attribute names and `xlink:href` only, so no library reads one as a DOM property
- * (`innerHTML`, `prop:x`, `.x`) or as `style`, `key` or `ref`; no event handler; URL values checked and encoded as `Bun.markdown.html` writes them.
+ * (`innerHTML`, `prop:x`, `.x`) or as `style`, `key`, `ref` or `children`; no event handler; URL values checked and encoded as `Bun.markdown.html` writes them.
  */
 function attributes(props: MdProps): Record<string, string | true> {
   const out: Record<string, string | true> = {}

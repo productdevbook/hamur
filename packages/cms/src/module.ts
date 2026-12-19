@@ -4,8 +4,10 @@ import { checkSearchCollections, setupSearch } from "./build/search.ts"
 import { setupMedia } from "./build/media.ts"
 import { setupMigrations } from "./build/migrations.ts"
 import { setupEntries } from "./build/entries.ts"
+import { setupBlocks } from "./build/blocks.ts"
 import { setupDoor } from "./build/door.ts"
 import { isSeparate, setupAdmin } from "./build/admin.ts"
+import { setupOpenAPI } from "./build/openapi.ts"
 import { setupTagIndex } from "./build/tag-index.ts"
 import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
@@ -25,6 +27,7 @@ export default defineModule<CmsOptions>({
     requireModules()
     setupMigrations(options, hamur)
     const entries = setupEntries(options, hamur)
+    setupBlocks()
     setupTagIndex(hamur)
     setupTenancy(options, hamur)
     setupDoor(
@@ -37,6 +40,7 @@ export default defineModule<CmsOptions>({
       setupAdmin(options, hamur),
     )
     await setupPublish(options, hamur)
+    setupOpenAPI(hamur)
     setupSearch(options, hamur)
     addAppEvents(createResolver(import.meta.url).resolve("./events.ts"))
     await setupOutputs(hamur)

@@ -12,12 +12,14 @@ import { mediaPage } from "./media.ts"
 import { menusPage } from "./menus.ts"
 import { redirectsPage } from "./redirects.ts"
 import { settingsPage } from "./settings.ts"
+import { allSitesLink } from "./sites.ts"
 import { usersPage } from "./users.ts"
 
 export type AdminPage =
   | { name: "dashboard" }
   | { name: "list"; collection: string }
   | { name: "entry"; collection: string; id: string }
+  | { name: "new"; collection: string }
   | { name: "collections" }
   | { name: "media" }
   | { name: "menus" }
@@ -37,6 +39,7 @@ export function pageOf(base: string, pathname: string): AdminPage {
   if (page) return { name: page }
   if (parts[0] === "c" && parts.length === 2) return { name: "list", collection: parts[1]! }
   if (parts[0] === "c" && parts.length === 3) return { name: "entry", collection: parts[1]!, id: parts[2]! }
+  if (parts[0] === "new" && parts.length === 2) return { name: "new", collection: parts[1]! }
   return { name: "missing" }
 }
 
@@ -64,6 +67,10 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
       ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
       ...(state.can.includes("Cms::users") ? [link("Users", "/users")] : []),
       link("Settings", "/settings"),
+      ...(state.platformRole
+        ? [el(doc, "li", {}, [el(doc, "a", { href: `${state.base}/platform` }, ["Platform"])])]
+        : []),
+      ...(state.allSites === undefined ? [] : [el(doc, "li", {}, [allSitesLink(doc, state.allSites)])]),
     ])
   const nav = el(doc, "nav", { "aria-label": "Admin" }, [links()])
   let writes = 0
@@ -92,7 +99,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     const own = ++shows
     const page = pageOf(state.base, view.location.pathname)
     const collection =
-      page.name === "list" || page.name === "entry"
+      page.name === "list" || page.name === "entry" || page.name === "new"
         ? state.collections.find(({ name }) => name === page.collection)
         : undefined
     const context = { doc, api, base: state.base, open, separate: state.separate === true }
@@ -123,11 +130,21 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                         api,
                         editable: state.can.includes("Cms::settings"),
                         collections: state.collections,
+                        domains: state.domains === true,
                       }).element
                     : collection && page.name === "list"
                       ? listPage({ ...context, collection }).element
-                      : collection && page.name === "entry"
-                        ? editorPage({ ...context, collection, id: page.id, media }).element
+                      : collection && (page.name === "entry" || page.name === "new")
+                        ? editorPage({
+                            ...context,
+                            collection,
+                            blocks: state.blocks,
+                            media,
+                            ...(page.name === "entry" ? { id: page.id } : {}),
+                            created: (path) => {
+                              if (own === shows) view.history.replaceState(null, "", `${state.base}${path}`)
+                            },
+                          }).element
                         : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }

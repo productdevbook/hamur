@@ -12,7 +12,7 @@ export function dockerRuntime(preset: string): DockerRuntime {
   return name
 }
 
-const RUN_IMAGE: Record<DockerRuntime, string> = { bun: "oven/bun:1.4-slim", node: "node:24-slim" }
+const RUN_IMAGE: Record<DockerRuntime, string> = { bun: "oven/bun:1.5-slim", node: "node:24-slim" }
 
 export interface DockerOptions {
   /** `server.http3` or `HAMUR_HTTP3` at build time. */
@@ -44,7 +44,7 @@ export const probe = (runtime: DockerRuntime, https = false) =>
 
 /** `http3` adds the UDP port beside the TCP one; only the bun runtime reads `server.http3`. */
 export function dockerfile(runtime: DockerRuntime, { http3 = false, https = false }: DockerOptions = {}): string {
-  return `FROM oven/bun:1.4 AS build
+  return `FROM oven/bun:1.5 AS build
 WORKDIR /app
 COPY package.json bun.lock* ./
 RUN bun install --frozen-lockfile

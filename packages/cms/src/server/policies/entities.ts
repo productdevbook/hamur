@@ -2,13 +2,13 @@
 import { connection } from "#hamur/cms/publish"
 import { useDatabase } from "@hamur/db/server"
 import { defineEntities, useSiteConfig } from "hamur/server"
-import { sessionUser } from "../admin/session-user.ts"
+import { requestUser } from "../admin/session-user.ts"
 import { appFiles } from "../app-files.ts"
 import { createFacts } from "../facts.ts"
 
 const facts = createFacts({
   database: () => useDatabase(connection),
-  user: sessionUser,
+  user: requestUser,
   tenant: (event) => useSiteConfig(event).tenant,
   files: appFiles,
 })

@@ -1,5 +1,7 @@
-import { expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import { join } from "node:path"
+import { documentComponents, documentFiles } from "hamur/adapter/documents"
+import { currentState } from "./context.ts"
 import { Await, ErrorBoundary, onPrehydrate, useData } from "./index.ts"
 import { render } from "./runtime/server.ts"
 import { FakeElement, parseHTML } from "../../../tests/utils/fake-dom.ts"
@@ -108,6 +110,84 @@ test("a streamed html page sends each fallback in <hamur-defer> first, then each
   expect(
     body.descendants().filter((node) => node.localName === "hamur-defer" || node.localName === "template"),
   ).toEqual([])
+})
+
+describe("a document in a deferred part whose component is not loaded yet", () => {
+  const handlerOf = (load: () => Promise<{ default: () => string }>, rules: object = {}, options: object = {}) => {
+    const files = documentFiles({ alert: load })
+    const Page = () =>
+      `<main>${Await(delay(20, "ready"), {
+        fallback: "<p>Loading</p>",
+        then: () => {
+          const { components, loading } = documentComponents<() => string>(
+            currentState()!.app,
+            ["root", {}, ["alert", {}]],
+            files,
+            undefined,
+          )
+          return loading ? "" : components.alert!()
+        },
+      })}</main>`
+    const logged: string[] = []
+    const handler = createAppHandler({
+      routes: [pageRoute(Page, () => ({}))],
+      adapter: { render },
+      rootId: "app",
+      manifest: MANIFEST,
+      routeRules: { "/": rules },
+      writeLine: (_level: string, line: string) => void logged.push(line),
+      ...options,
+    })
+    const html = async (signal?: AbortSignal) =>
+      (await handler.fetch(new Request("http://localhost/", { headers: { accept: "text/html" }, signal }))).text()
+    return { html, logged }
+  }
+  const alert = async () => {
+    await delay(10, undefined)
+    return { default: () => "<aside>alert</aside>" }
+  }
+
+  test("a streamed part waits for the file", async () => {
+    expect(await handlerOf(alert).html()).toContain(
+      '<template data-hamur-defer="hamur-d0"><aside>alert</aside></template>',
+    )
+  })
+
+  test("an answer sent whole waits for the file", async () => {
+    expect(await handlerOf(alert, { stream: false }).html()).toContain("<main><aside>alert</aside></main>")
+  })
+
+  test("a file that never loads leaves the fallback after app.streamTimeout, streamed or sent whole", async () => {
+    for (const rules of [{}, { stream: false }]) {
+      const { html } = handlerOf(() => new Promise(() => {}), rules, { streamTimeout: 100 })
+      const answer = await html()
+      expect(answer).toContain("<p>Loading</p>")
+      expect(answer).toEndWith("</body></html>")
+      expect(answer).not.toContain("<template")
+    }
+  })
+
+  test("an aborted request ends the wait for a file", async () => {
+    for (const rules of [{}, { stream: false }]) {
+      const asked = Promise.withResolvers<void>()
+      const load = () => (asked.resolve(), new Promise<never>(() => {}))
+      // The default app.streamTimeout (10 s) is longer than this test may take.
+      const { html } = handlerOf(load, rules)
+      const controller = new AbortController()
+      const answer = html(controller.signal).catch(() => "aborted")
+      await asked.promise
+      controller.abort()
+      await answer
+    }
+  })
+
+  test("a file that fails leaves the fallback and is logged", async () => {
+    const { html, logged } = handlerOf(() => Promise.reject(new Error("alert broke")))
+    const answer = await html()
+    expect(answer).toContain("<p>Loading</p>")
+    expect(answer).not.toContain("<template")
+    expect(logged.join("\n")).toContain("alert broke")
+  })
 })
 
 test("an onPrehydrate in a streamed deferred part writes its nonce script after its element inside the part's template", async () => {

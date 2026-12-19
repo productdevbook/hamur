@@ -6,6 +6,7 @@ export function purgeSecret(secret: Secret, where: string): string {
 }
 
 const DETAIL_LENGTH = 300
+const CALL_TIMEOUT = 10_000
 
 /**
  * Posts `tags` in batches of at most `size`, one after another, each as `body(batch)` with the bearer token. A call that
@@ -29,6 +30,7 @@ export async function postPurge(
         method: "POST",
         headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
         body: JSON.stringify(body(batch)),
+        signal: AbortSignal.timeout(CALL_TIMEOUT),
       })
     } catch (error) {
       fail(new Error(`${host} could not be reached for ${what}`, { cause: error }))

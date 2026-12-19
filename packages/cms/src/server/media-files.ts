@@ -1,5 +1,6 @@
 import type { BlobStore } from "@hamur/blob"
 import type { Database } from "@hamur/db"
+import type { ImageBlobAnswer } from "@hamur/image"
 import { createError, readBodyStream, signURL, verifySignedURL, type HamurEvent } from "hamur/server"
 import { extensionOf, showsInline } from "./media-type.ts"
 import { MEDIA_ROUTE, mediaFileName, type MediaUrls } from "./media-url.ts"
@@ -88,14 +89,17 @@ export function createMediaFiles({ db, store, tenant, urls, baseURL, presigns }:
     images: {
       /**
        * The blob path of a picture the endpoint makes, judged by its row before any byte is read: of the request's own site, complete, not in
-       * the trash, and at no version it has not had. An earlier version is made from the current bytes.
+       * the trash, and at no version it has not had. An earlier version is made from the current bytes. The row says the same to every visitor of
+       * the site, so the answer is public, as the file itself is.
        */
-      async allow(key: string, event: HamurEvent): Promise<string | false> {
+      async allow(key: string, event: HamurEvent): Promise<ImageBlobAnswer> {
         const { id, version, extension } = mediaFileName(key) ?? {}
         if (id === undefined || version === undefined) return false
         const file = await servedMedia(db(), tenant(event), id)
         if (!file || version > file.version || !urls().made(file)) return false
-        return version < file.version || extension === extensionOf(file.type) ? file.key : false
+        return version < file.version || extension === extensionOf(file.type)
+          ? { pathname: file.key, public: true }
+          : false
       },
       get: (pathname: string): Promise<Blob | undefined> => store().get(pathname),
     },

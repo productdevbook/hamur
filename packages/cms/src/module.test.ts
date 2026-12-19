@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { accessFingerprint, diagnostic, servesTenants } from "hamur/kit"
 import { createContext } from "../../hamur/src/build/context.ts"
+import { handlerRouteRecords } from "../../hamur/src/build/functions.ts"
 import { createApp, type FakeApp } from "../../../tests/utils/app.ts"
 import { loadMigrations } from "../../db/src/build/migrations.ts"
 import openBunSqlite from "../../db/src/connectors/bun-sqlite.ts"
@@ -178,6 +179,7 @@ test(
         "cms:0009_retries.sql",
         "cms:0010_settings_version.sql",
         "cms:0011_end_announced.sql",
+        "cms:0012_domain_claims.sql",
         "cms:0013_media_uploads.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
@@ -198,6 +200,7 @@ test(
         "cms:0009",
         "cms:0010",
         "cms:0011",
+        "cms:0012",
         "cms:0013",
       ])
     } finally {
@@ -436,6 +439,9 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
   expect(await appCmsTable([found[0]!, found[1]!], root)).toBeUndefined()
 })
 
+const CONTENT_HANDLERS =
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsEntryOther"
+
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
 
@@ -451,6 +457,8 @@ test(
     const source = await hamur.vfs.source("#hamur/cms/admin", "server")
     expect(source).toContain('import { redirect } from "#hamur/auth/guards";')
     expect(source).toContain("export const login = redirect.login;")
+    expect(source).toContain('import { accessTokens } from "#hamur/auth/access-tokens";')
+    expect(source).toContain("export const takesTokens = accessTokens !== undefined;")
     expect(source).toMatch(/^import contentConfig from ".*content\.config\.ts";$/m)
     expect(source).toContain(
       'export const schemas = Object.fromEntries(["posts","authors"].map((name) => [name, contentConfig.collections[name].schema]).filter(([, schema]) => schema));',
@@ -467,11 +475,13 @@ test(
     ])
     expect(source).toContain('export const connection = "default";')
     expect(source).toContain("export const maxRows = 5000;")
-    expect(await hamur.vfs.source("#hamur/cms/files", "server")).toContain("export { store };")
+    const files = await hamur.vfs.source("#hamur/cms/files", "server")
+    expect(files).toContain("export { store };")
+    expect(files).toMatch(/^export const markdown = \{.*\};$/m)
     expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain('export const trailingSlash = "ignore";')
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain(
-      'export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsEntries, cmsMedia, cmsMediaUpload } from "./admin.ts";',
+      `export { cmsAdmin, cmsAdminApi, cmsAdminPages, cmsMedia, cmsMediaUpload, ${CONTENT_HANDLERS} } from "./admin.ts";`,
     )
     expect(door).toContain('import { adminFrames } from "./admin.ts";')
     expect(door).toContain('plugins: [warnTagIndex, previewHook, installEntries("default"), adminFrames]')
@@ -536,9 +546,13 @@ test(
     const door = await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text()
     expect(door).toContain('middleware: [cmsStep, { route: "/edit/handoff", handler: handoffStep }]')
     expect(door).not.toContain("previewHook")
+    expect(await hamur.vfs.source("#hamur/cms/tenancy", "server")).toContain(
+      'export const tenancy = {"baseDomain":"sites.example.com","signup":true,"plan":"free","plans":{"free":"rows"},"isolation":"rows"};',
+    )
     const plain = await createContext({ rootDir: (await appOf(Object.values(CALLS))).root })
     expect(servesTenants(plain)).toBe(false)
     const plainDoor = await Bun.file(join(plain.options.buildDir, "cms/server/door.ts")).text()
+    expect(await plain.vfs.source("#hamur/cms/tenancy", "server")).toContain("export const tenancy = undefined;")
     expect(plainDoor).toContain("middleware: [cmsStep]")
     expect(plainDoor).toContain("plugins: [warnTagIndex, previewHook")
   },
@@ -570,13 +584,14 @@ test(
     const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
     const { cmsAdminHandlers, cmsDoor } = await import("./build/door.ts")
     expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
-      'import { adminApi, adminPage, mediaFile, mediaUpload } from "./a.ts";\nimport { entriesApi } from "./e.ts";',
+      `import { adminApi, adminPage, mediaFile, mediaUpload } from "./a.ts";\nexport { adminFrames } from "./a.ts";\nexport { ${CONTENT_HANDLERS} } from "./e.ts";`,
     )
     expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" })).not.toContain(
       "cmsAdmin",
     )
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
+    expect(await fixed.vfs.source("#hamur/cms/admin", "server")).toContain('export const connection = "default";')
     const door = await Bun.file(join(fixed.options.buildDir, "cms/server/door.ts")).text()
     expect(door).not.toContain("cmsAdmin")
     expect(door).toContain('export { cmsMedia } from "./media.ts";')
@@ -584,6 +599,38 @@ test(
     expect(media).toContain('route: "/_hamur/cms/media/:file"')
     expect(media).not.toContain("mediaUpload")
     expect(await fixed.vfs.source("#hamur/cms/media", "server")).toContain("export const isStatic = true;")
+  },
+  TIMEOUT,
+)
+
+test(
+  "the routes of /api/_cms/ are the app's, and its OpenAPI document declares the access token they name",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", { "content.config.ts": ADMIN_CONFIG })
+    const hamur = await createContext({ rootDir: app.root, overrides: { server: { openapi: true } } })
+    const routes = handlerRouteRecords(hamur)
+      .filter(({ path }) => path.startsWith("/api/_cms/"))
+      .map(({ method, path }) => `${method} ${path}`)
+    expect(routes.sort()).toEqual([
+      "DELETE /api/_cms/:collection/:id",
+      "GET /api/_cms/**:path",
+      "GET /api/_cms/:collection",
+      "GET /api/_cms/:collection/:id",
+      "GET /api/_cms/media",
+      "PATCH /api/_cms/:collection/:id",
+      "POST /api/_cms/:collection",
+      "POST /api/_cms/:collection/:id/publish",
+      "POST /api/_cms/:collection/:id/restore",
+      "POST /api/_cms/:collection/:id/unpublish",
+      "POST /api/_cms/media",
+      "POST /api/_cms/media/:id/cancel",
+      "POST /api/_cms/media/:id/complete",
+    ])
+    expect(hamur.options.server.openapi).toMatchObject({
+      components: { securitySchemes: { accessToken: { type: "http", scheme: "bearer" } } },
+    })
+    const plain = await createContext({ rootDir: app.root })
+    expect(plain.options.server.openapi).toBeFalsy()
   },
   TIMEOUT,
 )
@@ -693,6 +740,37 @@ test(
   TIMEOUT,
 )
 
+/** A Standard Schema whose props must hold `type`. */
+const PROPS = `export const propsSchema = { "~standard": { version: 1, vendor: "test",
+  validate: (value) => (typeof value.type === "string" ? { value } : { issues: [{ message: "Expected a string", path: ["type"] }] }),
+  jsonSchema: { input: () => ({ type: "object", properties: { type: { type: "string" } } }), output: () => ({}) } } }\n`
+
+test(
+  "#hamur/cms/blocks has each component of components/content/ that exports a propsSchema, in it or in its .props.ts",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "app/components/content/Callout.ts": `${PROPS}export default () => ""\n`,
+      "app/components/content/my-card.ts": 'export default () => ""\n',
+      "app/components/content/my-card.props.ts": PROPS,
+      "app/components/content/Note.ts": 'export default () => ""\n',
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    const source = await hamur.vfs.source("#hamur/cms/blocks", "server")
+    const schema = { type: "object", properties: { type: { type: "string" } } }
+    expect(source).toContain(
+      `export const blocks = ${JSON.stringify([
+        { name: "callout", schema, props: ["type"] },
+        { name: "my-card", schema, props: ["type"] },
+      ])};`,
+    )
+    expect(source).toMatch(/import \{ propsSchema as schema0 \} from ".*Callout\.ts";/)
+    expect(source).toMatch(/import \{ propsSchema as schema1 \} from ".*my-card\.props\.ts";/)
+    expect(source).toContain('export const schemas = {"callout": schema0, "my-card": schema1};')
+    expect(source).toMatch(/export const blocksFingerprint = "[0-9a-f]{64}";/)
+  },
+  TIMEOUT,
+)
+
 test(
   "the app's policies are the module's, with its facts; the app's cms.cedar replaces the shipped one",
   async () => {
@@ -711,6 +789,20 @@ test(
     const own = (await createContext({ rootDir: app.root })).authz!
     expect(own.policies.map(({ id }) => id)).toEqual(["mine"])
     expect(own.files[0]!.shown).toBe("server/policies/cms.cedar")
+  },
+  TIMEOUT,
+)
+
+test(
+  "a propsSchema that is no Standard Schema fails with the file",
+  async () => {
+    const app = await appOf(Object.values(CALLS), "cms()", {
+      "app/components/content/Callout.ts": 'export const propsSchema = {}\nexport default () => ""\n',
+    })
+    const hamur = await createContext({ rootDir: app.root })
+    expect(await failure(hamur.vfs.source("#hamur/cms/blocks", "server") as Promise<unknown>)).toContain(
+      `propsSchema of ${join(app.root, "app/components/content/Callout.ts")} must be a Standard Schema`,
+    )
   },
   TIMEOUT,
 )

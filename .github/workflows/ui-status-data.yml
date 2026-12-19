@@ -41,7 +41,7 @@ jobs:
           ref: main
           persist-credentials: false
       - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - run: npm install -g bun@1.4.5
+      - run: npm install -g bun@1.5.0
       - run: bun install --frozen-lockfile
       - id: tests
         name: Test counts from the latest ui verify run

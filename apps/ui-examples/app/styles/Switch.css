@@ -1,5 +1,3 @@
-
-
 .switch {
   all: unset;
   box-shadow: inset 0 0 0 1px var(--demo-border-strong);
@@ -35,4 +33,22 @@
 .thumb[data-checked] {
   background: var(--demo-on-accent);
   transform: translateX(18px);
+}
+
+.switch[data-pending] {
+  opacity: 0.6;
+}
+.error {
+  margin: 0;
+  color: var(--demo-error);
+  font-size: 13px;
+}
+.output {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 0;
+  background: var(--demo-hover);
+  font: 12px/1.5 var(--demo-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
 }

@@ -8,19 +8,28 @@ export { fromBase64Url, toBase64Url } from "./crypto/base64url.ts"
 export { envValue } from "../runtime/env.ts"
 export { isEnvRef } from "../shared/env-ref.ts"
 export { readSecret } from "./storage/secrets.ts"
-export { cacheFork, isCacheFork } from "./cache.ts"
+export { cacheFork, cdnPurgeState, isCacheFork, purgeCdn } from "./cache.ts"
 export { assertStaticRead, requestHeaders } from "./static-guard.ts"
 export { allowedPaths, appAccessRuleOf, requireFileAccess } from "./file-access.ts"
 export { hasPlatformFiles } from "../shared/platform-files.ts"
 export { accessRuleOf } from "../shared/route-rules.ts"
 export { identityOf, perCaller, withIdentity } from "./identity.ts"
+export { clearMemo } from "./memo.ts"
 export { callerOf } from "./telemetry/request-id.ts"
 export { sha256Hex, signV4 } from "./storage/sigv4.ts"
 export { namedDriver, storageMountDriver, storageMounts } from "./storage/index.ts"
 export { refusedKeyText } from "./storage/keys.ts"
 export { replaceFile } from "./storage/replace-file.ts"
-export { listedRequestHost } from "./utils.ts"
-export { listedTenantId, servesTenants, unownedRequestHost } from "./tenant-source.ts"
+export { listedRequestHost, ownRequestURL, publicOrigin, tenantKey } from "./utils.ts"
+export {
+  configuredHost,
+  forgetTenantHosts,
+  listedTenantId,
+  servesTenants,
+  sourceAnswers,
+  tenantAnswerLife,
+  unownedRequestHost,
+} from "./tenant-source.ts"
 export { BASE_TENANT } from "../shared/site.ts"
 export { signatureOf } from "./signed-url.ts"
 export { slashForm } from "../shared/url.ts"

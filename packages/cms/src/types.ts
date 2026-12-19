@@ -75,6 +75,20 @@ export interface ResolvedCmsOptions {
   retentionDays: number
 }
 
+/** What the admin reads of `cms.tenancy` at run time. */
+export interface AdminTenancy {
+  baseDomain: string
+  /** Whether the base host offers signup. */
+  signup: boolean
+  /** The first plan of `cms.plans`, the one of a new site; `free` when there is none. */
+  plan: string
+  /** The isolation of each plan of `cms.plans`, `free` alone when there is none. */
+  plans: Record<string, CmsIsolation>
+  /** Where a new site's rows are: the isolation of its plan, else `cms.tenancy.isolation`. */
+  isolation: CmsIsolation
+  dnsResolver?: string
+}
+
 /** A user of the app, as the file of `cms.users` gives it. */
 export interface CmsUser {
   id: string
@@ -82,7 +96,7 @@ export interface CmsUser {
   email?: string
   /** Whether the app has made sure that the email is the user's: a mailed link or code, or a provider that says so. */
   emailVerified?: boolean
-  /** The platform role. */
+  /** The platform role: on the base host the user manages the sites at `<admin.path>/platform`. It is no right on a site. */
   platform?: boolean
 }
 
@@ -95,6 +109,7 @@ export type CmsUsers = (ids: readonly string[]) => Promise<Iterable<CmsUser>> | 
  */
 export interface CmsEntry {
   id: string
+  collection: string
   /** Unset for an entry without a page. */
   path?: string
   /** `""` without i18n. */

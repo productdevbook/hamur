@@ -1,0 +1,27 @@
+<hamur-form id="payment">
+  <form class="stack">
+    <hamur-field name="expiry" class="field">
+      <hamur-field-label><label>Card expiry</label></hamur-field-label>
+      <hamur-month-field class="date-field" locale="en-US" today="2026-11-07" required>
+        <hamur-month-field-input class="date-field-input"></hamur-month-field-input>
+      </hamur-month-field>
+      <hamur-field-error class="error"></hamur-field-error>
+    </hamur-field>
+    <button class="button" type="submit">Pay</button>
+    <div id="result"></div>
+  </form>
+</hamur-form>
+
+<script type="module">
+  import '@hamur/ui-web/form'
+  import '@hamur/ui-web/field'
+  import '@hamur/ui-web/month-field'
+
+  document.querySelector('#payment').onFormSubmit = (_values, details) => {
+    const form = details.event.target
+    const output = document.createElement('pre')
+    output.className = 'output'
+    output.textContent = [...new FormData(form)].map(([key, value]) => `${key}=${value}`).join('&')
+    document.querySelector('#result').replaceChildren(output)
+  }
+</script>

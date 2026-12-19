@@ -5,8 +5,10 @@ import type { MediaSite } from "../media.ts"
 import type { MediaAnnouncement } from "../media-writes.ts"
 import type { MenuAnnouncement } from "../menus.ts"
 import type { MixedFiles } from "../mixed-files.ts"
+import type { AppBlocks } from "../props.ts"
 import type { Announcement } from "../publish.ts"
-import type { CmsUsers } from "../../types.ts"
+import type { DnsFetch } from "../dns.ts"
+import type { AdminTenancy, CmsUsers } from "../../types.ts"
 
 /** A collection the admin edits, and the JSON Schema its form is built from. */
 export interface AdminCollection {
@@ -15,6 +17,14 @@ export interface AdminCollection {
   schema: Record<string, unknown>
   /** Set for a collection the site made in the admin. */
   singleton?: boolean
+}
+
+/** A component the editor inserts as a block: its Markdown name and the JSON Schema of its props, `{}` when its schema has none. */
+export interface AdminBlock {
+  name: string
+  schema: Record<string, unknown>
+  /** The names the JSON Schema declares, the only props a block of it carries; `null` without a JSON Schema, when no save can check them. */
+  props: string[] | null
 }
 
 /** What the build tells the admin: where it is mounted, its prebuilt files and the collections it edits. */
@@ -37,6 +47,8 @@ export interface AdminDeps {
   admin: AdminConfig
   /** The Standard Schema of each collection of `content.config.ts` that has one, which a save's `data` must pass. */
   schemas: Readonly<Record<string, StandardSchemaV1>>
+  /** The components that are blocks, and the `propsSchema` of each, which the props of a save must pass; none when it is not set. */
+  blocks?: AppBlocks
   /** Every collection of `content.config.ts`, whose names no site can take. */
   appCollections: readonly string[]
   db(): Database
@@ -72,6 +84,17 @@ export interface AdminDeps {
   webhooks?: boolean
   /** The media library's store, plans and URLs. */
   media?(): Pick<MediaSite, "store" | "plans" | "urls" | "uploadURL">
+  /** `cms.tenancy`; unset without it, when there is no signup and no site has domains. */
+  tenancy?: AdminTenancy
+  /** The site of `site.tenants` or the base site with id `tenant`, for the list of the user's sites and the link to it. */
+  siteOf?(
+    event: HamurEvent,
+    tenant: string,
+  ): Promise<{ name?: string | undefined; url?: string | undefined } | undefined>
+  /** The address that signs the session's user in to the admin of `tenant`, for a signup and the list of the user's sites; made on the base host only. */
+  handoff?(event: HamurEvent, tenant: string): Promise<string>
+  /** How `cms.tenancy.dnsResolver` is asked; default `fetch`. */
+  fetch?: DnsFetch
 }
 
 export type AdminRole = "admin" | "editor" | "author" | "contributor"

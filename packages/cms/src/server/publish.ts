@@ -12,6 +12,7 @@ import { createSqlFragment, sqlFragment } from "hamur/server/internal"
 import type { ContentEntry } from "@hamur/content"
 import type { Database } from "@hamur/db"
 import { entryTags, settingsTag } from "./cache-tags.ts"
+import { purgeAgain } from "./cdn.ts"
 import { assertEntryFits } from "./entry-size.ts"
 import {
   checkMixedRows,
@@ -38,6 +39,7 @@ import { dropUsage, usageOf } from "./media-usage.ts"
 import { announceMedia } from "./media-writes.ts"
 import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
+import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
@@ -78,6 +80,10 @@ export interface Writer {
   mixed?: MixedCollections
   /** Every name of `content.config.ts`; an entry of another collection is added only while the site has it. */
   app?: readonly string[]
+  /** The components that are blocks; without them a save keeps only those the entry has. */
+  blocks?: AppBlocks
+  /** The JSON Schema of a collection, which marks its rich text fields. */
+  form?(collection: string): unknown
 }
 
 /** What a write needs of the mixed collections of the app. */
@@ -163,7 +169,7 @@ function rowJson(dialect: Dialect): string {
 }
 
 /** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it. */
-function records(
+export function records(
   tenant: string,
   collection: string,
   id: string,
@@ -307,7 +313,7 @@ async function commit(
 }
 
 /** Hands the committed write to `cms:announce`; a queue that refuses it is logged, and the sweep of `cms:due` announces it. */
-async function announced(writer: Writer, announcement: Announcement): Promise<void> {
+export async function announced(writer: Pick<Writer, "announce">, announcement: Announcement): Promise<void> {
   const announce = writer.announce ?? ((payload) => enqueue("cms:announce" as TaskName, payload as never))
   try {
     await announce(announcement)
@@ -459,9 +465,27 @@ async function firstRowLost(
   )
 }
 
+/** Throws the 422 of a save that holds a document the CMS does not store, its issues in `data`; before every write of an entry. */
+async function checkDocuments(
+  { blocks = { list: [], schemas: {} }, form }: Writer,
+  collection: string,
+  id: string,
+  { data, body }: Pick<EntryEdit, "data" | "body">,
+  stored: { data: unknown; body: unknown } | undefined,
+): Promise<void> {
+  const refusal = await refuseDocuments(blocks, {
+    entry: label(collection, id),
+    form: form?.(collection),
+    data,
+    body,
+    stored: async () => stored,
+  })
+  if (refusal) throw createError({ status: 422, message: refusal.message, data: { issues: refusal.issues } })
+}
+
 /**
- * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
- * row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
+ * A new `draft`: `insertRow`, refused with 409 for a taken id or path, and with 422 for a document `checkDocuments` refuses. In a mixed
+ * collection the id of a file entry is taken, and a row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
  */
 export async function createEntry(
   writer: Writer,
@@ -481,6 +505,7 @@ export async function createEntry(
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
+  await checkDocuments(writer, collection, id, entry, undefined)
   assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
   if (mixed) await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
   const version = await insertRow(
@@ -561,10 +586,15 @@ async function editFileEntry(
     await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
-  const entry = current ? mergeRows([file], [current])[0]! : file
+  const now = stored ? versionOf(stored.version) : 0
+  if (now !== edit.version) throw changed(edit.version, now)
+  const entry = current ? mergeRows(collection, [file], [current])[0]! : file
+  await checkDocuments(writer, collection, id, edit, { data: entry, body: (entry as { body?: unknown }).body })
+  // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
+  const isCleared = edit.body === null && (file as { body?: unknown }).body !== undefined
   const edited = {
     ...(edit.data === undefined ? entry : { ...derivedFields(entry), ...edit.data }),
-    ...(edit.body === undefined ? {} : { body: edit.body }),
+    ...(edit.body === undefined ? {} : { body: isCleared ? ["root", {}] : edit.body }),
     ...(typeof edit.path === "string" ? { path: edit.path } : {}),
   } as ContentEntry
   const row: MixedWrite = await editedRow(file, edited)
@@ -574,7 +604,6 @@ async function editFileEntry(
   assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
   const state = async () => (await mixedState(file, { id, ...row }))!
   if (!stored) {
-    if (edit.version !== 0) throw changed(edit.version, 0)
     await checkMixedRows(db, tenant, collection, id, maxRows)
     const version = await insertRow(
       writer,
@@ -619,11 +648,21 @@ export async function updateEntry(
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
   const stored = await db.first<{
+    version: number | string
     data: unknown
     body: unknown
     path: string | null
     locale: string
-  }>`SELECT data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  }>`SELECT version, data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const now = stored ? versionOf(stored.version) : edit.version
+  if (now !== edit.version) throw changed(edit.version, now)
+  await checkDocuments(
+    writer,
+    collection,
+    id,
+    edit,
+    stored && { data: readJson(db.dialect, stored.data), body: readJson(db.dialect, stored.body) },
+  )
   if (stored) {
     assertEntryFits({
       id,
@@ -784,20 +823,24 @@ export async function trashEntry(
   return { version: await write({ ...writer, now }, collection, id, version, change) }
 }
 
-/** An entry out of the trash, in the status it had. */
+/** An entry out of the trash, in the status it had. In a mixed collection one more row past `cms.mixed.maxRows` is refused with 403. */
 export async function restoreEntry(
   writer: Writer,
   collection: string,
   id: string,
   { version }: { version: number },
-): Promise<{ version: number }> {
+): Promise<{ version: number; status: EntryStatus }> {
+  const { db, tenant, mixed } = writer
+  const row = await readRow(db, tenant, collection, id)
+  if (mixed && row && inTrash(row) && versionOf(row.version) === version && (await mixed.files(collection)))
+    await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
   const change: Change = {
     action: "restore",
     set: () => "trashed_at = NULL",
     where: "trashed_at IS NOT NULL",
     refused: (_row, name) => `${name} is not in the trash`,
   }
-  return { version: await write(writer, collection, id, version, change) }
+  return { version: await write(writer, collection, id, version, change), status: row!.status }
 }
 
 /**
@@ -881,46 +924,67 @@ function passesGate(entry: Record<string, unknown>, at: number): boolean {
   )
 }
 
-/** What visitors read of an entry at `at`: its row, the file entry under a row the gate holds back, or nothing. */
-type Seen = "row" | "file" | "none"
+/** What visitors read of an entry: its row or the file entry under it, and the address they read it at. */
+interface Seen {
+  by: "row" | "file"
+  path: string | null
+}
 
-function seenOf(entry: Record<string, unknown>, file: FileFields, at: number): Seen {
-  if (passesGate(entry, at)) return isHidden(entry) ? "none" : "row"
-  return file ? "file" : "none"
+const pathIn = (entry: Record<string, unknown>) => (typeof entry.path === "string" ? entry.path : null)
+
+/** What visitors read at `at`: the row, the file entry under a row the gate holds back or where there is none, or nothing. */
+function seenOf(entry: Record<string, unknown> | undefined, file: FileFields, at: number): Seen | undefined {
+  const own: Seen | undefined = file && { by: "file", path: pathIn(file) }
+  if (!entry || !passesGate(entry, at)) return own
+  return isHidden(entry) ? undefined : { by: "row", path: pathIn(entry) ?? own?.path ?? null }
+}
+
+/** What visitors read of an entry from the write of its revision to `last`, in order: each change comes at a time the row names. */
+function seenUntil({ entry, at }: Revision, file: FileFields, last: number): Seen[] {
+  const changes = [entry.published_at, entry.unpublish_at].filter(isSet).map(timeOf)
+  const times = [at, ...changes].filter((time) => time >= at && time < last).toSorted((a, b) => a - b)
+  return [...times, last].flatMap((time) => seenOf(entry, file, time) ?? [])
 }
 
 type EntryEventName = "cms.published" | "cms.unpublished"
 
-/** An event, the entry's path and the time it names, the same whenever it is announced. */
-type EntryEvent = { name: EntryEventName; path: string | null; at: string }
+/** An event, the entry's addresses and the time it names, the same whenever it is announced. */
+type EntryEvent = { name: EntryEventName; path: string | null; previousPaths: string[]; at: string }
+
+/** The addresses among `paths` other than `path`, each once. */
+const pathsBut = (path: string | null, paths: ReadonlyArray<string | null>): string[] =>
+  [...new Set(paths)].filter((one) => one !== null && one !== path) as string[]
 
 const isoOf = (value: unknown) => new Date(timeOf(value)).toISOString()
 
-const pathIn = (entry: Record<string, unknown>) => (typeof entry.path === "string" ? entry.path : null)
+/** The event of an entry visitors read as `now`, or no more, after they read it as `seen`. */
+function eventAfter(now: Seen | undefined, seen: readonly Seen[], at: string): EntryEvent {
+  const path = (now ?? seen.at(-1))?.path ?? null
+  const previousPaths = pathsBut(
+    path,
+    seen.map((one) => one.path),
+  )
+  return { name: now ? "cms.published" : "cms.unpublished", path, previousPaths, at }
+}
 
 /**
  * The app event of the write of `version`, decided by its revision and the one before it at the moment of that write, so a late
  * announce of an older version emits what that write did: `cms.published` when visitors read the entry the write left and either
  * read its row or now read something else, `cms.unpublished` when the write took from them an entry they read; none for a write that
- * leaves what visitors read as it was, unless they read its row. `file` is the file entry of its id; the event names its path when
- * visitors read it again.
+ * leaves what visitors read as it was, unless they read its row. `file` is the file entry of its id. The event names the address
+ * visitors read the entry at, or last read it at, and those they read it at since the write before.
  */
 function entryEvent(revisions: readonly Revision[], version: number, file: FileFields): EntryEvent | undefined {
   const revisionOf = (at: number) => revisions.find((row) => row.version === at)
   const written = revisionOf(version)
   if (!written) return undefined
-  const after = written.entry
-  const path = pathIn(after)
   const time = written.at
-  const at = new Date(time).toISOString()
-  const now = seenOf(after, file, time)
-  if (now === "row") return { name: "cms.published", path, at }
-  const before = revisionOf(version - 1)?.entry
-  const was = before ? seenOf(before, file, time) : file ? "file" : "none"
-  if (now === was) return undefined
-  return file && now === "file"
-    ? { name: "cms.published", path: pathIn(file), at }
-    : { name: "cms.unpublished", path, at }
+  const now = seenOf(written.entry, file, time)
+  const before = revisionOf(version - 1)
+  const was = seenOf(before?.entry, file, time)
+  if (now?.by !== "row" && now?.by === was?.by) return undefined
+  const seen = before ? seenUntil(before, file, time) : was ? [was] : []
+  return eventAfter(now, seen, new Date(time).toISOString())
 }
 
 /**
@@ -934,11 +998,14 @@ function endedBy({ entry, at }: Revision, file: FileFields, time: number): boole
 }
 
 /** The event of an entry whose `unpublish_at` passed: the file entry under its row is public again, or nothing is. */
-const expiryEvent = ({ entry }: Revision, file: FileFields): EntryEvent => ({
-  name: file ? "cms.published" : "cms.unpublished",
-  path: pathIn(file ?? entry),
-  at: isoOf(entry.unpublish_at),
-})
+function expiryEvent(revision: Revision, file: FileFields): EntryEvent {
+  const until = timeOf(revision.entry.unpublish_at)
+  return eventAfter(
+    seenOf(revision.entry, file, until),
+    seenUntil(revision, file, until - 1),
+    new Date(until).toISOString(),
+  )
+}
 
 /** The webhook body of a delete from the trash, at the time of its audit row; none when visitors read the file entry under the row. */
 async function deletedBody(
@@ -962,6 +1029,7 @@ async function deletedBody(
     id,
     version,
     path: entry ? pathIn(entry) : null,
+    previousPaths: [],
     at: isoOf(audit.at),
   }
 }
@@ -976,12 +1044,19 @@ interface Told {
 /**
  * The events of the writes of an entry after `from` up to `to`, in order, then, with `expired`, that of its passed `unpublish_at`. A
  * version that was public and whose `unpublish_at` passed before the next write has that end told before the write, which found nothing
- * left to end. An end is told once: a version written after it, past its own `unpublish_at`, was never public and has none.
+ * left to end. An end is told once: a version written after it, past its own `unpublish_at`, was never public and has none. `ends`
+ * are the ends as a failed announce told them, whose body stays when the app's files have changed since.
  */
 async function eventsOf(
   db: Database,
   { tenant, collection, id }: EntryKey,
-  { from, to, expired, file }: { from: number; to: number; expired: boolean; file: FileFields },
+  {
+    from,
+    to,
+    expired,
+    file,
+    ends = [],
+  }: { from: number; to: number; expired: boolean; file: FileFields; ends?: readonly EntryWebhook[] },
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
@@ -999,11 +1074,16 @@ async function eventsOf(
     ended: Number(end_announced) === 1,
   }))
   const add = (version: number, event: EntryEvent | undefined) => {
-    if (event) events.push({ type: event.name, site: tenant, collection, id, version, path: event.path, at: event.at })
+    if (!event) return
+    const { name: type, path, previousPaths, at } = event
+    events.push({ type, site: tenant, collection, id, version, path, previousPaths, at })
   }
   const end = (revision: Revision | undefined, time: number) => {
-    if (!revision || revision.ended || !endedBy(revision, file, time)) return
-    add(revision.version, expiryEvent(revision, file))
+    if (!revision || revision.ended) return
+    const first = ends.find(({ version }) => version === revision.version)
+    if (first) events.push(first)
+    else if (endedBy(revision, file, time)) add(revision.version, expiryEvent(revision, file))
+    else return
     ended.push(revision.version)
   }
   const revisionOf = (version: number) => revisions.find((revision) => revision.version === version)
@@ -1106,17 +1186,18 @@ async function bodiesOf(
   entry: EntryKey,
   { version, expired, announced, deletes }: Unannounced,
   file: FileFields,
+  ends: readonly EntryWebhook[],
 ): Promise<Told> {
   const events: EntryWebhook[] = []
   const ended: number[] = []
   for (const { version: to, announced: from } of deletes) {
-    const told = await eventsOf(db, entry, { from, to, expired: false, file })
+    const told = await eventsOf(db, entry, { from, to, expired: false, file, ends })
     const body = await deletedBody(db, { ...entry, version: to }, file)
     events.push(...told.events, ...(body ? [body] : []))
     ended.push(...told.ended)
   }
   if (announced !== undefined) {
-    const told = await eventsOf(db, entry, { from: announced, to: version, expired, file })
+    const told = await eventsOf(db, entry, { from: announced, to: version, expired, file, ends })
     events.push(...told.events)
     ended.push(...told.ended)
   }
@@ -1124,9 +1205,15 @@ async function bodiesOf(
 }
 
 /** The events of the passed `unpublish_at` of the revisions `versions`, of those not told yet. */
-async function expiriesOf(db: Database, entry: EntryKey, versions: readonly number[], file: FileFields): Promise<Told> {
+async function expiriesOf(
+  db: Database,
+  entry: EntryKey,
+  versions: readonly number[],
+  file: FileFields,
+  ends: readonly EntryWebhook[] = [],
+): Promise<Told> {
   const told = await Promise.all(
-    versions.map((version) => eventsOf(db, entry, { from: version, to: version, expired: true, file })),
+    versions.map((version) => eventsOf(db, entry, { from: version, to: version, expired: true, file, ends })),
   )
   return { events: told.flatMap(({ events }) => events), ended: told.flatMap(({ ended }) => ended) }
 }
@@ -1151,18 +1238,32 @@ interface Kept {
  * Keeps `event` for the listeners and marks the version and the ends of the versions `ended`, as one batch that writes nothing when
  * another announce marked the entry since it was read: a later event is then out, or kept in the row, so an older one must not follow
  * it. Resolves nothing in that case. An event in the row is an older one: the new one takes its place, with waits and 24 hours of its
- * own.
+ * own. The listeners get no event of `earlier` and none that was in the row, so the kept one lists their addresses too.
  */
 async function keepAndMark(
   db: Database,
   entry: EntryKey,
   { version, announced, deletes }: Unannounced,
-  { event, ended }: { event: EntryWebhook | undefined; ended: readonly number[] },
+  {
+    event,
+    earlier,
+    ended,
+  }: { event: EntryWebhook | undefined; earlier: readonly EntryWebhook[]; ended: readonly number[] },
 ): Promise<Kept | undefined> {
   const { tenant, collection, id } = entry
   const key = await listenersId(entry)
   const there = event && (await keptRow(db, key))?.body
-  const text = event && keptBody(event)
+  const replaced = there === undefined ? [] : [(JSON.parse(there) as { event: EntryWebhook }).event]
+  const text =
+    event &&
+    keptBody({
+      ...event,
+      previousPaths: pathsBut(event.path, [
+        // an event kept before it had the field
+        ...[...replaced, ...earlier].flatMap(({ path, previousPaths = [] }) => [...previousPaths, path]),
+        ...event.previousPaths,
+      ]),
+    })
   const ofEntry = (bind: Bind, at: number) =>
     `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND announced_version = ${bind(at)}`
   const lastDelete = deletes.at(-1)?.version
@@ -1259,7 +1360,7 @@ async function keepAndMark(
  * mark: its row in `cms_deletes` keeps the `announced_version` the row had, is announced the same way from it, and goes, as does one an
  * announce of a later version covers. `expired`, for an entry whose `unpublish_at` has passed, announces it even when its version is
  * announced; `late` are the versions whose passed `unpublish_at` an announce that failed did not tell, which the webhooks get, and the
- * listeners where no later write has an event.
+ * listeners where no later write has an event, and `ends` the events of those and of `expired` as that announce told them.
  *
  * Only the tags and the database fail an announce. A search ask, a webhook, a rebuild and a listener that fail are kept before the
  * version is marked, in `cms_search_asks`, `cms_retries` and the storage key `cms:rebuild`, and the sweep tries each of them alone.
@@ -1273,6 +1374,7 @@ export async function announceEntry(
   {
     expired = false,
     late = [],
+    ends = [],
     files,
     search,
     webhooks,
@@ -1283,6 +1385,7 @@ export async function announceEntry(
   }: {
     expired?: boolean
     late?: readonly number[]
+    ends?: readonly EntryWebhook[]
     log?: Sweep["log"]
     marked?: (() => Promise<void>) | undefined
   } & Pick<Sweep, "files" | "search" | "webhooks" | "rebuild" | "listeners"> = {},
@@ -1306,8 +1409,8 @@ export async function announceEntry(
   let asked = false
   let kept: Kept | undefined
   while (owed && !kept) {
-    const past = await expiriesOf(db, entry, late, file)
-    const own = await bodiesOf(db, entry, owed, file)
+    const past = await expiriesOf(db, entry, late, file, ends)
+    const own = await bodiesOf(db, entry, owed, file, ends)
     const told = [...own.events, ...past.events].toSorted((a, b) => a.version - b.version)
     for (const body of told) {
       const text = JSON.stringify(body)
@@ -1324,6 +1427,7 @@ export async function announceEntry(
       newest !== undefined && past.events.includes(newest) && (await hasLaterEvent(db, entry, newest.version, file))
     kept = await keepAndMark(db, entry, owed, {
       event: overtaken ? undefined : newest,
+      earlier: events.slice(0, -1),
       ended: [...new Set([...own.ended, ...past.ended])],
     })
     if (!kept) owed = await unannounced(db, announcement, as)
@@ -1359,6 +1463,7 @@ export interface Sweep {
     expired: boolean,
     marked?: () => Promise<void>,
     late?: readonly number[],
+    ends?: readonly EntryWebhook[],
   ): Promise<void>
   /** Runs the listeners of an event the default `announce` kept; default: until they are done. */
   listeners?: RunListeners | undefined
@@ -1379,9 +1484,10 @@ type Log = NonNullable<Sweep["log"]>
 
 const announcer = (db: Database, sweep: Sweep, log: Log): NonNullable<Sweep["announce"]> =>
   sweep.announce ??
-  ((announcement, expired, marked, late) =>
+  ((announcement, expired, marked, late, ends) =>
     announceEntry(db, announcement, {
       ...(late ? { late } : {}),
+      ...(ends ? { ends } : {}),
       listeners: sweep.listeners,
       expired,
       files: sweep.files,
@@ -1421,11 +1527,15 @@ function listenersWithin(until: number, wait: number): RunListeners {
   }
 }
 
-/** The `body` of a row that keeps a failed announce; `expired`, the versions whose passed `unpublish_at` it did not tell. */
+/**
+ * The `body` of a row that keeps a failed announce; `expired`, the versions whose passed `unpublish_at` it did not tell, and `ends`
+ * their events, which some webhooks may have got: a retry sends the same body, also from a build with other files.
+ */
 interface OwedAnnounce {
   collection: string
   id: string
   expired?: number[]
+  ends?: EntryWebhook[]
 }
 
 /** Keeps that the announce of an entry failed, and with `expired` that the passed `unpublish_at` of that version is not told. */
@@ -1433,19 +1543,32 @@ async function keepAnnounce(
   db: Database,
   { tenant, collection, id, version }: Announcement,
   expired: boolean,
+  files: MixedCollections["files"] | undefined,
 ): Promise<void> {
+  const entry = { tenant, collection, id }
+  const endOf = async () => (await expiriesOf(db, entry, [version], await fileOf(files, entry))).events
+  // files that cannot be read failed the announce before it told anything
+  const end = expired ? await endOf().catch(() => []) : []
   const key = { tenant, id: await retryId("announce", collection, id) }
   await keepRetry(
     db,
     key,
     "announce",
-    JSON.stringify({ collection, id, ...(expired ? { expired: [version] } : {}) } satisfies OwedAnnounce),
+    JSON.stringify({
+      collection,
+      id,
+      ...(expired ? { expired: [version], ends: end } : {}),
+    } satisfies OwedAnnounce),
   )
   while (expired) {
     const row = await keptRow(db, key)
     const owed = row && (JSON.parse(row.body) as OwedAnnounce)
     if (!owed || owed.expired?.includes(version)) return
-    const next = JSON.stringify({ ...owed, expired: [...(owed.expired ?? []), version] } satisfies OwedAnnounce)
+    const next = JSON.stringify({
+      ...owed,
+      expired: [...(owed.expired ?? []), version],
+      ends: [...(owed.ends ?? []), ...end],
+    } satisfies OwedAnnounce)
     const { changes } =
       await db.run`UPDATE cms_retries SET body = ${next} WHERE tenant_id = ${tenant} AND id = ${key.id} AND body = ${row.body}`
     if (changes) return
@@ -1518,7 +1641,7 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
     const { tenant, collection, id } = announcement
     const keep = async (): Promise<boolean> => {
       try {
-        await keepAnnounce(db, announcement, isExpired)
+        await keepAnnounce(db, announcement, isExpired, sweep.files)
         return true
       } catch (lost) {
         log.error(
@@ -1625,11 +1748,11 @@ async function retryAnnounce(
       (await db.first<{
         version: number | string
       }>`SELECT version FROM cms_deletes WHERE tenant_id = ${tenant} AND collection = ${collection} AND entry_id = ${id} ORDER BY version DESC LIMIT 1`)
-    const { expired = [] } = JSON.parse(row.body) as OwedAnnounce
+    const { expired = [], ends = [] } = JSON.parse(row.body) as OwedAnnounce
     const ended = now !== undefined && hasEnded(now)
     const version = last ? versionOf(last.version) : Math.max(...expired)
     const late = expired.filter((one) => !ended || one !== version)
-    if (last || late.length) await announce({ ...entry, version }, ended, undefined, late)
+    if (last || late.length) await announce({ ...entry, version }, ended, undefined, late, ends)
     await dropKept(db, row)
   } catch (error) {
     log.error(error, notAnnounced(entry, waitOf(claimed)))
@@ -1712,12 +1835,15 @@ export async function runDue(
     "cms:due",
     async () => {
       const storage = useStorage("data")
+      const ownLog = log ?? useLogger().child({ name: "cms" })
+      const purged = purgeAgain({ until: stop, log: ownLog }).catch((error: unknown) =>
+        ownLog.error(error, "cms: the second purges of the CDN could not be read"),
+      )
       const since = cursorOf(await storage.getItem<StoredCursor>(SINCE_KEY))
       const searchStart = search ? stop - SEARCH_SHARE : stop
       const entriesStart = searchStart - ENTRY_SHARE
       const webhooksStart = webhooks ? entriesStart - WEBHOOK_SHARE : entriesStart
       const entriesStop = rebuild ? webhooksStart - REBUILD_SHARE : webhooksStart
-      const ownLog = log ?? useLogger().child({ name: "cms" })
       const keepCursor = async ({ at, entry }: SweepCursor) => {
         if (Date.now() < stop) await storage.setItem(SINCE_KEY, { at: at.toISOString(), ...(entry ? { entry } : {}) })
       }
@@ -1745,6 +1871,7 @@ export async function runDue(
         await search.sweep({ until: stop, log: ownLog })
       }
       if (Date.now() < stop) await uploads?.({ until: stop, log: ownLog })
+      await purged
     },
     { ttl: LEASE },
   )

@@ -628,7 +628,7 @@ export interface FakeLink {
 
 /** A head of `<link>` elements, enough for the navigator's stylesheet handling. */
 export function installHead(
-  initial: Array<{ href: string; scoped?: boolean; rel?: string; inline?: boolean }>,
+  initial: Array<{ href: string; scoped?: boolean; component?: boolean; rel?: string; inline?: boolean }>,
   nonce?: string,
 ) {
   const head: FakeLink[] = []
@@ -662,7 +662,7 @@ export function installHead(
     }
     return node
   }
-  for (const { href, scoped = true, rel = "stylesheet", inline = false } of initial) {
+  for (const { href, scoped = true, component = false, rel = "stylesheet", inline = false } of initial) {
     const node = link()
     if (inline) {
       node.tag = "style"
@@ -672,11 +672,14 @@ export function installHead(
       node.href = href
     }
     if (scoped) node.setAttribute("data-hamur-css", "")
+    if (component) node.setAttribute("data-hamur-component", "")
     head.push(node)
   }
   const base = document as unknown as Record<string, unknown>
   const matches = (node: FakeLink, selector: string) => {
     if (selector === "link[data-hamur-css], style[data-hamur-css]") return node.attributes.has("data-hamur-css")
+    if (selector === "link[data-hamur-css], style[data-hamur-css], [data-hamur-component]")
+      return node.attributes.has("data-hamur-css") || node.attributes.has("data-hamur-component")
     if (selector === 'link[rel="stylesheet"], style[data-hamur-href]')
       return node.rel === "stylesheet" || node.attributes.has("data-hamur-href")
     if (selector === "link[data-hamur-prefetched]") return node.attributes.has("data-hamur-prefetched")

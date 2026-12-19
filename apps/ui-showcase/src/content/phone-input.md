@@ -56,9 +56,11 @@ The picker's list takes the Combobox's keys: `ArrowDown` and `ArrowUp` move the 
 
 ## Examples
 
-| Example | How                                                                                     |
-| ------- | --------------------------------------------------------------------------------------- |
-| `hero`  | Twelve countries in a Field, the United States first; typing `+49` switches to Germany. |
+| Example     | How                                                                                                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero`      | Twelve countries in a Field, the United States first; typing `+49` switches to Germany.                                                                                       |
+| `form`      | A required `PhoneInput` in a [Field](field) of a [Form](form): Send without a number, or with a short one, shows the Field error; a full number submits `phone=+15551234567`. |
+| `countries` | `countries` of four regions (Germany, France, Spain, Italy) in that order with France chosen, so the list offers only those.                                                  |
 
 ## Animation
 

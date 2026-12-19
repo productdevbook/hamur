@@ -2,7 +2,7 @@ import { DiagnosticError } from "./diagnostic-link.ts"
 import { HAMUR_E0251 } from "./diagnostics/config/HAMUR_E0251.ts"
 import { HAMUR_E2086 } from "./diagnostics/server/HAMUR_E2086.ts"
 
-export const MIN_BUN = "1.4.5"
+export const MIN_BUN = "1.5.0"
 export const MIN_NODE = "24.0.0"
 
 function parts(version: string): number[] {

@@ -296,8 +296,10 @@ export const DIAGNOSTICS = {
   },
   HAMUR_E6047: {
     title: "addImageBlobStore takes a prefix",
-    message: 'addImageBlobStore takes a prefix that starts and ends with "/" (got {shown})',
-    cause: "`addImageBlobStore` was called without the path below which a `src` is a key of the store.",
+    message:
+      'addImageBlobStore takes a prefix that starts and ends with "/" and is not below "/_http/" or "/_https/" (got {shown})',
+    cause:
+      "`addImageBlobStore` was called without the path below which a `src` is a key of the store, or with one that the endpoint keeps for remote sources.",
     fix: 'Pass a path such as `"/files/"` as the second argument.',
   },
 } as const satisfies Record<string, DiagnosticRow>

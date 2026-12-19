@@ -28,12 +28,14 @@ import {
   listCollections,
   updateCollection,
 } from "../src/server/collections.ts"
-import { createEntryStore } from "../src/server/entries.ts"
+import { createEntriesApi } from "../src/server/entries-api.ts"
+import { createEntryCheck, createEntryStore } from "../src/server/entries.ts"
 import { answerAdminApi } from "../src/server/admin/api.ts"
 import { checkFeeds, isPublicFile } from "../src/server/feeds.ts"
 import { settingsTag } from "../src/server/cache-tags.ts"
 import { createOutputs, type LlmsTemplate } from "../src/server/outputs.ts"
 import { previewLink } from "../src/server/preview.ts"
+import type { AppBlocks } from "../src/server/props.ts"
 import { createPreviewHook } from "../src/server/request.ts"
 import {
   announceEntry,
@@ -77,6 +79,23 @@ const store = createStore(
   { cache: false },
 )
 
+/** A callout's `propsSchema`, which takes the type "tip" only. */
+const blocks: AppBlocks = {
+  list: [{ name: "callout", schema: {}, props: ["type"] }],
+  schemas: {
+    callout: {
+      "~standard": {
+        version: 1,
+        vendor: "test",
+        validate: (value: unknown) =>
+          (value as { type?: unknown }).type === "tip" ? { value } : { issues: [{ message: 'Expected "tip"' }] },
+      },
+    },
+  },
+}
+/** The blocks as they were before `type` had to be "tip", which the rows of a test are saved under. */
+const untightened: AppBlocks = { list: blocks.list, schemas: {} }
+
 const APP = ["posts", "news", "notes", "docs"]
 
 const LLMS: LlmsTemplate = {
@@ -99,6 +118,7 @@ const writer = (tenant: string, now = new Date()): Writer => ({
   tenant,
   user: "ada",
   now,
+  blocks: untightened,
   announce: async (announcement) => void pending.push(announcement),
 })
 const announce = async () => {
@@ -134,6 +154,7 @@ interface Served {
   database?: () => Database
   /** Whether the app answers a path itself. */
   answered?: (path: string) => boolean
+  blocksFingerprint?: string
 }
 
 /** The admin's routes are asked by `ada`, any other as the `user` parameter says. */
@@ -149,6 +170,7 @@ function serve(
     draft = false,
     database = () => db,
     answered = () => false,
+    blocksFingerprint = "one",
   }: Served = {},
 ) {
   const lines: string[] = []
@@ -161,8 +183,10 @@ function serve(
     llmsFull: { "guide\0start": "# Start\n\nFrom the file.\n" },
     database,
     answered,
+    blocksFingerprint,
     query: (event, name) => createQuery((query) => queryStore(store, name, query, event)),
   })
+  const entriesApi = createEntriesApi({ store, collections: createCollectionReader(() => db, APP), baseURL })
   const handler = createAppHandler({
     routes: [],
     adapter: { render: async () => ({ body: "<p>page</p>" }) },
@@ -220,9 +244,12 @@ function serve(
             {
               route: "/_own",
               handler: defineMiddleware(async ({ event }) =>
-                Response.json(await queryStore(store, "posts", {}, event)),
+                Response.json(await queryStore(store, event.url.searchParams.get("of") ?? "posts", {}, event)),
               ),
             },
+            defineMiddleware(({ event }) =>
+              event.url.pathname.startsWith("/api/_cms/") ? entriesApi(event) : undefined,
+            ),
             {
               route: "/_sitemap",
               handler: defineMiddleware(async ({ event }) => {
@@ -268,7 +295,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       await migrate(db, await migrationsOf(dialect))
       await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${new Date()}), ('a', 'editor', 'editor', ${new Date()})`
       await useCmsPolicies({ database: () => db, user: signedIn, tenant: (event) => useSiteConfig(event).tenant })
-      setDbStore(createEntryStore({ database: () => db }))
+      setDbStore(createEntryStore({ database: () => db, check: createEntryCheck(() => db, blocks) }))
     })
     afterAll(async () => {
       setAuthz(undefined)
@@ -346,6 +373,134 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         await announce()
         const { get } = serve({ ...LLMS, raw: false })
         expect((await get("http://a.com/hello.md")).status).toBe(404)
+      })
+    })
+
+    test("a block its propsSchema refuses gives no text to the Markdown, /llms-full.txt, /llms.txt or a feed", async () => {
+      await site("a", { feeds: [{ path: "/feed.xml", collections: ["posts", "docs"] }] })
+      const body = ["root", {}, ["callout", { type: "tip" }, "tulip"], ["callout", { type: "note" }, "orchid"]]
+      for (const collection of ["posts", "docs"]) {
+        const id = `in-${collection}`
+        await createEntry(writer("a"), collection, {
+          id,
+          path: `/${id}`,
+          data: { title: "One", description: ["root", {}, ["callout", { type: "note" }, "orchid"]] },
+          body,
+        })
+        await publishEntry(writer("a"), collection, id, { version: 1 })
+      }
+      await announce()
+      const { body: read } = serve()
+      for (const path of ["/in-posts.md", "/in-docs.md", "/llms-full.txt"]) {
+        expect(await read(`http://a.com${path}`)).toContain("tulip")
+        expect(await read(`http://a.com${path}`)).not.toContain("orchid")
+      }
+      expect(await read("http://a.com/llms.txt")).toContain("- [One](https://a.com/in-posts)")
+      expect(await read("http://a.com/llms.txt")).not.toContain("orchid")
+      expect(await read("http://a.com/feed.xml")).toContain("<title>One</title>")
+      expect(await read("http://a.com/feed.xml")).not.toContain("orchid")
+    })
+
+    test("what is stored of a body is not answered by a build with other blocks", async () => {
+      await published("a", "posts", "hello", { title: "Hello" })
+      await announce()
+      const before = serve()
+      const after = serve(LLMS, LOCKED, { blocksFingerprint: "two" })
+      for (const path of ["/hello.md", "/llms-full.txt"])
+        expect(await before.body(`http://a.com${path}`)).toContain("hello\n")
+      await db.run`${statement(
+        (bind, dialect) => `update cms_entries set body = ${bindJson(bind, dialect, md("changed"))} where id = 'hello'`,
+      )}`
+      for (const path of ["/hello.md", "/llms-full.txt"]) {
+        expect(await before.body(`http://a.com${path}`)).toContain("hello\n")
+        expect(await after.body(`http://a.com${path}`)).toContain("changed\n")
+      }
+    })
+
+    describe("a stored block its propsSchema refuses is left out", () => {
+      const body = ["root", {}, ["callout", { type: "tip" }, "tulip"], ["callout", { type: "note" }, "orchid"]]
+      const before = process.env.HAMUR_KEY
+      beforeAll(() => void (process.env.HAMUR_KEY = btoa("k".repeat(32))))
+      afterAll(() => {
+        if (before === undefined) delete process.env.HAMUR_KEY
+        else process.env.HAMUR_KEY = before
+      })
+      const draft = async (collection: string) => {
+        const { id } = await createEntry(writer("a"), collection, {
+          id: `in-${collection}`,
+          path: `/in-${collection}`,
+          data: { title: "One", intro: body },
+          body,
+        })
+        return id
+      }
+
+      test("of GET /api/_cms/<collection> and /<id>, of a collection made in the admin too", async () => {
+        await createCollection({ db, tenant: "a", user: "ada", app: APP }, "events", {
+          type: "page",
+          singleton: false,
+          schema: { type: "object" },
+        })
+        for (const collection of ["posts", "events"])
+          await publishEntry(writer("a"), collection, await draft(collection), { version: 1 })
+        await announce()
+        const { body: read } = serve()
+        for (const path of ["posts", "posts/in-posts", "events", "events/in-events"]) {
+          const text = await read(`http://a.com/api/_cms/${path}`)
+          expect(text, path).toContain("tulip")
+          expect(text, path).not.toContain("orchid")
+        }
+      })
+
+      test("of a draft an editor reads in draft mode, and of one a preview link opens", async () => {
+        for (const collection of ["posts", "docs"]) {
+          const id = await draft(collection)
+          const editor = serve(LLMS, LOCKED, { draft: true })
+          const link = await previewLink(`/_own?of=${collection}`, { tenant: "a", collection, id })
+          for (const text of [
+            await editor.body(`http://a.com/_own?of=${collection}&user=editor`),
+            await serve().body(`http://a.com${link}`),
+          ]) {
+            expect(text, collection).toContain("tulip")
+            expect(text, collection).not.toContain("orchid")
+          }
+          expect(await serve().body(`http://a.com/_own?of=${collection}`)).not.toContain("tulip")
+        }
+      })
+    })
+
+    describe("one entry never fails an output", () => {
+      /** Writes a body past the CMS, which its own saves refuse. */
+      const put = (id: string, body: unknown) =>
+        db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, body)} WHERE tenant_id = ${bind("a")} AND id = ${bind(id)}`)}`
+
+      test("a u is written as its children and a math as its source", async () => {
+        for (const id of ["one", "two"]) await published("a", "posts", id, { title: id })
+        await put("one", ["root", {}, ["p", {}, "Let ", ["u", {}, ["strong", {}, "x"]], " be ", ["math", {}, "a_1"]]])
+        await announce()
+        const { get, body, lines } = serve()
+        expect((await get("http://a.com/one.md")).status).toBe(200)
+        expect(await body("http://a.com/one.md")).toBe("Let **x** be a_1\n")
+        expect(await body("http://a.com/llms-full.txt")).toContain("Let **x** be a_1\n\n---\n\ntwo")
+        expect(lines.filter((line) => line.includes("left out"))).toEqual([])
+      })
+
+      test("an entry whose body cannot be written is left out with a line that names it, and the rest is served", async () => {
+        for (const id of ["bad", "good"]) await published("a", "posts", id, { title: id })
+        await put("bad", ["root", {}, ["p", {}, ["root", {}, "x"]]])
+        await announce()
+        const { get, body, lines } = serve()
+        expect((await get("http://a.com/bad.md")).status).toBe(404)
+        const full = await get("http://a.com/llms-full.txt")
+        expect([full.status, await full.text()]).toEqual([200, "# Start\n\nFrom the file.\n\n---\n\ngood\n"])
+        expect(await body("http://a.com/llms.txt")).toContain("- [bad](https://a.com/bad)")
+        mountStorage("cache", memoryDriver())
+        await body("http://a.com/llms-full.txt")
+        const why = 'stringifyMarkdown: unknown node type "root" at children[0].children[0]'
+        const logged = lines.filter((line) => line.includes("left out"))
+        expect(logged).toHaveLength(2)
+        for (const [index, path] of ["/bad.md", "/llms-full.txt"].entries())
+          expect(JSON.parse(logged[index]!).msg).toBe(`cms: entry "posts/bad" is left out of ${path}: ${why}`)
       })
     })
 
@@ -431,10 +586,12 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           `${guides}\n## What's on\n\n- [Fair](https://a.com/fair): In May\n`,
         )
         expect(await body("http://a.com/llms-full.txt")).toBe("# Start\n\nFrom the file.\n\n---\n\nfair\n")
-        expect(await body("http://b.com/llms.txt")).toEndWith("\n## shows\n\n- [Theirs](https://b.com/theirs)\n")
+        expect(await body("http://b.com/llms.txt")).toEndWith(
+          "\n## shows\n\n- [Theirs](https://b.com/theirs): theirs\n",
+        )
         await publishEntry(writer("a"), "shows", "soon", { version: 1 })
         await announce()
-        expect(await body("http://a.com/llms.txt")).toEndWith("\n## shows\n\n- [Soon](https://a.com/soon)\n")
+        expect(await body("http://a.com/llms.txt")).toEndWith("\n## shows\n\n- [Soon](https://a.com/soon): soon\n")
         const [events] = await listCollections(db, "a")
         await updateCollection(editor, events!, 1, { ...page, schema: { ...schema, title: " " } })
         expect(await body("http://a.com/llms.txt")).toContain("## events\n\n- [Fair]")

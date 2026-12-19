@@ -28,6 +28,10 @@ nav a {
   text-decoration: none;
 }
 
+#admin > main:only-child {
+  grid-column: 1 / -1;
+}
+
 main {
   padding: 1.5rem 2rem;
   min-width: 0;
@@ -122,6 +126,7 @@ hamur-checkbox {
 hamur-checkbox[data-checked] {
   background: #2563eb;
 }
+
 .cms-media {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
@@ -173,4 +178,101 @@ hamur-checkbox[data-checked] {
   max-width: 100%;
   max-height: 20rem;
   cursor: crosshair;
+}
+
+.cms-editor {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.5rem;
+}
+
+.cms-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  padding-block: 0.25rem;
+  background: Canvas;
+}
+
+.cms-toolbar [aria-pressed="true"] {
+  background: #2563eb;
+  color: white;
+}
+
+.cms-toolbar [aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.cms-text {
+  min-height: 1.5em;
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cms-text:focus-visible,
+.cms-break:focus-visible,
+.cms-code:focus-visible,
+.cms-atom:focus-visible {
+  outline: 2px solid #2563eb;
+}
+
+.cms-text-h1,
+.cms-text-h2,
+.cms-text-h3,
+.cms-text-h4,
+.cms-text-h5,
+.cms-text-h6 {
+  font-weight: 600;
+}
+
+.cms-text-h1 {
+  font-size: 1.75rem;
+}
+
+.cms-text-h2 {
+  font-size: 1.5rem;
+}
+
+.cms-text-h3 {
+  font-size: 1.25rem;
+}
+
+.cms-blocks table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cms-blocks th,
+.cms-blocks td {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: start;
+}
+
+.cms-blocks blockquote {
+  margin-inline: 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.cms-task {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.cms-task > div {
+  flex: 1;
+}
+
+.cms-atom {
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }

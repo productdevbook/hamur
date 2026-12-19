@@ -1,0 +1,70 @@
+<div class="stack">
+  <div class="button-row">
+    <button class="button" type="button" data-preset="2020,2023">2020 to 2023</button>
+    <button class="button" type="button" data-preset="2024,2026">2024 to 2026</button>
+    <button class="button" type="button" data-preset="">Clear</button>
+  </div>
+  <hamur-year-range-calendar
+    class="calendar"
+    locale="en-US"
+    today="2026-11-07"
+    aria-label="Model years"
+  >
+    <div class="calendar-header">
+      <hamur-year-range-calendar-prev-button
+        ><button class="calendar-nav">‹</button></hamur-year-range-calendar-prev-button
+      >
+      <hamur-year-range-calendar-heading
+        class="calendar-heading"
+      ></hamur-year-range-calendar-heading>
+      <hamur-year-range-calendar-next-button
+        ><button class="calendar-nav">›</button></hamur-year-range-calendar-next-button
+      >
+    </div>
+    <hamur-year-range-calendar-year-grid
+      ><table class="calendar-grid"></table
+    ></hamur-year-range-calendar-year-grid>
+  </hamur-year-range-calendar>
+  <p class="muted" id="readout"></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/year-range-calendar'
+
+  // The grid renders its own rows; the example's classes go on the elements it renders.
+  const CLASSES = {
+    'year-range-calendar-cell': 'calendar-cell calendar-period-cell',
+    'year-range-calendar-year': 'calendar-period',
+  }
+  const root = document.querySelector('hamur-year-range-calendar')
+  const style = () => {
+    for (const [slot, names] of Object.entries(CLASSES))
+      for (const part of root.querySelectorAll(`[data-slot="${slot}"]`))
+        part.classList.add(...names.split(' '))
+  }
+  new MutationObserver(style).observe(root, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ['data-slot'],
+  })
+  style()
+
+  const readout = document.querySelector('#readout')
+  const show = (value) => {
+    readout.textContent = `Model years: ${value ? `${value.start} to ${value.end}` : 'none'}`
+  }
+  root.addEventListener('valuechange', (event) => {
+    if (event.detail.value) show(event.detail.value)
+  })
+  const set = (value) => {
+    root.value = value
+    show(value)
+  }
+  for (const button of document.querySelectorAll('[data-preset]')) {
+    button.addEventListener('click', () => {
+      const [start, end] = button.dataset.preset.split(',')
+      set(start ? { start, end } : null)
+    })
+  }
+  set({ start: '2021', end: '2024' })
+</script>

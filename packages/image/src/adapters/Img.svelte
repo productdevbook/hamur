@@ -28,7 +28,7 @@
     (value) => (isLoaded = value),
   )
   if (props.preload) useHead(() => ({ link: [imagePreloadLink(imgAttributes(props))] }))
-  const attrs = $derived({
+  const attrs: Record<string, unknown> = $derived({
     ...applyPlaceholder(imgAttributes(props), props, isLoaded),
     onload: events.load,
     onerror: events.error,

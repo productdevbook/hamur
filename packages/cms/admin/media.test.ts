@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
+import type { MdNode } from "hamur/markdown"
 import type { AdminMediaFile } from "../src/server/admin/media.ts"
 import { mountAdmin } from "./app.ts"
 import { createApi } from "./api.ts"
+import { blockEditor } from "./blocks.ts"
 import { entryForm } from "./form.ts"
 import { createMediaClient } from "./media-client.ts"
 
@@ -220,4 +222,35 @@ test("a media field keeps the id of a file the library does not have", async () 
   await settle()
   expect(doc.querySelector(".cms-media-chosen")!.textContent).toBe("old is not in the library")
   expect(form.value()).toEqual({ cover: "old" })
+})
+
+test("an image of the editor takes a picture of the library: the panel lists pictures alone and fills in the reference", async () => {
+  const { doc, calls, fetcher, click } = setup()
+  const media = createMediaClient(createApi("/admin", fetcher), fetcher)
+  const body = ["root", {}, ["p", {}, ["img", { src: "/a.png", alt: "" }]]] as MdNode
+  const editor = blockEditor({ doc, references: async () => [], blocks: [], media }, "Body", body)
+  doc.body.replaceChildren(editor.element)
+  await click("Choose from the library")
+  expect(doc.querySelector('[aria-label="Upload files"]')!.getAttribute("accept")).toBe("image/*")
+  expect(calls.map(({ url }) => url)).toContain("/admin/api/media?kind=image")
+  await click("cat.png")
+  expect(editor.value()).toEqual(["root", {}, ["p", {}, ["img", { src: "/_hamur/cms/media/m1", alt: "" }]]])
+  expect(doc.querySelector<HTMLElement>(".cms-media-panel")!.hidden).toBe(true)
+})
+
+test("Enter in the search of a panel sends nothing to the form around it", async () => {
+  const { doc, fetcher, click, view } = setup()
+  const media = createMediaClient(createApi("/admin", fetcher), fetcher)
+  const editor = blockEditor({ doc, references: async () => [], blocks: [], media }, "Body", [
+    "root",
+    {},
+    ["p", {}, ["img", { src: "/a.png", alt: "" }]],
+  ])
+  doc.body.replaceChildren(editor.element)
+  await click("Choose from the library")
+  const seen: string[] = []
+  doc.body.addEventListener("keydown", (event) => void seen.push(event.key))
+  const enter = new view.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+  doc.querySelector('[aria-label="Search files"]')!.dispatchEvent(enter as unknown as Event)
+  expect([enter.defaultPrevented, seen]).toEqual([true, []])
 })

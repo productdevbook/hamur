@@ -74,7 +74,7 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
     const late = new Map<string, unknown>()
     let redirected: HamurRedirect | undefined
     try {
-      await lazyModules()
+      await lazyModules(store)
       const options: Parameters<typeof renderToReadableStream>[1] = {
         onError: (error) => {
           if (error === HELD) return HELD_DIGEST

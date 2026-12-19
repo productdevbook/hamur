@@ -13,6 +13,7 @@ import {
 import { isCacheFork, isPrerender, sha256Hex } from "hamur/server/internal"
 import { collectionTag } from "./cache-tags.ts"
 import { refusePrerender } from "./entries.ts"
+import type { LeaveOut } from "./left-out.ts"
 import { isOpen, pathOf } from "./outputs.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { fileHash } from "./mixed.ts"
@@ -32,6 +33,8 @@ interface IndexFingerprint {
   files: string
   /** `SEARCH_FORMAT`. */
   format: string
+  /** `blocksFingerprint` of the build: the blocks the rows were checked with. */
+  blocks: string
 }
 
 /** An index file a newer one replaced, deleted `KEEP_REPLACED_MS` after `at`. */
@@ -86,6 +89,10 @@ export interface SearchIndexOptions {
   accessFingerprint: string
   /** The file entries of a mixed collection, none for any other. */
   files(collection: string): Promise<readonly ContentEntry[]>
+  /** `blocksFingerprint` of `#hamur/cms/blocks`: an index built with other blocks is asked for again. */
+  blocksFingerprint: string
+  /** Logs an entry whose text cannot be read, which the index is built without. */
+  leaveOut: LeaveOut
   /** The sites `sweep` looks after: the base site, those of `site.tenants` and the active ones of `cms_tenants`. */
   tenants(): Promise<readonly string[]>
   /** The entries of a collection a visitor of the tenant reads now. */
@@ -151,7 +158,7 @@ const want = (): WantedIndex => ({ id: crypto.randomUUID(), at: new Date().toISO
 const memberOf = ({ id, locale }: { id: string; locale?: unknown }) => [id, typeof locale === "string" ? locale : ""]
 const since = (at: string): number => Date.now() - Date.parse(at)
 const sameFingerprint = (a: IndexFingerprint | undefined, b: IndexFingerprint): boolean =>
-  a?.access === b.access && a.files === b.files && a.format === b.format
+  a?.access === b.access && a.files === b.files && a.format === b.format && a.blocks === b.blocks
 
 const UNITS = [
   [1024 * 1024, "MiB"],
@@ -189,6 +196,8 @@ export function createSearchIndexes({
   baseURL,
   accessFingerprint,
   files,
+  blocksFingerprint,
+  leaveOut,
   tenants,
   entries,
   blob,
@@ -246,7 +255,7 @@ export function createSearchIndexes({
       fileHashes.set(collection, hashed)
       hashed.catch(() => fileHashes.delete(collection))
     }
-    return { access: accessFingerprint, files: await hashed, format: SEARCH_FORMAT }
+    return { access: accessFingerprint, files: await hashed, format: SEARCH_FORMAT, blocks: blocksFingerprint }
   }
 
   /** The hash of the state's index, unless other access rules than the build's chose its pages. */
@@ -285,9 +294,14 @@ export function createSearchIndexes({
       const path = pathOf(entry)
       return path !== undefined && isOpen(path)
     })
-    const bytes = new TextEncoder().encode(JSON.stringify(searchIndexOf(open)))
+    const failed = new Map<ContentEntry, unknown>()
+    const bytes = new TextEncoder().encode(
+      JSON.stringify(searchIndexOf(open, (entry, error) => void failed.set(entry, error))),
+    )
+    for (const [{ id }, error] of failed)
+      await leaveOut({ tenant, collection, id }, `the search index of ${JSON.stringify(collection)}`, error)
     const members = open
-      .filter((entry) => Array.isArray((entry as { body?: unknown }).body))
+      .filter((entry) => !failed.has(entry) && Array.isArray((entry as { body?: unknown }).body))
       .map(memberOf)
       .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1))
     const built = await fingerprintOf(collection)
@@ -541,7 +555,7 @@ export function createSearchIndexes({
     },
     /**
      * The search steps of `cms:due`, until the time `until`: asks `cms:search` for every index whose last ask no run answered, then for
-     * those missing or built from other file entries, access rules or format than the build's, or refused under another limit, and
+     * those missing or built from other file entries, blocks, access rules or format than the build's, or refused under another limit, and
      * deletes the replaced files whose time is over. It reads the states for half its time at most; what it did not get to comes first
      * in the next sweep.
      */

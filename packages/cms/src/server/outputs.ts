@@ -2,6 +2,7 @@ import { llmsFullText, llmsText, rawPath, type LlmsEntry } from "@hamur/content/
 import type { QueryCondition, QueryOperator } from "@hamur/content/query"
 import type { Database } from "@hamur/db"
 import { stringifyMarkdown, type MdRoot } from "hamur/markdown"
+import { withoutHeadingLinks } from "hamur/markdown/internal"
 import {
   cacheTag,
   defineCachedFunction,
@@ -11,12 +12,20 @@ import {
   type FeedInput,
   type HamurEvent,
 } from "hamur/server"
-import { appAccessRuleOf, cacheFork, createSqlFragment, isCacheFork, isPrerender } from "hamur/server/internal"
+import {
+  appAccessRuleOf,
+  cacheFork,
+  createSqlFragment,
+  isCacheFork,
+  isPrerender,
+  tenantKey,
+} from "hamur/server/internal"
 import { collectionTag, mediaTag, settingsTag } from "./cache-tags.ts"
 import { entryGates } from "./entries.ts"
 import { collectionLabel } from "../label.ts"
 import type { CollectionReader } from "./collections.ts"
 import { feedPath, readFeeds, type Answered, type Feed } from "./feeds.ts"
+import { createLeaveOut, entryPart } from "./left-out.ts"
 import { liveTerms } from "./live.ts"
 import { FILE_HASH } from "./mixed.ts"
 import { below } from "./request.ts"
@@ -26,6 +35,7 @@ import { settingsOf } from "./tenants.ts"
 export interface PageQuery {
   where(field: string, operator: QueryOperator, value?: unknown): PageQuery
   path(path: string): PageQuery
+  select(...fields: string[]): PageQuery
   all(): Promise<unknown[]>
   first(): Promise<unknown>
 }
@@ -53,6 +63,8 @@ export interface OutputOptions {
   answered?: Answered
   query(event: HamurEvent, collection: string): PageQuery
   database(): Database
+  /** `blocksFingerprint` of the build: what is written of a body is stored for the blocks it was checked with. */
+  blocksFingerprint?: string
   /** `app.baseURL`. */
   baseURL: string
   /** `cms.admin.path`. */
@@ -136,6 +148,9 @@ export const pathOf = (entry: unknown): string | undefined => {
   return typeof path === "string" ? path : undefined
 }
 
+/** Whether a body holds nothing: an entry saved without one has an empty document. */
+const isEmpty = (body: unknown): boolean => !body || (Array.isArray(body) && body[0] === "root" && body.length === 2)
+
 /** The published rows of `collections` together from `offset`, newest first, then by collection and id, `limit` at most. */
 function feedRows(tenant: string, collections: readonly string[], now: Date, limit: number, offset: number) {
   return createSqlFragment((dialect, first) => {
@@ -188,7 +203,8 @@ async function latestRows(db: Database, tenant: string, collections: readonly st
  * `/llms.txt` and `/llms-full.txt` when `content.llms` is set, `<path>.md` of a db page when `content.raw` is on,
  * and the feeds of the site's `settings.feeds`. Each is a cached function keyed by the tenant, then the site's origin, filled on a
  * fork of the request without its cookies, so it never holds a draft, and tagged `cms:<tenant>:<collection>` for what it read. The
- * feeds a site has are kept in memory too, so a request no output answers reads nothing.
+ * feeds a site has are kept in memory too, so a request no output answers reads nothing. A `u` or `math` node, which Markdown has no syntax
+ * for, is written as its text; an entry that fails in any other way is left out of that output with one line in the log.
  */
 export function createOutputs({
   pages,
@@ -200,7 +216,11 @@ export function createOutputs({
   adminPath,
   llms,
   llmsFull,
+  blocksFingerprint = "",
 }: OutputOptions) {
+  const leaveOut = createLeaveOut(database)
+  const markdown = (body: unknown) => stringifyMarkdown(withoutHeadingLinks(body as MdRoot), { unwritten: "text" })
+
   /** The page collections the site made in the admin. */
   const madePages = async (tenant: string) => ((await made?.(tenant)) ?? []).filter(({ type }) => type === "page")
 
@@ -218,7 +238,7 @@ export function createOutputs({
       const lists = await Promise.all(
         (await pagesOf(tenant)).map(async (collection) => {
           const [entries, rows] = await Promise.all([
-            query(event, collection).all(),
+            query(event, collection).select("id", "path").all(),
             db.sql<{
               id: unknown
               published_at: unknown
@@ -237,7 +257,7 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
+      getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         ...(await pagesOf(tenant)).map((collection) => collectionTag(tenant, collection)),
@@ -247,18 +267,21 @@ export function createOutputs({
 
   const markdownOf = defineCachedFunction(
     async function cmsMarkdown(
-      _tenant: string,
+      tenant: string,
       _origin: string,
       path: string,
       collection: string,
       fork: HamurEvent,
     ): Promise<string | null> {
       const entry = (await query(fillEvent(fork), collection).path(path).first()) as Record<string, unknown> | undefined
-      return entry?.body === undefined || entry.body === null ? null : stringifyMarkdown(entry.body as MdRoot)
+      if (!entry || isEmpty(entry.body)) return null
+      const part = { tenant, collection, id: String(entry.id) }
+      return (await entryPart(leaveOut, part, rawPath(path), () => markdown(entry.body))) ?? null
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, path, collection) => JSON.stringify([tenant, origin, path, collection]),
+      getKey: (_tenant, origin, path, collection, fork) =>
+        JSON.stringify([tenantKey(fork), origin, path, collection, blocksFingerprint]),
       tags: (tenant, _origin, _path, collection) => [collectionTag(tenant, collection), mediaTag(tenant)],
     },
   )
@@ -281,24 +304,18 @@ export function createOutputs({
         for (const { field, operator, value } of where === undefined ? [] : Array.isArray(where) ? where : [where])
           asked = asked.where(field, operator, value)
         const found = (await asked.all()) as Array<Record<string, unknown>>
-        return {
-          title,
-          entries: found.flatMap((entry): Listed[] => {
+        const listed: Listed[] = []
+        for (const entry of found) {
+          const id = String(entry.id)
+          const one = await entryPart(leaveOut, { tenant, collection, id }, "/llms.txt", (): Listed | undefined => {
             const path = pathOf(entry)
-            if (path === undefined || !isOpen(path)) return []
-            return [
-              {
-                collection,
-                id: String(entry.id),
-                path,
-                title: text(entry.title),
-                description: text(entry.description),
-                body: entry.body,
-                built: false,
-              },
-            ]
-          }),
+            if (path === undefined || !isOpen(path)) return undefined
+            const [title, description] = [text(entry.title), text(entry.description)]
+            return { collection, id, path, title, description, body: entry.body, built: false }
+          })
+          if (one) listed.push(one)
         }
+        return { title, entries: listed }
       }
       const bySite = await Promise.all(
         (await madePages(tenant)).map((one) => read({ title: collectionLabel(one), collection: one.name })),
@@ -319,16 +336,18 @@ export function createOutputs({
         seen.add(key)
         const source = entry.built
           ? llmsFull[key]
-          : entry.body === undefined || entry.body === null
+          : isEmpty(entry.body)
             ? undefined
-            : stringifyMarkdown(entry.body as MdRoot)
+            : await entryPart(leaveOut, { tenant, collection: entry.collection, id: entry.id }, "/llms-full.txt", () =>
+                markdown(entry.body),
+              )
         if (source !== undefined) sources.push(source.trimEnd())
       }
       return { index: llmsText(heading, listed, origin, baseURL), full: llmsFullText(sources) }
     },
     {
       ...CACHE,
-      getKey: (tenant, origin) => JSON.stringify([tenant, origin]),
+      getKey: (_tenant, origin, fork) => JSON.stringify([tenantKey(fork), origin, blocksFingerprint]),
       tags: async (tenant) => [
         ...(made ? [settingsTag(tenant)] : []),
         mediaTag(tenant),
@@ -404,19 +423,25 @@ export function createOutputs({
       for (const collection of new Set(
         rows.filter(({ data }) => Object.hasOwn(data, FILE_HASH)).map((row) => row.collection),
       ))
-        for (const entry of (await query(event, collection).all()) as Array<{ id: unknown }>)
+        for (const entry of (await query(event, collection).select("id", "title", "description").all()) as Array<{
+          id: unknown
+        }>)
           merged.set(`${collection}\0${String(entry.id)}`, entry)
       const urlOf = (path: string) => new URL(`${origin}${base}${path}`).href
-      const items = rows.map((row) => {
-        const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
-        const description = text(fields.description)
-        return {
-          title: text(fields.title) ?? row.path,
-          link: urlOf(row.path),
-          published: iso(row.published_at)!,
-          ...(description ? { description } : {}),
-        }
-      })
+      const items: FeedInput["items"][number][] = []
+      for (const row of rows) {
+        const item = await entryPart(leaveOut, { ...row, tenant }, settings.path, () => {
+          const fields = (merged.get(`${row.collection}\0${row.id}`) ?? row.data) as Record<string, unknown>
+          const description = text(fields.description)
+          return {
+            title: text(fields.title) ?? row.path,
+            link: urlOf(row.path),
+            published: iso(row.published_at)!,
+            ...(description ? { description } : {}),
+          }
+        })
+        if (item) items.push(item)
+      }
       const description = settings.description ?? site.description
       return {
         input: {
@@ -431,7 +456,8 @@ export function createOutputs({
     },
     {
       ...CACHE,
-      getKey: (tenant, origin, settings) => JSON.stringify([tenant, origin, settings]),
+      getKey: (_tenant, origin, settings, fork) =>
+        JSON.stringify([tenantKey(fork), origin, settings, blocksFingerprint]),
       tags: (tenant, _origin, { collections }) => [
         settingsTag(tenant),
         ...collections.map((collection) => collectionTag(tenant, collection)),

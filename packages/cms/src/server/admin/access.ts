@@ -58,8 +58,15 @@ function resourceOf(
   return id === undefined ? siteRef(tenant) : { type: "Cms::Entry", id: `${collection}/${id}` }
 }
 
-const optionsOf = ({ collection, id, role }: CmsTarget) => ({
+/** The scopes of the request's access token, which every action gets as `context.scopes`; none for a session. */
+export const scopesOf = (event: HamurEvent): { scopes?: string[] } => {
+  const { accessToken } = event.context as { accessToken?: { scopes: string[] } }
+  return accessToken ? { scopes: accessToken.scopes } : {}
+}
+
+const optionsOf = ({ collection, id, role }: CmsTarget, event?: HamurEvent) => ({
   context: {
+    ...(event ? scopesOf(event) : {}),
     ...(collection !== undefined && id === undefined ? { collection } : {}),
     ...(role === undefined ? {} : { role }),
   },
@@ -76,7 +83,7 @@ export async function allow(
   target: CmsTarget = {},
 ): Promise<void> {
   try {
-    await authorize(event, action, resourceOf(tenant, target), optionsOf(target))
+    await authorize(event, action, resourceOf(tenant, target), optionsOf(target, event))
   } catch (error) {
     if (target.media !== undefined && isHamurError(error) && error.status === 404)
       throw createError({
@@ -95,7 +102,7 @@ export const allows = (
   tenant: string,
   action: CmsAction,
   target: CmsTarget = {},
-): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(target))
+): Promise<boolean> => can(event, action, resourceOf(tenant, target), optionsOf(target, event))
 
 /** `allows` on each of `entries`, in order. */
 export const allowsEach = (
@@ -108,6 +115,7 @@ export const allowsEach = (
     event,
     action,
     entries.map((entry) => resourceOf(tenant, entry)),
+    { context: scopesOf(event) },
   )
 
 /** Whether `user`, who makes no request now, may still invite someone to `tenant` as `role`. */

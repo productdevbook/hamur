@@ -48,7 +48,7 @@ export function readAdminManifest(dir: string = ADMIN_DIST): AdminManifest | und
 type Collection = { type?: unknown; store?: unknown; schema?: unknown }
 
 /** The JSON Schema the editor validates against, as content's typegen writes it: the schema's input, or `{}` without one. */
-function inputSchema(schema: unknown): Record<string, unknown> {
+export function inputSchema(schema: unknown): Record<string, unknown> {
   const converter = (schema as Partial<StandardJSONSchemaV1> | undefined)?.["~standard"]?.jsonSchema
   if (typeof converter?.input !== "function") return {}
   try {
@@ -81,8 +81,8 @@ export function adminAssets(baseURL: string, manifest: AdminManifest | undefined
 }
 
 /**
- * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login` and the Standard Schema of each collection
- * that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
+ * `#hamur/cms/admin`: `config`, the connection, `cms.mixed.maxRows`, `auth.redirect.login`, whether the app has `auth.accessTokens`, and the Standard Schema
+ * of each collection that has one, read from `content.config.ts` itself; `localePath` through `i18n`, the `@hamur/i18n/server`, and `loadMail` of `mail`,
  * the `@hamur/mail/server`, of an app that has the module; `loadUsers` of `users`, the file of `cms.users`.
  */
 export function adminModule(
@@ -94,6 +94,7 @@ export function adminModule(
   const names = JSON.stringify(config.collections.map(({ name }) => name))
   return [
     ...(config.collections.length ? [`import contentConfig from ${JSON.stringify(contentConfig)};`] : []),
+    `import { accessTokens } from "#hamur/auth/access-tokens";`,
     `import { redirect } from "#hamur/auth/guards";`,
     ...(i18n === undefined
       ? []
@@ -106,6 +107,7 @@ export function adminModule(
     `export const connection = ${JSON.stringify(connection)};`,
     `export const maxRows = ${mixed.maxRows};`,
     "export const login = redirect.login;",
+    "export const takesTokens = accessTokens !== undefined;",
     i18n === undefined
       ? "export const localePath = undefined;"
       : "export const localePath = (event, path, code) => locales.some((locale) => locale.code === code) ? pathIn(event, path, code) : undefined;",
@@ -125,8 +127,7 @@ export function adminModule(
 /**
  * The admin at `cms.admin.path`: its chunks from `admin-dist/` and what its answers read; the door's plugin keeps its answers out
  * of every frame. A static build serves no admin: its admin is a deployment of its own on a server preset, and the policies of that
- * one app compile in both. Returns the path the
- * door's handlers answer, or `undefined`.
+ * one app compile in both, as does what `cmsEntry` reads. Returns the path the door's handlers answer, or `undefined`.
  */
 export function setupAdmin(
   options: ResolvedCmsOptions,
@@ -139,16 +140,14 @@ export function setupAdmin(
   const usersFile = users === undefined ? undefined : resolve(rootDir, users)
   if (usersFile !== undefined && !existsSync(usersFile))
     throw new DiagnosticError(HAMUR_E7125, { file: JSON.stringify(users) })
-  if (isStaticBuild(hamur)) {
-    if (admin.deployment === "same")
-      hamur.hooks.hook("build:before", () => {
-        throw new DiagnosticError(HAMUR_E7126, {})
-      })
-    return undefined
-  }
+  const isStatic = isStaticBuild(hamur)
+  if (isStatic && admin.deployment === "same")
+    hamur.hooks.hook("build:before", () => {
+      throw new DiagnosticError(HAMUR_E7126, {})
+    })
   const { baseURL, trailingSlash } = hamur.options.app
-  if (manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
-  else {
+  if (!isStatic && manifest) addPublicAssets({ dir: ADMIN_DIST, baseURL: ADMIN_ASSETS, maxAge: 31536000 })
+  else if (!isStatic) {
     const warn = () => useLogger("cms").warn(diagnostic(HAMUR_W7120, {}))
     hamur.hooks.hook("build:before", warn)
     hamur.hooks.hook("dev:ready", warn)
@@ -183,5 +182,5 @@ export function setupAdmin(
       })
     },
   })
-  return admin.path
+  return isStatic ? undefined : admin.path
 }

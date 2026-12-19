@@ -1,0 +1,23 @@
+<div class="stack">
+  <div class="row">
+    <hamur-toggle id="mute">
+      <button class="toggle">Mute</button>
+    </hamur-toggle>
+    <button class="button" type="button" id="unmute">Unmute</button>
+  </div>
+  <p class="muted">Notifications are <span id="state">on</span></p>
+</div>
+
+<script type="module">
+  import '@hamur/ui-web/toggle'
+
+  const mute = document.querySelector('#mute')
+  const state = document.querySelector('#state')
+  mute.addEventListener('pressedchange', (event) => {
+    state.textContent = event.detail.value ? 'muted' : 'on'
+  })
+  document.querySelector('#unmute').addEventListener('click', () => {
+    mute.pressed = false
+    state.textContent = 'on'
+  })
+</script>

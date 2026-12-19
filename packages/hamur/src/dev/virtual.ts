@@ -27,7 +27,7 @@ import { WEBMCP_APP, webmcpPageRecords, webmcpRecords } from "../build/modules/w
 import { isProseFile, proseImportsContent } from "../build/markdown-pages.ts"
 import { unknownVirtualModule, unlistedGenerator, virtualFileName } from "../build/vfs.ts"
 import { realPathOf } from "../build/paths.ts"
-import { serverIslandStyleImports } from "../build/server-only-pages.ts"
+import { documentStyleImports, serverIslandStyleImports } from "../build/server-only-pages.ts"
 import { replaceFile } from "../server/storage/replace-file.ts"
 import { REGISTER_SW, registrationMode } from "../build/service-worker.ts"
 import {
@@ -38,12 +38,15 @@ import {
   ownIslandLibrary,
   serverIslandsImport,
   serverIslandsOption,
+  holdsDocuments,
+  islandDocumentsImport,
+  startDocumentsImport,
+  startDocumentsOption,
   usedIslandLibraries,
 } from "../build/islands.ts"
 import { kitState } from "../kit/context.ts"
 import { modulePackages } from "../kit/module.ts"
 import { devModes } from "./modes.ts"
-import { cssImportsPlugin } from "./css-imports.ts"
 import { buildLogger } from "../log/index.ts"
 import { DEV_TICK_FILE, devTickKey } from "../runtime/hot-updates.ts"
 import { openInEditorEndpoint } from "../runtime/overlay.ts"
@@ -160,7 +163,6 @@ export function createDevVirtual(
 ): DevVirtual {
   const dir = join(devDir, "virtual")
   const staging = join(devDir, "staging")
-  const cssImports = cssImportsPlugin(join(dir, "css"))
   const { appId } = hamur.options
   const NAVIGATOR_KEY = appGlobal("DevNavigator", appId)
   const RELOADING_KEY = appGlobal("DevReloading", appId)
@@ -340,6 +342,7 @@ export function createDevVirtual(
       `import { trackedEntry } from ${q(ISLAND_HOT)};`,
       `import { parse as parsePayload } from ${q(SERIALIZE)};`,
       `import islandModules from ${q(devIslandModulesFile(hamur))};`,
+      ...islandDocumentsImport(hamur),
       ...islandConfigLines(hamur).imports,
     ]
   }
@@ -376,7 +379,7 @@ export function createDevVirtual(
       `      return key.startsWith(${q(LIBRARY_CHUNKS)}) ? islandModules[key]().then(trackedEntry) : islandModules[key]();`,
       `    };`,
       ...islandConfigLines(hamur).calls.map((line) => `    ${line}`),
-      `    startIslands({ ${options.join(", ")} }, loadIsland);`,
+      `    startIslands({ ${options.join(", ")} }, ${holdsDocuments(hamur) ? "islandDocuments(loadIsland)" : "loadIsland"});`,
       `  }`,
     ]
   }
@@ -387,7 +390,7 @@ export function createDevVirtual(
     const holds = await holdsClicks(adapterEntry)
     return [
       // Bun's dev loader gives an importer no exports of a module that still runs, so a `Prose<Tag>` file that extends a default of the content entry must not be reached from that entry first.
-      ...((await proseImportsContent(hamur)) ? [`import "#hamur/markdown-components";`] : []),
+      ...((await proseImportsContent(hamur)) ? [`import "#hamur/markdown-prose";`] : []),
       `import routes, { notFound } from "#hamur/routes";`,
       `import layouts, { loaders as layoutLoaders, searchKeys as layoutSearchKeys, sharedLoaders as layoutSharedLoaders } from "#hamur/layouts";`,
       ...appRootImport(hamur),
@@ -402,6 +405,8 @@ export function createDevVirtual(
       ...webmcpImport(hamur),
       ...serverIslandsImport(hamur),
       ...serverIslandStyleImports(hamur),
+      ...documentStyleImports(hamur),
+      ...startDocumentsImport(hamur),
       ...islandImports(),
       ...(registrationMode(hamur) === false ? [] : [`import ${q(REGISTER_SW)};`]),
       ...featureImports(hamur),
@@ -473,6 +478,7 @@ export function createDevVirtual(
           ...reportsOption(hamur),
           ...webmcpOption(hamur),
           ...serverIslandsOption(hamur),
+          ...startDocumentsOption(hamur),
           ...offlineRetryOption(hamur),
           ...featureOption(hamur),
           `devPrefetch: ${hamur.options.devServer.prefetch === true}`,
@@ -658,7 +664,8 @@ export function createDevVirtual(
     plugin: {
       name: "hamur-dev-virtual",
       setup(build) {
-        build.onResolve({ filter: /^#hamur\// }, ({ path }) => {
+        build.onResolve({ filter: /^#hamur\// }, ({ path: asked, importer }) => {
+          const path = hamur.vfs.answer(asked, importer)
           if (!hamur.vfs.has(path))
             throw unknownVirtualModule(
               path,
@@ -669,7 +676,6 @@ export function createDevVirtual(
           // Bun keys a module by the path it resolves to and hot-updates it by the real path: under a symlinked tmp dir (macOS /var) an update then reaches no module.
           return { path: realpathSync(resolved) }
         })
-        cssImports.setup(build)
       },
     },
   }
