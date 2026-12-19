@@ -605,6 +605,9 @@ const describeArg = (arg: { value?: unknown; description?: string; type: string 
 
 /** What Bun's client sends to get the updates (`s` and a letter per topic, `h` for hot updates), after it printed that it is connected. */
 const HMR_SUBSCRIBE = /^s[a-zA-Z]*h/
+/** How the JavaScript of a hot update starts, and how each module in it does. */
+const HMR_UPDATE = 'self[Symbol.for("bun:hmr")]('
+const HMR_MODULE = /^ {2}"((?:[^"\\\n]|\\.)+)"(?=[:(])/gm
 
 export class Page {
   readonly console: ConsoleEntry[] = []
@@ -613,6 +616,8 @@ export class Page {
   readonly requests: string[] = []
   /** Every `/_bun/client/*.js` URL the page requested, in order. */
   readonly clientScripts: string[] = []
+  /** The modules of each hot update Bun sent the page, in order. */
+  readonly hotUpdates: string[][] = []
   /** The id of the element the app renders into (config `app.rootId`). */
   rootId = "__hamur"
   private loads = 0
@@ -655,6 +660,11 @@ export class Page {
         if (String(params.errorText).includes("ERR_NETWORK_CHANGED")) recordNetworkChange()
       }),
       session.on("Page.loadEventFired", () => void this.loads++),
+      session.on("Network.webSocketFrameReceived", ({ response }) => {
+        if (response.opcode !== 2) return
+        const [, modules] = atob(response.payloadData).split(HMR_UPDATE)
+        if (modules) this.hotUpdates.push([...modules.matchAll(HMR_MODULE)].map(([, id]) => id!))
+      }),
       session.on("Network.webSocketFrameSent", ({ response }) => {
         if (HMR_SUBSCRIBE.test(String(response.payloadData))) this.hotSubscriptions++
       }),
@@ -994,9 +1004,12 @@ export function browserTest(
         .screenshot(`${target.label}-${name}`)
         .catch((caught) => `(no screenshot: ${String(caught)})`)
       const log = page.console.map((entry) => `  [${entry.level}] ${entry.text}`).join("\n")
+      const updates = page.hotUpdates
+        .map((ids) => `  ${ids.length} modules: ${ids.slice(0, 20).join(", ")}${ids.length > 20 ? ", …" : ""}`)
+        .join("\n")
       const server = target.output?.().trim().split("\n").slice(-30).join("\n")
       console.error(
-        `screenshot: ${shot}\nconsole:\n${log || "  (empty)"}\ndocument requests: ${page.documents.join(", ")}${server ? `\nserver output:\n${server}` : ""}`,
+        `screenshot: ${shot}\nconsole:\n${log || "  (empty)"}\ndocument requests: ${page.documents.join(", ")}\nhot updates:\n${updates || "  (none)"}${server ? `\nserver output:\n${server}` : ""}`,
       )
       throw error
     } finally {

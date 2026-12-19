@@ -345,13 +345,16 @@ for await (const chunk of Bun.stdin.stream()) {
 }, 60_000)
 
 describe("what Bun still does wrong: when one fails, Bun has fixed it and our workaround or note goes", () => {
-  test("the dev server loads a file imported with two types once", async () => {
+  test("the dev server loads a file imported with two types once, where a build loads it twice", async () => {
     const server = await bunPage({
       "entry.ts":
         'import raw from "./settings.data" with { type: "text" }\nimport parsed from "./settings.data" with { type: "toml" }\nconsole.log(raw, parsed)\n',
       "settings.data": 'name = "marked"\n',
     })
     cleanups.push(server.stop)
+    const built = await Bun.build({ entrypoints: [join(server.root, "entry.ts")], throw: false })
+    expect(built.logs.map(String)).toEqual([])
+    expect((await built.outputs[0]!.text()).match(/marked/g)).toHaveLength(2)
     const script = /<script[^>]*\bsrc="([^"]+)"/.exec(await (await fetch(server.origin)).text())?.[1]
     expect(script).toBeString()
     const text = await (await fetch(new URL(script!, server.origin))).text()
