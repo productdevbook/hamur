@@ -126,9 +126,10 @@ function rowOf(dialect: Dialect, row: StoredRow): AdminRow {
   }
 }
 
-const encodeCursor = (at: string | null, id: string) => toBase64Url(new TextEncoder().encode(JSON.stringify([at, id])))
+export const encodeCursor = (at: string | null, id: string) =>
+  toBase64Url(new TextEncoder().encode(JSON.stringify([at, id])))
 
-function decodeCursor(cursor: string): { at: string | null; id: string } {
+export function decodeCursor(cursor: string): { at: string | null; id: string } {
   const bytes = fromBase64Url(cursor)
   try {
     const value: unknown = bytes && JSON.parse(new TextDecoder().decode(bytes))
@@ -326,6 +327,70 @@ export async function listEntries(
   return { items: page.map((row) => rowOf(db.dialect, row)), nextCursor }
 }
 
+/** `collections` in parts, each as many as the statement of `page` names within the values D1 binds. */
+function partsOf(
+  dialect: Dialect,
+  collections: readonly string[],
+  page: (names: readonly string[]) => SqlFragment,
+): string[][] {
+  const others = page([""])[sqlFragment](dialect, 1).values.length - 1
+  const size = Math.max(D1_MAX_VALUES - others, 1)
+  return Array.from({ length: Math.ceil(collections.length / size) }, (_, index) =>
+    collections.slice(index * size, (index + 1) * size),
+  )
+}
+
+/** An entry in the trash, and what the user may do with it there. */
+export interface TrashedRow extends AdminRow {
+  trashedAt: string
+  may: { restore: boolean; delete: boolean }
+}
+
+/**
+ * One page of the trash of `tenant` over `collections`, the last trashed first, of the entries `readable` holds for; `may` answers what the
+ * user may do with each.
+ */
+export async function listTrash(
+  db: Database,
+  tenant: string,
+  collections: readonly string[],
+  cursor: string,
+  readable: (collections: readonly string[]) => SqlFragment,
+  may: (entries: ReadonlyArray<{ collection: string; id: string }>) => Promise<ReadonlyArray<TrashedRow["may"]>>,
+): Promise<CursorPage<TrashedRow>> {
+  const decoded = cursor === "" ? undefined : decodeCursor(cursor)
+  const slash = decoded?.id.indexOf("/") ?? 0
+  if (decoded && (decoded.at === null || slash < 1)) throw bad("cursor must be a cursor this API returned")
+  const after = decoded && {
+    at: new Date(decoded.at!),
+    collection: decoded.id.slice(0, slash),
+    id: decoded.id.slice(slash + 1),
+  }
+  const page = (names: readonly string[]) =>
+    statement((bind, _dialect, splice) => {
+      const next = after
+        ? ` AND (trashed_at < ${bind(after.at)} OR (trashed_at = ${bind(after.at)} AND (collection > ${bind(after.collection)} OR (collection = ${bind(after.collection)} AND id > ${bind(after.id)}))))`
+        : ""
+      return `SELECT ${COLUMNS} FROM cms_entries WHERE trashed_at IS NOT NULL AND hidden = 0${next} AND tenant_id = ${bind(tenant)} AND ${splice(readable(names))} ORDER BY trashed_at DESC, collection, id LIMIT ${PAGE_SIZE + 1}`
+    })
+  const parts = partsOf(db.dialect, collections, page)
+  const found = (await Promise.all(parts.map((names) => db.sql<StoredRow>`${page(names)}`))).flat()
+  const rows = found.map((row) => ({ ...rowOf(db.dialect, row), trashedAt: iso(row.trashed_at)! }))
+  if (parts.length > 1)
+    rows.sort(
+      (one, two) =>
+        (one.trashedAt === two.trashedAt ? 0 : one.trashedAt < two.trashedAt ? 1 : -1) ||
+        (one.collection === two.collection ? (one.id < two.id ? -1 : 1) : one.collection < two.collection ? -1 : 1),
+    )
+  const shown = rows.slice(0, PAGE_SIZE)
+  const allowed = await may(shown)
+  const last = shown.at(-1)
+  return {
+    items: shown.map((row, index) => ({ ...row, may: allowed[index]! })),
+    nextCursor: rows.length > PAGE_SIZE && last ? encodeCursor(last.trashedAt, `${last.collection}/${last.id}`) : null,
+  }
+}
+
 /** Newest first by `updated_at`, then `id`, as the statement of the dashboard orders them. */
 const byUpdate = (one: AdminRow, two: AdminRow) => {
   const [first, second] = [one.updatedAt ?? "", two.updatedAt ?? ""]
@@ -354,11 +419,7 @@ export async function dashboard(
       (bind, _dialect, splice) =>
         `SELECT ${COLUMNS} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND ${splice(readable(names))} AND hidden = 0 AND trashed_at IS NULL${condition} ORDER BY ${order} LIMIT ${DASHBOARD_SIZE}`,
     )
-  const others = page([""], "", "id")[sqlFragment](db.dialect, 1).values.length - 1
-  const size = Math.max(D1_MAX_VALUES - others, 1)
-  const parts = Array.from({ length: Math.ceil(collections.length / size) }, (_, index) =>
-    collections.slice(index * size, (index + 1) * size),
-  )
+  const parts = partsOf(db.dialect, collections, (names) => page(names, "", "id"))
   const rows = async (condition: string, order: string, compare: (one: AdminRow, two: AdminRow) => number) => {
     const found = await Promise.all(parts.map((names) => db.sql<StoredRow>`${page(names, condition, order)}`))
     const all = found.flat().map((row) => rowOf(db.dialect, row))

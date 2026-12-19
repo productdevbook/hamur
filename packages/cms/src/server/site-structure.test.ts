@@ -795,6 +795,36 @@ function suite(
         ])
       })
 
+      test("a write of a menu or a redirect leaves one audit row, a refused one none", async () => {
+        const by = { ...site(), user: "ada" }
+        await createMenu(by, "main", [])
+        await failure(createMenu(by, "main", []))
+        await updateMenu(by, "main", { version: 1, items: [] })
+        await failure(updateMenu(by, "main", { version: 1, items: [] }))
+        await failure(deleteMenu(by, "main", { version: 1 }))
+        await deleteMenu(by, "main", { version: 2 })
+        await saveRedirect(by, { from: "/a", to: "/b" })
+        await failure(saveRedirect(by, { from: "/b", to: "/a" }))
+        await deleteRedirect(by, "/a")
+        await failure(deleteRedirect(by, "/a"))
+        const written = await db.sql<{
+          action: string
+          user_id: string
+          detail: unknown
+        }>`select action, user_id, detail from cms_audit where tenant_id = ${tenant}`
+        const told = written.map(({ action, user_id, detail }) => {
+          const { change } = (typeof detail === "string" ? JSON.parse(detail) : detail) as { change: string }
+          return `${user_id} ${action} ${change}`
+        })
+        expect(told.sort()).toEqual([
+          "ada menu create",
+          "ada menu delete",
+          "ada menu update",
+          "ada redirect delete",
+          "ada redirect save",
+        ])
+      })
+
       test("a menu write at an old version, a taken name and a menu that is gone are refused", async () => {
         await createMenu(site(), "main", [])
         expect(await failure(createMenu(site(), "main", []))).toEqual({

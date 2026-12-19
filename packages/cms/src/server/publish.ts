@@ -177,7 +177,7 @@ function rowJson(dialect: Dialect): string {
   return `${fn}(${pairs.join(", ")})`
 }
 
-/** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it. */
+/** Statements 2 and 3 of a write: the revision and the audit row `auditId` of the row `writeId` wrote, selected from it; `detail` is what the action leaves unsaid. */
 export function records(
   tenant: string,
   collection: string,
@@ -187,6 +187,7 @@ export function records(
   user: string | null,
   now: Date,
   auditId: string = crypto.randomUUID(),
+  detail?: Readonly<Record<string, unknown>>,
 ) {
   return [
     statement(
@@ -195,7 +196,7 @@ export function records(
     ),
     statement(
       (bind, dialect) =>
-        `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version) SELECT tenant_id, ${bindAs(bind, dialect, auditId, "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, collection, id, version FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
+        `INSERT INTO cms_audit (tenant_id, id, at, user_id, action, collection, entry_id, version${detail ? ", detail" : ""}) SELECT tenant_id, ${bindAs(bind, dialect, auditId, "text")}, ${bindAs(bind, dialect, now, "timestamptz")}, ${bindAs(bind, dialect, user, "text")}, ${bindAs(bind, dialect, action, "text")}, collection, id, version${detail ? `, ${bindJson(bind, dialect, detail)}` : ""} FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND write_id = ${bind(writeId)}`,
     ),
   ]
 }
@@ -207,6 +208,8 @@ const versionOf = (value: number | string): number => Number(value)
 /** What one write changes, what it requires of the row beside its version, and the refusal when the row does not meet it. */
 interface Change {
   action: string
+  /** The `detail` of the audit row. */
+  detail?: Readonly<Record<string, unknown>> | undefined
   set(bind: Bind, dialect: Dialect): string
   where?: string
   /** The paths a save that moves the entry takes it from. */
@@ -325,7 +328,7 @@ async function commit(
     (bind, dialect) =>
       `UPDATE cms_entries SET ${change.set(bind, dialect)}, updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)} AND version = ${bind(version)}${change.where ? ` AND ${change.where}` : ""}${room(bind)}`,
   )
-  const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now)
+  const [revision, audit] = records(tenant, collection, id, writeId, change.action, user, now, undefined, change.detail)
   const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
   const usage = "content" in change ? usageOf(db.dialect, { tenant, collection, id, writeId }, change.content) : []
   const steps = [update, revision!, audit!, ...redirects, ...usage]
@@ -416,6 +419,7 @@ async function insertRow(
   row: NewRow,
   action: string,
   left: LeftPath[] = [],
+  detail?: Change["detail"],
 ): Promise<{ version?: number; over?: Error }> {
   const { db, tenant } = writer
   const user = writer.user ?? null
@@ -462,7 +466,7 @@ async function insertRow(
     return `INSERT INTO cms_entries (tenant_id, id, collection, locale, path, status, data, body, author, version, write_id, published_at, hidden, announced_version, created_at, updated_at) ${rows} ${conflict}`
   })
   const auditId = crypto.randomUUID()
-  const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId)
+  const [revision, audit] = records(tenant, collection, row.id, writeId, action, user, now, auditId, detail)
   const redirects = left.flatMap((from) => slugRedirect({ tenant, collection, id: row.id, writeId, now }, from))
   const usage = row.hidden
     ? []
@@ -590,7 +594,12 @@ export interface EntryEdit {
   data?: Record<string, unknown>
   body?: unknown
   path?: string | null
+  /** The version of the revision the save restores, whose blocks count as those the entry has. */
+  revision?: number
 }
+
+/** The `detail` of the audit row of a save. */
+const savedFrom = ({ revision }: EntryEdit) => (revision === undefined ? undefined : { revision })
 
 type StoredRow = {
   version: number | string
@@ -644,14 +653,23 @@ async function editFileEntry(
   const now = stored ? versionOf(stored.version) : 0
   if (now !== edit.version) throw changed(edit.version, now)
   const entry = current ? mergeRows(collection, [file], [current])[0]! : file
-  await checkDocuments(writer, collection, id, edit, { data: entry, body: (entry as { body?: unknown }).body })
+  await checkDocuments(
+    writer,
+    collection,
+    id,
+    edit,
+    edit.revision === undefined
+      ? { data: entry, body: (entry as { body?: unknown }).body }
+      : { data: edit.data, body: edit.body },
+  )
   // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
   const isCleared = edit.body === null && (file as { body?: unknown }).body !== undefined
   const edited = {
     ...(edit.data === undefined ? entry : { ...derivedFields(entry), ...edit.data }),
     ...(edit.body === undefined ? {} : { body: isCleared ? ["root", {}] : edit.body }),
     ...(typeof edit.path === "string" ? { path: edit.path } : {}),
-  } as ContentEntry
+  } as ContentEntry & { path?: string }
+  if (edit.revision !== undefined && edit.path === null) delete edited.path
   const row: MixedWrite = await editedRow(file, edited)
   const { path: filePath } = file as { path?: string }
   const locale = stored?.locale ?? row.locale ?? ""
@@ -666,6 +684,7 @@ async function editFileEntry(
       { id, locale, path, data: row.data, body: row.body, content: edited },
       "update",
       leftBy(path ?? filePath, null, filePath),
+      savedFrom(edit),
     )
     const { version } = inserted
     if (version === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path, inserted.over)
@@ -674,6 +693,7 @@ async function editFileEntry(
   }
   const change: Change = {
     action: "update",
+    detail: savedFrom(edit),
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0`,
     left: leftBy(path ?? filePath, stored.path ?? filePath, filePath),
@@ -717,7 +737,9 @@ export async function updateEntry(
     collection,
     id,
     edit,
-    stored && { data: readJson(db.dialect, stored.data), body: readJson(db.dialect, stored.body) },
+    edit.revision === undefined
+      ? stored && { data: readJson(db.dialect, stored.data), body: readJson(db.dialect, stored.body) }
+      : { data: edit.data, body: edit.body },
   )
   if (stored) {
     assertEntryFits({
@@ -731,6 +753,7 @@ export async function updateEntry(
   }
   const change: Change = {
     action: "update",
+    detail: savedFrom(edit),
     set: (bind, dialect) =>
       [
         ...(edit.data === undefined ? [] : [`data = ${bindJson(bind, dialect, edit.data)}`]),
@@ -942,6 +965,59 @@ export async function deleteEntry(
       (_row, name) => `${name} is not in the trash; trash it first`,
     )
   await announced(writer, { tenant, collection, id, version })
+}
+
+/**
+ * Drops the edit of a file entry in a mixed collection, so the file is read again: its row goes to the trash and then for good in one
+ * batch, which leaves a revision, an audit row and the row of `cms_deletes` that tells its announce, and, when the edit had moved the
+ * entry, the redirect from the path it leaves.
+ */
+export async function dropEdit(
+  writer: Writer,
+  collection: string,
+  id: string,
+  { version }: { version: number },
+): Promise<void> {
+  const { db, tenant } = writer
+  const name = label(collection, id)
+  const file = (await mixedOf(writer, collection, id))?.file
+  if (!file) throw createError({ status: 409, message: `${name} is not from a file, so it has no edit to drop` })
+  const stored = await db.first<{
+    path: string | null
+  }>`SELECT path FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  if (!stored) throw createError({ status: 409, message: `${name} has no edit to drop` })
+  const now = writer.now ?? new Date()
+  const writeId = crypto.randomUUID()
+  const auditId = crypto.randomUUID()
+  const own = (bind: Bind) => `tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND id = ${bind(id)}`
+  const written = (bind: Bind) => `${own(bind)} AND write_id = ${bind(writeId)}`
+  const { path } = file as { path?: string }
+  const steps = [
+    statement(
+      (bind) =>
+        `UPDATE cms_entries SET updated_at = ${bind(now)}, version = version + 1, write_id = ${bind(writeId)} WHERE ${own(bind)} AND version = ${bind(version)} AND trashed_at IS NULL AND hidden = 0`,
+    ),
+    ...leftBy(path, stored.path, path).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left)),
+    statement((bind) => `UPDATE cms_entries SET trashed_at = ${bind(now)} WHERE ${written(bind)}`),
+    ...records(tenant, collection, id, writeId, "delete", writer.user ?? null, now, auditId, { edit: true }),
+    statement(
+      (bind) =>
+        `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) SELECT tenant_id, collection, id, version, announced_version FROM cms_entries WHERE ${written(bind)}`,
+    ),
+    statement((bind) => `DELETE FROM cms_entries WHERE ${written(bind)}`),
+    dropUsage(tenant, collection, id),
+  ]
+  const count = statement(
+    (bind) =>
+      `UPDATE cms_usage SET value = value - 1 WHERE tenant_id = ${bind(tenant)} AND metric = 'entries' AND EXISTS (SELECT 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND id = ${bind(auditId)})`,
+  )
+  const limit = await limitOf(db, tenant, writer.limits, "entries")
+  const { results } = await countedBatch(db, { tenant, metric: "entries", limit, count }, steps)
+  if (results[0]!.changes === 0)
+    throw await refusal(db, tenant, collection, id, version, (row) =>
+      inTrash(row) ? trashed(name) : createError({ status: 404, message: `${name} does not exist` }),
+    )
+  await announced(writer, { tenant, collection, id, version: version + 1 })
 }
 
 interface Revision {

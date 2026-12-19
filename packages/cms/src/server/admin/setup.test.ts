@@ -185,7 +185,7 @@ function suite(
         { collection: "posts", id: "welcome", path: "/posts/welcome", status: "published" },
       ])
       const audit = await db.sql<{ action: string }>`select action from cms_audit where user_id = 'ada'`
-      expect(audit.map(({ action }) => action).sort()).toEqual(["create", "create", "publish", "publish", "setup"])
+      expect(audit.map(({ action }) => action).sort()).toEqual(["create", "create", "menu", "publish", "publish", "setup"])
       expect(announced).toContainEqual({ tenant: "base", collection: "pages", id: "index", version: 2 })
       const usage = await db.sql<{ metric: string; value: number | string }>`select metric, value from cms_usage`
       expect(Object.fromEntries(usage.map(({ metric, value }) => [metric, Number(value)]))).toEqual({

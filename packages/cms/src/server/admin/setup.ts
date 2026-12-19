@@ -128,7 +128,7 @@ async function writeSample(event: HamurEvent, deps: AdminDeps, user: string, nam
   if ((await listMenus(db, BASE_TENANT)).some((menu) => menu.name === "main")) return
   await allow(event, BASE_TENANT, "Cms::menus")
   const home = collections.length ? { entry: `${collections[0]}/${HOME}` } : { url: "/" }
-  const site = { db, tenant: BASE_TENANT, ...(deps.announce ? { announce: deps.announce } : {}) }
+  const site = { db, tenant: BASE_TENANT, user, ...(deps.announce ? { announce: deps.announce } : {}) }
   await createMenu(site, "main", menuItems([{ label: "Home", ...home }]))
 }
 
