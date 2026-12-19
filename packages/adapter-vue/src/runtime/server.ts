@@ -40,8 +40,8 @@ export async function render(ctx: RenderContext): Promise<RenderResult> {
   let shellRead = false
   app.config.errorHandler = (error, instance, info) => {
     if (shellRead) void publicError(ctx.app, error)
-    else if (failed) console.error(error)
-    else failed = { error }
+    else if (!failed) failed = { error }
+    else if (failed.error !== error) console.error(error)
     previous?.(error, instance, info)
   }
   const ssrContext: SSRContext = {}
