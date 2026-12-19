@@ -1,8 +1,9 @@
 import { DiagnosticError } from "../shared/diagnostic-link.ts"
 import { HAMUR_E1320 } from "../shared/diagnostics/build/HAMUR_E1320.ts"
+import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
 import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
 import { childrenOf, textOf, type MdElement, type MdHeading, type MdNode, type MdRoot } from "./ast.ts"
-import { splitFrontmatter } from "./frontmatter.ts"
+import { at, atOf, splitFrontmatter } from "./frontmatter.ts"
 import {
   addExternalLinks,
   addHeadingLinks,
@@ -14,7 +15,7 @@ import {
 import type { ParseMarkdownOptions } from "./options.ts"
 import { createMarkdownFile, runMarkdownPlugins, type MarkdownPlugins } from "./plugins.ts"
 import type { TocLink } from "./toc.ts"
-import { prepass, type PrepassBlock, type PrepassPart } from "./prepass.ts"
+import { MAX_NESTING, prepass, type PrepassBlock, type PrepassPart } from "./prepass.ts"
 import { highlightBlocks, type HighlightContext } from "./highlight/blocks.ts"
 import { MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
 import { INLINE_CLOSE, walk } from "./walk.ts"
@@ -56,10 +57,9 @@ for (const tag of MARKER_TAGS) {
 const LABEL = `${INLINE_CLOSE} `
 /** A paragraph of U+FDD1 alone between a text and the definitions carried with it, so nothing on the definitions' side is kept. */
 const MARK = `\n\n${INLINE_CLOSE}\n\n`
-const REFERENCES = new Map<string, string>()
 const ABSOLUTE = /^(?:[a-z][a-z\d+.-]*:|\/|#)/i
-/** Nested lists and quotes have no limit in `Bun.markdown`; the AST is read by recursion, which a deeper tree overflows. */
-const MAX_NESTING = 1000
+/** The most text of link definitions that is read again for the segments and labels of components and spans that use them. */
+const MAX_CARRIED = 8_000_000
 
 /** Parses Markdown into the Markdown AST and the fields derived from it; runs where `Bun.markdown` exists. */
 export function parseMarkdown(source: string, options: ParseMarkdownOptions = {}): Promise<MarkdownDocument> {
@@ -98,13 +98,14 @@ export async function parseMarkdownWith(
     wikiLinks: options.wikiLinks ?? false,
     ...(options.html ? {} : { noHtmlBlocks: true }),
   }
+  const references = new Map<string, string>()
   const reference = (text: string): string => {
-    let decoded = REFERENCES.get(text)
+    let decoded = references.get(text)
     if (decoded === undefined) {
       decoded = walk(markdown.react(text, {}, {}), { tagOf: () => undefined, fences: [], reference: (same) => same })
         .map(textOf)
         .join("")
-      REFERENCES.set(text, decoded)
+      references.set(text, decoded)
     }
     return decoded
   }
@@ -122,8 +123,34 @@ export async function parseMarkdownWith(
     checkNesting(tree, options.file)
     return walk(tree, context)
   }
-  const definitions = scanned.definitions
-  const carry = definitions !== "" && scanned.parts.some((part) => typeof part !== "string")
+  const definitions = new Map<string, { text: string; line: number }>()
+  for (const definition of scanned.definitions) {
+    const [key] = labelKeys(definition.text)
+    if (key !== undefined && !definitions.has(key)) definitions.set(key, definition)
+  }
+  const isSplit = scanned.parts.some((part) => typeof part !== "string")
+  let carried = 0
+  /** The definitions `text` may use, each on its line. */
+  const definitionsFor = (text: string): string => {
+    if (definitions.size === 0) return ""
+    const own: string[] = []
+    for (const key of labelKeys(text)) {
+      const definition = definitions.get(key)
+      if (!definition) continue
+      carried += definition.text.length
+      if (carried > MAX_CARRIED)
+        throw new DiagnosticError(
+          HAMUR_E1322,
+          {
+            subject: `the link definition ${definition.text.slice(0, 40)}`,
+            problem: "is too long for the number of components and spans that use one; write its URL in the links",
+          },
+          atOf(at(options.file, definition.line)),
+        )
+      own.push(definition.text)
+    }
+    return own.join("\n")
+  }
   const inlineNodes = (index: number): MdNode[] => {
     let nodes = inline.get(index)
     if (!nodes) {
@@ -131,10 +158,9 @@ export async function parseMarkdownWith(
       if ("text" in form) {
         nodes = [form.text]
       } else {
+        const used = form.label === undefined ? "" : definitionsFor(form.label)
         const children =
-          form.label === undefined
-            ? []
-            : label(segment(`${LABEL}${form.label}${definitions ? `${MARK}${definitions}` : ""}`))
+          form.label === undefined ? [] : label(segment(`${LABEL}${form.label}${used && `${MARK}${used}`}`))
         const element: MdElement = [form.tag, form.props, ...children]
         nodes = [element]
       }
@@ -143,13 +169,11 @@ export async function parseMarkdownWith(
     return nodes
   }
   const parts = (list: PrepassPart[]): MdNode[] =>
-    list.flatMap((part) =>
-      typeof part !== "string"
-        ? [component(part)]
-        : carry
-          ? afterMark(segment(`${definitions}${MARK}${part}`))
-          : segment(part),
-    )
+    list.flatMap((part) => {
+      if (typeof part !== "string") return [component(part)]
+      const used = isSplit ? definitionsFor(part) : ""
+      return used ? afterMark(segment(`${used}${MARK}${part}`)) : segment(part)
+    })
   const component = (block: PrepassBlock): MdElement => [
     block.name,
     block.props,
@@ -184,6 +208,27 @@ export async function parseMarkdownWith(
   }
   if (options.headingLinks) addHeadingLinks(ast, options.headingLinks, options.headingLinkDepth)
   return document
+}
+
+/** The texts in `[…]` of `text` that may name a link definition, as labels are compared: case and the space between words make no difference. */
+function labelKeys(text: string): Set<string> {
+  const keys = new Set<string>()
+  let open = -1
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]
+    if (char === "\\") index++
+    else if (char === "[") open = index
+    else if (char === "]" && open !== -1) {
+      const key = text
+        .slice(open + 1, index)
+        .replace(/[\s>]+/g, " ")
+        .trim()
+      // Lower case first: "ẞ" and "ß" are one letter only as "SS".
+      keys.add(key.toLowerCase().toUpperCase())
+      open = -1
+    }
+  }
+  return keys
 }
 
 function checkNesting(tree: unknown, file: string | undefined): void {

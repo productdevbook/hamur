@@ -323,6 +323,28 @@ describe("review fixes", () => {
     ])
   })
 
+  test("a label finds its definition in any case, over lines, and none but its own", async () => {
+    const { ast } = await parseMarkdown(
+      ":badge[[The\n  Name][] [STRASSE] [x]]{a}\n\n[the name]: /one\n[straße]: /two\n[X]: /three\n[x]: /four\n",
+    )
+    expect(JSON.stringify(ast).match(/"href":"[^"]*"/g)).toEqual(['"href":"/one"', '"href":"/two"', '"href":"/three"'])
+  })
+
+  test("a definition too long for the spans that use it is an error with its line", async () => {
+    await expect(
+      parseMarkdown(`a\n\n[r]: /${"x".repeat(100_000)}\n\n${"[[r]]{.c} ".repeat(100)}\n`, { file: "post.md" }),
+    ).rejects.toThrow("post.md:3: HAMUR_E1322 Markdown: the link definition [r]: /xxx")
+  })
+
+  test("a list of attributes ends at the first brace outside quotes, on its line", async () => {
+    expect((await parseMarkdown(`[a]{x="}" y='}"' } b\n\n[e]{%} }\n`)).ast).toEqual([
+      "root",
+      {},
+      ["p", {}, ["span", { x: "}", y: '}"' }, "a"], " b"],
+      ["p", {}, "[e]{%} }"],
+    ])
+  })
+
   const scan = (source: string) =>
     prepass(source, { file: "post.md", frontmatter: { a: 1 }, parseYaml: (text) => Bun.YAML.parse(text) })
   const quick = (source: string): void => {
