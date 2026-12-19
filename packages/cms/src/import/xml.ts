@@ -128,8 +128,8 @@ export async function* xmlEvents(
         )
       const isInstruction = buffer.startsWith("<?", at)
       const last = isInstruction ? buffer.indexOf("?>", at) : tagEnd(buffer, at)
+      if ((last === -1 ? buffer.length : last) - at > TAG_MAX) throw fail(`has a tag longer than ${TAG_MAX} characters`)
       if (last === -1) {
-        if (buffer.length - at > TAG_MAX) throw fail(`has a tag longer than ${TAG_MAX} characters`)
         if (isLast) throw fail("ends inside a tag; the file is cut off")
         break
       }

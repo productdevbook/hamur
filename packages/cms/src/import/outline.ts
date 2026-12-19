@@ -48,8 +48,10 @@ export interface Outline {
   comments: number
   withFields: number
   dateOf(item: Pick<WxrItem, "date" | "dateGMT">): Date | undefined
-  /** The path the old site answered an entry at, decoded; `undefined` for an address with a query, such as `?p=12`. */
+  /** The path the old site answered an entry at, decoded; `undefined` for an address with a query or of another site. */
   oldPath(link: string): string | undefined
+  /** Whether an entry had an address on the old site that no redirect can answer, such as `?p=12`. */
+  hasQuery(link: string): boolean
   /** The new address of a link to the old site, or `undefined` for one that stays as it is. */
   linkOf(href: string): string | undefined
   /** The file a picture or a link names: the attachment it is a size of, or the address itself on the old site; `undefined` elsewhere. */
@@ -193,9 +195,13 @@ export async function outlineOf(
     return `${prefix}/${names.join("/")}`
   }
 
-  const oldPath: Outline["oldPath"] = (link) => {
+  const oldAddress = (link: string): URL | undefined => {
     const url = link === "" ? null : URL.parse(link, home)
-    return url && url.search === "" && hosts.has(hostOf(url)) ? pathKey(url) : undefined
+    return url && hosts.has(hostOf(url)) ? url : undefined
+  }
+  const oldPath: Outline["oldPath"] = (link) => {
+    const url = oldAddress(link)
+    return url?.search === "" ? pathKey(url) : undefined
   }
   const places = new Map<string, Place>()
   const moved = new Map<string, string>()
@@ -210,13 +216,17 @@ export async function outlineOf(
   records.clear()
 
   const files = new Map<string, Attachment>()
+  /** By the path and the query, which alone tells the files of a script such as `/thumb.php?src=/a.jpg` apart. */
+  const exact = new Map<string, Attachment>()
+  const isNamedByPath = (url: URL) => url.search === "" || PICTURE.test(url.pathname)
   for (const file of attachments.values()) {
     const url = URL.parse(file.url)
-    if (url && !files.has(uneditedOf(pathKey(url)))) files.set(uneditedOf(pathKey(url)), file)
+    if (url && isNamedByPath(url) && !files.has(uneditedOf(pathKey(url)))) files.set(uneditedOf(pathKey(url)), file)
   }
   for (const file of attachments.values()) {
     const url = URL.parse(file.url)
-    if (url) files.set(pathKey(url), file)
+    if (url && isNamedByPath(url)) files.set(pathKey(url), file)
+    if (url) exact.set(pathKey(url) + url.search, file)
   }
 
   return {
@@ -235,20 +245,21 @@ export async function outlineOf(
     withFields,
     dateOf,
     oldPath,
+    hasQuery: (link) => Boolean(oldAddress(link)?.search),
     linkOf(href) {
       const url = href.startsWith("#") ? null : URL.parse(href, home)
       if (!url || !/^https?:$/.test(url.protocol) || !hosts.has(hostOf(url))) return undefined
       // On any other path it is a parameter of something else, such as the page of a forum.
       const id = pathKey(url) === pathKey(home) ? (url.searchParams.get("p") ?? url.searchParams.get("page_id")) : null
       const place = id === null ? undefined : places.get(id)
-      const path = place ? (isLive(place.target) ? place.path : null) : moved.get(pathKey(url))
+      const path = id === null ? moved.get(pathKey(url)) : place && isLive(place.target) ? place.path : undefined
       return path === null || path === undefined ? undefined : `${encodeURI(path)}${url.hash}`
     },
     fileOf(src, isPicture) {
       const given = URL.parse(src, home)
       if (!given || !/^https?:$/.test(given.protocol)) return undefined
       const url = ownOf(given)
-      let file: Attachment | undefined
+      let file = exact.get(pathKey(url) + url.search)
       for (const path of originalsOf(pathKey(url))) if ((file ??= files.get(path))) break
       const fileHost = file && URL.parse(file.url)
       if (file && fileHost && (hosts.has(hostOf(url)) || hostOf(fileHost) === hostOf(url)))

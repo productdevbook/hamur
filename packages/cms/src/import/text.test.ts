@@ -146,6 +146,17 @@ test("a text of more nodes than a document holds is refused, not cut", () => {
   })
 })
 
+test("a classic text whose newlines are more line breaks than a document holds is refused, not cut", () => {
+  const source = { where: "", savedBlock: () => undefined, gallery: () => [] }
+  const tallies = { shortcodes: new Tally(), blocks: new Tally(), dropped: new Tally() }
+  for (const text of [`<span>A${"\n".repeat(200_010)}B</span>`, "a\n".repeat(1_000_000)])
+    expect(textBlocks(text, { ...source, ...tallies })).toEqual({
+      problem: "its text has more than 50000 nodes, which is what a document holds",
+    })
+  const code = "a\n".repeat(60_000)
+  expect(read(`<pre>${code}</pre>`).body).toEqual([["pre", {}, ["code", {}, code]]])
+})
+
 test("saved blocks and galleries that grow a text without end are refused", () => {
   const tallies = { shortcodes: new Tally(), blocks: new Tally(), dropped: new Tally() }
   const saved = "a".repeat(1_000_000)

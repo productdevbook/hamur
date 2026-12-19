@@ -51,6 +51,12 @@ test("refuses what is cut off, badly nested, too deep or no XML at all", async (
     await expect(read(text)).rejects.toThrow(message)
 })
 
+test("a tag too long is refused wherever the bytes are cut", async () => {
+  const text = `<a x="${"c".repeat(65_531)}"/>`
+  for (const size of [4096, 100_000])
+    await expect(read(text, size)).rejects.toThrow("has a tag longer than 65536 characters")
+})
+
 test("leaves out the characters XML forbids, written or referred to", async () => {
   expect(await read("<a>a\u0000b\u001bc&#0;&#27;d&#x9;e</a>")).toBe("<a>abcd\te</a>")
 })

@@ -137,7 +137,7 @@ export async function importWordPress(run: ImportRun): Promise<number> {
     })
     const report = await writeEntries({ ...run, failFile }, outline, library, fields, say)
     tell(outline, library, report, site === undefined, say, types)
-    return report.refused || library.counts.left ? 1 : 0
+    return report.refused || report.unmended || library.counts.left ? 1 : 0
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -168,6 +168,8 @@ interface Report extends Losses {
   /** Entries of an earlier run that got the files they were left without. */
   mended: number
   refused: number
+  /** Entries of an earlier run whose files are there and which the site did not take them into. */
+  unmended: number
   redirects: number
   /** Live entries whose old address has a query, which no redirect can answer. */
   withQuery: number
@@ -188,6 +190,7 @@ async function writeEntries(
     skipped: 0,
     mended: 0,
     refused: 0,
+    unmended: 0,
     redirects: 0,
     withQuery: 0,
     hidden: new Tally(),
@@ -291,8 +294,8 @@ async function writeEntries(
   }
 
   /**
-   * An entry an earlier run wrote, while it holds what that run gave it: the files that were missing then are put in. Resolves to its version
-   * when that run stopped before it published the entry or put it in the trash, else to `undefined`.
+   * An entry an earlier run wrote, while it holds what that run gave it. Resolves to its version when that run stopped before it published the
+   * entry or put it in the trash; else the files that were missing then are put in, and it resolves to `undefined`.
    */
   async function finished(
     { entry, status, version }: Entry,
@@ -312,8 +315,9 @@ async function writeEntries(
       isSameText(body as MdNode | undefined, ["root", {}, ...written]) &&
       Object.entries(dataOf(item, form, place, title, losses)).every(([key, value]) => Bun.deepEquals(data[key], value))
     // Every write after the create raises the version, an ask for a review and its answer too: such a draft is an editor's to publish.
-    const isStopped = status === "draft" && target.to !== "draft" && version === 1
-    if (!isOurs || target.to === "trash") return isStopped ? version : undefined
+    const isStopped = isOurs && status === "draft" && target.to !== "draft" && version === 1
+    if (isStopped) return version
+    if (!isOurs || target.to === "trash") return undefined
     const [, , ...children] = body as [string, MdProps, ...MdNode[]]
     const nodes = await moved(children, losses, { isStored: true })
     // Only at the version the import left it at is an empty field one that no editor emptied.
@@ -326,11 +330,14 @@ async function writeEntries(
       ...(Bun.deepEquals(nodes, children) ? {} : { body: ["root", {}, ...nodes] }),
       ...(Object.keys(picture).length ? { data: { ...data, ...picture } } : {}),
     }
-    if (!Object.keys(change).length) return isStopped ? version : undefined
+    if (!Object.keys(change).length) return undefined
     const answer = await site!.update(collection, String(id), { version, ...change })
     if (answer.problem === undefined) report.mended++
-    else say(`still without its files: ${named}: ${answer.problem}`)
-    return isStopped ? (answer.problem === undefined ? answer.body.version : version) : undefined
+    else {
+      report.unmended++
+      say(`still without its files: ${named}: ${answer.problem}`)
+    }
+    return undefined
   }
 
   async function write(item: WxrItem, place: Place): Promise<void> {
@@ -381,8 +388,9 @@ async function writeEntries(
     }
     if (isLive(target)) {
       const from = outline.oldPath(item.link)
-      if (from === undefined) report.withQuery++
-      else if (path !== null && from !== path) {
+      if (outline.hasQuery(item.link)) report.withQuery++
+      // Before the publish: a later run passes over an entry that is published, so one that stopped between the two would leave none.
+      else if (from !== undefined && path !== null && from !== path) {
         const answer = await site?.redirect(encodeURI(from), encodeURI(path))
         if (answer?.problem === undefined) report.redirects++
         else say(`no redirect from ${from}: ${answer.problem}`)
@@ -401,6 +409,9 @@ async function writeEntries(
           return say(`left as a draft: ${named}: ${answer.problem}`)
         }
       }
+      // After the publish, since a save raises the version by which a later run knows a draft no one wrote.
+      const resumed = found && !isTrash ? await site.entry(collection, id) : undefined
+      if (resumed) await finished(resumed, item, place, title, named)
     }
     if (target.because) report.hidden.add(target.because, JSON.stringify(title))
     report.made.get(collection)!.add(target.to, named)

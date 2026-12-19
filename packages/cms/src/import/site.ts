@@ -175,24 +175,31 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       })
       if (reserved.problem !== undefined) return { problem: reserved.problem }
       const { id, uploadURL } = reserved.body
-      const put = await ask(
-        new URL(uploadURL, url).href,
-        () => ({ method: "PUT", headers: { "content-type": file.type }, body: Bun.file(path) }),
-        { timeMax: UPLOAD_TIME_MAX },
-      )
-      const text = put.ok ? "" : await put.text()
-      const done = put.ok ? await call("POST", `/api/_cms/media/${enc(id)}/complete`) : undefined
-      // The complete of an earlier try counts, whose answer was lost.
-      const problem = done
-        ? done.status === 409 && (await isCompleted(id))
-          ? undefined
-          : done.problem
-        : `the upload was answered ${put.status}${text === "" ? "" : `: ${text.slice(0, 200)}`}`
-      if (problem !== undefined) {
-        await call("POST", `/api/_cms/media/${enc(id)}/cancel`)
-        return { problem }
+      const cancel = () => call("POST", `/api/_cms/media/${enc(id)}/cancel`)
+      const upload = async (): Promise<string | undefined> => {
+        const put = await ask(
+          new URL(uploadURL, url).href,
+          () => ({ method: "PUT", headers: { "content-type": file.type }, body: Bun.file(path) }),
+          { timeMax: UPLOAD_TIME_MAX },
+        )
+        if (!put.ok) {
+          const text = await put.text()
+          return `the upload was answered ${put.status}${text === "" ? "" : `: ${text.slice(0, 200)}`}`
+        }
+        const done = await call("POST", `/api/_cms/media/${enc(id)}/complete`)
+        // The complete of an earlier try counts, whose answer was lost.
+        return done.status === 409 && (await isCompleted(id)) ? undefined : done.problem
       }
-      return { id }
+      let problem: string | undefined
+      try {
+        problem = await upload()
+      } catch (error) {
+        await cancel().catch(() => {})
+        throw error
+      }
+      if (problem === undefined) return { id }
+      await cancel()
+      return { problem }
     },
   }
 }

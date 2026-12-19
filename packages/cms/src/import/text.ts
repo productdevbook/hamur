@@ -401,13 +401,23 @@ function linked(block: MdNode): MdNode {
     : block
 }
 
+/** How many nodes `node` holds, with each newline that `asClassic` makes a line break of. */
+function sizeOf(node: TreeNode, isClassic = false): number {
+  if (node instanceof TextNode) return isClassic ? node.textContent.split("\n").length : 1
+  const { tagName } = node
+  const reads = tagName === CLASSIC.toUpperCase() || (isClassic && tagName !== "PRE" && tagName !== "CODE")
+  return node.childNodes.reduce((size, child) => size + sizeOf(child, reads), 1)
+}
+
 /** The content of an entry as the blocks of a document, or why it is none. */
 export function textBlocks(content: string, source: TextSource): { blocks: MdNode[] } | { problem: string } {
   const html = blockHtml(content, source)
   if (html === undefined) return { problem: "its saved blocks hold more than 8 MB" }
   const { body, nodes } = parseHtml(html, NODES_MAX)
-  if (nodes > NODES_MAX) return { problem: `its text has more than ${NODES_MAX} nodes, which is what a document holds` }
+  const tooLong = { problem: `its text has more than ${NODES_MAX} nodes, which is what a document holds` }
+  if (nodes > NODES_MAX) return tooLong
   if (!clean(body, source)) return { problem: `its galleries show more than ${NODES_MAX} pictures` }
+  if (sizeOf(body) > NODES_MAX) return tooLong
   for (const child of body.querySelectorAll(CLASSIC)) asClassic(child)
   // The cells that fill up a table count too; a document with more than these is refused as a whole, so none is cut off.
   return { blocks: pastedBlocks(body, NODES_MAX * 4).map(linked) }

@@ -61,7 +61,7 @@ export async function importSite(
       ([name, start]) => [name, start.replace(/\/+$/, "")] as const,
     ),
   )
-  const failFile = (problem: string) => new DiagnosticError(HAMUR_E7133, { file, problem })
+  const failFile = (problem: string) => new DiagnosticError(HAMUR_E7133, { file: printable(file), problem })
   const failSite = (problem: string) =>
     new DiagnosticError(HAMUR_E7134, { site: url?.origin ?? "", problem: printable(problem) })
   const source = Bun.file(file)

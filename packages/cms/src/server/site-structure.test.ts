@@ -398,6 +398,35 @@ function suite(
             message: `${from} has a redirect already, which stays as it is`,
           })
         expect(await rows()).toEqual(before)
+        await saveRedirect(site(), { from: "/t", to: "/x", status: 302 })
+        expect(await saveRedirect(site(), { from: "/t", to: "/x", status: 301 }, keep)).toEqual({
+          from: "/t",
+          to: "/x",
+          status: 302,
+        })
+      })
+
+      test("a redirect that a slug change beat to its path is refused and leaves no audit row", async () => {
+        await live("a", "/b")
+        const audit = () => db.sql`select id from cms_audit where tenant_id = ${tenant} and action = 'redirect'`
+        const before = await audit()
+        const beaten = new Proxy(db, {
+          get: (target, key) => {
+            const value = Reflect.get(target, key)
+            return key === "batch"
+              ? async (...args: unknown[]) => {
+                  await db.run`insert into cms_redirects (tenant_id, from_path, status, source, collection, entry_id, created_at)
+                    values (${tenant}, '/a', 301, 'slug', 'posts', 'a', ${new Date()})`
+                  return value.apply(target, args)
+                }
+              : value
+          },
+        })
+        expect(
+          await failure(saveRedirect({ ...site(), db: beaten }, { from: "/a", to: "/x" }, { keep: true })),
+        ).toMatchObject({ status: 409 })
+        expect(await audit()).toEqual(before)
+        expect(await rows()).toEqual([["/a", "/b", "slug"]])
       })
 
       test("a chain is followed to its last target in one hop, and to an entry that is live in its middle", async () => {

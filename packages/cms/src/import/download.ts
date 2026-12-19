@@ -61,6 +61,7 @@ export async function download(
   }: { bytesMax?: number; timeMax?: number; wait?: (ms: number) => Promise<unknown> } = {},
 ): Promise<Downloaded | { problem: string }> {
   const signal = AbortSignal.timeout(timeMax)
+  const end = Date.now() + timeMax
   /** `send`, again while the old site is busy or the line fails; all tries share `timeMax`. */
   const ask = async (address: string): Promise<Response> => {
     for (let attempt = 1; ; attempt++) {
@@ -73,7 +74,7 @@ export async function download(
       } catch (error) {
         if (attempt === TRIES || signal.aborted || !isOfTheLine(error)) throw error
       }
-      await wait(Math.min(asked > 0 ? asked : 500 * 2 ** (attempt - 1), WAIT_MAX))
+      await wait(Math.max(0, Math.min(asked > 0 ? asked : 500 * 2 ** (attempt - 1), WAIT_MAX, end - Date.now())))
     }
   }
   const refused = async (problem: string, response?: Response) => {

@@ -99,14 +99,14 @@ export type TreeNode = TextNode | ElementNode
 export class ElementNode implements HtmlElement {
   readonly nodeType = 1
   readonly tagName: string
-  childNodes: TreeNode[] = []
+  childNodes: TreeNode[]
   constructor(
     tag: string,
     readonly attributes: ReadonlyMap<string, string> = new Map(),
     children: readonly TreeNode[] = [],
   ) {
     this.tagName = tag.toUpperCase()
-    this.childNodes.push(...children)
+    this.childNodes = [...children]
   }
   get children(): ElementNode[] {
     return this.childNodes.filter((node) => node instanceof ElementNode)

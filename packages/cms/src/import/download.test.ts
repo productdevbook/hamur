@@ -96,6 +96,16 @@ test("a busy answer and a broken line are tried again, a refusal is not", async 
   await rm(file, { force: true })
 })
 
+test("no wait between two tries is longer than the time a file has left", async () => {
+  const url = "https://old.example.com/a.png"
+  const busy = () => new Response("", { status: 429, headers: { "retry-after": "60" } })
+  const waits: number[] = []
+  const wait = async (ms: number) => void waits.push(ms)
+  await download(url, file, through({ [url]: busy }), { wait, timeMax: 30_000 })
+  expect(waits).toHaveLength(3)
+  expect(Math.max(...waits)).toBeLessThanOrEqual(30_000)
+})
+
 test("a file that is too large, too slow, not there or no media leaves nothing behind", async () => {
   const endless = () =>
     new Response(new ReadableStream({ pull: (controller) => controller.enqueue(new Uint8Array(1000)) }))

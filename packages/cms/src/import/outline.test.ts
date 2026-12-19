@@ -42,6 +42,32 @@ test("only a link to an entry of the file gets a new address", async () => {
   expect(fileOf("https://network.example.com/logo.png", true)).toBeUndefined()
 })
 
+test("a link to an entry the file does not have is none to the first page", async () => {
+  const { linkOf } = await outline(item(1, "page", "https://blog.example.com/"))
+  expect(["/", "/?p=1", "/?p=999"].map(linkOf)).toEqual(["/", "/", undefined])
+})
+
+test("an address has a query that no redirect answers only on the old site", async () => {
+  const { hasQuery } = await outline()
+  const links = ["/?p=12", "https://blog.example.com/about/", "", "https://other.example.com/?p=12"]
+  expect(links.map(hasQuery)).toEqual([true, false, false, false])
+})
+
+test("files whose address differs by its query alone are each their own", async () => {
+  const { fileOf } = await outline(
+    file(1, "thumb.php?src=/a.jpg"),
+    file(2, "thumb.php?src=/b.jpg"),
+    file(3, "c.jpg?v=2"),
+  )
+  for (const [src, of] of [
+    ["thumb.php?src=/a.jpg", "thumb.php?src=/a.jpg"],
+    ["thumb.php?src=/b.jpg", "thumb.php?src=/b.jpg"],
+    ["thumb.php?src=/d.jpg", "thumb.php?src=/d.jpg"],
+    ["c-300x225.jpg", "c.jpg?v=2"],
+  ] as const)
+    expect([src, fileOf(`${UPLOADS}/${src}`, true)?.url]).toEqual([src, `${UPLOADS}/${of}`])
+})
+
 test("a size of a picture is the nearest upload it was made of", async () => {
   const { fileOf } = await outline(
     file(1, "photo.jpg"),

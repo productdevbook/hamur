@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import { join } from "node:path"
 import { png } from "../../../../tests/utils/png.ts"
+import { importSite } from "../import-command.ts"
 import type { Send } from "./download.ts"
 import { shortHash } from "./library.ts"
 import { createSite } from "./site.ts"
@@ -379,6 +380,39 @@ test("a second run gives an entry the files the first could not fetch, and an en
   expect(stateOf(site)).toBe(stateOf(whole))
 })
 
+test("a second run publishes a draft of a stopped one before it gives it its files", async () => {
+  const site = fakeSite()
+  await run(site, { send: noFiles })
+  const entry = entryOf(site, 10)!
+  Object.assign(entry, { status: "draft", version: 1 })
+  site.calls.length = 0
+  await run(site)
+  const path = `/api/_cms/posts/wp-${MARK}-10`
+  const writes = site.calls.filter((call) => call.includes(path) && !call.startsWith("GET"))
+  expect(writes).toEqual([`POST ${path}/publish`, `PATCH ${path}`])
+  expect(entry.data.image).toBe(idOf(site, COVER))
+})
+
+test("an entry the site does not take its missing files into is named; the exit code is 1", async () => {
+  const site = fakeSite()
+  await run(site, { send: noFiles })
+  const send = site.send
+  site.send = async (url, init) => (init.method === "PATCH" ? refusal(403, "Forbidden") : send(url, init))
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(lines[0]).toBe('still without its files: "Hello & welcome" (post 10): Forbidden')
+  expect(lines.at(-1)).toBe("imported 0 posts, 0 pages, 2 media; skipped 9 (exists)")
+})
+
+test("an upload whose storage does not answer is cancelled before the import ends", async () => {
+  const site = fakeSite()
+  const send = site.send
+  site.send = async (url, init) =>
+    init.method === "PUT" ? Promise.reject(new Error("the storage is down")) : send(url, init)
+  await expect(run(site)).rejects.toThrow("did not answer: the storage is down")
+  expect(site.files.size).toBe(0)
+})
+
 test("a second run leaves what an editor changed or emptied as it is", async () => {
   const site = fakeSite()
   await run(site, { send: noFiles })
@@ -417,6 +451,15 @@ test("a second run publishes a draft no one wrote since the import, and none tha
     ["draft", 3],
   ])
   expect(lines.at(-1)).toBe("imported 1 posts, 0 pages, 0 media; skipped 10 (exists)")
+})
+
+test("a draft under the id of an entry that holds another text is not published", async () => {
+  const site = fakeSite()
+  await run(site)
+  const entry = entryOf(site, 10)!
+  Object.assign(entry, { status: "draft", version: 1, body: ["root", {}, ["p", {}, "Not of the export"]] })
+  await run(site)
+  expect([entry.status, entry.version]).toEqual(["draft", 1])
 })
 
 test("no redirect takes the place of another or of a page of the app; each is named", async () => {
@@ -498,7 +541,9 @@ test("a file that is no export, or is cut off, is refused before anything is wri
   expect(site.calls).toEqual([])
 })
 
-test("a title cannot write to the terminal", async () => {
+test("a title and the name of the file cannot write to the terminal", async () => {
+  const command = { format: "wxr", file: "/none/\u001b[2J.xml", dryRun: true, out: () => {} }
+  await expect(importSite(command, "/admin", oldSite)).rejects.toThrow("/none/\\u001b[2J.xml is not there")
   const text = (await EXPORT.text()).replace("<![CDATA[Secret]]>", "<![CDATA[Se\u009b2J\u007fcret&#27;[2J]]>")
   const { lines } = await run(undefined, { text })
   expect(lines.find((line) => line.startsWith("draft, since"))).toBe(
