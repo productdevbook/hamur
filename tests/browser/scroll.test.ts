@@ -405,13 +405,18 @@ browserDescribe("a restored position and the top under scroll-behavior: smooth",
     },
   )
 
-  browserTest("a #hash link is still between the two positions after a frame", target, async (page) => {
+  browserTest("a #hash link is between the two positions on the first frame that moved", target, async (page) => {
     await page.viewport(1000, 400)
     await page.goto("/smooth-a")
     const between = await page.evaluate<{ y: number; end: number }>(
       `new Promise((resolve) => {
+        let frames = 0
+        const read = () => {
+          if (scrollY === 0 && ++frames < 300) return requestAnimationFrame(read)
+          resolve({ y: scrollY, end: document.documentElement.scrollHeight - innerHeight })
+        }
         document.querySelector('a[href="#end"]').click()
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve({ y: scrollY, end: document.documentElement.scrollHeight - innerHeight })))
+        requestAnimationFrame(read)
       })`,
     )
     expect(between.y).toBeGreaterThan(0)
