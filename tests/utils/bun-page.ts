@@ -12,6 +12,14 @@ export async function tempFiles(files: Record<string, string>): Promise<{ root: 
   return { root, remove: () => rm(root, { recursive: true, force: true }) }
 }
 
+/** The modules a message of Bun's hot update socket replaces, `undefined` when it holds no JavaScript. The unchanged ones it offers to a page that lacks them follow `}, {`. */
+export function hotModules(message: string): string[] | undefined {
+  const code = message.split('self[Symbol.for("bun:hmr")](')[1]
+  const replaced = code?.split(/^\}, \{/m)[0]
+  if (!replaced) return undefined
+  return [...replaced.matchAll(/^ {2}"((?:[^"\\\n]|\\.)+)"(?=[:(])/gm)].map(([, id]) => id!)
+}
+
 export interface BunPage {
   root: string
   origin: string

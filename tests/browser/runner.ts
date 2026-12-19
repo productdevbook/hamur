@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { basename, join } from "node:path"
 import { pathToFileURL } from "node:url"
 import { linkPackages } from "../utils/app.ts"
+import { hotModules } from "../utils/bun-page.ts"
 import { keepPages } from "../utils/pages.ts"
 import { startOnFreePort } from "../utils/ports.ts"
 import { recordNetworkChange, withNetworkRetry } from "./retry.ts"
@@ -605,9 +606,6 @@ const describeArg = (arg: { value?: unknown; description?: string; type: string 
 
 /** What Bun's client sends to get the updates (`s` and a letter per topic, `h` for hot updates), after it printed that it is connected. */
 const HMR_SUBSCRIBE = /^s[a-zA-Z]*h/
-/** How the JavaScript of a hot update starts, and how each module in it does. */
-const HMR_UPDATE = 'self[Symbol.for("bun:hmr")]('
-const HMR_MODULE = /^ {2}"((?:[^"\\\n]|\\.)+)"(?=[:(])/gm
 
 export class Page {
   readonly console: ConsoleEntry[] = []
@@ -616,7 +614,7 @@ export class Page {
   readonly requests: string[] = []
   /** Every `/_bun/client/*.js` URL the page requested, in order. */
   readonly clientScripts: string[] = []
-  /** The modules of each hot update Bun sent the page, in order. */
+  /** The modules each hot update of Bun replaces, in order. */
   readonly hotUpdates: string[][] = []
   /** The id of the element the app renders into (config `app.rootId`). */
   rootId = "__hamur"
@@ -661,9 +659,8 @@ export class Page {
       }),
       session.on("Page.loadEventFired", () => void this.loads++),
       session.on("Network.webSocketFrameReceived", ({ response }) => {
-        if (response.opcode !== 2) return
-        const [, modules] = atob(response.payloadData).split(HMR_UPDATE)
-        if (modules) this.hotUpdates.push([...modules.matchAll(HMR_MODULE)].map(([, id]) => id!))
+        const modules = response.opcode === 2 ? hotModules(atob(response.payloadData)) : undefined
+        if (modules) this.hotUpdates.push(modules)
       }),
       session.on("Network.webSocketFrameSent", ({ response }) => {
         if (HMR_SUBSCRIBE.test(String(response.payloadData))) this.hotSubscriptions++

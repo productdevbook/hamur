@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { createHmac } from "node:crypto"
 import { createSocket } from "node:dgram"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rename, rm } from "node:fs/promises"
 import { homedir } from "node:os"
 import { join, parse } from "node:path"
-import { bunPage, tempFiles } from "./utils/bun-page.ts"
+import { bunPage, hotModules, tempFiles } from "./utils/bun-page.ts"
 
 const cleanups: Array<() => unknown> = []
 afterEach(async () => {
@@ -359,6 +359,96 @@ describe("what Bun still does wrong: when one fails, Bun has fixed it and our wo
     expect(script).toBeString()
     const text = await (await fetch(new URL(script!, server.origin))).text()
     expect(text.match(/marked/g)).toHaveLength(1)
+  })
+
+  describe("a request for a page whose build failed sends the open pages every module that did not fail", () => {
+    const THROWS = `export default {
+  name: "throws",
+  setup(build: Bun.PluginBuilder) {
+    build.onLoad({ filter: /page\\.ts$/ }, async ({ path }) => {
+      const contents = await Bun.file(path).text()
+      if (contents.includes("broken")) throw new Error("a broken file")
+      return { contents, loader: "ts" }
+    })
+  },
+}
+`
+    const text = (version: string) => `export const version = "${version}"\nimport.meta.hot.accept()\n`
+
+    async function updatesOf(
+      name: string,
+      { plugin, broken, asked }: { plugin?: string; broken?: string; asked?: boolean } = {},
+    ): Promise<{ failed: string[]; edited: string[] }> {
+      const page = await bunPage(
+        {
+          "entry.ts": 'import "./a.ts"\nimport "./b.ts"\nimport "./page.ts"\n',
+          "a.ts": "export const a = 1\n",
+          "b.ts": "export const b = 1\n",
+          "page.ts": text("one"),
+        },
+        plugin ? { plugin } : {},
+      )
+      cleanups.push(page.stop)
+      const edit = async (contents: string) => {
+        await Bun.write(join(page.root, "page.next"), contents)
+        await rename(join(page.root, "page.next"), join(page.root, "page.ts"))
+      }
+      const until = async (what: string, done: () => boolean) => {
+        for (const end = Date.now() + 15_000; !done(); await Bun.sleep(20))
+          if (Date.now() > end) throw new Error(`${name}: ${what} did not come, updates: ${JSON.stringify(updates)}`)
+      }
+      expect((await fetch(page.origin)).status).toBe(200)
+
+      const updates: string[][] = []
+      let errors = 0
+      const socket = new WebSocket(`${page.origin.replace("http", "ws")}/_bun/hmr`)
+      cleanups.push(() => socket.close())
+      socket.binaryType = "arraybuffer"
+      socket.onmessage = ({ data }) => {
+        const message = new TextDecoder().decode(data)
+        if (message[0] === "e") errors++
+        const modules = hotModules(message)
+        if (modules) updates.push(modules)
+      }
+      await until("the socket", () => socket.readyState === WebSocket.OPEN)
+      socket.send("she")
+      await Bun.sleep(300)
+
+      if (broken !== undefined) {
+        await edit(broken)
+        await until("the failed build", () => errors > 0)
+        await Bun.sleep(300)
+        if (asked) {
+          expect((await fetch(page.origin)).status).toBe(500)
+          await Bun.sleep(300)
+        }
+      }
+      const failed = updates.splice(0)
+      await edit(text("two"))
+      await until("the edit", () => updates.some((modules) => modules.includes("page.ts")))
+      console.log(`${name}: ${JSON.stringify({ whileItFailed: failed, afterTheEdit: updates })}`)
+      return { failed: [...new Set(failed.flat())].sort(), edited: [...new Set(updates.flat())].sort() }
+    }
+
+    const ways = [
+      ["a syntax error", { broken: "export const version = ;\n" }],
+      ["an onLoad that throws", { plugin: THROWS, broken: `// broken\n${text("one")}` }],
+    ] as const
+
+    test("an edit with no failure before it sends the edited module alone", async () => {
+      expect(await updatesOf("no failure")).toEqual({ failed: [], edited: ["page.ts"] })
+    }, 60_000)
+
+    for (const [way, options] of ways) {
+      test(`${way}, then the fix, sends the fixed module alone when nobody asks for the page`, async () => {
+        expect(await updatesOf(`${way}, not asked`, options)).toEqual({ failed: [], edited: ["page.ts"] })
+      }, 60_000)
+
+      test(`${way} and a request for the page send the modules nobody changed`, async () => {
+        const { failed } = await updatesOf(`${way}, asked`, { ...options, asked: true })
+        expect(failed).toEqual(expect.arrayContaining(["a.ts", "b.ts", "entry.ts"]))
+      }, 60_000)
+    }
   })
 
   // oven-sh/bun#50076
