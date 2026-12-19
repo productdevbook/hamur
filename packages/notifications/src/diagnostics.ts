@@ -185,4 +185,11 @@ export const DIAGNOSTICS = {
       "Two modules in `use` called `addNotification` with the same name, and `notify` could reach only one of the files.",
     fix: "Remove one of the modules. In a module of your own, start the name with the module's.",
   },
+  HAMUR_E6829: {
+    title: "The id of a notification is empty or no string",
+    message: "{label}: options.id must be a non-empty string (got {got})",
+    cause:
+      "`notify` got an `id` that is empty or no string, so a repeat of the call could not be told from another fact.",
+    fix: "Pass a string made from the fact, such as `invoice-paid:${invoice.id}`, or leave `id` out.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

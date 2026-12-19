@@ -16,7 +16,7 @@ import { answerAdminPage } from "./shell.ts"
 import { inviteSite } from "./site.ts"
 import type { AdminDeps } from "./types.ts"
 
-const deps: AdminDeps = {
+export const deps: AdminDeps = {
   admin,
   schemas,
   appCollections,

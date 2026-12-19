@@ -2,7 +2,7 @@ import type { Database } from "@hamur/db"
 import { createError, rateLimit, useLogger, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, configuredHost, forgetTenantHosts, listedTenantId, toBase64Url } from "hamur/server/internal"
 import type { AdminTenancy } from "../../types.ts"
-import { notePurge, purgeSite } from "../cdn.ts"
+import { dropPurge, notePurge, purgeSite } from "../cdn.ts"
 import { domainOf, privateLabel, txtRecords } from "../dns.ts"
 import { bindAs, bindJson, iso, statement, type Bind, type Dialect } from "../publish.ts"
 import type { AdminDeps } from "./types.ts"
@@ -224,13 +224,13 @@ const some = (where: string) => `EXISTS (SELECT 1 FROM (SELECT DISTINCT host FRO
  * Gives `host` to the row of `tenant` with `token` as one batch, after taking it from `holder`, whose record is gone: that site's row
  * is no longer verified, and a site without a primary domain then gets its fallback. Each statement asks again what was read before
  * the batch, so a row that changed meanwhile, the holder's when it lost the domain and verified it again included, or another site
- * that has the domain now, leaves everything as it is.
+ * that has the domain now, leaves everything as it is. Resolves whether `holder` lost the domain.
  */
 async function giveDomain(
   db: Database,
   { host, tenant, token, user }: { host: string; tenant: string; token: string; user: string },
   holder: Holder | undefined,
-): Promise<void> {
+): Promise<boolean> {
   const row = (bind: Bind, of: { tenant: string; token: string }, verified: boolean) =>
     `tenant_id = ${bind(of.tenant)} AND host = ${bind(host)} AND verify_token = ${bind(of.token)} AND verified_at IS ${verified ? "NOT NULL" : "NULL"}`
   const claimed = (bind: Bind) => some(row(bind, { tenant, token }, false))
@@ -239,6 +239,12 @@ async function giveDomain(
   const judged = (bind: Bind, dialect: Dialect, { verifiedAt }: Holder) =>
     `${VERIFIED_AT(dialect)} = ${bindAs(bind, dialect, verifiedAt, "text")}`
   const now = new Date()
+  const lost =
+    holder &&
+    statement(
+      (bind, dialect) =>
+        `UPDATE cms_domains SET verified_at = NULL, lost_at = ${bind(now)}, is_primary = 0 WHERE ${row(bind, holder, true)} AND ${judged(bind, dialect, holder)} AND ${claimed(bind)}`,
+    )
   const taken = holder
     ? [
         note(
@@ -248,10 +254,7 @@ async function giveDomain(
           "lost",
           (bind, dialect) => `${ofToken(bind, holder.token)} AND ${judged(bind, dialect, holder)} AND ${claimed(bind)}`,
         ),
-        statement(
-          (bind, dialect) =>
-            `UPDATE cms_domains SET verified_at = NULL, lost_at = ${bind(now)}, is_primary = 0 WHERE ${row(bind, holder, true)} AND ${judged(bind, dialect, holder)} AND ${claimed(bind)}`,
-        ),
+        lost!,
         ...(holder.fallback === undefined
           ? []
           : [
@@ -272,7 +275,8 @@ async function giveDomain(
         `UPDATE cms_domains SET verified_at = ${bind(now)}, lost_at = NULL WHERE ${row(bind, { tenant, token }, false)} AND ${free(bind)}`,
     ),
   ]
-  await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
+  const results = await unlocked(() => db.batch(steps.map((step) => db.run`${step}`)))
+  return lost !== undefined && results[steps.indexOf(lost)]!.changes > 0
 }
 
 /** Drops what this instance keeps of the verified domains `tenant` has now. The change is committed, so a read that fails is logged. */
@@ -289,22 +293,6 @@ async function forgetSite(event: HamurEvent, db: Database, tenant: string): Prom
   }
 }
 
-/** Drops what this instance and the CDN keep of `holder`, which lost `host`. */
-async function domainMoved(
-  event: HamurEvent,
-  db: Database,
-  host: string,
-  holder: Holder | undefined,
-): Promise<string | undefined> {
-  if (!holder) return undefined
-  if (holder.fallback === undefined)
-    useLogger()
-      .child({ name: "cms" })
-      .error(`cms: site ${JSON.stringify(holder.tenant)} lost ${host}, its last verified domain, and has no address`)
-  await forgetSite(event, db, holder.tenant)
-  return purgeSite(event, holder.tenant)
-}
-
 /**
  * Runs `write`, a batch that changes the primary domain, the domains or the status of `tenant`, and drops what this instance and the
  * CDN keep of the site. A `write` that rejects may have been committed, so it is dropped then too.
@@ -316,7 +304,7 @@ export async function changeAddress<T>(
   write: () => Promise<T>,
 ): Promise<{ written: T; notice?: string }> {
   const before = await verifiedHosts(db, tenant)
-  await notePurge(event, tenant)
+  const noted = await notePurge(event, tenant)
   let written: T
   let notice: string | undefined
   try {
@@ -324,7 +312,7 @@ export async function changeAddress<T>(
   } finally {
     forgetTenantHosts(before)
     await forgetSite(event, db, tenant)
-    notice = await purgeSite(event, tenant)
+    notice = await purgeSite(event, tenant, noted)
   }
   return { written, ...noticed(notice) }
 }
@@ -335,7 +323,7 @@ const noticed = (notice: string | undefined) => (notice === undefined ? {} : { n
  * Verifies `host` when its TXT records hold the token of this site's row. A domain another site has verified is taken from it when its
  * record is gone from the same answer, and is a 409 while it stands. The holder is read before the resolver is asked: an answer judges
  * no site that verified the domain after it, again or for the first time. The rows are changed by the tokens judged, so one removed
- * and added again meanwhile stays unverified.
+ * and added again meanwhile is a 409, verified by another check or not.
  */
 export async function checkDomain(
   event: HamurEvent,
@@ -359,36 +347,42 @@ export async function checkDomain(
       status: 409,
       message: `No TXT record "${value}" at ${name} yet; a change of DNS can take a while to show`,
     })
-  const held = () =>
-    createError({
+  if (holder && found.includes(recordOf(host, holder.token).value))
+    throw createError({
       status: 409,
       message: `${host} is the domain of another site, whose TXT record is still at ${name}; remove that record from the DNS, then check again`,
     })
-  if (holder && found.includes(recordOf(host, holder.token).value)) throw held()
-  if (holder) await notePurge(event, holder.tenant)
+  const noted = holder && (await notePurge(event, holder.tenant))
+  let lost = false
   let failed: { error: unknown } | undefined
   try {
-    await giveDomain(db, { host, tenant, token, user }, holder)
+    lost = await giveDomain(db, { host, tenant, token, user }, holder)
   } catch (error) {
     failed = { error }
   }
   forgetTenantHosts([host, ...(holder?.hosts ?? [])])
-  let now: Row
-  try {
-    now = await ownDomain(db, tenant, host)
-  } catch (error) {
-    if (holder) await purgeSite(event, holder.tenant)
-    throw error
-  }
-  if (isVerified(now)) return { ...domainOfRow(now, tenancy), ...noticed(await domainMoved(event, db, host, holder)) }
-  if (now.verify_token === token) {
-    const other = await holderOf(db, tenancy, tenant, host)
-    if (failed && (!other || other.token === holder?.token)) throw failed.error
-    throw held()
-  }
+  if (lost && holder!.fallback === undefined)
+    useLogger()
+      .child({ name: "cms" })
+      .error(`cms: site ${JSON.stringify(holder!.tenant)} lost ${host}, its last verified domain, and has no address`)
+  let notice: string | undefined
+  // A batch that failed may have been committed
+  if (holder && (lost || failed)) {
+    await forgetSite(event, db, holder.tenant)
+    notice = await purgeSite(event, holder.tenant, noted)
+  } else await dropPurge(event, noted)
+  const now = await ownDomain(db, tenant, host)
+  if (now.verify_token !== token)
+    throw createError({
+      status: 409,
+      message: `${host} was added to this site again during the check; add its new TXT record, then check again`,
+    })
+  if (isVerified(now)) return { ...domainOfRow(now, tenancy), ...noticed(notice) }
+  const other = await holderOf(db, tenancy, tenant, host)
+  if (failed && (!other || other.token === holder?.token)) throw failed.error
   throw createError({
     status: 409,
-    message: `${host} was added to this site again during the check; add its new TXT record, then check again`,
+    message: `Another site verified ${host} during the check; check again`,
   })
 }
 

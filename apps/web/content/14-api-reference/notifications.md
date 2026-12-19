@@ -136,7 +136,7 @@ function notify<N extends NotificationName>(
   to: Recipient | readonly Recipient[],
   name: N,
   input: HamurNotifications[N]["input"],
-  options?: { queue?: boolean },
+  options?: { queue?: boolean; id?: string },
 ): Promise<void>
 ```
 
@@ -150,13 +150,28 @@ The call validates `input`. Each recipient and channel is one delivery, also for
 
 With `queue: false`, or `notifications.queue: false` in the config, the deliveries run in the call. It rejects after all of them ran when one failed: `notify("invoice-paid"): 1 of 6 deliveries failed: webhook to Tenant::"9": 502 Bad Gateway`.
 
+`id` names the fact the call tells, for a caller that cannot know whether its last call arrived, such as a task that runs again. A call with the same `id` repeats it: the id of each delivery is made from the `id`, the notification's name, the channel and the recipient's `type` and `id`, so it is the one the delivery had before. Without `id` every call makes new ones.
+
+@include samples/notifications/repeat.ts
+
+`notify` remembers nothing and makes each delivery again:
+
+| Channel     | A repeat                                                                                 |
+| ----------- | ---------------------------------------------------------------------------------------- |
+| `webhook`   | is sent again with the same `webhook-id`, and a receiver drops it                        |
+| `database`  | adds no row; the first stays, read or not                                                |
+| `mail`      | is sent again with the same `Message-ID`; some mail services show it once, others do not |
+| `broadcast` | is published again; the message has no id                                                |
+
+Make the `id` from the fact: an id of your database, with the version or the time when the fact can happen again. Never take it from what a client sends, since whoever picks the `id` of a later fact keeps its row out of the inbox. The same `id` with another input is not checked. Anything but a non-empty string rejects before anything is sent: `notify("invoice-paid"): options.id must be a non-empty string (got "")`.
+
 A recipient without what a channel needs is skipped with a warning: `notify("invoice-paid"): User::"7" has no email; the mail channel skipped it`. An unknown name rejects: `Notification "x" not found (notifications: invoice-paid)`.
 
 A queued delivery holds the validated input and the recipient's `type`, `id`, `email` and `prefs`; no other field of the object you pass is kept. The recipient's `webhook` is sealed with `HAMUR_KEY`, which an app needs to queue a delivery to one.
 
 #### Webhooks
 
-The webhook channel sends a `POST` signed as [Standard Webhooks](https://www.standardwebhooks.com) says, with the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. The secret is `whsec_` followed by the base64 of the key. `webhook-id` is the same on every retry, so a receiver can tell a repeat.
+The webhook channel sends a `POST` signed as [Standard Webhooks](https://www.standardwebhooks.com) says, with the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`. The secret is `whsec_` followed by the base64 of the key. `webhook-id` is the same on every retry, and on a call repeated with the same [`id`](#notify), so a receiver can tell a repeat.
 
 The URL may come from a user: it must be `https:` on the default port with a host name, the name must not resolve to a private, loopback or link-local address, and no redirect is followed. The receiver has 10 seconds to answer. Every answer that is not 2xx fails the delivery with its status.
 

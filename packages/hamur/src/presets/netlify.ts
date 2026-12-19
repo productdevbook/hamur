@@ -23,7 +23,7 @@ export function netlifyPurgeReady(options: CdnPurgeConfig["netlify"] = {}): bool
 /** The site's purge by tag in one call; without `siteId` or `token` the function's own `SITE_ID` and `NETLIFY_PURGE_API_TOKEN`, and nothing is sent when either is missing. */
 export function netlifyPurge(options: CdnPurgeConfig["netlify"] = {}): CdnPurge {
   return async (tags, _mode, fail) => {
-    if (!netlifyPurgeReady(options)) return
+    if (!netlifyPurgeReady(options)) return false
     const { SITE_ID, NETLIFY_PURGE_API_TOKEN } = platformEnv()
     const siteId = options.siteId ?? SITE_ID!
     const token =

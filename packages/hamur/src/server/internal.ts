@@ -14,6 +14,7 @@ export { allowedPaths, appAccessRuleOf, requireFileAccess } from "./file-access.
 export { hasPlatformFiles } from "../shared/platform-files.ts"
 export { accessRuleOf } from "../shared/route-rules.ts"
 export { identityOf, perCaller, withIdentity } from "./identity.ts"
+export { clearMemo } from "./memo.ts"
 export { callerOf } from "./telemetry/request-id.ts"
 export { sha256Hex, signV4 } from "./storage/sigv4.ts"
 export { namedDriver, storageMountDriver, storageMounts } from "./storage/index.ts"
@@ -26,6 +27,7 @@ export {
   listedTenantId,
   servesTenants,
   sourceAnswers,
+  tenantAnswerLife,
   unownedRequestHost,
 } from "./tenant-source.ts"
 export { BASE_TENANT } from "../shared/site.ts"

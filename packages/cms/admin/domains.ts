@@ -22,26 +22,37 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   const list = el(doc, "ul", { class: "cms-domains" })
 
-  async function load(): Promise<void> {
+  let last: Promise<void> = Promise.resolve()
+  /** One after another, each with its read of the list, so an older answer never comes after a newer one. */
+  const inTurn = (act: () => Promise<void>) => (last = last.then(act, act))
+
+  /** Shows the list as it is now, or resolves why it could not be read. */
+  async function load(): Promise<string | undefined> {
     const answer = await api.get<ListedDomains>("domains")
-    if (!answer.ok) {
-      notice.textContent = answer.message
-      return
-    }
+    if (!answer.ok) return answer.message
     const { items, noResolver } = answer.data
     form.hidden = noResolver !== undefined
     missing.hidden = noResolver === undefined
     missing.textContent = noResolver ?? ""
     const primary = items.find((domain) => domain.primary)?.host ?? "no address now"
     list.replaceChildren(...items.map((domain) => row(domain, noResolver === undefined, primary)))
+    return undefined
   }
 
-  async function run(write: Promise<Answer<{ notice?: string }>>, done: string): Promise<void> {
-    const answer = await write
-    await load()
-    if (!answer.ok) notice.textContent = answer.message
-    else notice.textContent = answer.data.notice === undefined ? done : `${done}. ${answer.data.notice}`
-  }
+  const run = <T extends { notice?: string }>(
+    write: () => Promise<Answer<T>>,
+    done: (data: T) => string,
+  ): Promise<void> =>
+    inTurn(async () => {
+      const answer = await write()
+      const unread = await load()
+      if (!answer.ok) {
+        notice.textContent = answer.message
+        return
+      }
+      const more = [answer.data.notice, unread && `The list could not be read again: ${unread}`].filter(Boolean)
+      notice.textContent = `${done(answer.data)}${more.length ? `. ${more.join(" ")}` : ""}`
+    })
 
   function row(domain: AdminDomain, checks: boolean, primary: string): HTMLElement {
     const path = `domains/${segment(domain.host)}`
@@ -70,13 +81,26 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
           ]
         : []),
       ...(!domain.verified && checks
-        ? [act("Check", () => void run(api.send("POST", `${path}/check`, {}), `${domain.host} is verified`))]
+        ? [
+            act(
+              "Check",
+              () =>
+                void run(
+                  () => api.send<AdminDomain>("POST", `${path}/check`, {}),
+                  () => `${domain.host} is verified`,
+                ),
+            ),
+          ]
         : []),
       ...(domain.verified && !domain.primary
         ? [
             act(
               "Make primary",
-              () => void run(api.send("PATCH", path, { primary: true }), `${domain.host} is the primary domain`),
+              () =>
+                void run(
+                  () => api.send<AdminDomain>("PATCH", path, { primary: true }),
+                  () => `${domain.host} is the primary domain`,
+                ),
             ),
           ]
         : []),
@@ -85,26 +109,34 @@ export function domainsSection({ doc, api }: { doc: Document; api: AdminApi }): 
         : [
             act("Remove", () => {
               if (doc.defaultView!.confirm(`Remove ${domain.host} from this site?`))
-                void run(api.send("DELETE", path, {}), `Removed ${domain.host}`)
+                void run(
+                  () => api.send<{ notice?: string }>("DELETE", path, {}),
+                  () => `Removed ${domain.host}`,
+                )
             }),
           ]),
     ])
   }
 
-  form.addEventListener("submit", async (event) => {
+  form.addEventListener("submit", (event) => {
     event.preventDefault()
     const sent = host.value.trim()
     submit.disabled = true
-    const answer = await api
-      .send<AdminDomain>("POST", "domains", { host: sent })
-      .finally(() => (submit.disabled = false))
-    if (answer.ok) {
-      host.value = ""
-      await load()
-    }
-    notice.textContent = answer.ok ? `Added ${answer.data.host}` : answer.message
+    void run(
+      async () => {
+        const answer = await api
+          .send<AdminDomain>("POST", "domains", { host: sent })
+          .finally(() => (submit.disabled = false))
+        if (answer.ok) host.value = ""
+        return answer
+      },
+      (added) => `Added ${added.host}`,
+    )
   })
 
   const element = el(doc, "section", {}, [el(doc, "h2", {}, ["Domains"]), list, missing, form, notice])
-  return { element, loaded: load() }
+  const loaded = inTurn(async () => {
+    notice.textContent = (await load()) ?? ""
+  })
+  return { element, loaded }
 }
