@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { MdNode } from "hamur/markdown"
-import { MarkdownRenderer } from "../../../adapter-html/src/markdown.ts"
+import { MarkdownTree } from "../../../adapter-html/src/markdown-tree.ts"
 import type { CmsMedia } from "../types.ts"
 import { withMedia, type EntryMedia } from "./entry-media.ts"
 import { mediaIdOf } from "./media-url.ts"
@@ -142,7 +142,7 @@ test("an entry that names no file is walked once", async () => {
 test("a page writes the picture, and nothing for one no visitor may read", async () => {
   const body: unknown = ["root", {}, ["p", {}, image(`${ROUTE}${CAT}`)], ["p", {}, "a", image(`${ROUTE}${GONE}`), "b"]]
   const [[entry]] = await shown([{ body }])
-  const html = MarkdownRenderer({ value: entry!.body as MdNode })
+  const html = MarkdownTree({ value: entry!.body as MdNode })
   expect(html).toContain(`src="${CAT_URL}"`)
   expect(html).toContain('alt="A cat"')
   expect(html).toContain('width="8"')
