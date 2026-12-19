@@ -1,3 +1,4 @@
+import type { MdNode } from "hamur/markdown"
 import type { AdminBlock } from "../src/server/admin/types.ts"
 import type { Issue } from "./api.ts"
 import { blockEditor } from "./blocks.ts"
@@ -24,6 +25,24 @@ export interface Input {
 export interface Control extends Input {
   /** Shows each issue of its value beside the field the path names, in place of those shown before; an empty list shows none. */
   refuse(issues: readonly Issue[]): void
+}
+
+/** A text of a document that is not in a list, a quote or another block. */
+export interface DocumentText {
+  id: number
+  inline: readonly MdNode[]
+}
+
+/** The control of a Markdown document; one it shows as JSON has no `texts`. */
+export interface DocumentControl extends Control {
+  texts?: {
+    /** The text the child `index` of the document is, `undefined` for any other block. */
+    at(index: number): DocumentText | undefined
+    /** Puts `inline` into the text `id`, as typing there does; nothing when it is gone. */
+    put(id: number, inline: MdNode[]): void
+    /** Moves the focus to the block the child `index` is. */
+    focus(index: number): void
+  }
 }
 
 export const CODE_NOTE = "This field is edited in code"
@@ -226,6 +245,7 @@ function groupControl(ctx: FormContext, field: Group, value: unknown, legend?: s
     ([key, schema]) =>
       [key, fieldControl(ctx, schema, data[key], labelOf(schema, key), field.required.includes(key))] as const,
   )
+  for (const [key, child] of children) child.element.dataset.cmsField = key
   const element = el(ctx.doc, "fieldset", { class: "cms-group" }, [
     ...(legend === undefined ? [] : [el(ctx.doc, "legend", {}, [legend])]),
     ...children.map(([, child]) => child.element),
@@ -306,7 +326,7 @@ function repeaterControl(ctx: FormContext, label: string, item: JsonSchema, valu
 }
 
 /** A Markdown document under its name: the block editor names itself, as no label reaches into it. */
-export function editorField(ctx: FormContext, label: string, schema: JsonSchema, value: unknown): Control {
+export function editorField(ctx: FormContext, label: string, schema: JsonSchema, value: unknown): DocumentControl {
   const { doc } = ctx
   const control = blockEditor(ctx, label, value)
   const element = el(doc, "div", { class: "cms-field" }, [
@@ -314,7 +334,7 @@ export function editorField(ctx: FormContext, label: string, schema: JsonSchema,
     control.element,
     ...(typeof schema.description === "string" ? [el(doc, "p", { class: "cms-hint" }, [schema.description])] : []),
   ])
-  return { element, value: control.value, refuse: control.refuse }
+  return { ...control, element }
 }
 
 /** `control` of a group the entry does not have, whose key is left out while its fields hold what they started with. */

@@ -1,0 +1,183 @@
+import { expect, test } from "bun:test"
+import { JSDOM } from "jsdom"
+import type { MdNode } from "hamur/markdown"
+import { createApi } from "./api.ts"
+import { editorPage } from "./editor.ts"
+
+const ORIGIN = "https://a.test"
+const { window } = new JSDOM("<!doctype html><body></body>", { url: `${ORIGIN}/admin/c/posts/a` })
+const doc = window.document as unknown as Document
+const settle = async () => {
+  for (let count = 0; count < 5; count++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+const button = (text: string) =>
+  [...doc.querySelectorAll("button")].find((one) => one.textContent === text) as HTMLButtonElement
+const field = (name: string) => doc.querySelector(`[data-cms-field="${name}"] input`) as HTMLInputElement
+
+const schema = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    count: { type: "number" },
+    seo: { type: "object", properties: { title: { type: "string" } } },
+  },
+}
+const BODY: MdNode[] = [
+  ["p", {}, "One"],
+  ["ul", {}, ["li", {}, "Item"]],
+]
+
+/** The editor of posts/a with its live preview open, and what is sent to the server and to the frame. */
+async function opened(status = 200) {
+  const calls: Array<[string, string, unknown]> = []
+  let version = 1
+  const api = createApi("/admin", async (url, init = {}) => {
+    if (init.method) calls.push([init.method, url, JSON.parse(String(init.body))])
+    if (url.endsWith("/preview")) return Response.json(status === 200 ? { url: "/a" } : { message: "No" }, { status })
+    if (init.method) return Response.json({ version: ++version })
+    const entry = {
+      id: "a",
+      collection: "posts",
+      locale: "",
+      path: "/a",
+      data: { title: "Old", seo: { title: "Found" } },
+      body: ["root", {}, ...BODY],
+    }
+    return Response.json({ entry, status: "draft", version, trashed: false, page: "/a" })
+  })
+  const collection = { name: "posts", type: "page" as const, schema }
+  const editor = editorPage({ doc, api, base: "/admin", collection, id: "a", open: () => {} })
+  doc.body.replaceChildren(editor.element)
+  await editor.loaded
+  button("Live preview").click()
+  await settle()
+  const frame = doc.querySelector("iframe") as HTMLIFrameElement | null
+  const sent: unknown[] = []
+  if (frame) frame.contentWindow!.postMessage = ((...message: unknown[]) => void sent.push(message)) as never
+  const tell = async (data: object, { origin = ORIGIN, source = frame?.contentWindow as unknown } = {}) => {
+    window.dispatchEvent(Object.assign(new window.Event("message"), { data, origin, source }))
+    await settle()
+  }
+  const say = (type: string, more: object = {}) => tell({ type: `hamur-cms:${type}`, entry: "posts/a", ...more })
+  const type = async (name: string, value: string) => {
+    field(name).value = value
+    field(name).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+    await settle()
+  }
+  return { calls, frame, sent: () => sent.splice(0), tell, say, type }
+}
+const edit = (name: string, value: unknown) => [
+  { type: "hamur-cms:edit", entry: "posts/a", field: name, value },
+  ORIGIN,
+]
+const START = [{ type: "hamur-cms:start", entry: "posts/a", body: ["root", {}, ...BODY] }, ORIGIN]
+
+test("the entry's page opens beside the form, gets each edit as a message to its own origin, and nothing is stored", async () => {
+  const { calls, frame, sent, say, type } = await opened()
+  expect(calls).toEqual([["POST", "/admin/api/preview", { collection: "posts", id: "a" }]])
+  expect([frame!.src, frame!.title]).toEqual([`${ORIGIN}/a`, "Live preview of a"])
+  await type("title", "Early")
+  expect(sent()).toEqual([])
+  await say("ready")
+  expect(sent()).toEqual([START, edit("title", "Early")])
+  await type("title", "New")
+  await type("count", "3")
+  await type("count", "")
+  expect(sent()).toEqual([edit("title", "New"), edit("count", 3), edit("count", undefined)])
+  expect(calls).toHaveLength(1)
+  button("Close preview").click()
+  await settle()
+  expect(calls.slice(1)).toEqual([["DELETE", "/admin/api/preview", {}]])
+  expect(doc.querySelector("iframe")).toBeNull()
+  await type("title", "After")
+  expect(sent()).toEqual([])
+})
+
+test("a save sends the form as it is, and the page that is loaded again gets only what was typed since", async () => {
+  const { calls, sent, say, type } = await opened()
+  await say("ready")
+  await type("title", "Saved")
+  sent()
+  button("Save").click()
+  await settle()
+  expect(calls.at(-1)).toEqual([
+    "PATCH",
+    "/admin/api/c/posts/a",
+    { version: 1, data: { title: "Saved", seo: { title: "Found" } }, path: "/a" },
+  ])
+  expect(sent()).toEqual([[{ type: "hamur-cms:saved", entry: "posts/a" }, ORIGIN]])
+  await type("title", "Later")
+  expect(sent()).toEqual([])
+  await say("ready")
+  expect(sent()).toEqual([START, edit("title", "Later")])
+})
+
+test("a message of another origin or window is dropped, and one of another entry too", async () => {
+  const { sent, tell, say } = await opened()
+  await tell({ type: "hamur-cms:ready" }, { origin: "https://evil.example" })
+  await tell({ type: "hamur-cms:ready" }, { source: window })
+  await tell({ type: "hamur-cms:ready" }, { source: null })
+  expect(sent()).toEqual([])
+  await say("ready")
+  button("Edit in place").click()
+  await say("select", { field: "title" })
+  sent()
+  const forged = { type: "hamur-cms:edited", entry: "posts/a", field: "title", value: "Forged" }
+  await tell(forged, { origin: "https://evil.example" })
+  await tell(forged, { source: window })
+  await tell({ ...forged, entry: "posts/b" })
+  await say("edited", { field: "seo.title", value: "Not asked for" })
+  await say("edited", { field: "title", value: ["Nodes"] })
+  expect([field("title").value, sent()]).toEqual(["Old", []])
+})
+
+test("a click on the page goes to the field, a nested one and a block of the body too", async () => {
+  const { say, sent } = await opened()
+  await say("ready")
+  sent()
+  await say("select", { field: "seo.title" })
+  expect(doc.activeElement).toBe(doc.querySelector('[data-cms-field="seo"] [data-cms-field="title"] input'))
+  await say("select", { field: "body.children[1]" })
+  expect(doc.activeElement?.textContent).toBe("Item")
+  await say("select", { field: "nothing.here" })
+  expect(sent()).toEqual([])
+})
+
+test("with Edit in place a text is edited on the page, and its value goes into the form as if it was typed there", async () => {
+  const { calls, say, sent } = await opened()
+  await say("ready")
+  sent()
+  button("Edit in place").click()
+  expect(button("Edit in place").getAttribute("aria-pressed")).toBe("true")
+  const placed = (name: string, value: unknown) => [
+    { type: "hamur-cms:place", entry: "posts/a", field: name, value },
+    ORIGIN,
+  ]
+  await say("select", { field: "title" })
+  expect(sent()).toEqual([placed("title", "Old")])
+  await say("edited", { field: "title", value: "On the page" })
+  expect([field("title").value, sent()]).toEqual(["On the page", [edit("title", "On the page")]])
+
+  await say("select", { field: "body.children[0]" })
+  expect(sent()).toEqual([placed("body.children[0]", ["One"])])
+  const inline = ["One ", ["strong", {}, "bold"]]
+  await say("edited", { field: "body.children[0]", value: inline })
+  expect(sent()).toEqual([edit("body", ["root", {}, ["p", {}, ...inline], BODY[1]])])
+  await say("edited", { field: "body.children[0]", value: [["strong", "x()"]] })
+  expect(sent()).toEqual([])
+
+  await say("select", { field: "body.children[1]" })
+  expect([sent(), doc.activeElement?.textContent]).toEqual([[], "Item"])
+  button("Save").click()
+  await settle()
+  expect(calls.at(-1)![2]).toMatchObject({
+    version: 1,
+    data: { title: "On the page" },
+    body: ["root", {}, ["p", {}, ...inline], BODY[1]],
+  })
+})
+
+test("a refusal shows its message and opens no frame", async () => {
+  const { frame } = await opened(409)
+  expect([frame, doc.querySelector(".cms-notice")!.textContent]).toEqual([null, "No"])
+})

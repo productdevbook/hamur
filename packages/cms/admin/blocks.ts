@@ -32,7 +32,15 @@ import {
   type Change,
   type Focus,
 } from "./document.ts"
-import { codeControl, entryForm, issuesAt, refusalLine, type Control, type FormContext } from "./form.ts"
+import {
+  codeControl,
+  entryForm,
+  issuesAt,
+  refusalLine,
+  type Control,
+  type DocumentControl,
+  type FormContext,
+} from "./form.ts"
 import {
   linkAt,
   MARKS as MARK_TAGS,
@@ -173,7 +181,7 @@ function parsedPaste(view: Window & typeof globalThis, html: string): HTMLElemen
  * The editor of a Markdown document, named `label`: each text is its own editable element, and every other block a form. A document the
  * CMS would not store, or the editor cannot show, is shown as JSON and kept. Its value is `undefined` when nothing is written.
  */
-export function blockEditor(ctx: FormContext, label: string, value: unknown): Control {
+export function blockEditor(ctx: FormContext, label: string, value: unknown): DocumentControl {
   const problem = value === undefined || value === null ? undefined : documentProblem(value, [])
   const asCode = (reason: string): Control => {
     const control = codeControl(ctx, `cms-block-${++editors}`, value, `Not edited here: ${reason}`)
@@ -189,7 +197,7 @@ export function blockEditor(ctx: FormContext, label: string, value: unknown): Co
   }
 }
 
-function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefined): Control {
+function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefined): DocumentControl {
   const { doc } = ctx
   const components = (ctx.blocks ?? []).filter((one): one is AdminBlock & { props: string[] } => one.props !== null)
   const view = doc.defaultView!
@@ -1099,12 +1107,30 @@ function documentEditor(ctx: FormContext, label: string, value: MdRoot | undefin
     })
   }
 
+  const textAt = (index: number) => {
+    const { id } = holderOf(root, ["children", index])
+    const one = root.blocks!.find((each) => each.id === id)
+    return one?.inline && !one.bare ? { id, inline: one.inline } : undefined
+  }
+  const putText = (id: number, inline: MdNode[]) => {
+    readForms()
+    const own = blockAt(id)
+    if (!own?.inline) return
+    const next = withBreaks(isBreaking(own) ? inline : onOneLine(inline), own.inline)
+    apply({ root: change(root, id, (one) => [{ ...one, inline: next }]) }, `type:${id}`)
+  }
+
   render()
   refresh()
   element.append(toolbar, panel, surface, status)
   return {
     element,
     refuse,
+    texts: {
+      at: textAt,
+      put: putText,
+      focus: (index) => focusOn({ id: holderOf(root, ["children", index]).id, at: "end" }),
+    },
     value: () => {
       readForms()
       sent = root

@@ -325,7 +325,7 @@ test(
     })
     const plugins = (hamur: Awaited<ReturnType<typeof createContext>>) =>
       hamur.plugins
-        .filter(({ src }) => src.includes("/cms/src/runtime/"))
+        .filter(({ src }) => src.includes("/cms/src/runtime/search-"))
         .map(({ src, mode, payload, islands }) => [src.slice(src.lastIndexOf("/") + 1), mode, payload, islands?.files])
     const hamur = await createContext({ rootDir: app.root })
     expect(await hamur.vfs.source("#hamur/cms/search", "server")).toBe(
@@ -558,10 +558,14 @@ test("admin-dist/manifest.json names the hashed entry and styles, served below /
   await mkdir(dir, { recursive: true })
   try {
     expect(readAdminManifest(dir)).toBeUndefined()
-    await Bun.write(join(dir, "manifest.json"), JSON.stringify({ script: "main.k3j2.js", styles: ["main.a1b2.css"] }))
+    await Bun.write(
+      join(dir, "manifest.json"),
+      JSON.stringify({ script: "main.k3j2.js", live: "live.x9y8.js", styles: ["main.a1b2.css"] }),
+    )
     const manifest = readAdminManifest(dir)
     expect(adminAssets("/", manifest)).toEqual({
       script: "/_hamur/cms/admin/main.k3j2.js",
+      live: "/_hamur/cms/admin/live.x9y8.js",
       styles: ["/_hamur/cms/admin/main.a1b2.css"],
     })
     expect(adminAssets("/site/", manifest).script).toBe("/site/_hamur/cms/admin/main.k3j2.js")
@@ -629,6 +633,7 @@ test(
       return {
         door: await Bun.file(join(hamur.options.buildDir, "cms/server/door.ts")).text(),
         publish: await hamur.vfs.source("#hamur/cms/publish", "server"),
+        isPreviewed: hamur.plugins.some(({ src, mode }) => src.endsWith("/live-preview.ts") && mode === "server"),
         before: await failure(hamur.hooks.callHook("build:before")),
       }
     }
@@ -645,6 +650,7 @@ test(
       diagnostic({ code: "HAMUR_E7126", message: refused }, {}),
     )
     const site = await read(separate, { preset: "static" })
+    expect([admin.isPreviewed, site.isPreviewed, (await read("cms()")).isPreviewed]).toEqual([false, false, true])
     expect(site.before).toBe("")
     expect(site.door).not.toContain("deploymentGate")
   },
