@@ -399,6 +399,7 @@ function suite(
         expect(shown.status).toBe(200)
         const html = await shown.text()
         expect(html).toContain("<title>Create a site</title>")
+        expect(html).toContain('<meta name="referrer" content="strict-origin-when-cross-origin">')
         expect(html).toContain('{"base":"/admin","signup":{"baseDomain":"sites.example.com"}}')
         expect((await page("new", "other")).status).toBe(403)
         const { tenancy: _, ...single } = deps

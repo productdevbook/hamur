@@ -19,7 +19,7 @@ export { sha256Hex, signV4 } from "./storage/sigv4.ts"
 export { namedDriver, storageMountDriver, storageMounts } from "./storage/index.ts"
 export { refusedKeyText } from "./storage/keys.ts"
 export { replaceFile } from "./storage/replace-file.ts"
-export { listedRequestHost, tenantKey } from "./utils.ts"
+export { listedRequestHost, ownRequestURL, tenantKey } from "./utils.ts"
 export {
   configuredHost,
   forgetTenantHosts,

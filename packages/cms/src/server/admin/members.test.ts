@@ -59,7 +59,7 @@ const deps: AdminDeps = {
   siteOf: async (id) => (id === "base" ? { name: "Example", url: "https://example.com" } : undefined),
   handoff: async (_event, tenant) => {
     const row = await db.first`select id from cms_tenants where id = ${tenant} and status in ('active', 'suspended')`
-    if (!row && tenant !== "base") throw createError({ status: 404 })
+    if (!row || tenant === "base") throw createError({ status: 404 })
     return `https://${tenant}.sites.example.com/admin/handoff?token=t`
   },
 }
@@ -364,6 +364,8 @@ function suite(
         expect((await open("b"))[0]).toBe(200)
         await db.run`update cms_tenants set status = 'deleting' where id = 'b'`
         expect(await open("b")).toEqual(noSite("b"))
+        await member("base", "ada", "admin")
+        expect(await open("base")).toEqual(noSite("base"))
       })
 
       test("on a site's host neither the list, the links, the platform nor the signup is there, for a member of both sites and for the platform role", async () => {

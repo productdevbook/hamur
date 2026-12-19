@@ -117,6 +117,10 @@ interface Row {
 }
 
 const admin = (path: string) => "/admin/api/" + path
+/** Without the apostrophe, which an HTML error page escapes. */
+const BASE_ONLY = "admin is made on the base host only"
+const FOREIGN =
+  "This link was not opened from your list of sites. Open the site's admin from there, or sign in on this site."
 const only = (site: Site) => "only-" + site.id
 
 /** The sites signup made, which have domains of their own. */
@@ -518,6 +522,14 @@ const ROWS: Row[] = [
     on: ["a", ...SIGNED_UP],
     own: 404,
   },
+  {
+    route: "handoffURL on the host of a site, with a session made there",
+    ask: (o) => ({ path: "/test/handoff", method: "POST", json: { to: o.id }, session: "owner" }),
+    on: ["a", ...SIGNED_UP],
+    own: 403,
+    says: BASE_ONLY,
+    shows: () => BASE_ONLY,
+  },
   { route: "$fetch in a server route", ask: () => ({ path: "/test/inner" }), shared: true, shows: (s) => s.mark },
   {
     route: "$fetch with serverCache in a server route",
@@ -576,7 +588,7 @@ const SERVER_FILES: Record<string, string> = {
   "server/index.ts": lines(
     'import { defineServer } from "hamur/server"',
     'import { resolver } from "./resolver.ts"',
-    'export { login, me, rows, seen, token, whoami } from "./session.ts"',
+    'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
     'export { cached, inner, innerCached, menu, posts, site, swr, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
     "export default defineServer({ plugins: [resolver] })",
@@ -600,12 +612,17 @@ const SERVER_FILES: Record<string, string> = {
   "server/session.ts": lines(
     'import { requireAccessToken } from "@hamur/auth/middleware"',
     'import { createAccessToken, getUserSession, setUserSession } from "@hamur/auth/server"',
+    'import { handoffURL } from "@hamur/cms/server"',
     'import { useDatabase } from "@hamur/db/server"',
     'import { defineHandler, getRequestURL, useSiteConfig } from "hamur/server"',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
     "  await setUserSession(event, { user: { id: user } })",
     "  return { user }",
+    "} })",
+    'export const handoff = defineHandler({ route: "/test/handoff", method: "POST", raw: true, async handler(_, { event }) {',
+    "  const { to } = await event.request.json()",
+    "  return { url: await handoffURL(event, to) }",
     "} })",
     'export const seen = defineHandler({ route: "/test/seen", method: "GET", handler: (_, { event }) => ({',
     '  origin: getRequestURL(event).origin, url: event.request.url, host: event.request.headers.get("host"),',
@@ -1166,9 +1183,10 @@ for (const runtime of RUNTIMES) {
           session: "user",
           as: user,
         })
-      const open = (host: string, link: string) => {
+      const open = (host: string, link: string, referer: string | undefined = "https://" + BASE.host + "/") => {
         const { pathname, search } = new URL(link)
-        return fetch(server.origin + pathname + search, { headers: { host }, redirect: "manual" })
+        const headers = { host, accept: "application/json", ...(referer ? { referer } : {}) }
+        return fetch(server.origin + pathname + search, { headers, redirect: "manual" })
       }
 
       test("a user who is no member makes a site, its retry answers the same one, and no one else gets it", async () => {
@@ -1205,6 +1223,24 @@ for (const runtime of RUNTIMES) {
         const text = await own.text()
         expect([own.status, SITES.flatMap(secretsOf).filter((secret) => text.includes(secret))]).toEqual([200, []])
         expect((await dashboard(S.host)).status).toBe(401)
+      })
+
+      test("a link is made from the session of the base host, and opens only from a page of it", async () => {
+        const link = async (to: string) => {
+          const json = { to }
+          return send(A, BASE, { path: "/test/handoff", method: "POST", json, session: "user", as: "ada" })
+        }
+        for (const to of ["base", "gone"]) expect([to, (await link(to)).status]).toEqual([to, 404])
+        expect((await send(A, BASE, { path: "/test/handoff", method: "POST", json: { to: "s" } })).status).toBe(401)
+        for (const referer of ["", "https://s.test/", "https://a.test/admin"]) {
+          const { url } = jsonOf(await link("s")) as { url: string }
+          expect(new URL(url).origin).toBe("https://" + S.host)
+          const refused = await open(S.host, url, referer)
+          expect([referer, refused.status, refused.headers.getSetCookie()]).toEqual([referer, 403, []])
+          expect(await refused.text()).toContain(FOREIGN)
+          expect((await open(S.host, url)).status).toBe(400)
+        }
+        expect((await open(S.host, jsonOf(await link("s")).url)).status).toBe(303)
       })
     })
 
@@ -1287,6 +1323,7 @@ for (const runtime of RUNTIMES) {
           ["gus", "mu"],
           ["gus", "nowhere"],
           ["gus", "base"],
+          ["bea", "base"],
           ["bea", "s"],
           ["pia", "s"],
         ] as const) {
@@ -1297,6 +1334,43 @@ for (const runtime of RUNTIMES) {
             { message: 'no site "' + id + '" that you may open' },
           ])
         }
+      })
+    })
+
+    describe("a link of the list of sites", () => {
+      const asGus = (host: Site, path: string, json?: unknown) =>
+        send(A, host, {
+          path,
+          ...(json === undefined ? {} : { method: "POST", json }),
+          session: "user",
+          as: "gus",
+        })
+
+      test("opens from the page of the list alone: without a Referer, or with a site's, it is a 403, spent, and the session there stays", async () => {
+        const shell = await send(A, BASE, { path: "/admin/sites", session: "user", as: "gus", html: true })
+        expect([shell.status, shell.text.includes('{"base":"/admin","sites":true}')]).toEqual([200, true])
+        expect(shell.text.split('<meta name="referrer" content="strict-origin-when-cross-origin">')).toHaveLength(2)
+        const open = (url: string, referer?: string) => {
+          const { pathname, search } = new URL(url)
+          const headers = {
+            host: S.host,
+            accept: "application/json",
+            cookie: cookies.get("gus@" + S.host)!,
+            ...(referer === undefined ? {} : { referer }),
+          }
+          return fetch(server.origin + pathname + search, { headers, redirect: "manual" })
+        }
+        const list = "https://" + BASE.host + "/admin/sites"
+        const link = async () => jsonOf(await asGus(BASE, admin("sites/s/handoff"), {})).url as string
+        for (const referer of [undefined, "https://a.test/admin/sites", "https://s.test/", "https://mu.test/"]) {
+          const url = await link()
+          const refused = await open(url, referer)
+          expect([referer, refused.status, refused.headers.getSetCookie()]).toEqual([referer, 403, []])
+          expect(((await refused.json()) as { message: string }).message).toBe(FOREIGN)
+          expect((await open(url, list)).status).toBe(400)
+        }
+        expect((await asGus(S, "/test/me")).status).toBe(200)
+        expect((await open(await link(), list)).status).toBe(303)
       })
     })
 

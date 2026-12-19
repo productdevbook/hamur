@@ -86,8 +86,8 @@ export async function editedCollections(
 }
 
 /**
- * The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. Its referrer policy
- * names the base host to the site whose link it opens, also where the app's own policy sends none.
+ * The one HTML page every admin path answers; the prebuilt script reads `state` and renders the page of the URL. Its referrer policy goes
+ * before the app's `Referrer-Policy` header, since a handoff opens only with the `Referer` of this host.
  */
 export function adminShell(admin: AdminConfig, state: ShellState, nonce?: string): string {
   const title =

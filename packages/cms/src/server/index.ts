@@ -37,7 +37,8 @@ export function useMenu(event: HamurEvent, name: string): Promise<CmsMenuItem[]>
 
 /**
  * The address on the host of site `tenant` that signs the session's user in to its admin, with a token of 60 seconds that opens
- * once, on that host only. 401 without a session, 404 for a site that does not exist.
+ * once, on that host only, from a page of the base host. Call it in a `POST` of the base host, never in a `GET`, which any page can
+ * send a visitor to. 403 on a site's host, 401 without a session, 404 for the base site and a site that does not exist.
  */
 export function handoffURL(event: HamurEvent, tenant: string): Promise<string> {
   return urlOfHandoff(event, tenant, admin)

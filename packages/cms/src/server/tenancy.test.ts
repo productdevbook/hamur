@@ -53,6 +53,9 @@ mock.module("#hamur/auth/webauthn", () => ({ webauthn: { used: false, listedHost
 const { answerHandoff, handoffURL, HANDOFF } = await import("./handoff.ts")
 const { createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
 
+const FOREIGN =
+  "This link was not opened from your list of sites. Open the site's admin from there, or sign in on this site."
+const REFERER = "https://example.com/"
 const USED = "This sign-in link is used or expired. Open the site's admin again from your account."
 const KEY = Buffer.from(new Uint8Array(32).fill(9)).toString("base64url")
 const NOW = "2026-12-18T00:00:00.000Z"
@@ -920,7 +923,7 @@ describe("the handoff", () => {
     }
     const link = new URL(url)
     expect(link.origin + link.pathname).toBe("https://c.com/admin/handoff")
-    const opened = await get(`http://c.com/admin/handoff${link.search}`)
+    const opened = await get(`http://c.com/admin/handoff${link.search}`, { headers: { referer: REFERER } })
     expect(opened.status).toBe(303)
     expect(opened.headers.get("location")).toBe("/admin")
     const cookie = cookieOf(opened)
@@ -954,7 +957,7 @@ describe("the handoff", () => {
     const start = Date.now()
     const [kept, late] = [await linkTo("c"), await linkTo("c")]
     setSystemTime(new Date(start + 59_000))
-    expect((await get(`http://c.com/admin/handoff${kept}`)).status).toBe(303)
+    expect((await get(`http://c.com/admin/handoff${kept}`, { headers: { referer: REFERER } })).status).toBe(303)
     setSystemTime(new Date(start + 61_000))
     const expired = await get(`http://c.com/admin/handoff${late}`, json)
     expect(expired.status).toBe(400)
@@ -971,7 +974,9 @@ describe("the handoff", () => {
       const { url } = (await (await get("http://example.com/go?to=c", { headers: { cookie: base } })).json()) as {
         url: string
       }
-      const opened = await get(`http://c.com/admin/handoff${new URL(url).search}`, { headers: { cookie } })
+      const opened = await get(`http://c.com/admin/handoff${new URL(url).search}`, {
+        headers: { cookie, referer: REFERER },
+      })
       expect(opened.status).toBe(303)
       const own = opened.headers
         .getSetCookie()
@@ -982,6 +987,57 @@ describe("the handoff", () => {
       expect(me.status).toBe(200)
       expect(await me.json()).toMatchObject({ user: { id: "u1" } })
     }
+  })
+
+  test("a link is made on the base host only, from its session, and never to the base site", async () => {
+    await tenant("a", [{ host: "a.com", primary: true }])
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    const own = cookieOf(await get("http://a.com/login"))
+    for (const cookie of [own, ""])
+      for (const to of ["c", "a", "base", "gone"]) {
+        const refused = await get(`http://a.com/go?to=${to}`, { headers: { cookie, accept: "application/json" } })
+        expect([to, refused.status]).toEqual([to, 403])
+        expect(await refused.json()).toMatchObject({
+          message: "A link that opens a site's admin is made on the base host only",
+        })
+      }
+    const base = cookieOf(await get("http://example.com/login"))
+    for (const to of ["base", "gone"])
+      expect([to, (await get(`http://example.com/go?to=${to}`, { headers: { cookie: base } })).status]).toEqual([
+        to,
+        404,
+      ])
+    expect((await get("http://example.com/go?to=c")).status).toBe(401)
+    expect((await get("http://example.com/go?to=c", { headers: { cookie: own } })).status).toBe(401)
+  })
+
+  test("a link no page of the base host opened is a 403, is spent, and leaves the visitor's session as it is", async () => {
+    await tenant("c", [{ host: "c.com", primary: true }])
+    const { get } = serve()
+    const base = cookieOf(await get("http://example.com/login"))
+    const visitor = cookieOf(await get("http://c.com/login"))
+    const referers = [
+      undefined,
+      "https://c.com/",
+      "https://evil.test/",
+      "https://example.com.evil.test/",
+      "example.com",
+    ]
+    for (const referer of [...referers, "https://example.com:8443/"]) {
+      const { url } = (await (await get("http://example.com/go?to=c", { headers: { cookie: base } })).json()) as {
+        url: string
+      }
+      const open = (from?: string) =>
+        get(`http://c.com/admin/handoff${new URL(url).search}`, {
+          headers: { cookie: visitor, accept: "application/json", ...(from === undefined ? {} : { referer: from }) },
+        })
+      const refused = await open(referer)
+      expect([referer, refused.status, refused.headers.getSetCookie()]).toEqual([referer, 403, []])
+      expect(await refused.json()).toMatchObject({ message: FOREIGN })
+      expect((await open(REFERER)).status).toBe(400)
+    }
+    expect((await get("http://c.com/me", { headers: { cookie: visitor } })).status).toBe(200)
   })
 
   test("a token of another purpose answers the same 400", async () => {
@@ -1016,7 +1072,8 @@ describe("signup on the base host", () => {
     const { tenant: id, url } = (await made.json()) as { tenant: string; url: string }
     const link = new URL(url)
     expect([id, link.origin + link.pathname]).toEqual(["c", "https://c.sites.example.com/admin/handoff"])
-    const open = (host: string, search = link.search) => get(`http://${host}/admin/handoff${search}`)
+    const open = (host: string, search = link.search) =>
+      get(`http://${host}/admin/handoff${search}`, { headers: { referer: REFERER } })
     const opened = await open("c.sites.example.com")
     expect([opened.status, opened.headers.get("location")]).toEqual([303, "/admin"])
     const me = await get("http://c.sites.example.com/me", { headers: { cookie: cookieOf(opened) } })
