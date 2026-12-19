@@ -17,6 +17,7 @@ export type AdminPage =
   | { name: "dashboard" }
   | { name: "list"; collection: string }
   | { name: "entry"; collection: string; id: string }
+  | { name: "new"; collection: string }
   | { name: "collections" }
   | { name: "menus" }
   | { name: "redirects" }
@@ -35,6 +36,7 @@ export function pageOf(base: string, pathname: string): AdminPage {
   if (page) return { name: page }
   if (parts[0] === "c" && parts.length === 2) return { name: "list", collection: parts[1]! }
   if (parts[0] === "c" && parts.length === 3) return { name: "entry", collection: parts[1]!, id: parts[2]! }
+  if (parts[0] === "new" && parts.length === 2) return { name: "new", collection: parts[1]! }
   return { name: "missing" }
 }
 
@@ -92,7 +94,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     const own = ++shows
     const page = pageOf(state.base, view.location.pathname)
     const collection =
-      page.name === "list" || page.name === "entry"
+      page.name === "list" || page.name === "entry" || page.name === "new"
         ? state.collections.find(({ name }) => name === page.collection)
         : undefined
     const context = { doc, api, base: state.base, open, separate: state.separate === true }
@@ -125,8 +127,16 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                     }).element
                   : collection && page.name === "list"
                     ? listPage({ ...context, collection }).element
-                    : collection && page.name === "entry"
-                      ? editorPage({ ...context, collection, id: page.id }).element
+                    : collection && (page.name === "entry" || page.name === "new")
+                      ? editorPage({
+                          ...context,
+                          collection,
+                          blocks: state.blocks,
+                          ...(page.name === "entry" ? { id: page.id } : {}),
+                          created: (path) => {
+                            if (own === shows) view.history.replaceState(null, "", `${state.base}${path}`)
+                          },
+                        }).element
                       : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }

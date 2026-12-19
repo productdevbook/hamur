@@ -162,7 +162,7 @@ test("a task that throws or rejects goes to the error hook with phase after and 
     }),
   ])
   expect(await (await get("/api/t")).text()).toBe("ok")
-  await sleep(30)
+  await until(() => log.length === 1 && seen.length === 2)
   expect(log).toEqual(["ran"])
   expect(seen.map(({ error, ctx }) => [error, ctx.phase, ctx.handled, ctx.route])).toEqual([
     [thrown, "after", false, "/api/t"],

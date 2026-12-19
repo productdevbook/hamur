@@ -13,7 +13,6 @@ import { sourceDirs } from "./layers.ts"
 import { realPath } from "./paths.ts"
 import { closing, findCalls, jsxOf, mask, members } from "./source-scan.ts"
 import { typeImportPath } from "./typegen.ts"
-import { virtualId } from "./vfs.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
 import { HAMUR_E2004 } from "../shared/diagnostics/server/HAMUR_E2004.ts"
 
@@ -464,7 +463,7 @@ export function envImportPlugin(hamur: HamurContext): Bun.BunPlugin {
 /** A build error for a `static` name imported from `#hamur/env/public`, which does not export it. */
 export function staticEnvImport(hamur: HamurContext, message: string): string | undefined {
   const [, path, name] = NO_EXPORT.exec(message) ?? []
-  if (path === undefined || name === undefined || !(virtualId(path) ?? path).endsWith(ENV_PUBLIC)) return undefined
+  if (path === undefined || name === undefined || !path.endsWith(ENV_PUBLIC)) return undefined
   const declaration = hamur.env?.declarations.find((entry) => entry.name === name && entry.static)
   return (
     declaration &&

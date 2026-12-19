@@ -249,10 +249,9 @@ async function finishEntry(
   const before = textFields(built)
   const withRecord = (finished: ContentEntry): ContentEntry => {
     const after = textFields(finished)
-    const isKept = (field: GeneratedField) => after[field] === before[field]
     setGenerated(
       finished,
-      generatedIn(built).filter((field) => isKept(field) && isKept(field.replace("seo.", "") as GeneratedField)),
+      generatedIn(built).filter((field) => after[field] === before[field]),
     )
     return finished
   }

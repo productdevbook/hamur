@@ -193,11 +193,7 @@ export function listPage(ctx: ListContext): ListPage {
     }
   }
 
-  const create = button(doc, "New entry", async () => {
-    const answer = await api.send<{ id: string }>("POST", path, { data: {} })
-    if (answer.ok) ctx.open(`/${path}/${segment(answer.data.id)}`)
-    else notice.textContent = answer.message
-  })
+  const create = button(doc, "New entry", () => ctx.open(`/new/${segment(collection.name)}`))
   const actions = el(doc, "div", { class: "cms-actions", role: "toolbar", "aria-label": "Selected entries" }, [
     button(doc, "Publish", () => void bulk("publish")).element,
     button(doc, "Unpublish", () => void bulk("unpublish")).element,

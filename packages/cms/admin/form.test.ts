@@ -47,16 +47,28 @@ describe("each field type of the schema", () => {
     }
   })
 
-  test("rich text: the Markdown AST as JSON, which keeps the last value that parsed and says why another does not", () => {
-    const ast = { type: "root", children: [{ type: "text", value: "Hi" }] }
-    const rich = render({ type: "object", "x-hamur-cms": "markdown" }, ast)
-    const area = one<HTMLTextAreaElement>("textarea[data-cms-markdown]")
-    expect(JSON.parse(area.value)).toEqual(ast)
-    type(area, '{"type":"root","children":[]}')
-    expect(rich.value()).toEqual({ type: "root", children: [] })
-    type(area, '{"type":')
-    expect(rich.value()).toEqual({ type: "root", children: [] })
-    expect(one('[role="alert"]').textContent).toStartWith("Not valid JSON: ")
+  test("rich text: the block editor, whose value is the Markdown AST, and nothing when it is empty", () => {
+    const schema = { type: "array", "x-hamur-cms": "markdown" }
+    const ast = ["root", {}, ["p", {}, "Hi"]]
+    const rich = render(schema, ast)
+    expect(one('.cms-editor[role="group"]').getAttribute("aria-label")).toBe("Field")
+    expect(one('[role="textbox"]').textContent).toBe("Hi")
+    expect(rich.value()).toEqual(ast)
+    expect(render(schema, undefined).value()).toBeUndefined()
+  })
+
+  test("rich text the editor cannot hold is shown as JSON and kept, with the node it stops at", () => {
+    const schema = { type: "array", "x-hamur-cms": "markdown" }
+    const reason = () => [...doc.body.querySelectorAll(".cms-hint")].map((hint) => hint.textContent)
+    const value = ["root", {}, ["p", {}, "a"], ["p", {}, ["math", {}, "x"]]]
+    expect(render(schema, value).value()).toBe(value)
+    expect(doc.body.querySelector('[role="textbox"]')).toBeNull()
+    expect(JSON.parse(one("pre").textContent!)).toEqual(value)
+    expect(reason()).toContain('Not edited here: children[1].children[0]: "math" cannot be written as Markdown')
+    render(schema, { type: "root" })
+    expect(reason()).toContain(
+      'Not edited here: Expected a Markdown AST, ["root", {}, ...children] (got {"type":"root"})',
+    )
   })
 
   test("number and integer: a number input that reads back a number", () => {
@@ -107,7 +119,7 @@ describe("each field type of the schema", () => {
     const tags = render({ type: "array", items: { enum: ["news", "tips", "jobs"] } }, ["jobs", "news"])
     const many = one<HTMLSelectElement>("select")
     expect(many.multiple).toBe(true)
-    expect(tags.value()).toEqual(["news", "jobs"])
+    expect(tags.value()).toEqual(["jobs", "news"])
     many.options[1]!.selected = true
     expect(tags.value()).toEqual(["news", "tips", "jobs"])
   })
@@ -189,6 +201,7 @@ describe("each field type of the schema", () => {
       { type: "string", "x-hamur-cms": "color" },
       { type: "array", items: { type: "string" } },
       { type: "object" },
+      { type: "object", "x-hamur-cms": "markdown" },
       { type: "null" },
     ]) {
       expect(fieldOf(schema).kind).toBe("code")
@@ -200,6 +213,116 @@ describe("each field type of the schema", () => {
       expect(field.value()).toBe(value)
     }
   })
+})
+
+describe("a value its control cannot show", () => {
+  test.each([
+    [{ type: "number" }, "3"],
+    [{ type: "string" }, 7],
+    [{ type: "string", format: "date-time" }, "2026-01-01T10:20:30.000Z"],
+    [{ type: "string", format: "date" }, "2026-01-01T10:20"],
+    [{ type: "boolean" }, "yes"],
+    [{ enum: ["a", "b"] }, "c"],
+    [{ type: "object", properties: { a: { type: "string" } } }, "text"],
+    [{ type: "array", items: { type: "object", properties: { a: { type: "string" } } } }, "text"],
+    [{ type: "array", items: { type: "object", properties: { a: { type: "string" } } } }, ["x", { a: 1 }]],
+  ])("%j keeps %j until it is edited", (schema, value) => {
+    expect(render(schema, value).value()).toEqual(value)
+  })
+
+  test("a number and a time are kept while another field of their group is edited, and read once they are", () => {
+    const schema = {
+      type: "object",
+      properties: { n: { type: "number" }, at: { type: "string", format: "date-time" }, title: { type: "string" } },
+    }
+    const value = { n: "3", at: "2026-01-01T10:20:30.000Z", title: "a" }
+    const group = render(schema, value)
+    const [number, , title] = [...doc.body.querySelectorAll("input")]
+    type(title!, "b")
+    expect(group.value()).toEqual({ ...value, title: "b" })
+    type(number!, "4")
+    expect(group.value()).toEqual({ ...value, title: "b", n: 4 })
+  })
+})
+
+test("a value its control cannot show is what was chosen once someone edits it, back to the first choice too", () => {
+  const item = { type: "object", properties: { url: { type: "string" } } }
+  const press = (name: string) =>
+    [...doc.body.querySelectorAll("button")].find((button) => button.textContent === name)!.click()
+  const toggle = (value: boolean) =>
+    one("hamur-switch").dispatchEvent(new window.CustomEvent("checkedchange", { detail: { value } }) as never)
+  const flag = render({ type: "boolean" }, "yes")
+  toggle(true)
+  toggle(false)
+  expect(flag.value()).toBe(false)
+  const group = render({ type: "object", properties: { on: { type: "boolean" } } }, "text")
+  toggle(true)
+  toggle(false)
+  expect(group.value()).toEqual({ on: false })
+  const list = render({ type: "array", items: item }, "text")
+  press("Add Field")
+  press("Remove")
+  expect(list.value()).toEqual([])
+})
+
+test("the issues of a list go to the items that were sent, wherever they were moved since", () => {
+  const item = { type: "object", properties: { url: { type: "string" } } }
+  const list = render({ type: "array", items: item }, [{ url: "/a" }, { url: "/b" }])
+  list.value()
+  const press = (name: string) =>
+    [...doc.body.querySelectorAll("button")].find((button) => button.textContent === name)!.click()
+  press("Down")
+  list.refuse([{ message: "No path", path: [0, "url"] }])
+  const refused = () =>
+    [...doc.body.querySelectorAll("[aria-invalid=true]")].map((at) => (at as HTMLInputElement).value)
+  expect(refused()).toEqual(["/a"])
+  list.value()
+  list.refuse([{ message: "No path", path: [0, "url"] }])
+  expect(refused()).toEqual(["/b"])
+})
+
+test("a refused value shows each issue beside the field it names, which it describes, until the next answer", () => {
+  const text = { type: "string" }
+  const links = { type: "array", items: { type: "object", properties: { url: text } } }
+  const form = entryForm(
+    ctx(),
+    { type: "object", properties: { title: text, seo: { type: "object", properties: { image: text } }, links } },
+    { title: "Hi", seo: {}, links: [{ url: "/a" }, { url: "b" }] },
+  )
+  doc.body.replaceChildren(form.element)
+  const refused = () =>
+    [...doc.body.querySelectorAll("[aria-invalid=true]")].map((input) => [
+      (input as HTMLInputElement).value,
+      doc.getElementById(input.getAttribute("aria-describedby")!)!.textContent,
+      input.closest(".cms-field")!.contains(doc.getElementById(input.getAttribute("aria-describedby")!)),
+    ])
+  form.refuse([
+    { message: "Too short", path: ["title"] },
+    { message: "Taken", path: ["title"] },
+    { message: "Required", path: ["seo", "image"] },
+    { message: "No path", path: ["links", 1, "url"] },
+    { message: "Not a field here", path: ["other", 0] },
+  ])
+  expect(refused()).toEqual([
+    ["Hi", "Too short; Taken", true],
+    ["", "Required", true],
+    ["b", "No path", true],
+  ])
+  expect(form.element.lastElementChild!.textContent).toBe("other.0: Not a field here")
+  form.refuse([
+    { message: "No path", path: ["links", "1", "url"] },
+    { message: "Too many", path: ["links", "length"] },
+  ])
+  expect(refused()).toEqual([["b", "No path", true]])
+  expect([...doc.body.querySelectorAll(".cms-error")].map((line) => line.textContent).toSorted()).toEqual([
+    "No path",
+    "length: Too many",
+  ])
+  form.refuse([{ message: "Not a path", path: ["links"] }])
+  expect(refused()).toEqual([])
+  expect([...doc.body.querySelectorAll(".cms-error")].map((line) => line.textContent)).toEqual(["Not a path"])
+  form.refuse([])
+  expect(doc.body.querySelector(".cms-error")).toBeNull()
 })
 
 test("the entry form is the schema's fields, labelled by title or key, each with its description", () => {
@@ -223,4 +346,16 @@ test("the entry form is the schema's fields, labelled by title or key, each with
   expect(one(".cms-hint").textContent).toBe("Shown in the tab")
   type(title, "")
   expect(form.value()).toEqual({ extra: true, title: "", views: 3, tags: [] })
+})
+
+test("an optional group the entry does not have is left out until one of its fields is changed", () => {
+  const link = { type: "object", properties: { href: { type: "string" } }, required: ["href"] }
+  const optional = render(link, undefined)
+  expect(optional.value()).toBeUndefined()
+  type(one("input"), "/a")
+  expect(optional.value()).toEqual({ href: "/a" })
+  type(one("input"), "")
+  expect(optional.value()).toBeUndefined()
+  expect(render(link, undefined, ctx(), true).value()).toEqual({ href: "" })
+  expect(render(link, { href: "" }).value()).toEqual({ href: "" })
 })

@@ -37,6 +37,7 @@ import {
 } from "./listeners.ts"
 import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
+import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
@@ -77,6 +78,10 @@ export interface Writer {
   mixed?: MixedCollections
   /** Every name of `content.config.ts`; an entry of another collection is added only while the site has it. */
   app?: readonly string[]
+  /** The components that are blocks; without them a save keeps only those the entry has. */
+  blocks?: AppBlocks
+  /** The JSON Schema of a collection, which marks its rich text fields. */
+  form?(collection: string): unknown
 }
 
 /** What a write needs of the mixed collections of the app. */
@@ -450,9 +455,27 @@ async function firstRowLost(
   )
 }
 
+/** Throws the 422 of a save that holds a document the CMS does not store, its issues in `data`; before every write of an entry. */
+async function checkDocuments(
+  { blocks = { list: [], schemas: {} }, form }: Writer,
+  collection: string,
+  id: string,
+  { data, body }: Pick<EntryEdit, "data" | "body">,
+  stored: { data: unknown; body: unknown } | undefined,
+): Promise<void> {
+  const refusal = await refuseDocuments(blocks, {
+    entry: label(collection, id),
+    form: form?.(collection),
+    data,
+    body,
+    stored: async () => stored,
+  })
+  if (refusal) throw createError({ status: 422, message: refusal.message, data: { issues: refusal.issues } })
+}
+
 /**
- * A new `draft`: `insertRow`, refused with 409 for a taken id or path. In a mixed collection the id of a file entry is taken, and a
- * row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
+ * A new `draft`: `insertRow`, refused with 409 for a taken id or path, and with 422 for a document `checkDocuments` refuses. In a mixed
+ * collection the id of a file entry is taken, and a row past `cms.mixed.maxRows` is refused with 403. A singleton holds one entry, `main`. In a collection the site deleted meanwhile it is 404.
  */
 export async function createEntry(
   writer: Writer,
@@ -472,6 +495,7 @@ export async function createEntry(
   const path = storedPath(entry.path) ?? null
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) throw createError({ status: 409, message: `${label(collection, id)} exists already` })
+  await checkDocuments(writer, collection, id, entry, undefined)
   assertEntryFits({ id, collection, locale, path, data: jsonText(entry.data), body: jsonText(entry.body) })
   if (mixed) await checkMixedRows(db, tenant, collection, id, mixed.maxRows)
   const version = await insertRow(
@@ -552,10 +576,15 @@ async function editFileEntry(
     await db.first<StoredRow>`SELECT version, data, body, path, locale, hidden FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
   const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
-  const entry = current ? mergeRows([file], [current])[0]! : file
+  const now = stored ? versionOf(stored.version) : 0
+  if (now !== edit.version) throw changed(edit.version, now)
+  const entry = current ? mergeRows(collection, [file], [current])[0]! : file
+  await checkDocuments(writer, collection, id, edit, { data: entry, body: (entry as { body?: unknown }).body })
+  // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
+  const isCleared = edit.body === null && (file as { body?: unknown }).body !== undefined
   const edited = {
     ...(edit.data === undefined ? entry : { ...derivedFields(entry), ...edit.data }),
-    ...(edit.body === undefined ? {} : { body: edit.body }),
+    ...(edit.body === undefined ? {} : { body: isCleared ? ["root", {}] : edit.body }),
     ...(typeof edit.path === "string" ? { path: edit.path } : {}),
   } as ContentEntry
   const row: MixedWrite = await editedRow(file, edited)
@@ -565,7 +594,6 @@ async function editFileEntry(
   assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
   const state = async () => (await mixedState(file, { id, ...row }))!
   if (!stored) {
-    if (edit.version !== 0) throw changed(edit.version, 0)
     await checkMixedRows(db, tenant, collection, id, maxRows)
     const version = await insertRow(
       writer,
@@ -609,11 +637,21 @@ export async function updateEntry(
   const mixed = await mixedOf(writer, collection, id)
   if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
   const stored = await db.first<{
+    version: number | string
     data: unknown
     body: unknown
     path: string | null
     locale: string
-  }>`SELECT data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  }>`SELECT version, data, body, path, locale FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
+  const now = stored ? versionOf(stored.version) : edit.version
+  if (now !== edit.version) throw changed(edit.version, now)
+  await checkDocuments(
+    writer,
+    collection,
+    id,
+    edit,
+    stored && { data: readJson(db.dialect, stored.data), body: readJson(db.dialect, stored.body) },
+  )
   if (stored) {
     assertEntryFits({
       id,

@@ -49,6 +49,8 @@ import { checkWebhooks, createWebhooks, type EntryWebhook, type Notify, type Web
 import { announceMenus } from "./menus.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 
+const md = (words: string) => ["root", {}, ["p", {}, words]]
+
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const CHANGED = (from: number, now: number) =>
@@ -262,7 +264,7 @@ function suite(
       expect(
         await failure(updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Lost" } })),
       ).toEqual({ status: 409, message: CHANGED(0, 1) })
-      const body = { type: "root", children: [] }
+      const body = md("Edited")
       expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body })).toEqual({
         version: 2,
         state: { state: "file, edited" },
@@ -307,18 +309,28 @@ function suite(
       docFiles = [{ ...doc("intro", "Intro", "Welcome"), description: "Old", stem: "intro" } as ContentEntry]
       await updateEntry(mixedWriter(), "docs", "intro", { version: 0, data: { title: "Intro" } })
       expect((await docRow("intro"))!.data).toEqual({ description: null, [FILE_HASH]: await fileHash(docFiles[0]!) })
-      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body: "Other" })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, body: md("Other") })
       await publishEntry(writer(), "docs", "intro", { version: 2 })
       expect(await docs()).toEqual([
-        expect.objectContaining({ id: "intro", title: "Intro", description: null, stem: "intro", body: "Other" }),
+        expect.objectContaining({ id: "intro", title: "Intro", description: null, stem: "intro", body: md("Other") }),
       ])
     })
 
+    test("a body cleared in a save of a file entry is stored empty and no longer the file's", async () => {
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: null })
+      expect((await docRow("intro"))!.body).toEqual(["root", {}])
+      expect((await docs(true))[0]).toMatchObject({ id: "intro", title: "Intro", body: ["root", {}] })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here" } })
+      expect((await docs(true))[0]).toMatchObject({ title: "Start here", body: ["root", {}] })
+    })
+
+    /** A body written past the CMS, which its own saves refuse. */
+    const putString = (id: string) =>
+      db.run`${statement((bind, dialect) => `UPDATE cms_entries SET body = ${bindJson(bind, dialect, "Plain text")} WHERE tenant_id = ${bind(tenant)} AND id = ${bind(id)}`)}`
+
     test("a file entry of a mixed collection whose body is a string saves again and reads back as that string", async () => {
-      expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: "Plain text" })).toEqual({
-        version: 1,
-        state: { state: "file, edited" },
-      })
+      await updateEntry(mixedWriter(), "docs", "intro", { version: 0, body: md("Other") })
+      await putString("intro")
       expect(await updateEntry(mixedWriter(), "docs", "intro", { version: 1, data: { title: "Start here" } })).toEqual({
         version: 2,
         state: { state: "file, edited" },
@@ -328,7 +340,8 @@ function suite(
         expect.objectContaining({ id: "intro", title: "Start here", body: "Plain text" }),
         expect.objectContaining({ id: "setup", title: "Setup" }),
       ])
-      await createEntry(writer(), "posts", { id: "note", path: "/note", data: { title: "Note" }, body: "Plain text" })
+      await createEntry(writer(), "posts", { id: "note", path: "/note", data: { title: "Note" }, body: ["root", {}] })
+      await putString("note")
       await publishEntry(writer(), "posts", "note", { version: 1 })
       expect(await queryStore(store, "posts", {})).toEqual([
         expect.objectContaining({ id: "note", body: "Plain text" }),
@@ -1241,11 +1254,12 @@ function suite(
     })
 
     test("the size counts data and body as the JSON they are written as, an unchanged body of a partial save too", async () => {
-      const quotes = '"'.repeat(1_000_000)
+      const quoted = (count: number) => md('"'.repeat(count))
+      const quotes = quoted(1_000_000)
       expect((await failure(createEntry(writer(), "posts", { ...post("q"), body: quotes })))?.status).toBe(413)
       await createEntry(writer(), "posts", post("a"))
       expect((await failure(updateEntry(writer(), "posts", "a", { version: 1, body: quotes })))?.status).toBe(413)
-      expect(await updateEntry(writer(), "posts", "a", { version: 1, body: '"'.repeat(900_000) })).toEqual({
+      expect(await updateEntry(writer(), "posts", "a", { version: 1, body: quoted(900_000) })).toEqual({
         version: 2,
       })
       expect(
@@ -2521,9 +2535,10 @@ function suite(
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
         await failure(updateEntry(writer(), "posts", "a", { version: 1, data: { title: "c" } }))
+        expect(options.batches).toEqual([3, 3])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([3, 3, 3, 3, 3])
+        expect(options.batches).toEqual([3, 3, 3, 3])
       })
   })
 }

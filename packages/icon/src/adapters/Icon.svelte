@@ -28,7 +28,7 @@
     return icons.subscribe(() => answers++)
   })
   const view = $derived(
-    (answers,
+    (void answers,
     icons.view(
       app,
       {

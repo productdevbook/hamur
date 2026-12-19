@@ -13,7 +13,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 5))
 const KINDS = {
   title: { type: "string", title: "Title", minLength: 1 },
   intro: { type: "string", "x-hamur-cms": "textarea" },
-  text: { type: "object", "x-hamur-cms": "markdown" },
+  text: { type: "array", "x-hamur-cms": "markdown" },
   price: { type: "number", minimum: 0 },
   seats: { type: "integer" },
   free: { type: "boolean" },

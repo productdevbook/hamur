@@ -8,7 +8,7 @@ import { shownPath } from "../config/errors.ts"
 import type { HamurContext } from "./context.ts"
 import { cssModulesPlugin, sheetSource } from "./css-modules.ts"
 import { scriptLoader } from "./transform-chain.ts"
-import { virtualId } from "./vfs.ts"
+import { VIRTUAL_NAMESPACE } from "./vfs.ts"
 
 const NAMESPACE = "hamur-style-mark"
 const STYLE = /\.(?:css|s[ac]ss|less|styl)$/
@@ -24,6 +24,8 @@ export const lostName = (id: string): string => id.slice(LOST.length)
 interface Import {
   specifier: string
   importer: string
+  /** Where a relative specifier of a file or a virtual module resolves from. */
+  dir?: string
 }
 
 export interface StyleMarks {
@@ -51,17 +53,22 @@ export function createStyleMarks(hamur: HamurContext): StyleMarks {
     if (!result?.path || result.external) return
     const key = keyOf(result.path, result.namespace || "file")
     const found = imports.get(key) ?? []
-    imports.set(key, [...found, { specifier: args.path, importer: args.importer }])
+    const dir = isAbsolute(args.importer)
+      ? dirname(args.importer)
+      : args.namespace === VIRTUAL_NAMESPACE
+        ? args.resolveDir
+        : undefined
+    imports.set(key, [...found, { specifier: args.path, importer: args.importer, ...(dir ? { dir } : {}) }])
   }
 
   /** The file when there is one, else the import as written: the plugin that answered it here answers it in the client build. */
   const idOf = (path: string, namespace: string): string => {
     if (namespace === "file" && (existsSync(path) || existsSync(sheetSource(path)))) return path
     const found = imports.get(keyOf(path, namespace)) ?? []
-    for (const { specifier, importer } of found) {
+    for (const { specifier, dir } of found) {
       if (!RELATIVE.test(specifier)) return specifier
-      const file = resolve(dirname(importer), specifier)
-      if (isAbsolute(importer) && existsSync(file)) return file
+      const file = dir && resolve(dir, specifier)
+      if (file && existsSync(file)) return file
     }
     return namespace === "file" && !found.length ? path : LOST + (found[0]?.specifier ?? path)
   }
@@ -82,9 +89,12 @@ export function createStyleMarks(hamur: HamurContext): StyleMarks {
     setup(build) {
       const filter = kitState(hamur).stylePreprocessor ? STYLE : /\.css$/
       build.onLoad({ filter, namespace: "file" }, ({ path }) => ({
-        contents: styleMark(virtualId(path) ?? idOf(path, "file")),
+        contents: styleMark(idOf(path, "file")),
         loader: "css",
       }))
+      build.onLoad({ filter: /.*/, namespace: VIRTUAL_NAMESPACE }, ({ path }) =>
+        hamur.vfs.loader(path) === "css" ? { contents: styleMark(path), loader: "css" } : undefined,
+      )
       build.onResolve({ filter: new RegExp(`^${NAMESPACE}:`) }, ({ path }) => ({
         path: path.slice(NAMESPACE.length + 1),
         namespace: NAMESPACE,
@@ -98,7 +108,7 @@ export function createStyleMarks(hamur: HamurContext): StyleMarks {
 
   const marked = (args: Bun.OnLoadArgs, result: Bun.OnLoadResult): Bun.OnLoadResult => {
     const namespace = args.namespace || "file"
-    if (!result || !("contents" in result) || namespace.startsWith("hamur-") || virtualId(args.path)) return result
+    if (!result || !("contents" in result) || namespace.startsWith("hamur-")) return result
     const loader = result.loader ?? scriptLoader(args.path) ?? args.loader
     if (loader !== "css" && !SCRIPTS.has(loader)) return result
     const text = textOf(result.contents)

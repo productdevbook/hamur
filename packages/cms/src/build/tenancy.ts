@@ -1,6 +1,7 @@
 import { addTemplate, addTenantSource, createResolver, type HamurContext } from "hamur/kit"
 import type {} from "@hamur/auth"
 import type { AdminTenancy, ResolvedCmsOptions } from "../types.ts"
+import { rowMarkdown } from "./entries.ts"
 
 /** `cms.tenancy` as the admin reads it; a new site has the first plan of `cms.plans`. */
 function adminTenancy({ tenancy, plans }: ResolvedCmsOptions): AdminTenancy | undefined {
@@ -38,7 +39,13 @@ export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): 
   })
   addTemplate({
     filename: "cms/files",
-    getContents: () => 'import store from "#hamur/content/store";\nexport { store };\n',
+    getContents: () =>
+      [
+        'import store from "#hamur/content/store";',
+        "export { store };",
+        `export const markdown = ${JSON.stringify(rowMarkdown(hamur))};`,
+        "",
+      ].join("\n"),
   })
   if (tenancy === false) return
   addTenantSource(createResolver(import.meta.url).resolve("../server/tenant-source.ts"))

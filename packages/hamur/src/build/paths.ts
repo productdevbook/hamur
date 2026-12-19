@@ -154,12 +154,15 @@ export function typedFile(file: string): string {
 
 const within = (dir: string, file: string) => file === dir || file.startsWith(dir.endsWith(sep) ? dir : dir + sep)
 
+const VIRTUAL = /^(?:hamur-virtual:)?#hamur\//
+
 /**
  * A file as a message or a value of the output names it, the same in every checkout: its path from `rootDir` for an app file,
  * `<package name>/<path inside it>` for a file of a package (the nearest named `package.json` that is not the app's or one
- * enclosing it), else its path from `rootDir`.
+ * enclosing it), else its path from `rootDir`; a `#hamur/` module keeps its name.
  */
 export function shownPath(rootDir: string, path: string): string {
+  if (VIRTUAL.test(path)) return path
   const file = fromRealPath([rootDir])(path)
   const fromRoot = relative(rootDir, file).split(sep).join("/")
   if (fromRoot === "") return "."
