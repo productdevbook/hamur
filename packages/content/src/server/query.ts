@@ -4,6 +4,7 @@ import type { HamurEvent } from "hamur/server"
 import { navigationOf, surroundingsOf, type NavigationItem, type SurroundingsOptions } from "../runtime/navigation.ts"
 import { createQuery, queryStore, type CollectionQueryBuilder } from "../runtime/query.ts"
 import { searchSectionsOf, type SearchSection, type SearchSectionsOptions } from "../runtime/sections.ts"
+import { eventFor } from "./read.ts"
 import type {
   CollectionField,
   CollectionItem,
@@ -14,7 +15,7 @@ import type {
 import type { ContentEntry } from "../types.ts"
 
 const queryOf = <T, K extends string = string>(event: HamurEvent | undefined, name: string, asApp = false) =>
-  createQuery<T, K>((query) => queryStore(store, name, query, event, { asApp }))
+  createQuery<T, K>((query) => queryStore(store, name, query, eventFor(event, name), { asApp }))
 
 type Collections = keyof HamurContentCollections | keyof HamurRunTimeCollections
 

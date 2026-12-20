@@ -29,6 +29,10 @@ function runningEvent(): HamurEvent | undefined {
   }
 }
 
+/** The event a query of `name` runs on: without one, the running request for a collection made at run time, which only a site has. */
+export const eventFor = (event: HamurEvent | undefined, name: string): HamurEvent | undefined =>
+  event ?? (Object.hasOwn(serverStore()?.collections ?? {}, name) ? undefined : runningEvent())
+
 /** Whether the answer is made for every visitor: the event, or a request that called it in process, fills a cache. */
 function isForEveryone(event: HamurEvent): boolean {
   for (let at: HamurEvent | undefined = event; at; at = callerOf(at.request)) if (isCacheFork(at)) return true

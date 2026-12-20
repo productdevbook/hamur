@@ -92,7 +92,8 @@ export function checkConfig(value: unknown): LoadedContentConfig {
 function checkRead(name: string, collection: { read?: unknown; store?: unknown }): void {
   const { read, store } = collection
   const refused = (problem: string) => new DiagnosticError(HAMUR_E5399, { name, problem })
-  const shown = JSON.stringify(read) ?? String(read)
+  const shown =
+    typeof read === "string" ? JSON.stringify(read) : typeof read === "object" && read ? "an object" : String(read)
   if (read !== undefined && !READS.includes(read as never))
     throw refused(`: read must be "everyone", "signedIn" or "policy" (got ${shown})`)
   if (store === "db" && !isOpen(collection))

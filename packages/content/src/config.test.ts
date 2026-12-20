@@ -161,9 +161,16 @@ test("read is one of three values, and a closed one is for a collection of files
   expect(() => collection({ source: "x", read: "members" })).toThrow(
     'content.config.ts: collection "guides": read must be "everyone", "signedIn" or "policy" (got "members")',
   )
-  expect(() => collection({ source: "x", read: null })).toThrow(
-    'read must be "everyone", "signedIn" or "policy" (got null)',
-  )
+  const circular: { self?: unknown } = {}
+  circular.self = circular
+  for (const [read, shown] of [
+    [null, "null"],
+    [1n, "1"],
+    [circular, "an object"],
+  ])
+    expect(() => collection({ source: "x", read })).toThrow(
+      `read must be "everyone", "signedIn" or "policy" (got ${shown})`,
+    )
   expect(collection({ store: "db", read: "everyone" }).collections.guides!.read).toBe("everyone")
   for (const source of [undefined, "x"])
     expect(() => collection({ store: "db", ...(source ? { source } : {}), read: "signedIn" })).toThrow(

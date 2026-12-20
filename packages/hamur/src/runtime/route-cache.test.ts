@@ -1700,6 +1700,84 @@ describe("an answer that depends on its reader is kept by no cache, whatever mad
   })
 })
 
+describe("a read of who asks after the headers of an answer were sent", () => {
+  const FUTURE = new Date(Date.now() + 3_600_000).toUTCString()
+  const streaming = (headers: Record<string, string>) => {
+    const left: boolean[] = []
+    let open!: () => void
+    const gate = new Promise<void>((resolve) => (open = resolve))
+    const handler = createAppHandler({
+      routes,
+      adapter: { render: async () => ({ body: "<p>x</p>" }) },
+      rootId: "r",
+      server: { logLevel: "silent" },
+      serverRoutes: rawRoutes([
+        {
+          name: "slow",
+          path: "/api/slow",
+          handler: async () =>
+            ({
+              default: eventHandler(
+                (event) =>
+                  new Response(
+                    new ReadableStream<Uint8Array>({
+                      async start(controller) {
+                        await gate
+                        left.push(leaveCache(event, "read a closed thing"))
+                        controller.enqueue(new TextEncoder().encode("a"))
+                        controller.close()
+                      },
+                    }),
+                    { headers },
+                  ),
+              ),
+            }) as never,
+        },
+      ]),
+    })
+    const get = () => handler.fetch(new Request("http://localhost/api/slow"))
+    return { handler, left, open, get }
+  }
+
+  test.each<[string, Record<string, string>, Record<string, string>, boolean]>([
+    ["no cache header", {}, {}, true],
+    ["private without a life", { "cache-control": "private" }, {}, true],
+    ["no-store beside Expires", { "cache-control": "private, no-store", expires: FUTURE }, {}, true],
+    ["an Expires that has passed", { expires: "0" }, {}, true],
+    ["a public life", { "cache-control": "public, max-age=60" }, {}, false],
+    ["a life for the browser alone", { "cache-control": "private, max-age=60" }, {}, false],
+    ["Expires alone", { expires: FUTURE }, {}, false],
+    ["private with Expires", { "cache-control": "private", expires: FUTURE }, {}, false],
+    ["Last-Modified alone", { "last-modified": new Date(0).toUTCString() }, {}, false],
+    ["a life that beforeResponse adds", {}, { "cache-control": "public, max-age=60" }, false],
+    ["a life that beforeResponse removes", { "cache-control": "max-age=60" }, { "cache-control": "no-store" }, true],
+  ])("%s", async (_what, headers, added, expected) => {
+    const { handler, left, open, get } = streaming(headers)
+    handler.hooks.hook("beforeResponse", (_event, response) => {
+      for (const [name, value] of Object.entries(added)) response.headers.set(name, value)
+    })
+    const response = await get()
+    open()
+    expect(await response.text()).toBe("a")
+    expect(left).toEqual([expected])
+  })
+
+  test("one while beforeResponse runs still leaves the caches: no header was sent", async () => {
+    const { handler, left, open, get } = streaming({ "cache-control": "public, max-age=60" })
+    handler.hooks.hook("beforeResponse", async (_event, response) => {
+      open()
+      await Bun.sleep(5)
+      response.headers.set("cache-control", "public, max-age=600")
+    })
+    const response = await get()
+    expect([await response.text(), left, response.headers.get("cache-control")]).toEqual([
+      "a",
+      [true],
+      "private, no-store",
+    ])
+  })
+})
+
 test("a load that does not block and leaves the caches gives no line about a header it lost", async () => {
   const lines: string[] = []
   const mod = { load: typedLoad(({ event }) => leaveCache(event, "read a closed thing")), blocking: false as const }
