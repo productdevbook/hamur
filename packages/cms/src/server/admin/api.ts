@@ -78,6 +78,7 @@ import {
 } from "./entries.ts"
 import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
+import { joinEntry, refuseHeld } from "./holds.ts"
 import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
 import { readReview, tellReview } from "./review.ts"
 import { translationsOf } from "./translations.ts"
@@ -454,6 +455,31 @@ async function markdownNodes(
   const stored = async () =>
     id === undefined ? undefined : (await readEntry(db, tenant, collection, id, await filesOf(deps, collection)))?.entry
   return answer({ body: await deps.markdown(markdown, stored) })
+}
+
+/**
+ * `POST c/<collection>/<id>/presence`: who has the entry open, for a member who may read it. The `field` sent is held while the stream is
+ * open when the member may save the entry; one that is no field of it is not.
+ */
+async function entryPresence(
+  event: HamurEvent,
+  { deps, edited, writer: { db, tenant } }: OpenCollection,
+  user: string,
+  id: string,
+  { field }: Body,
+): Promise<Response> {
+  const collection = edited.name
+  if (field !== undefined && typeof field !== "string") throw bad(`field must be a string (got ${shown(field)})`)
+  const found = await readableEntry(event, deps, db, tenant, collection, id)
+  if (!found) return noEntry(collection, id)
+  if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
+  const named = isObject(edited.form.properties) ? edited.form.properties : {}
+  const isField =
+    field !== undefined &&
+    (["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field))
+  const may = (action: CmsAction) => allows(event, tenant, action, { collection, id })
+  const holds = isField && (await may("Cms::update")) && (found.status !== "scheduled" || (await may("Cms::schedule")))
+  return joinEntry(event, deps, { tenant, collection, id }, user, holds ? field : undefined)
 }
 
 /** The segments of the path below `<admin.path>/api/`, decoded. */
@@ -867,10 +893,9 @@ export const entryChanges = {
     const collection = edited.name
     await allowSave(event, writer, { collection, id }, body)
     const edit = entryEdit(body)
-    const data = await savedData(edited, edit.data, async () =>
-      readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection)),
-    )
-    await refuseData(edited, id, data)
+    const read = async () => readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection))
+    await refuseHeld({ tenant: writer.tenant, collection, id }, writer.user, edit, read)
+    await refuseData(edited, id, await savedData(edited, edit.data, read))
     return written(writer, collection, updateEntry(writer, collection, id, edit))
   },
   async trash({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
@@ -888,6 +913,7 @@ export const entryChanges = {
     const files = await filesOf(deps, edited.name)
     const edit = await revisionEdit(writer.db, { ...entry, file: files?.find((file) => file.id === id) }, body.revision)
     const read = () => readEntry(writer.db, writer.tenant, edited.name, id, files)
+    await refuseHeld(entry, writer.user, { ...edit, version }, read)
     await refuseData(edited, id, await savedData(edited, edit.data, read))
     return written(writer, edited.name, updateEntry(writer, edited.name, id, { ...edit, version }))
   },
@@ -1144,6 +1170,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answerMessage(404, "Not Found")
   }
   if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
+  if (method === "POST" && action === "presence") return entryPresence(event, open, access.user, id, body)
   if (method === "GET" && (action === "revisions" || action === "differences")) {
     const entry = await readableEntry(event, deps, db, tenant, collection, id)
     if (!entry) return noEntry(collection, id)
