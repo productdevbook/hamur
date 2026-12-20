@@ -262,6 +262,7 @@ const UNGRANTED: Record<string, [count: number, reason: string]> = {
   "server/redirects.ts": [2, "the redirects of a write, and the admin's list of them"],
   "server/request.ts": [1, "the path a redirect leads to, after mayRead"],
   "server/site-search.ts": [1, "the files of a search index, which a closed collection has none of"],
+  "server/typing.ts": [6, "the conditions of the writes of a shared document, whose routes ask who may save the entry"],
   "server/usage.ts": [1, "counts the entries of a site"],
 }
 
@@ -619,6 +620,35 @@ for (const isolation of ["rows", "database"] as const)
         expect([name, status, location]).toEqual([name, 302, `/enter?redirect=%2F${name}%2F<id>`])
       }
       expect((await send("nora", page("board")(keyOf("board")))).status).toBe(404)
+    })
+
+    // mel may read each entry and save none: they are ada's.
+    test("the document several type in and its messages are for who may save the entry, and who has it open for its members", async () => {
+      const tab = "tab-of-reader"
+      const message = { form: 1, doc: "any", known: {}, version: 1 }
+      for (const { name } of COLLECTIONS.filter(isStored)) {
+        const path = `/admin/api/c/${name}/${keyOf(name)}`
+        const ask = (reader: Reader | "ada", action: string, json: unknown) =>
+          send(reader, { path: `${path}/${action}`, method: "POST", json })
+        const opened = await ask("ada", "document", { tab })
+        expect([name, opened.status, opened.text.includes(wordsOf(name))]).toEqual([name, 200, true])
+        for (const reader of READERS)
+          for (const [action, json] of [
+            ["document", { tab }],
+            ["typing", { tab, message }],
+            ["presence", { tab }],
+          ] as const) {
+            // A member who may read the drafts sees who has the entry open, on a stream that has no message.
+            if (action === "presence" && reader === "mel") continue
+            const { status, text } = await ask(reader, action, json)
+            const label = `${action} of ${name} for ${reader}: ${status} ${text}`
+            expect(status, label).toBe(reader === "visitor" || reader === "token" ? 401 : 403)
+            expect(
+              [titleOf(name), wordsOf(name), "ada"].filter((secret) => text.includes(secret)),
+              label,
+            ).toEqual([])
+          }
+      }
     })
 
     test("what is asked for is in the database of the site, and in no other", () => {

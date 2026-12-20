@@ -12,6 +12,7 @@ function detailText(detail: Record<string, unknown>, label = ""): string[] {
   return Object.entries(detail).flatMap(([key, value]) => {
     if (label === "" && ["revision", "edit", "user"].includes(key)) return []
     const own = label === "" ? key : `${label} ${key}`
+    if (own === "with" && Array.isArray(value)) return [`with: ${value.join(", ")}`]
     if (typeof value === "object" && value !== null) return detailText(value as Record<string, unknown>, own)
     return value === null ? [] : [`${own}: ${String(value)}`]
   })

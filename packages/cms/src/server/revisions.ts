@@ -25,6 +25,8 @@ export interface StoredRevision {
   action: string | null
   /** Set for a save that restored this version. */
   revision?: number
+  /** The ids of the other members whose changes of the body the save stored. */
+  with?: string[]
   /** Set for a delete that dropped the edit of a file entry. */
   edit?: true
   status: EntryStatus
@@ -92,11 +94,16 @@ export async function listRevisions(
   return {
     items: page.map(({ version, status, author, created_at }): StoredRevision => {
       const row = actions.get(Number(version))
-      const detail = (readJson(db.dialect, row?.detail) ?? {}) as { revision?: number; edit?: true }
+      const detail = (readJson(db.dialect, row?.detail) ?? {}) as {
+        revision?: number
+        with?: string[]
+        edit?: true
+      }
       return {
         version: Number(version),
         action: row?.action ?? null,
         ...(detail.revision === undefined ? {} : { revision: detail.revision }),
+        ...(detail.with === undefined ? {} : { with: detail.with }),
         ...(detail.edit === undefined ? {} : { edit: true }),
         status,
         author,

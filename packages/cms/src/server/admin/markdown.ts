@@ -1,9 +1,9 @@
 import { parseMarkdown, type MdElement, type MdRoot, type ParseMarkdownOptions } from "hamur/markdown"
 import { createError } from "hamur/server"
 import { DiagnosticError } from "hamur/server/internal"
-import { allowedBlock, componentName, isComponent, placeText, type Problem } from "../../body.ts"
+import { allowedBlock, componentName, contentProblem, isComponent, placeText, type Problem } from "../../body.ts"
 import { assertEntryFits } from "../entry-size.ts"
-import { contentProblem, keptIn, walkDocuments, type StoredEntry } from "../props.ts"
+import { keptIn, walkDocuments, type StoredEntry } from "../props.ts"
 import type { AdminBlock } from "./types.ts"
 
 /** The `markdown` options of the app that say how a text is read; `u` and `math` are never made, as no save takes them. */

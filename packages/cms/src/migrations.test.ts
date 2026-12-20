@@ -127,6 +127,10 @@ const TABLES: Record<string, { columns: string[]; primaryKey: string[] }> = {
   cms_media_writes: { columns: ["tenant_id", "write_id", "rebuild"], primaryKey: ["tenant_id"] },
   cms_menu_writes: { columns: ["tenant_id", "write_id"], primaryKey: ["tenant_id"] },
   cms_search_asks: { columns: ["tenant_id", "collection", "write_id"], primaryKey: ["tenant_id", "collection"] },
+  cms_typing: {
+    columns: ["tenant_id", "collection", "entry_id", "version", "doc", "changes", "form"],
+    primaryKey: ["tenant_id", "collection", "entry_id", "version"],
+  },
   cms_retries: {
     columns: ["tenant_id", "id", "what", "body", "attempts", "next_at", "created_at"],
     primaryKey: ["tenant_id", "id"],

@@ -469,6 +469,24 @@
       "reason": "protocol"
     }
   ],
+  "packages/hamur/src/shared/crdt.ts": [
+    {
+      "message": "An edit is of a version with every change its own site made",
+      "reason": "fault"
+    },
+    {
+      "message": "`No block ${JSON.stringify(id)} in this document`",
+      "reason": "fault"
+    },
+    {
+      "message": "`No block ${JSON.stringify(id)} in this document`",
+      "reason": "fault"
+    },
+    {
+      "message": "`No block or frame ${JSON.stringify(id)} in this document`",
+      "reason": "fault"
+    }
+  ],
   "packages/hamur/src/shared/diagnostics/row.ts": [
     {
       "message": "`diagnostic ${code} has no message`",

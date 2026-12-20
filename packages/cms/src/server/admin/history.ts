@@ -14,10 +14,17 @@ import type { AdminEntry } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
 
+interface RevisionUser {
+  id: string
+  name?: string
+}
+
 /** A version of an entry in the list of its revisions. */
-export interface AdminRevision extends Omit<StoredRevision, "author"> {
+export interface AdminRevision extends Omit<StoredRevision, "author" | "with"> {
   /** Who wrote it, with the name the file of `cms.users` gives; `null` for a task. */
-  author: { id: string; name?: string } | null
+  author: RevisionUser | null
+  /** The other members whose changes of the body it stores. */
+  with?: RevisionUser[]
 }
 
 /** What `GET c/<collection>/<id>/differences` answers. */
@@ -37,13 +44,20 @@ export async function entryRevisions(
   cursor: string,
 ): Promise<CursorPage<AdminRevision>> {
   const { items, nextCursor } = await listRevisions(deps.db(), entry, cursor)
-  const authors = new Set(items.flatMap(({ author }) => author ?? []))
-  const known = await knownUsers(deps, [...authors])
+  const users = new Set(
+    items.flatMap(({ author, with: others = [] }) => [...(author === null ? [] : [author]), ...others]),
+  )
+  const known = await knownUsers(deps, [...users])
+  const userOf = (id: string): RevisionUser => {
+    const name = known.get(id)?.name
+    return { id, ...(name === undefined ? {} : { name }) }
+  }
   return {
-    items: items.map(({ author, ...revision }) => {
-      const name = author === null ? undefined : known.get(author)?.name
-      return { ...revision, author: author === null ? null : { id: author, ...(name === undefined ? {} : { name }) } }
-    }),
+    items: items.map(({ author, with: others, ...revision }) => ({
+      ...revision,
+      author: author === null ? null : userOf(author),
+      ...(others ? { with: others.map(userOf) } : {}),
+    })),
     nextCursor,
   }
 }

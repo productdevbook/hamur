@@ -18,11 +18,14 @@ import type { Database } from "../../../db/src/types.ts"
 import { defineListener, setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { setCdnPurge } from "../../../hamur/src/server/cache.ts"
 import { DiagnosticError } from "../../../hamur/src/shared/diagnostic-link.ts"
+import type { MdRoot } from "hamur/markdown"
+import { CrdtDocument } from "hamur/markdown/internal"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage } from "../../../hamur/src/server/storage/index.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
+import { documentFrom } from "../shared-body.ts"
 import { fileExists, removeFile } from "../site-file.ts"
 import { createCollection, updateCollection } from "./collections.ts"
 import { purgeComments, storeComment } from "./comments.ts"
@@ -30,11 +33,13 @@ import { createSiteDatabases, schemaOf, siteConnection } from "./databases.ts"
 import { runExport } from "./export.ts"
 import { CLAIMED } from "./grace.ts"
 import { moveMark } from "./form-room.ts"
-import { createEntry, publishEntry, runSitesDue } from "./publish.ts"
+import { createEntry, deleteEntry, publishEntry, runSitesDue, trashEntry, updateEntry } from "./publish.ts"
 import { purgeTenants } from "./purge.ts"
 import { recountSite } from "./recount.ts"
+import { listRevisions } from "./revisions.ts"
 import { sharedOf } from "./shared.ts"
 import { finishSignups } from "./tenants.ts"
+import { openTyping, senderOf } from "./typing.ts"
 
 const NOW = new Date("2026-12-18T10:00:00.000Z")
 const MOUNTS = ["data", "cache"]
@@ -593,6 +598,38 @@ test("the comments of a site, how full it is and their purge are in its own data
 
   await purgeComments({ db, log, now: new Date(NOW.getTime() + 400 * 86_400_000) })
   expect([await held(db), lines]).toEqual([0, []])
+})
+
+test("what several type in one body is kept, named and deleted in the database of the site, whose members the shared one has", async () => {
+  await addSite("typed")
+  const { sites } = instance()
+  const db = await sites.prepare("typed")
+  for (const user of ["ada", "bob"])
+    await shared.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('typed', ${user}, 'editor', ${NOW})`
+  const writer = { db, tenant: "typed", user: "ada", now: NOW, announce: async () => {} }
+  const text: MdRoot = ["root", {}, ["p", {}, "Hello"]]
+  await createEntry(writer, "posts", { id: "a", path: "/a", data: { title: "A" }, body: text })
+  const entry = { tenant: "typed", collection: "posts", id: "a" }
+  const { doc } = await openTyping(db, entry, { version: 1, body: text }, async () => false)
+  const document = new CrdtDocument(`${await senderOf("bob", "tab-of-bob")}.0`)
+  document.apply(documentFrom(text))
+  const { ops } = document.edit((draft) => draft.type(draft.blocks()[0]!.id, 5, [{ text: "!", marks: {} }]))
+  await updateEntry(writer, "posts", "a", { version: 1, typing: { doc, changes: ops } })
+  expect(JSON.parse((await db.first<{ body: string }>`select body from cms_entries`)!.body)).toEqual([
+    "root",
+    {},
+    ["p", {}, "Hello!"],
+  ])
+  const { items } = await listRevisions(db, entry)
+  expect(items.map(({ version, author, with: others }) => [version, author, others])).toEqual([
+    [2, "ada", ["bob"]],
+    [1, "ada", undefined],
+  ])
+  const versions = (of: Database) => of.sql`select version from cms_typing order by version`
+  expect([await versions(db), await versions(shared)]).toEqual([[{ version: 1 }, { version: 2 }], []])
+  await trashEntry(writer, "posts", "a", { version: 2 })
+  await deleteEntry(writer, "posts", "a", { version: 3 })
+  expect(await versions(db)).toEqual([])
 })
 
 test("an export holds the rows of both databases", async () => {

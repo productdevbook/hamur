@@ -209,6 +209,7 @@ test(
         "cms:0018_comments.sql",
         "cms:0019_site_databases.sql",
         "cms:0020_collection_read.sql",
+        "cms:0021_typing.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -237,6 +238,7 @@ test(
         "cms:0018",
         "cms:0019",
         "cms:0020",
+        "cms:0021",
       ])
     } finally {
       await db.close()

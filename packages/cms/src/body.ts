@@ -318,6 +318,63 @@ export function* documentElements(
     yield* documentElements(node[index] as MdNode, () => [...at(), "children", index - 2])
 }
 
+/** The source of an `html` node. */
+export const htmlOf = (node: MdElement) =>
+  node
+    .slice(2)
+    .filter((child) => typeof child === "string")
+    .join("")
+    .trim()
+
+/** Why no editor adds `node`, an element that is no component, and the text of it that is refused. */
+export function contentProblem(node: MdElement): { message: string; text: string } | undefined {
+  const [tag, props] = node
+  if (tag === "html") {
+    const [first = ""] = htmlOf(node).split("\n")
+    return first === "" ? undefined : { message: `Raw HTML is not taken: ${first.slice(0, 60)}`, text: first }
+  }
+  if (tag === "a" && typeof props.href === "string" && !safeUrl(props.href))
+    return {
+      message: `A link is a path, or a URL of http, https, mailto, tel or sms (got ${JSON.stringify(props.href.slice(0, 60))})`,
+      text: props.href,
+    }
+  if (tag === "img" && typeof props.src === "string" && !(props.src !== "" && safeUrl(props.src, IMAGE_SCHEMES)))
+    return {
+      message: `An image is a path, or a URL of http or https (got ${JSON.stringify(props.src.slice(0, 60))})`,
+      text: props.src,
+    }
+  const name = Object.keys(props).find(
+    (key) => /^on/i.test(key) || (tag === "span" && ACTING_SLOTS.has(key.toLowerCase())),
+  )
+  return name === undefined
+    ? undefined
+    : { message: `${JSON.stringify(name)} cannot be an attribute of ${JSON.stringify(tag)}`, text: name }
+}
+
+/** Whether a save takes `value` as the prop `name` of `tag`: its type, its name, its depth, and every element and document in it. */
+export function isSavedProp(tag: string, name: string, value: unknown): boolean {
+  const isBlock = isComponent(tag)
+  if (name === "__proto__" || ((isBlock || tag === "span") && !PROP.test(name))) return false
+  if (TEXT_PROPS[tag]?.includes(name) && typeof value !== "string") return false
+  if (outgrows(value, DEPTH_MAX) || (!isBlock && contentProblem([tag, { [name]: value }] as MdElement))) return false
+  for (const { node } of elementsOf(value)) {
+    if (isRoot(node)) {
+      const nodes = node.slice(2) as MdNode[]
+      if (documentProblem(node, []) || !nodes.every((one) => typeof one === "string" || isSavedNode(one))) return false
+    } else if (!isComponent(node[0]) && contentProblem(node)) return false
+  }
+  return true
+}
+
+/** Whether a save takes `node`, which stands in a document, from somebody who adds it. */
+export function isSavedNode(node: MdElement): boolean {
+  if (documentProblem(["root", {}, node], [])) return false
+  for (const { node: one } of documentElements(node, () => []))
+    if (Object.entries(one[1]).some(([name, value]) => !isSavedProp(one[0], name, value)) || one[0] === "html")
+      return false
+  return true
+}
+
 /**
  * The elements in `value`, any JSON, whatever holds them: a renderer takes a node, a list of nodes or `{ ast }`, so each is one. Nothing in
  * a document, `["root", {}, ...]`, nor in what `skip` takes. It nests no call, so no depth of the JSON ends it, and reads each value once.
