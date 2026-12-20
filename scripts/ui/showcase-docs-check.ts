@@ -34,10 +34,10 @@
  * backticked names in the prose; and that every part tag in its React, Vue, Svelte and Solid
  * examples carries a `play('<Part>')` mark. A component with no content file fails.
  *
- * The home page, once per run: `/` at the same widths and themes (the shell, its sections in
- * order, the preview's four examples mounted, axe); the theme toggle across navigation to
- * `/docs/dialog` and back; its component links; the preview in each framework; the adapters'
- * tests against `scripts/ui/reports/docs/history.json` (`homeProblems`).
+ * The home page, once per run: `/` and its other languages at the same widths and themes (the blocks in order, the
+ * language, nothing sideways, axe); the theme kept from `/docs/dialog` and back; the stations that
+ * pan with the scroll, follow the focus and stack with reduced motion; the switch between the two
+ * languages; the prompt of "Move your app" and its copy button (`homeProblems`).
  *
  * Apply, once per run (`takePartProblems`): the page at 1440 and 390 in both themes (the shell,
  * axe, the form's own messages and focus); and, with the worker behind the URL (`bun run serve` in
@@ -67,6 +67,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { ELEMENT_PREFIX } from '../../packages/ui-web/src/internals/prefix'
+import { inLang, LANGS } from '../../apps/ui/app/home/lang.ts'
 import { sitemapPaths } from './docs/sitemap.ts'
 import { docsCombos } from './lib/docs-combos.ts'
 import { yieldIfWanted } from './lib/lock.ts'
@@ -96,8 +97,10 @@ interface Data {
 const SHARED = ['className', 'style', 'render']
 /** The component page's sections (routes/docs.tsx), in order. */
 const SECTIONS = ['installation', 'anatomy', 'examples', 'api', 'keyboard']
-/** The home page's sections (routes/home.tsx), in order. */
-const HOME_SECTIONS = ['overview', 'frameworks', 'components', 'principles', 'server', 'sponsors']
+/** The home page's blocks (app/home/Home.tsx), in order, in each of its languages. */
+const HOME_SECTIONS = ['shift', 'cut', 'label', 'two', 'shelf', 'fresh', 'move', 'sponsors', 'ask']
+const HOME_PAGES = Object.fromEntries(LANGS.map(({ code, tag }) => [tag, inLang(code, '/')]))
+const STATIONS = 12
 const HEADINGS = [
   'Intro',
   'Pattern',
@@ -298,11 +301,9 @@ export async function runDocs(o: {
       browser,
       base,
       axePath,
-      pages.map((r) => r.id),
       shots,
-      history,
     ),
-    (what) => HOME_OK[what] ?? 'the shell, the sections in order, four live examples, axe',
+    (what) => HOME_OK[what] ?? 'the language, the blocks in order, no sideways scroll, axe',
   )
 
   // Apply, as a page.
@@ -681,13 +682,16 @@ async function tocFollows(page: Page, ids: string[]) {
   return notes
 }
 
-/* The home page (routes/home.tsx). */
+/* The home page (app/home/Home.tsx). */
 
 const HOME_OK: Record<string, string> = {
-  site: 'the theme toggle flips html[data-theme], which holds on /docs/dialog and back; the component links list every page and each resolves; no upstream, no release date',
-  live: "each framework's tab, Web's too, mounts the four examples and says what rendered them; Web's address, install line and adapter follow it",
-  adapters:
-    "each adapter's tests equal the latest point of scripts/ui/reports/docs/history.json, and the Web Components entry counts its components",
+  site: 'the theme holds between / and /docs/dialog; its links into the site resolve; no upstream, no release date',
+  shift: `the scroll brings each of the ${STATIONS} stations into view, in order, and bakes the loaf; a focused link brings its station; reduced motion stacks them`,
+  languages: 'every language links the others, as hreflang too; the menu changes the page and its lang',
+  blog: 'the list and the post open in a language, with the English post as the canonical one; the slices follow the scroll',
+  changelog: 'every release of both products is on the roll; the filter and its hash keep one product',
+  winter: 'it snows in winter only, the button stops it for good, and reduced motion has neither',
+  prompt: 'the prompt follows the framework and the goal, and the copy button copies it',
 }
 interface History {
   points: {
@@ -699,187 +703,242 @@ interface History {
   }[]
 }
 
-/** The preview's four examples have mounted, in the framework its line names. */
-const homeMounted = (page: Page, label: string) =>
-  page
-    .waitForFunction(
-      (l) => {
-        const bodies = [...document.querySelectorAll('.hp-card-body')]
-        const line = document.querySelector('.hp-preview .u-rendered')?.textContent ?? ''
-        return (
-          bodies.length === 4 &&
-          bodies.every((b) => (b.querySelector('.hp-host')?.childElementCount ?? 0) > 0) &&
-          line.includes(`Rendered by ${l}`) &&
-          line.includes('mounted in')
-        )
-      },
-      label,
-      { timeout: 30000 },
-    )
-    .then(() => true)
-    .catch(() => false)
+/** The station whose middle is nearest the middle of the window. */
+const stationInView = (page: Page) =>
+  page.evaluate(() => {
+    const stations = [...document.querySelectorAll('[data-st]')]
+    const off = stations.map((el) => {
+      const box = el.getBoundingClientRect()
+      return Math.abs(box.left + box.width / 2 - innerWidth / 2)
+    })
+    return off.indexOf(Math.min(...off)) + 1
+  })
 
-/**
- * `/` at 1440, 1024 and 390 in both themes: the shell, the sections in order, the preview's four
- * examples mounted, axe, no console error. Once: the toggle flips the theme, which holds after
- * client navigation to /docs/dialog and after a full load there, and the docs page's toggle flips
- * it back for `/`; the page's component links are every page of the site (and only those) and
- * each prerendered page answers; no upstream name and no release date; the preview in each
- * framework; the adapters' tests.
- */
 async function homeProblems(
   browser: Browser,
   base: string,
   axePath: string,
-  pages: string[],
   shots: string,
-  history: History,
 ) {
   const results: [string, string[]][] = []
-  {
+  for (const [lang, path] of Object.entries(HOME_PAGES))
     for (const [width, theme] of combos(WIDTHS)) {
       const notes: string[] = []
       const { context, page, errors } = await openPage(browser, width, theme)
       try {
-        await page.goto(`${base}/`)
+        await page.goto(`${base}${path}`)
         await page.waitForLoadState('networkidle')
         if ((await themeOf(page)) !== theme) notes.push('theme not applied')
         notes.push(...(await sectionOrder(page, HOME_SECTIONS)))
-        if (!(await homeMounted(page, 'React'))) notes.push('the four examples did not mount')
-        notes.push(...(await shellProblems(page, width, pages.length)))
-        if (width >= RAIL_FROM) notes.push(...(await tocProblems(page, HOME_SECTIONS)))
+        const seen = await page.evaluate(() => ({
+          lang: document.documentElement.lang,
+          titles: document.querySelectorAll('h1').length,
+          stations: document.querySelectorAll('[data-st]').length,
+          scroll: document.documentElement.scrollWidth - innerWidth,
+        }))
+        if (seen.lang !== lang) notes.push(`html lang is ${seen.lang}`)
+        if (seen.titles !== 1) notes.push(`${seen.titles} h1`)
+        if (seen.stations !== STATIONS) notes.push(`${seen.stations} stations`)
+        if (seen.scroll > 0) notes.push(`scrolls sideways by ${seen.scroll}px`)
         const axe = await runAxe(page, axePath)
         if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
         if (errors.length) notes.push(`console errors: ${errors.slice(0, 2).join(' | ')}`)
         if (shots && width !== 1024) {
           mkdirSync(shots, { recursive: true })
           await page.evaluate(() => scrollTo(0, 0))
-          await page.screenshot({ path: `${shots}/home-${width}-${theme}.png`, fullPage: true })
+          await page.screenshot({ path: `${shots}/home-${lang}-${width}-${theme}.png`, fullPage: true })
         }
       } catch (e) {
         notes.push(firstLine(e))
       }
-      results.push([`${width} ${theme}`, notes])
+      results.push([`${path} ${width} ${theme}`, notes])
       await context.close()
     }
-  }
 
-  // Once: the toggle across navigation, and the component links.
   const { context, page, errors } = await openPage(browser, 1440)
-  {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const check = async (what: string, run: (notes: string[]) => Promise<void>) => {
     const notes: string[] = []
-    const stored = () => page.evaluate(() => localStorage.getItem('docs-theme'))
-    const toggle = () => page.locator('.ds-rail [aria-label="Dark mode"]').click()
     try {
-      await page.emulateMedia({ colorScheme: 'light' })
+      await run(notes)
+    } catch (e) {
+      notes.push(firstLine(e))
+    }
+    if (errors.length) notes.push(`console errors: ${errors.splice(0).slice(0, 2).join(' | ')}`)
+    results.push([what, notes])
+  }
+
+  await check('site', async (notes) => {
+    await page.emulateMedia({ colorScheme: 'light' })
+    await page.goto(`${base}/docs/dialog/`)
+    await page.locator('.cp-page').waitFor()
+    await page.waitForLoadState('networkidle')
+    if ((await themeOf(page)) !== 'light') notes.push('dark before the toggle (no stored theme)')
+    await page.locator('.ds-rail [aria-label="Dark mode"]').click()
+    if ((await page.evaluate(() => localStorage.getItem('docs-theme'))) !== 'dark')
+      notes.push('the docs toggle does not store dark')
+    await page.goto(`${base}/`)
+    await page.waitForLoadState('networkidle')
+    if ((await themeOf(page)) !== 'dark') notes.push('dark theme lost going to /')
+    const inside = await page
+      .locator('.bk a[href^="/"]')
+      .evaluateAll((els) => [...new Set(els.map((el) => (el as HTMLAnchorElement).pathname))])
+    if (!inside.includes('/docs/dialog')) notes.push('/ does not link /docs/dialog')
+    for (const path of inside) {
+      const res = await fetch(`${base}${path}`).catch(() => null)
+      if (!res?.ok) notes.push(`${path} answers ${res?.status ?? 'nothing'}`)
+    }
+    const dialog = page.locator('[data-st]:last-child a[href="/docs/dialog"]')
+    await dialog.focus()
+    await dialog.click()
+    await page.locator('.cp-page').waitFor()
+    if ((await themeOf(page)) !== 'dark') notes.push('dark theme lost going to /docs/dialog')
+    await page.goto(`${base}/`)
+    const text = await page.locator('.bk').innerText()
+    if (/upstream|@base-ui\/react|Base UI today/i.test(text)) notes.push('the page names upstream')
+    if (RELEASE_DATE.test(text)) notes.push(`release date: "${text.match(RELEASE_DATE)![0]}"`)
+  })
+
+  await check('shift', async (notes) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.goto(`${base}/`)
+    await page.waitForLoadState('networkidle')
+    const loaf = page.locator('[data-k="dough"]')
+    const raw = await loaf.getAttribute('fill')
+    for (let station = 1; station <= STATIONS; station++) {
+      await page.evaluate(
+        ([at, last]) => {
+          const box = document.querySelector('#shift')!.getBoundingClientRect()
+          scrollTo(0, scrollY + box.top + ((box.height - innerHeight) * at) / last)
+        },
+        [station - 1, STATIONS - 1],
+      )
+      await page.waitForTimeout(900)
+      const seen = await stationInView(page)
+      if (seen !== station) notes.push(`station ${seen} is in view, want ${station}`)
+    }
+    if ((await loaf.getAttribute('fill')) === raw) notes.push('the loaf is not baked at the end')
+    await page.locator('[data-st]:nth-child(3) a').first().focus()
+    await page.waitForTimeout(900)
+    const focused = await stationInView(page)
+    if (focused !== 3) notes.push(`a link of station 3 has the focus, station ${focused} is in view`)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.waitForTimeout(300)
+    const tops = await page
+      .locator('[data-st]')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().top))
+    if (tops.some((top, i) => i > 0 && top <= tops[i - 1]))
+      notes.push('reduced motion does not stack the stations')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  })
+
+  await check('languages', async (notes) => {
+    for (const path of Object.values(HOME_PAGES)) {
+      const html = await (await fetch(`${base}${path}`)).text()
+      for (const tag of [...LANGS.map((lang) => lang.tag), 'x-default'])
+        if (!new RegExp(`<link[^>]*hreflang="${tag}"`).test(html))
+          notes.push(`${path} has no hreflang ${tag}`)
+    }
+    await page.goto(`${base}/`)
+    await page.waitForLoadState('networkidle')
+    const title = await page.locator('h1').innerText()
+    const trigger = page.locator('[data-k="languages"]')
+    const items = page.getByRole('menuitem')
+    await trigger.click()
+    await items.first().waitFor()
+    const names = await items.allInnerTexts()
+    if (names.join() !== LANGS.map(({ name }) => name).join()) notes.push(`the menu lists ${names.join()}`)
+    await page.keyboard.press('Escape')
+    await items.first().waitFor({ state: 'detached' })
+    for (const width of [1440, 900, 640, 360]) {
+      await page.setViewportSize({ width, height: 900 })
+      await trigger.click()
+      await items.first().waitFor()
+      const box = (await page.getByRole('menu').boundingBox())!
+      if (box.x < 0 || box.x + box.width > width) notes.push(`the menu leaves the window at ${width}px`)
+      await page.keyboard.press('Escape')
+      await items.first().waitFor({ state: 'detached' })
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await trigger.click()
+    await page.getByRole('menuitem', { name: 'Türkçe' }).click()
+    await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/tr', { timeout: 10000 })
+    await page.locator('html[lang="tr"]').waitFor()
+    if ((await page.locator('h1').innerText()) === title) notes.push('the title is not translated')
+    if (await items.count()) notes.push('the menu stays open')
+  })
+
+  await check('blog', async (notes) => {
+    await page.goto(`${base}/de/blog`)
+    await page.waitForLoadState('networkidle')
+    await page.locator('main ol a').first().click()
+    await page.waitForURL((u) => u.pathname.startsWith('/de/blog/'), { timeout: 10000 })
+    await page.locator('.bl-prose').waitFor()
+    const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
+    const slug = new URL(page.url()).pathname.replace('/de', '').replace(/\/$/, '')
+    if (canonical !== `https://hamur.dev${slug}`) notes.push(`the canonical address is ${canonical}`)
+    if (await page.locator('[data-slice="eaten"]').count()) notes.push('a slice is eaten at the top')
+    await page.locator('[data-k="end"]').scrollIntoViewIfNeeded()
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await page.waitForTimeout(400)
+    const slices = await page.locator('[aria-labelledby="slices-left"] li').count()
+    const eaten = await page.locator('[data-slice="eaten"]').count()
+    if (!slices || eaten < slices - 1) notes.push(`${eaten} of ${slices} slices are eaten at the end`)
+    const axe = await runAxe(page, axePath)
+    if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
+  })
+
+  await check('changelog', async (notes) => {
+    await page.goto(`${base}/changelog`)
+    await page.waitForLoadState('networkidle')
+    const shown = () => page.locator('[data-release]:visible').evaluateAll((els) => els.map((el) => el.id))
+    const all = await shown()
+    const ui = all.filter((id) => id.startsWith('ui-'))
+    if (!ui.length || ui.length === all.length) notes.push(`the roll holds ${all.join()}`)
+    await page.locator('[data-k="pick"]').getByRole('button', { name: 'UI', exact: true }).click()
+    if ((await shown()).join() !== ui.join()) notes.push('the UI filter keeps other releases')
+    await page.goto(`${base}/tr/changelog#server`)
+    await page.locator('[data-k="pick"] [aria-pressed="true"]', { hasText: 'Server' }).waitFor({ timeout: 5000 })
+    if ((await shown()).some((id) => id.startsWith('ui-'))) notes.push('#server shows UI releases')
+    const axe = await runAxe(page, axePath)
+    if (axe.length) notes.push(`axe: ${axe.join(', ')}`)
+  })
+
+  await check('winter', async (notes) => {
+    const snow = page.locator('[data-k="snow"]')
+    const at = async (day: string) => {
+      await page.clock.setFixedTime(new Date(day))
       await page.goto(`${base}/`)
       await page.waitForLoadState('networkidle')
-      if ((await themeOf(page)) !== 'light') notes.push('dark before the toggle (no stored theme)')
-      await toggle()
-      if ((await themeOf(page)) !== 'dark' || (await stored()) !== 'dark')
-        notes.push('the toggle does not flip to dark')
-      // Client navigation from a component link keeps it, and so does a full load there.
-      await page.click('#main .hp-groups a[href^="/docs/dialog?"]')
-      await page.waitForURL((u) => u.pathname.replace(/\/$/, '') === '/docs/dialog', {
-        timeout: 10000,
-      })
-      await page.locator('.cp-page').waitFor()
-      if ((await themeOf(page)) !== 'dark')
-        notes.push('dark theme lost on client navigation to /docs/dialog')
-      // A full load, at the trailing slash.
-      await page.goto(`${base}/docs/dialog/`)
-      await page.locator('.cp-page').waitFor()
-      await page.waitForLoadState('networkidle')
-      if ((await themeOf(page)) !== 'dark') notes.push('dark theme lost on loading /docs/dialog/')
-      // And back: the docs page's toggle, then home again.
-      await toggle()
-      if ((await themeOf(page)) !== 'light' || (await stored()) !== 'light')
-        notes.push('the docs toggle does not flip back to light')
-      await page.goto(`${base}/`)
-      await page.waitForLoadState('networkidle')
-      if ((await themeOf(page)) !== 'light') notes.push('light theme lost going back to /')
-
-      // The component links: every page, nothing else, each prerendered.
-      const linked = await page
-        .locator('#main .hp-groups a[href^="/docs/"]')
-        .evaluateAll((els) => els.map((e) => new URL((e as HTMLAnchorElement).href).pathname))
-      const ids = linked.map((path) => path.replace(/^\/docs\//, ''))
-      const absent = pages.filter((id) => !ids.includes(id))
-      if (absent.length) notes.push(`/ misses ${absent.join(', ')}`)
-      const extra = ids.filter((id) => !pages.includes(id))
-      if (extra.length) notes.push(`/ links ${extra.join(', ')}, which have no page`)
-      for (const path of linked) {
-        const res = await fetch(`${base}${path}/`).catch(() => null)
-        const html = res?.ok ? await res.text() : ''
-        if (!html.includes('id="installation"')) notes.push(`${path}/ does not resolve to its page`)
-      }
-
-      const text = await page.locator('.ds').innerText()
-      if (/upstream|@base-ui\/react|Base UI today/i.test(text))
-        notes.push('the page names upstream')
-      if (RELEASE_DATE.test(text)) notes.push(`release date: "${text.match(RELEASE_DATE)![0]}"`)
-    } catch (e) {
-      notes.push(firstLine(e))
+      return snow.isVisible()
     }
-    results.push(['site', notes])
-  }
+    if (await at('2027-07-01T12:00:00')) notes.push('it snows in July')
+    if (!(await at('2027-01-10T12:00:00'))) notes.push('it does not snow in January')
+    await snow.click()
+    if (!(await at('2027-01-10T12:00:00'))) notes.push('the button is gone after a reload')
+    if ((await snow.getAttribute('aria-pressed')) !== 'false') notes.push('the snow is back after a reload')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (await snow.isVisible()) notes.push('reduced motion shows the snow button')
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+  })
 
-  // The preview in each framework, from its tabs.
-  {
-    const notes: string[] = []
-    try {
-      // React is the tab selected on arrival, with no `?framework=`: it is clicked last, after
-      // another, so the click has a framework to write.
-      const tabs = [...FRAMEWORKS.slice(1), 'web', FRAMEWORKS[0]]
-      for (const fw of tabs) {
-        const label = fw === 'web' ? 'Web' : LABEL[fw as Fw]
-        await page.locator('.hp-preview [role=tab]', { hasText: label }).click()
-        if (!(await homeMounted(page, fw === 'web' ? 'Web Components' : label)))
-          notes.push(`${label}: the four examples did not mount`)
-        if (new URL(page.url()).searchParams.get('framework') !== fw)
-          notes.push(`${label}: the address does not say ?framework=${fw}`)
-        if (fw === 'web') {
-          const install = await page.locator('.hp-install code').innerText()
-          if (install !== 'npm i @hamur/ui-web')
-            notes.push(`Web: the install line reads "${install}"`)
-          const current = await page
-            .locator('.hp-adapter[data-current] code')
-            .evaluateAll((els) => els.map((e) => e.textContent))
-          if (current.join() !== '@hamur/ui-web')
-            notes.push(`Web: the current adapter is ${current.join() || 'none'}`)
-          if (await page.locator('.ds-nav .ds-web, .ds-nav [title="Available in Web"]').count())
-            notes.push('the sidebar marks components as available in Web')
-        }
-      }
-    } catch (e) {
-      notes.push(firstLine(e))
-    }
-    results.push(['live', notes])
-  }
-
-  // The adapters: each one's tests at the latest point of history.json.
-  {
-    const notes: string[] = []
-    try {
-      const last = history.points.at(-1)!
-      const metas = await page
-        .locator('.hp-adapter .hp-adapter-meta')
-        .evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()))
-      if (metas.length !== FRAMEWORKS.length + 1) notes.push(`${metas.length} adapters`)
-      if (!metas.some((m) => /^\d+ of \d+ components so far$/.test(m)))
-        notes.push('no Web Components entry reading "N of M components so far"')
-      for (const fw of FRAMEWORKS) {
-        const passed = last.tests[fw]?.passed
-        const want = passed == null ? 'Not measured yet' : `${nf(passed)} tests`
-        const meta = metas.find((m) => m.includes(`· ${LABEL[fw]} `))
-        if (!meta?.startsWith(want)) notes.push(`${LABEL[fw]} reads "${meta}", want "${want}"`)
-      }
-      if (errors.length) notes.push(`console errors: ${errors.slice(0, 2).join(' | ')}`)
-    } catch (e) {
-      notes.push(firstLine(e))
-    }
-    results.push(['adapters', notes])
-  }
+  await check('prompt', async (notes) => {
+    await page.goto(`${base}/`)
+    await page.waitForLoadState('networkidle')
+    const prompt = page.locator('#move pre')
+    const pick = (name: string) => page.locator('#move').getByRole('button', { name, exact: true }).click()
+    await pick('Astro')
+    await pick('Move the app')
+    const text = await prompt.innerText()
+    if (!text.startsWith('Move this project from Astro')) notes.push(`it reads "${text.slice(0, 60)}"`)
+    if (!text.includes('/migrating-from-astro.md')) notes.push("it does not name Astro's guide")
+    await pick('Copy the prompt')
+    if ((await page.evaluate('navigator.clipboard.readText()')) !== (await prompt.textContent()))
+      notes.push('the copy button copies something else')
+    await pick('Something else')
+    if (!(await prompt.innerText()).includes('/llms.txt'))
+      notes.push('a framework with no guide does not name llms.txt')
+  })
   await context.close()
   return results
 }

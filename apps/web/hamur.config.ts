@@ -13,6 +13,9 @@ import seo from "@hamur/seo"
 const BASE =
   "Hamur is a full-stack web framework for Bun: one core for React, Vue, Preact, Svelte, Solid, Angular and plain HTML, with file routing, data loading, a server, a build and deploy presets."
 
+const LATIN =
+  "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD"
+
 const older = await readOlderMajor()
 const changelog = await changelogSource()
 const published = new Set([
@@ -49,8 +52,13 @@ export default defineConfig(() => ({
           name: "Inter",
           src: "public/fonts/inter-latin-opsz.woff2",
           weights: ["100 900"],
-          unicodeRange:
-            "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD",
+          unicodeRange: LATIN,
+        },
+        {
+          name: "M PLUS Rounded 1c",
+          src: "public/fonts/m-plus-rounded-1c-latin.woff2",
+          weights: [900],
+          unicodeRange: LATIN,
         },
         { name: "Paper Mono", src: "public/fonts/paper-mono.woff2", weights: ["400 600"] },
       ],
@@ -73,8 +81,8 @@ export default defineConfig(() => ({
       titleTemplate: "%s · @hamur/server",
       htmlAttrs: { lang: "en" },
       meta: [
-        { name: "theme-color", content: "#f8f8f6", media: "(prefers-color-scheme: light)" },
-        { name: "theme-color", content: "#161616", media: "(prefers-color-scheme: dark)" },
+        { name: "theme-color", content: "#ffffff", media: "(prefers-color-scheme: light)" },
+        { name: "theme-color", content: "#14213d", media: "(prefers-color-scheme: dark)" },
       ],
       link: [
         { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },

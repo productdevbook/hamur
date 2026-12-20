@@ -37,6 +37,8 @@ import {
 } from './ui-registry.server.ts'
 
 const ENTRY = /\/app\/lib\/ui-tailwind\.css$/
+/** The bakery's pages have Tailwind CSS too, with their own theme. */
+const TAILWIND = /\/app\/(?:lib\/ui-tailwind|home\/bakery)\.css$/
 const DARK = `:root[data-theme='dark']`
 
 /* The few PostCSS shapes used here. */
@@ -139,12 +141,12 @@ export function uiSection(enabled: boolean): VitePluginLike {
   }
 }
 
-/** Runs `plugin` on the previews' stylesheet only. */
-function onEntry(plugin: PostcssPlugin): PostcssPlugin {
+/** Runs `plugin` on the stylesheets `entry` names only. */
+function onEntry(entry: RegExp, plugin: PostcssPlugin): PostcssPlugin {
   const only = (hook: PostcssPlugin['Once']) =>
     hook &&
     function (this: unknown, root: Root, helpers: Helpers) {
-      if (!ENTRY.test(helpers.result.opts.from ?? '')) return
+      if (!entry.test(helpers.result.opts.from ?? '')) return
       return hook.call(this, root, helpers)
     }
   return { ...plugin, Once: only(plugin.Once), OnceExit: only(plugin.OnceExit) }
@@ -186,8 +188,8 @@ const fitToSite: PostcssPlugin = {
   },
 }
 
-/** The plugins of `css({ postcss })`: Tailwind CSS and the fitting, on the previews' stylesheet only. */
+/** The plugins of `css({ postcss })`: Tailwind CSS on its two stylesheets, the fitting on the previews' one. */
 export function uiPostcss(): unknown[] {
   const pack = tailwind() as unknown as { plugins: PostcssPlugin[] }
-  return [...pack.plugins.map(onEntry), onEntry(fitToSite)]
+  return [...pack.plugins.map((plugin) => onEntry(TAILWIND, plugin)), onEntry(ENTRY, fitToSite)]
 }

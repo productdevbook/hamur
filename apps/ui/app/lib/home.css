@@ -1,9 +1,10 @@
-/* `/` (Home board, 2026-11-05): what is its own; the rest is ui.css. Prefixed `hp-`. */
+/* `/ui`: what is its own; the rest is ui.css. Prefixed `hp-`. */
 .hp-h1 {
   margin: 0;
   max-width: 760px;
-  font: 600 52px/56px var(--font-sans);
-  letter-spacing: -0.035em;
+  font: 900 62px/60px var(--font-display);
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
 .hp-lead {
   margin: 12px 0 0;
@@ -44,6 +45,10 @@
   border-radius: 10px;
   overflow: clip;
   overflow-clip-margin: 4px;
+}
+/* The surface inside paints the styled set's own dark background. */
+[data-theme='dark'] .hp-card {
+  background: var(--ui-background);
 }
 .hp-card-body {
   min-height: 96px;
@@ -120,8 +125,8 @@
 }
 @media (max-width: 819.98px) {
   .hp-h1 {
-    font-size: 38px;
-    line-height: 42px;
+    font-size: 44px;
+    line-height: 44px;
   }
   .hp-lead {
     font-size: 17px;
@@ -130,65 +135,4 @@
   .hp-stage {
     padding: 16px 16px 32px;
   }
-}
-.hp-sponsors {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 8px;
-  margin: 16px 0 20px;
-}
-.ds .hp-sponsor-card {
-  gap: 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  font: 14px/20px var(--font-sans);
-  color: var(--fg2);
-  text-decoration: none;
-}
-.ds .hp-sponsor-card:hover {
-  color: var(--fg);
-  border-color: var(--fg2);
-}
-.hp-sponsor-card img {
-  flex: none;
-  border-radius: 50%;
-}
-.hp-sponsor-card span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ds .hp-gh {
-  /* The height, corners and type of the primary button beside it. */
-  box-sizing: border-box;
-  height: 44px;
-  border: 1px solid var(--line-strong);
-  border-radius: 8px;
-  overflow: hidden;
-  background: var(--bg);
-  font: 500 15px var(--font-sans);
-  color: var(--fg);
-  text-decoration: none;
-}
-.hp-gh-label,
-.hp-gh-count {
-  gap: 8px;
-  height: 100%;
-  padding: 0 16px;
-}
-.hp-gh-count {
-  border-left: 1px solid var(--line-strong);
-  background: var(--raise);
-  font-variant-numeric: tabular-nums;
-  color: var(--fg2);
-}
-.ds .hp-gh:hover .hp-gh-label {
-  background: var(--raise);
-}
-.ds .hp-gh:hover .hp-gh-count {
-  color: var(--fg);
-}
-.hp-ci {
-  margin-top: 24px;
 }

@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://hamur.dev/de</loc></url>
   <url><loc>https://hamur.dev/</loc></url>
+  <url><loc>https://hamur.dev/es</loc></url>
+  <url><loc>https://hamur.dev/fr</loc></url>
+  <url><loc>https://hamur.dev/pt</loc></url>
+  <url><loc>https://hamur.dev/tr</loc></url>
+  <url><loc>https://hamur.dev/ru</loc></url>
+  <url><loc>https://hamur.dev/ko</loc></url>
+  <url><loc>https://hamur.dev/ja</loc></url>
+  <url><loc>https://hamur.dev/zh</loc></url>
   <url><loc>https://hamur.dev/components</loc></url>
   <url><loc>https://hamur.dev/apply</loc></url>
   <url><loc>https://hamur.dev/privacy</loc></url>
@@ -167,6 +176,15 @@
   <url><loc>https://hamur.dev/compare/week-picker</loc></url>
   <url><loc>https://hamur.dev/compare/year-picker</loc></url>
   <url><loc>https://hamur.dev/compare/year-range-picker</loc></url>
+  <url><loc>https://hamur.dev/de/blog</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://hamur.dev/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/es/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/fr/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/pt/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/tr/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/ru/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/ko/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/ja/blog</loc><lastmod>2026-11-11</lastmod></url>
+  <url><loc>https://hamur.dev/zh/blog</loc><lastmod>2026-11-11</lastmod></url>
   <url><loc>https://hamur.dev/blog/one-core-five-adapters</loc><lastmod>2026-11-11</lastmod></url>
 </urlset>

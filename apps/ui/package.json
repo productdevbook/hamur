@@ -38,6 +38,7 @@
     "@fontsource-variable/playfair-display": "^5.3.0",
     "@fontsource-variable/public-sans": "^5.3.0",
     "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
     "@hamur/adapter-angular": "workspace:*",
     "@hamur/adapter-html": "workspace:*",
     "@hamur/adapter-react": "workspace:*",
