@@ -1,22 +1,37 @@
 import { expect, test } from "bun:test"
+import { readdirSync, readFileSync } from "node:fs"
+import { join } from "node:path"
 import { compatibleRange, isFrameworkPackage } from "./packages.ts"
 
-test("isFrameworkPackage takes hamur, the adapters and the modules, and leaves the UI kit", () => {
+test("isFrameworkPackage takes hamur, the adapters and the modules, and leaves the UI libraries", () => {
   for (const name of ["hamur", "@hamur/adapter-react", "@hamur/adapter-html", "@hamur/i18n", "@hamur/starters"])
-    expect(isFrameworkPackage(name)).toBe(true)
+    expect(isFrameworkPackage(name), name).toBe(true)
   for (const name of [
-    "@hamur/react",
-    "@hamur/vue",
-    "@hamur/svelte",
-    "@hamur/solid",
-    "@hamur/angular",
-    "@hamur/web",
+    "@hamur/ui-angular",
     "@hamur/ui-core",
     "@hamur/ui-dom",
+    "@hamur/ui-mcp",
+    "@hamur/ui-nuxt",
+    "@hamur/ui-react",
+    "@hamur/ui-solid",
+    "@hamur/ui-svelte",
+    "@hamur/ui-vue",
+    "@hamur/ui-web",
+    "@hamur/emoji-data",
+    "@hamur/phone-data",
     "react",
     "hamur-vscode",
   ])
-    expect(isFrameworkPackage(name)).toBe(false)
+    expect(isFrameworkPackage(name), name).toBe(false)
+})
+
+test("every package of packages/ui* is a UI library and every other one is released with hamur", () => {
+  const packages = join(import.meta.dir, "../../..")
+  for (const dir of readdirSync(packages)) {
+    const manifest = join(packages, dir, "package.json")
+    const { name } = JSON.parse(readFileSync(manifest, "utf8")) as { name: string }
+    if (name !== "create-hamur") expect(isFrameworkPackage(name), name).toBe(!/^ui(?:-|$)/.test(dir))
+  }
 })
 
 test("compatibleRange keeps the minor below 1.0 and the major from 1.0", () => {

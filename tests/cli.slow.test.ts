@@ -1858,16 +1858,16 @@ describe("hamur upgrade", () => {
     expect(await Bun.file(join(root, "package.json")).text()).toBe(text)
   })
 
-  test("a @hamur/react of the UI kit beside the adapter is not asked about and keeps its range", async () => {
+  test("a UI library beside the adapter is not asked about and keeps its range", async () => {
     const { root, env } = await app()
-    const text = PACKAGE.replace('"hamur": "^1.1.0",', '"@hamur/react": "^0.3.0",\n    "hamur": "^1.1.0",')
+    const text = PACKAGE.replace('"hamur": "^1.1.0",', '"@hamur/ui-react": "^0.3.0",\n    "hamur": "^1.1.0",')
     await writeFile(join(root, "package.json"), text)
     requests.length = 0
     const result = await hamur(["upgrade", root, "--no-install"], { env: env() })
     expect(result.code, result.stderr).toBe(0)
     expect(requests).toEqual(["/hamur", "/@hamur%2Fadapter-react"])
     expect(await Bun.file(join(root, "package.json")).text()).toBe(
-      upgraded("1.2.0").replace('"hamur": "1.2.0",', '"@hamur/react": "^0.3.0",\n    "hamur": "1.2.0",'),
+      upgraded("1.2.0").replace('"hamur": "1.2.0",', '"@hamur/ui-react": "^0.3.0",\n    "hamur": "1.2.0",'),
     )
   })
 
@@ -2049,6 +2049,16 @@ describe("hamur upgrade with one version for every package", () => {
     const moved = await upgrade(app, ["--to", "0.1.0", "--major"])
     expect(moved.code, moved.stderr).toBe(0)
     expect(moved.after).toEqual({ hamur: "0.1.0", "@hamur/adapter-react": "0.0.6", "@hamur/auth": "0.1.0" })
+  })
+
+  test("--major leaves the UI libraries, also where they have a version of the target's number", async () => {
+    world = standard()
+    const ui = { "@hamur/ui-react": "^0.7.0", "@hamur/emoji-data": "^0.7.0", "@hamur/phone-data": "^0.7.0" }
+    for (const name of Object.keys(ui)) world[name] = { "0.1.0": {}, "0.7.0": {} }
+    const moved = await upgrade({ ...app, ...ui }, ["--to", "0.1.0", "--major"])
+    expect(moved.code, moved.stderr).toBe(0)
+    expect(moved.after).toEqual({ hamur: "0.1.0", "@hamur/adapter-react": "0.0.6", "@hamur/auth": "0.1.0", ...ui })
+    expect(moved.stdout).not.toMatch(/@hamur\/(?:ui-react|emoji-data|phone-data)/)
   })
 
   test("a deprecated version and a prerelease are passed over", async () => {

@@ -77,10 +77,10 @@ test("a package without a hamur peer is never out of step, and one with a ^ peer
   ).toEqual([outOfStep("@hamur/icon", "0.0.3", "0.0.4", "^0.0.3")])
 })
 
-test("versionWarnings leaves a UI kit package of another version alone", async () => {
+test("versionWarnings leaves a UI library of another version alone", async () => {
   const root = await app(
-    { hamur: "0.0.1", "@hamur/adapter-react": "0.0.1", "@hamur/react": "0.3.0" },
-    { hamur: "^0.0.1", "@hamur/adapter-react": "^0.0.1", "@hamur/react": "^0.3.0" },
+    { hamur: "0.0.1", "@hamur/adapter-react": "0.0.1", "@hamur/ui-react": "0.7.0" },
+    { hamur: "^0.0.1", "@hamur/adapter-react": "^0.0.1", "@hamur/ui-react": "^0.7.0" },
   )
   expect(versionWarnings(root)).toEqual([])
 })
