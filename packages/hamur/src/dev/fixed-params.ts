@@ -1,22 +1,22 @@
 import { DEV_PARAMS_ID, fixedParamsURL } from "../app/fixed-params.ts"
-import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
+import {
+  distinctParams,
+  fixedParamsOf,
+  paramsOf,
+  readEntries,
+  type EntriesRoute,
+  type Entry,
+  type EntryParams,
+} from "../build/entries.ts"
 import type { FixedParams } from "../shared/fixed-params.ts"
 import type { EntriesAsk } from "../shared/prerender.ts"
 
 /** A page with `entries`, as the entry of the SSR process lists it; `above` is the nearest one over it that has `entries` too. */
-export interface DevEntriesRoute {
+export interface DevEntriesRoute extends EntriesRoute {
   name: string
-  names: string[]
-  file: string
   fixed?: true
   above?: string
 }
-
-type ParamSet = NonNullable<EntriesAsk["parent"]>
-
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-const describe = (value: unknown) => (value === null ? "null" : Array.isArray(value) ? "array" : typeof value)
 
 /**
  * The param sets of the pages with `dynamicParams = false` in `hamur dev`, where no build has run their `entries`: each read
@@ -35,44 +35,21 @@ export function createDevFixedParams(
     ),
   )
 
-  async function entriesOf(route: DevEntriesRoute, parent?: ParamSet): Promise<ParamSet[]> {
-    const { entries, threw } = (await ask({ route: route.name, ...(parent ? { parent } : {}) })) as {
-      entries?: unknown
-      threw?: string
-    }
-    if (threw !== undefined)
-      throw new DiagnosticError("HAMUR_E1397", diagnostic("HAMUR_E1397", { route: route.file, threw }))
-    const refuse = (got: string) =>
-      new DiagnosticError("HAMUR_E1398", diagnostic("HAMUR_E1398", { route: route.file, got }))
-    if (!Array.isArray(entries)) throw refuse(describe(entries))
-    return entries.map((entry: unknown) => {
-      if (!isObject(entry)) throw refuse(`${describe(entry)} in the array`)
-      return (isObject(entry.params) ? entry.params : entry) as ParamSet
-    })
-  }
-
-  async function setsOf(route: DevEntriesRoute): Promise<ParamSet[]> {
+  async function setsOf(route: DevEntriesRoute): Promise<EntryParams[]> {
     const above = route.above === undefined ? undefined : byName.get(route.above)
-    if (!above) return entriesOf(route)
-    const parents = new Map(
-      (await setsOf(above)).map((set) => {
-        const params = Object.fromEntries(above.names.map((name) => [name, set[name]]))
-        return [JSON.stringify(params), params] as const
-      }),
-    )
-    const sets = await Promise.all(
-      [...parents.values()].map(async (parent) =>
-        (await entriesOf(route, parent)).map((params) => ({ ...parent, ...params })),
-      ),
-    )
-    return sets.flat()
+    const inherited = new Set(above ? paramsOf(above.path).map((param) => param.name) : [])
+    const own = paramsOf(route.path).filter((param) => !inherited.has(param.name))
+    if (!above) return distinctParams(readEntries(await ask({ route: route.name }), route, own))
+    const sets: Entry[] = []
+    for (const parent of await setsOf(above))
+      for (const entry of readEntries(await ask({ route: route.name, parent }), route, own))
+        sets.push({ params: { ...parent, ...entry.params } })
+    return distinctParams(sets)
   }
 
   async function source(name: string): Promise<FixedParams | undefined> {
     const route = byName.get(name)
-    if (!route?.fixed) return undefined
-    const { names } = route
-    return { names, sets: (await setsOf(route)).map((set) => names.map((param) => set[param] ?? null)) }
+    return route?.fixed ? fixedParamsOf(route.path, await setsOf(route)) : undefined
   }
 
   return {

@@ -1,18 +1,10 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { buildIdOf } from "../runtime/build-id.ts"
-import type { FixedParams, FixedValue } from "../shared/fixed-params.ts"
 import type { HamurContext } from "./context.ts"
-import { paramsOf, type EntryParams } from "./entries.ts"
 import { assetsPath } from "./shared.ts"
 
 export const FIXED_PARAMS_PLACEHOLDER = "__HAMUR_FIXED_PARAMS__"
-
-/** The sets of a `dynamicParams = false` page as the rows of its pattern's params. */
-export function fixedParamsOf(path: string, sets: EntryParams[]): FixedParams {
-  const names = paramsOf(path).map((info) => info.name)
-  return { names, sets: sets.map((set): FixedValue[] => names.map((name) => set[name] ?? null)) }
-}
 
 async function jsFiles(dir: string): Promise<string[]> {
   const found = await readdir(dir, { recursive: true, withFileTypes: true })

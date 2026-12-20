@@ -16,7 +16,7 @@ import {
   resourceInfo,
   shownFile,
 } from "../build/module-parts.ts"
-import { entryParents, paramsOf } from "../build/entries.ts"
+import { entryParents } from "../build/entries.ts"
 import type { DevEntriesRoute } from "./fixed-params.ts"
 import {
   graphqlEntry,
@@ -221,8 +221,10 @@ function fixedRoutesOption(hamur: HamurContext): string[] {
   if (!found.some(([route]) => route.fixedParams)) return []
   const routes = found.map(([route, above]): DevEntriesRoute => ({
     name: route.name,
-    names: paramsOf(route.path).map((param) => param.name),
+    path: route.path,
     file: shownFile(hamur.options.rootDir, route.loader!),
+    ...(route.searchKeys ? { searchKeys: route.searchKeys } : {}),
+    ...(route.matchers ? { matchers: route.matchers } : {}),
     ...(route.fixedParams ? { fixed: true } : {}),
     ...(above ? { above: above.name } : {}),
   }))

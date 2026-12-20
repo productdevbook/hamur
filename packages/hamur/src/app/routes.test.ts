@@ -803,6 +803,8 @@ test("a child that ends in an optional param answers its parent's path, below th
     route("docs", "/docs", [route("docs-path", "/docs/**:path?")]),
     route("both", "/both", [route("both-index", "/both"), route("both-view", "/both/:view?")]),
     route("grouped", "/grouped", [group("grouped-(a)", "/grouped", [route("grouped-(a)-view", "/grouped/:view?")])]),
+    route("moved", "/magaza", [group("moved-(a)", "/shop", [route("moved-view", "/magaza/:view?")])]),
+    route("listed", "/liste", [group("listed-(a)", "/list", [route("listed-index", "/liste")])]),
     route("deep", "/deep", [group("deep-x-(a)", "/deep/x", [route("deep-x-(a)-y", "/deep/x/:y?")])]),
     route("tag", "/tag", [route("tag-x", "/tag/:x"), route("tag-edit", "/tag/edit/:y?")]),
     { ...route("old", "/new", [route("old-view", "/new/:view?")]), aliases: ["/old"] },
@@ -817,6 +819,8 @@ test("a child that ends in an optional param answers its parent's path, below th
   expect(names("/both")).toEqual(["both", "both-index"])
   expect(names("/both/a")).toEqual(["both", "both-view"])
   expect(names("/grouped")).toEqual(["grouped", "grouped-(a)", "grouped-(a)-view"])
+  expect(names("/magaza")).toEqual(["moved", "moved-(a)", "moved-view"])
+  expect(names("/liste")).toEqual(["listed", "listed-(a)", "listed-index"])
   expect(names("/deep")).toEqual(["deep"])
   expect(names("/deep/x")).toEqual(["deep", "deep-x-(a)", "deep-x-(a)-y"])
   expect(names("/tag")).toEqual(["tag"])

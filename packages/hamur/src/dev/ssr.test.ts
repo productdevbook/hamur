@@ -128,10 +128,10 @@ test("the dev entry gets the pages with entries once one has dynamicParams = fal
   createSsrWorkers(hamur, join(app.root, ".hamur/dev"))
   const source = await hamur.vfs.source("#hamur/dev-server-entry", "server")
   expect(JSON.parse(/fixedRoutes: (\[.*\]),?$/m.exec(source)![1]!)).toEqual([
-    { name: "shop", names: ["shop"], file: "app/pages/[shop].load.ts" },
+    { name: "shop", path: "/:shop", file: "app/pages/[shop].load.ts" },
     {
       name: "shop-item",
-      names: ["shop", "item"],
+      path: "/:shop/:item",
       file: "app/pages/[shop]/[item].load.ts",
       fixed: true,
       above: "shop",

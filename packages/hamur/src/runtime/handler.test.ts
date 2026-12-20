@@ -7805,6 +7805,32 @@ const writtenFiles = (written: Record<string, string>) => ({
   },
 })
 
+test("at a layout's address that its optional child answers, the page comes before a GET handler of that address for a browser only", async () => {
+  const page = (name: string, path: string, children: LazyRoute[] = []): LazyRoute => ({
+    name,
+    path,
+    children,
+    component: async () => ({ default: name }),
+  })
+  const handler = createAppHandler({
+    routes: [
+      page("shop", "/shop", [page("shop-view", "/shop/:view?")]),
+      page("docs", "/docs", [page("docs-path", "/docs/**:path?")]),
+    ],
+    serverRoutes: rawRoutes([
+      { name: "list", path: "/shop", method: "GET", handler: async () => ({ default: () => ({ ok: true }) }) },
+    ]),
+    adapter: stringAdapter,
+    rootId: "r",
+  })
+  const get = (path: string, accept: string) =>
+    handler.fetch(new Request(`http://localhost${path}`, { headers: { accept } }))
+  expect(await (await get("/shop", "text/html")).text()).toContain("<p>page</p>")
+  expect(await (await get("/shop", "application/json")).json()).toEqual({ ok: true })
+  expect((await get("/docs", "application/json")).status).toBe(200)
+  expect((await get("/docs/a", "application/json")).status).toBe(404)
+})
+
 test("a file-only page with dynamicParams = false answers a param its entries did not list with 404, not with a missing file", async () => {
   const lines: string[] = []
   const handler = createAppHandler({

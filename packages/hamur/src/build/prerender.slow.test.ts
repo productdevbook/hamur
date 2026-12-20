@@ -488,11 +488,16 @@ test("hamur.json lists the params-free pages and GET routes whose rule caches un
       ...pages,
       "/api/list": `export default () => ({ ok: true });`,
       "app/pages/post/[id].ts": `export default () => "<h1>post</h1>";`,
+      "app/pages/shop.ts": `export default () => "<h1>shop</h1>";`,
+      "app/pages/shop/[[view]].ts": `export default () => "<h1>view</h1>";`,
+      "app/pages/closed.ts": `export default () => "<h1>closed</h1>";`,
+      "app/pages/closed/[[view]].ts": `export default () => "<h1>view</h1>";`,
+      "app/pages/closed/[[view]].load.ts": `export const entries = () => [{ view: "a" }];\nexport const dynamicParams = false;`,
     },
-    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } }));`,
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "bun", routeRules: { "/shop": { swr: 60 }, "/closed": { swr: 60 }, "/about": { swr: 60 }, "/api/list": { cache: { maxAge: 10 } }, "/post/**": { swr: 60 } } }));`,
   )
   await build(await createContext({ rootDir: root }))
-  expect((await Bun.file(join(root, ".output/hamur.json")).json()).cached).toEqual(["/about", "/api/list"])
+  expect((await Bun.file(join(root, ".output/hamur.json")).json()).cached).toEqual(["/about", "/api/list", "/shop"])
 })
 
 test("the static preset writes an isr path as a file and warns once that it needs a server preset", async () => {
