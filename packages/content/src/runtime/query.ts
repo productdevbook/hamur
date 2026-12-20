@@ -456,7 +456,7 @@ export interface QueryAccess {
 }
 
 /** The path a query asks one page by, as `.path(path)` writes it. */
-function askedPath(query: unknown): string | undefined {
+export function askedPath(query: unknown): string | undefined {
   const where = isRecord(query) && Array.isArray(query.where) ? (query.where as unknown[]) : []
   if (!where.every((clause) => isRecord(clause) && clause.join === "AND")) return undefined
   const clause = where.find((one) => isRecord(one) && one.field === "path" && one.operator === "=") as

@@ -6,7 +6,7 @@ import { createEvent } from "../../../hamur/src/server/event.ts"
 import { runHandler } from "../../../hamur/src/server/handler.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage } from "../../../hamur/src/server/storage/index.ts"
-import { setFileAccess } from "../../../hamur/src/server/file-access.ts"
+import { createFileAccess, setFileAccess } from "../../../hamur/src/server/file-access.ts"
 import { markPrerender } from "../../../hamur/src/shared/prerender.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
 import { createDatabase } from "../../../db/src/runtime/database.ts"
@@ -15,7 +15,7 @@ import { createStore } from "../../../content/src/runtime/store.ts"
 import { answerQuery, createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import { accessFor } from "../../../content/src/server/access.ts"
 import { answerRest } from "../../../content/src/server/rest.ts"
-import { contentList } from "../../../content/src/server/graphql.ts"
+import { contentItem, contentList } from "../../../content/src/server/graphql.ts"
 import type { ContentEntry } from "@hamur/content"
 import { appGrant } from "@hamur/content/db"
 import type { HamurEvent } from "hamur/server"
@@ -148,6 +148,26 @@ test("a row overrides a file entry's title; its other fields and its body stay t
     { id: "setup", title: "Setup" },
     { id: "usage", title: "Usage" },
   ])
+})
+
+test("REST and GraphQL refuse a query for one page as the page is refused", async () => {
+  await save("a", "intro", await edit(intro, { title: "Start here" }))
+  setFileAccess(createFileAccess({ "/intro": { basicAuth: { username: "admin", password: "secret" } } }))
+  try {
+    for (const ask of [
+      () => answerRest(store, "docs", { "where[path]": "/intro" }, visitor),
+      () => contentItem(store, "docs", "path", "/intro", visitor),
+    ])
+      expect(
+        await ask().then(
+          () => undefined,
+          (error: { status: number }) => error.status,
+        ),
+      ).toBe(401)
+    expect(idsOf(await answerRest(store, "docs", {}, visitor))).toEqual(["setup", "usage"])
+  } finally {
+    setFileAccess(undefined)
+  }
 })
 
 test("a row with a body replaces the file's body whole", async () => {

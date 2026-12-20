@@ -720,7 +720,7 @@ A `ReadGrant` is the right to read the published entries of one collection, `{ c
 
 ### `answerExposed`
 
-`answerExposed(store, name, build, event?)` runs the query `build()` returns over the exposed collection `name` of `store` and answers the entries `event` may read: 404 for a collection that is not exposed, 400 with the message of a `QueryError`. REST and GraphQL answer through it, and `/api/_cms/` of `@hamur/cms`.
+`answerExposed(store, name, build, event?)` runs the query `build()` returns over the exposed collection `name` of `store` and answers the entries `event` may read: 404 for a collection that is not exposed, 400 with the message of a `QueryError`, and for a query for one page by its `path` the 401 or 403 that the page's access rule gives. REST and GraphQL answer through it, and `/api/_cms/` of `@hamur/cms`.
 
 ### `restQuery`
 
