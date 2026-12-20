@@ -9,7 +9,7 @@ import { PresenceTopics, presenceUnread, setPresenceSource } from "../../../../h
 import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
 import { answerAdminApi } from "./api.ts"
-import { HOLD_LIFE, PRESENCE_LIFE } from "./holds.ts"
+import { HOLD_LIFE, NO_CHANNEL, PRESENCE_LIFE } from "./holds.ts"
 import type { AdminDeps } from "./types.ts"
 
 const db = createDatabase("default", "sqlite", () =>
@@ -68,12 +68,13 @@ const tabs: Array<() => void> = []
 async function tab(
   user: string,
   field: string | string[] = [],
-  { tenant, id = "hello" }: { tenant?: string; id?: string } = {},
+  { tenant, id = "hello", name }: { tenant?: string; id?: string; name?: string } = {},
 ) {
   const fields = [field].flat()
   const left = new AbortController()
   tabs.push(() => left.abort())
-  const response = await send("POST", `c/posts/${id}/presence`, fields.length ? { fields } : {}, {
+  const sent = { ...(fields.length ? { fields } : {}), ...(name === undefined ? {} : { tab: name }) }
+  const response = await send("POST", `c/posts/${id}/presence`, sent, {
     user,
     signal: left.signal,
     ...(tenant === undefined ? {} : { tenant }),
@@ -107,6 +108,16 @@ async function tab(
           throw new Error(`the stream ended; it showed ${JSON.stringify(last)} last`)
         last = JSON.parse(event.slice("data: ".length))
         if (Bun.deepEquals(last, expected)) return
+      }
+    },
+    /** The next message of another tab. */
+    async hears() {
+      for (;;) {
+        const event = await next()
+        if (event === undefined) throw new Error("the stream ended")
+        const lines = event.split("\n")
+        if (lines.includes("event: typing"))
+          return JSON.parse(lines.find((line) => line.startsWith("data: "))!.slice("data: ".length))
       }
     },
     async ends() {
@@ -368,6 +379,95 @@ test("a list that cannot be read now is a 503, and no save waits for it; the fir
     )
     const bob = await tab("bob")
     await bob.shows({ others: [{ name: "Ada", fields: ["title"] }], holds: [] })
+  } finally {
+    const topics = new PresenceTopics()
+    setPresenceSource(
+      (topic, member, push) => topics.join(topic, member, push),
+      (topic) => topics.members(topic),
+    )
+  }
+})
+
+const says = async (user: string, tab: unknown, message: unknown, { tenant = "a", id = "hello" } = {}) => {
+  const response = await send("POST", `c/posts/${id}/typing`, { tab, message }, { user, tenant })
+  return response.status === 204 ? 204 : [response.status, (await response.json()).message]
+}
+
+test("a message of one tab reaches the others of the entry with the name of who sent it, as the server knows it", async () => {
+  const ada = await tab("ada", "body", { name: "tab-of-ada" })
+  const bob = await tab("bob", [], { name: "tab-of-bob" })
+  const again = await tab("ada", [], { name: "another-of-ada" })
+  await again.shows({ others: [{ name: "Bob", fields: [] }], holds: [] })
+  await ada.shows({ others: [{ name: "Bob", fields: [] }], holds: ["body"] })
+  await bob.shows({ others: [{ name: "Ada", fields: ["body"] }], holds: [] })
+  expect(await says("ada", "tab-of-ada", { from: "bob", name: "Bob", ops: [1] })).toBe(204)
+  const heard = await bob.hears()
+  expect(heard).toEqual({
+    from: expect.stringMatching(/^[0-9a-f]{16}\.tab-of-ada$/),
+    name: "Ada",
+    message: { from: "bob", name: "Bob", ops: [1] },
+  })
+  expect(await again.hears()).toEqual(heard)
+  expect(await says("bob", "tab-of-ada", { n: 2 })).toBe(204)
+  const other = await ada.hears()
+  expect(other).toMatchObject({ name: "Bob", message: { n: 2 } })
+  expect(other.from).not.toBe(heard.from)
+})
+
+test("only a member who may save the entry sends or hears what is typed in it", async () => {
+  const ada = await tab("ada", "body", { name: "tab-of-ada" })
+  await ada.shows({ others: [], holds: ["body"] })
+  const cy = await tab("cy", [], { name: "tab-of-cy" })
+  await cy.shows({ others: [{ name: "Ada", fields: ["body"] }], holds: [] })
+  expect(await says("cy", "tab-of-cy", {})).toEqual([403, expect.any(String)])
+  expect(await says("grace", "tab-of-grace", {})).toEqual([403, expect.any(String)])
+  expect(await says("ada", "tab-of-ada", { n: 1 })).toBe(204)
+  expect(await says("bob", "tab-of-bob", { n: 2 })).toBe(204)
+  expect(await ada.hears()).toMatchObject({ message: { n: 2 } })
+  await db.run`update cms_memberships set role = 'author' where user_id = 'bob'`
+  expect(await says("bob", "tab-of-bob", { n: 3 })).toEqual([403, expect.any(String)])
+  const left = await tab("bob")
+  await cy.shows({
+    others: [
+      { name: "Ada", fields: ["body"] },
+      { name: "Bob", fields: [] },
+    ],
+    holds: [],
+  })
+  left.leave()
+})
+
+test("what is typed in an entry of another site, of another id or without a stream for it is not heard", async () => {
+  await insert("hello", { tenant: "b", author: "grace" })
+  await insert("other")
+  const ada = await tab("ada", "body", { name: "tab-of-ada" })
+  await ada.shows({ others: [], holds: ["body"] })
+  expect(await says("grace", "tab-of-grace", { n: 1 }, { tenant: "b" })).toBe(204)
+  expect(await says("bob", "tab-of-bob", { n: 2 }, { id: "other" })).toBe(204)
+  expect(await says("bob", "tab-of-bob", { n: 3 })).toBe(204)
+  expect(await ada.hears()).toMatchObject({ message: { n: 3 } })
+  expect(await says("ada", "tab-of-ada", {}, { id: "missing" })).toEqual([404, expect.any(String)])
+})
+
+test("a tab without a name of its own and a message that is no object are refused", async () => {
+  const name = 'tab must be 8 to 64 letters, digits, "_" and "-"'
+  expect(await says("ada", "a.b", {})).toEqual([400, `${name} (got "a.b")`])
+  expect(await says("ada", undefined, {})).toEqual([400, `${name} (got undefined)`])
+  expect(await says("ada", "tab-of-ada", "x")).toEqual([400, 'message must be a JSON object (got "x")'])
+  const response = await send("POST", "c/posts/hello/presence", { tab: 1 }, { user: "ada" })
+  expect([response.status, await response.json()]).toEqual([400, { message: `${name} (got 1)` }])
+})
+
+test("an entry in the trash takes no message, and where no list is kept none is sent", async () => {
+  expect((await send("DELETE", "c/posts/hello", { version: 1 }, { user: "bob" })).status).toBe(200)
+  expect(await says("ada", "tab-of-ada", {})).toEqual([409, "posts/hello is in the trash; restore it first"])
+  await insert("second")
+  try {
+    setPresenceSource(
+      () => () => {},
+      async () => undefined,
+    )
+    expect(await says("ada", "tab-of-ada", {}, { id: "second" })).toEqual([501, NO_CHANNEL])
   } finally {
     const topics = new PresenceTopics()
     setPresenceSource(

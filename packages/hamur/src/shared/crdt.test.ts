@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { crdtCovers, CrdtReplica, isCrdtOp, type CrdtNode, type CrdtOp, type CrdtSpan } from "./crdt.ts"
+import { crdtContent, crdtCovers, CrdtReplica, isCrdtOp, type CrdtNode, type CrdtOp, type CrdtSpan } from "./crdt.ts"
 
 const NO_MARKS = {}
 const span = (text: string, marks: Record<string, unknown> = NO_MARKS): CrdtSpan => ({ text, marks })
@@ -433,4 +433,31 @@ test("a long session keeps its changes near what was typed: letters of one site 
   const positions = replica.since().flatMap((op) => ("pos" in op ? [op.pos.length] : []))
   expect(Math.max(...positions)).toBeLessThan(40)
   expect(texts(replica.fork("z"))).toEqual(texts(replica))
+})
+
+describe("a copy that was edited without its ids", () => {
+  const body = () => root(node("p", "one two three"), node("h2", "A title here"), node("p", "last words of all"))
+
+  test("is taken in beside what changed since, by each replica as the same changes", () => {
+    const [a, b] = pair(body())
+    const { version } = a
+    type(a, 0, "one two three four")
+    const edited = root(node("p", "new first"), node("h2", "A title here"), node("p", "zero one two three"))
+    const ops = a.merge(edited, version, "v2")
+    expect(b.merge(edited, version, "v2")).toEqual(ops)
+    expect(texts(b)).toEqual(["new first", "A title here", "zero one two three"])
+    exchange(a, b)
+    expect(texts(b)).toEqual(["new first", "A title here", "zero one two three four"])
+  })
+
+  test("changes nothing when its content is the same, whatever the order of its keys and the parts of its texts", () => {
+    const given = root({ ...node("p", [span("a", { link: { href: "/", title: "t" } })]), attrs: { tag: "p", z: 1 } })
+    const other = root({
+      ...node("p", [span("", {}), span("a", { link: { title: "t", href: "/" } })]),
+      attrs: { z: 1, tag: "p" },
+    })
+    expect(crdtContent(other)).toBe(crdtContent(given))
+    const replica = CrdtReplica.from(body(), "a")
+    expect(replica.merge(body(), replica.version, "v2")).toEqual([])
+  })
 })

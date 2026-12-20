@@ -80,7 +80,7 @@ import {
 } from "./entries.ts"
 import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
-import { joinEntry, refuseHeld } from "./holds.ts"
+import { joinEntry, refuseHeld, TAB, tellEntry } from "./holds.ts"
 import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
 import { readReview, tellReview } from "./review.ts"
 import { translationsOf } from "./translations.ts"
@@ -465,18 +465,20 @@ async function markdownNodes(
 
 /**
  * `POST c/<collection>/<id>/presence`: who has the entry open, for a member who may read it. The `fields` sent are held while the stream is
- * open when the member may save the entry; one that is no field of it is not.
+ * open when the member may save the entry; one that is no field of it is not. With `tab` the stream of such a member has what the other tabs
+ * send with `POST c/<collection>/<id>/typing` too.
  */
 async function entryPresence(
   event: HamurEvent,
   { deps, edited, writer: { db, tenant } }: OpenCollection,
   user: string,
   id: string,
-  { fields = [] }: Body,
+  { fields = [], tab }: Body,
 ): Promise<Response> {
   const collection = edited.name
   if (!Array.isArray(fields) || fields.some((field) => typeof field !== "string"))
     throw bad(`fields must be an array of strings (got ${shown(fields)})`)
+  const listens = tab === undefined ? undefined : tabOf(tab)
   const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
   if (!found) return noEntry(collection, id)
   await allow(event, tenant, "Cms::readDrafts", { collection, id })
@@ -487,9 +489,36 @@ async function entryPresence(
       ["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
   )
   const may = (action: CmsAction) => allows(event, tenant, action, { collection, id })
-  const holds =
-    own.length > 0 && (await may("Cms::update")) && (found.status !== "scheduled" || (await may("Cms::schedule")))
-  return joinEntry(event, deps, { tenant, collection, id }, user, holds ? own : [])
+  const saves =
+    (own.length > 0 || listens !== undefined) &&
+    (await may("Cms::update")) &&
+    (found.status !== "scheduled" || (await may("Cms::schedule")))
+  return joinEntry(event, deps, { tenant, collection, id }, user, saves ? own : [], saves ? listens : undefined)
+}
+
+function tabOf(tab: unknown): string {
+  if (typeof tab === "string" && TAB.test(tab)) return tab
+  throw bad(`tab must be 8 to 64 letters, digits, "_" and "-" (got ${shown(tab)})`)
+}
+
+/** `POST c/<collection>/<id>/typing`: a message to the others who type in the entry, from a member who may save it. */
+async function entryTyping(
+  event: HamurEvent,
+  { deps, edited: { name: collection }, writer: { db, tenant } }: OpenCollection,
+  user: string,
+  id: string,
+  { tab, message }: Body,
+): Promise<Response> {
+  const own = tabOf(tab)
+  if (!isObject(message)) throw bad(`message must be a JSON object (got ${shown(message)})`)
+  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  if (!found) return noEntry(collection, id)
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
+  await allow(event, tenant, "Cms::update", { collection, id })
+  if (found.status === "scheduled") await allow(event, tenant, "Cms::schedule", { collection, id })
+  if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
+  await tellEntry({ tenant, collection, id }, user, own, message)
+  return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } })
 }
 
 /** The segments of the path below `<admin.path>/api/`, decoded. */
@@ -1191,6 +1220,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   }
   if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
   if (method === "POST" && action === "presence") return entryPresence(event, open, access.user, id, body)
+  if (method === "POST" && action === "typing") return entryTyping(event, open, access.user, id, body)
   if (method === "GET" && (action === "revisions" || action === "differences")) {
     const entry = await readableEntry(event, deps, db, tenant, collection, id)
     if (!entry) return noEntry(collection, id)

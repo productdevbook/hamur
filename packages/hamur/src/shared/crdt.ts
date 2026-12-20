@@ -300,6 +300,91 @@ function grouped<T>(items: Iterable<T>, key: (item: T) => string): T[][] {
   return [...groups.values()]
 }
 
+const WORDS = /[\p{L}\p{N}\p{M}_]+/gu
+/** The least part of their words two nodes share to be taken for one that was edited. */
+const ALIKE = 0.5
+/** The most pairs of nodes compared to find those. */
+const PAIRS_MAX = 10_000
+
+/** JSON with the keys of each object in one order, as a database may give them in another. */
+const sortedJson = (value: unknown) =>
+  JSON.stringify(value, (_, one: unknown) =>
+    isRecord(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one,
+  )
+
+/** What a node holds as text, without the ids: the same for two nodes with the same content. */
+export function crdtContent(node: CrdtNode): string {
+  const plain = ({ attrs, text, nodes }: CrdtNode): unknown => {
+    const spans: Array<[marks: string, content: unknown, isText: boolean]> = []
+    for (const { text: own, atom, marks } of text) {
+      const key = sortedJson(marks)
+      const last = spans.at(-1)
+      if (own === undefined) spans.push([key, atom ?? null, false])
+      else if (last?.[2] && last[0] === key) last[1] = `${last[1] as string}${own}`
+      else if (own !== "") spans.push([key, own, true])
+    }
+    return [attrs, spans, nodes.map(plain)]
+  }
+  return sortedJson(plain(node))
+}
+
+/** A short text of letters, digits and `-`, the same for the same text. */
+export const crdtHash = (text: string): string => `${text.length.toString(36)}-${hashOf(text).toString(36)}`
+
+function wordsIn(node: CrdtNode, words = new Map<string, number>()): Map<string, number> {
+  const text = node.text.map((one) => one.text ?? ` ${jsonOf(one.atom ?? null)} `).join("")
+  for (const [word] of text.matchAll(WORDS)) words.set(word, (words.get(word) ?? 0) + 1)
+  for (const child of node.nodes) wordsIn(child, words)
+  return words
+}
+
+function likeness(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): number {
+  let [shared, all] = [0, 0]
+  for (const [word, count] of a) {
+    all += count
+    shared += Math.min(count, b.get(word) ?? 0)
+  }
+  for (const count of b.values()) all += count
+  return all ? (2 * shared) / all : 0
+}
+
+/** A copy of `now` with the ids of the nodes of `was` it has again: those of the same content, then those that share most of their words. */
+function aligned(was: CrdtNode | undefined, now: CrdtNode): CrdtNode {
+  const olds = was?.nodes ?? []
+  const oldTexts = olds.map(crdtContent)
+  const newTexts = now.nodes.map(crdtContent)
+  const places = matched(oldTexts, newTexts, () => undefined)
+  const free = new Set(olds.keys())
+  for (const place of places) if (place !== undefined) free.delete(place)
+  const take = (index: number, place: number) => {
+    places[index] = place
+    free.delete(place)
+  }
+  const open = () => places.flatMap((place, index) => (place === undefined ? [index] : []))
+  for (const index of open()) {
+    const place = [...free].find((one) => oldTexts[one] === newTexts[index])
+    if (place !== undefined) take(index, place)
+  }
+  if (free.size * open().length <= PAIRS_MAX) {
+    const words = new Map([...free].map((place) => [place, wordsIn(olds[place]!)]))
+    const pairs = open().flatMap((index) => {
+      const own = wordsIn(now.nodes[index]!)
+      return [...words].map(([place, others]) => ({ index, place, score: likeness(others, own) }))
+    })
+    for (const { index, place, score } of pairs.sort((a, b) => b.score - a.score))
+      if (score >= ALIKE && places[index] === undefined && free.has(place)) take(index, place)
+  }
+  return {
+    ...(was?.id === undefined ? {} : { id: was.id }),
+    attrs: now.attrs,
+    text: now.text,
+    nodes: now.nodes.map((node, index) => {
+      const place = places[index]
+      return aligned(place === undefined ? undefined : olds[place], node)
+    }),
+  }
+}
+
 /** Whether `version` has every change `other` has. */
 export const crdtCovers = (version: CrdtVersion, other: CrdtVersion): boolean =>
   Object.entries(other).every(([site, end]) => (version[site] ?? 0) >= end)
@@ -402,6 +487,17 @@ export class CrdtReplica {
     })
   }
 
+  /**
+   * Takes in `tree`, a copy of the document as it was at `version` that was edited without its ids, beside what changed here since, as the
+   * changes of `site`, which has made none yet. Two replicas that take in the same one as the same site make the same changes.
+   */
+  merge(tree: CrdtNode, version: CrdtVersion, site: string): CrdtOp[] {
+    const fork = this.fork(site, version)
+    const { ops } = fork.change(aligned(fork.tree(), tree))
+    this.apply(ops)
+    return ops
+  }
+
   /** Takes back what is left of `step`: a change another site made since stays. The step given back takes the undo back. */
   undo(step: CrdtStep): { ops: CrdtOp[]; step: CrdtStep } {
     return this.#record(() => {
@@ -479,8 +575,7 @@ export class CrdtReplica {
       const item = this.#items.get(node.id!)!
       return [item.id, attrsOf(item), spansOf(item), node.nodes.map(plain)]
     }
-    const text = jsonOf(plain(this.tree()))
-    return `${text.length.toString(36)}-${hashOf(text).toString(36)}`
+    return crdtHash(jsonOf(plain(this.tree())))
   }
 
   /** The node `item` stands in: the root where nodes moved into each other at once, for the one of them moved last. */
