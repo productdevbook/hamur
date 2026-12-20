@@ -742,11 +742,11 @@ for (const [host, first, second] of [
             ),
           ).toBe("visible")
           expect(await page.evaluate<boolean>(`document.getElementById("react-counter") === null`)).toBe(true)
-          await page.evaluate(`window.scrollTo(0, document.documentElement.scrollHeight)`)
+          // The navigation scrolls to the top once its page shows, maybe after a first scroll here.
           await page.waitFor(
             () =>
               page.evaluate<string | null>(
-                `(() => { const button = document.getElementById("react-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
+                `(() => { scrollTo(0, document.documentElement.scrollHeight); const button = document.getElementById("react-counter"); if (!button) return null; button.click(); return button.textContent; })()`,
               ),
             (value) => value !== null && value !== "React 21",
             "the react island to hydrate once seen",
