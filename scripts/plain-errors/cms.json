@@ -3,6 +3,10 @@
     {
       "message": "the CDN did not purge its copies",
       "reason": "fault"
+    },
+    {
+      "message": "server.pubsub could not tell the other instances",
+      "reason": "fault"
     }
   ],
   "packages/cms/src/server/entry-writer.ts": [
