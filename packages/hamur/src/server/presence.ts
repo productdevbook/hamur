@@ -331,7 +331,11 @@ export type PresenceSource = (
 
 const localSource: PresenceSource = (topic, member, push) => processTopics.join(topic, member, push)
 
-/** How `presenceMembers` reads the list of a topic; `undefined` when no list is kept or it cannot be reached. */
+/** The refusal of a read of a list that is kept but did not answer, a 503: another try may pass. */
+export const presenceUnread = (): HamurError =>
+  createError({ status: 503, message: "The presence list cannot be read now; try again" })
+
+/** How `presenceMembers` reads the list of a topic; `undefined` where no list is kept, and `presenceUnread` thrown while it cannot be reached. */
 export type PresenceReader = (topic: string) => Promise<PresenceMember[] | undefined>
 
 let presenceSource: PresenceSource | undefined
@@ -433,7 +437,7 @@ export function presence<M extends { id: string; data?: unknown }>(
   return readPresence<M>(options.signal, (push, end) => source(topic, member, push, end))
 }
 
-/** The members of `topic` now, for a reader that does not join; `undefined` on a preset that keeps no lists, and while the list cannot be reached. */
+/** The members of `topic` now, for a reader that does not join; `undefined` on a preset that keeps no lists. Throws `presenceUnread` while the list cannot be reached. */
 export async function presenceMembers(topic: string): Promise<PresenceMember[] | undefined> {
   checkTopic(topic)
   return presetRefusal() ? undefined : presenceReader(topic)

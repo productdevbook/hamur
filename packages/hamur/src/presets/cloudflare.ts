@@ -11,6 +11,7 @@ import {
   PRESENCE_ANSWER,
   presenceFull,
   PresenceTopics,
+  presenceUnread,
   readPresence,
   setPresenceSource,
   type PresenceMember,
@@ -300,7 +301,7 @@ const presenceInObject: PresenceSource = (topic, member, push, end) => {
   }
 }
 
-/** `presenceMembers` on `"durable"` asks the RPC of the `"hamur"` object, which keeps the only lists; `undefined` without the binding, and when the object fails or does not answer in time. */
+/** `presenceMembers` on `"durable"` asks the RPC of the `"hamur"` object, which keeps the only lists; `undefined` without the binding, and `presenceUnread` when the object fails or does not answer in time. */
 const readInObject: PresenceReader = async (topic) => {
   const namespace = socketNamespace(isolateEnv)
   if (!namespace) return undefined
@@ -308,10 +309,10 @@ const readInObject: PresenceReader = async (topic) => {
   try {
     return await Promise.race([
       namespace.get(namespace.idFromName(DEFAULT_OBJECT)).presenceMembers(topic),
-      new Promise<undefined>((resolve) => (timer = setTimeout(resolve, PRESENCE_ANSWER, undefined))),
+      new Promise<never>((_, reject) => (timer = setTimeout(reject, PRESENCE_ANSWER))),
     ])
   } catch {
-    return undefined
+    throw presenceUnread()
   } finally {
     clearTimeout(timer)
   }

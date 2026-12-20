@@ -1688,7 +1688,7 @@ describe("a WebSocket route in a cloudflare build", () => {
     }
   }, 120_000)
 
-  test("a server file that imports subscribe or presence, with no socket route, binds HAMUR_WS, exports HamurWebSocket and turns on enable_request_signal; a type-only import or a word in a comment does not", async () => {
+  test("a server file or a module's door that imports subscribe or presence, with no socket route, binds HAMUR_WS, exports HamurWebSocket and turns on enable_request_signal; a type-only import or a word in a comment does not", async () => {
     const page = { "app/pages/index.ts": `export default () => "home";` }
     const member = await createApp(
       {
@@ -1705,6 +1705,14 @@ describe("a WebSocket route in a cloudflare build", () => {
         "server/live.ts": `import { defineHandler, subscribe } from "hamur/server";\nexport const docEvents = defineHandler({ live: true, async *handler(input, { signal }) { yield null; for await (const message of subscribe(input.topic, { signal })) yield message; } });\n`,
       },
       `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare" }));`,
+    )
+    const module = await createApp(
+      {
+        ...page,
+        "modules/live/module.ts": `import { addServer, defineModule } from "hamur/kit";\nexport default defineModule({ meta: { name: "live" }, setup() { addServer(import.meta.dir + "/server.ts"); } });\n`,
+        "modules/live/server.ts": `import { defineServer, presence } from "hamur/server";\nexport default defineServer({});\n`,
+      },
+      `import live from "./modules/live/module.ts";\nimport { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "cloudflare", use: [live()] }));`,
     )
     const none = await createApp(
       {
@@ -1725,6 +1733,10 @@ describe("a WebSocket route in a cloudflare build", () => {
       const members = await wrangler(member)
       expect(members.durable_objects).toEqual({ bindings: [{ name: "HAMUR_WS", class_name: "HamurWebSocket" }] })
       expect(members.compatibility_flags).toEqual(["nodejs_compat", "enable_request_signal"])
+      await build(await createContext({ rootDir: module.root }))
+      const added = await wrangler(module)
+      expect(added.durable_objects).toEqual({ bindings: [{ name: "HAMUR_WS", class_name: "HamurWebSocket" }] })
+      expect(added.compatibility_flags).toEqual(["nodejs_compat", "enable_request_signal"])
       await build(await createContext({ rootDir: none.root }))
       const plain = await wrangler(none)
       expect([plain.durable_objects, plain.migrations]).toEqual([undefined, undefined])
@@ -1733,6 +1745,7 @@ describe("a WebSocket route in a cloudflare build", () => {
     } finally {
       await reader.cleanup()
       await member.cleanup()
+      await module.cleanup()
       await none.cleanup()
     }
   }, 120_000)
@@ -2662,7 +2675,10 @@ describe("presence on cloudflare joins the list the HamurWebSocket object holds"
     const bob = listsOf(object.presence("room", { id: "bob" }))
     expect((await lists.next()).value).toEqual([{ id: "ada" }, { id: "bob" }])
     expect(await presenceMembers("room")).toEqual([{ id: "ada" }, { id: "bob" }])
-    expect(await presenceMembers("unreachable")).toBeUndefined()
+    expect(await presenceMembers("unreachable").catch(({ status, message }) => [status, message])).toEqual([
+      503,
+      "The presence list cannot be read now; try again",
+    ])
     stop.abort()
     expect(await lists.next()).toEqual({ done: true, value: undefined })
     await Bun.sleep(10)
