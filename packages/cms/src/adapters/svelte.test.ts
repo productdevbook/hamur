@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { join } from "node:path"
 import type { RenderContext } from "hamur/adapter"
 import { compileSvelte, compileSvelteModule } from "../../../adapter-svelte/src/plugin.ts"
-import { canonical, FORM } from "./test/support.ts"
+import { canonical, COMMENTS, FORM } from "./test/support.ts"
 
 const adapter = join(import.meta.dir, "../../../adapter-svelte")
 
@@ -30,7 +30,7 @@ Bun.plugin({
 const { render } = await import("../../../adapter-svelte/src/runtime/server.ts")
 const { default: Page } = await import("./test/FormPage.svelte")
 
-test("the form has the markup of every library, and nothing is drawn for a form without fields", async () => {
+test("the form and the comments have the markup of every library, and nothing is drawn where there is nothing to show", async () => {
   const context = {
     url: new URL("http://localhost/"),
     route: { path: "/" },
@@ -42,5 +42,7 @@ test("the form has the markup of every library, and nothing is drawn for a form 
     baseURL: "/",
     href: (to: string) => to,
   } as unknown as RenderContext
-  expect(canonical(String((await render(context)).body))).toBe(`<main>${FORM}</main><footer></footer>`)
+  expect(canonical(String((await render(context)).body))).toBe(
+    `<main>${FORM}</main><footer></footer> <section>${COMMENTS}</section><aside></aside>`,
+  )
 })
