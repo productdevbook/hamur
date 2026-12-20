@@ -748,7 +748,7 @@ A `ReadGrant` is the right to read the published entries of one collection, `{ c
 
 ### `SEARCH_FORMAT`
 
-A string that names how `searchIndexOf` cuts pages: the version of the index, the tags it leaves out and the heading levels it starts a section at, `"1:pre:1-6"`. Keep it beside a stored index and build the index again when it is another.
+A string that names how `searchIndexOf` cuts pages: the version of the index, the tags it leaves out, the heading levels it starts a section at and that the links of `markdown.headingLinks` are no text, `"1:pre:1-6:unlinked"`. Keep it beside a stored index and build the index again when it is another.
 
 ### `SearchIndex`
 

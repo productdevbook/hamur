@@ -1,4 +1,5 @@
-import type { MdNode } from "hamur/markdown"
+import type { MdNode, MdRoot } from "hamur/markdown"
+import { withoutHeadingLinks } from "hamur/markdown/internal"
 import { QueryError, type CollectionQueryBuilder } from "./query.ts"
 
 export type HeadingTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
@@ -90,8 +91,9 @@ export interface SectionedPage {
   body: readonly unknown[]
 }
 
-/** Splits one page at the headings in `[min, max]`; the text before the first one is a section with the page's own title. */
+/** Splits one page at the headings in `[min, max]`; the text before the first one is a section with the page's own title. The link `markdown.headingLinks` gives a heading is no text of it. */
 export function sectionsOf(page: SectionedPage, { ignored, min, max }: ResolvedSectionOptions): SearchSection[] {
+  const body: readonly unknown[] = withoutHeadingLinks(page.body as unknown as MdRoot)
   const out: SearchSection[] = []
   const stack: Array<{ depth: number; text: string }> = []
   let current = {
@@ -107,8 +109,8 @@ export function sectionsOf(page: SectionedPage, { ignored, min, max }: ResolvedS
     if (!current.lead || content !== "" || (current.title !== "" && min > 1))
       out.push({ id: current.id, title: current.title, titles: current.titles, content, level: current.level })
   }
-  for (let i = 2; i < page.body.length; i++) {
-    const node = page.body[i] as MdNode
+  for (let i = 2; i < body.length; i++) {
+    const node = body[i] as MdNode
     const depth = typeof node === "string" ? 0 : Number(HEADING.exec(node[0])?.[1] ?? 0)
     if (depth >= min && depth <= max) {
       const element = node as Exclude<MdNode, string>
