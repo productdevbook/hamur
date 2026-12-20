@@ -261,17 +261,20 @@ export function startPubsub(options: PubsubOptions): Pubsub {
     for (const resolve of waiting.splice(0)) resolve()
   }
 
-  async function send(channel: string, body: string): Promise<void> {
+  /** Resolves with how many clients the message reached, `undefined` when it was not sent or Redis does not say. */
+  async function send(channel: string, body: string): Promise<number | undefined> {
     const client = publisher
-    if (!client?.connected) return
+    if (!client?.connected) return undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      await Promise.race([
+      const reached = await Promise.race([
         client.publish(channel, body),
         new Promise<void>((resolve) => (timer = setTimeout(resolve, SEND_TIMEOUT))),
       ])
+      return typeof reached === "number" ? reached : undefined
     } catch {
       // the connection is going; `closed` of the client starts the retry, and this message reaches the local peers only
+      return undefined
     } finally {
       clearTimeout(timer)
     }
@@ -298,14 +301,17 @@ export function startPubsub(options: PubsubOptions): Pubsub {
     },
   }
   const presenceRelay = {
-    send(topic: string, members: PresenceMember[], sync: boolean) {
+    async send(topic: string, members: PresenceMember[], sync: boolean) {
       let body: string
       try {
         body = JSON.stringify(sync ? { i: id, m: members, s: true } : { i: id, m: members })
       } catch {
-        return
+        return undefined
       }
-      if (body.length <= MAX_MESSAGE) void send(presencePrefix + topic, body)
+      if (body.length > MAX_MESSAGE) return undefined
+      const reached = await send(presencePrefix + topic, body)
+      // this instance listens on the topics it uses, so it is one of them
+      return reached === undefined ? undefined : reached - 1
     },
     use(topic: string, used: boolean) {
       if (used) presenceTopics.add(topic)
@@ -322,8 +328,9 @@ export function startPubsub(options: PubsubOptions): Pubsub {
         .catch(() => {})
     },
   }
-  const broadcast = (call: CacheInvalidation, args: unknown[]) =>
-    send(cacheChannel, JSON.stringify({ i: id, call, args }))
+  const broadcast = async (call: CacheInvalidation, args: unknown[]) => {
+    await send(cacheChannel, JSON.stringify({ i: id, call, args }))
+  }
   setTopicRelay(relay)
   setCacheBroadcast(broadcast)
   setPresenceRelay(presenceRelay)

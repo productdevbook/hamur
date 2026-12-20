@@ -154,51 +154,52 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
               saved,
               removed,
             }).element
-          : page.name === "comments"
-            ? commentsPage(context).element
-            : page.name === "media" && media
-              ? mediaPage({ ...context, media }).element
-              : page.name === "menus"
-                ? menusPage(context).element
-                : page.name === "redirects"
-                  ? redirectsPage(context).element
-                  : page.name === "trash"
-                    ? trashPage({ ...context, collections: state.collections }).element
-                    : page.name === "audit"
-                      ? auditPage(context).element
-                      : page.name === "revisions"
-                        ? revisionsPage({ ...context, collection: page.collection, id: page.id }).element
-                        : page.name === "users"
-                          ? usersPage({ ...context, noInvites: state.noInvites }).element
-                          : page.name === "settings"
-                            ? settingsPage({
-                                doc,
-                                api,
-                                editable: state.can.includes("Cms::settings"),
-                                collections: state.collections,
-                                domains: state.domains === true,
-                                exports: state.exports === true,
-                                zoned: (timeZone) => void (state.timeZone = timeZone),
-                              }).element
-                            : collection && page.name === "list"
-                              ? (isForm(collection.schema) ? submissionsPage : listPage)({ ...context, collection })
-                                  .element
-                              : collection && (page.name === "entry" || page.name === "new")
-                                ? editor(
-                                    editorPage({
-                                      ...context,
-                                      collection,
-                                      blocks: state.blocks,
-                                      markdown: state.markdown === true,
-                                      media,
-                                      ...(page.name === "entry" ? { id: page.id } : {}),
-                                      created: (path) => {
-                                        if (own !== shows) return
-                                        view.history.replaceState(null, "", `${state.base}${path}`)
-                                        address = view.location.href
-                                      },
-                                    }),
-                                  )
+          : page.name === "media" && media
+            ? mediaPage({ ...context, media }).element
+            : page.name === "menus"
+              ? menusPage(context).element
+              : page.name === "redirects"
+                ? redirectsPage(context).element
+                : page.name === "trash"
+                  ? trashPage({ ...context, collections: state.collections }).element
+                  : page.name === "audit"
+                    ? auditPage(context).element
+                    : page.name === "revisions"
+                      ? revisionsPage({ ...context, collection: page.collection, id: page.id }).element
+                      : page.name === "users"
+                        ? usersPage({ ...context, noInvites: state.noInvites }).element
+                        : page.name === "settings"
+                          ? settingsPage({
+                              doc,
+                              api,
+                              editable: state.can.includes("Cms::settings"),
+                              collections: state.collections,
+                              domains: state.domains === true,
+                              exports: state.exports === true,
+                              zoned: (timeZone) => void (state.timeZone = timeZone),
+                            }).element
+                          : collection && page.name === "list"
+                            ? (isForm(collection.schema) ? submissionsPage : listPage)({ ...context, collection })
+                                .element
+                            : collection && (page.name === "entry" || page.name === "new")
+                              ? editor(
+                                  editorPage({
+                                    ...context,
+                                    fetcher,
+                                    collection,
+                                    blocks: state.blocks,
+                                    markdown: state.markdown === true,
+                                    media,
+                                    ...(page.name === "entry" ? { id: page.id } : {}),
+                                    created: (path) => {
+                                      if (own !== shows) return
+                                      view.history.replaceState(null, "", `${state.base}${path}`)
+                                      address = view.location.href
+                                    },
+                                  }),
+                                )
+                              : page.name === "comments"
+                                ? commentsPage(context).element
                                 : el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."])
     main.replaceChildren(shown)
   }

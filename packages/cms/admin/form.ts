@@ -35,6 +35,12 @@ export interface Control extends Input {
   refuse(issues: readonly Issue[]): void
 }
 
+/** The form of an entry's `data`. */
+export interface EntryForm extends Control {
+  /** Puts another value into the field `name`, as if the form had opened with it; the element that shows the field now, if one does. */
+  put(name: string, value: unknown): HTMLElement | undefined
+}
+
 /** A text of a document that is not in a list, a quote or another block. */
 export interface DocumentText {
   id: number
@@ -249,20 +255,22 @@ export function codeControl(ctx: FormContext, id: string, value: unknown, note =
 }
 
 /** A fieldset of the group's fields; keys of `value` the schema does not name are kept as they are. */
-function groupControl(ctx: FormContext, field: Group, value: unknown, legend?: string): Control {
-  const data = isObject(value) ? value : {}
-  const children = field.properties.map(
-    ([key, schema]) =>
-      [key, fieldControl(ctx, schema, data[key], labelOf(schema, key), field.required.includes(key))] as const,
-  )
-  for (const [key, child] of children) child.element.dataset.cmsField = key
+function groupControl(ctx: FormContext, field: Group, value: unknown, legend?: string): EntryForm {
+  const data = isObject(value) ? { ...value } : {}
+  const childOf = (key: string, schema: JsonSchema) => {
+    const child = fieldControl(ctx, schema, data[key], labelOf(schema, key), field.required.includes(key))
+    child.element.dataset.cmsField = key
+    return child
+  }
+  const children = new Map(field.properties.map(([key, schema]) => [key, childOf(key, schema)]))
   const element = el(ctx.doc, "fieldset", { class: "cms-group" }, [
     ...(legend === undefined ? [] : [el(ctx.doc, "legend", {}, [legend])]),
-    ...children.map(([, child]) => child.element),
+    ...[...children.values()].map((child) => child.element),
   ])
-  const named = new Set(field.properties.map(([key]) => key))
   const read = () => {
-    const result: Record<string, unknown> = Object.fromEntries(Object.entries(data).filter(([key]) => !named.has(key)))
+    const result: Record<string, unknown> = Object.fromEntries(
+      Object.entries(data).filter(([key]) => !children.has(key)),
+    )
     for (const [key, child] of children) {
       const next = child.value()
       if (next !== undefined) result[key] = next
@@ -272,9 +280,19 @@ function groupControl(ctx: FormContext, field: Group, value: unknown, legend?: s
   const line = refusalLine(ctx.doc, element)
   const refuse = (issues: readonly Issue[]) => {
     for (const [key, child] of children) child.refuse(issuesAt(issues, key))
-    line(issues.filter(({ path }) => !named.has(path[0] as string)))
+    line(issues.filter(({ path }) => !children.has(path[0] as string)))
   }
-  return { element, value: read, refuse }
+  const put = (key: string, next: unknown) => {
+    if (next === undefined) delete data[key]
+    else data[key] = next
+    const schema = field.properties.find(([name]) => name === key)?.[1]
+    if (!schema) return undefined
+    const child = childOf(key, schema)
+    children.get(key)!.element.replaceWith(child.element)
+    children.set(key, child)
+    return child.element
+  }
+  return { element, value: read, refuse, put }
 }
 
 /** A list of sub-forms of `item`, each moved up or down or removed, and one added at the end. */
@@ -408,9 +426,20 @@ export function fieldControl(
 }
 
 /** The form of an entry's `data` from its collection's JSON Schema; a schema that is no object of fields shows the data as JSON. */
-export function entryForm(ctx: FormContext, schema: JsonSchema, data: Record<string, unknown>): Control {
+export function entryForm(ctx: FormContext, schema: JsonSchema, data: Record<string, unknown>): EntryForm {
   const field = fieldOf(schema)
   if (field.kind === "group") return groupControl(ctx, field, data)
   const id = nextId()
-  return labelled(ctx, id, "Data", schema, codeControl(ctx, id, data))
+  let now = data
+  const control = labelled(ctx, id, "Data", schema, codeControl(ctx, id, data))
+  return {
+    ...control,
+    value: () => now,
+    put: (name, value) => {
+      const { [name]: _, ...rest } = now
+      now = value === undefined ? rest : { ...rest, [name]: value }
+      control.element.querySelector(`#${id}`)!.textContent = JSON.stringify(now, null, 2)
+      return undefined
+    },
+  }
 }

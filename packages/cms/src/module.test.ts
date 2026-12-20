@@ -621,9 +621,9 @@ test(
     expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
       `import { adminApi, adminPage, mediaFile, mediaUpload } from "./a.ts";\nexport { adminFrames } from "./a.ts";\nexport { ${CONTENT_HANDLERS} } from "./e.ts";`,
     )
-    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" })).not.toContain(
-      "cmsAdmin",
-    )
+    const paths = { tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" }
+    expect(cmsDoor(paths)).not.toMatch(/cmsAdmin|presence/)
+    expect(cmsDoor(paths, undefined, {}, true)).toContain('import { defineServer, presence } from "hamur/server";')
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
     expect(await fixed.vfs.source("#hamur/cms/admin", "server")).toContain('export const connection = "default";')

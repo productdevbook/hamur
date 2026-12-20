@@ -25,6 +25,8 @@ export interface LivePreviewContext {
   /** While a save runs no value is read, since the answer names its issues by the places in what was sent. */
   isBusy(): boolean
   failed(answer: Answer<unknown> & { ok: false }): void
+  /** The page edits a text of the field `name`, a key of `data` or `body`. */
+  placed(name: string): void
 }
 
 /** The fields of the entry as the form holds them, each as JSON. */
@@ -33,6 +35,8 @@ export type Fields = ReadonlyMap<string, string>
 export interface LivePreview {
   open(): Promise<void>
   fields(): Fields
+  /** The field, a key of `data` or `body`, whose text is open for an edit on the page; the form has what is typed there only with the next key. */
+  placed(): string | undefined
   /** Tells the page of what changed since it was told last. */
   sync(): void
   /** `fields` are stored now; with `isMoved` the entry has another path than before, so the panel opens its page again. */
@@ -130,6 +134,11 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     return isText ? control.element.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea") : null
   }
 
+  const nameOf = (field: string) => /^[^.[]*/.exec(field)![0]
+  /** Whether the field is read-only now, as another member edits it. */
+  const isLocked = (field: string) =>
+    (BLOCK.test(field) ? body?.element : controlOf(field)?.element)?.closest("[data-cms-locked]") != null
+
   const focus = (field: string) => {
     const index = BLOCK.exec(field)?.[1]
     if (body && (field === "body" || index !== undefined)) return body.texts?.focus(Number(index ?? 0))
@@ -140,6 +149,7 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
 
   /** Has the page edit `field` where it is; false for one that is no plain text and no text of the body. */
   const place = (field: string): boolean => {
+    if (isLocked(field)) return false
     const index = BLOCK.exec(field)?.[1]
     const text = index === undefined ? undefined : body?.texts?.at(Number(index))
     const value: PlacedValue | undefined = text?.inline ?? textInput(field)?.value
@@ -147,11 +157,16 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
     sync()
     placed = text ? { field, block: text.id } : { field }
     post!({ type: "hamur-cms:place", entry: entryName(), field, value })
+    ctx.placed(nameOf(field))
     return true
   }
 
   const take = (field: string, value: PlacedValue) => {
     if (placed?.field !== field) return
+    if (isLocked(field)) {
+      placed = undefined
+      return focus(field)
+    }
     const { block } = placed
     if (block !== undefined) {
       if (Array.isArray(value) && !documentProblem([...EMPTY, ["p", {}, ...value]], []))
@@ -247,6 +262,8 @@ export function livePreview(ctx: LivePreviewContext): LivePreview {
   return {
     open,
     fields,
+    // The edit on the page ends as the frame loses the focus.
+    placed: () => (placed && doc.activeElement?.localName === "iframe" ? nameOf(placed.field) : undefined),
     sync,
     saved(now, isMoved) {
       stored = now
