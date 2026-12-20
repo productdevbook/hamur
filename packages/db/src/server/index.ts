@@ -19,6 +19,8 @@ export function openDatabase(
 ): Database {
   return opened.open(name, connection, options)
 }
+export { migrate, migrationStatus } from "../runtime/migrate.ts"
+export type { MigrateOptions, Migration, MigrationState } from "../runtime/migrate.ts"
 export { cursorQuery, offsetQuery } from "./page.ts"
 export { tableEntities } from "./table-entities.ts"
 export { defineFactory } from "./define-factory.ts"

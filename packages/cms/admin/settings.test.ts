@@ -39,7 +39,7 @@ async function mount(feeds: unknown[], editable = true, refuse?: string | string
     { name: "news", type: "page" as const, schema: { title: "The news" } },
     { name: "authors", type: "data" as const, schema: {} },
   ]
-  const page = settingsPage({ doc, api, editable, collections })
+  const page = settingsPage({ doc, api, editable, collections, files: ["guides"] })
   doc.body.replaceChildren(page.element)
   await page.loaded
   return writes
@@ -233,6 +233,48 @@ test("the page takes no edit and no second save while one runs, so its answer re
   expect([page.hasAttribute("inert"), writes.length]).toEqual([false, 1])
 })
 
+test("the theme and the extensions are sent when they changed; a theme the app dropped stays until another is chosen", async () => {
+  const writes: unknown[] = []
+  const stored = {
+    feeds: [],
+    theme: "gone",
+    themes: ["paper", "ink"],
+    extensions: ["shop"],
+    installed: ["shop", "seo"],
+  }
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) writes.push(JSON.parse(String(init.body)))
+    return Response.json({ ...stored, version: 4 + writes.length })
+  })
+  const panel = doc.createElement("section")
+  panel.id = "own-panel"
+  const page = settingsPage({ doc, api, editable: true, collections: [], panels: () => [panel] })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  expect(doc.getElementById("own-panel")).not.toBeNull()
+  const selectOf = (label: string) =>
+    doc.getElementById(
+      all<HTMLLabelElement>("label").find(({ textContent }) => textContent === label)!.htmlFor,
+    ) as HTMLSelectElement
+  const theme = selectOf("Theme")
+  expect(theme.selectedOptions[0]!.textContent).toBe("gone (not in the app)")
+  press("Save")
+  await settle()
+  theme.value = [...theme.options].find(({ textContent }) => textContent === "ink")!.value
+  theme.dispatchEvent(new window.Event("change", { bubbles: true }) as never)
+  const extensions = selectOf("Extensions")
+  for (const option of extensions.options) option.selected = option.textContent === "seo"
+  extensions.dispatchEvent(new window.Event("change", { bubbles: true }) as never)
+  press("Save")
+  await settle()
+  expect(writes).toEqual([
+    { version: 4, feeds: [] },
+    { version: 5, feeds: [], theme: "ink", extensions: ["seo"] },
+  ])
+  await mount([])
+  expect(all("label").map(({ textContent }) => textContent)).not.toContain("Theme")
+})
+
 test("the address of the forms' mail is sent once it is changed, null when it is emptied, and a refusal shows beside its field", async () => {
   const message = 'settings.formsTo must be one address, such as "ada@example.com", or null (got "ada")'
   const writes = await mount([], true, message)
@@ -248,5 +290,32 @@ test("the address of the forms' mail is sent once it is changed, null when it is
     { version: 4, feeds: [], formsTo: "ada@a.test" },
     { version: 5, feeds: [] },
     { version: 6, feeds: [], formsTo: null },
+  ])
+})
+
+test("the collections that take comments and who may send one are sent once they are changed, and a refusal shows beside them", async () => {
+  const message = 'settings.comments.collections: no collection "news" with entries on this site'
+  const writes = await mount([], true, message)
+  const fields = all("select").slice(-2) as HTMLSelectElement[]
+  const [collections, from] = fields as [HTMLSelectElement, HTMLSelectElement]
+  expect([...collections.options].map(({ textContent }) => textContent)).toEqual([
+    "posts",
+    "The news",
+    "authors",
+    "guides",
+  ])
+  expect([...from.options].map(({ textContent }) => textContent)).toEqual(["Signed-in users", "Everyone"])
+  collections.options[1]!.selected = true
+  from.options[1]!.selected = true
+  for (const error of [message, undefined, undefined]) {
+    press("Save")
+    await settle()
+    if (error !== undefined) expect(all(".cms-error").map(({ textContent }) => textContent)).toContain(message)
+  }
+  const comments = { collections: ["news"], guests: true }
+  expect(writes.map(({ body }) => body)).toEqual([
+    { version: 4, feeds: [], comments },
+    { version: 4, feeds: [], comments },
+    { version: 5, feeds: [] },
   ])
 })

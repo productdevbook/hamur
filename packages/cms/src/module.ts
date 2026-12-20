@@ -21,7 +21,7 @@ import type { CmsOptions, ResolvedCmsOptions } from "./types.ts"
 export const resolvedOptions = new WeakMap<HamurContext, ResolvedCmsOptions>()
 
 export default defineModule<CmsOptions>({
-  meta: { name: "cms" },
+  meta: { name: "cms", hooks: ["cms:extensions"] },
   async setup(input, hamur) {
     const options = resolveOptions(input)
     requireModules()

@@ -169,6 +169,18 @@ test("another filter starts at its first page", async () => {
   expect(more.hidden).toBe(true)
 })
 
+test("a status saved after another list was read is read again", async () => {
+  const { calls, answer } = await mountSlow()
+  await choose(doc.body.querySelector<HTMLSelectElement>('[data-message="m1"] select')!, "done")
+  await choose(filter(), "new")
+  await answer(1)
+  expect(calls).toEqual(["PATCH /m1", "GET ?status=new"])
+  await answer()
+  expect(calls).toEqual(["PATCH /m1", "GET ?status=new", "GET ?status=new"])
+  await answer()
+  expect(shown()).toEqual(["m2"])
+})
+
 test("a list read before a message was deleted does not bring it back", async () => {
   const { calls, answer } = await mountSlow()
   await choose(filter(), "new")

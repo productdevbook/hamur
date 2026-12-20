@@ -1304,7 +1304,7 @@ export async function restoreEntry(
 
 /**
  * Deletes an entry from the trash: its audit row and its row in `cms_deletes`, which keeps the delete for the sweep until it is
- * announced, then the row; its revisions stay until `cms:purge` removes them `cms.retentionDays` later.
+ * announced, then its comments and the row; its revisions stay until `cms:purge` removes them `cms.retentionDays` later.
  */
 export async function deleteEntry(
   writer: Writer,
@@ -1332,9 +1332,14 @@ export async function deleteEntry(
     (bind) =>
       `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) SELECT tenant_id, collection, id, version, announced_version FROM cms_entries WHERE ${guard(bind)}`,
   )
+  const comments = statement(
+    (bind) =>
+      `DELETE FROM cms_comments WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(collection)} AND entry_id = ${bind(id)} AND EXISTS (SELECT 1 FROM cms_entries WHERE ${guard(bind)})`,
+  )
   const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
   const typing = dropTyping({ tenant, collection, id }, guard)
-  const steps = [audit, pending, typing, remove, dropUsage(tenant, collection, id)].map((step) => db.run`${step}`)
+  const usage = dropUsage(tenant, collection, id)
+  const steps = [audit, pending, comments, typing, remove, usage].map((step) => db.run`${step}`)
   const written = await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
   if (written.at(-2)!.changes === 0)
     throw await refusal(

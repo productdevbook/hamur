@@ -190,15 +190,16 @@ test("two sessions in one entry see each other and the field each holds; a save 
   expect(await save("bob", { data: { title: "Mine", summary: "Short" } })).toEqual([200, { version: 2 }])
 })
 
-test("a save of other fields passes, and so does one of the holder; the path is held by its name, the body by nobody", async () => {
+test("a save of other fields passes, and so does one of the holder; the body and the path are held by their names, whether a save sends the body or what was typed in it", async () => {
   await tab("ada", "title")
   expect(await save("bob", { data: { title: "Hello", summary: "Long" } })).toEqual([200, { version: 2 }])
   expect(await save("ada", { data: { title: "Hers", summary: "Long" } }, 2)).toEqual([200, { version: 3 }])
-  const both = await tab("ada", ["body", "path"])
-  await both.shows({ others: [], holds: ["path"] })
-  expect(await save("bob", { body: ["root", {}, ["p", {}, "Mine"]] }, 3)).toEqual([200, { version: 4 }])
-  expect(await save("bob", { path: "/mine" }, 4)).toEqual([409, { message: '"path" is being edited by Ada' }])
-  expect(await save("bob", { path: "/hello/" }, 4)).toEqual([200, { version: 5 }])
+  await tab("ada", ["body", "path"])
+  const held = [409, { message: '"body" is being edited by Ada' }]
+  expect(await save("bob", { body: ["root", {}, ["p", {}, "Mine"]] }, 3)).toEqual(held)
+  expect(await save("bob", { typing: { doc: "any", changes: [{}] } }, 3)).toEqual(held)
+  expect(await save("bob", { path: "/mine" }, 3)).toEqual([409, { message: '"path" is being edited by Ada' }])
+  expect(await save("bob", { path: "/hello/" }, 3)).toEqual([200, { version: 4 }])
 })
 
 test("another version is the refusal of a save before any hold", async () => {

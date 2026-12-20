@@ -17,7 +17,7 @@ export const PRESENCE_LIFE = 45_000
 /** A field whose holder stored nothing for this long is held no more: the next member who edits it takes it. */
 export const HOLD_LIFE = 15 * 60_000
 
-/** Another member who has the entry open, and the fields they hold: keys of `data` and `path`. */
+/** Another member who has the entry open, and the fields they hold: keys of `data`, `body` and `path`. */
 export interface EntryEditor {
   name: string
   fields: string[]
@@ -228,15 +228,16 @@ export async function tellEntry(entry: EntryKey, user: string, sender: string, m
   }
 }
 
-function* changedFields({ data, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
+function* changedFields({ data, body, typing, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
   if (data)
     for (const field of new Set([...Object.keys(data), ...Object.keys(entry.data)]))
       if (!sameField(data[field], entry.data[field])) yield field
+  if (typing?.changes.length || (body !== undefined && !sameField(body, entry.body))) yield "body"
   if (path !== undefined && (path === null ? null : withoutSlash(path)) !== entry.path) yield "path"
 }
 
 /**
- * Throws the 409 of a save by `user` that changes a field another member holds; nobody holds the body. Nothing is refused where the list
+ * Throws the 409 of a save by `user` that changes a field another member holds. Nothing is refused where the list
  * cannot be read: the version of the entry is what keeps a save from writing over another.
  */
 export async function refuseHeld(

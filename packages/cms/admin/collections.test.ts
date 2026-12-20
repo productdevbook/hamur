@@ -4,7 +4,7 @@ import type { ListedCollection } from "../src/server/admin/api.ts"
 import { schemaProblem } from "../src/server/json-schema.ts"
 import { createApi } from "./api.ts"
 import { pageOf } from "./app.ts"
-import { collectionsPage } from "./collections.ts"
+import { collectionsPage, type CollectionsContext } from "./collections.ts"
 
 const { window } = new JSDOM("<!doctype html><body></body>", { url: "https://a.test/admin/collections" })
 const doc = window.document as unknown as Document
@@ -37,7 +37,13 @@ const events: ListedCollection = {
 }
 const posts: ListedCollection = { ...events, name: "posts", app: true, version: null }
 
-async function mount(items: ListedCollection[], editable = true, refuse?: string, sure = true) {
+async function mount(
+  items: ListedCollection[],
+  editable = true,
+  refuse?: string,
+  sure = true,
+  kinds: CollectionsContext["kinds"] = [],
+) {
   const writes: Array<{ method: string; url: string; body: Record<string, unknown> }> = []
   const saved: ListedCollection[] = []
   const removed: string[] = []
@@ -53,6 +59,7 @@ async function mount(items: ListedCollection[], editable = true, refuse?: string
     doc,
     api,
     editable,
+    kinds,
     saved: (collection) => void saved.push(collection),
     removed: (name) => void removed.push(name),
     confirm: (question) => {
@@ -294,8 +301,32 @@ test("New collection makes one and opens its form", async () => {
   expect(saved[0]).toMatchObject({ name: "events", version: 1, app: false })
 })
 
-test("New form makes a form, which has no type, no singleton and the kinds of field a visitor can fill", async () => {
-  const { writes, saved } = await mount([])
+test("a field type of an extension is a kind, whose new field starts from its schema", async () => {
+  const writes: Array<{ schema: { properties: Record<string, unknown> } }> = []
+  const tinted = { type: "string", title: "Tint", "x-hamur-cms": "color" }
+  const own = { ...events, schema: { type: "object", properties: { tint: tinted } } }
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (!init.method) return Response.json({ items: [own] })
+    writes.push(JSON.parse(String(init.body)))
+    return Response.json({ name: "events", version: 4 })
+  })
+  const kinds = [["color", "Color", { type: "string", maxLength: 7, "x-hamur-cms": "color" }]] as const
+  const page = collectionsPage({ doc, api, editable: true, kinds })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  const [select] = labelled<HTMLSelectElement>(section("events"), "Kind")
+  expect(select!.selectedOptions[0]!.textContent).toBe("Color")
+  await press(section("events"), "Add field")
+  labelled(section("events"), "Field name").at(-1)!.value = "border"
+  const added = labelled<HTMLSelectElement>(section("events"), "Kind").at(-1)!
+  added.value = [...added.options].find(({ textContent }) => textContent === "Color")!.value
+  added.dispatchEvent(new window.Event("change") as unknown as Event)
+  await press(section("events"), "Save")
+  expect(writes[0]!.schema.properties).toEqual({ tint: tinted, border: kinds[0][2] })
+})
+
+test("New form makes a form, which has no type, no singleton and the kinds of field a visitor can fill, none of an extension", async () => {
+  const { writes, saved } = await mount([], true, undefined, true, [["acme-color", "Color", { type: "string" }]])
   labelled(doc.body, "Collection name")[0]!.value = "contact"
   await press(doc.body, "New form")
   expect(writes[0]).toMatchObject({

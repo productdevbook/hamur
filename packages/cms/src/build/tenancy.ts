@@ -46,6 +46,7 @@ export function setupTenancy(options: ResolvedCmsOptions, hamur: HamurContext): 
         `export const admin = ${JSON.stringify(`${baseURL.replace(/\/+$/, "")}${admin.path}`)};`,
         `export const tenancy = ${JSON.stringify(adminTenancy(options))};`,
         `export const limits = ${JSON.stringify(planLimits(options))};`,
+        `export const themes = ${JSON.stringify(options.themes)};`,
         "export const login = redirect.login;",
         "",
       ].join("\n"),

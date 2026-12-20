@@ -2976,7 +2976,7 @@ function suite(
     })
 
     if (options.batches)
-      test("every write is one batch: the row, its revision and audit, its media usage where the content changes, and the count of the entries where it moves", async () => {
+      test("every write is one batch: the row, its revision and audit, its media usage where the content changes, its comments where it is deleted for good, and the count of the entries where it moves", async () => {
         options.batches!.length = 0
         await createEntry(writer(), "posts", post("a"))
         await updateEntry(writer(), "posts", "a", { version: 1, data: { title: "b" } })
@@ -2984,7 +2984,7 @@ function suite(
         expect(options.batches).toEqual([6, 4])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([6, 4, 5, 5])
+        expect(options.batches).toEqual([6, 4, 5, 6])
       })
   })
 }

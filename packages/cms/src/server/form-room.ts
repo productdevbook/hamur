@@ -36,17 +36,17 @@ export function nextMark({ count, max }: Room, told: number): number {
 export const markMetric = async (form?: string): Promise<string> =>
   form === undefined ? "forms" : `forms:${(await sha256Hex(form)).slice(0, 32)}`
 
-/** Moves a mark of the site's `form`; false when another request moved it first, which then tells the owner. */
+/** Moves a mark of the site, or of its `form` while that is there; false when another request moved it first, which then tells the owner. */
 export async function moveMark(
   db: Database,
-  { tenant, form, metric }: { tenant: string; form: string; metric: string },
+  { tenant, form, metric }: { tenant: string; form?: string; metric: string },
   from: number,
   to: number,
 ): Promise<boolean> {
   if (from === 0)
     await db.run`${statement(
       (bind, dialect) =>
-        `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_usage (tenant_id, metric, value) SELECT tenant_id, ${bindAs(bind, dialect, metric, "text")}, 0 FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
+        `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_usage (tenant_id, metric, value) SELECT ${form === undefined ? "id" : "tenant_id"}, ${bindAs(bind, dialect, metric, "text")}, 0 FROM ${form === undefined ? `cms_tenants WHERE id = ${bind(tenant)}` : `cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}`}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
     )}`
   const { changes } =
     await db.run`UPDATE cms_usage SET value = ${to} WHERE tenant_id = ${tenant} AND metric = ${metric} AND value = ${from}`

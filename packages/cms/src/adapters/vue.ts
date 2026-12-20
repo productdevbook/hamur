@@ -1,7 +1,8 @@
 import { defineComponent, h, type PropType, type VNode } from "vue"
+import { commentsNode, type CmsCommentList, type CmsCommentsProps } from "../comments.ts"
 import { formNode, type CmsFormProps, type FormField, type FormNode } from "../form.ts"
 
-export type { CmsFormProps }
+export type { CmsCommentsProps, CmsFormProps }
 
 function render(node: FormNode): VNode | string {
   if (typeof node === "string") return node
@@ -20,6 +21,20 @@ export const CmsForm = defineComponent({
   setup(props) {
     return () => {
       const node = formNode(props as CmsFormProps)
+      return node ? render(node) : null
+    }
+  },
+})
+
+/** The comments of an entry and the form that leaves one, which posts without a script, from what `useComments` gave; nothing where there are none and none can be sent. */
+export const CmsComments = defineComponent({
+  name: "CmsComments",
+  props: {
+    comments: { type: Object as PropType<CmsCommentList>, required: true },
+  },
+  setup(props) {
+    return () => {
+      const node = commentsNode(props)
       return node ? render(node) : null
     }
   },

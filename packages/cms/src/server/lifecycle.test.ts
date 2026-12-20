@@ -228,6 +228,7 @@ async function seed(id: string) {
       body: json([mark]),
       created_at: at,
     },
+    cms_comment_authors: { user_id: "ada", name: mark },
   }
   for (const { name } of SITE_TABLES) await insert(name, { ...site, ...rows[name]! })
   await store.put(mediaKey(id), PICTURE)
