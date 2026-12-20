@@ -66,7 +66,9 @@ export async function setupFor(
     return { name: row.name, code: false, sample: !own, first: true }
   }
   const first = !(await db.first`select user_id from cms_memberships where tenant_id = ${BASE_TENANT} limit 1`)
-  if (!first && member?.role !== "admin" && !(await isPlatform(deps, user))) return "refused"
+  if (!first && member?.role !== "admin" && !(await isPlatform(deps, user)))
+    // Another setup may have made its row and its member between the two reads.
+    return (await db.first`select id from cms_tenants where id = ${BASE_TENANT}`) ? undefined : "refused"
   const entry = await db.first`select id from cms_entries where tenant_id = ${BASE_TENANT} limit 1`
   return { code: deps.setupCode !== undefined, sample: !entry, first }
 }

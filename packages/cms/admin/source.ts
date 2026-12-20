@@ -160,7 +160,14 @@ export function documentEditor(ctx: FormContext, label: string, value: unknown):
         element.dispatchEvent(new view.Event("input", { bubbles: true }))
       },
       focus: (index) => (source ? area.focus() : texts.focus(index)),
-      replace: texts.replace,
+      replace: (document) => {
+        texts.replace(document)
+        if (!source) return
+        source = undefined
+        host.replaceChildren(control.element)
+        toggle.native.setAttribute("aria-pressed", "false")
+        show()
+      },
     },
   }
 }

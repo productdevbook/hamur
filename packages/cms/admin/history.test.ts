@@ -16,6 +16,7 @@ async function mount(path: string, answer: (call: Call) => [number, unknown], ca
   window.confirm = () => true
   const calls: Call[] = []
   mountAdmin(doc, { base: "/admin", user: "ada", can, collections: [posts] }, async (url, init = {}) => {
+    if (url.endsWith("/presence")) return new Response(null, { status: 204 })
     const call: Call = {
       method: init.method ?? "GET",
       url: url.replace("/admin/api/", ""),

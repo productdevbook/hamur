@@ -3,7 +3,7 @@ import { afterEach, expect, spyOn, test } from "bun:test"
 import { defineCachedFunction, revalidateTag, sha256 } from "./cache.ts"
 import { createEvent } from "./event.ts"
 import { MAX_MESSAGE, MAX_PAYLOAD, pubsubUrl, shownUrl, startPubsub, type Pubsub, type PubsubClient } from "./pubsub.ts"
-import { presence } from "./presence.ts"
+import { presence, presenceMembers } from "./presence.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
 import {
@@ -24,8 +24,11 @@ class Hub {
   readonly clients = new Set<FakeRedis>()
   readonly published: Array<[channel: string, message: string]> = []
 
-  send(channel: string, message: string): void {
-    for (const client of this.clients) client.listeners.get(channel)?.(message, channel)
+  /** Returns how many clients it reached, as PUBLISH does. */
+  send(channel: string, message: string): number {
+    const reached = [...this.clients].filter((client) => client.listeners.has(channel))
+    for (const client of reached) client.listeners.get(channel)!(message, channel)
+    return reached.length
   }
 
   /** Ends every open connection, as a Redis restart does. */
@@ -52,8 +55,7 @@ class FakeRedis implements PubsubClient {
 
   async publish(channel: string, message: string): Promise<number> {
     this.hub.published.push([channel, message])
-    this.hub.send(channel, message)
-    return 1
+    return this.hub.send(channel, message)
   }
 
   async subscribe(channel: string, listener: (message: string, channel: string) => void): Promise<number> {
@@ -435,6 +437,24 @@ test("the join request goes out only once the presence channel is subscribed, an
   const subscriber = [...hub.clients].find((client) => client.commands.length)!
   expect(subscriber.commands).toContain("subscribe hamur:presence:room:10")
   stop.abort()
+})
+
+test("presenceMembers of a topic no one here joined waits for the answer of every instance PUBLISH reached, then unsubscribes", async () => {
+  const hub = new Hub()
+  const pubsub = start(hub)
+  await pubsub.ready()
+  expect(await presenceMembers("room:11")).toEqual([])
+  const channel = "hamur:presence:room:11"
+  const peer = new FakeRedis(hub, () => {})
+  await peer.connect()
+  await peer.subscribe(channel, (message) => {
+    if (JSON.parse(message).s) setTimeout(() => hub.send(channel, other({ m: [{ id: "bob" }] })), 5)
+  })
+  expect(await presenceMembers("room:11")).toEqual([{ id: "bob" }])
+  const subscriber = [...hub.clients].find((client) => client.commands.length)!
+  expect(subscriber.commands.slice(-2)).toEqual([`subscribe ${channel}`, `unsubscribe ${channel}`])
+  expect(hub.published.at(-1)).toEqual([channel, JSON.stringify({ i: pubsub.id, m: [], s: true })])
+  peer.close()
 })
 
 test("a coded failure of the storage driver while applying another instance's call is reported, not dropped", async () => {

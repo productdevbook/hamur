@@ -20,7 +20,7 @@ The token is shown once. It may do what its user may, so use an account with the
 
 @include samples/cms/write-api.sh
 
-- **`version`** is the version you last read or wrote. If someone else saved meanwhile, the answer is 409: read the entry again and decide.
+- **`version`** is the version you last read or wrote. If someone else saved meanwhile, the answer is 409: read the entry again and decide. It is 409 too, `"title" is being edited by Ada`, while a member [edits a field](/cms/admin#write-together) you change: send it again later.
 - **`data`** is the whole form. A field you leave out is removed.
 - **`?drafts=1`** reads entries as they are saved, with their versions. Without it you get what visitors read.
 

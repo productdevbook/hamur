@@ -6,6 +6,7 @@ import type { HamurContext } from "../build/context.ts"
 import { doorTable, serverExports } from "../build/functions.ts"
 import { jsxOf, mask, parseImports } from "../build/source-scan.ts"
 import { scheduledTaskTable, platformQueue, queueBinding } from "../build/tasks.ts"
+import { kitState } from "../kit/context.ts"
 import { parseCron } from "../server/cron.ts"
 import { resolveSourcemap } from "../build/sourcemap.ts"
 import { buildLogger } from "../log/index.ts"
@@ -247,8 +248,31 @@ const SCRIPT = /\.(?:[cm]?[jt]s|[jt]sx)$/
 
 const TOPIC_READERS = ["subscribe", "presence"]
 
-/** Whether a file in the server dirs of the app or its layers imports `subscribe` or `presence` of `hamur/server`, whose readers and lists on `"durable"` are in the `HamurWebSocket` object. */
-function readsTopics(options: ResolvedConfig): boolean {
+/** Whether `file` imports `subscribe` or `presence` of `hamur/server`. */
+function importsTopics(file: string): boolean {
+  const source = readFileSync(file, "utf8")
+  if (!TOPIC_READERS.some((name) => source.includes(name))) return false
+  const masked = mask(source, { jsx: jsxOf(file) })
+  return parseImports(source, masked).some(
+    (statement) =>
+      statement.specifier === "hamur/server" &&
+      !statement.typeOnly &&
+      statement.bindings.some(
+        (binding) =>
+          !binding.typeOnly &&
+          TOPIC_READERS.some(
+            (name) =>
+              binding.imported === name ||
+              (binding.kind === "namespace" && masked.includes(`${binding.local}.${name}`)),
+          ),
+      ),
+  )
+}
+
+/** Whether a file in the server dirs of the app or its layers, or the door of a module, imports `subscribe` or `presence`, whose readers and lists on `"durable"` are in the `HamurWebSocket` object. */
+function readsTopics(hamur: HamurContext): boolean {
+  const { options } = hamur
+  if (kitState(hamur).serverDoors.some(({ file }) => existsSync(file) && importsTopics(file))) return true
   for (const dir of new Set([options.serverDir, ...options.layers.map((layer) => layer.serverDir)])) {
     let entries: Dirent[]
     try {
@@ -260,24 +284,7 @@ function readsTopics(options: ResolvedConfig): boolean {
       if (!entry.isFile() || !SCRIPT.test(entry.name)) continue
       const file = join(entry.parentPath, entry.name)
       if (relative(dir, file).split(sep).includes("node_modules")) continue
-      const source = readFileSync(file, "utf8")
-      if (!TOPIC_READERS.some((name) => source.includes(name))) continue
-      const masked = mask(source, { jsx: jsxOf(file) })
-      const imported = parseImports(source, masked).some(
-        (statement) =>
-          statement.specifier === "hamur/server" &&
-          !statement.typeOnly &&
-          statement.bindings.some(
-            (binding) =>
-              !binding.typeOnly &&
-              TOPIC_READERS.some(
-                (name) =>
-                  binding.imported === name ||
-                  (binding.kind === "namespace" && masked.includes(`${binding.local}.${name}`)),
-              ),
-          ),
-      )
-      if (imported) return true
+      if (importsTopics(file)) return true
     }
   }
   return false
@@ -287,22 +294,20 @@ function readsTopics(options: ResolvedConfig): boolean {
 const REQUEST_SIGNAL_FLAG = "enable_request_signal"
 
 /** The flags the build adds to the app's own: `nodejs_compat`, and the request signal for a `"durable"` app that reads topics or member lists unless the app disabled it. */
-function compatibilityFlags(hamur: Pick<HamurContext, "options">, own: string[]): string[] {
+function compatibilityFlags(hamur: HamurContext, own: string[]): string[] {
   const signal =
-    hamur.options.cloudflare.websocket !== "worker" &&
-    !own.includes("disable_request_signal") &&
-    readsTopics(hamur.options)
+    hamur.options.cloudflare.websocket !== "worker" && !own.includes("disable_request_signal") && readsTopics(hamur)
   return [...new Set(["nodejs_compat", ...(signal ? [REQUEST_SIGNAL_FLAG] : []), ...own])]
 }
 
-/** A cloudflare build in `"durable"` mode with a socket route, `server.syncedState` or a server file that imports `subscribe` or `presence` exports `HamurWebSocket` and binds it. */
-export function usesSocketObject(hamur: Pick<HamurContext, "options" | "serverRoutes">): boolean {
+/** A cloudflare build in `"durable"` mode with a socket route, `server.syncedState` or a server file or module door that imports `subscribe` or `presence` exports `HamurWebSocket` and binds it. */
+export function usesSocketObject(hamur: HamurContext): boolean {
   return (
     hamur.options.preset === "cloudflare" &&
     hamur.options.cloudflare.websocket !== "worker" &&
     (Boolean(hamur.options.server?.syncedState) ||
       hamur.serverRoutes.some((route) => route.fn?.websocket) ||
-      readsTopics(hamur.options))
+      readsTopics(hamur))
   )
 }
 

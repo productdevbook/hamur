@@ -203,6 +203,7 @@ test(
         "cms:0014_removed_tenants.sql",
         "cms:0015_usage_counts.sql",
         "cms:0016_translations.sql",
+        "cms:0017_submissions_age.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
       ])
@@ -227,6 +228,7 @@ test(
         "cms:0014",
         "cms:0015",
         "cms:0016",
+        "cms:0017",
       ])
     } finally {
       await db.close()
@@ -465,7 +467,7 @@ test("appCmsTable skips the files of @hamur/cms itself and tables without the pr
 })
 
 const CONTENT_HANDLERS =
-  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsEntryOther"
+  "cmsEntries, cmsEntryRead, cmsEntryCreate, cmsEntryUpdate, cmsEntryDelete, cmsEntryPublish, cmsEntryUnpublish, cmsEntrySchedule, cmsEntryReview, cmsEntryRestore, cmsMediaRead, cmsMediaCreate, cmsMediaComplete, cmsMediaCancel, cmsForm, cmsFormThanks, cmsEntryOther"
 
 const ADMIN_CONFIG =
   'const title = { type: "object", properties: { title: { type: "string", maxLength: 120 } }, required: ["title"] }\nconst schema = { "~standard": { version: 1, vendor: "test", validate: (value) => ({ value }), jsonSchema: { input: () => title, output: () => title } } }\nexport default { collections: { posts: { type: "page", store: "db", schema }, authors: { type: "data", store: "db" }, blog: { type: "page", source: "blog/**/*.md" } } }'
@@ -617,9 +619,9 @@ test(
     expect(cmsAdminHandlers("./a.ts", "/admin", "./e.ts")).toContain(
       `import { adminApi, adminPage, mediaFile, mediaUpload } from "./a.ts";\nexport { adminFrames } from "./a.ts";\nexport { ${CONTENT_HANDLERS} } from "./e.ts";`,
     )
-    expect(cmsDoor({ tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" })).not.toContain(
-      "cmsAdmin",
-    )
+    const paths = { tagIndex: "./t.ts", install: "./i.ts", steps: "./s.ts", separate: "./d.ts" }
+    expect(cmsDoor(paths)).not.toMatch(/cmsAdmin|presence/)
+    expect(cmsDoor(paths, undefined, {}, true)).toContain('import { defineServer, presence } from "hamur/server";')
     const fixed = await createContext({ rootDir: app.root, overrides: { preset: "static" } })
     expect(fixed.routeRules?.["/admin/**"]).toBeUndefined()
     expect(await fixed.vfs.source("#hamur/cms/admin", "server")).toContain('export const connection = "default";')
@@ -647,6 +649,7 @@ test(
       "GET /api/_cms/**:path",
       "GET /api/_cms/:collection",
       "GET /api/_cms/:collection/:id",
+      "GET /api/_cms/forms/:form",
       "GET /api/_cms/media",
       "PATCH /api/_cms/:collection/:id",
       "POST /api/_cms/:collection",
@@ -655,6 +658,7 @@ test(
       "POST /api/_cms/:collection/:id/review",
       "POST /api/_cms/:collection/:id/schedule",
       "POST /api/_cms/:collection/:id/unpublish",
+      "POST /api/_cms/forms/:form",
       "POST /api/_cms/media",
       "POST /api/_cms/media/:id/cancel",
       "POST /api/_cms/media/:id/complete",

@@ -1,12 +1,14 @@
 /// <reference path="../env.d.ts" />
 import { blocks, blocksFingerprint } from "#hamur/cms/blocks"
 import { markdown, store } from "#hamur/cms/files"
+import { isStatic } from "#hamur/cms/media"
 import { locales } from "#hamur/cms/locales"
 import { baseURL } from "#hamur/cms/tenancy"
 import { setDbStore } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
 import { definePlugin, useSiteConfig } from "hamur/server"
 import { declaresAction } from "hamur/server/internal"
+import { FORM_BLOCK } from "../form.ts"
 import { allows } from "./admin/access.ts"
 import { createEntryStore } from "./entries.ts"
 import { mediaReader } from "./media-app.ts"
@@ -35,6 +37,7 @@ export const installEntries = (connection: string, maxValues?: number) =>
           schemaOf: (tag) => blockSchemas.get(tag),
           read: (ids) => mediaReader.files(event!, ids),
         }),
+        ...(isStatic || !blockSchemas.has(FORM_BLOCK) ? {} : { forms: { baseURL } }),
         ...(locales ? { defaultLocale: locales.defaultLocale } : {}),
         ...(maxValues === undefined ? {} : { maxValues }),
       }),

@@ -28,6 +28,7 @@
     "../packages/adapter-angular/test",
     "../packages/content/src/adapters/angular.ts",
     "../packages/content/src/adapters/angular-*.ts",
+    "../packages/cms/src/adapters/angular*.ts",
     "../packages/image/src/adapters/angular.ts",
     "../packages/image/src/adapters/angular-*.ts",
     "../packages/icon/src/adapters/angular.ts",

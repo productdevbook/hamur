@@ -62,6 +62,8 @@ import {
   removeDomain,
   type AdminDomain,
 } from "./domains.ts"
+import { isForm } from "../../form.ts"
+import { checkFormsTo, refuseFormsTo } from "../forms-to.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { auditQuery, listAudit } from "./audit.ts"
@@ -78,6 +80,7 @@ import {
 } from "./entries.ts"
 import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
+import { joinEntry, refuseHeld } from "./holds.ts"
 import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
 import { readReview, tellReview } from "./review.ts"
 import { translationsOf } from "./translations.ts"
@@ -109,6 +112,7 @@ import { appPathOf, urlOf } from "./shell.ts"
 import { setUp } from "./setup.ts"
 import { offersSignup, signUp } from "./signup.ts"
 import { listSites, openSite } from "./sites.ts"
+import { submissions } from "./submissions.ts"
 import type { AdminCollection, AdminDeps } from "./types.ts"
 import { answerMessage, refuseWrite } from "./write.ts"
 
@@ -131,6 +135,9 @@ export const NO_PREVIEW = "This deployment serves the admin; a preview link need
 
 /** The refusal of webhooks in an app without `@hamur/notifications`, which the settings page shows in their place. */
 export const WEBHOOKS_NEED = "Webhooks need @hamur/notifications in the app"
+
+/** The refusal of an address for the messages of forms in an app without `@hamur/mail`. */
+export const FORMS_MAIL_NEEDS = "settings.formsTo needs @hamur/mail in the app"
 
 /** The fields `@hamur/content` gives every page entry, set or not. */
 const PAGE_FIELDS = ["title", "description", "seo", "navigation", "draft"]
@@ -456,6 +463,35 @@ async function markdownNodes(
   return answer({ body: await deps.markdown(markdown, stored) })
 }
 
+/**
+ * `POST c/<collection>/<id>/presence`: who has the entry open, for a member who may read it. The `fields` sent are held while the stream is
+ * open when the member may save the entry; one that is no field of it is not.
+ */
+async function entryPresence(
+  event: HamurEvent,
+  { deps, edited, writer: { db, tenant } }: OpenCollection,
+  user: string,
+  id: string,
+  { fields = [] }: Body,
+): Promise<Response> {
+  const collection = edited.name
+  if (!Array.isArray(fields) || fields.some((field) => typeof field !== "string"))
+    throw bad(`fields must be an array of strings (got ${shown(fields)})`)
+  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
+  if (!found) return noEntry(collection, id)
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
+  if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
+  const named = isObject(edited.form.properties) ? edited.form.properties : {}
+  const own = (fields as string[]).filter(
+    (field) =>
+      ["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
+  )
+  const may = (action: CmsAction) => allows(event, tenant, action, { collection, id })
+  const holds =
+    own.length > 0 && (await may("Cms::update")) && (found.status !== "scheduled" || (await may("Cms::schedule")))
+  return joinEntry(event, deps, { tenant, collection, id }, user, holds ? own : [])
+}
+
 /** The segments of the path below `<admin.path>/api/`, decoded. */
 function segmentsOf(event: HamurEvent, deps: AdminDeps): string[] {
   const path = appPathOf(deps.admin.baseURL, new URL(event.request.url).pathname)
@@ -596,18 +632,19 @@ async function redirects(event: HamurEvent, site: RedirectSite, body: Body): Pro
   return answerMessage(404, "Not Found")
 }
 
-/** `PATCH settings`: the feeds, the time zone, the locale fallback and the webhooks, each key sent checked whole before one write. */
+/** `PATCH settings`: the feeds, the time zone, the locale fallback, the address of the forms' mail and the webhooks, each key sent checked whole before one write. */
 async function settingsChange(
   body: Body,
   deps: AdminDeps,
   stored: StoredSettings,
   pages: readonly string[],
 ): Promise<SettingsChange> {
-  const { feeds, timeZone, localeFallback, webhooks } = body
+  const { feeds, timeZone, localeFallback, formsTo, webhooks } = body
   return {
     ...(localeFallback === undefined ? {} : { localeFallback: checkLocaleFallback(localeFallback) }),
     ...(timeZone === undefined ? {} : { timeZone: checkTimeZone(timeZone) }),
-    ...(feeds === undefined && [webhooks, timeZone, localeFallback].some((value) => value !== undefined)
+    ...(formsTo === undefined ? {} : { formsTo: checkFormsTo(formsTo) }),
+    ...(feeds === undefined && [webhooks, timeZone, localeFallback, formsTo].some((value) => value !== undefined)
       ? {}
       : { feeds: checkFeeds(feeds, pages, deps.admin.path, deps.answered) }),
     ...(webhooks === undefined ? {} : { webhooks: await checkWebhooks(webhooks, webhooksOf(stored.settings)) }),
@@ -807,6 +844,8 @@ export async function openCollection(
   await allow(event, tenant, "Cms::read")
   const edited = editedOf(deps, made ?? (await listCollections(db, tenant, deps.appCollections)), name)
   if (!edited) throw createError({ status: 404, message: `no collection ${JSON.stringify(name)} on this site` })
+  if (edited.made && isForm(edited.form))
+    throw createError({ status: 409, message: `${name} is a form; its messages are no entries` })
   const writer: Writer = {
     db,
     tenant,
@@ -867,10 +906,9 @@ export const entryChanges = {
     const collection = edited.name
     await allowSave(event, writer, { collection, id }, body)
     const edit = entryEdit(body)
-    const data = await savedData(edited, edit.data, async () =>
-      readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection)),
-    )
-    await refuseData(edited, id, data)
+    const read = async () => readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection))
+    await refuseHeld({ tenant: writer.tenant, collection, id }, writer.user, edit, read)
+    await refuseData(edited, id, await savedData(edited, edit.data, read))
     return written(writer, collection, updateEntry(writer, collection, id, edit))
   },
   async trash({ event, edited: { name: collection }, writer }: OpenCollection, id: string, body: Body) {
@@ -888,6 +926,7 @@ export const entryChanges = {
     const files = await filesOf(deps, edited.name)
     const edit = await revisionEdit(writer.db, { ...entry, file: files?.find((file) => file.id === id) }, body.revision)
     const read = () => readEntry(writer.db, writer.tenant, edited.name, id, files)
+    await refuseHeld(entry, writer.user, { ...edit, version }, read)
     await refuseData(edited, id, await savedData(edited, edit.data, read))
     return written(writer, edited.name, updateEntry(writer, edited.name, id, { ...edit, version }))
   },
@@ -1058,20 +1097,25 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return domains(event, deps, tenant, access.user, [collection, id], body)
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
+  if (first === "forms" && collection !== undefined && action === undefined)
+    return submissions(event, { db, tenant, user: access.user }, made, [collection, id], body)
   if (first === "media")
     return media(event, deps, { db, tenant, user: access.user }, [collection, id, action, ...more], body)
   if (first === "settings" && collection === undefined) {
     if (method !== "GET" && method !== "PATCH") return answerMessage(404, "Not Found")
     await allow(event, tenant, method === "GET" ? "Cms::read" : "Cms::settings")
-    // A webhook sends what the site publishes elsewhere, which is more than the scope of an import says.
+    // A webhook sends what the site publishes elsewhere and `formsTo` what its visitors write, which is more than the scope of an import says.
     const isToken = scopesOf(event).scopes !== undefined
-    if (isToken && body.webhooks !== undefined)
+    const refused = isToken && (["webhooks", "formsTo"] as const).find((key) => body[key] !== undefined)
+    if (refused)
       throw createError({
         status: 403,
-        message: "An access token does not change webhooks; a member does in the admin",
+        message: `An access token does not change ${refused}; a member does in the admin`,
       })
+    const mayChange = !isToken && (await allows(event, tenant, "Cms::settings"))
     const read = {
-      webhooks: deps.webhooks === true && !isToken && (await allows(event, tenant, "Cms::settings")),
+      formsTo: mayChange,
+      webhooks: deps.webhooks === true && mayChange,
       locales: deps.locales !== undefined,
     }
     if (method === "GET") {
@@ -1080,17 +1124,19 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
       return answer({ ...shownSettings(stored, read), ...(Object.keys(usage).length ? { usage } : {}) })
     }
     const other = Object.keys(body).find(
-      (key) => !["version", "feeds", "timeZone", "localeFallback", "webhooks"].includes(key),
+      (key) => !["version", "feeds", "timeZone", "localeFallback", "formsTo", "webhooks"].includes(key),
     )
     if (other !== undefined) throw bad(`settings has no key ${shown(other)} this API saves`)
     const version = versionOf(body, "settings")
     if (body.webhooks !== undefined && !deps.webhooks) throw createError({ status: 409, message: WEBHOOKS_NEED })
+    if (typeof body.formsTo === "string" && !deps.mail) throw createError({ status: 409, message: FORMS_MAIL_NEEDS })
     if (body.localeFallback !== undefined && !deps.locales)
       throw createError({ status: 409, message: TRANSLATIONS_NEED })
     const stored = await storedSettings(db, tenant)
     if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
     const change = await settingsChange(body, deps, stored, pages)
+    if (change.formsTo) await refuseFormsTo(event, deps, change.formsTo)
     const saved = await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)
     return answer(shownSettings(saved, read))
@@ -1144,6 +1190,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     return answerMessage(404, "Not Found")
   }
   if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
+  if (method === "POST" && action === "presence") return entryPresence(event, open, access.user, id, body)
   if (method === "GET" && (action === "revisions" || action === "differences")) {
     const entry = await readableEntry(event, deps, db, tenant, collection, id)
     if (!entry) return noEntry(collection, id)
