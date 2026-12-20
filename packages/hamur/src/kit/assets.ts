@@ -259,6 +259,12 @@ export function publicFileAt(hamur: HamurContext, path: string): string | undefi
   return undefined
 }
 
+/** Whether `path` (below `app.baseURL`, starting with `/`) names a file of `public/`, of an `addPublicAssets` dir or an emitted asset. */
+export function hasPublicFile(hamur: HamurContext, path: string): boolean {
+  const name = resolveStaticPath(path)
+  return name !== undefined && (assetState(hamur).emitted.has(`/${name}`) || publicFileAt(hamur, path) !== undefined)
+}
+
 /** One public file `hamur dev` serves; `path` is below `app.baseURL` and starts with `/`. */
 export interface DevPublicAsset {
   path: string

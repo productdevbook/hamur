@@ -1,5 +1,15 @@
 import type { OgImageRuntime } from "../build/templates.ts"
-import { encodeParams, IMAGE_PREFIX, imageFile, imageVersion, pageOf, signedText, type ImageExt } from "../url.ts"
+import {
+  drawnFile,
+  encodeParams,
+  IMAGE_PREFIX,
+  imageFile,
+  imageVersion,
+  pageOf,
+  signedText,
+  type ImageExt,
+} from "../url.ts"
+import type { PrerenderImage } from "../raster/job.ts"
 import type { ResolvedCall } from "./input.ts"
 
 export interface ImageUrlOptions {
@@ -26,16 +36,27 @@ export function createImageUrl({ config, dev, prerender, sign, warn }: ImageUrlO
     logged.add(key)
     warn(message)
   }
-  /** `file`, the path below `_hamur/og/`, is set in the prerender form, whose image the build writes. */
+  /** `render` gives the template's HTML, which a prerendered image is named after; `image` is that image, for the build to draw. */
   const imageUrl = async (
     call: ResolvedCall,
     route: RouteRef,
-  ): Promise<{ url: string; ext: ImageExt; file?: string } | undefined> => {
+    render: () => Promise<string>,
+  ): Promise<{ url: string; ext: ImageExt; image?: PrerenderImage } | undefined> => {
     const file = config.files[route.name]
     if (file !== undefined) {
       if (dev)
         warnOnce(`file ${route.name}`, `[og-image] ${route.path} has ${file}; defineOgImage writes no og:image there`)
       return undefined
+    }
+    if (prerender && config.prerender) {
+      const { template, width, height } = call
+      const html = await render()
+      const name = await drawnFile({ html, width, height, fonts: config.fonts, emoji: config.emoji })
+      return {
+        url: `${config.baseURL}${IMAGE_PREFIX}${name}`,
+        ext: "png",
+        image: { file: name, html, width, height, template },
+      }
     }
     const page = pageOf(route.path)
     const v = imageVersion({
@@ -48,7 +69,6 @@ export function createImageUrl({ config, dev, prerender, sign, warn }: ImageUrlO
     })
     const p = () => encodeParams([call.template, call.props, call.width, call.height])
     const path = (ext: ImageExt) => `${config.baseURL}${IMAGE_PREFIX}${imageFile(page, v, ext)}`
-    if (prerender && config.prerender) return { url: path("png"), ext: "png", file: imageFile(page, v, "png") }
     if (dev) return { url: `${path("png")}?p=${p()}`, ext: "png" }
     if (!config.runtime) {
       warnOnce(

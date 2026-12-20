@@ -12,7 +12,8 @@ afterAll(async () => {
 
 const css = (name: string) =>
   `.${name}:dir(rtl){top:0}.${name}:is(.a,.b):dir(ltr){top:1px}.${name}:where(:dir(rtl)){top:2px}.${name}:not(:dir(ltr)){top:3px}.${name}{&:dir(rtl){left:4px}}` +
-  `.${name}-l{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px;transition:opacity 1s,inset-inline-start 1s}`
+  `.${name}-l{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px;transition:opacity 1s,inset-inline-start 1s}` +
+  `.${name}-f{font-family:Inter,system-ui,sans-serif}`
 
 const written = (name: string) => [
   `.${name}:dir(rtl){top:0}`,
@@ -21,9 +22,10 @@ const written = (name: string) => [
   `.${name}:not(:dir(ltr))`,
   `.${name}:dir(rtl){left:4px}`,
   `.${name}-l{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px;transition:opacity 1s,inset-inline-start 1s}`,
+  `.${name}-f{font-family:Inter,system-ui,sans-serif}`,
 ]
 
-test("hamur build keeps :dir() and logical properties as written in a stylesheet, a CSS module and ?inline", async () => {
+test("hamur build keeps :dir(), logical properties and system-ui as written in a stylesheet, a CSS module and ?inline", async () => {
   const app = await createApp({
     "app/pages/page.css": css("page"),
     "app/pages/part.module.css": css("part"),
@@ -35,8 +37,9 @@ test("hamur build keeps :dir() and logical properties as written in a stylesheet
   await build(await createContext({ rootDir: app.root }))
   const text = await outputText(join(app.root, ".output/public"))
   expect(text).not.toContain(":lang(")
-  expect(text).not.toMatch(/-hamur-(?:inset|border)/)
+  expect(text).not.toMatch(/-hamur-(?:inset|border|system)/)
   for (const name of ["page", "text"]) for (const selector of written(name)) expect(text).toContain(selector)
   expect(text).toMatch(/\.[\w-]*part[\w-]*:dir\(rtl\)\{top:0\}/)
   expect(text).toMatch(/-l\{inset-inline-start:1px;inset-inline-end:2px;border-start-start-radius:3px/)
+  expect(text).toMatch(/-f\{font-family:Inter,system-ui,sans-serif\}/)
 }, 60_000)

@@ -4,12 +4,21 @@ export interface ScannedLink {
   named: boolean
 }
 
+/** A file the page loads: one URL of one attribute. */
+export interface ScannedAsset {
+  element: string
+  attribute: string
+  url: string
+}
+
 export interface PageScan {
   links: ScannedLink[]
+  assets: ScannedAsset[]
   ids: Set<string>
 }
 
 const INERT = /<(script|style)\b[\s\S]*?<\/\1\s*>|<!--[\s\S]*?-->/gi
+const SCRIPT_OPEN = /^<script\b(?:"[^"]*"|'[^']*'|[^>"'])*>/i
 const TAG = /<(\/?)([a-zA-Z][^\s>/]*)((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g
 const ENTITY = /&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi
@@ -37,6 +46,18 @@ const NAMED: Record<string, string> = {
   times: "×",
 }
 
+const ASSET_ATTRIBUTES = new Map([
+  ["img", ["src", "srcset"]],
+  ["source", ["src", "srcset"]],
+  ["video", ["src", "poster"]],
+  ["audio", ["src"]],
+  ["track", ["src"]],
+  ["script", ["src"]],
+  ["input", ["src"]],
+  ["link", ["href", "imagesrcset"]],
+])
+const ASSET_RELS = new Set(["stylesheet", "icon", "apple-touch-icon", "manifest", "preload", "modulepreload"])
+
 export function decode(text: string): string {
   return text.replace(ENTITY, (whole, hex?: string, decimal?: string, name?: string) => {
     if (name) return Object.hasOwn(NAMED, name.toLowerCase()) ? NAMED[name.toLowerCase()]! : whole
@@ -54,11 +75,36 @@ export function attributes(source: string): Map<string, string> {
   return found
 }
 
-/** The `<a href>` elements of a page with their accessible text, and every `id` and `<a name>`, by a tag scan. */
+/** The URL of each candidate of a `srcset` (HTML, "parse a srcset attribute"): a URL ends at white space, so a `data:` URL keeps its commas. */
+export function srcsetUrls(srcset: string): string[] {
+  const urls: string[] = []
+  let rest = srcset
+  while ((rest = rest.replace(/^[\s,]+/, "")) !== "") {
+    const url = /^\S+/.exec(rest)![0]
+    rest = rest.slice(url.length)
+    urls.push(url.replace(/,+$/, ""))
+    if (!url.endsWith(",")) rest = rest.replace(/^(?:\([^)]*\)?|[^,(])*/, "")
+  }
+  return urls
+}
+
+function assetsOf(element: string, attrs: Map<string, string>): ScannedAsset[] {
+  if (element === "input" && attrs.get("type")?.trim().toLowerCase() !== "image") return []
+  if (element === "link" && !(attrs.get("rel") ?? "").split(/\s+/).some((rel) => ASSET_RELS.has(rel.toLowerCase())))
+    return []
+  return (ASSET_ATTRIBUTES.get(element) ?? []).flatMap((attribute) => {
+    const value = attrs.get(attribute)?.trim()
+    if (!value) return []
+    return (attribute.endsWith("srcset") ? srcsetUrls(value) : [value]).map((url) => ({ element, attribute, url }))
+  })
+}
+
+/** The `<a href>` elements of a page with their accessible text, the files the page loads, and every `id` and `<a name>`, by a tag scan. */
 export function scanPage(html: string): PageScan {
   const links: ScannedLink[] = []
+  const assets: ScannedAsset[] = []
   const ids = new Set<string>()
-  const source = html.replace(INERT, (match) => " ".repeat(match.length))
+  const source = html.replace(INERT, (match) => (SCRIPT_OPEN.exec(match)?.[0] ?? "").padEnd(match.length))
   let open: { href: string; named: boolean; text: string } | undefined
   const close = () => {
     if (open) links.push({ href: open.href, named: open.named || open.text.trim() !== "" })
@@ -77,6 +123,7 @@ export function scanPage(html: string): PageScan {
     const attrs = attributes(rest!)
     const id = attrs.get("id")
     if (id) ids.add(id)
+    assets.push(...assetsOf(name, attrs))
     if (name === "a") {
       close()
       const anchor = attrs.get("name")
@@ -94,7 +141,7 @@ export function scanPage(html: string): PageScan {
   }
   if (open) open.text += decode(source.slice(last))
   close()
-  return { links, ids }
+  return { links, assets, ids }
 }
 
 export type HtmlToken =

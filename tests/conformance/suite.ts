@@ -728,6 +728,20 @@ function pages(library: string) {
         expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script>/)
       })
 
+      for (const [path, title, by] of [
+        ["/spa", "SPA", "meta.ssr"],
+        ["/spa-rule", "SPA rule", "a route rule"],
+        ["/spa-folder", "SPA folder", "its folder's _meta.ts"],
+      ] as const)
+        kTest(`K11 · ${path}, a shell by ${by}, has its title without the server loading the page`, async () => {
+          const response = await app.fetch(path)
+          expect(response.status).toBe(200)
+          const html = await response.text()
+          expect(rootContent(html)).toBe("")
+          expect(html).toContain(`<title>${title} · Conformance</title>`)
+          expect(payload(html).serverRendered).toBe(false)
+        })
+
       kTest.skipIf(!hasPage(library, "app-info"))(
         "K13 · /app-info shows the runtime config, a public key read as the app config was, navigation state and app",
         async () => {

@@ -44,6 +44,16 @@ describe("Bun on its own keeps every rule (oven-sh/bun#47025, oven-sh/bun#50069)
   })
 })
 
+describe("Bun on its own reads a / in an @supports condition (oven-sh/bun#48299)", () => {
+  for (const condition of ['(content: counter(line) / "")', "(aspect-ratio: 1 / 1)", "not (grid-area: 1 / 2)"])
+    for (const minify of [false, true])
+      test(`${condition}${minify ? ", minified" : ""}`, async () => {
+        const text = await bundle(`@supports ${condition}{h1::before{content:counter(line) / ""}}`, minify)
+        expect(text).toContain(`@supports ${condition}`)
+        expect(text.replace(/\s/g, "")).toContain('content:counter(line)/""')
+      })
+})
+
 describe("Bun on its own writes a strict media range off its bound", () => {
   for (const [query, out] of RANGES) test(query, async () => expect(await media(rule(query))).toBe(out))
 })

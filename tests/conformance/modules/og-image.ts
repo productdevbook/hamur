@@ -56,8 +56,7 @@ export const files = (library: ConformanceLibrary): Record<string, string> => ({
   [CARDS[library][0]]: CARDS[library][1],
 })
 
-const IMAGE = String.raw`https://example\.com/_hamur/og/og/card\.[0-9a-f]{8}\.png"`
-const COMPONENT_IMAGE = String.raw`https://example\.com/_hamur/og/og/component\.[0-9a-f]{8}\.png"`
+const IMAGE = String.raw`https://example\.com/_hamur/og/[0-9a-f]{16}\.png"`
 
 export const checks: ConformanceCheck[] = [
   {
@@ -79,7 +78,7 @@ export const checks: ConformanceCheck[] = [
     name: "K117 · a page naming an app/og/Card template (a component, for html a .ts file) gets a versioned PNG URL",
     path: "/og/component",
     contains: [
-      new RegExp(`<meta property="og:image" content="${COMPONENT_IMAGE}`),
+      new RegExp(`<meta property="og:image" content="${IMAGE}`),
       '<meta property="og:image:width" content="1200"',
       '<meta name="twitter:card" content="summary_large_image"',
     ],

@@ -6,7 +6,26 @@ import { slashPath } from "../shared/slash-path.ts"
 import { importHook, withImportHooks } from "./import-hooks.ts"
 
 /** The conditions a target object is read with: Bun runs the build, and every Hamur bundle is ESM. */
-const CONDITIONS = new Set(["bun", "node", "import", "default"])
+const CONDITIONS: ReadonlySet<string> = new Set(["bun", "node", "import", "default"])
+
+const TARGET_CONDITIONS: Record<string, readonly string[]> = {
+  browser: ["browser", "module"],
+  bun: ["bun", "node", "module-sync"],
+  node: ["node", "module-sync"],
+}
+
+/** The conditions Bun reads an `imports` entry with in a build; `dev` is one whose `NODE_ENV` is `development`. */
+export function buildConditions(
+  { target = "browser", conditions = [] }: Pick<Bun.BuildConfig, "target" | "conditions">,
+  dev: boolean,
+): ReadonlySet<string> {
+  return new Set([
+    ...["import", "default", "node-addons"],
+    ...(TARGET_CONDITIONS[target] ?? []),
+    ...[conditions].flat(),
+    ...(dev ? ["development"] : []),
+  ])
+}
 
 export interface Scope {
   dir: string
@@ -48,19 +67,19 @@ function scopeOf(from: string, cache?: ScopeCache): Scope | undefined {
   }
 }
 
-function targetOf(value: unknown): string | undefined {
+function targetOf(value: unknown, conditions: ReadonlySet<string>): string | undefined {
   if (typeof value === "string") return value
   if (Array.isArray(value)) {
     for (const item of value) {
-      const found = targetOf(item)
+      const found = targetOf(item, conditions)
       if (found !== undefined) return found
     }
     return undefined
   }
   if (!isPlainObject(value)) return undefined
   for (const [condition, item] of Object.entries(value)) {
-    if (!CONDITIONS.has(condition)) continue
-    const found = targetOf(item)
+    if (!conditions.has(condition)) continue
+    const found = targetOf(item, conditions)
     if (found !== undefined) return found
   }
   return undefined
@@ -99,11 +118,15 @@ function starsOf(scope: Scope): StarKey[] {
 
 const matchesOfBuild = new WeakMap<ScopeCache, WeakMap<Scope, Map<string, ImportMatch | undefined>>>()
 
-function matchOf(specifier: string, scope: Scope): ImportMatch | undefined {
+function matchOf(
+  specifier: string,
+  scope: Scope,
+  conditions: ReadonlySet<string> = CONDITIONS,
+): ImportMatch | undefined {
   const place = (target: string) => (target.startsWith("./") ? resolve(scope.dir, target) : target)
   const exact = scope.imports[specifier]
   if (exact !== undefined && !specifier.includes("*")) {
-    const target = targetOf(exact)
+    const target = targetOf(exact, conditions)
     return target === undefined ? undefined : { path: place(target), prefix: specifier, base: place(target) }
   }
   let best: StarKey | undefined
@@ -118,7 +141,7 @@ function matchOf(specifier: string, scope: Scope): ImportMatch | undefined {
       best = star
   }
   if (!best) return undefined
-  const target = targetOf(scope.imports[best.key])
+  const target = targetOf(scope.imports[best.key], conditions)
   if (target === undefined) return undefined
   const middle = specifier.slice(best.prefix.length, specifier.length - best.suffix.length)
   const head = target.slice(0, target.indexOf("*") === -1 ? target.length : target.indexOf("*"))
@@ -143,6 +166,12 @@ export function importsMatch(specifier: string, from: string, cache?: ScopeCache
   const found = matchOf(specifier, scope)
   answers.set(specifier, found)
   return found
+}
+
+/** `mapImport` as a build with `conditions` reads the entry. */
+export const mapImportFor = (specifier: string, from: string, conditions?: ReadonlySet<string>): string => {
+  const scope = specifier.startsWith("#") && from ? scopeOf(from) : undefined
+  return (scope && matchOf(specifier, scope, conditions)?.path) ?? specifier
 }
 
 /** The file or package `specifier` names through `package.json` `imports`, or `specifier` itself when no entry names it. */

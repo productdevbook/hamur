@@ -1,4 +1,4 @@
-import { fromBase64Url, toBase64Url } from "hamur/server/internal"
+import { fromBase64Url, sha256Hex, toBase64Url } from "hamur/server/internal"
 import { isSide } from "./options.ts"
 
 export type ImageExt = "png" | "svg" | "html"
@@ -68,6 +68,20 @@ export function decodeParams(text: string): ImageParams | undefined {
 /** The file name below `_hamur/og/`, each page segment URL-encoded. */
 export function imageFile(page: string, v: string, ext: ImageExt): string {
   return `${page.split("/").map(encodeURIComponent).join("/")}.${v}.${ext}`
+}
+
+/** What a prerendered image is drawn from: the template's HTML, the size, `ogImage.fonts` and `ogImage.emoji`. */
+export interface DrawnImage {
+  html: string
+  width: number
+  height: number
+  fonts: string[]
+  emoji: "noto" | false
+}
+
+/** The file name of a prerendered image, `<v>.png` with `<v>` the hash of what it shows, so pages that show one image share one file. */
+export async function drawnFile({ html, width, height, fonts, emoji }: DrawnImage): Promise<string> {
+  return `${(await sha256Hex(JSON.stringify([html, width, height, fonts, emoji]))).slice(0, 16)}.png`
 }
 
 /** `<s>`: the text the signature covers, with the page decoded. */

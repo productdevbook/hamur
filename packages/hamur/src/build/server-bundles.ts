@@ -6,6 +6,7 @@ import { diagnostic } from "../shared/diagnostics/index.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import type { HamurContext } from "./context.ts"
 import { isFileOnly } from "./file-only.ts"
+import { shellMetaOf } from "./shell-meta.ts"
 import { pageComponentFile } from "./server-only-pages.ts"
 import { importPath } from "./paths.ts"
 
@@ -14,6 +15,8 @@ export interface ServerBranch {
   entry: string
   /** Each module of the branch's pages, by the name its entry exports the namespace under. */
   exports: Map<string, string>
+  /** The modules the entry exports as `() => import(<file>)`: all but the load files where a page of the branch has a shell, which runs no other module. */
+  lazy: Set<string>
 }
 
 export interface ServerBundles {
@@ -68,7 +71,7 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
   }))
   const dir = join(hamur.options.buildDir, "server-bundles")
   const branches = new Map<string, ServerBranch>(
-    ids.map((id) => [id, { entry: join(dir, id, "index.ts"), exports: new Map() }]),
+    ids.map((id) => [id, { entry: join(dir, id, "index.ts"), exports: new Map(), lazy: new Set() }]),
   )
   const branchOf = new Map<RouteRecord, string>()
   const table: Record<string, string> = {}
@@ -85,6 +88,11 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
     for (const file of moduleFiles(hamur, route)) if (!exports.has(file)) exports.set(file, `m${exports.size}`)
   }
   if (problems.size) throw new Error([...problems].join("\n"))
+  const loaders = new Set([...branchOf.keys()].map((route) => route.loader))
+  for (const id of new Set([...branchOf].flatMap(([route, id]) => (shellMetaOf(hamur, route) ? [id] : [])))) {
+    const { exports, lazy } = branches.get(id)!
+    for (const file of exports.keys()) if (!loaders.has(file)) lazy.add(file)
+  }
   const warnings: string[] = []
   for (const id of ids) {
     if (branches.get(id)!.exports.size) continue
@@ -99,7 +107,7 @@ export function serverBundles(hamur: HamurContext): ServerBundles | undefined {
   return { dir, main: join(dir, "index.ts"), branches, branchOf, table, warnings }
 }
 
-/** Writes the entries of a branched server build: the main one re-exports `#hamur/server-entry`, each branch the namespaces of its modules. */
+/** Writes the entries of a branched server build: the main one re-exports `#hamur/server-entry`, each branch its modules. */
 export async function writeServerBundleEntries(bundles: ServerBundles): Promise<void> {
   await rm(bundles.dir, { recursive: true, force: true })
   await Bun.write(
@@ -110,7 +118,12 @@ export async function writeServerBundleEntries(bundles: ServerBundles): Promise<
     await Bun.write(
       branch.entry,
       [...branch.exports]
-        .map(([file, name]) => `export * as ${name} from ${JSON.stringify(importPath(branch.entry, file))};\n`)
+        .map(([file, name]) => {
+          const path = JSON.stringify(importPath(branch.entry, file))
+          return branch.lazy.has(file)
+            ? `export const ${name} = () => import(${path});\n`
+            : `export * as ${name} from ${path};\n`
+        })
         .join(""),
     )
   }

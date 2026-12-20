@@ -226,12 +226,12 @@ A schema failure fails the build with the file below the root, the issue's path 
 
 ### `SourceOptions`
 
-| Key       | Type       | Default | Meaning                                        |
-| --------- | ---------- | ------- | ---------------------------------------------- |
-| `include` | `string`   | —       | a glob (`Bun.Glob`) relative to `cwd`          |
-| `exclude` | `string[]` | `[]`    | globs relative to `cwd` left out               |
-| `prefix`  | `string`   | `"/"`   | the path prefix of a page collection's entries |
-| `cwd`     | `string`   | `""`    | a directory relative to `<rootDir>/content`    |
+| Key       | Type       | Default | Meaning                                                                                                    |
+| --------- | ---------- | ------- | ---------------------------------------------------------------------------------------------------------- |
+| `include` | `string`   | —       | a glob (`Bun.Glob`) relative to `cwd`                                                                      |
+| `exclude` | `string[]` | `[]`    | globs relative to `cwd` left out                                                                           |
+| `prefix`  | `string`   | `"/"`   | the path prefix of a page collection's entries                                                             |
+| `cwd`     | `string`   | `""`    | a directory relative to `<rootDir>/content`, also outside the app (`"../../docs"`); `hamur dev` watches it |
 
 The files read are `.md` (frontmatter and body), `.yml`, `.yaml` (`Bun.YAML`), `.json`, `.json5` (`Bun.JSON5`), `.toml` (`Bun.TOML`) and `.csv` (a Hamur parser, see `ContentOptions`); any other extension a glob matches fails (`content/blog/a.txt: .txt is not a content format (md, yml, yaml, json, json5, toml, csv)`). A file is one entry; an array file (YAML, JSON, JSON5) or a `.csv`, whose rows are objects, gives one entry per item in a data collection, with ids `<stem>/<index>`, and fails in a page collection. A parse error is `content/data/a.csv:3:14: unterminated quoted field`: file, line, column, message.
 

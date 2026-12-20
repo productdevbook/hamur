@@ -768,13 +768,21 @@ if (!findWorkerd()) {
         expect(visible(await app.html("/nested/child"))).toMatch(/Parent[\s\S]*Child/)
       })
 
-      test("K11 · /spa (meta.ssr: false) returns an empty root", async () => {
-        const response = await app.fetch("/spa")
-        expect(response.status).toBe(200)
-        const html = await response.text()
-        expect(rootContent(html)).toBe("")
-        expect(payload(html).serverRendered).toBe(false)
-      })
+      test.each([
+        ["/spa", "SPA"],
+        ["/spa-rule", "SPA rule"],
+        ["/spa-folder", "SPA folder"],
+      ])(
+        "K11 · %s, whose page needs the browser at import, returns an empty root and its title",
+        async (path, title) => {
+          const response = await app.fetch(path)
+          expect(response.status).toBe(200)
+          const html = await response.text()
+          expect(rootContent(html)).toBe("")
+          expect(html).toContain(`<title>${title} · Conformance</title>`)
+          expect(payload(html).serverRendered).toBe(false)
+        },
+      )
 
       test("K12 · /api/hello answers JSON", async () => {
         const response = await app.fetch("/api/hello")
