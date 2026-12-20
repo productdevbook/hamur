@@ -33,6 +33,7 @@ browserDescribe("serviceWorker.generate", () => {
         source.replace("</main>", '<a href="/item/7">Item</a></main>'),
       )
       await Bun.write(join(root, "app/styles/item.css"), "h1 { color: rgb(1, 2, 3); }\n")
+      await Bun.write(join(root, "app/pages/reset.ts"), `export default (): string => "<main><h1>Reset</h1></main>"\n`)
       await Bun.write(
         join(root, "app/pages/item/[id].ts"),
         `import { useRoute } from "@hamur/adapter-html"\nimport "../../styles/item.css"\nexport default (): string => "<main><h1>Number " + useRoute().params.id + "</h1></main>"\n`,
@@ -85,6 +86,32 @@ browserDescribe("serviceWorker.generate", () => {
     )
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "ssr: false: visits with a query leave the cache holding the install set and the listed page, no key with a query, and an empty answers cache",
+    spa,
+    async (page) => {
+      const entries = () =>
+        page.evaluate<string[]>(
+          `caches.keys().then(async (names) => (await Promise.all(names.map(async (name) => (await (await caches.open(name)).keys()).map((request) => name + " " + request.url)))).flat())`,
+        )
+      await page.goto("/")
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(
+            `caches.match("/200.html").then((found) => found !== undefined && navigator.serviceWorker.controller !== null)`,
+          ),
+        Boolean,
+        "a controlling worker with 200.html in its cache",
+      )
+      for (const path of ["/reset?token=abc", "/item/9?x=1", "/?utm_source=x"]) await page.goto(path)
+      await page.waitFor(entries, (keys) => keys.some((key) => key.endsWith("/reset")), "/reset in the cache")
+      const keys = await entries()
+      expect(keys.filter((key) => key.includes("?") || key.includes("token") || key.includes("utm"))).toEqual([])
+      expect(keys.filter((key) => key.split(" ")[0]!.endsWith("-answers"))).toEqual([])
+      expect(keys.filter((key) => key.includes("/item/"))).toEqual([])
+    },
+  )
 
   browserTest(
     "ssr: false: a click to a route with params stays in the document, and an address never visited opens with the server stopped",
@@ -159,6 +186,11 @@ browserDescribe("serviceWorker.generate", () => {
         await page.evaluate<number>(`fetch("/_hamur/" + ${JSON.stringify(asset)}).then((response) => response.status)`),
       ).toBe(200)
       expect(await page.evaluate<boolean>(`fetch("/not-cached.txt").then(() => false, () => true)`)).toBe(true)
+      expect(
+        await page.evaluate<string>(
+          `fetch("/manifest.webmanifest").then(async (response) => response.status + " " + (await response.json()).name)`,
+        ),
+      ).toBe("200 Precache fixture")
     },
   )
 

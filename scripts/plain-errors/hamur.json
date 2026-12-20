@@ -51,6 +51,10 @@
     {
       "message": "`${response.status} ${url}`",
       "reason": "protocol"
+    },
+    {
+      "message": "`precache() maxAnswers must be an integer of 0 or more (got ${JSON.stringify(maxAnswers)})`",
+      "reason": "protocol"
     }
   ],
   "packages/hamur/src/authz/evaluate.ts": [

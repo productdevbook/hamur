@@ -454,3 +454,45 @@ describe("hamur dev", () => {
     expect(evaluate(worker.code)).toEqual(devServiceWorkerManifest(hamur))
   }, 60_000)
 })
+
+describe("the web app manifest", () => {
+  const PRECACHE = `import { precache } from "#hamur/service-worker";\nprecache();\n`
+  const config = (preset: string, app: string) =>
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", build: { cache: false }, app: { ${app} } }));`
+  const manifestEntry = (manifest: ServiceWorkerManifest) =>
+    manifest.publicFiles.find((file) => file.url.endsWith("manifest.webmanifest"))
+
+  test("a static build lists the written file with the hash of its bytes, under app.baseURL, and a changed name changes the revision", async () => {
+    const { root } = await app({ "app/sw.ts": SW }, config("static", `manifest: { name: "One" }`))
+    const first = await built(root)
+    const bytes = await Bun.file(join(root, ".output/public/manifest.webmanifest")).bytes()
+    expect(manifestEntry(first)).toEqual({ url: "/manifest.webmanifest", revision: sha(bytes), size: bytes.length })
+    const renamed = await app({ "app/sw.ts": SW }, config("static", `manifest: { name: "Two" }`))
+    const second = await built(renamed.root)
+    expect(manifestEntry(second)!.revision).not.toBe(manifestEntry(first)!.revision)
+
+    const based = await app({ "app/sw.ts": SW }, config("static", `baseURL: "/app/", manifest: { name: "One" }`))
+    expect(manifestEntry(await built(based.root))!.url).toBe("/app/manifest.webmanifest")
+  }, 120_000)
+
+  test("a server preset lists no entry and passes the URL to precache(), a static one passes staticOutput, and nothing without app.manifest", async () => {
+    const worker = async (preset: string, source: string, extra = "") => {
+      const { root } = await app({ "app/sw.ts": source }, config(preset, extra))
+      await build(await createContext({ rootDir: root }))
+      return readFile(join(root, ".output/public/sw.js"), "utf8")
+    }
+    const named = `manifest: { name: "One" }`
+    const server = await worker("bun", PRECACHE, named)
+    expect(server).toMatch(/webManifest:\s*"\/manifest\.webmanifest"/)
+    expect(server).not.toMatch(/staticOutput:/)
+
+    const { root } = await app({ "app/sw.ts": SW }, config("bun", named))
+    expect((await built(root)).publicFiles.map((file) => file.url)).not.toContain("/manifest.webmanifest")
+
+    const fixed = await worker("static", PRECACHE, named)
+    expect(fixed).toMatch(/staticOutput:\s*(true|!0)/)
+    expect(fixed).not.toMatch(/webManifest:/)
+
+    for (const preset of ["bun", "static"]) expect(await worker(preset, PRECACHE)).not.toContain("manifest.webmanifest")
+  }, 180_000)
+})

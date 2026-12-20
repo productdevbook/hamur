@@ -14,13 +14,14 @@ const manifest = (over: Partial<PrecacheManifest> = {}): PrecacheManifest => ({
   ...over,
 })
 
-function start(over: Partial<PrecacheManifest> = {}, options?: { maxFileSize?: number }) {
+function start(over: Partial<PrecacheManifest> = {}, options?: { maxFileSize?: number; maxAnswers?: number }) {
   const worker = createPrecacheScope()
   createPrecache(worker.scope, manifest(over))(options)
   return worker
 }
 
 const CACHE = "hamur-r1r1r1r1r1r1r1r1"
+const ANSWERS = `${CACHE}-answers`
 const text = async (response: Response | undefined) => (await response?.text()) ?? "(no answer)"
 
 describe("install and activate", () => {
@@ -236,7 +237,7 @@ describe("fetch", () => {
     expect(await text(response)).toBe("content of /robots.txt")
   })
 
-  test("a payload file matches ignoring the query, and GET <baseURL>_hamur/fn/ is network first", async () => {
+  test("a listed payload file is stored under its path whatever its query, and GET <baseURL>_hamur/fn/ is network first under the whole URL", async () => {
     const worker = start()
     await worker.dispatch("install")
     await worker.request({ url: "/about/_payload.json?_b=aaa" })
@@ -246,8 +247,8 @@ describe("fetch", () => {
     expect(await text(await worker.request({ url: "/about/_payload.json?_b=bbb" }))).toBe(
       "content of /about/_payload.json",
     )
-    expect(await text(await worker.request({ url: "/about/_search/lang~3Den/_payload.json?_b=bbb" }))).toBe(
-      "content of /about/_search/lang~3Den/_payload.json",
+    await expect(worker.request({ url: "/about/_search/lang~3Den/_payload.json?_b=bbb" })).rejects.toThrow(
+      "Failed to fetch",
     )
     expect(await text(await worker.request({ url: "/_hamur/fn/abc?x=1" }))).toBe("content of /_hamur/fn/abc")
     await expect(worker.request({ url: "/_hamur/fn/abc?x=2" })).rejects.toThrow("Failed to fetch")
@@ -271,7 +272,8 @@ describe("fetch", () => {
   test("never stores a no-store answer or an event stream", async () => {
     const worker = start()
     await worker.dispatch("install")
-    const stored = () => [...worker.stores.get(CACHE)!.keys()].map((key) => new URL(key).pathname)
+    const stored = () =>
+      [...worker.stores.values()].flatMap((cache) => [...cache.keys()]).map((key) => new URL(key).pathname)
     worker.answerWith("/nostore", { "cache-control": "no-store" })
     worker.answerWith("/stream", { "content-type": "text/event-stream" })
     await worker.request({ url: "/nostore", mode: "navigate" })
@@ -289,5 +291,159 @@ describe("fetch", () => {
     worker.offline = true
     expect(await text(await worker.request({ url: "/_hamur/kept.def.js" }))).toBe("content of /_hamur/kept.def.js")
     await expect(worker.request({ url: "/plain.txt" })).rejects.toThrow("Failed to fetch")
+  })
+})
+
+const keysOf = (worker: ReturnType<typeof createPrecacheScope>, name: string): string[] =>
+  [...(worker.stores.get(name)?.keys() ?? [])].map((key) => key.replace("http://localhost", ""))
+
+const allKeys = (worker: ReturnType<typeof createPrecacheScope>): string[] =>
+  [...worker.stores.keys()].flatMap((name) => keysOf(worker, name))
+
+describe("what is stored, and under which key", () => {
+  const staticBuild = (over: Partial<PrecacheManifest> = {}) =>
+    start({
+      staticOutput: true,
+      prerendered: [{ url: "/" }, { url: "/reset" }, { url: "/about/_payload.json" }],
+      fallback: { url: "/200.html", payloads: "/_payloads.json", answers: () => true },
+      ...over,
+    })
+
+  test("static: a listed page is stored under its path, and no key of either cache holds the query", async () => {
+    const worker = staticBuild()
+    await worker.dispatch("install")
+    await worker.request({ url: "/reset?token=abc", mode: "navigate" })
+    expect(keysOf(worker, CACHE)).toContain("/reset")
+    expect(allKeys(worker).filter((key) => key.includes("token"))).toEqual([])
+    expect(worker.stores.has(ANSWERS)).toBe(false)
+  })
+
+  test("static: an address no page is listed for is stored nowhere and answered offline with the fallback document", async () => {
+    const worker = staticBuild()
+    await worker.dispatch("install")
+    const before = allKeys(worker).toSorted()
+    expect(await text(await worker.request({ url: "/item/1", mode: "navigate" }))).toBe("content of /item/1")
+    expect(allKeys(worker).toSorted()).toEqual(before)
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/item/1", mode: "navigate" }))).toBe("content of /200.html")
+  })
+
+  test("static: a query on the home page gives the key of the home page", async () => {
+    const worker = staticBuild()
+    await worker.dispatch("install")
+    await worker.request({ url: "/?utm_source=x", mode: "navigate" })
+    expect(allKeys(worker).filter((key) => key.includes("?") || key.includes("utm"))).toEqual([])
+    expect(keysOf(worker, CACHE).filter((key) => key === "/")).toEqual(["/"])
+  })
+
+  test("static: the payload list is one entry whatever its query, and a payload file nothing lists is not stored", async () => {
+    const worker = staticBuild()
+    await worker.dispatch("install")
+    await worker.request({ url: "/_payloads.json?_b=x" })
+    await worker.request({ url: "/item/1/_payload.json?_b=x" })
+    expect(allKeys(worker).filter((key) => key.startsWith("/_payloads.json"))).toEqual(["/_payloads.json"])
+    expect(allKeys(worker).filter((key) => key.includes("/item/"))).toEqual([])
+    worker.offline = true
+    await expect(worker.request({ url: "/item/1/_payload.json?_b=x" })).rejects.toThrow("Failed to fetch")
+  })
+
+  test("a server preset never stores a navigation with a query, a listed page included, and answers it from nothing offline", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    await worker.request({ url: "/a?x=1", mode: "navigate" })
+    await worker.request({ url: "/about?x=1", mode: "navigate" })
+    expect(allKeys(worker).filter((key) => key.includes("?"))).toEqual([])
+    expect(worker.stores.has(ANSWERS)).toBe(false)
+    worker.offline = true
+    await expect(worker.request({ url: "/a?x=1", mode: "navigate" })).rejects.toThrow("Failed to fetch")
+  })
+
+  test("a server preset stores a listed page in the files cache and another navigation in the answers cache, and answers both offline", async () => {
+    const worker = start()
+    await worker.dispatch("install")
+    await worker.request({ url: "/about", mode: "navigate" })
+    await worker.request({ url: "/a", mode: "navigate" })
+    expect(keysOf(worker, CACHE)).toContain("/about")
+    expect(keysOf(worker, ANSWERS)).toEqual(["/a"])
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/a", mode: "navigate" }))).toBe("content of /a")
+    expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
+  })
+})
+
+describe("the answers cache", () => {
+  const answered = async (urls: string[], options?: { maxAnswers?: number }) => {
+    const worker = start({}, options)
+    for (const url of urls) await worker.request({ url, mode: url.startsWith("/_hamur/") ? "cors" : "navigate" })
+    return keysOf(worker, ANSWERS)
+  }
+
+  test("keeps the newest maxAnswers answers, a put of a stored key making it the newest", async () => {
+    expect(await answered(["/a", "/b", "/c"], { maxAnswers: 2 })).toEqual(["/b", "/c"])
+    expect(await answered(["/a", "/b", "/c", "/b", "/d"], { maxAnswers: 2 })).toEqual(["/b", "/d"])
+  })
+
+  test("counts an _hamur/fn answer in the same bound, and keeps 50 by default", async () => {
+    expect(await answered(["/a", "/_hamur/fn/x?y=1", "/b"], { maxAnswers: 2 })).toEqual(["/_hamur/fn/x?y=1", "/b"])
+    const urls = Array.from({ length: 60 }, (_, index) => `/p${index}`)
+    const kept = await answered(urls)
+    expect(kept).toHaveLength(50)
+    expect(kept[0]).toBe("/p10")
+  })
+
+  test("maxAnswers: 0 stores no answer", async () => {
+    expect(await answered(["/a", "/_hamur/fn/x"], { maxAnswers: 0 })).toEqual([])
+  })
+
+  test("answers that arrive together cannot trim each other's count", async () => {
+    const worker = start({}, { maxAnswers: 2 })
+    await Promise.all(["/a", "/b", "/c", "/d"].map((url) => worker.request({ url, mode: "navigate" })))
+    expect(keysOf(worker, ANSWERS)).toHaveLength(2)
+  })
+
+  test("activate keeps both caches of its revision and deletes the answers cache of another", async () => {
+    const worker = start()
+    for (const name of [CACHE, ANSWERS, "hamur-old", "hamur-old-answers"]) worker.stores.set(name, new Map())
+    await worker.dispatch("activate")
+    expect([...worker.stores.keys()].toSorted()).toEqual([CACHE, ANSWERS])
+  })
+
+  test("a maxAnswers that is not an integer of 0 or more throws when precache() is called", () => {
+    for (const [maxAnswers, shown] of [
+      [-1, "-1"],
+      [1.5, "1.5"],
+      [Number.NaN, "null"],
+    ] as const)
+      expect(() => createPrecache(createPrecacheScope().scope, manifest())({ maxAnswers })).toThrow(
+        `precache() maxAnswers must be an integer of 0 or more (got ${shown})`,
+      )
+  })
+})
+
+describe("the web app manifest of a server preset", () => {
+  const manifestURL = "/manifest.webmanifest"
+
+  test("install stores it, an online answer replaces the copy, and offline answers the copy", async () => {
+    const network: Record<string, string> = { [manifestURL]: "one" }
+    const worker = createPrecacheScope(network)
+    createPrecache(worker.scope, manifest({ webManifest: manifestURL }))()
+    await worker.dispatch("install")
+    expect(await text(worker.stores.get(CACHE)!.get("http://localhost/manifest.webmanifest"))).toBe("one")
+    network[manifestURL] = "two"
+    expect(await text(await worker.request({ url: manifestURL }))).toBe("two")
+    worker.offline = true
+    expect(await text(await worker.request({ url: manifestURL }))).toBe("two")
+  })
+
+  test("a 404 at install fails it, and a manifest nobody names is not answered", async () => {
+    const worker = start({ webManifest: manifestURL })
+    const { fetch } = worker.scope
+    worker.scope.fetch = (async (input: string) =>
+      input.endsWith(manifestURL) ? new Response("missing", { status: 404 }) : fetch(input)) as typeof fetch
+    await expect(worker.dispatch("install")).rejects.toThrow("404 http://localhost/manifest.webmanifest")
+    const plain = start()
+    await plain.dispatch("install")
+    await plain.request({ url: manifestURL })
+    expect(allKeys(plain)).not.toContain(manifestURL)
   })
 })

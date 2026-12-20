@@ -6,6 +6,7 @@ import { buildLogger } from "../log/index.ts"
 import { runtimeName } from "../presets/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
+import { MANIFEST_FILE } from "../shared/manifest.ts"
 import { slashPath } from "../shared/slash-path.ts"
 import { slashForm } from "../shared/url.ts"
 import { clientPaths, pagePatterns } from "./client-paths.ts"
@@ -148,9 +149,17 @@ export async function serviceWorkerManifest(
         diagnostic("HAMUR_W1497", diagnostic("HAMUR_W1497", { index, glob: JSON.stringify(glob), reason })),
       )
     }
-  const publicFiles = found(
-    await Promise.all(sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/"))))),
-  )
+  const staticOutput = runtimeName(options.preset) === "static"
+  const manifestEntry = options.app.manifest
+    ? await fileEntry(`${base}/${MANIFEST_FILE}`, join(outDir, MANIFEST_FILE))
+    : undefined
+  const publicFiles = found([
+    ...(await Promise.all(
+      sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/")))),
+    )),
+    manifestEntry,
+  ])
+  const webManifest = options.app.manifest && !staticOutput && !manifestEntry ? `${base}/${MANIFEST_FILE}` : undefined
 
   const prerendered = found(
     (
@@ -178,5 +187,15 @@ export async function serviceWorkerManifest(
       (file) => ["\0", file.url, "\0", file.revision],
     ),
   )
-  return { buildId, baseURL, revision, immutable, publicFiles, prerendered, ...(fallback ? { fallback } : {}) }
+  return {
+    buildId,
+    baseURL,
+    revision,
+    immutable,
+    publicFiles,
+    prerendered,
+    ...(fallback ? { fallback } : {}),
+    ...(staticOutput ? { staticOutput } : {}),
+    ...(webManifest ? { webManifest } : {}),
+  }
 }
