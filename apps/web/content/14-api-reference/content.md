@@ -740,7 +740,7 @@ A `ReadGrant` is the right to read the published entries of one collection, `{ c
 
 ### `SqlTable`
 
-`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; conditions: SqlFragment[]; maxValues?: number; maxPattern?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, the conditions added with `AND` to every query, the most values one statement may bind and the most bytes of a `LIKE` pattern (`@hamur/cms` sets `100` and `50` on a `d1` connection).
+`{ name: string; dialect: "sqlite" | "postgres" | "mysql"; columns: Record<string, string>; data: string; pages?: boolean; conditions: SqlFragment[]; maxValues?: number; maxPattern?: number }`: the table, the entry fields read from their own text columns, the JSON column every other field is read from, whether the rows are pages (`draft`, `navigation` and `extension` are then compared as [`rowPage`](#rowpage) gives them), the conditions added with `AND` to every query, the most values one statement may bind and the most bytes of a `LIKE` pattern (`@hamur/cms` sets `100` and `50` on a `d1` connection).
 
 ### `searchIndexOf`
 

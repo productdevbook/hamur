@@ -14,6 +14,7 @@ import {
   type QueryDirection,
   type QueryGroupBuilder,
 } from "./query.ts"
+import { rowPage } from "./page-fields.ts"
 import { entry, ORDER_CASES, WHERE_CASES } from "./query-cases.ts"
 import { toSql, type SqlTable } from "./sql.ts"
 
@@ -297,6 +298,49 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
         const { values } = toSql(query, table())[sqlFragment](dialect, 1)
         expect(values.length).toBeLessThan(BIND_LIMIT[dialect])
         expect(await answer(query)).toEqual(inMemory(query))
+      }
+    })
+
+    test("draft, navigation and extension of pages are read as a page has them", async () => {
+      const pages = `${TABLE}_pages`
+      const saved = [undefined, true, false, null, "yes", 1, ["x"], { title: "Setup" }]
+      const rows = saved.map((value, index) =>
+        entry(`p${index}`, {
+          path: `/p${index}`,
+          ...(value === undefined ? {} : { draft: value, navigation: value, extension: value }),
+        }),
+      )
+      const read = rows.map((row) => rowPage(row))
+      await backend.run(`DROP TABLE IF EXISTS ${pages}`)
+      try {
+        await backend.run(CREATE[dialect].replace(TABLE, pages))
+        for (const { id, path, ...data } of rows)
+          await backend.run(INSERT[dialect].replace(TABLE, pages), [id, path, JSON.stringify(data)])
+        for (const call of [
+          (q: CollectionQueryBuilder) => q.where("draft", "=", false).all(),
+          (q: CollectionQueryBuilder) => q.where("draft", "<>", false).all(),
+          (q: CollectionQueryBuilder) => q.where("draft", "IN", [true, "yes"]).all(),
+          (q: CollectionQueryBuilder) => q.where("draft", "IS NULL").all(),
+          (q: CollectionQueryBuilder) => q.where("draft", "=", ["x"]).all(),
+          (q: CollectionQueryBuilder) => q.where("navigation", "=", true).all(),
+          (q: CollectionQueryBuilder) => q.where("navigation", "<>", false).all(),
+          (q: CollectionQueryBuilder) => q.where("navigation", "LIKE", "%setup%").all(),
+          (q: CollectionQueryBuilder) => q.where("navigation", "LIKE", "1").all(),
+          (q: CollectionQueryBuilder) => q.where("navigation.title", "=", "Setup").all(),
+          (q: CollectionQueryBuilder) => q.where("extension", "=", "").all(),
+          (q: CollectionQueryBuilder) => q.where("extension", "IN", ["", "md"]).all(),
+          (q: CollectionQueryBuilder) => q.where("extension", "<>", "").all(),
+          (q: CollectionQueryBuilder) => q.where("extension", "LIKE", "%").all(),
+          (q: CollectionQueryBuilder) => q.order("draft", "DESC").order("navigation", "ASC").all(),
+          (q: CollectionQueryBuilder) => q.order("extension", "ASC").order("path", "DESC").all(),
+        ]) {
+          const query = await capture(call)
+          const { text, values } = toSql(query, { ...table(), name: pages, pages: true })[sqlFragment](dialect, 1)
+          const found = runQuery("things", { type: "page" }, read, query) as ContentEntry[]
+          expect((await backend.all(text, values)).map(({ id }) => id)).toEqual(found.map(({ id }) => id))
+        }
+      } finally {
+        await backend.run(`DROP TABLE IF EXISTS ${pages}`)
       }
     })
 
