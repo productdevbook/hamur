@@ -100,7 +100,7 @@ export async function serviceWorkerManifest(
           ? "matches no file of the client build or public/"
           : `leaves nothing out: the app reaches no file of the build only through what it matches, such as ${source}`
       buildLogger("hamur").warn(
-        diagnostic("HAMUR_W1493", diagnostic("HAMUR_W1493", { index, glob: JSON.stringify(glob), reason })),
+        diagnostic("HAMUR_W1497", diagnostic("HAMUR_W1497", { index, glob: JSON.stringify(glob), reason })),
       )
     }
   const publicFiles = found(

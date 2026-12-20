@@ -261,7 +261,7 @@ describe("serviceWorker.exclude", () => {
     let manifest: ServiceWorkerManifest | undefined
     const lines = await logged(async () => (manifest = await built(root)))
     expect(manifest!.publicFiles.map((file) => file.url)).toEqual(["/note.txt"])
-    expect(lines.filter((line) => line.includes("HAMUR_W1493"))).toEqual([
+    expect(lines.filter((line) => line.includes("HAMUR_W1497"))).toEqual([
       expect.stringContaining(
         'serviceWorker.exclude[2] "app/locale/**" matches no file of the client build or public/',
       ),
@@ -274,7 +274,7 @@ describe("serviceWorker.exclude", () => {
       (name) => !name.endsWith(".map") && !listed.has(name),
     )
   }
-  const warnings = (lines: string[]) => lines.filter((line) => line.includes("HAMUR_W1493"))
+  const warnings = (lines: string[]) => lines.filter((line) => line.includes("HAMUR_W1497"))
 
   test("a matched module the entry imports keeps the chunk its import() loads", async () => {
     const { root } = await app(
@@ -391,7 +391,7 @@ describe("serviceWorker.exclude", () => {
     const lines = await logged(async () => (second = await built(root)))
     expect(lines.some((line) => line.startsWith("Build cache: restored"))).toBe(true)
     expect(second!.immutable).toEqual(first.immutable)
-    expect(lines.filter((line) => line.includes("HAMUR_W1493"))).toEqual([])
+    expect(lines.filter((line) => line.includes("HAMUR_W1497"))).toEqual([])
   }, 120_000)
 })
 
