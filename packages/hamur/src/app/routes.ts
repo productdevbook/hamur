@@ -218,7 +218,10 @@ const isWithoutLast = (path: string, optional: string) =>
   OPTIONAL_LAST.test(optional) && trimSlash(optional.replace(OPTIONAL_LAST, "/")) === trimSlash(path)
 
 /** The children of `route` that answer its path with their last param left out, those of a pathless child included. */
-export function optionalChildren<T extends PathNode & { children: T[] }>(route: T, path = route.path): T[] {
+export function optionalChildren<T extends Omit<PathNode, "children"> & { children: T[] }>(
+  route: T,
+  path = route.path,
+): T[] {
   return route.children.flatMap((child) =>
     child.pathless ? optionalChildren(child, path) : isWithoutLast(path, child.path) ? [child] : [],
   )
