@@ -107,10 +107,10 @@ function Hero({ t, versions }: Baked) {
             </a>
           </div>
           <div className="mt-8.5 flex flex-wrap gap-x-5 gap-y-3">
-            <a href={`${NPMX}/package/@hamur/ui-react`} className={TAG}>
+            <a href="/components" className={TAG}>
               Hamur UI <b>{versions.ui.version}</b>
             </a>
-            <a href={`${NPMX}/package/hamur`} className={TAG}>
+            <a href={SERVER_URL} className={TAG}>
               Hamur Server <b>{versions.server.version}</b>
             </a>
           </div>
