@@ -2357,7 +2357,7 @@ for (const [label, route, loads] of [
         css: { root: 2, "route/index": 0, "route/item": 1 },
       })
     }
-    const globals = ["_preload", "_import", "_prefetch", "_render"].map(appGlobal)
+    const globals = ["_preload", "_import", "_prefetch", "_render"].map((name) => appGlobal(name))
     const before = globals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
     installPreload("/_hamur/graph.json")
     const mounted: string[][] = []

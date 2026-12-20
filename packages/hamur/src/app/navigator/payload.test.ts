@@ -1114,7 +1114,7 @@ describe("a payload key the list names empty", () => {
   describe("on the static preset", () => {
     afterEach(staticCleanup)
 
-    function staticListSetup(answer: () => Response, payloads: true | "all" = true) {
+    function staticListSetup(answer: () => Response | Promise<Response>, payloads: true | "all" = true) {
       setPrerenderedData(true)
       setBuildId("b1")
       const requests: string[] = []
@@ -1172,12 +1172,15 @@ describe("a payload key the list names empty", () => {
       expect(location.href).toBe("http://localhost/plain")
     })
 
-    test("where the list names every file, a page it names reads its file, and one with a load reads it without the list", async () => {
-      const { requests, navigator } = staticListSetup(() => list(["/plain"], []), "all")
+    test("where the list names every file, a page it names reads its file, and one with a load reads it without waiting for the list", async () => {
+      const answer = Promise.withResolvers<Response>()
+      const { requests, seen, navigator } = staticListSetup(() => answer.promise, "all")
       await navigator.navigate("/slow")
-      expect(requests).toEqual(["/slow/_payload.json?_b=b1"])
+      expect(requests).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1"])
+      expect(seen.map(({ route }) => route)).toEqual(["slow"])
+      answer.resolve(list(["/plain"], []))
       await navigator.navigate("/plain")
-      expect(requests).toEqual(["/slow/_payload.json?_b=b1", "/_payloads.json?_b=b1", "/plain/_payload.json?_b=b1"])
+      expect(requests).toEqual(["/_payloads.json?_b=b1", "/slow/_payload.json?_b=b1", "/plain/_payload.json?_b=b1"])
     })
 
     test("prefetch() of an empty key is loaded with no request", async () => {
