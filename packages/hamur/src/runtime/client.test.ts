@@ -12,7 +12,9 @@ import { useHydration } from "../app/hydration.ts"
 import type { Navigator } from "../app/navigator/index.ts"
 import { navigateTo, redirect } from "../app/redirect.ts"
 import { setFunctionPage } from "../app/function-page.ts"
+import { idle, installHead } from "../app/navigator/test-helpers.ts"
 import { holdClicks, loadAppModules, start } from "./client.ts"
+import { installPreload } from "./preload.ts"
 import { RELOAD_KEY, type ChunkErrorInfo } from "../app/chunk.ts"
 import { createError } from "../app/error.ts"
 import { settledOf } from "../shared/deferred.ts"
@@ -70,6 +72,7 @@ function install(payload: object | string, hasChildren = true, modules?: object)
               ? null
               : { hasChildNodes: () => hasChildren, querySelectorAll: () => [] },
       querySelector: () => null,
+      querySelectorAll: () => [],
       addEventListener() {},
       removeEventListener() {},
       body: {
@@ -2328,3 +2331,62 @@ test("with resumes a data-only page loads its modules on load and its update ren
     navigator?.destroy()
   }
 })
+
+for (const [label, route, loads] of [
+  ["200.html, which names no route, gets", undefined, true],
+  ["the document of another page gets", "index", true],
+  ["its own document has", "item", false],
+] as const)
+  test(`a page the browser renders from ${label} the stylesheets of its route before it mounts`, async () => {
+    install({ ...(route ? { route } : {}), data: {}, state: {}, config: { public: {} }, serverRendered: false }, false)
+    ;(location as unknown as { href: string }).href = "http://localhost/item/1"
+    const dom = installHead([
+      { href: "/_hamur/app.css", scoped: false },
+      { href: "/_hamur/root.css" },
+      { href: `/_hamur/${route === "item" ? "item" : "home"}.css` },
+    ])
+    const asked: string[] = []
+    ;(globalThis as unknown as { fetch: unknown }).fetch = async (url: string) => {
+      asked.push(url)
+      return Response.json({
+        keys: [],
+        imports: [],
+        dynamic: {},
+        files: [],
+        styles: ["home", "item", "root"],
+        css: { root: 2, "route/index": 0, "route/item": 1 },
+      })
+    }
+    const globals = ["_preload", "_import", "_prefetch", "_render"].map((name) => appGlobal(name))
+    const before = globals.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+    installPreload("/_hamur/graph.json")
+    const mounted: string[][] = []
+    let navigator: Navigator | undefined
+    try {
+      const started = start({
+        routes: [
+          ...routes,
+          { name: "item", path: "/item/:id", children: [], component: async () => ({ default: "i" }) },
+        ],
+        rootId: "__hamur",
+        onNavigator: (made) => void (navigator = made),
+        adapter: { hydrate() {}, mount: () => void mounted.push(dom.hrefs()), update() {} },
+      })
+      if (loads) {
+        for (let turn = 0; turn < 20 && !dom.find("/_hamur/item.css"); turn++) await idle()
+        await idle()
+        expect(mounted).toEqual([])
+        dom.find("/_hamur/item.css").fire("load")
+      }
+      await started
+      expect(mounted).toEqual([["/_hamur/app.css (global)", "/_hamur/root.css", "/_hamur/item.css"]])
+      expect(asked).toEqual(loads ? ["/_hamur/graph.json"] : [])
+    } finally {
+      navigator?.destroy()
+      for (const [at, name] of globals.entries()) {
+        const descriptor = before[at]
+        if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+        else delete (globalThis as Record<string, unknown>)[name]
+      }
+    }
+  })

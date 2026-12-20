@@ -152,7 +152,7 @@ export interface NavigateState extends BaseFunctions {
   otherFile(url: URL, chain: LazyRoute[]): boolean
   primesAsync(url: URL, chain: LazyRoute[]): boolean
   payloadSource(url: URL, match: TableMatch): PayloadSource | undefined | Promise<PayloadSource | undefined>
-  staticSource(path: string): PayloadSource | Promise<PayloadSource>
+  staticSource(match: TableMatch, loaders: LazyRoute[]): PayloadSource | Promise<PayloadSource>
   loadSource(loaders: LazyRoute[], path: string, search: string): Promise<string>
   readFile(path: string, priority?: RequestPriority): Promise<DataResult>
   readonly localData: NavigatorHost["localData"]

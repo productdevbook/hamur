@@ -327,6 +327,31 @@ describe("serviceWorker.generate", () => {
     expect(scope.claimed).toBe(true)
   }, 60_000)
 
+  test("under ssr: false the worker of a static build opens an address that was not visited with 200.html, and a server preset's has none", async () => {
+    const worker = async (preset: string) => {
+      const { root } = await app(
+        {
+          "app/pages/item/[id].ts": `export default () => "<h1>item</h1>";`,
+          "/rss.xml": `export default () => "<rss/>";`,
+        },
+        `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "${preset}", ssr: false, app: { baseURL: "/base/" }, serviceWorker: { generate: "precache" } }));`,
+      )
+      await build(await createContext({ rootDir: root }))
+      const scope = createPrecacheScope({ "/base/200.html": "the shell" })
+      new Function("self", await readFile(join(root, ".output/public/sw.js"), "utf8"))(scope.scope)
+      await scope.dispatch("install")
+      scope.offline = true
+      return scope
+    }
+    const request = { url: "/base/item/1", mode: "navigate" }
+    const single = await worker("static")
+    expect(await (await single.request(request))!.text()).toBe("the shell")
+    expect(await (await single.request({ url: "/base/_payloads.json?_b=b1" }))!.text()).toContain("_payloads.json")
+    for (const url of ["/base/rss.xml", "/base/nothing"])
+      await expect(single.request({ url, mode: "navigate" })).rejects.toThrow("Failed to fetch")
+    await expect((await worker("bun")).request(request)).rejects.toThrow("Failed to fetch")
+  }, 60_000)
+
   test("unregister writes the unregistering worker without app/sw.ts, and the registration script unregisters", async () => {
     const { root } = await app({}, generated("unregister"))
     await build(await createContext({ rootDir: root }))
