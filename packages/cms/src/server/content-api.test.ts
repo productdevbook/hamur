@@ -1516,7 +1516,7 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           expect(await db.sql`select from_path, to_path from cms_redirects where tenant_id = 'b'`).toEqual([
             { from_path: "/fr/posts/bonjour", to_path: "/fr/posts/salut" },
           ])
-          expect((await b.settings()).body).toMatchObject({ localeFallback: true })
+          expect(await b.settings()).toMatchObject({ body: { localeFallback: true } })
           const before = await rowsOf("b")
           const again = await readArchive()
           expect([again.code, again.lines.at(-1)]).toEqual([0, "imported 0 posts, 0 media; skipped 3 (exists)"])

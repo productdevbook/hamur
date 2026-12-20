@@ -19,7 +19,7 @@ import {
 import { writeTo } from "./download.ts"
 import { isRecord } from "./fields.ts"
 import { hashOf } from "./hash.ts"
-import type { Target } from "./outline.ts"
+import { isLive, type Target } from "./outline.ts"
 import { grouped, plural, printable, Refusals, summaryOf, tellFates, tellKept, tellMended } from "./report.ts"
 import type { Entry, NewEntry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
