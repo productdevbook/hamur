@@ -232,6 +232,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
       `import "#hamur/search-codec";`,
       `import "#hamur/reroute";`,
       `import redirects from "#hamur/redirects";`,
+      `import fixedRoutes from "#hamur/fixed-params";`,
       `import serverRoutes from "#hamur/server-routes";`,
       `import serverFunctions from "#hamur/server-handlers";`,
       `import serverMiddleware from "#hamur/server-middleware";`,
@@ -296,6 +297,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
         ...entry.options,
         `routeRules: ${routeRulesSource(hamur.routeRules)}`,
         "redirects",
+        "fixedRoutes",
         ...(Object.keys(hamur.options.app.importMap).length
           ? [`manifest: ${q({ entry: "", css: [], routes: {}, importMap: hamur.options.app.importMap })}`]
           : []),

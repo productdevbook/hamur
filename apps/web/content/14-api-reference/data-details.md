@@ -157,7 +157,7 @@ With `app.offlineRetry: true`, a navigation, a prefetch or a `useFetch` that fai
 
 ## `entries`
 
-The build calls `entries` once and writes one page for each set of params. The types are under [`Entries`](/api-reference/app#entries-entries-dynamicparams).
+The build calls `entries` once and writes one page for each set of params. `hamur dev` calls it only for a page with `dynamicParams = false`, each time the page is asked for. The types are under [`Entries`](/api-reference/app#entries-entries-dynamicparams).
 
 | Case                                   | Rule                                                                                                                                                                                   |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

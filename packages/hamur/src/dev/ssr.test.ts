@@ -114,3 +114,31 @@ test("the dev entry registers the route paths that matchRoute and resolveRoute r
   const paths = await hamur.vfs.source("#hamur/route-paths", "server")
   expect(paths).toContain(`"name":"about","path":"/about"`)
 })
+
+test("the dev entry gets the pages with entries once one has dynamicParams = false, and the browser's record is marked", async () => {
+  const app = await createApp({
+    "app/pages/index.ts": `export default () => "home";`,
+    "app/pages/[shop].ts": `export default () => "shop";`,
+    "app/pages/[shop].load.ts": `export const entries = () => [{ shop: "x" }];`,
+    "app/pages/[shop]/[item].ts": `export default () => "item";`,
+    "app/pages/[shop]/[item].load.ts": `export const entries = () => [{ item: "1" }];\nexport const dynamicParams = false;`,
+  })
+  apps.push(app)
+  const hamur = await createContext({ rootDir: app.root, dev: true })
+  createSsrWorkers(hamur, join(app.root, ".hamur/dev"))
+  const source = await hamur.vfs.source("#hamur/dev-server-entry", "server")
+  expect(source).toContain(`import fixedRoutes from "#hamur/fixed-params";`)
+  expect(source.slice(source.indexOf("\nlisten("))).toContain("fixedRoutes")
+  const listed = await hamur.vfs.source("#hamur/fixed-params", "server")
+  expect(JSON.parse(listed.trim().slice("export default ".length, -1))).toEqual([
+    { name: "shop", names: ["shop"], file: "app/pages/[shop].load.ts" },
+    {
+      name: "shop-item",
+      names: ["shop", "item"],
+      file: "app/pages/[shop]/[item].load.ts",
+      fixed: true,
+      above: "shop",
+    },
+  ])
+  expect(await hamur.vfs.source("#hamur/routes", "client")).toContain("fixedParams: true")
+})
