@@ -9,6 +9,7 @@ import {
   DEPTH_MAX,
   documentElements,
   elementsOf,
+  elementsWithin,
   entryNameIn,
   htmlOf,
   isComponent,
@@ -16,6 +17,7 @@ import {
   isKnownTag,
   isRoot,
   NODES_MAX,
+  NOTHING,
   outgrows,
   ownFields,
   placeText,
@@ -138,7 +140,7 @@ export type StoredEntry = () => Promise<{ data: unknown; body: unknown } | undef
 export function keptIn(stored: StoredEntry): (node: MdElement) => Promise<boolean> {
   let kept: Promise<Set<string | undefined>> | undefined
   return async (node) => {
-    kept ??= stored().then((now) => new Set(storedElements([now?.body, now?.data]).flatMap(keptKeys)))
+    kept ??= stored().then((now) => new Set(elementsWithin([now?.body, now?.data]).flatMap(keptKeys)))
     const key = keptKey(node)
     return key !== undefined && (await kept).has(key)
   }
@@ -256,22 +258,6 @@ export async function refuseDocuments(
   return elements(data, () => [])
 }
 
-/** Every element in `value`, in its documents too. */
-function storedElements(value: unknown): MdElement[] {
-  const found: MdElement[] = []
-  const left: unknown[] = [value]
-  while (left.length) {
-    const one = left.pop()
-    if (typeof one !== "object" || one === null) continue
-    if (isElement(one)) found.push(one)
-    for (const item of Object.values(one)) left.push(item)
-  }
-  return found
-}
-
-/** An `html` node without text: every renderer writes nothing for it, and the nodes after it keep their places. */
-const NOTHING: MdNode = ["html", {}]
-
 const NOT_A_NODE = "holds a node that is no Markdown element or component; it is left out"
 const TOO_LARGE = `holds data nested more than ${VALUE_DEPTH_MAX} deep or of more than ${VALUES_MAX} values; its lists and objects are left out`
 
@@ -283,12 +269,19 @@ type Refused = (what: string, tag?: string) => void
 const sameItems = (a: readonly unknown[], b: readonly unknown[]): boolean =>
   a.length === b.length && a.every((item, index) => item === b[index])
 
-/** The check of the stored values of one read. What it gives is made of what it recognises; a value it changes nothing in is the same one. */
-function reader(blocks: AppBlocks, refused: Refused) {
+/**
+ * The check of the stored values of one read. What it gives is made of what it recognises; a value it changes nothing in is the same one.
+ * A component that is no block is kept as it is stored; of values that are not stored, `isKept` says which a save would keep.
+ */
+function reader(blocks: AppBlocks, refused: Refused, isKept?: (node: MdElement) => Promise<boolean>) {
   /** The component `node` with what it may carry, `undefined` when its props are refused. */
   async function allowedOf(node: MdElement): Promise<MdElement | undefined> {
     const [tag] = node
     const { props, schema } = blockOf(blocks, tag)
+    if (!props && isKept && !(await isKept(node))) {
+      refused("has props that cannot be checked; it is left out", tag)
+      return undefined
+    }
     let allowed = node
     if (props) {
       const answer = allowedBlock(node, props)
@@ -404,6 +397,16 @@ function reader(blocks: AppBlocks, refused: Refused) {
 
 /** The fields a renderer takes, where a list of nodes is a document too. */
 const BODIES: readonly string[] = ["body", "excerpt"]
+
+/**
+ * `fields` of an entry that are not saved, as a page may render them: checked as those of a read. A component whose props cannot be checked is
+ * left out unless `stored`, the entry as it is, has it.
+ */
+export const unsavedFields = (
+  blocks: AppBlocks,
+  fields: Record<string, unknown>,
+  stored: StoredEntry,
+): Promise<Record<string, unknown>> => reader(blocks, () => {}, keptIn(stored))(fields)
 
 /** The lines logged, so that one stands once per entry version; emptied when it grows past this. */
 const LOGGED_MAX = 10_000

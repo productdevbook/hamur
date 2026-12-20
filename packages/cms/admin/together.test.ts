@@ -207,6 +207,39 @@ test("an undo takes back what was typed here and leaves what the other typed sin
   expect(bob.texts).toEqual(["Oh, Hello!"])
 })
 
+test("only what was typed in this tab, is not stored and was not undone counts as typed here", async () => {
+  const { open } = entry("Hello", "Bye")
+  const [ada, bob] = [open("Ada"), open("Bob")]
+  const typed = () => [ada.together.isTyped, bob.together.isTyped]
+  await calm()
+  bob.type(0, "!")
+  await calm()
+  expect([ada.texts, typed()]).toEqual([
+    ["Hello!", "Bye"],
+    [false, true],
+  ])
+  const step = ada.type(1, " now")
+  await calm()
+  expect(typed()).toEqual([true, true])
+  bob.type(1, "?")
+  await calm()
+  ada.together.undo(step)
+  await calm()
+  expect([ada.texts, typed()]).toEqual([
+    ["Hello!", "Bye?"],
+    [false, true],
+  ])
+  ada.type(0, "x", 0)
+  ada.together.edit((draft) => draft.cut(draft.blocks()[0]!.id, 0, 1))
+  expect(typed()).toEqual([false, true])
+  ada.type(0, " Ada")
+  expect(typed()).toEqual([true, true])
+  await calm()
+  await bob.save()
+  await calm()
+  expect(typed()).toEqual([false, false])
+})
+
 test("who types alone sends nothing of it, and one who types with others one message for what was typed at once", async () => {
   const { open, sent } = entry("Hello")
   const ada = open("Ada")

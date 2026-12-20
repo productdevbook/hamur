@@ -1,6 +1,8 @@
 import type { AdminInvite } from "../src/server/admin/invites.ts"
+import { zonedText } from "../src/time-zone.ts"
 import type { DashboardContext } from "./dashboard.ts"
 import { segment } from "./api.ts"
+import { shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 import { membersSection } from "./members.ts"
 
@@ -10,7 +12,11 @@ export interface UsersContext extends DashboardContext {
 }
 
 /** The members of the site, the invites that wait for an answer, each with its Cancel button, and the form that mails one. */
-export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTMLElement; loaded: Promise<void> } {
+export function usersPage({ doc, api, noInvites, timeZone }: UsersContext): {
+  element: HTMLElement
+  loaded: Promise<void>
+} {
+  const zone = shownZone(timeZone)
   const email = el(doc, "input", {
     name: "email",
     type: "email",
@@ -41,9 +47,7 @@ export function usersPage({ doc, api, noInvites }: UsersContext): { element: HTM
     body.replaceChildren(
       ...answer.data.items.map((invite) =>
         el(doc, "tr", {}, [
-          ...[invite.email, invite.role, new Date(invite.expiresAt).toLocaleString()].map((text) =>
-            el(doc, "td", {}, [text]),
-          ),
+          ...[invite.email, invite.role, zonedText(invite.expiresAt, zone)].map((text) => el(doc, "td", {}, [text])),
           el(doc, "td", {}, [
             button(doc, "Cancel", () => void cancel(invite), { "aria-label": `Cancel the invite of ${invite.email}` })
               .element,

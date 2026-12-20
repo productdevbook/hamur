@@ -2,8 +2,10 @@ import type { CursorPage } from "hamur/server"
 import { collectionLabel } from "../src/label.ts"
 import type { TrashedRow } from "../src/server/admin/entries.ts"
 import type { AdminCollection } from "../src/server/admin/types.ts"
+import { zonedText } from "../src/time-zone.ts"
 import { segment, type Answer } from "./api.ts"
 import type { DashboardContext } from "./dashboard.ts"
+import { shownZone } from "./dates.ts"
 import { button, el } from "./dom.ts"
 
 /** The entries in the trash of every collection, 50 at a time: put one back, or delete it for good. */
@@ -13,7 +15,9 @@ export function trashPage({
   base,
   open,
   collections,
+  timeZone,
 }: DashboardContext & { collections: readonly AdminCollection[] }): { element: HTMLElement; loaded: Promise<void> } {
+  const zone = shownZone(timeZone)
   const body = el(doc, "tbody")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
   let cursor: string | null = null
@@ -47,7 +51,7 @@ export function trashPage({
       el(doc, "td", {}, [link]),
       el(doc, "td", {}, [collection ? collectionLabel(collection) : row.collection]),
       el(doc, "td", {}, [row.status]),
-      el(doc, "td", {}, [el(doc, "time", { datetime: row.trashedAt }, [new Date(row.trashedAt).toLocaleString()])]),
+      el(doc, "td", {}, [el(doc, "time", { datetime: row.trashedAt }, [zonedText(row.trashedAt, zone)])]),
       el(doc, "td", {}, [
         ...(row.may.restore ? [button(doc, "Restore", restore, { "aria-label": `Restore ${title}` }).element] : []),
         ...(row.may.delete

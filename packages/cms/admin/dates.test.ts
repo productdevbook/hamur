@@ -81,7 +81,11 @@ async function editor(fields: Partial<AdminEntry>, answer: Record<string, unknow
     const entry = { id: "hello", collection: "posts", locale: "", path: "/hello", data: {}, body: null }
     return Response.json({ entry, status: "draft", version: 1, trashed: false, page: null, ...shown })
   })
-  const collection = { name: "posts", type: "data" as const, schema: { type: "object", properties: {} } }
+  const collection = {
+    name: "posts",
+    type: "data" as const,
+    schema: { type: "object", properties: { title: { type: "string" } } },
+  }
   const page = editorPage({ doc, api, base: "/admin", collection, id: "hello", timeZone: BERLIN, open: () => {} })
   doc.body.replaceChildren(page.element)
   await page.loaded
@@ -134,6 +138,29 @@ test("Save dates sends the dates that changed alone, and the publish time of a p
   pick(live.input("until"), "")
   await live.press("Save dates")
   expect(live.sent).toEqual([["schedule", { version: 1, until: null }]])
+})
+
+test("nothing is published, scheduled or sent for a review while something typed is not saved; a date alone is sent", async () => {
+  const typeTitle = () => pick(doc.querySelector('[data-cms-field="title"] input') as HTMLInputElement, "New")
+  const draft = await editor({ may: EDITOR, review: null }, { version: 2 })
+  typeTitle()
+  expect(await draft.press("Publish")).toBe("Save the entry first; what is saved is published")
+  pick(draft.input("at"), "2999-01-15T09:30")
+  expect(await draft.press("Publish")).toBe("Save the entry first; what is saved is published")
+  expect(draft.sent).toEqual([])
+  expect(await draft.press("Save")).toBe("Saved")
+  expect(await draft.press("Publish")).toBe("Scheduled")
+  expect(draft.sent.map(([action]) => action)).toEqual(["hello", "publish"])
+
+  const dates = { publishedAt: "2999-01-15T08:30:00.000Z", unpublishAt: null }
+  const scheduled = await editor({ status: "scheduled", ...dates, may: EDITOR }, { version: 2 })
+  typeTitle()
+  pick(scheduled.input("at"), "2999-01-16T09:30")
+  expect(await scheduled.press("Save dates")).toBe("Save the entry first; what is saved is published")
+  const own = await editor({ may: { publish: false, schedule: false }, review: null }, { version: 2 })
+  typeTitle()
+  expect(await own.press("Ask for review")).toBe("Save the entry first; what is saved is reviewed")
+  expect([scheduled.sent, own.sent]).toEqual([[], []])
 })
 
 test("who may not publish asks for a review; who may sends it back with a note or publishes", async () => {

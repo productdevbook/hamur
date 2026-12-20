@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
 import type { MdNode } from "hamur/markdown"
+import type { AdminBlock } from "../src/server/admin/types.ts"
 import { createApi } from "./api.ts"
 import { editorPage } from "./editor.ts"
+import { CHECK_WAIT, CHECK_WAIT_MAX } from "./preview.ts"
 
 const ORIGIN = "https://a.test"
 const { window } = new JSDOM("<!doctype html><body></body>", { url: `${ORIGIN}/admin/c/posts/a` })
@@ -28,17 +30,21 @@ const BODY: MdNode[] = [
 ]
 
 /** The editor of posts/a with its live preview open, and what is sent to the server and to the frame. */
-async function opened(status = 200) {
+async function opened(status = 200, body = BODY, blocks: AdminBlock[] = []) {
   const calls: Array<[string, string, unknown]> = []
   let version = 1
   let path = "/a"
   /** `theirs` is what another member stored since the entry was opened. */
-  const server: { status: number; wait?: Promise<void>; theirs?: object } = { status }
+  const server: { status: number; wait?: Promise<void>; theirs?: object; checked?: object } = { status }
   const api = createApi("/admin", async (url, init = {}) => {
     if (init.method) calls.push([init.method, url, JSON.parse(String(init.body))])
     await server.wait
     if (url.endsWith("/preview"))
       return Response.json(server.status === 200 ? { url: path } : { message: "No" }, { status: server.status })
+    if (url.endsWith("/preview/fields"))
+      return Response.json(server.checked ? { fields: server.checked } : { message: "Not checked" }, {
+        status: server.checked ? 200 : 503,
+      })
     if (init.method === "PATCH" && server.theirs && JSON.parse(String(init.body)).version === 1)
       return Response.json({ message: "Changed" }, { status: 409 })
     if (init.method === "PATCH") path = JSON.parse(String(init.body)).path
@@ -49,14 +55,14 @@ async function opened(status = 200) {
       locale: "",
       path,
       data: { title: "Old", seo: { title: "Found" } },
-      body: ["root", {}, ...BODY],
+      body: ["root", {}, ...body],
       ...server.theirs,
     }
     if (server.theirs) version = 2
     return Response.json({ entry, status: "draft", version, trashed: false, page: path })
   })
   const collection = { name: "posts", type: "page" as const, schema }
-  const editor = editorPage({ doc, api, base: "/admin", collection, id: "a", open: () => {} })
+  const editor = editorPage({ doc, api, base: "/admin", collection, id: "a", blocks, open: () => {} })
   doc.body.replaceChildren(editor.element)
   await editor.loaded
   button("Live preview").click()
@@ -101,6 +107,85 @@ test("the entry's page opens beside the form, gets each edit as a message to its
   expect(doc.querySelector("iframe")).toBeNull()
   await type("title", "After")
   expect(sent()).toEqual([])
+})
+
+const callout = (title: string): MdNode => ["callout", { title }, ["p", {}, "Inside"]]
+const CALLOUTS = [
+  { name: "callout", schema: { type: "object", properties: { title: { type: "string" } } }, props: ["title"] },
+]
+const rest = () => new Promise((resolve) => setTimeout(resolve, CHECK_WAIT + 100))
+/** Types the title of the callout. */
+const write = async (value: string) => {
+  const input = doc.querySelector(".cms-component input") as HTMLInputElement
+  input.value = value
+  input.dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+  await settle()
+}
+
+test("a component goes to the page as the server leaves it, asked for once the form rests and not again while it stays", async () => {
+  const { calls, editor, say, sent, server, type } = await opened(200, [BODY[0]!, callout("Old")], CALLOUTS)
+  const asked = () => calls.filter(([, url]) => url.endsWith("/preview/fields")).map(([, , body]) => body)
+  await say("ready")
+  sent()
+  await write("javascript:")
+  await write("javascript:alert(1)")
+  await type("title", "New")
+  expect([sent(), asked()]).toEqual([[edit("title", "New")], []])
+  server.checked = { body: ["root", {}, callout("Checked")] }
+  await rest()
+  expect(asked()).toEqual([
+    { collection: "posts", id: "a", fields: { body: ["root", {}, callout("javascript:alert(1)")] } },
+  ])
+  expect(sent()).toEqual([edit("body", ["root", {}, BODY[0], callout("Checked")])])
+
+  button("Edit in place").click()
+  await say("select", { field: "body.children[0]" })
+  sent()
+  await say("edited", { field: "body.children[0]", value: ["Two"] })
+  expect(sent()).toEqual([edit("body", ["root", {}, ["p", {}, "Two"], callout("Checked")])])
+  expect(asked()).toHaveLength(1)
+
+  server.checked = { body: ["root", {}, ["html", {}]] }
+  await write("Refused")
+  await rest()
+  expect(sent()).toEqual([edit("body", ["root", {}, ["p", {}, "Two"], ["html", {}]])])
+  delete server.checked
+  await write("Unknown")
+  await rest()
+  expect([sent(), doc.querySelector(".cms-notice")!.textContent]).toEqual([[], "Not checked"])
+  editor.leave()
+})
+
+test("a click on a block does nothing while the page shows another body than the form has", async () => {
+  const { editor, say, sent, server } = await opened(200, [BODY[0]!, callout("Old")], CALLOUTS)
+  await say("ready")
+  button("Edit in place").click()
+  sent()
+  await write("New")
+  await rest()
+  await say("select", { field: "body.children[0]" })
+  expect(sent()).toEqual([])
+  server.checked = { body: ["root", {}, callout("Newer")] }
+  await write("Newer")
+  await rest()
+  sent()
+  await say("select", { field: "body.children[0]" })
+  expect(sent()).toEqual([
+    [{ type: "hamur-cms:place", entry: "posts/a", field: "body.children[0]", value: ["One"] }, ORIGIN],
+  ])
+  editor.leave()
+})
+
+test("a component is asked for while somebody types on without a rest", async () => {
+  const { calls, editor, say, server } = await opened(200, [BODY[0]!, callout("Old")], CALLOUTS)
+  server.checked = { body: ["root", {}, callout("Checked")] }
+  await say("ready")
+  for (let count = 0; count < (CHECK_WAIT_MAX + CHECK_WAIT) / 100; count++) {
+    await write(`Title ${count}`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  expect(calls.some(([, url]) => url.endsWith("/preview/fields"))).toBe(true)
+  editor.leave()
 })
 
 test("a save sends the form as it is, and the page that is loaded again gets only what was typed since", async () => {

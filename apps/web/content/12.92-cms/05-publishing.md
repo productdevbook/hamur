@@ -1,6 +1,6 @@
 # Publishing, review and caching
 
-An entry starts as a draft. "Publish" makes it public at once. Saving a published entry again changes the public page too.
+An entry starts as a draft. "Publish" makes what is saved public at once, so it asks you to save first when something is not. Saving a published entry again changes the public page too.
 
 ## Publish later, or for a while
 

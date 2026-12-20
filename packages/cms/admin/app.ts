@@ -52,10 +52,19 @@ export const PAGES = [
   "settings",
 ] as const
 
-/** The page of a URL path below `base`. */
+const decoded = (part: string): string | undefined => {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return undefined
+  }
+}
+
+/** The page of a URL path below `base`; none for one that is not valid percent-encoded text. */
 export function pageOf(base: string, pathname: string): AdminPage {
   if (pathname !== base && !pathname.startsWith(`${base}/`)) return { name: "missing" }
-  const parts = pathname.slice(base.length).split("/").filter(Boolean).map(decodeURIComponent)
+  const parts = pathname.slice(base.length).split("/").filter(Boolean).map(decoded)
+  if (parts.includes(undefined)) return { name: "missing" }
   if (!parts.length) return { name: "dashboard" }
   const page = parts.length === 1 ? PAGES.find((name) => name === parts[0]) : undefined
   if (page) return { name: page }
