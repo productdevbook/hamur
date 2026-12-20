@@ -1,8 +1,9 @@
 import { lstatSync, readFileSync, readdirSync, rmSync, statSync, watch, type FSWatcher, type Stats } from "node:fs"
 import { readdir, rm, stat, utimes, writeFile } from "node:fs/promises"
-import { basename, join, relative, sep } from "node:path"
+import { basename, dirname, join, relative, sep } from "node:path"
+import type { NamedDirs } from "./named-dirs.ts"
 
-const IGNORED = new Set(["node_modules", ".hamur", ".output", ".git", ".data"])
+export const IGNORED = new Set(["node_modules", ".hamur", ".output", ".git", ".data"])
 const DEBOUNCE_MS = 50
 const TEMP_NAME = /^(\..*|sed[A-Za-z0-9]{6})$/
 const TEMP_SUFFIX = /(~|\.swp|\.swx|\.tmp)$/
@@ -13,6 +14,9 @@ const PROBE_EVERY_MS = 100
 const RESTART_MS = 5_000
 /** All watches share one FSEvents stream there, which `fs.watch` stops and starts anew when one opens or closes: a save in between has no event. */
 const RESTARTS_LOSE_EVENTS = process.platform === "darwin"
+/** A recursive watch costs one inotify watch per folder there, `node_modules` included, so named directories are opened folder by folder. */
+const WATCH_EACH_FOLDER = process.platform === "linux"
+const RETURNED_EVERY_MS = 1_000
 
 export function isIgnored(relative: string): boolean {
   const name = basename(relative)
@@ -42,6 +46,14 @@ export async function existingDirs(dirs: string[]): Promise<string[]> {
     ),
   )
   return dirs.filter((_, index) => found[index])
+}
+
+/** What `watchFiles` and `snapshotFiles` read beside the app's own directories. */
+export interface WatchExtras {
+  /** The `addWatchDir` directories; what the own directories cover is left to them. */
+  named?: NamedDirs
+  /** Called for a folder that cannot be read, which is left out; it may be called again for the same one. */
+  unread?: (dir: string, code: string) => void
 }
 
 export interface WatchedDir {
@@ -74,11 +86,35 @@ function watchRoots(dirs: string[]): string[] {
   )
 }
 
-/** Each path below `paths` (directories or files) that `watchFiles` would report, with a stamp that a change replaces. */
-export async function snapshotFiles(paths: string[], skip?: (file: string) => boolean): Promise<Map<string, string>> {
+const isDenied = (error: unknown): boolean => ["EACCES", "EPERM"].includes((error as NodeJS.ErrnoException).code ?? "")
+
+/** Each path below `paths` (directories or files) and the named directories that `watchFiles` would report, with a stamp that a change replaces. */
+export async function snapshotFiles(
+  paths: string[],
+  skip?: (file: string, directory?: boolean) => boolean,
+  { named, unread }: WatchExtras = {},
+): Promise<Map<string, string>> {
   const found = new Map<string, string>()
+  const list = (dir: string) =>
+    readdir(dir, { withFileTypes: true }).catch((error: unknown) => {
+      if (isDenied(error) && !skip?.(dir, true)) unread?.(dir, (error as NodeJS.ErrnoException).code!)
+      return []
+    })
+  async function walkNamed(dir: string): Promise<void> {
+    if (!named!.enters(dir) || isWatched(dir, paths) || skip?.(dir, true)) return
+    const entries = await list(dir)
+    await Promise.all(
+      entries.map(async (entry) => {
+        const file = join(dir, entry.name)
+        if (entry.isDirectory()) return walkNamed(file)
+        if (isIgnored(entry.name) || !named!.counts(file) || isWatched(file, paths) || skip?.(file)) return
+        const info = await stat(file).catch(() => undefined)
+        if (info?.isFile()) found.set(file, stamp(info))
+      }),
+    )
+  }
   async function walk(root: string, dir: string): Promise<void> {
-    const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+    const entries = await list(dir)
     await Promise.all(
       entries.map(async (entry) => {
         const file = join(dir, entry.name)
@@ -100,6 +136,7 @@ export async function snapshotFiles(paths: string[], skip?: (file: string) => bo
       else if (info) await walk(path, path)
     }),
   )
+  await Promise.all((named?.dirs ?? []).map(walkNamed))
   return found
 }
 
@@ -122,6 +159,16 @@ function entryAt(path: string): Stats | undefined {
   }
 }
 
+/** Tells one directory from another made later at the same path. */
+function identity(dir: string): string | undefined {
+  try {
+    const info = statSync(dir)
+    return info.isDirectory() ? `${info.dev}:${info.ino}:${info.birthtimeMs}` : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Watches each directory and calls `onChange` with the absolute paths changed in each 50 ms burst; `onEvent` gets
  * each path at once, before the burst ends. A directory inside another is watched once, unless an ignored folder
@@ -130,15 +177,18 @@ function entryAt(path: string): Stats | undefined {
  * `.hamurignore` files) reports nothing. On macOS a top-level directory that comes or goes makes the other watches miss what is
  * saved at that moment, so the roots are then compared with what was last reported. With `poll` (ms), no `fs.watch` opens:
  * every `poll` ms the roots are walked and statted, and what was added, removed or changed since the last walk is reported as
- * the same events.
+ * the same events. A named directory outside them reports the files that count, never a folder, and is looked for every second,
+ * so one that is made again or only later is watched from then on.
  */
 export function watchFiles(
   dirs: string[],
   onChange: (files: string[]) => void,
   onEvent?: (file: string) => void,
-  skip?: (file: string) => boolean,
+  skip?: (file: string, directory?: boolean) => boolean,
   poll?: number,
+  extras: WatchExtras = {},
 ): Watcher {
+  const { named, unread } = extras
   const changed = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
   const roots = watchRoots(dirs)
@@ -161,11 +211,17 @@ export function watchFiles(
   }
 
   function notify(file: string): void {
-    if (roots.some((dir) => isInside(file, dir) && file !== dir && !isIgnored(relative(dir, file)))) record(file)
+    if (
+      roots.some((dir) => isInside(file, dir) && file !== dir && !isIgnored(relative(dir, file))) ||
+      (named?.counts(file) && !isIgnored(basename(file)))
+    )
+      record(file)
   }
 
   function open(dir: string, recursive: boolean, listener: (filename: string) => void): void {
-    rmSync(join(dir, PROBE_FILE), { force: true })
+    try {
+      rmSync(join(dir, PROBE_FILE), { force: true })
+    } catch {}
     const watcher = watch(dir, { recursive }, (_event, filename) => {
       if (!filename) return
       if (String(filename) === PROBE_FILE && !probed.has(dir)) {
@@ -184,11 +240,19 @@ export function watchFiles(
     probed.delete(dir)
   }
 
-  function watchTop(root: string, dir: string): void {
-    open(dir, true, (filename) => {
-      const file = join(dir, filename)
-      if (!isIgnored(relative(root, file))) record(file)
-    })
+  /** False when the folder cannot be read, which `unread` is told. */
+  function watchTop(root: string, dir: string): boolean {
+    try {
+      open(dir, true, (filename) => {
+        const file = join(dir, filename)
+        if (!isIgnored(relative(root, file))) record(file)
+      })
+      return true
+    } catch (error) {
+      if (!isDenied(error)) throw error
+      if (!skip?.(dir, true)) unread?.(dir, (error as NodeJS.ErrnoException).code!)
+      return false
+    }
   }
 
   /** True when `name` is a top-level directory that was already watched: its own watch reports what changed in it. */
@@ -197,19 +261,98 @@ export function watchFiles(
     const dir = join(root, name)
     const watched = watchers.has(dir)
     const exists = isDir(dir)
-    if (exists && !watched) watchTop(root, dir)
+    const opened = exists && !watched && watchTop(root, dir)
     if (!exists && watched) unwatch(dir)
-    if (exists !== watched) void restarted(root)
+    if (opened || (!exists && watched)) void restarted(root)
     return watched && exists
   }
 
   /** Opens a watch on each top-level directory that has none yet; returns those directories. */
   function watchNewTops(root: string): string[] {
-    const opened = readdirSync(root, { withFileTypes: true })
+    return readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !IGNORED.has(entry.name) && !watchers.has(join(root, entry.name)))
       .map((entry) => join(root, entry.name))
-    for (const dir of opened) watchTop(root, dir)
-    return opened
+      .filter((dir) => watchTop(root, dir))
+  }
+
+  const trees = (named?.dirs ?? []).filter((dir) => !isWatched(dir, roots))
+  const recursive = new Set(
+    WATCH_EACH_FOLDER ? [] : trees.filter((dir) => !trees.some((other) => other !== dir && isInside(dir, other))),
+  )
+  /** Each folder of the named directories that is read, with the names of its files that count. */
+  const folders = new Map<string, { id: string; files: Set<string> }>()
+  const reports = (file: string) => named!.counts(file) && !isWatched(file, roots) && !isIgnored(basename(file))
+
+  /** Closes `top` and the folders below it; returns their files. */
+  function leave(top: string): string[] {
+    if (!folders.has(top)) return []
+    const left: string[] = []
+    for (const [dir, { files }] of [...folders]) {
+      if (!isInside(dir, top)) continue
+      unwatch(dir)
+      folders.delete(dir)
+      for (const name of files) left.push(join(dir, name))
+    }
+    return left
+  }
+
+  /** Reads `top` and the folders below it that are not known yet; returns their files. */
+  function enter(top: string): string[] {
+    const found: string[] = []
+    for (const waiting = [top]; waiting.length;) {
+      const dir = waiting.pop()!
+      if (!named!.enters(dir) || isWatched(dir, roots) || skip?.(dir, true)) continue
+      const id = identity(dir)
+      if (id === undefined || folders.get(dir)?.id === id) continue
+      found.push(...leave(dir))
+      try {
+        // Opened before the folder is read: a file made in between is in the list or has an event.
+        if (WATCH_EACH_FOLDER || recursive.has(dir))
+          open(dir, !WATCH_EACH_FOLDER, (name) => {
+            for (const file of changedNamed(join(dir, name))) record(file)
+          })
+        if (WATCH_EACH_FOLDER) probed.add(dir)
+        const files = new Set<string>()
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const file = join(dir, entry.name)
+          if (entry.isDirectory()) waiting.push(file)
+          else if (reports(file)) {
+            files.add(entry.name)
+            found.push(file)
+          }
+        }
+        folders.set(dir, { id, files })
+      } catch (error) {
+        if (watchers.has(dir)) unwatch(dir)
+        const { code } = error as NodeJS.ErrnoException
+        if (code !== "ENOENT" && code !== "ENOTDIR") unread?.(dir, code ?? String(error))
+      }
+    }
+    return found
+  }
+
+  /** The files an event of `path` stands for: itself, or those of a folder that came or went. */
+  function changedNamed(path: string): string[] {
+    const info = entryAt(path)
+    if (info?.isDirectory()) return enter(path)
+    const left = leave(path)
+    const files = folders.get(dirname(path))?.files
+    const name = basename(path)
+    if (!info) return files?.delete(name) ? [...left, path] : left
+    if (!reports(path)) return left
+    files?.add(name)
+    return [...left, path]
+  }
+
+  /** Opens each named directory that came, and closes one that went or was replaced. */
+  function checkNamed(): string[] {
+    const changed: string[] = []
+    for (const dir of trees) {
+      if (identity(dir) === folders.get(dir)?.id) continue
+      changed.push(...leave(dir), ...enter(dir))
+      if (folders.has(dir)) void restarted(dir)
+    }
+    return changed
   }
 
   function remember(file: string): void {
@@ -228,7 +371,7 @@ export function watchFiles(
     probed.delete(root)
     await arm(RESTART_MS, root)
     await ready
-    const next = await snapshotFiles(roots, skip)
+    const next = await snapshotFiles(roots, skip, extras)
     if (closed || restart !== restarts) return
     for (const file of changedBetween(seen, next)) record(file)
   }
@@ -236,13 +379,13 @@ export function watchFiles(
   let pollTimer: ReturnType<typeof setInterval> | undefined
   if (poll !== undefined) {
     let walking = false
-    const ready = snapshotFiles(roots, skip).then((first) => {
+    const ready = snapshotFiles(roots, skip, extras).then((first) => {
       if (closed) return
       for (const [file, value] of first) seen.set(file, value)
       pollTimer = setInterval(() => {
         if (walking) return
         walking = true
-        snapshotFiles(roots, skip)
+        snapshotFiles(roots, skip, extras)
           .then((next) => {
             if (closed) return
             for (const file of changedBetween(seen, next)) record(file)
@@ -296,8 +439,14 @@ export function watchFiles(
     })
     watchNewTops(root)
   }
+  for (const dir of trees) enter(dir)
+  const namedTimer = trees.length
+    ? setInterval(() => {
+        for (const file of checkNamed()) record(file)
+      }, RETURNED_EVERY_MS)
+    : undefined
   const ready = RESTARTS_LOSE_EVENTS
-    ? snapshotFiles(roots, skip).then((first) => {
+    ? snapshotFiles(roots, skip, extras).then((first) => {
         for (const [file, value] of first) if (!seen.has(file)) seen.set(file, value)
       })
     : undefined
@@ -341,6 +490,7 @@ export function watchFiles(
     close() {
       closed = true
       clearTimeout(timer)
+      clearInterval(namedTimer)
       for (const dir of [...watchers.keys()]) unwatch(dir)
     },
     notify,

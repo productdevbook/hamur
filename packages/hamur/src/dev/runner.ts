@@ -127,6 +127,7 @@ import { warmup } from "./warmup.ts"
 import { createClientLoads } from "./client-loads.ts"
 import { createSourceCss } from "./source-css.ts"
 import { createPublicPatches } from "./public-patches.ts"
+import { namedDirs, unreadWarner, warnMissing } from "./named-dirs.ts"
 import { createSsrWorkers, ssrBuildConfig, type DevSocket, type DevSocketData } from "./ssr.ts"
 import { WHOLE_BUILD } from "./units.ts"
 import { createDevVirtual, RELOAD_ENDPOINT, type ReloadSocket, type ReloadSocketData } from "./virtual.ts"
@@ -352,10 +353,15 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     ...kitState(hamur).watchFiles,
     ...moduleEventFiles,
     ...modulePolicyDirs,
-    ...kitState(hamur).watchDirs,
   ]
-  const ignored = (file: string) => ignoreRules.ignored(file)
-  const startFiles = await snapshotFiles(startPaths, ignored)
+  const named = namedDirs(kitState(hamur).watchDirs, [
+    hamur.options.outputDir,
+    hamur.options.buildDir,
+    hamur.options.cacheDir,
+  ])
+  const extras = { named, unread: unreadWarner(rootDir) }
+  const ignored = (file: string, directory?: boolean) => ignoreRules.ignored(file, directory)
+  const startFiles = await snapshotFiles(startPaths, ignored, extras)
   await publicSources(hamur)
   const devHandlers = await loadDevHandlers(hamur)
 
@@ -1412,22 +1418,11 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     }
   }
 
-  const watchDirs = await existingDirs(kitState(hamur).watchDirs)
-  for (const dir of kitState(hamur).watchDirs)
-    if (!watchDirs.includes(dir) && !isWatched(dir, [...rootDirs, ...watchDirs]))
-      buildLogger("hamur").warn(
-        diagnostic("HAMUR_W1492", diagnostic("HAMUR_W1492", { dir: slashPath(relative(rootDir, dir)) })),
-      )
+  warnMissing(named, rootDir, (dir) => isWatched(dir, rootDirs))
 
   let queue = Promise.resolve()
   watcher = watchFiles(
-    [
-      ...rootDirs,
-      ...(await existingDirs(publicFolders)),
-      ...(await globDirsOutside()),
-      ...modulePolicyDirs,
-      ...watchDirs,
-    ],
+    [...rootDirs, ...(await existingDirs(publicFolders)), ...(await globDirsOutside()), ...modulePolicyDirs],
     (files) => {
       sourceCss
         .changed(files)
@@ -1460,6 +1455,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     },
     ignored,
     poll === false ? undefined : poll,
+    extras,
   )
 
   const outside = [...watchedFiles, ...moduleEventFiles].filter((file) => !isWatched(file, rootDirs))
@@ -1480,7 +1476,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)
     log(`The file watcher reported no probe within ${WATCH_ARM_MS / 1000} s; a save made now may be missed`)
-  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored))) {
+  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored, extras))) {
     if (outside.includes(file)) outsideChanged(file)
     else watcher.notify(file)
   }

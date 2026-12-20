@@ -140,7 +140,7 @@ test("hamur dev updates a page of a source outside the app as one inside it: a s
   }
 }, 120_000)
 
-test("with build.cache an edited, an added and a removed content file is a miss, outside and inside the app", async () => {
+test("with build.cache an edited, an added and a removed content file is a miss, outside and inside the app, and so is an edit of content.config.ts", async () => {
   const { root, outside, inside } = await setup("build")
   const build = async () => {
     const proc = Bun.spawn([process.execPath, CLI, "build", root], {
@@ -178,4 +178,14 @@ test("with build.cache an edited, an added and a removed content file is a miss,
     expect(await build()).toBe(false)
     expect(await page(`new-${name}`).exists()).toBe(false)
   }
+
+  await writeFile(join(outside, "notes.txt"), "read by no source\n")
+  expect(await build()).toBe(true)
+  const config = join(root, "content.config.ts")
+  await writeFile(
+    config,
+    (await Bun.file(config).text()).replace('cwd: "in", include: "*.md"', 'cwd: "in", include: "x*.md"'),
+  )
+  expect(await build()).toBe(false)
+  expect(await page("b").exists()).toBe(false)
 }, 240_000)

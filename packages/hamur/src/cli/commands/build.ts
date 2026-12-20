@@ -22,7 +22,8 @@ import { applyRouteFilter, parseRoutePatterns } from "../../build/route-filter.t
 import { formatPhases, formatReport, formatRules } from "../../build/route-report.ts"
 import { analyzeChunks, chunkSizeWarning, formatSize, formatTable, listOutput } from "../../build/report.ts"
 import type { HamurConfig } from "../../config/types.ts"
-import { existingDirs, isInside, watchFiles } from "../../dev/watch.ts"
+import { namedDirs, unreadWarner, warnMissing } from "../../dev/named-dirs.ts"
+import { isInside, isWatched, watchFiles } from "../../dev/watch.ts"
 import { ignoreOf } from "../../scan/ignore.ts"
 import { archiveOutput } from "../archive.ts"
 import { rebuilds } from "../rebuild.ts"
@@ -113,19 +114,25 @@ async function watchBuild(
     if (code === 0) ctx.out.line(`Rebuilt in ${Math.round(performance.now() - started)} ms`)
   }
   const queue = rebuilds(rerun)
-  const dirs = [
-    ...new Set([
-      resolve(ctx.root),
-      ...(latest?.options.layers ?? []).map((layer) => layer.rootDir),
-      ...(latest ? await existingDirs(kitState(latest).watchDirs) : []),
-    ]),
-  ]
+  const root = resolve(ctx.root)
+  const dirs = [...new Set([root, ...(latest?.options.layers ?? []).map((layer) => layer.rootDir)])]
+  const generated = latest ? [latest.options.outputDir, latest.options.buildDir, latest.options.cacheDir] : []
+  const named = namedDirs(latest ? kitState(latest).watchDirs : [], generated)
+  const shownFrom = latest?.options.rootDir ?? root
+  warnMissing(named, shownFrom, (dir) => isWatched(dir, dirs))
+  if (!latest)
+    ctx.out.line(
+      "The config or a module failed, so only the app's directory is watched: restart after the fix to watch layers and the directories modules name",
+    )
   const watcher = watchFiles(
     dirs,
     () => queue.trigger(),
     undefined,
-    (file) =>
-      latest !== undefined && (isInside(file, latest.options.outputDir) || ignoreOf(latest.options).ignored(file)),
+    (file, directory) =>
+      latest !== undefined &&
+      (generated.some((dir) => isInside(file, dir)) || ignoreOf(latest.options).ignored(file, directory)),
+    undefined,
+    { named, unread: unreadWarner(shownFrom) },
   )
   await watcher.armed(WATCH_ARM_MS)
   ctx.out.line("Watching for changes")

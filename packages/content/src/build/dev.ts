@@ -73,12 +73,31 @@ function matchOf(
   return { stem: extension ? path.slice(0, dot) : path, extension }
 }
 
-/** The directory of each source, absolute and once; none for a remote source or a loader other than `glob()`. */
-export function sourceDirs(config: ContentConfig, rootDir: string): string[] {
-  const dirs = Object.values(config.collections).flatMap((collection) =>
-    sourcesOf(collection).map(({ cwd }) => resolve(rootDir, "content", cwd ?? "")),
+/** The globs of the `.navigation.yml` files above a page that `include` matches. */
+function navigationGlobs(include: string): string[] {
+  const name = ".navigation.{yml,yaml}"
+  const folders = include
+    .replace(/^(?:\.\/)+/, "")
+    .split("/")
+    .slice(0, -1)
+  if (folders.some((folder) => folder.includes("\\") || folder.split("{").length !== folder.split("}").length))
+    return [`**/${name}`]
+  return folders.map((_, index) => [...folders.slice(0, index + 1), name].join("/"))
+}
+
+/** The directory of each source, absolute, with the globs of the files it reads; none for a remote source or a loader other than `glob()`. */
+export function sourceDirs(config: ContentConfig, rootDir: string): Array<{ dir: string; files?: string[] }> {
+  return Object.values(config.collections).flatMap((collection) =>
+    sourcesOf(collection).flatMap(({ cwd, include, exclude = [] }) => {
+      const dir = resolve(rootDir, "content", cwd ?? "")
+      if (include.startsWith("!")) return [{ dir }]
+      const navigation = collection.type === "page" ? navigationGlobs(include) : []
+      return [
+        { dir, files: [include, ...exclude.map((pattern) => `!${pattern}`)] },
+        ...(navigation.length ? [{ dir, files: navigation }] : []),
+      ]
+    }),
   )
-  return [...new Set(dirs)]
 }
 
 /** The collections a saved file may change: those with a source that matches it, and any loader collection when it is below `content/`. */
@@ -233,7 +252,7 @@ export function devRouteServes(
   return kind === "search" ? search.includes(name) : !rowsOnly(collection)
 }
 
-/** Names the directories of the sources, so a build sees a changed file. Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
+/** Names the files of the sources, so a build sees a changed file. Under `hamur dev`, a saved content file updates the dev index and the pages that read it. */
 export function setupDev(
   hamur: HamurContext,
   config: LoadedContentConfig,
@@ -241,7 +260,7 @@ export function setupDev(
   search: readonly string[],
 ): void {
   const { rootDir } = hamur.options
-  for (const dir of sourceDirs(config, rootDir)) addWatchDir(dir)
+  for (const { dir, files } of sourceDirs(config, rootDir)) addWatchDir(dir, files ? { files } : {})
   if (!hamur.options.dev) return
   const logger = useLogger("content")
   const channel = useDevChannel()

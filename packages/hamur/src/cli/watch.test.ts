@@ -135,8 +135,43 @@ export default defineConfig(() => ({ framework: "fake", use: [module()] }));`,
   try {
     await run.until(() => run.output().includes("Watching for changes"), "the watcher")
     expect(run.output()).not.toContain("Rebuilt in")
+    expect(run.output()).toContain("addWatchDir: ../missing is not a directory")
     await outside.write("notes/a.md", "two")
     await run.until(() => run.output().includes("Rebuilt in"), "the rebuild")
+  } finally {
+    run.child.kill("SIGTERM")
+    await run.child.exited
+  }
+}, 60_000)
+
+test("build --watch does not build again for what a build writes into a directory named below the build directory", async () => {
+  const app = await createApp(
+    { "app/pages/index.ts": page("one") },
+    `import { mkdir, writeFile } from "node:fs/promises";
+import { defineConfig } from "hamur";
+import { addWatchDir, defineModule } from "hamur/kit";
+const module = defineModule({
+  meta: { name: "api" },
+  hooks: {
+    async "build:before"() {
+      await mkdir(import.meta.dir + "/.hamur/api", { recursive: true });
+      await writeFile(import.meta.dir + "/.hamur/api/a.md", String(Math.random()));
+    },
+  },
+  setup() {
+    addWatchDir(".hamur/api");
+  },
+});
+export default defineConfig(() => ({ framework: "fake", use: [module()] }));`,
+  )
+  apps.push(app)
+  const run = watching("build", app.root)
+  try {
+    await run.until(() => run.output().includes("Watching for changes"), "the watcher")
+    await app.write("app/pages/index.ts", page("two"))
+    await run.until(() => run.output().includes("Rebuilt in"), "the rebuild")
+    await Bun.sleep(2_000)
+    expect(count(run.output(), "Rebuilt in")).toBe(1)
   } finally {
     run.child.kill("SIGTERM")
     await run.child.exited

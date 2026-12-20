@@ -114,7 +114,7 @@ test("a file feeds the collections whose source matches it, and a loader collect
   expect(collectionsOf(CONFIG, root, join(root, "content.config.ts"))).toEqual([])
 })
 
-test("the watched directories are the cwd of each source, also outside the app, and the base of glob(); a repository, another loader and rows have none", () => {
+test("the watched files are what the globs match below the cwd of each source, also outside the app, and the base of glob(); a repository, another loader and rows have none", () => {
   const config: ContentConfig = {
     collections: {
       ...CONFIG.collections,
@@ -132,10 +132,14 @@ test("the watched directories are the cwd of each source, also outside the app, 
     },
   }
   expect(sourceDirs(config, root)).toEqual([
-    join(root, "content"),
-    join(root, "content/docs"),
-    join(root, "../shared"),
-    join(root, "../guides"),
+    { dir: join(root, "content"), files: ["blog/*.md"] },
+    { dir: join(root, "content"), files: ["blog/.navigation.{yml,yaml}"] },
+    { dir: join(root, "content/docs"), files: ["**/*.md"] },
+    { dir: join(root, "content/docs"), files: ["**/.navigation.{yml,yaml}"] },
+    { dir: join(root, "content"), files: ["people/*.yml"] },
+    { dir: join(root, "../shared"), files: ["*.md"] },
+    { dir: join(root, "content/docs"), files: ["*.md"] },
+    { dir: join(root, "../guides"), files: ["*.md", "!skip.md"] },
   ])
   expect(collectionsOf(config, root, join(root, "../shared/a.md"))).toEqual(["mixed"])
   expect(collectionsOf(config, root, join(root, "../guides/a.md"))).toEqual(["guides"])

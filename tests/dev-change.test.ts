@@ -339,8 +339,15 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
     expect(output.split(" notes/n.md;")).toHaveLength(2)
 
     expect(output.split("addWatchDir: ../missing is not a directory")).toHaveLength(2)
-    expect(output).toContain("so its changes are not seen; create it and restart hamur dev")
     expect(output).not.toContain("addWatchDir: drafts")
+    await mkdir(join(parent, "missing"))
+    await writeFile(join(parent, "missing/late.md"), "one")
+    await logged("changed add ../missing/late.md;")
+    await rm(join(parent, "docs"), { recursive: true })
+    await logged("changed unlink ../docs/guide/a.md;")
+    await mkdir(join(parent, "docs/guide"), { recursive: true })
+    await writeFile(join(parent, "docs/guide/back.md"), "one")
+    await logged("changed add ../docs/guide/back.md;")
     expect(output).not.toContain("restarting")
   }, 120_000)
 }

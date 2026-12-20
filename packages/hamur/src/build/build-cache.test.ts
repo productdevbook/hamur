@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { mkdir, readdir, rm, symlink, utimes, writeFile } from "node:fs/promises"
+import { chmod, mkdir, readdir, rm, symlink, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, relative } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
@@ -134,7 +134,7 @@ test("a file edited, added or deleted in an addWatchDir directory misses, inside
   const docs = join(outside.root, "docs")
   await symlink(join(outside.root, "linked"), join(docs, "linked"))
   const created = await createApp(
-    { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, "notes/a.md": "one" },
+    { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, "notes/a.md": "one", ".env": "" },
     `import { defineConfig } from ${DEFINE_CONFIG}
 import { addWatchDir, defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))}
 const module = defineModule({ meta: { name: "docs" }, setup() { addWatchDir(${JSON.stringify(docs)}); addWatchDir("notes") } })
@@ -157,6 +157,82 @@ export default defineConfig(() => ({ framework: "fake", preset: "static", build:
       expectHit(await run(created.root))
     }
   }
+}, 120_000)
+
+/** An app whose module calls `addWatchDir(dir, { files })`. */
+async function appWatching(dir: string, files?: string[]) {
+  const created = await createApp(
+    { "app/pages/index.ts": `export default () => "<h1>home</h1>";`, ".env": "" },
+    `import { defineConfig } from ${DEFINE_CONFIG}
+import { addWatchDir, defineModule } from ${JSON.stringify(join(import.meta.dir, "../kit/index.ts"))}
+const module = defineModule({ meta: { name: "docs" }, setup() { addWatchDir(${JSON.stringify(dir)}, ${JSON.stringify({ files })}) } })
+export default defineConfig(() => ({ framework: "fake", preset: "static", build: { cache: true }, use: [module()] }))`,
+  )
+  apps.push(created)
+  return created.root
+}
+
+test("with files, only what the globs match is an input, also beside links that lead back; a link to another folder misses", async () => {
+  const repo = await createApp({
+    "a.md": "one",
+    "skip.md": "one",
+    "guide/b.md": "one",
+    "v1/c.md": "one",
+    "v2/c.md": "two",
+    "other/big.bin": "one",
+    "node_modules/kit/a.md": "one",
+  })
+  apps.push(repo)
+  await symlink(repo.root, join(repo.root, "node_modules/self"))
+  await symlink(repo.root, join(repo.root, "guide/loop"))
+  await symlink("v1", join(repo.root, "current"))
+  const root = await appWatching(repo.root, ["*.md", "guide/**/*.md", "current/*.md", "v?/*.md", "!skip.md"])
+  await run(root)
+  expectHit(await run(root))
+  for (const name of ["skip.md", "other/big.bin", "other/new.md", "node_modules/kit/a.md"])
+    await repo.write(name, "two")
+  expectHit(await run(root))
+  for (const name of ["a.md", "guide/b.md"]) {
+    await repo.write(name, "two")
+    expect((await run(root)).miss).toEndWith(`${name} changed`)
+    expectHit(await run(root))
+  }
+  await rm(join(repo.root, "current"))
+  await symlink("v2", join(repo.root, "current"))
+  expect((await run(root)).miss).toEndWith("current changed")
+}, 120_000)
+
+const CANNOT_LOCK = process.platform === "win32" || process.getuid?.() === 0
+
+test.skipIf(CANNOT_LOCK)(
+  "a folder that cannot be read is a miss, not an empty folder",
+  async () => {
+    const docs = await createApp({ "guide/a.md": "one" })
+    apps.push(docs)
+    const root = await appWatching(docs.root)
+    await run(root)
+    expectHit(await run(root))
+    const guide = join(docs.root, "guide")
+    await chmod(guide, 0)
+    try {
+      expect((await run(root)).miss).toEndWith("guide could not be read (EACCES)")
+      expect((await run(root)).restored).toBe(false)
+    } finally {
+      await chmod(guide, 0o755)
+    }
+  },
+  120_000,
+)
+
+test("a directory named inside the build directory is an input", async () => {
+  const root = await appWatching(".hamur/api", ["*.md"])
+  const file = join(root, ".hamur/api/a.md")
+  await mkdir(join(root, ".hamur/api"), { recursive: true })
+  await writeFile(file, "one")
+  await run(root)
+  await mkdir(join(root, ".hamur/api"), { recursive: true })
+  await writeFile(file, "two")
+  expect((await run(root)).restored).toBe(false)
 }, 120_000)
 
 test("hamur build --force empties <cacheDir>/build/, with build.cache on or off", async () => {

@@ -1,6 +1,7 @@
 import { DiagnosticError, diagnostic } from "../shared/diagnostics/index.ts"
 import { AsyncLocalStorage } from "node:async_hooks"
 import type { AddedPolicies } from "../build/authz.ts"
+import type { WatchDir } from "../dev/named-dirs.ts"
 import type { ImportHook } from "../build/import-hooks.ts"
 import type { HamurContext, HamurHooks, Layout, MiddlewareEntry, AppPlugin } from "../build/context.ts"
 import type { RouteRule } from "../shared/route-rules.ts"
@@ -84,8 +85,8 @@ export interface KitState {
   restartRequested?: boolean
   /** `addWatchFile` paths, absolute; only `hamur dev` reads them. */
   watchFiles: string[]
-  /** `addWatchDir` directories, absolute, each once; `hamur dev`, `hamur build --watch` and the build cache read them. */
-  watchDirs: string[]
+  /** `addWatchDir` calls, equal ones once; `hamur dev`, `hamur build --watch` and the build cache read them. */
+  watchDirs: WatchDir[]
   /** `addIslandDirective` calls in call order; `entry` is absolute, `module` the adding module's `meta.name`. */
   islandDirectives: Array<{ name: string; entry: string; module: string }>
   /** Who registered a `prerender:page` hook, by module `meta.name` or `hamur.config.ts`, for the log that turns `prerender.cache` off. */

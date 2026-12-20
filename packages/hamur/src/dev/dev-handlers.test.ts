@@ -165,10 +165,18 @@ test("addWatchDir resolves from rootDir and keeps a directory once, in setup and
     useHamur().hooks.hook("modules:done", () => addWatchDir("notes"))
   })
   const { rootDir } = hamur.options
-  expect(kitState(hamur).watchDirs).toEqual([resolve(rootDir, "../docs"), join(rootDir, "notes")])
+  expect(kitState(hamur).watchDirs).toEqual([{ dir: resolve(rootDir, "../docs") }, { dir: join(rootDir, "notes") }])
 })
 
-test("addWatchDir refuses what is no path, and a call after the app was read", async () => {
+test("addWatchDir keeps the globs of each call, and equal ones once", async () => {
+  const hamur = await context({}, {}, () => {
+    for (const files of [["*.md"], ["*.md"], ["*.yml"], []]) addWatchDir("../docs", { files })
+  })
+  const dir = resolve(hamur.options.rootDir, "../docs")
+  expect(kitState(hamur).watchDirs).toEqual([{ dir, files: ["*.md"] }, { dir, files: ["*.yml"] }, { dir }])
+})
+
+test("addWatchDir refuses what is no path or no list of globs, and a call after the app was read", async () => {
   const failures: string[] = []
   const tried = (call: () => void) => {
     try {
@@ -180,11 +188,15 @@ test("addWatchDir refuses what is no path, and a call after the app was read", a
   const hamur = await context({}, {}, () => {
     tried(() => addWatchDir(undefined as never))
     tried(() => addWatchDir(""))
+    tried(() => addWatchDir("../docs", { files: "*.md" as never }))
+    tried(() => addWatchDir("../docs", { files: [""] }))
     useHamur().hooks.hook("ready", () => tried(() => addWatchDir("../docs")))
   })
   expect(failures).toEqual([
     "hamur/kit: addWatchDir dir must be a non-empty string (got undefined)",
     'hamur/kit: addWatchDir dir must be a non-empty string (got "")',
+    'hamur/kit: addWatchDir "../docs" files must be an array of non-empty strings',
+    'hamur/kit: addWatchDir "../docs" files must be an array of non-empty strings',
     'hamur/kit: addWatchDir() was called in the "ready" hook, after server routes were read; call it in setup or in modules:done',
   ])
   expect(kitState(hamur).watchDirs).toEqual([])

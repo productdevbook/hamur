@@ -3,7 +3,8 @@ import { mkdir, readdir, rename, rm, stat, utimes } from "node:fs/promises"
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import pkg from "../../package.json" with { type: "json" }
 import { findConfigFile } from "../config/load.ts"
-import { PROBE_FILE } from "../dev/watch.ts"
+import { namedDirs } from "../dev/named-dirs.ts"
+import { isInside, PROBE_FILE } from "../dev/watch.ts"
 import { publicSources } from "../kit/assets.ts"
 import { kitState } from "../kit/context.ts"
 import type { TraceArgs } from "./trace.ts"
@@ -11,6 +12,7 @@ import { buildLogger } from "../log/index.ts"
 import { moduleFiles } from "../kit/module.ts"
 import { getPreset, presetSource } from "../presets/index.ts"
 import type { HamurContext } from "./context.ts"
+import { listFiles, type FileRules, type Listing } from "./list-files.ts"
 import { realPath } from "./paths.ts"
 import { vercelDeploymentId } from "./skew-protection.ts"
 import { queryInputs } from "./query.ts"
@@ -210,8 +212,8 @@ async function fixedInputs(hamur: HamurContext): Promise<string[]> {
   return [...new Set(files)].filter((file) => existsSync(file))
 }
 
-/** The files under `srcDir`, `serverDir`, `publicDir`, `shared/` of the app and of each layer, the server asset and `addWatchDir` dirs and the `addPublicAssets` files; sorted. */
-async function listedFiles(hamur: HamurContext): Promise<string[]> {
+/** The files under `srcDir`, `serverDir`, `publicDir`, `shared/` of the app and of each layer, the server asset dirs, those that count in the `addWatchDir` dirs and the `addPublicAssets` files. */
+async function listedFiles(hamur: HamurContext): Promise<Listing> {
   const { options } = hamur
   const sources = [
     { rootDir: options.rootDir, srcDir: options.srcDir, serverDir: options.serverDir, publicDir: options.publicDir },
@@ -220,28 +222,27 @@ async function listedFiles(hamur: HamurContext): Promise<string[]> {
   const dirs = new Set([
     ...sources.flatMap((source) => [source.srcDir, source.serverDir, source.publicDir, join(source.rootDir, "shared")]),
     ...serverAssetMounts(hamur).flatMap((mount) => mount.dirs),
-    ...kitState(hamur).watchDirs,
   ])
-  const skipped = [options.outputDir, options.buildDir, options.cacheDir]
-  const inside = (file: string, dir: string) => file === dir || file.startsWith(`${dir}${sep}`)
-  const files = new Set<string>()
-  for (const dir of dirs) {
-    const entries: Dirent[] = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
-    for (const entry of entries) {
-      if (!entry.isFile() && !entry.isSymbolicLink()) continue
-      const file = join(entry.parentPath, entry.name)
-      if (entry.name === PROBE_FILE || skipped.some((skip) => inside(file, skip))) continue
-      const segments = relative(dir, entry.parentPath).split(sep)
-      if (
-        segments.some((segment) => segment === "node_modules" || (segment.startsWith(".") && segment !== ".well-known"))
-      )
-        continue
-      files.add(file)
-    }
+  const generated = [options.outputDir, options.buildDir, options.cacheDir]
+  const kept = (file: string) => basename(file) !== PROBE_FILE && !generated.some((dir) => isInside(file, dir))
+  const listing: Listing = { files: new Set(), links: new Map() }
+  const own: FileRules = {
+    enters(dir) {
+      const name = basename(dir)
+      return name !== "node_modules" && (!name.startsWith(".") || name === ".well-known") && kept(dir)
+    },
+    counts: kept,
   }
+  for (const dir of dirs) await listFiles(dir, own, listing)
+  const named = namedDirs(kitState(hamur).watchDirs, generated)
+  const rules: FileRules = {
+    enters: (dir) => named.enters(dir),
+    counts: (file) => basename(file) !== PROBE_FILE && named.counts(file),
+  }
+  for (const dir of named.dirs) await listFiles(dir, rules, listing)
   for (const source of (await publicSources(hamur)).values())
-    if (source.kind === "dir" && source.file) files.add(source.file)
-  return [...files].toSorted()
+    if (source.kind === "dir" && source.file) listing.files.add(source.file)
+  return listing
 }
 
 /** Every file of the client, server and worker builds' metafile inputs and queried imports, with the nearest `package.json` of each. */
@@ -382,13 +383,15 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
   const index = join(dir, `${key}.inputs.json`)
   const shown = (file: string) => relative(options.rootDir, file).split(sep).join("/")
   const hashed: TraceArgs = {}
-  const { listed, known } = await hamur.trace.step(
+  const { listed, known, unread } = await hamur.trace.step(
     "cache/inputs",
     async () => {
-      const listed = await listedFiles(hamur)
+      const { files, links, unread } = await listedFiles(hamur)
+      const listed = [...files].toSorted()
       const known = await hashFiles([...listed, ...(await fixedInputs(hamur))])
+      for (const [link, target] of links) known.set(link, `link:${target}`)
       hashed.files = known.size
-      return { listed, known }
+      return { listed, known, unread }
     },
     hashed,
   )
@@ -402,12 +405,14 @@ export async function openBuildCache(hamur: HamurContext): Promise<BuildCache> {
       if (!stored || !(await Bun.file(archive).exists())) return miss(await keyMiss(dir, parts))
       if (stored.root !== undefined && stored.root !== realPath(options.rootDir))
         return miss(`the stored output holds its build directory ${stored.root}`)
+      if (unread) return miss(`${shown(unread.dir)} could not be read (${unread.code})`)
       const files = new Set(listed.map(shown))
-      const added = [...files].find((file) => !stored.files.includes(file))
+      const before = new Set(stored.files)
+      const added = [...files].find((file) => !before.has(file))
       if (added) return miss(`${added} was added`)
       const removed = stored.files.find((file) => !files.has(file))
       if (removed) return miss(`${removed} was removed`)
-      // a link to a directory is listed and has no hash, so it is stored as no input
+      // a link that leads nowhere is listed and has no hash, so it is stored as no input
       for (const [file, hash] of known)
         if (hash !== "" && !Object.hasOwn(stored.inputs, shown(file))) return miss(`${shown(file)} is a new input`)
       for (const [name, hash] of Object.entries(stored.inputs)) {

@@ -8,6 +8,6 @@ export default defineModule({
     },
   },
   setup() {
-    addWatchDir("../../brand")
+    addWatchDir("../../brand", { files: ["**/tokens.json"] })
   },
 })

@@ -3204,9 +3204,16 @@ export const DIAGNOSTICS = {
   },
   HAMUR_W1492: {
     title: "A directory of addWatchDir does not exist",
-    message: "addWatchDir: {dir} is not a directory, so its changes are not seen; create it and restart hamur dev",
+    message: "addWatchDir: {dir} is not a directory; its files are seen once it is there",
     cause:
-      "A module watches a directory outside the app with `addWatchDir`, as `@hamur/content` does for the `cwd` of a source, and there was no directory at that path when `hamur dev` started.",
-    fix: "Create the directory and restart `hamur dev`, or fix the path.",
+      "A module watches a directory outside the app with `addWatchDir`, as `@hamur/content` does for the `cwd` of a source, and there was no directory at that path when `hamur dev` or `hamur build --watch` started.",
+    fix: "Create the directory, which needs no restart, or fix the path.",
+  },
+  HAMUR_W1493: {
+    title: "A folder cannot be watched",
+    message: "{dir} cannot be watched ({code}), so its changes are not seen",
+    cause:
+      "`hamur dev` or `hamur build --watch` met a folder below the app, a layer or a directory of `addWatchDir` that it may not read (`EACCES`, `EPERM`), or the system refused one more watch (`ENOSPC` on Linux, where `fs.inotify.max_user_watches` is the limit). The folder is left out and the rest is watched.",
+    fix: "Make the folder readable, or leave it out: `ignore` or `.hamurignore` for one in the app, the `files` globs of `addWatchDir` or the `include` of a content source for one outside. For `ENOSPC`, raise the limit or set `devServer.watch.poll`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
