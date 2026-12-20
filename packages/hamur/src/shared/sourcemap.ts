@@ -127,6 +127,34 @@ export function shiftMappings(mappings: string, shifts: ColumnShift[]): string {
     .join(";")
 }
 
+/** `mappings` with the columns in each source moved by same-line replacements in its text, listed by the source's index; every other field is kept. */
+export function shiftSourceColumns(mappings: string, shifts: ReadonlyArray<readonly ColumnShift[]>): string {
+  let source = 0
+  let line = 0
+  let column = 0
+  let previous = 0
+  return mappings
+    .split(";")
+    .map((text) =>
+      text
+        .split(",")
+        .map((part) => {
+          const values = part ? decodeValues(part) : []
+          if (values.length < 4) return part
+          source += values[1]!
+          line += values[2]!
+          column += values[3]!
+          let moved = column
+          for (const shift of shifts[source] ?? []) if (shift.line === line && column >= shift.end) moved += shift.delta
+          values[3] = moved - previous
+          previous = moved
+          return values.map(encode).join("")
+        })
+        .join(","),
+    )
+    .join(";")
+}
+
 function decodeMappings(mappings: string): Array<Array<Segment | Unmapped>> {
   const state = { source: 0, line: 0, column: 0 }
   return mappings.split(";").map((text) => decodeLine(text, state))

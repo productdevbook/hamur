@@ -132,16 +132,19 @@ export function absoluteImport(source: string, loader: Bun.JavaScriptLoader, fro
   return new Bun.Transpiler({ loader }).scanImports(source).find(({ path }) => ABSOLUTE.test(path) && !otherDrive(path))
     ?.path
 }
-const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*\(?\s*)(["'])/g
+const IMPORTED = /(?<![\w$.])(?:from\s*|import\s*(?:\(\s*)?)(["'])/g
 const MAY_IMPORT_ABSOLUTE = /(?:from|import)(?:[\s(]|\/\*[^]*?\*\/|\/\/[^\n]*\n)*["'](?:[/\\]|[A-Za-z]:)/
 
 /** A string literal in either quote as JSON's double-quoted form, so `JSON.parse` decodes its escapes. */
 const doubleQuoted = (quoted: string) =>
   `"${quoted.slice(1, -1).replace(/\\(.)|"/gs, (whole, escaped?: string) => (escaped === undefined ? '\\"' : escaped === "'" ? "'" : whole))}"`
 
-/** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`; strings, comments and templates are left alone. */
-export function relativeImports(code: string, path: string, jsx: boolean): string {
-  if (!MAY_IMPORT_ABSOLUTE.test(code)) return code
+/** `code` with the specifier of each `from "…"` and `import("…")` that `written` answers replaced by the answer; strings, comments and templates are left alone. */
+export function rewriteSpecifiers(
+  code: string,
+  jsx: boolean,
+  written: (specifier: string) => string | undefined,
+): string {
   const masked = mask(code, { jsx })
   let out = ""
   let last = 0
@@ -150,17 +153,24 @@ export function relativeImports(code: string, path: string, jsx: boolean): strin
     const close = masked.indexOf(match[1]!, open + 1)
     if (close === -1) continue
     const quoted = code.slice(open, close + 1)
-    let file: string
+    let specifier: string
     try {
-      file = JSON.parse(doubleQuoted(quoted)) as string
+      specifier = JSON.parse(doubleQuoted(quoted)) as string
     } catch {
       continue
     }
-    if (!ABSOLUTE.test(file)) continue
-    out += code.slice(last, open) + JSON.stringify(importPath(path, file))
+    const text = written(specifier)
+    if (text === undefined) continue
+    out += code.slice(last, open) + JSON.stringify(text)
     last = close + 1
   }
   return out + code.slice(last)
+}
+
+/** `code` with the specifier of each `from "<absolute path>"` and `import("<absolute path>")` written relative to `path`. */
+export function relativeImports(code: string, path: string, jsx: boolean): string {
+  if (!MAY_IMPORT_ABSOLUTE.test(code)) return code
+  return rewriteSpecifiers(code, jsx, (file) => (ABSOLUTE.test(file) ? importPath(path, file) : undefined))
 }
 
 const SCRIPT_FILE = /\.[cm]?[jt]sx?$/
