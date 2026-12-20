@@ -12,9 +12,9 @@ The body is made of blocks: paragraphs, headings, lists, quotes, code, tables, i
 
 ## Write together
 
-The editor says who else has the entry open. The field your caret is in is yours until you move to another one: the others read "Ada is editing this" beside it and cannot change it. It is free again when you leave the entry, after 5 minutes without typing, and 45 seconds after your connection is lost.
+The editor says who else has the entry open. The field your caret is in is yours, and so is each one with something you did not save yet: the others read "Ada is editing this" beside it and cannot change it. A field is free again once it is saved and you move on or type nothing for 5 minutes, when you leave the entry, 45 seconds after your connection is lost, and for the next one who wants it after 15 minutes without a save of yours.
 
-Work in different fields at the same time, and save one after the other: a save still needs the version you opened. Where your server cannot keep the list of who is there, the editor shows nobody and everything else is the same ([Who else has an entry open](/api-reference/cms#who-else-has-an-entry-open)).
+Work in different fields at the same time: each of you saves, and the editor takes the fields the other one saved into your form. The body is one field. When somebody changed a field you edited too, the save is refused and your text stays in the form: copy it before "Reload". Where your server cannot keep the list of who is there, the editor shows nobody and everything else is the same ([Who else has an entry open](/api-reference/cms#who-else-has-an-entry-open)).
 
 ## Media
 
