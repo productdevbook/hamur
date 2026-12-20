@@ -390,3 +390,40 @@ test("a collection of an older export is made with the schema of today", async (
   await run(site, withRows("cms_collections", [{ name: "events", type: "data", singleton: 0, schema }]))
   expect(site.collections[0]!.schema).toEqual(of("array"))
 })
+
+test("a file an earlier run left out does not take the one whose own name looks like its second", async () => {
+  const given = withRows("cms_media", [file(CAT, "cat.png", { alt: "one" }), file(DOG, "cat-2.png", { alt: "two" })])
+  const site = fakeSite()
+  const send = site.send
+  let isFull = true
+  site.send = async (url, init) =>
+    isFull && typeof init.body === "string" && init.body.includes('"name":"cat.png"')
+      ? refusal(403, "no room")
+      : send(url, init)
+  expect((await run(site, given)).code).toBe(1)
+  isFull = false
+  expect((await run(site, given)).code).toBe(0)
+  expect([...site.files.values()].map(({ name, alt }) => [name, alt])).toEqual([
+    ["cat-2.png", "two"],
+    ["cat.png", "one"],
+  ])
+})
+
+test("a draft at another path is not published, though it says the same", async () => {
+  const site = fakeSite()
+  const { id, data, body } = entry("hello")
+  const draft = { collection: "posts", id, path: "/private-note", data, body, status: "draft", version: 1 }
+  site.entries.set("posts/hello", draft)
+  const { lines } = await run(site, { tables: { cms_entries: [entry("hello")] } })
+  expect(site.entries.get("posts/hello")).toMatchObject({ path: "/private-note", status: "draft", version: 1 })
+  expect(lines).toContain("kept: 1 entry of the site, not as in the archive, first posts/hello")
+})
+
+test("a redirect the site refuses to write fails the import", async () => {
+  const site = fakeSite()
+  const send = site.send
+  site.send = async (url, init) => (url.endsWith("/admin/api/redirects") ? refusal(403, "Forbidden") : send(url, init))
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(lines).toContain("not imported: the redirect from /alt: Forbidden")
+})

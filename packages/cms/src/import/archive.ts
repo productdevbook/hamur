@@ -159,12 +159,15 @@ async function bringMedia(
   const folders = new Map<string, AdminMedia[]>()
   const claimed = new Set<string>()
   const met = new Set<string>()
+  const placeOf = (folder: string, name: string) => JSON.stringify([folder, name])
+  const archived = new Set([...media.values()].map(({ folder, name }) => placeOf(folder, name)))
 
   async function found({ name, folder, type }: ArchivedFile, bytes: number): Promise<string | undefined> {
     let listed = folders.get(folder)
     if (!listed) folders.set(folder, (listed = await site!.files({ folder })))
     const isSame = (file: AdminMedia) => file.type === type && file.bytes === bytes && !claimed.has(file.id)
-    const isNamed = (own: string) => own === name || own.replace(/-\d+(?=(?:\.[^.]{1,19})?$)/, "") === name
+    const isNamed = (own: string) =>
+      own === name || (own.replace(/-\d+(?=(?:\.[^.]{1,19})?$)/, "") === name && !archived.has(placeOf(folder, own)))
     const candidates = listed.filter((file) => isSame(file) && isNamed(file.name))
     if (!candidates.length) return undefined
     const hash = await hashOf(Bun.file(path).stream())
@@ -323,7 +326,9 @@ async function writeEntries({
       }
       /** The version of the draft a stopped run left; else the entry gets the files it lacks. */
       const resume = async (there: Entry): Promise<number | undefined> => {
-        const same = holds({ entry: renamed(there.entry, await lacking(there)) }, entry)
+        const { path, locale: its } = there.entry
+        const isPlaced = (its ?? "") === locale && ((path ?? null) === entry.path || (!path && !isLive(target)))
+        const same = isPlaced && holds({ entry: renamed(there.entry, await lacking(there)) }, entry)
         if (same && isUnfinished(there, target)) {
           isResumed = true
           return there.version
@@ -410,7 +415,8 @@ async function writeRedirects(
     }
     const answer = await site?.redirect(urlPath(from), renamed(to, ids), status)
     if (answer?.problem === undefined) made++
-    else say(`no redirect from ${from}: ${answer.problem}`)
+    else if (answer.status === undefined || answer.status === 409) say(`no redirect from ${from}: ${answer.problem}`)
+    else refusals.add("not imported", `the redirect from ${from}`, answer.problem)
   }
   return made
 }

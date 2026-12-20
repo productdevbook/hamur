@@ -88,6 +88,13 @@ test("refuses an archive that is cut short at any place, has a wrong checksum or
   await expect(unpacked(tarBytes(new Blob([packed.slice(0, -6)]), fail))).rejects.toThrow("is damaged or cut short")
 })
 
+test("refuses a pax record that names more bytes than there are, or ends without its line feed", async () => {
+  for (const record of ["99 path=tables/cms_entries.jsonl\n", "9 path=ab"]) {
+    const bytes = changed(await archive(textFile("pax", record), textFile("a", "a")), 156, "x")
+    await expect(unpacked(inParts(bytes, 512))).rejects.toThrow("is damaged")
+  }
+})
+
 test("reads no endless archive to its end, and holds no header of any length", async () => {
   async function* endless() {
     for (;;) yield new Uint8Array(65_536)

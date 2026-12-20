@@ -10,7 +10,7 @@ Choose "Tools → Export" in WordPress, all content, and give the file to the co
 
 @include samples/cms/import-wordpress.sh
 
-Posts and pages keep their dates, pictures and links, and old addresses redirect to the new ones. Keep the old site up until the import is done, since the pictures are fetched from it. Comments, menus and custom fields do not come along.
+Posts and pages keep their dates, pictures and links, and old addresses redirect to the new ones, but for one with a query, such as `/?p=12`, and one the new site answers already. The report counts or names those. Keep the old site up until the import is done, since the pictures are fetched from it. Comments, menus and custom fields do not come along.
 
 ## From Markdown files
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
-import { mkdir, mkdtemp, rename, rm, symlink } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, rename, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { png } from "../../../../tests/utils/png.ts"
@@ -330,4 +330,91 @@ test("a file that a component names is reported, since no one brings it", async 
   const { code, lines } = await run(siteOfPosts())
   expect(code).toBe(1)
   expect(lines).toContain("in a component: 1 address left as written, first in posts/a.md")
+})
+
+test("a day no month has, a list and a mapping are no date", async () => {
+  await writeFolder(dir, {
+    "posts/day.md": "---\ndate: 2024-02-30\n---\nText.",
+    "posts/leap.md": "---\ndate: 2024-02-29T23:30:00-05:00\n---\nText.",
+    "posts/list.md": "---\ndate: [2024-05-01]\n---\nText.",
+    "posts/map.md": "---\ndate: {toString: 0}\n---\nText.",
+  })
+  const site = siteOfPosts()
+  await run(site)
+  expect([...site.entries.values()].map(({ path, status, at }) => [path, status, at])).toEqual([
+    ["/posts/day", "draft", undefined],
+    ["/posts/leap", "published", "2024-03-01T04:30:00.000Z"],
+    ["/posts/list", "draft", undefined],
+    ["/posts/map", "draft", undefined],
+  ])
+})
+
+test("HTML between two comments is no comment", async () => {
+  const many = "<!-- a --> ".repeat(5_000)
+  await writeFolder(dir, {
+    "posts/a.md": "<!-- a --><b>x</b><!-- b -->\n",
+    "posts/b.md": "<!-- a -->\n\nText.\n",
+    "posts/c.md": `${many}<b>x</b>\n`,
+  })
+  const site = siteOfPosts()
+  const { lines } = await run(site)
+  expect(lines).toContain("taken out of the text: 1 comment")
+  for (const path of ["/posts/a", "/posts/c"]) expect(JSON.stringify(entryOf(site, path)!.body)).toContain("<b>x</b>")
+})
+
+test("a picture behind a link of the file system and a link that leaves the folder are reported", async () => {
+  await writeFolder(dir, { "posts/a.md": "![a](./in.png) [b](../../manual.pdf)", "pictures/boat.png": png(8, 4) })
+  await symlink(join(dir, "pictures/boat.png"), join(dir, "posts/in.png"))
+  const site = siteOfPosts()
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(site.files.size).toBe(0)
+  expect(lines).toContain("behind a link of the file system: 1 address left as written, first in posts/a.md")
+  expect(lines).toContain("outside the folder: 1 address left as written, first in posts/a.md")
+})
+
+test.skipIf(process.getuid?.() === 0)("a picture that cannot be read is left out, and the others go on", async () => {
+  await writeFolder(dir, { "posts/a.md": "![a](./a.png)", "posts/a.png": png(8, 4), "posts/b.md": "Text." })
+  await chmod(join(dir, "posts/a.png"), 0)
+  const site = siteOfPosts()
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(lines[0]).toStartWith("left out: posts/a.png cannot be read: ")
+  expect(site.entries.size).toBe(2)
+})
+
+test("a link an editor added stays, though the folder has a file at its path", async () => {
+  await writeFolder(dir, { "posts/a.md": "Text.", "files/manual.pdf": png(8, 4) })
+  const site = siteOfPosts()
+  await run(site)
+  const entry = entryOf(site, "/posts/a")!
+  const body = ["root", {}, ["p", {}, ["a", { href: "/files/manual.pdf" }, "Manual"]]]
+  Object.assign(entry, { body, version: 3 })
+  await run(site)
+  expect(entry.body).toEqual(body)
+  expect(site.files.size).toBe(0)
+})
+
+test("a field that has its file keeps it when a missing one comes", async () => {
+  const media = { type: "string", "x-hamur-cms": "media" }
+  const site = fakeSite()
+  site.schema = { type: "object", properties: { image: media, cover: media } }
+  const text = (cover: string) => `---\nimage: ./boat.png\ncover: ./${cover}.png\n---\nText.`
+  await writeFolder(dir, {
+    "posts/a.md": text("cover"),
+    "posts/boat.png": png(8, 4),
+    "posts/cover.png": png(6, 3),
+    "posts/other.png": png(5, 5),
+  })
+  const send = site.send
+  let isFull = true
+  site.send = async (url, init) =>
+    isFull && typeof init.body === "string" && init.body.includes('"name":"boat-')
+      ? refusal(403, "no room")
+      : send(url, init)
+  expect((await run(site)).code).toBe(1)
+  isFull = false
+  await writeFolder(dir, { "posts/a.md": text("other") })
+  expect((await run(site)).code).toBe(0)
+  expect(entryOf(site, "/posts/a")!.data).toEqual({ image: fileOf(site, "boat").id, cover: fileOf(site, "cover").id })
 })

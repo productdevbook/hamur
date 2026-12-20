@@ -255,8 +255,8 @@ export function paxRecords(bytes: Uint8Array): Map<string, string> {
     const space = bytes.indexOf(0x20, at)
     if (space < 0) break
     const length = Number(text(bytes.subarray(at, space)))
-    if (!Number.isInteger(length) || length <= space - at) throw notTar()
-    const record = text(bytes.subarray(space + 1, at + length)).replace(/\n$/, "")
+    if (!Number.isInteger(length) || length <= space - at || bytes[at + length - 1] !== 0x0a) throw notTar()
+    const record = text(bytes.subarray(space + 1, at + length - 1))
     const equals = record.indexOf("=")
     if (equals > 0) records.set(record.slice(0, equals), record.slice(equals + 1))
     at += length

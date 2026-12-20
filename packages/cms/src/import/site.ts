@@ -173,8 +173,12 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       call<{ version: number }>("DELETE", `${entries(collection)}/${enc(id)}`, { version }),
     update: (collection: string, id: string, change: { version: number; data?: object; body?: unknown }) =>
       call<{ version: number }>("PATCH", `${entries(collection)}/${enc(id)}`, change),
-    /** Adds a redirect from a path nothing is at; one that the site answers, with a page, a file or another redirect, is left as it is. */
-    async redirect(from: string, to: string, status: number = 301): Promise<{ problem?: string | undefined }> {
+    /** Adds a redirect from a path nothing is at; one that the site answers, with a page, a file or another redirect, is left as it is, without a `status` of a write. */
+    async redirect(
+      from: string,
+      to: string,
+      status: number = 301,
+    ): Promise<{ problem?: string | undefined; status?: number }> {
       const answered = await answeredAt(from, to)
       if (answered === "to") return {}
       if (answered !== undefined) return { problem: `the site answers it already (${answered})` }

@@ -45,11 +45,28 @@ const BYTES_MAX = 8_388_608
 /** The longest name of a folder the library takes. */
 const FOLDER_MAX = 255
 const ORDER = /^\d+\./
-const COMMENTS = /^\s*(?:<!--[\s\S]*?-->\s*)+$/
+
+/** Whether `html` is comments and nothing else. */
+function isComments(html: string): boolean {
+  for (let at = 0, count = 0; ; count++) {
+    const start = html.indexOf("<!--", at)
+    if (html.slice(at, start < 0 ? undefined : start).trim() !== "") return false
+    if (start < 0) return count > 0
+    const end = html.indexOf("-->", start + 4)
+    if (end < 0) return false
+    at = end + 3
+  }
+}
 
 /** The text of an `html` node. */
 const htmlOf = ({ text }: MdProps, children: readonly MdNode[]) =>
   typeof text === "string" ? text : children.filter((child) => typeof child === "string").join("")
+
+/** The address a picture or a link names. */
+function addressOf(tag: string, { src, href }: MdProps): string | undefined {
+  const address = tag === "img" ? src : tag === "a" ? href : undefined
+  return typeof address === "string" ? address : undefined
+}
 
 /** The blocks of a stored document. */
 const childrenOf = (body: unknown): MdNode[] => (Array.isArray(body) ? (body.slice(2) as MdNode[]) : [])
@@ -57,9 +74,14 @@ const childrenOf = (body: unknown): MdNode[] => (Array.isArray(body) ? (body.sli
 /** A moment of the frontmatter; a day, or a time without a zone, is in UTC. */
 function momentOf(value: unknown): Date | undefined {
   const [, day, time = "00:00", zone = "Z"] =
-    /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d(?:\.\d+)?)?) ?(Z|[+-]\d\d:?\d\d)?)?$/i.exec(String(value)) ?? []
+    /^(\d{4}-\d\d-\d\d)(?:[T ](\d\d:\d\d(?::\d\d(?:\.\d+)?)?) ?(Z|[+-]\d\d:?\d\d)?)?$/i.exec(
+      typeof value === "string" ? value : "",
+    ) ?? []
+  const date = new Date(`${day}T00:00Z`)
+  // `Date` takes February 30 for March 1.
+  if (day === undefined || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) return undefined
   const at = new Date(`${day}T${time}${zone.toUpperCase().replace(/(\d\d):?(\d\d)$/, "$1:$2")}`)
-  return day === undefined || Number.isNaN(at.getTime()) ? undefined : at
+  return Number.isNaN(at.getTime()) ? undefined : at
 }
 
 /** Where `href`, written in the file `from`, leads below the folder: `null` outside it, `undefined` for one that names no file, such as a URL. */
@@ -226,6 +248,12 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
       report.missing.add("outside the folder", file)
       return undefined
     }
+    // A file system may spell a name with other letter cases or accents than the text does.
+    const spelled = (name: string) => name.normalize().toLowerCase()
+    if (real !== undefined && spelled(real) !== spelled(path)) {
+      report.missing.add("behind a link of the file system", file)
+      return undefined
+    }
     if (real === undefined || !(await stat(real)).isFile()) {
       // A path from the top may be that of a public file of the app.
       if (isPicture && !href.startsWith("/")) report.missing.add("not in the folder", file)
@@ -238,11 +266,11 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
     return id
   }
 
-  /** `nodes` with the files from the library and the links to other files as those to their entries; `isStored` for the text of an entry, whose links are so already. */
-  const bodyOf = (file: string, nodes: readonly MdNode[], isStored = false): Promise<MdNode[]> =>
+  /** `nodes` with the files from the library and the links to other files as those to their entries; for the text of an entry `only` the addresses its file has. */
+  const bodyOf = (file: string, nodes: readonly MdNode[], only?: ReadonlySet<string>): Promise<MdNode[]> =>
     withProps(nodes, async (tag, props, children) => {
       if (tag === "html") {
-        if (!COMMENTS.test(htmlOf(props, children))) return props
+        if (!isComments(htmlOf(props, children))) return props
         report.comments++
         return undefined
       }
@@ -251,15 +279,19 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
           if (typeof value === "string" && (await isLocal(file, value))) report.missing.add("in a component", file)
         return props
       }
-      const address = tag === "img" ? props.src : tag === "a" ? props.href : undefined
-      if (typeof address !== "string" || address.startsWith(MEDIA_ROUTE)) return props
+      const address = addressOf(tag, props)
+      if (address === undefined || address.startsWith(MEDIA_ROUTE) || only?.has(address) === false) return props
       if (tag === "img") {
-        if (!isStored && /^(?:https?:)?\/\//i.test(address)) report.elsewhere++
+        if (!only && /^(?:https?:)?\/\//i.test(address)) report.elsewhere++
         const id = await localId(file, address, String(props.alt ?? ""), true)
         return id === undefined ? props : { ...props, src: `${MEDIA_ROUTE}${id}` }
       }
       const link = linkOf(file, address)
       if (link !== undefined) return { ...props, href: link }
+      if (resolved(file, address) === null) {
+        report.missing.add("outside the folder", file)
+        return props
+      }
       const id = isFileLink(file, address) ? await localId(file, address, "", false) : undefined
       return id === undefined ? props : { ...props, href: `${MEDIA_ROUTE}${id}` }
     })
@@ -278,7 +310,7 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
   /** `nodes` as both the text of a file and that of its entry are, whichever files the library has. */
   const alike = (file: string, nodes: readonly MdNode[]): Promise<MdNode[]> =>
     withProps(nodes, async (tag, props, children) => {
-      if (tag === "html" && COMMENTS.test(htmlOf(props, children))) return undefined
+      if (tag === "html" && isComments(htmlOf(props, children))) return undefined
       if (tag === "img" && typeof props.src === "string")
         return resolved(file, props.src) === undefined ? props : { ...props, src: ANY_FILE }
       if (tag !== "a" || typeof props.href !== "string") return props
@@ -391,16 +423,19 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
       const { id: _, collection: __, path: ___, locale: ____, body, ...data } = entry
       const before = lost
       const children = childrenOf(body)
-      const moved = await bodyOf(file, children, true)
-      const isShort = async () => {
-        const marked = (given: Record<string, unknown>) => withMedia(schema, given, async () => "x")
-        return !holds(
-          { entry: (await marked(data)) as Entry["entry"] },
-          { data: (await marked(fields)) as Entry["entry"] },
-        )
-      }
+      const addresses = new Set<string>()
+      await withProps(nodes, async (tag, props) => {
+        const address = addressOf(tag, props)
+        if (address !== undefined) addresses.add(address)
+        return props
+      })
+      const moved = await bodyOf(file, children, addresses)
+      const marked = async (given: Record<string, unknown>) =>
+        (await withMedia(schema, given, async () => "x")) as Record<string, unknown>
       const isUntouched = same && version <= (status === "draft" ? 1 : 2)
-      const full = isUntouched && (await isShort()) ? await dataOf(file, schema, fields) : undefined
+      const [its, mine] = [await marked(data), await marked(fields)]
+      const short = Object.entries(fields).filter(([key]) => isUntouched && !Bun.deepEquals(its[key], mine[key]))
+      const full = short.length ? await dataOf(file, schema, Object.fromEntries(short)) : undefined
       if (lost > before) return
       const change = {
         ...(Bun.deepEquals(moved, children) ? {} : { body: ["root", {}, ...moved] }),

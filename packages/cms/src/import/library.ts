@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises"
 import { join } from "node:path"
 import { extensionOf, sniffMedia } from "../server/media-type.ts"
 import { decodedPath } from "../server/paths.ts"
-import { download, NO_MEDIA, type Downloaded, type Send } from "./download.ts"
+import { download, NO_MEDIA, reasonOf, type Downloaded, type Send } from "./download.ts"
 import { hashOf, shortHash } from "./hash.ts"
 import type { Site } from "./site.ts"
 
@@ -97,15 +97,23 @@ export function createLibrary({ site, send, dir, folderOf, left }: LibraryOption
 
   async function bringFile(file: string, { folder, named, alt }: LocalFile): Promise<string | undefined> {
     const source = Bun.file(file)
-    const type = sniffMedia(await source.slice(0, HEAD).bytes())
-    if (type === undefined) {
+    const refuse = (problem: string) => {
       counts.left++
-      left(named, NO_MEDIA)
+      left(named, problem)
       return undefined
     }
-    const mark = (await hashOf(source.stream())).slice(0, 12)
+    let type: string | undefined
+    let mark: string
+    try {
+      type = sniffMedia(await source.slice(0, HEAD).bytes())
+      if (type === undefined) return refuse(NO_MEDIA)
+      mark = (await hashOf(source.stream())).slice(0, 12)
+    } catch (error) {
+      return refuse(`cannot be read: ${reasonOf(error)}`)
+    }
     const name = named.slice(named.lastIndexOf("/") + 1)
-    const get = async () => ({ file, bytes: source.size, type })
+    const got = { file, bytes: source.size, type }
+    const get = async () => got
     const id = keepOnce.get(mark) ?? keep({ mark, folder, name, address: named, alt, get })
     keepOnce.set(mark, id)
     return id

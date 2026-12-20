@@ -927,6 +927,9 @@ when { resource.id == "closed" || resource.id == "three" || principal.role == "c
           expect(await asked("posts?drafts=1", await as("zoe"))).toEqual(NOT_A_MEMBER)
           const bob = await as("bob")
           expect(await asked("posts/closed?drafts=1", bob)).toEqual(FORBIDDEN)
+          const importer = { headers: await token("bob", ["cms:import"]) }
+          expect(await read(call("/admin/api/c/posts/closed", importer))).toEqual(FORBIDDEN)
+          expect((await call("/admin/api/c/posts/a", importer)).status).toBe(200)
           const ids = async (path: string, headers: Headers_) =>
             ((await asked(path, headers))[1] as Array<{ entry: { id: string } }>).map(({ entry }) => entry.id)
           expect(await ids("posts?drafts=1&order=id&skip=1&limit=1", bob)).toEqual(["z"])
@@ -1307,7 +1310,12 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           await expect(run(scopes)).rejects.toThrow(
             'answered 403: An access token asks this of the admin only with the scope "cms:import"',
           )
+        const refused = [403, { message: 'An access token asks this of the admin only with the scope "cms:import"' }]
+        await insert("a")
+        for (const scopes of [[], ["cms:export"], ["cms:write"]])
+          expect(await read(call("/admin/api/c/posts/a", { headers: await token("ada", scopes) }))).toEqual(refused)
         const headers = await token("ada", ["cms:import"])
+        expect((await call("/admin/api/c/posts/a", { headers })).status).toBe(200)
         const ask = async (method: string, path: string) =>
           (await call(`/admin/api/${path}`, { method, headers, ...(method === "GET" ? {} : { json: {} }) })).status
         expect(await ask("GET", "collections")).toBe(200)
