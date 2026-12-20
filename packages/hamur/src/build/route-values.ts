@@ -18,7 +18,7 @@ const q = JSON.stringify
 class Load {
   constructor(
     readonly file: string,
-    readonly via?: { entry: string; name: string },
+    readonly via?: { entry: string; name: string; lazy: boolean },
   ) {}
 }
 
@@ -33,7 +33,8 @@ function routeValue(
 ): Record<string, unknown> {
   const id = bundles?.branchOf.get(route)
   const branch = id === undefined ? undefined : bundles!.branches.get(id)
-  const load = (file: string) => new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)! })
+  const load = (file: string) =>
+    new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)!, lazy: branch.lazy.has(file) })
   const fileOnly = target === "server" && isFileOnly(hamur, route)
   const own = (file: string) => (fileOnly ? new Load(FILE_ONLY_MODULE) : load(file))
   const value: Record<string, unknown> = {
@@ -122,7 +123,7 @@ const loads = (value: unknown): boolean =>
 export function source(value: unknown, indent = ""): string {
   if (value instanceof Load)
     return value.via
-      ? `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name})`
+      ? `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name}${value.via.lazy ? "()" : ""})`
       : `() => import(${q(value.file)})`
   if (!loads(value)) return q(value)
   const inner = `${indent}  `

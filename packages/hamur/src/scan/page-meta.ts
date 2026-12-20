@@ -251,28 +251,34 @@ const SHELL_KEYS = ["head", "layout", "document", "scripts"] as const
 
 /** The keys of a file's `meta` that the document of a page the server does not render holds; `null` for one that is not a literal. */
 export interface ShellLiterals extends Partial<Record<(typeof SHELL_KEYS)[number], Literal>> {
-  /** `meta` is no object literal, or spreads another object. */
-  open?: true
+  /** What else of `meta` may set one of the keys: all of it when it is no object literal, or a spread that not every key follows. */
+  open?: "meta" | "a spread in meta"
 }
 
 export function shellLiteralsOf(file: string, source: string, shown: string): ShellLiterals {
   const found: ShellLiterals = {}
   for (const code of transpiledScripts(file, source, shown)) {
-    if (metaStart(code) === undefined && exportScanner.scan(code).exports.includes("meta")) found.open = true
+    if (metaStart(code) === undefined && exportScanner.scan(code).exports.includes("meta")) found.open = "meta"
+    const after = new Set<string>()
     for (const { key, rest } of metaEntries(code)) {
-      if (key === "...") found.open = true
+      if (key === "...") {
+        found.open = "a spread in meta"
+        after.clear()
+      }
       const known = SHELL_KEYS.find((name) => name === key)
-      if (known) found[known] = literalOf(rest) ?? null
+      if (!known) continue
+      found[known] = literalOf(rest) ?? null
+      after.add(known)
     }
+    if (after.size === SHELL_KEYS.length) delete found.open
   }
   return found
 }
 
-/** The first key of `literals` the build could not read: one that is not a literal, else the whole `meta` when it may hold a `head`. */
-export function unreadShellKey(literals: ShellLiterals): string | undefined {
-  const key = SHELL_KEYS.find((name) => literals[name] === null)
-  if (key) return `meta.${key}`
-  return literals.open && literals.head === undefined ? "meta" : undefined
+/** What of a shell the build could not read in `literals`, as a message names it. */
+export function unreadShellKeys(literals: ShellLiterals): string[] {
+  const keys = SHELL_KEYS.filter((name) => literals[name] === null).map((name) => `meta.${name}`)
+  return literals.open ? [...keys, literals.open] : keys
 }
 
 /** The `meta` a shell reads of a record: of each key, what the last of `files` that sets it holds, left out when that is not a literal. */

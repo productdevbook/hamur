@@ -13,7 +13,7 @@ import {
   setFolderSsr,
   setReadLiterals,
   shellLiteralsOf,
-  unreadShellKey,
+  unreadShellKeys,
   type MetaLiterals,
 } from "./page-meta.ts"
 import type { RouteRecord } from "./types.ts"
@@ -382,10 +382,13 @@ test("shellLiteralsOf reads what a shell holds, null for a key that is not a lit
   })
   const call = read('export const meta = { head: { title: t("a") }, document: name }')
   expect(call).toEqual({ head: null, document: null })
-  expect(unreadShellKey(call)).toBe("meta.head")
-  const spread = read("export const meta = { ...base, scripts: false }")
-  expect(spread).toEqual({ open: true, scripts: false })
-  expect(unreadShellKey(spread)).toBe("meta")
-  expect(unreadShellKey(read('export const meta = { ...base, head: { title: "A" } }'))).toBeUndefined()
-  expect(unreadShellKey(read("export default () => 1"))).toBeUndefined()
+  expect(unreadShellKeys(call)).toEqual(["meta.head", "meta.document"])
+  const spread = read('export const meta = { ...base, head: { title: "A" } }')
+  expect(spread).toEqual({ open: "a spread in meta", head: { title: "A" } })
+  expect(unreadShellKeys(spread)).toEqual(["a spread in meta"])
+  const all = 'head: { title: "A" }, layout: false, document: "embed", scripts: true'
+  expect(unreadShellKeys(read(`export const meta = { ${all}, ...base }`))).toEqual(["a spread in meta"])
+  expect(unreadShellKeys(read(`export const meta = { ...base, ${all} }`))).toEqual([])
+  expect(unreadShellKeys(read("export const meta = pageMeta()"))).toEqual(["meta"])
+  expect(unreadShellKeys(read("export default () => 1"))).toEqual([])
 })

@@ -25,7 +25,7 @@ async function context(files: Record<string, string>, config = "") {
   const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
   try {
     const hamur = await createContext({ rootDir: app.root })
-    return { hamur, warnings: lines.filter((line) => /HAMUR_W149[23]/.test(line)) }
+    return { hamur, warnings: lines.filter((line) => /HAMUR_W149[45]/.test(line)) }
   } finally {
     remove()
   }
@@ -77,11 +77,13 @@ test("ssr: false in the config covers every page and the root not-found componen
   expect(await hamur.vfs.source("#hamur/routes", "client")).not.toContain("shellMeta")
 }, 60_000)
 
-test("a key of a shell that is not a literal warns once per file, and not on a page that is never a shell", async () => {
+test("what a shell cannot read of meta warns once per file, and not on a page that is never a shell", async () => {
   const { warnings } = await context({
     "app/pages/index.ts": `const head = { title: "Home" }; ${page("{ head }")}`,
     "app/pages/about.ts": `const title = "About"; ${page("{ ssr: false, alias: '/a', head: { title } }")}`,
-    "app/pages/spread.ts": `const base = {}; ${page("{ ssr: false, ...base }")}`,
+    "app/pages/spread.ts": `const base = {}; ${page('{ ...base, ssr: false, head: { title: "Spread" } }')}`,
+    "app/pages/two.ts": `const value = "x"; ${page("{ ssr: false, head: { title: value }, layout: value }")}`,
+    "app/pages/three.ts": `const value = "x"; const rest = {}; ${page("{ ssr: false, head: { title: value }, scripts: Boolean(value), ...rest }")}`,
   })
   expect(warnings.sort()).toEqual([
     diagnostic(
@@ -90,8 +92,74 @@ test("a key of a shell that is not a literal warns once per file, and not on a p
     ),
     diagnostic(
       "HAMUR_W1494",
-      "app/pages/spread.ts: meta is not a literal, so the shell of this page (ssr: false) goes out without it and the browser sets it; write it as a literal or put it in app.head",
+      "app/pages/spread.ts: a spread in meta is not a literal, so the shell of this page (ssr: false) goes out without it; write it as a literal",
     ),
+    diagnostic(
+      "HAMUR_W1494",
+      "app/pages/three.ts: meta.head, meta.scripts and a spread in meta are not literals, so the shell of this page (ssr: false) goes out without them; write them as literals",
+    ),
+    diagnostic(
+      "HAMUR_W1494",
+      "app/pages/two.ts: meta.head and meta.layout are not literals, so the shell of this page (ssr: false) goes out without them and the browser sets them; write them as literals",
+    ),
+  ])
+}, 60_000)
+
+test("a page that prerender.routes writes in full warns of nothing a shell lacks, and a page with another path or a shell of its own does", async () => {
+  const read = (meta: string) => `const title = "T"; ${page(meta)}`
+  const { hamur, warnings } = await context(
+    {
+      "app/pages/about.ts": read("{ head: { title } }"),
+      "app/pages/blog/[slug].ts": read("{ head: { title } }"),
+      "app/pages/own.ts": read("{ ssr: false, head: { title } }"),
+      "app/pages/ruled.ts": read("{ head: { title } }"),
+    },
+    'ssr: false, routeRules: { "/ruled": { ssr: false } }, prerender: { routes: ["/about", "/blog/a", "/own", "/ruled"] }',
+  )
+  expect(warnings.map((line) => /app\/pages\/\S+(?=:)/.exec(line)?.[0]).sort()).toEqual([
+    "app/pages/blog/[slug].ts",
+    "app/pages/own.ts",
+    "app/pages/ruled.ts",
+  ])
+  expect(metas(hamur).about).toEqual({})
+}, 60_000)
+
+test("a root not-found component whose scripts is not a literal warns", async () => {
+  const { warnings } = await context(
+    {
+      "app/pages/index.ts": page(),
+      "app/pages/_not-found.ts": `const head = {}; ${page("{ scripts: Boolean(head), head }")}`,
+    },
+    "ssr: false",
+  )
+  expect(warnings).toEqual([
+    diagnostic(
+      "HAMUR_W1494",
+      "app/pages/_not-found.ts: meta.scripts is not a literal, so the shell of this page (ssr: false) goes out without it; write it as a literal",
+    ),
+  ])
+}, 60_000)
+
+test("a meta.ssr that a rule on the page's own path overrides is told to change that rule, and one below ssr: false of its parent is not warned of", async () => {
+  const { warnings } = await context(
+    {
+      "app/pages/chart.ts": page("{ ssr: true }"),
+      "app/pages/post/[id].ts": page("{ ssr: true }"),
+      "app/pages/own.ts": page("{ ssr: true, rules: { ssr: false } }"),
+      "app/pages/docs.ts": page("{ ssr: false }"),
+      "app/pages/docs/a.ts": page("{ ssr: true }"),
+    },
+    'ssr: false, routeRules: { "/chart": { ssr: false }, "GET /post/:id": { ssr: false } }',
+  )
+  const line = (file: string, rule: string, fix: string) =>
+    diagnostic(
+      "HAMUR_W1495",
+      `${file}: meta.ssr is true, but ssr is false in the route rule "${rule}", so the page renders in the browser; ${fix} renders it on the server`,
+    )
+  expect(warnings.sort()).toEqual([
+    line("app/pages/chart.ts", "/chart", 'ssr: true in the route rule "/chart"'),
+    line("app/pages/own.ts", "/own", "meta.rules: { ssr: true }"),
+    line("app/pages/post/[id].ts", "GET /post/:id", 'ssr: true in the route rule "GET /post/:id"'),
   ])
 }, 60_000)
 

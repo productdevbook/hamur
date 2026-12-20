@@ -465,6 +465,6 @@ A page may export `search`, a Standard Schema (what Zod, Valibot and ArkType mak
 
 `build.serverBundles` splits the server build for serverless hosts. A key is a branch id, a value the route-rule patterns of its pages:
 
-- A branch's pages, `load` files and their boundary, template and folder-config modules go to `.output/server/<id>/index.mjs`, which loads on the first request that needs it.
+- A branch's pages, `load` files and their boundary, template and folder-config modules go to `.output/server/<id>/index.mjs`, which loads on the first request that needs it. In a branch with a page that the server does not render (`ssr: false`), all but the `load` files are chunks in `.output/server/chunks/`, each loaded when it is needed.
 - A page no pattern names stays in the main bundle, with the layouts, handlers and middleware.
 - A page in two branches fails the build: `build.serverBundles: /admin/users is in "admin" and "users"`. A branch that names no page is a warning.

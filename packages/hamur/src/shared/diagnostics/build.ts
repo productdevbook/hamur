@@ -3205,7 +3205,7 @@ export const DIAGNOSTICS = {
   HAMUR_W1494: {
     title: "A shell goes out without a meta key that is not a literal",
     message:
-      "{file}: {key} is not a literal, so the shell of this page (ssr: false) goes out without it{browser}; write it as a literal{place}",
+      "{file}: {what}, so the shell of this page (ssr: false) goes out without {it}{browser}; write {it} as {literal}{place}",
     cause:
       "The server answers a page it does not render (`ssr: false`) without loading the page file, so it knows only the `head`, `layout`, `document` and `scripts` of `meta` that the build read as literals. A variable, a call or a spread is none.",
     fix: "Write the value as a literal in `export const meta = { … }`. A head that every page shares can go in `app.head`.",
@@ -3215,6 +3215,6 @@ export const DIAGNOSTICS = {
     message: "{file}: meta.ssr is {value}, but ssr is false in {from}, so {pages} in the browser; {fix} on the server",
     cause:
       'The strictest of the config or the route rule and `meta.ssr` decides, so `meta.ssr: true` or `"data-only"` changes nothing where `ssr` is `false` already.',
-    fix: "Set `meta.rules: { ssr: true }` on the page, set `ssr: true` in a route rule, or list the path in `prerender.routes`; or remove `meta.ssr`.",
+    fix: "Set `meta.rules: { ssr: true }` on the page, or `ssr: true` in the route rule the message names, or list the path in `prerender.routes`; or remove `meta.ssr`.",
   },
 } as const satisfies Record<string, DiagnosticRow>
