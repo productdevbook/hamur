@@ -67,6 +67,7 @@ import {
   useColor,
 } from "../log/index.ts"
 import { metaLiteralsChanged } from "../scan/page-meta.ts"
+import { shellMetaChanged } from "../build/shell-meta.ts"
 import { unusedLayouts } from "../scan/layouts.ts"
 import { diagnostic as link } from "../shared/diagnostic-link.ts"
 import { HAMUR_W1228 } from "../shared/diagnostics/build/HAMUR_W1228.ts"
@@ -1250,6 +1251,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
       files.includes(routeTable) ||
       files.some((file) => documentDirs.some((dir) => isInside(file, dir))) ||
       (await metaLiteralsChanged(hamur.routes, files)) ||
+      (await shellMetaChanged(hamur, files)) ||
       (await standaloneHydrateChanged(hamur, files))
     ) {
       await rescan(structural.length ? undefined : [...files, ...globs])

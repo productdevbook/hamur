@@ -647,6 +647,19 @@ test("the markdown:highlight hook's result is in the AST, and the HTML it return
   )
 })
 
+test("a pre node with a style from the hook makes the page write html nodes, and one without does not", async () => {
+  const styled = createHooks<HamurHooks>()
+  styled.hook("markdown:highlight", (block) => [
+    "pre",
+    { class: "shiki", style: "background:#fff" },
+    ["code", {}, block.code],
+  ])
+  expect((await page("```ts\nx\n```\n", {}, {}, styled)).seen[0]!.html).toBe(true)
+  const plain = createHooks<HamurHooks>()
+  plain.hook("markdown:highlight", (block) => ["pre", { class: "shiki" }, ["code", {}, block.code]])
+  expect((await page("```ts\nx\n```\n", {}, {}, plain)).seen[0]!.html).toBe(false)
+})
+
 test("a configured theme is in the global CSS although no Markdown was parsed, and highlight false leaves it out", async () => {
   const { hamur, root } = await page("Plain text.\n")
   const options = hamur.options as { css: string[]; markdown: { highlight?: unknown } }

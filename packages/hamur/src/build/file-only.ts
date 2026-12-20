@@ -3,7 +3,7 @@ import { readdir, stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { FORM_KEY } from "../app/form.ts"
 import { locationHref, type RouteLocation } from "../app/location.ts"
-import { hasIndexChild } from "../app/routes.ts"
+import { answeredByChild } from "../app/routes.ts"
 import { getPreset, runtimeName } from "../presets/index.ts"
 import { createRouter } from "../router/router.ts"
 import { expandOptional } from "../router/pattern.ts"
@@ -236,7 +236,7 @@ export async function fileOnlyRecords(
     const covered = route.fixedParams === true && (route.notFound ?? route.error) !== undefined
     const refused = covered && route.refusalNeeds?.length !== 0
     const left = covered ? refusedBelow : undefined
-    if (route.pathless || hasIndexChild(route)) {
+    if (route.pathless || answeredByChild(route)) {
       const stays = appWide ?? below ?? (outlet || refused ? "a 404 below it renders it" : undefined)
       if (stays !== undefined) return stays
       records.add(route)

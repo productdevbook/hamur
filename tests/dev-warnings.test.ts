@@ -21,6 +21,9 @@ afterEach(async () => {
 
 const LAYOUT = `export default ({ children }: { children?: string }): string => \`<div>\${children}</div>\`;\n`
 
+const EDITOR = (title: string) =>
+  `export const meta = { ssr: false, head: { title: "${title}" } };\nconst width = window.innerWidth;\nexport default (): string => \`<main>\${width}</main>\`;\n`
+
 async function start(devServer: string): Promise<{ base: string; root: string; output: () => string }> {
   const root = await mkdtemp(join(tmpdir(), "hamur-dev-warnings-"))
   roots.push(root)
@@ -36,6 +39,7 @@ async function start(devServer: string): Promise<{ base: string; root: string; o
     join(root, "app/pages/wide-page.ts"),
     `export const meta = { layout: "wide" };\nexport default (): string => "<main><h1>Wide</h1></main>";\n`,
   )
+  await writeFile(join(root, "app/pages/editor.ts"), EDITOR("Editor"))
   await writeFile(
     join(root, "hamur.config.ts"),
     `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "html", devServer: ${devServer} }));\n`,
@@ -109,3 +113,17 @@ test("the dev client entry installs the warnings with devServer.slowWarning, 400
     expect(entry).toContain(expected)
   }
 }, 120_000)
+
+test("a page with meta.ssr false that reads window at import answers its shell, and an edit of its title is in the next one", async () => {
+  const { base, root } = await start("{}")
+  const response = await fetch(`${base}/editor`, { headers: { accept: "text/html" } })
+  expect(response.status).toBe(200)
+  expect(await response.text()).toContain("<title>Editor</title>")
+  await writeFile(join(root, "app/pages/editor.ts"), EDITOR("Draft"))
+  let html = ""
+  for (let i = 0; i < 100 && !html.includes("<title>Draft</title>"); i++) {
+    await Bun.sleep(100)
+    html = await get(base, "/editor")
+  }
+  expect(html).toContain("<title>Draft</title>")
+}, 60_000)

@@ -4,7 +4,7 @@ import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { parseMarkdownWith, type MarkdownDocument } from "../markdown/parse.ts"
 import { LANGUAGES, tokenizerLanguage } from "../markdown/highlight/languages.ts"
-import type { HighlightBlock, HighlightHookResult } from "../markdown/highlight/blocks.ts"
+import { hookPre, type HighlightBlock, type HighlightHookResult } from "../markdown/highlight/blocks.ts"
 import { hasHook, hookResults } from "../hooks/index.ts"
 import { childrenOf, type MdNode } from "../markdown/ast.ts"
 import { kitState } from "../kit/context.ts"
@@ -122,7 +122,7 @@ export async function markdownImportModule(hamur: HamurContext, file: string): P
   ].join("\n")
 }
 
-/** The build's `markdown:highlight` hooks as one function, the first result that is not `undefined` winning; `html()` tells whether one returned HTML. */
+/** The build's `markdown:highlight` hooks as one function, the first result that is not `undefined` winning; `html()` tells whether one returned HTML or a `pre` with a `style`, which the page then writes. */
 export function markdownHighlightHook(hamur: HamurContext): {
   hook: ((block: HighlightBlock) => Promise<HighlightHookResult>) | undefined
   html(): boolean
@@ -133,7 +133,7 @@ export function markdownHighlightHook(hamur: HamurContext): {
         const result = (await hookResults(hamur.hooks, "markdown:highlight", block)).find(
           (value) => value !== undefined,
         )
-        if (typeof result === "string") html = true
+        if (typeof result === "string" || typeof hookPre(result)?.[1].style === "string") html = true
         return result
       }
     : undefined
