@@ -45,7 +45,7 @@ function isForEveryone(event: HamurEvent): boolean {
 /**
  * Decides who reads a closed collection. The request leaves every cache first, so what one reader may see is stored for no other; where
  * the answer has begun and can no longer leave, the reader is as one who is signed out. A reader it refuses gets the one entry the preview
- * link of the request opens. An unknown `read` is refused, and an error of the session or of the policies is thrown.
+ * link of the request opens. An unknown `read` is refused, the preview link too, and an error of the session or of the policies is thrown.
  */
 export function createClosedRead({ sessionUser, mayView, previewed }: ReaderSources): ClosedRead {
   const logged = new Set<string>()
@@ -75,7 +75,7 @@ export function createClosedRead({ sessionUser, mayView, previewed }: ReaderSour
     if (read === "policy" && (await mayView()?.(event, name))) return appGrant(name)
     const isUser = await isSignedIn(event)
     if (isUser && read === "signedIn") return appGrant(name)
-    const only = previewed?.()?.(event, name)
+    const only = read === "signedIn" || read === "policy" ? previewed?.()?.(event, name) : undefined
     if (only !== undefined) return entryGrant(name, only)
     return isUser ? "refused" : "signedOut"
   }

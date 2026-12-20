@@ -391,7 +391,14 @@ describe("a field type of an extension", () => {
     const stars = { type: "string", "x-hamur-cms": "acme-rating" }
     const rating = new Map<string, unknown>([["acme-rating", "number"]])
     const schemaOf = (properties: JsonSchema) => object({ rows: { type: "array", items: object(properties) } })
-    const current = { name: "events", type: "data" as const, singleton: false, version: 1, schema: schemaOf({ stars }) }
+    const current = {
+      name: "events",
+      type: "data" as const,
+      singleton: false,
+      version: 1,
+      read: "everyone" as const,
+      schema: schemaOf({ stars }),
+    }
     const save = (properties: JsonSchema) =>
       collectionInput({ schema: schemaOf(properties) }, "version", current, rating)
     const text = { type: "string", title: "Text" }
@@ -411,6 +418,7 @@ describe("a field type of an extension", () => {
       type: "data" as const,
       singleton: false,
       version: 1,
+      read: "everyone" as const,
       schema: formOf({ type: "string" }),
     }
     for (const before of [undefined, current]) {
