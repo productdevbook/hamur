@@ -884,10 +884,23 @@ function withoutQuotes(line: string, quotes: number): string {
   return rest
 }
 
-/** The rows of a table in a run of text lines: the line before a delimiter row, and all after it. */
+/** The rows of the tables in a run of text lines: the line before a delimiter row, and all after it up to another block. */
 function markTable(rows: Line[]): void {
-  const rule = rows.findIndex(({ text }, index) => index > 0 && text.includes("|") && isTableRule(text))
-  if (rule !== -1) for (const row of rows.slice(rule - 1)) row.inTable = true
+  let inTable = false
+  for (const [index, row] of rows.entries()) {
+    if (inTable && endsTable(row)) inTable = false
+    if (!inTable && index > 0 && row.text.includes("|") && isTableRule(row.text)) {
+      inTable = true
+      rows[index - 1]!.inTable = true
+    }
+    if (inTable) row.inTable = true
+  }
+}
+
+/** Whether a row starts a heading, a break, a list item or a quote. A `<` starts a row's first cell here, as an HTML block is no text line. */
+function endsTable({ text, quotes = 0 }: Line): boolean {
+  const content = withoutQuotes(text, quotes).trimStart()
+  return content[0] !== "<" && startsBlock(content)
 }
 
 function isTableRule(text: string): boolean {

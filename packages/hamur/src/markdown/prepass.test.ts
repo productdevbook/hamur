@@ -414,6 +414,14 @@ describe("forms and fences in containers", () => {
     expect(await blocks(":badge[\\\nb]\n")).toEqual([["p", {}, ["badge", {}, ["br", {}], "b"]]])
   })
 
+  test("a form below a table keeps its \\|, a second table's does not", async () => {
+    const form = ':badge{p="a\\|b"}'
+    const kept = ["p", {}, ["badge", { p: "a\\|b" }]]
+    expect((await blocks(`| a |\n|---|\n| b |\n# Next\n${form}\n`)).at(-1)).toEqual(kept)
+    const tables = await blocks(`| a |\n|---|\n| b |\n# Next\n| c |\n|---|\n| ${form} |\n`)
+    expect(JSON.stringify(tables.at(-1))).toContain('["badge",{"p":"a|b"}]')
+  })
+
   test("an escaped | in a form of a table cell is a |", async () => {
     expect(await blocks('| a |\n|---|\n| :badge[x\\|y]{p="1\\|2"} |\n')).toEqual([
       [
