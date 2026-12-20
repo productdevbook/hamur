@@ -487,10 +487,21 @@ const uploadFiles = {
   "POST /api/upload": `import { mkdtemp, open, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { readMultipart } from "hamur/server";
+function collector() {
+  if (process.versions.bun) return () => Bun.gc(true);
+  v8.setFlagsFromString("--expose-gc");
+  return vm.runInNewContext("gc");
+}
 export default async (event) => {
   const dir = await mkdtemp(join(tmpdir(), "hamur-upload-"));
+  // Chunks that are read and not collected yet are no memory the reader holds.
+  const collect = collector();
+  let collected = 0;
   try {
+    collect();
     const before = process.memoryUsage().rss;
     let peak = before;
     let written = 0;
@@ -502,6 +513,10 @@ export default async (event) => {
           for await (const chunk of file.stream) {
             await handle.write(chunk);
             written += chunk.byteLength;
+            if (written - collected >= 8 * 1048576) {
+              collected = written;
+              collect();
+            }
             peak = Math.max(peak, process.memoryUsage().rss);
           }
         } finally {

@@ -50,10 +50,13 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<strin
   }
 }
 
-/** Called after `Local:`; fire-and-forget, so the start never waits for the registry. */
-export function startUpdateCheck(enabled: boolean, options: UpdateCheckOptions, log: (line: string) => void): void {
+/** Called after `Local:` and not awaited there, so the start never waits for the registry; resolves once the line is logged. */
+export async function startUpdateCheck(
+  enabled: boolean,
+  options: UpdateCheckOptions,
+  log: (line: string) => void,
+): Promise<void> {
   if (!enabled) return
-  void checkForUpdate(options).then((line) => {
-    if (line) log(line)
-  })
+  const line = await checkForUpdate(options)
+  if (line) log(line)
 }
