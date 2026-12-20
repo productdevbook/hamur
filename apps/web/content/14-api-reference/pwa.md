@@ -83,6 +83,7 @@ interface PwaStore extends PwaActions {
 
 - Without a service worker registered within 10 s, or in a browser without `navigator.serviceWorker`, it rejects with `subscribePush needs a service worker (app/sw.ts or serviceWorker.generate)`. The worker must be an `app/sw.ts` with a `push` listener: the generated worker has none.
 - A permission the user refuses rejects with the browser's `NotAllowedError`.
+- A browser that subscribed with another VAPID key, such as the one the app used before its keys changed, refuses a new key with `InvalidStateError`. `subscribePush` then calls `unsubscribe()` on that subscription and subscribes again, so the visitor gets a subscription for the new key without a second prompt. The earlier subscription is gone in the browser and at the push service, but the server is not told: it keeps the stored record until a `sendPush` to it answers `404` or `410` (`gone: true`). The new subscription has a new endpoint, so store it, and delete the earlier record at once when you can tell whose it was. An `InvalidStateError` with no subscription to replace, such as a page without an active worker, rejects as the browser gave it.
 
 ```ts
 import { subscribePush } from "@hamur/pwa/client"
