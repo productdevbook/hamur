@@ -112,7 +112,10 @@ const INSERT: Record<Dialect, string> = {
   mysql: `INSERT INTO ${TABLE} (id, path, data) VALUES (?, ?, ?)`,
 }
 
-const capture = async (call: (q: CollectionQueryBuilder) => Promise<unknown>): Promise<CollectionQuery> => {
+const capture = async (
+  call: (q: CollectionQueryBuilder) => Promise<unknown>,
+  fields: ReadonlySet<string> = FIELDS,
+): Promise<CollectionQuery> => {
   let seen: CollectionQuery | undefined
   await call(
     createQuery((query) => {
@@ -120,7 +123,7 @@ const capture = async (call: (q: CollectionQueryBuilder) => Promise<unknown>): P
       return Promise.resolve(query.count ? 0 : [])
     }),
   )
-  return checkQuery(seen, FIELDS, "things")
+  return checkQuery(seen, fields, "things")
 }
 
 const CALLS: Array<[string, (q: CollectionQueryBuilder) => Promise<unknown>]> = [
@@ -334,7 +337,7 @@ function suite(dialect: Dialect, open: () => Backend, skip?: string): void {
           (q: CollectionQueryBuilder) => q.order("draft", "DESC").order("navigation", "ASC").all(),
           (q: CollectionQueryBuilder) => q.order("extension", "ASC").order("path", "DESC").all(),
         ]) {
-          const query = await capture(call)
+          const query = await capture(call, new Set([...FIELDS, "draft", "navigation", "extension"]))
           const { text, values } = toSql(query, { ...table(), name: pages, pages: true })[sqlFragment](dialect, 1)
           const found = runQuery("things", { type: "page" }, read, query) as ContentEntry[]
           expect((await backend.all(text, values)).map(({ id }) => id)).toEqual(found.map(({ id }) => id))
