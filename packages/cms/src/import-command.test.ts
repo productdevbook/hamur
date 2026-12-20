@@ -2,6 +2,8 @@ import { expect, test } from "bun:test"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { archiveOf } from "../tests/archive.ts"
+import { FOLDER, writeFolder } from "../tests/markdown-folder.ts"
 import { importSite, type ImportCommand } from "./import-command.ts"
 
 const file = join(import.meta.dir, "../tests/fixtures/wordpress.xml")
@@ -23,7 +25,7 @@ test("a dry run needs the file alone", async () => {
 
 test("says which options it needs, and which have another form", async () => {
   const needs =
-    "hamur cms import needs wxr <file>, --to <site URL> and --token <access token>; with --dry-run the file alone"
+    "hamur cms import needs wxr <file>, markdown <folder> or archive <file>, --to <site URL> and --token <access token>; with --dry-run the file or the folder alone"
   for (const given of [{ format: "csv" }, { file: "" }, { token: "" }, { to: "new.example.com" }])
     await expect(run(given)).rejects.toThrow(needs)
   const map = "hamur cms import --map takes <type>=<collection>, such as post=articles"
@@ -35,6 +37,38 @@ test("says which options it needs, and which have another form", async () => {
       `hamur cms import --path takes <collection>=<path>, such as posts=/blog (got "${path}")`,
     )
   await expect(run({ file: "/nowhere.xml" })).rejects.toThrow("hamur cms import: /nowhere.xml is not there")
+})
+
+test("reads a folder of Markdown and an archive, each with the options that are for it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "cms-import-"))
+  try {
+    await writeFolder(dir, FOLDER)
+    const archive = join(dir, "site.tar.gz")
+    const row = { collection: "posts", id: "a", path: "/a", status: "published", data: { title: "A" }, body: null }
+    await Bun.write(archive, await archiveOf({ tables: { cms_entries: [row] } }))
+    const markdown = { format: "markdown", file: dir, dryRun: true }
+    const last = async (given: Partial<ImportCommand>) => (await run(given)).lines.at(-1)
+    expect(await last(markdown)).toBe("would import 1 pages, 4 posts, 1 media")
+    expect(await last({ ...markdown, map: ["posts=articles"] })).toBe("would import 1 pages, 4 articles, 1 media")
+    expect(await last({ ...markdown, collection: "notes" })).toBe("would import 5 notes, 1 media")
+    expect(await last({ format: "archive", file: archive, dryRun: true })).toBe("would import 1 posts, 0 media")
+
+    await expect(run({ ...markdown, file: archive })).rejects.toThrow(
+      "is no folder; markdown reads a folder of .md files",
+    )
+    for (const format of ["wxr", "archive"])
+      await expect(run({ format, file: dir, dryRun: true })).rejects.toThrow("is no file")
+    await expect(run({ ...markdown, map: ["blog"] })).rejects.toThrow(
+      'hamur cms import --map takes <folder>=<collection>, such as blog=posts (got "blog")',
+    )
+    for (const collection of ["a b", ""])
+      await expect(run({ ...markdown, collection })).rejects.toThrow("--collection takes a collection")
+    await expect(run({ collection: "posts" })).rejects.toThrow("--collection takes a collection, and only for markdown")
+    for (const given of [{ map: ["a=b"] }, { path: ["a=/b"] }])
+      await expect(run({ format: "archive", file: archive, ...given })).rejects.toThrow("takes no value for an archive")
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("an error writes the control characters of the file out", async () => {

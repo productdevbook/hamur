@@ -212,31 +212,32 @@ export const DIAGNOSTICS = {
     fix: "Use the `https:` URL of the site, and check that the token is of an admin of the site whose token may be used there. For a failed export read the log of the site's server.",
   },
   HAMUR_E7132: {
-    title: "hamur cms import wxr lacks an option",
+    title: "hamur cms import lacks an option",
     message:
-      "hamur cms import needs wxr <file>, --to <site URL> and --token <access token>; with --dry-run the file alone",
+      "hamur cms import needs wxr <file>, markdown <folder> or archive <file>, --to <site URL> and --token <access token>; with --dry-run the file or the folder alone",
     cause:
-      "`hamur cms import` was run without the format `wxr`, without a file, or without `--to` or `--token`, or `--to` is not an `http:` or `https:` URL.",
-    fix: "Name the export of WordPress, the URL of the site and an access token of a user who may publish there. Add `--dry-run` to see what would be imported first.",
+      "`hamur cms import` was run without one of the formats `wxr`, `markdown` and `archive`, without a file or a folder, or without `--to` or `--token`, or `--to` is not an `http:` or `https:` URL.",
+    fix: "Name what is read, such as the export of WordPress, the URL of the site and an access token of a user who may publish there. Add `--dry-run` to see what would be imported first.",
   },
   HAMUR_E7133: {
     title: "hamur cms import cannot read the file",
     message: "hamur cms import: {file} {problem}",
     cause:
-      "The file is not there, is not the export WordPress writes (WXR), is cut off, or holds what an export does not: a document type declaration, or elements nested without end. The message says which. Nothing was sent to the site.",
-    fix: "Export the site again in WordPress under Tools, Export, All content, and give the `.xml` file. An export in several files is imported one file at a time.",
+      "The file is not there, is not the export WordPress writes (WXR) or the archive `hamur cms export` writes, is cut off or damaged, was made by a later version, or holds what an export does not: a document type declaration, a link, or a path outside the archive. Or the folder holds no `.md` file. The message says which. Nothing was sent to the site.",
+    fix: "Export the site again in WordPress under Tools, Export, All content, and give the `.xml` file. An export in several files is imported one file at a time. Download an archive again with `hamur cms export`.",
   },
   HAMUR_E7134: {
     title: "hamur cms import was stopped by the site",
     message: "hamur cms import: {site} {problem}",
     cause:
-      "The site refused the token, has no collection for a type of the export, did not answer, or `--to` is a plain `http:` URL of another machine, to which no token is sent. The message says which.",
+      "The site refused the token, has no collection for what is imported, did not answer, or `--to` is a plain `http:` URL of another machine, to which no token is sent. The message says which.",
     fix: "Correct what the message names and run the same command again: what is on the site already is passed over, and an entry that was left half written is finished.",
   },
   HAMUR_E7135: {
     title: "An option of hamur cms import has another form",
     message: "hamur cms import --{option} takes {form} (got {value})",
-    cause: "`--map` or `--path` of `hamur cms import` got a value that is no pair of the two names it connects.",
-    fix: "Write `--map <type>=<collection>` or `--path <collection>=<path>`; repeat the option for another pair.",
+    cause:
+      "`--map` or `--path` of `hamur cms import` got a value that is no pair of the two names it connects, `--collection` got no name of a collection, or the option is not for this format.",
+    fix: "Write `--map <type>=<collection>`, with a folder in the place of the type for `markdown`, or `--path <collection>=<path>`; repeat the option for another pair. An archive takes neither.",
   },
 } as const satisfies Record<string, DiagnosticRow>

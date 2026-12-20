@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, expect, test } from "bun:test"
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { png } from "../../../../tests/utils/png.ts"
+import { fakeSite, refusal, stateOf, type FakeSite } from "../../tests/fake-site.ts"
+import { FOLDER, writeFolder } from "../../tests/markdown-folder.ts"
+import { shortHash } from "./hash.ts"
+import { importMarkdown } from "./markdown.ts"
+import { createSite } from "./site.ts"
+
+let root: string
+let dir: string
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "cms-markdown-"))
+  dir = join(root, "content")
+  await mkdir(dir)
+})
+afterEach(() => rm(root, { recursive: true, force: true }))
+
+const schema = {
+  type: "object",
+  properties: { title: { type: "string" }, image: { type: "string", "x-hamur-cms": "media" } },
+}
+
+function siteOfPosts(): FakeSite {
+  const site = fakeSite()
+  site.schema = schema
+  return site
+}
+
+async function run(
+  to: FakeSite | undefined,
+  more: Partial<Parameters<typeof importMarkdown>[0]> = {},
+): Promise<{ code: number; lines: string[] }> {
+  const lines: string[] = []
+  const fail = (problem: string) => new Error(problem)
+  const code = await importMarkdown({
+    dir,
+    collection: undefined,
+    folders: new Map(),
+    prefixes: new Map(),
+    site:
+      to &&
+      createSite({
+        url: "https://new.example.com",
+        adminPath: "/admin",
+        token: "t-1",
+        fail,
+        send: to.send,
+        wait: async () => {},
+      }),
+    send: async () => new Response("gone", { status: 404 }),
+    out: (line) => void lines.push(line),
+    failFile: fail,
+    failSite: fail,
+    ...more,
+  })
+  return { code, lines }
+}
+
+const entryOf = (site: FakeSite, file: string, collection = "posts") =>
+  site.entries.get(`${collection}/md-${shortHash(file, 16)}`)
+const fileOf = (site: FakeSite, name: string) =>
+  [...site.files.values()].find((file) => file.name.startsWith(`${name}-`))!
+
+test("writes each file as an entry: its folder the collection, its path the path, its frontmatter the fields", async () => {
+  await writeFolder(dir, FOLDER)
+  const site = siteOfPosts()
+  const { code, lines } = await run(site)
+  expect(lines).toEqual([
+    "pages: 1 published",
+    "posts: 2 published, 1 scheduled, 1 as drafts",
+    "media: 1 picture of other sites stay at their address",
+    "taken out of the text: 1 comment",
+    "imported 1 pages, 4 posts, 2 media",
+  ])
+  expect(code).toBe(0)
+  const places = [...site.entries.values()].map(({ collection, path, locale, status, at }) => [
+    collection,
+    path,
+    locale,
+    status,
+    at,
+  ])
+  expect(places).toEqual([
+    ["pages", "/", undefined, "published", undefined],
+    ["posts", "/posts/lake", undefined, "published", "2024-05-01T00:00:00.000Z"],
+    ["posts", "/posts/gol", "tr", "published", undefined],
+    ["posts", "/posts/idea", undefined, "draft", undefined],
+    ["posts", "/posts/later", undefined, "scheduled", "2998-12-31T18:00:00.000Z"],
+  ])
+  expect([...site.files.values()].map(({ folder, type, alt }) => [folder, type, alt])).toEqual([
+    ["markdown/pictures", "image/png", null],
+    ["markdown/pictures", "image/png", "A boat"],
+  ])
+  expect(JSON.stringify(entryOf(site, "index.md", "pages")!.body)).toContain('"/posts/lake#shore"')
+  const lake = entryOf(site, "posts/1.lake.md")!
+  expect(lake.data).toMatchObject({ title: "The lake", image: fileOf(site, "cover").id })
+  const text = JSON.stringify(lake.body)
+  expect(text).toContain(`/_hamur/cms/media/${fileOf(site, "boat").id}`)
+  expect(text).toContain("https://elsewhere.example/x.png")
+  expect(text).toContain('{"href":"/"}')
+  expect(text).not.toContain("A note of the writer")
+  expect(entryOf(site, "posts/2.gol.md")!.data).toEqual({ title: "Göl" })
+  expect(entryOf(site, "posts/idea.md")!.data).toEqual({ title: "Idea" })
+})
+
+test("a second run writes nothing, and a dry run asks nobody", async () => {
+  await writeFolder(dir, FOLDER)
+  const site = siteOfPosts()
+  await run(site)
+  const before = stateOf(site)
+  site.calls.length = 0
+  const { code, lines } = await run(site)
+  expect([code, lines]).toEqual([0, ["imported 0 pages, 0 posts, 0 media; skipped 5 (exists)"]])
+  expect(stateOf(site)).toBe(before)
+  expect(site.calls.filter((call) => !call.startsWith("GET"))).toEqual([])
+  const dry = await run(undefined)
+  expect([dry.code, dry.lines.at(-1)]).toEqual([0, "would import 1 pages, 4 posts, 1 media"])
+})
+
+test("a run that stops at any request is finished by the next", async () => {
+  await writeFolder(dir, FOLDER)
+  const whole = siteOfPosts()
+  await run(whole)
+  const expected = stateOf(whole)
+  for (let at = 0; at < whole.calls.length; at++) {
+    const stopped = siteOfPosts()
+    stopped.stopAt = at
+    await expect(run(stopped)).rejects.toThrow("did not answer: the line is down; run the import again to go on")
+    stopped.stopAt = Infinity
+    await run(stopped)
+    expect([at, stateOf(stopped)]).toEqual([at, expected])
+  }
+})
+
+test("a draft somebody wrote since, or that holds another text than the file, is not published", async () => {
+  await writeFolder(dir, FOLDER)
+  const site = siteOfPosts()
+  await run(site)
+  const [gol, later] = [entryOf(site, "posts/2.gol.md")!, entryOf(site, "posts/later.md")!]
+  Object.assign(gol, { status: "draft", version: 3 })
+  Object.assign(later, { status: "draft", version: 1, data: { title: "Mine" } })
+  await run(site)
+  expect([gol, later].map(({ status, version }) => [status, version])).toEqual([
+    ["draft", 3],
+    ["draft", 1],
+  ])
+})
+
+test("a file that cannot be an entry is named with the reason, and the others go on", async () => {
+  await writeFolder(dir, {
+    "posts/1.same.md": "One.",
+    "posts/2.same.md": "Two.",
+    "posts/broken.md": "---\ntitle: [a\n---\nText.",
+    "posts/latin.md": new Uint8Array([0x67, 0xf6, 0x6c]),
+    "posts/locale.md": "---\nlocale: 3\n---\nText.",
+    "posts/refused.md": "---\nrating: ten\n---\nText.",
+  })
+  const site = siteOfPosts()
+  const send = site.send
+  site.send = async (url, init) =>
+    typeof init.body === "string" && init.body.includes('"rating"')
+      ? refusal(422, "rating: Expected a number")
+      : send(url, init)
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(lines[0]).toBe("not imported: posts/2.same.md: its path /posts/same is that of posts/1.same.md")
+  expect(lines[1]).toStartWith("not imported: posts/broken.md: line ")
+  expect(lines.slice(2)).toEqual([
+    "not imported: posts/latin.md: it is no UTF-8 text",
+    "not imported: posts/locale.md: locale must be a string (got 3)",
+    "not imported: posts/refused.md: rating: Expected a number",
+    "posts: 1 published",
+    "imported 1 posts, 0 media; 5 not imported",
+  ])
+})
+
+test("a plan that is full names the first files it refuses and counts the rest", async () => {
+  await writeFolder(dir, Object.fromEntries(Array.from({ length: 9 }, (_, at) => [`posts/${at}.md`, "Text."])))
+  const site = siteOfPosts()
+  const send = site.send
+  const full = "This site's plan allows 2 entries. Delete some or change the plan."
+  site.send = async (url, init) =>
+    init.method === "POST" && url.endsWith("/posts") && site.entries.size === 2 ? refusal(403, full) : send(url, init)
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(lines.filter((line) => line.startsWith("not imported: posts/"))).toHaveLength(5)
+  expect(lines).toContain(`not imported: 2 more: ${full}`)
+  expect(lines.at(-1)).toBe("imported 2 posts, 0 media; 7 not imported")
+})
+
+test("nothing outside the folder is read: no link of the file system, no path that leaves it", async () => {
+  const secret = png(5, 5)
+  await writeFolder(root, { "secret.png": secret, "outside/a.md": "Secret." })
+  await writeFolder(dir, {
+    "posts/a.md": "![a](../../secret.png) ![b](./linked.png) ![c](./gone.png) ![d](/site.png) ![e](./key.png)",
+    "posts/key.png": "not a picture",
+  })
+  await symlink(join(root, "outside"), join(dir, "linked"))
+  await symlink(join(root, "secret.png"), join(dir, "posts/linked.png"))
+  const site = siteOfPosts()
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(site.files.size).toBe(0)
+  expect(site.entries.size).toBe(1)
+  expect(lines).toEqual([
+    "left out: posts/key.png is no picture, video, audio or PDF by its content",
+    "posts: 1 published",
+    "outside the folder: 2 addresses left as written, first in posts/a.md",
+    "not in the folder: 1 address left as written, first in posts/a.md",
+    "left out: 2 links of the file system, first linked; none is followed",
+    "imported 1 posts, 0 media",
+  ])
+  expect(JSON.stringify(entryOf(site, "posts/a.md")!.body)).toContain('"../../secret.png"')
+})
+
+test("the collection and the path of a file follow the options", async () => {
+  await writeFolder(dir, { "my-blog/a.md": "A.", "about.md": "B." })
+  const placesOf = async (more: Parameters<typeof run>[1]) => {
+    const site = siteOfPosts()
+    await run(site, more)
+    return [...site.entries.values()].map(({ collection, path }) => [collection, path])
+  }
+  const folders = new Map([["my-blog", "posts"]])
+  expect(await placesOf({ folders })).toEqual([
+    ["pages", "/about"],
+    ["posts", "/my-blog/a"],
+  ])
+  expect(await placesOf({ folders, prefixes: new Map([["posts", "/blog"]]) })).toEqual([
+    ["pages", "/about"],
+    ["posts", "/blog/a"],
+  ])
+  expect(await placesOf({ collection: "posts", prefixes: new Map([["posts", "/docs"]]) })).toEqual([
+    ["posts", "/docs/about"],
+    ["posts", "/docs/my-blog/a"],
+  ])
+  await expect(run(siteOfPosts())).rejects.toThrow(
+    'has no collection of pages named "my-blog"; it has posts, pages. Name one for every file with --collection, or for a folder with --map',
+  )
+  await expect(run(siteOfPosts(), { collection: "facts" })).rejects.toThrow('named "facts"')
+})
+
+test("a folder without a Markdown file is refused", async () => {
+  await writeFolder(dir, { "a.txt": "A." })
+  await expect(run(siteOfPosts())).rejects.toThrow("holds no .md file")
+})
