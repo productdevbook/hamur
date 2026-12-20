@@ -7,6 +7,12 @@ import type { DashboardContext } from "./dashboard.ts"
 import { differencesBetween } from "./differences.ts"
 import { button, el } from "./dom.ts"
 
+/** Who saved a version, and the others whose changes it stores: `Ada, with Bob`. */
+const writersText = (author: AdminRevision["author"], others: NonNullable<AdminRevision["with"]>): string => {
+  const [by, ...more] = [author, ...others].map((one) => one?.name ?? one?.id ?? "")
+  return more.length ? `${by}, with ${more.join(", ")}` : by!
+}
+
 /** The versions of an entry, 50 at a time: what changed between two of them, and a restore of one as a new version. */
 export function revisionsPage({
   doc,
@@ -54,12 +60,12 @@ export function revisionsPage({
       notice.append(" ", button(doc, "Reload", () => open(`/${path}/revisions`)).element)
   }
 
-  const lineOf = ({ version, action, status, author, at, ...detail }: AdminRevision): HTMLElement =>
+  const lineOf = ({ version, action, status, author, with: others = [], at, ...detail }: AdminRevision): HTMLElement =>
     el(doc, "tr", { "data-version": String(version) }, [
       el(doc, "td", {}, [String(version)]),
       el(doc, "td", {}, [action === null ? "" : actionText(action, detail)]),
       el(doc, "td", {}, [status]),
-      el(doc, "td", {}, [author?.name ?? author?.id ?? ""]),
+      el(doc, "td", {}, [writersText(author, others)]),
       el(doc, "td", {}, [el(doc, "time", { datetime: at }, [new Date(at).toLocaleString()])]),
       el(
         doc,

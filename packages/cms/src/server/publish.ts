@@ -65,6 +65,7 @@ import {
   RETRY_FOR,
   type Retry,
 } from "./retries.ts"
+import { dropTyping, mergedSave, typedSave, typingSteps, type SentTyping, type TypingWrite } from "./typing.ts"
 import { countedBatch, hasRoom, limitOf, overPlan, type PlanLimits } from "./usage.ts"
 import { type EntryWebhook, type SendWebhooks, type Webhooks } from "./webhooks.ts"
 
@@ -239,6 +240,8 @@ interface Change {
   left?: LeftPath[]
   /** The fields and the body the entry has after the write, whose media files its usage names; left out, the usage stays. */
   content?: unknown
+  /** What the write does with the shared document of the body; left out, the body stays. */
+  typing?: TypingWrite | undefined
   /** What the write does to the entries the plan counts, those neither in the trash nor hidden; left out, it changes none. */
   counts?: { by: 1 | -1; limit?: number | undefined; hides?: boolean }
   /** The message of the 409, or another refusal. */
@@ -292,6 +295,9 @@ export interface EntryState {
   review: EntryReview | null
   publishedAt: Date | undefined
   unpublishAt: Date | undefined
+  trashed: boolean
+  /** Whether the row hides a file entry. */
+  hidden: boolean
 }
 
 /** The state of an entry, `undefined` without a row. */
@@ -309,6 +315,8 @@ export async function entryState(
       review: row.review ?? null,
       publishedAt: dateOf(row.published_at),
       unpublishAt: dateOf(row.unpublish_at),
+      trashed: row.trashed_at !== null && row.trashed_at !== undefined,
+      hidden: Number(row.hidden) === 1,
     }
   )
 }
@@ -397,7 +405,8 @@ async function commit(
   const owing = owed === undefined ? [] : [records(tenant, collection, id, writeId, owed, null, now, owedId)[1]!]
   const redirects = (change.left ?? []).flatMap((left) => slugRedirect({ tenant, collection, id, writeId, now }, left))
   const usage = "content" in change ? usageOf(db.dialect, { tenant, collection, id, writeId }, change.content) : []
-  const steps = [update, revision!, audit!, ...owing, ...redirects, ...usage]
+  const typing = change.typing ? typingSteps(db.dialect, { tenant, collection, id, writeId }, change.typing) : []
+  const steps = [update, revision!, audit!, ...owing, ...redirects, ...usage, ...typing]
   const [, written] = counts
     ? (
         await countedBatch(
@@ -471,6 +480,8 @@ interface NewRow {
   hidden?: boolean
   /** What visitors read of the entry, when the row holds only its changes from a file. */
   content?: unknown
+  /** What the row does with the shared document of the body its file entry had. */
+  typing?: TypingWrite | undefined
   /** The entry it is a translation of. */
   translationOf?: string
   /** When what it says was last changed; default now, `null` for a save that changes nothing a translation holds. */
@@ -550,7 +561,8 @@ async function insertRow(
   const usage = row.hidden
     ? []
     : usageOf(db.dialect, { tenant, collection, id: row.id, writeId }, row.content ?? [row.data, row.body])
-  const steps = [insert, revision!, audit!, ...redirects, ...usage]
+  const typing = row.typing ? typingSteps(db.dialect, { tenant, collection, id: row.id, writeId }, row.typing) : []
+  const steps = [insert, revision!, audit!, ...redirects, ...usage, ...typing]
   const { results, isFull } = row.hidden
     ? { results: await db.batch(steps.map((step) => db.run`${step}`)), isFull: false }
     : await countedBatch(
@@ -769,13 +781,36 @@ export interface EntryEdit {
   version: number
   data?: Record<string, unknown>
   body?: unknown
+  /** What was typed in the shared document of the body, in place of `body`. */
+  typing?: SentTyping
   path?: string | null
   /** The version of the revision the save restores, whose blocks count as those the entry has. */
   revision?: number
 }
 
-/** The `detail` of the audit row of a save. */
-const savedFrom = ({ revision }: EntryEdit) => (revision === undefined ? undefined : { revision })
+/** The `detail` of the audit row of a save: the version it restores, and the other members whose changes it stores. */
+const savedFrom = ({ revision }: EntryEdit, others: readonly string[] = []) =>
+  revision === undefined && !others.length
+    ? undefined
+    : { ...(revision === undefined ? {} : { revision }), ...(others.length ? { with: others } : {}) }
+
+/** `edit` with the body that what was typed gives, and what the save does with the shared document, read once the body passed its checks. */
+async function withTyping(
+  { db, tenant, user }: Writer,
+  collection: string,
+  id: string,
+  edit: EntryEdit,
+  stored: { version: number; body: unknown },
+): Promise<{ edit: EntryEdit; others: string[]; typing(): Promise<TypingWrite | undefined> }> {
+  const entry = { tenant, collection, id }
+  const { typing: sent, ...rest } = edit
+  if (!sent) {
+    const typing = async () => (edit.body === undefined ? undefined : mergedSave(db, entry, stored, edit.body))
+    return { edit, others: [], typing }
+  }
+  const { body, write, others } = await typedSave(db, entry, stored, sent, user)
+  return { edit: { ...rest, ...(body === undefined ? {} : { body }) }, others, typing: async () => write }
+}
 
 type StoredRow = {
   version: number | string
@@ -822,7 +857,7 @@ async function editFileEntry(
   writer: Writer,
   collection: string,
   id: string,
-  edit: EntryEdit,
+  save: EntryEdit,
   file: ContentEntry,
   maxRows: number,
 ): Promise<{ version: number; state: MixedState }> {
@@ -832,16 +867,16 @@ async function editFileEntry(
   const current = stored ? mixedRowOf(db.dialect, id, stored) : undefined
   if (current?.hidden) throw createError({ status: 404, message: `${label(collection, id)} does not exist` })
   const now = stored ? versionOf(stored.version) : 0
-  if (now !== edit.version) throw changed(edit.version, now)
+  if (now !== save.version) throw changed(save.version, now)
   const entry = current ? mergeRows(collection, [file], [current])[0]! : file
+  const { body: before } = entry as { body?: unknown }
+  const { edit, others, typing } = await withTyping(writer, collection, id, save, { version: now, body: before })
   await checkDocuments(
     writer,
     collection,
     id,
     edit,
-    edit.revision === undefined
-      ? { data: entry, body: (entry as { body?: unknown }).body }
-      : { data: edit.data, body: edit.body },
+    edit.revision === undefined ? { data: entry, body: before } : { data: edit.data, body: edit.body },
   )
   // A row without a body leaves the file's in place, so a body that was cleared is stored as an empty document.
   const isCleared = edit.body === null && (file as { body?: unknown }).body !== undefined
@@ -858,6 +893,7 @@ async function editFileEntry(
   assertEntryFits({ id, collection, locale, path, data: jsonText(row.data), body: jsonText(row.body) })
   const state = async () => (await mixedState(file, { id, ...row }))!
   const changesContent = !same({ ...edited, path: null }, { ...entry, path: null })
+  const typed = await typing()
   if (!stored) {
     await checkMixedRows(db, tenant, collection, id, maxRows)
     const plan = await localePlan(writer)
@@ -871,12 +907,13 @@ async function editFileEntry(
         data: row.data,
         body: row.body,
         content: edited,
+        typing: typed,
         ...(changesContent ? {} : { contentAt: null }),
         fits: plan ? [(bind, dialect) => localeFits(bind, dialect, { tenant, locale, ...plan })] : [],
       },
       "update",
       leftBy(locale, path ?? filePath, null, filePath),
-      savedFrom(edit),
+      savedFrom(edit, others),
     )
     const { version } = inserted
     if (version === undefined) {
@@ -888,7 +925,8 @@ async function editFileEntry(
   }
   const change: Change = {
     action: "update",
-    detail: savedFrom(edit),
+    detail: savedFrom(edit, others),
+    typing: typed,
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = ${bindJson(bind, dialect, row.body)}, path = ${bind(path)}, hidden = 0${changesContent ? `, content_at = ${bind(writer.now ?? new Date())}` : ""}`,
     left: leftBy(locale, path ?? filePath, stored.path ?? filePath, filePath),
@@ -915,9 +953,9 @@ export async function updateEntry(
   save: EntryEdit,
 ): Promise<{ version: number; state?: MixedState }> {
   const { db, tenant } = writer
-  const edit = save.path === undefined ? save : { ...save, path: storedPath(save.path) }
+  const sent = save.path === undefined ? save : { ...save, path: storedPath(save.path) }
   const mixed = await mixedOf(writer, collection, id)
-  if (mixed?.file) return editFileEntry(writer, collection, id, edit, mixed.file, mixed.maxRows)
+  if (mixed?.file) return editFileEntry(writer, collection, id, sent, mixed.file, mixed.maxRows)
   const stored = await db.first<{
     version: number | string
     data: unknown
@@ -926,8 +964,15 @@ export async function updateEntry(
     locale: string
     translation_of: string | null
   }>`SELECT version, data, body, path, locale, translation_of FROM cms_entries WHERE tenant_id = ${tenant} AND collection = ${collection} AND id = ${id}`
-  const now = stored ? versionOf(stored.version) : edit.version
-  if (now !== edit.version) throw changed(edit.version, now)
+  const now = stored ? versionOf(stored.version) : sent.version
+  if (now !== sent.version) throw changed(sent.version, now)
+  const {
+    edit,
+    others,
+    typing: typed,
+  } = stored
+    ? await withTyping(writer, collection, id, sent, { version: now, body: readJson(db.dialect, stored.body) })
+    : { edit: sent, others: [], typing: undefined }
   await checkDocuments(
     writer,
     collection,
@@ -947,6 +992,7 @@ export async function updateEntry(
       body: jsonText(edit.body === undefined ? readJson(db.dialect, stored.body) : edit.body),
     })
   }
+  const typing = await typed?.()
   // A save of a translation says it follows its source again, whatever it changed.
   const changesContent =
     stored !== undefined &&
@@ -955,7 +1001,8 @@ export async function updateEntry(
       (edit.body !== undefined && !same(edit.body ?? null, readJson(db.dialect, stored.body) ?? null)))
   const change: Change = {
     action: "update",
-    detail: savedFrom(edit),
+    detail: savedFrom(edit, others),
+    typing,
     set: (bind, dialect) =>
       [
         ...(edit.data === undefined ? [] : [`data = ${bindJson(bind, dialect, edit.data)}`]),
@@ -1173,7 +1220,7 @@ async function hideFileEntry(
     const { version: next } = await insertRow(
       { ...writer, now },
       collection,
-      { id, locale, path, data: row.data, hidden: true },
+      { id, locale, path, data: row.data, hidden: true, typing: {} },
       "hide",
     )
     if (next === undefined) throw await firstRowLost(db, tenant, collection, id, locale, path, undefined)
@@ -1185,6 +1232,7 @@ async function hideFileEntry(
     set: (bind, dialect) =>
       `data = ${bindJson(bind, dialect, row.data)}, body = NULL, path = ${bind(path)}, hidden = 1, status = 'published', published_at = ${bind(now)}, unpublish_at = NULL`,
     content: undefined,
+    typing: {},
     ...(Number(stored.hidden) === 1 ? {} : { counts: { by: -1 as const, hides: true } }),
     where: "trashed_at IS NULL",
     refused: (_row, name) => trashed(name),
@@ -1285,7 +1333,8 @@ export async function deleteEntry(
       `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) SELECT tenant_id, collection, id, version, announced_version FROM cms_entries WHERE ${guard(bind)}`,
   )
   const remove = statement((bind) => `DELETE FROM cms_entries WHERE ${guard(bind)}`)
-  const steps = [db.run`${audit}`, db.run`${pending}`, db.run`${remove}`, db.run`${dropUsage(tenant, collection, id)}`]
+  const typing = dropTyping({ tenant, collection, id }, guard)
+  const steps = [audit, pending, typing, remove, dropUsage(tenant, collection, id)].map((step) => db.run`${step}`)
   const written = await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
   if (written.at(-2)!.changes === 0)
     throw await refusal(
@@ -1339,6 +1388,7 @@ export async function dropEdit(
       (bind) =>
         `INSERT INTO cms_deletes (tenant_id, collection, entry_id, version, announced_version) SELECT tenant_id, collection, id, version, announced_version FROM cms_entries WHERE ${written(bind)}`,
     ),
+    dropTyping({ tenant, collection, id }, written),
     statement((bind) => `DELETE FROM cms_entries WHERE ${written(bind)}`),
     dropUsage(tenant, collection, id),
   ]

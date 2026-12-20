@@ -4,6 +4,7 @@ import { tenantTopic } from "../keys.ts"
 import { sameField } from "../../same-field.ts"
 import { withoutSlash } from "../paths.ts"
 import { iso, type EntryEdit } from "../publish.ts"
+import { senderOf } from "../typing.ts"
 import type { StoredEntry } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
@@ -16,7 +17,7 @@ export const PRESENCE_LIFE = 45_000
 /** A field whose holder stored nothing for this long is held no more: the next member who edits it takes it. */
 export const HOLD_LIFE = 15 * 60_000
 
-/** Another member who has the entry open, and the fields they hold: keys of `data`, `body` and `path`. */
+/** Another member who has the entry open, and the fields they hold: keys of `data` and `path`. */
 export interface EntryEditor {
   name: string
   fields: string[]
@@ -26,6 +27,10 @@ export interface EntryEditor {
 export interface EntryPresence {
   others: EntryEditor[]
   holds: string[]
+  /** In the first event, the version of the entry. */
+  version?: number
+  /** In the first event, whether the tab sends and gets what is typed in the body: not for one who may only read, nor past `TYPING_TABS`. */
+  shares?: boolean
 }
 
 interface EntryKey {
@@ -39,6 +44,8 @@ interface EntryTab {
   id: string
   user: string
   name: string
+  /** Who the messages of the tab are from, when it shares the body. */
+  sender?: string
   claims: Array<[field: string, at: number]>
 }
 
@@ -52,6 +59,9 @@ interface Typed {
 /** The name of a tab: what its messages to the others are told apart by. */
 export const TAB = /^[\w-]{8,64}$/
 
+/** How many tabs type in one body together. */
+export const TYPING_TABS = 12
+
 /** The refusal of a message where nothing carries it to the other tabs. */
 export const NO_CHANNEL = "This server carries no messages between editors"
 
@@ -64,9 +74,6 @@ async function topicOf({ tenant, collection, id }: EntryKey, ...more: string[]):
 }
 
 const bodyTopicOf = (entry: EntryKey) => topicOf(entry, "body")
-
-/** Another name for each user and tab, so no member writes as another. */
-const senderOf = async (user: string, tab: string) => `${(await sha256Hex(user)).slice(0, 16)}.${tab}`
 
 const tabsOf = (members: ReadonlyArray<{ id: string; data?: unknown }>): EntryTab[] =>
   members.map(({ id, data }) => ({ ...(data as Omit<EntryTab, "id">), id }))
@@ -100,14 +107,15 @@ function presenceFor(user: string, own: string, tabs: readonly EntryTab[]): Entr
 const ENDED: IteratorReturnResult<undefined> = { done: true, value: undefined }
 
 /**
- * Yields who has the entry open, at once and on every change, while `tab` is one of them; with `typing` also each message another tab sends,
- * as an event `typing`.
+ * Yields who has the entry open, at once and on every change, while `tab` is one of them; with the topic `typing` also each message another
+ * tab sends, as an event `typing`.
  */
 async function* listen(
   topic: string,
   { id, ...data }: EntryTab,
   signal: AbortSignal,
-  typing?: { topic: string; from: string },
+  version: number,
+  typing?: string,
 ) {
   const stop = new AbortController()
   const end = () => stop.abort()
@@ -115,7 +123,7 @@ async function* listen(
   signal.addEventListener("abort", end, { once: true })
   if (signal.aborted) end()
   try {
-    const messages = typing && subscribe(typing.topic, { signal: stop.signal })[Symbol.asyncIterator]()
+    const messages = typing && subscribe(typing, { signal: stop.signal })[Symbol.asyncIterator]()
     const lists = presence(topic, { id, data }, { signal: stop.signal })[Symbol.asyncIterator]()
     const nextList = async () => ({ list: await lists.next() })
     // A tab that fell too far behind ends its stream; on the next one it asks the others for what it missed.
@@ -128,15 +136,17 @@ async function* listen(
       if ("list" in next) {
         if (next.list.done) return
         // The first list of a topic this instance did not have yet is without the members of the others.
-        const all = tabs ? undefined : await presenceMembers(topic).catch(() => undefined)
+        const isFirst = tabs === undefined
+        const all = isFirst ? await presenceMembers(topic).catch(() => undefined) : undefined
         tabs = tabsOf(all ?? next.list.value)
-        yield { data: presenceFor(data.user, id, tabs) }
+        const first = isFirst ? { version, shares: typing !== undefined } : {}
+        yield { data: { ...presenceFor(data.user, id, tabs), ...first } }
         list = nextList()
       } else {
         if (next.typed.done) return
         const { from, user, message } = next.typed.value as Typed
         const name = tabs?.find((tab) => tab.user === user)?.name ?? user
-        if (from !== typing!.from) yield { event: "typing", data: { from, name, message } }
+        if (from !== data.sender) yield { event: "typing", data: { from, name, message } }
         typed = nextTyped()
       }
     }
@@ -156,14 +166,16 @@ async function lastSave(deps: AdminDeps, { tenant, collection, id }: EntryKey, u
 }
 
 /**
- * The event stream of who has the entry open, with `user` one of them who holds `fields`, but those another member holds already; with `tab`
- * it has what the other tabs send too. 204 where no list is kept, on a preset without sockets; 503 while it cannot be read.
+ * The event stream of who has the entry at `version` open, with `user` one of them who holds `fields`, but those another member holds already;
+ * with `tab` it has what the other tabs send too, while there is room for it. 204 where no list is kept, on a preset without sockets; 503
+ * while it cannot be read.
  */
 export async function joinEntry(
   event: HamurEvent,
   deps: AdminDeps,
   entry: EntryKey,
   user: string,
+  version: number,
   fields: readonly string[],
   tab?: string,
 ): Promise<Response> {
@@ -186,31 +198,46 @@ export async function joinEntry(
     claims.push([field, isEnding ? Math.max(at, saved!) : at])
   }
   const name = (await knownUsers(deps, [user])).get(user)?.name || user
-  const opened: EntryTab = { id: crypto.randomUUID(), user, name, claims }
-  const typing = tab === undefined ? undefined : { topic: await bodyTopicOf(entry), from: await senderOf(user, tab) }
-  const response = createEventStream(event, (signal) => listen(topic, opened, signal, typing))
+  const sender = tab === undefined ? undefined : await senderOf(user, tab)
+  const senders = new Set(tabs.flatMap((one) => one.sender ?? []))
+  const shares = sender !== undefined && (senders.has(sender) || senders.size < TYPING_TABS)
+  const opened: EntryTab = { id: crypto.randomUUID(), user, name, claims, ...(shares ? { sender } : {}) }
+  const typing = shares ? await bodyTopicOf(entry) : undefined
+  const response = createEventStream(event, (signal) => listen(topic, opened, signal, version, typing))
   response.headers.set("cache-control", "private, no-store")
   return response
 }
 
-/** Sends `message` of `tab` to the other tabs that type in the entry; the server adds who sent it and reads nothing of it. */
-export async function tellEntry(entry: EntryKey, user: string, tab: string, message: unknown): Promise<void> {
-  if (!(await presenceMembers(await topicOf(entry)))) throw createError({ status: 501, message: NO_CHANNEL })
-  const typed: Typed = { from: await senderOf(user, tab), user, message }
-  await publish(await bodyTopicOf(entry), typed)
+/** Whether no other tab than `tab` has the entry open; not where no list says so. */
+export async function isAlone(entry: EntryKey, user: string, tab: string): Promise<boolean> {
+  const members = await presenceMembers(await topicOf(entry)).catch(() => undefined)
+  const own = await senderOf(user, tab)
+  return members !== undefined && tabsOf(members).every(({ sender }) => sender === own)
 }
 
-function* changedFields({ data, body, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
+/** Sends `message` of the tab `sender` to the other tabs that type in the entry. */
+export async function tellEntry(entry: EntryKey, user: string, sender: string, message: unknown): Promise<void> {
+  const topic = await bodyTopicOf(entry)
+  const typed: Typed = { from: sender, user, message }
+  try {
+    await publish(topic, typed)
+  } catch (error) {
+    // A preset that carries no messages keeps no lists either; any other failure is told as it is.
+    const members = await presenceMembers(await topicOf(entry)).catch(() => null)
+    throw members === undefined ? createError({ status: 501, message: NO_CHANNEL }) : error
+  }
+}
+
+function* changedFields({ data, path }: EntryEdit, { entry }: StoredEntry): Generator<string> {
   if (data)
     for (const field of new Set([...Object.keys(data), ...Object.keys(entry.data)]))
       if (!sameField(data[field], entry.data[field])) yield field
-  if (body !== undefined && !sameField(body, entry.body)) yield "body"
   if (path !== undefined && (path === null ? null : withoutSlash(path)) !== entry.path) yield "path"
 }
 
 /**
- * Throws the 409 of a save by `user` that changes a field another member holds. Nothing is refused where the list cannot be read: the
- * version of the entry is what keeps a save from writing over another.
+ * Throws the 409 of a save by `user` that changes a field another member holds; nobody holds the body. Nothing is refused where the list
+ * cannot be read: the version of the entry is what keeps a save from writing over another.
  */
 export async function refuseHeld(
   entry: EntryKey,

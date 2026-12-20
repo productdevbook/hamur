@@ -208,6 +208,7 @@ async function seed(id: string) {
     cms_redirects: { from_path: "/from", to_path: `/${mark}`, created_at: at },
     cms_redirect_sets: { version: 2 },
     cms_search_asks: { collection: "posts", write_id: mark },
+    cms_typing: { collection: "posts", entry_id: "hello", version: 1, doc: mark, changes: json(["root", {}]) },
     cms_retries: {
       id: "r",
       what: "webhook",
@@ -555,9 +556,10 @@ function suite(
         expect(response.headers.get("content-disposition")).toStartWith('attachment; filename="a-')
         expect(Number(response.headers.get("content-length"))).toBe(bytes)
         const files = await unpacked(response)
-        const tables = ["cms_tenants", ...SITE_TABLES.map((table) => table.name)].map(
-          (table) => `tables/${table}.jsonl`,
-        )
+        const tables = [
+          "cms_tenants",
+          ...SITE_TABLES.map((table) => table.name).filter((name) => name !== "cms_typing"),
+        ].map((table) => `tables/${table}.jsonl`)
         expect(Object.keys(files).sort()).toEqual(
           ["export.json", ...tables, "entries/notes/%2E%2E/up.md", "entries/posts/hello.md", "media/m-a.png"].sort(),
         )

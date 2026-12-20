@@ -225,7 +225,7 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
   const format = encoder.encode(`${JSON.stringify({ format: ARCHIVE.format })}\n`)
   yield { name: ARCHIVE.file, size: format.length, body: [format] }
   yield* tableOf(TENANT)
-  for (const table of SITE_TABLES) yield* tableOf(table)
+  for (const table of SITE_TABLES) if (!table.unexported) yield* tableOf(table)
   for await (const row of rowsOf(context, tenant, MEDIA)) {
     const file = row.status === "ready" ? await mediaOf(row) : undefined
     if (file) yield file

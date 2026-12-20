@@ -14,6 +14,8 @@ export interface SiteTable {
   secrets?: readonly string[]
   /** Its rows hold whole documents, up to 1.9 MB each. */
   large?: true
+  /** Its rows say how another table came to what it holds, so no export has them. */
+  unexported?: true
 }
 
 /** The columns that count, which some drivers give as text. */
@@ -47,6 +49,13 @@ export const SITE_TABLES: readonly SiteTable[] = [
   { name: "cms_collections", key: ["name"], json: ["schema"] },
   ENTRIES,
   { name: "cms_revisions", key: ["collection", "entry_id", "version"], json: ["entry"], large: true },
+  {
+    name: "cms_typing",
+    key: ["collection", "entry_id", "version"],
+    json: ["changes"],
+    large: true,
+    unexported: true,
+  },
   { name: "cms_deletes", key: ["collection", "entry_id", "version"] },
   MEDIA,
   { name: "cms_media_uploads", key: ["id"] },

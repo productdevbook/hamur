@@ -2984,7 +2984,7 @@ function suite(
         expect(options.batches).toEqual([6, 4])
         await trashEntry(writer(), "posts", "a", { version: 2 })
         await deleteEntry(writer(), "posts", "a", { version: 3 })
-        expect(options.batches).toEqual([6, 4, 5, 4])
+        expect(options.batches).toEqual([6, 4, 5, 5])
       })
   })
 }

@@ -65,6 +65,7 @@ import {
 import { isForm } from "../../form.ts"
 import { checkFormsTo, refuseFormsTo } from "../forms-to.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
+import { freeSite, isSentBy, openTyping, rowsAfter, senderOf, type SentTyping, type TypingDocument } from "../typing.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { auditQuery, listAudit } from "./audit.ts"
 import {
@@ -80,7 +81,7 @@ import {
 } from "./entries.ts"
 import { answerExport, deletedSites, listExports, makeExport } from "./exports.ts"
 import { keptItems, shownMenus } from "./hidden-items.ts"
-import { joinEntry, refuseHeld, TAB, tellEntry } from "./holds.ts"
+import { isAlone, joinEntry, refuseHeld, TAB, tellEntry } from "./holds.ts"
 import { entryDifferences, entryRevisions, revisionEdit } from "./history.ts"
 import { readReview, tellReview } from "./review.ts"
 import { translationsOf } from "./translations.ts"
@@ -242,6 +243,15 @@ function entryEdit(body: Body): EntryEdit {
     ...(path === undefined ? {} : { path }),
     ...(body.body === undefined ? {} : { body: body.body }),
   }
+}
+
+/** The changes the editor sends in place of the body. */
+function typingOf({ body, typing }: Body): SentTyping | undefined {
+  if (typing === undefined) return undefined
+  if (body !== undefined) throw bad("Send body or typing, not both")
+  if (!isObject(typing) || typeof typing.doc !== "string" || !Array.isArray(typing.changes))
+    throw bad("typing must have doc, a string, and changes, an array")
+  return { doc: typing.doc, changes: typing.changes }
 }
 
 const keyOf = (segment: PropertyKey | StandardSchemaV1.PathSegment) => {
@@ -465,8 +475,8 @@ async function markdownNodes(
 
 /**
  * `POST c/<collection>/<id>/presence`: who has the entry open, for a member who may read it. The `fields` sent are held while the stream is
- * open when the member may save the entry; one that is no field of it is not. With `tab` the stream of such a member has what the other tabs
- * send with `POST c/<collection>/<id>/typing` too.
+ * open when the member may save the entry; one that is no field of it is not, nor is the body, which several edit at once. With `tab` the
+ * stream of such a member has what the other tabs send with `POST c/<collection>/<id>/typing` too.
  */
 async function entryPresence(
   event: HamurEvent,
@@ -485,15 +495,15 @@ async function entryPresence(
   if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
   const named = isObject(edited.form.properties) ? edited.form.properties : {}
   const own = (fields as string[]).filter(
-    (field) =>
-      ["body", "path"].includes(field) || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
+    (field) => field === "path" || Object.hasOwn(named, field) || Object.hasOwn(found.entry.data, field),
   )
   const may = (action: CmsAction) => allows(event, tenant, action, { collection, id })
   const saves =
     (own.length > 0 || listens !== undefined) &&
     (await may("Cms::update")) &&
     (found.status !== "scheduled" || (await may("Cms::schedule")))
-  return joinEntry(event, deps, { tenant, collection, id }, user, saves ? own : [], saves ? listens : undefined)
+  const entry = { tenant, collection, id }
+  return joinEntry(event, deps, entry, user, found.version, saves ? own : [], saves ? listens : undefined)
 }
 
 function tabOf(tab: unknown): string {
@@ -501,23 +511,80 @@ function tabOf(tab: unknown): string {
   throw bad(`tab must be 8 to 64 letters, digits, "_" and "-" (got ${shown(tab)})`)
 }
 
+/** The refusal of one who types in an entry they may not save now, `undefined` for one who may. */
+async function typingRefused(
+  event: HamurEvent,
+  { deps, edited: { name: collection }, writer: { db, tenant } }: OpenCollection,
+  id: string,
+): Promise<Response | undefined> {
+  const state = await entryState(db, tenant, collection, id)
+  const isThere = state ? !state.hidden : (await filesOf(deps, collection))?.some((file) => file.id === id)
+  if (!isThere) return noEntry(collection, id)
+  await allow(event, tenant, "Cms::readDrafts", { collection, id })
+  await allow(event, tenant, "Cms::update", { collection, id })
+  if (state?.status === "scheduled") await allow(event, tenant, "Cms::schedule", { collection, id })
+  return state?.trashed ? answerMessage(409, `${collection}/${id} is in the trash; restore it first`) : undefined
+}
+
+/** How often the document of an entry that others save meanwhile is read before its 409 is answered. */
+const OPEN_TRIES = 5
+
+/**
+ * `POST c/<collection>/<id>/document`: the shared document of the body, for a member who may save the entry: the rows its saves added, those
+ * after the version `after` alone for a tab that has the document `doc`, and the site its changes are of.
+ */
+async function entryDocument(
+  event: HamurEvent,
+  open: OpenCollection,
+  user: string,
+  id: string,
+  { tab, doc, after }: Body,
+): Promise<Response> {
+  const { deps, edited, writer } = open
+  const own = tabOf(tab)
+  if (doc !== undefined && typeof doc !== "string") throw bad(`doc must be a string (got ${shown(doc)})`)
+  if (after !== undefined && !Number.isSafeInteger(after)) throw bad(`after must be an integer (got ${shown(after)})`)
+  const refused = await typingRefused(event, open, id)
+  if (refused) return refused
+  const entry = { tenant: writer.tenant, collection: edited.name, id }
+  const files = await filesOf(deps, edited.name)
+  for (let tries = 1; ; tries++) {
+    const found = await readEntry(writer.db, writer.tenant, edited.name, id, files)
+    if (!found) return noEntry(edited.name, id)
+    try {
+      const { version } = found
+      const typing = await openTyping(writer.db, entry, { version, body: found.entry.body }, () =>
+        isAlone(entry, user, own),
+      )
+      return answer({
+        form: 1,
+        doc: typing.doc,
+        site: freeSite(typing, await senderOf(user, own)),
+        version,
+        changes: rowsAfter(typing, doc, after as number | undefined),
+      } satisfies TypingDocument)
+    } catch (error) {
+      if (!(isHamurError(error) && error.status === 409) || tries === OPEN_TRIES) throw error
+    }
+  }
+}
+
 /** `POST c/<collection>/<id>/typing`: a message to the others who type in the entry, from a member who may save it. */
 async function entryTyping(
   event: HamurEvent,
-  { deps, edited: { name: collection }, writer: { db, tenant } }: OpenCollection,
+  open: OpenCollection,
   user: string,
   id: string,
   { tab, message }: Body,
 ): Promise<Response> {
   const own = tabOf(tab)
   if (!isObject(message)) throw bad(`message must be a JSON object (got ${shown(message)})`)
-  const found = await readEntry(db, tenant, collection, id, await filesOf(deps, collection))
-  if (!found) return noEntry(collection, id)
-  await allow(event, tenant, "Cms::readDrafts", { collection, id })
-  await allow(event, tenant, "Cms::update", { collection, id })
-  if (found.status === "scheduled") await allow(event, tenant, "Cms::schedule", { collection, id })
-  if (found.trashed) return answerMessage(409, `${collection}/${id} is in the trash; restore it first`)
-  await tellEntry({ tenant, collection, id }, user, own, message)
+  const sender = await senderOf(user, own)
+  if (message.changes !== undefined && !isSentBy(sender, message.changes))
+    throw bad("message.changes hold changes of another tab")
+  const refused = await typingRefused(event, open, id)
+  if (refused) return refused
+  await tellEntry({ tenant: open.writer.tenant, collection: open.edited.name, id }, user, sender, message)
   return new Response(null, { status: 204, headers: { "cache-control": "private, no-store" } })
 }
 
@@ -931,10 +998,10 @@ export const entryChanges = {
     await refuseData(edited, entry.id, entry.data)
     return written(writer, collection, createEntry(writer, collection, entry))
   },
-  async update({ event, deps, edited, writer }: OpenCollection, id: string, body: Body) {
+  async update({ event, deps, edited, writer }: OpenCollection, id: string, body: Body, typing?: SentTyping) {
     const collection = edited.name
     await allowSave(event, writer, { collection, id }, body)
-    const edit = entryEdit(body)
+    const edit = { ...entryEdit(body), ...(typing ? { typing } : {}) }
     const read = async () => readEntry(writer.db, writer.tenant, collection, id, await filesOf(deps, collection))
     await refuseHeld({ tenant: writer.tenant, collection, id }, writer.user, edit, read)
     await refuseData(edited, id, await savedData(edited, edit.data, read))
@@ -1214,12 +1281,13 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
         ...(translations ? { translations } : {}),
       } satisfies AdminEntry)
     }
-    if (method === "PATCH") return answer(await entryChanges.update(open, id, body))
+    if (method === "PATCH") return answer(await entryChanges.update(open, id, body, typingOf(body)))
     if (method === "DELETE") return answer(await entryChanges.trash(open, id, body))
     return answerMessage(404, "Not Found")
   }
   if (method === "POST" && action === "preview") return sharePreview(event, deps, db, tenant, collection, id, body)
   if (method === "POST" && action === "presence") return entryPresence(event, open, access.user, id, body)
+  if (method === "POST" && action === "document") return entryDocument(event, open, access.user, id, body)
   if (method === "POST" && action === "typing") return entryTyping(event, open, access.user, id, body)
   if (method === "GET" && (action === "revisions" || action === "differences")) {
     const entry = await readableEntry(event, deps, db, tenant, collection, id)
