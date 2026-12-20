@@ -1,3 +1,4 @@
+import { hasIndexChild, optionalChildren } from "../app/routes.ts"
 import { matchRule, pathSegments, routeRulePatternProblem, ruleSegments } from "../shared/route-rules.ts"
 import type { RouteRecord } from "../scan/types.ts"
 import { leaves } from "./prerender.ts"
@@ -49,13 +50,21 @@ function prune(routes: RouteRecord[], keep: Set<RouteRecord>): RouteRecord[] {
   })
 }
 
+/** The pages that answer the path of a layout `matches` keeps, with their last param left out. */
+function answering(routes: RouteRecord[], matches: (path: string) => boolean): RouteRecord[] {
+  return routes.flatMap((route) => [
+    ...(!route.pathless && !hasIndexChild(route) && matches(route.path) ? optionalChildren(route) : []),
+    ...answering(route.children, matches),
+  ])
+}
+
 export function applyRouteFilter(
   routes: RouteRecord[],
   patterns: string[],
 ): { routes: RouteRecord[]; filter: RouteFilter } {
   const matches = createMatcher(patterns)
   const pages = leaves(routes)
-  const keep = new Set(pages.filter((page) => matches(page.path)))
+  const keep = new Set([...pages.filter((page) => matches(page.path)), ...answering(routes, matches)])
   return {
     routes: prune(routes, keep),
     filter: { patterns, matches, served: keep.size, total: pages.length, all: routes },

@@ -11,6 +11,7 @@ import {
   type PropType,
 } from "vue"
 import { withoutBase, type RouteLocation } from "hamur/app"
+import { plainState } from "../plain-state.ts"
 import {
   createLinkSlot,
   isQueryLocation,
@@ -109,7 +110,7 @@ watchEffect(() => {
   if (kept && kept !== element.value) setLinkState(kept, undefined)
   kept = element.value
   const before = props.onBeforeNavigate
-  if (kept) setLinkState(kept, props.state, before ? (nav) => props.onBeforeNavigate?.(nav) : undefined)
+  if (kept) setLinkState(kept, plainState(props.state), before ? (nav) => props.onBeforeNavigate?.(nav) : undefined)
 })
 onUnmounted(() => kept && setLinkState(kept, undefined))
 
@@ -174,7 +175,7 @@ const linkSlot = computed(() =>
     external: props.external,
     options: {
       replace: props.replace,
-      state: props.state,
+      state: plainState(props.state),
       mask: props.mask,
       unmaskOnReload: props.unmaskOnReload,
       viewTransition: props.viewTransition,

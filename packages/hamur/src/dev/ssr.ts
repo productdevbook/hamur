@@ -8,7 +8,16 @@ import { storageEntry } from "../build/storage-entry.ts"
 import { fromRealPath, realPath } from "../build/paths.ts"
 import { dropCss } from "../build/server.ts"
 import { cssModulesPlugin } from "../build/css-modules.ts"
-import { appHeadOption, appRootImport, appRootOption, objectLines, resourceInfo } from "../build/module-parts.ts"
+import {
+  appHeadOption,
+  appRootImport,
+  appRootOption,
+  objectLines,
+  resourceInfo,
+  shownFile,
+} from "../build/module-parts.ts"
+import { entryParents } from "../build/entries.ts"
+import type { DevEntriesRoute } from "./fixed-params.ts"
 import {
   graphqlEntry,
   appIdOption,
@@ -206,6 +215,22 @@ export interface SsrWorkers {
   close(): Promise<void>
 }
 
+/** The pages with `entries`, which the SSR process runs when a request needs the sets; none when no page has `dynamicParams = false`. */
+function fixedRoutesOption(hamur: HamurContext): string[] {
+  const found = [...entryParents(hamur.routes, undefined)]
+  if (!found.some(([route]) => route.fixedParams)) return []
+  const routes = found.map(([route, above]): DevEntriesRoute => ({
+    name: route.name,
+    path: route.path,
+    file: shownFile(hamur.options.rootDir, route.loader!),
+    ...(route.searchKeys ? { searchKeys: route.searchKeys } : {}),
+    ...(route.matchers ? { matchers: route.matchers } : {}),
+    ...(route.fixedParams ? { fixed: true } : {}),
+    ...(above ? { above: above.name } : {}),
+  }))
+  return [`fixedRoutes: ${q(routes)}`]
+}
+
 function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | undefined): void {
   hamur.vfs.set(ENTRY, () => {
     const adapterEntry = Bun.resolveSync(hamur.adapter.serverEntry, hamur.options.rootDir)
@@ -296,6 +321,7 @@ function registerEntry(hamur: HamurContext, devBindings: DevBindingsOptions | un
         ...entry.options,
         `routeRules: ${routeRulesSource(hamur.routeRules)}`,
         "redirects",
+        ...fixedRoutesOption(hamur),
         ...(Object.keys(hamur.options.app.importMap).length
           ? [`manifest: ${q({ entry: "", css: [], routes: {}, importMap: hamur.options.app.importMap })}`]
           : []),

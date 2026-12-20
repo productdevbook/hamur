@@ -11,13 +11,14 @@ import type { ManifestRoute } from "../app/route-manifest.ts"
 import { realPath } from "./paths.ts"
 import { partitionRoutes } from "./route-manifest.ts"
 import { shownFile } from "./module-parts.ts"
+import { shellMetaOf } from "./shell-meta.ts"
 
 const q = JSON.stringify
 
 class Load {
   constructor(
     readonly file: string,
-    readonly via?: { entry: string; name: string },
+    readonly via?: { entry: string; name: string; lazy: boolean },
   ) {}
 }
 
@@ -32,7 +33,8 @@ function routeValue(
 ): Record<string, unknown> {
   const id = bundles?.branchOf.get(route)
   const branch = id === undefined ? undefined : bundles!.branches.get(id)
-  const load = (file: string) => new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)! })
+  const load = (file: string) =>
+    new Load(file, branch && { entry: branch.entry, name: branch.exports.get(file)!, lazy: branch.lazy.has(file) })
   const fileOnly = target === "server" && isFileOnly(hamur, route)
   const own = (file: string) => (fileOnly ? new Load(FILE_ONLY_MODULE) : load(file))
   const value: Record<string, unknown> = {
@@ -41,6 +43,9 @@ function routeValue(
     file: target === "server" && hamur.options.dev ? route.file : shownFile(rootDir, route.file),
     component: own(pageComponentFile(hamur, route, target)),
   }
+  const shellMeta = target === "server" ? shellMetaOf(hamur, route) : undefined
+  if (shellMeta) value.shellMeta = shellMeta
+  if (fileOnly) value.fileOnly = true
   const serverPage = wrapsServerPage(hamur, route)
   if (serverPage) value.serverOnly = true
   if (route.islands) value.islands = true
@@ -55,7 +60,7 @@ function routeValue(
   if (hamur.options.dev && target === "client" && route.hasLoader && browserLoads)
     value.loadFile = shownFile(rootDir, route.loader ?? route.file)
   if (route.searchKeys) value.searchKeys = route.searchKeys
-  if (target === "client" && route.fixedParams && !hamur.options.dev) value.fixedParams = true
+  if (target === "client" && route.fixedParams) value.fixedParams = true
   if (route.error) value.error = load(route.error)
   if (route.template)
     Object.assign(value, {
@@ -118,7 +123,7 @@ const loads = (value: unknown): boolean =>
 export function source(value: unknown, indent = ""): string {
   if (value instanceof Load)
     return value.via
-      ? `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name})`
+      ? `() => import(${q(value.via.entry)}).then((module) => module.${value.via.name}${value.via.lazy ? "()" : ""})`
       : `() => import(${q(value.file)})`
   if (!loads(value)) return q(value)
   const inner = `${indent}  `
