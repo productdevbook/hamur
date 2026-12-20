@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import { setBuildId } from "../data.ts"
-import { EMPTY_PAYLOAD, fetchPayloadList } from "./payload-list.ts"
+import { EMPTY_PAYLOAD, fetchPayloadList, type PayloadList } from "./payload-list.ts"
 
-test("fetchPayloadList returns the paths and the empty keys of the tab's build, and both empty for any other answer", async () => {
+test("fetchPayloadList returns the paths and the empty keys of the tab's build, and both empty and unread for any other answer", async () => {
   setBuildId("b1")
   try {
     const list = (body: unknown, init: ResponseInit = {}) =>
@@ -12,7 +12,7 @@ test("fetchPayloadList returns the paths and the empty keys of the tab's build, 
       empty: new Set(["/", "/b"]),
     })
     expect(await list({ buildId: "b1", paths: ["/a"] })).toEqual({ paths: new Set(["/a"]), empty: new Set() })
-    const none = { paths: new Set<string>(), empty: new Set<string>() }
+    const none: PayloadList = { paths: new Set(), empty: new Set(), unread: true }
     expect(await list({ buildId: "b2", paths: ["/a"], empty: ["/"] })).toEqual(none)
     expect(await list({ buildId: "b1", empty: ["/"] })).toEqual(none)
     expect(await list({ buildId: "b1", paths: [], empty: ["/"] }, { status: 404 })).toEqual(none)

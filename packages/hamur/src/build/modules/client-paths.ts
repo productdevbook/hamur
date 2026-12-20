@@ -2,7 +2,7 @@ import type { VirtualModuleSpec } from "../vfs.ts"
 import { clientPaths, scanPublicFiles, pagePatterns, payloadPatterns } from "../client-paths.ts"
 import { publicDirs } from "../layers.ts"
 import { SYNCED_PATH } from "../../server/synced-state.ts"
-import { readsPayloadFiles } from "../payload-files.ts"
+import { listsEveryPayload, readsPayloadFiles } from "../payload-files.ts"
 import { runtimeName } from "../../presets/index.ts"
 
 const q = JSON.stringify
@@ -21,6 +21,7 @@ export default {
         fallbackProxy !== undefined,
         pagePatterns(hamur.routes),
       )
+      if (listsEveryPayload(options)) return `export default ${q({ ...paths, payloads: "all" })};\n`
       if (!readsPayloadFiles(options)) return `export default ${q(paths)};\n`
       const prerender = runtimeName(options.preset) === "static" ? [] : payloadPatterns(hamur.routeRules)
       return `export default ${q({ ...paths, ...(prerender.length ? { prerender } : {}), payloads: true })};\n`

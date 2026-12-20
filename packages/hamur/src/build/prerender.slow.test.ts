@@ -17,6 +17,7 @@ import {
   pageUrl,
   refreshesTo,
   shellDocument,
+  withoutPagePreloads,
 } from "./prerender.ts"
 import { inlineScripts } from "../runtime/csp.ts"
 import { cspHash } from "../shared/csp.ts"
@@ -2016,6 +2017,82 @@ test("with ssr: false the listed paths hold markup, every other path is the 200.
   const shell = await outFile(root, "public/200.html").text()
   expect(shell).toContain('"serverRendered":false')
   expect(shell).not.toContain("<h1>")
+})
+
+test("200.html preloads the entry and what every page starts with, not the page of /", async () => {
+  for (const ssr of [false, true]) {
+    const { root } = await app(
+      { ...listPages, "app/app.ts": `export default () => "<div>root</div>";` },
+      `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: ${ssr} }));`,
+    )
+    const hamur = await createContext({ rootDir: root })
+    await build(hamur)
+    const { entry, app: modules, root: appRoot, routes } = hamur.manifest
+    const home = await outFile(root, "public/index.html").text()
+    const shell = await outFile(root, "public/200.html").text()
+    const preload = (url: string) => `<link rel="modulepreload" href="${url}"`
+    expect(routes.index!.js.length).toBeGreaterThan(0)
+    for (const url of routes.index!.js) {
+      expect(home).toContain(preload(url))
+      expect(shell).not.toContain(preload(url))
+    }
+    for (const url of [entry, ...modules!.js, ...appRoot!.js]) expect(shell).toContain(preload(url))
+  }
+})
+
+test("withoutPagePreloads drops the files and the page scripts of a page, and keeps shared chunks and what is not the build's", () => {
+  const link = (url: string, extra = "") => `<link rel="modulepreload" href="${url}"${extra}>`
+  const manifest = {
+    publicPath: "/_hamur/",
+    entry: "/_hamur/entry.js",
+    css: [],
+    app: { js: ["/_hamur/app.js"], css: [] },
+    plugins: { js: ["/_hamur/plugin.js"], css: [] },
+    root: { js: ["/_hamur/root.js"], css: [] },
+    routes: { index: { js: ["/_hamur/home.js"], css: [] } },
+    pageScripts: { index: [{ source: "app/menu.ts", url: "/_hamur/menu.js" }] },
+    chunks: {
+      urls: [
+        "/_hamur/app.js",
+        "/_hamur/home.js",
+        "/_hamur/only.js",
+        "/_hamur/plugin.js",
+        "/_hamur/root.js",
+        "/_hamur/ui.js",
+      ],
+      keys: ["", "", "", "", "", ""],
+      imports: [[], [2, 5], [], [], [5], []],
+    },
+  }
+  const kept = ["entry", "app", "plugin", "ui", "root"].map((name) => `/_hamur/${name}.js`)
+  const page = ["home", "only", "menu"].map((name) => `/_hamur/${name}.js`)
+  const low = ' fetchpriority="low"'
+  const html = (urls: string[]) => `<head>${urls.map((url) => link(url, low)).join("")}${link("/mine.js")}</head>`
+  expect(withoutPagePreloads(html([...kept, ...page]), manifest)).toBe(html(kept))
+  const pin = (urls: string[]) => urls.map((url) => `${url}?dpl=dpl_1`)
+  expect(withoutPagePreloads(html(pin([...kept, ...page])), { ...manifest, deploymentId: "dpl_1" })).toBe(
+    html(pin(kept)),
+  )
+})
+
+test("with ssr: false _payloads.json names the pages without a load whose file holds something or that redirected, and nothing else", async () => {
+  const { root } = await app(
+    {
+      ...listPages,
+      "app/pages/old.ts": `export default () => "<h1>old</h1>";`,
+      "app/pages/news.ts": `export default () => "<h1>news</h1>";`,
+      "app/pages/news.load.ts": `export const load = () => ({ from: "load" });`,
+      "app/plugins/state.server.ts": `export default (app) => { app.state.set("s", "from-build"); };`,
+      "middleware old": `export default (event) => { if (event.url.pathname === "/old") return new Response(null, { status: 302, headers: { location: "/about" } }); };`,
+    },
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/about", "/blog/a"] } }));`,
+  )
+  await quietBuild(root)
+  expect(await outFile(root, "public/news/_payload.json").exists()).toBe(true)
+  expect(await outFile(root, "public/old/_payload.json").exists()).toBe(false)
+  const list = await outFile(root, "public/_payloads.json").json()
+  expect(list.paths).toEqual(["/about", "/blog/a", "/old"])
+  expect(list.empty).toBeUndefined()
 })
 
 test("the loading template is in 200.html and in a shell page, and not in a page that holds markup", async () => {

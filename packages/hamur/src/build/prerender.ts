@@ -32,7 +32,7 @@ import {
 import { ConfigError } from "../config/errors.ts"
 import type { EnvError } from "../runtime/env.ts"
 import { show } from "../config/checks.ts"
-import type { HamurContext } from "./context.ts"
+import type { HamurContext, Manifest } from "./context.ts"
 import { PRERENDER_GLOBAL } from "./env.ts"
 import { entryParents, paramsOf, type EntryParams, type ParamInfo } from "./entries.ts"
 import { fixedParamsOf } from "./fixed-params.ts"
@@ -44,7 +44,9 @@ import { SERVICE_WORKER_FILE } from "./service-worker.ts"
 import { VERSION_FILE } from "./version-file.ts"
 import { redirectPageFile } from "./module-parts.ts"
 import { MANIFEST_FILE } from "../shared/manifest.ts"
-import { startOrigin } from "../runtime/public-path.ts"
+import { pinManifest, startOrigin } from "../runtime/public-path.ts"
+import { chunkClosure } from "../runtime/chunk-closure.ts"
+import { routeRoots } from "../runtime/handler/assets.ts"
 import { scrollRestoreScript, scrollRestoreText } from "../runtime/scroll-restore.ts"
 import { shellKey, type ShellTable } from "../shared/shells.ts"
 import { ISR_STORED_PRESETS, isrSeedDir } from "../presets/isr-seeds.ts"
@@ -61,7 +63,7 @@ import {
   type StoredPage,
 } from "./prerender-cache.ts"
 import { mapStack } from "./stack.ts"
-import { holdsNothing, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
+import { holdsNothing, listsEveryPayload, payloadOpen, readsPayloadFiles, writePayloadParts } from "./payload-files.ts"
 import {
   answerText,
   inProcessServer,
@@ -151,6 +153,8 @@ export interface PrerenderResult {
   payloads: string[]
   /** The payload keys of `payloads` whose file holds nothing the client reads and whose page renders no route with a loader. */
   empty: string[]
+  /** Where `_payloads.json` names every page a navigation looks up (`listsEveryPayload`): each page without a `load` whose payload file holds something, or that answered with a redirect. */
+  lookups: string[]
   failed: PrerenderRun["failed"]
   exists: PrerenderRun["exists"]
 }
@@ -477,6 +481,9 @@ function envFailure(error: unknown): never {
   throw error
 }
 
+/** The fallback document, which a static host answers an address without a file of its own with. */
+export const FALLBACK_FILE = "200.html"
+
 /** The SPA shell for `200.html`: a rendered document with an empty root and a config-only payload. */
 export function shellDocument(
   html: string,
@@ -519,6 +526,23 @@ function isFeedRoute({ path, method, fn }: ServerRouteRecord): boolean {
     !isDynamic(path) &&
     fn.handlerImport?.from === "hamur/server" &&
     fn.handlerImport.name === "feed"
+  )
+}
+
+/**
+ * `html` without the `modulepreload` of each build script that only some pages load: what stays is the entry and what every page
+ * starts with, the app modules, the plugins and the app root. The fallback document is cut from one page and answers every address.
+ */
+export function withoutPagePreloads(html: string, built: Manifest): string {
+  const manifest = built.deploymentId ? pinManifest(built, built.deploymentId) : built
+  const shared = new Set(chunkClosure(manifest, routeRoots(manifest, []).roots))
+  const scripts = [
+    ...(manifest.chunks?.urls ?? []),
+    ...Object.values(manifest.pageScripts ?? {}).flatMap((found) => found.flatMap(({ url }) => url ?? [])),
+  ]
+  const own = new Set(scripts.filter((url) => !shared.has(url)).map(escapeHtml))
+  return html.replace(/<link rel="modulepreload" href="([^"]*)"[^>]*>/g, (tag, href: string) =>
+    own.has(href) ? "" : tag,
   )
 }
 
@@ -1048,7 +1072,17 @@ async function prerenderRoutes(
     const skipped = reportUnseen(new Set())
     summarize([])
     if (problems.length) throw new Error(problems.join("\n"))
-    return { routes: [], pages: [], skipped, isr: [], payloads: [], empty: [], failed: [], exists: async () => false }
+    return {
+      routes: [],
+      pages: [],
+      skipped,
+      isr: [],
+      payloads: [],
+      empty: [],
+      lookups: [],
+      failed: [],
+      exists: async () => false,
+    }
   }
 
   if (options.prerender.conflict !== "ignore" && !checkOnly) {
@@ -1950,7 +1984,8 @@ async function prerenderRoutes(
       options.app.spaLoader.html ? options.app.spaLoader : undefined,
       options.appId,
     )
-    if (shell) await write("200.html", shell, "the generated one is not written")
+    if (shell)
+      await write(FALLBACK_FILE, withoutPagePreloads(shell, hamur.manifest), "the generated one is not written")
     for (const status of errorPageStatuses(options.prerender.errorPages, (message) =>
       log.warn(diagnostic("HAMUR_W1214", message)),
     )) {
@@ -2004,6 +2039,17 @@ async function prerenderRoutes(
   if (!checkOnly)
     for (const [key, name] of payloadFiles)
       if (!rendersLoader(key) && holdsNothing(await Bun.file(join(publicDir, name)).text())) empty.push(key)
+  const lookups: string[] = []
+  if (!checkOnly && listsEveryPayload(options)) {
+    const looksUp = (path: string): boolean => {
+      const chain = path.includes("?") ? undefined : table.match(path)?.chain
+      return chain !== undefined && !chain.some((entry) => entry.hasLoader)
+    }
+    for (const [key, name] of payloadFiles)
+      if (looksUp(key) && !holdsNothing(await Bun.file(join(publicDir, name)).text())) lookups.push(key)
+    // The redirect is the document's, so the file a click finds missing sends it there.
+    for (const { path, status } of pages) if (REDIRECT_STATUS.has(status) && looksUp(path)) lookups.push(path)
+  }
   if (options.prerender.cache && !checkOnly)
     log.info(`Prerender: ${written.length - reused} rendered, ${reused} reused`)
   // a preset's finalize can move the files below app.baseURL before the --check-links pass
@@ -2031,6 +2077,7 @@ async function prerenderRoutes(
     isr: isrPaths.toSorted(),
     payloads: [...payloadFiles.keys()].sort(),
     empty: empty.sort(),
+    lookups,
     failed: failedAnswers.toSorted((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
     exists,
   }
