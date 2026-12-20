@@ -57,6 +57,15 @@ function mount(answer: (call: Call) => [number, unknown]) {
   return { calls, opened, page }
 }
 
+test("a translation whose source changed after it is marked", async () => {
+  const { page } = mount(() => [
+    200,
+    { items: [row("a", { outdated: true, translationOf: "b" }), row("b")], nextCursor: null },
+  ])
+  await page.loaded
+  expect([...doc.querySelectorAll(".cms-origin")].map(({ textContent }) => textContent)).toEqual(["out of date"])
+})
+
 test("an entry of files and rows says where it is from, and a file no save has changed has no date", async () => {
   const { page } = mount(() => [
     200,

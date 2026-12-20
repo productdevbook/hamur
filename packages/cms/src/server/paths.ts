@@ -20,6 +20,9 @@ export function decodedPath(path: string): string {
   }
 }
 
+/** An entry's path as a URL path: a `?` or a `#` in it starts no query and no fragment. */
+export const urlPath = (path: string) => path.toWellFormed().split("/").map(encodeURIComponent).join("/")
+
 /** A target's path, query and fragment. */
 export function partsOf(target: string): { path: string; query: string; fragment: string } {
   const [, path, query, fragment] = /^([^?#]*)(\?[^#]*)?(#.*)?$/s.exec(target)!

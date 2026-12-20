@@ -11,6 +11,7 @@ import { editorField, entryForm, issuesAt, type DocumentControl, type FormContex
 import type { MediaClient } from "./media-client.ts"
 import { livePreview } from "./preview.ts"
 import { emptyOf, type JsonSchema } from "./schema.ts"
+import { translationsList } from "./translations.ts"
 
 export interface EditorContext {
   doc: Document
@@ -90,6 +91,14 @@ export function editorPage(ctx: EditorContext): {
     let origin = stateText(opened?.state)
     let review = opened?.review
     let may = opened?.may
+    let translations = opened?.translations
+    const inLocales = translationsList({
+      doc,
+      href: (other) => `${ctx.base}/${list}/${segment(other)}`,
+      open: (other) => ctx.open(`/${list}/${segment(other)}`),
+      translate: (locale) => void once(() => translate(locale))(),
+      restore: (other, from) => void once(() => restoreTranslation(other, from))(),
+    })
     const hasDates = () => (status === "scheduled" || status === "published") && origin !== "file"
     const publishes = button(doc, "Publish", () => void once(publish)())
     const moves = button(doc, "Save dates", () => void once(saveDates)())
@@ -127,6 +136,7 @@ export function editorPage(ctx: EditorContext): {
       history.hidden = id === undefined
       fileEdit.hidden = !origin?.startsWith("file, edited")
       difference.replaceChildren()
+      inLocales.show(translations, { id, status })
       showReview()
     }
     const difference = el(doc, "div")
@@ -209,15 +219,15 @@ export function editorPage(ctx: EditorContext): {
     const written = () => JSON.stringify([form.value(), bodyText(), path?.value])
     let clean = written()
     let isGone = false
-    hasUnsaved = () =>
-      !isGone &&
-      (isBusy ||
-        element.querySelector("[data-cms-refused]") !== null ||
-        !isRead() ||
-        written() !== clean ||
-        at.isChanged() ||
-        until.isChanged() ||
-        (!answers.hidden && note.value.trim() !== ""))
+    const hasNote = () => !answers.hidden && note.value.trim() !== ""
+    const hasEdits = () =>
+      element.querySelector("[data-cms-refused]") !== null ||
+      !isRead() ||
+      written() !== clean ||
+      at.isChanged() ||
+      until.isChanged() ||
+      hasNote()
+    hasUnsaved = () => !isGone && (isBusy || hasEdits())
     const preview = ctx.separate
       ? undefined
       : livePreview({
@@ -288,6 +298,8 @@ export function editorPage(ctx: EditorContext): {
       saved = again.data.entry.path ?? ""
       review = again.data.review
       may = again.data.may
+      translations = again.data.translations
+      inLocales.show(translations, { id, status })
       showReview()
       if (page.value === own) page.value = again.data.page ?? ""
       own = again.data.page ?? ""
@@ -344,7 +356,7 @@ export function editorPage(ctx: EditorContext): {
         savedBody = sentBody
       }
       const isMoved = sentPath !== saved
-      if (isMoved) await readPage()
+      if (isMoved || (isSaved && translations)) await readPage()
       if (isSaved && fields) preview?.saved(fields, isMoved)
     }
     /** The dates picked; `undefined` when one is no time, which its field says. */
@@ -416,6 +428,47 @@ export function editorPage(ctx: EditorContext): {
       note.value = ""
       await readPage()
     }
+    const refuseEdits = (why: string) =>
+      notice.replaceChildren(hasNote() ? "Send back or clear what to change first" : `Save the entry first; ${why}`)
+    /** Opens an entry a request made or restored; what was typed here meanwhile is kept until the leave is confirmed. */
+    const openOther = (other: string) => {
+      if (!hasEdits()) {
+        isSaveAsked = false
+        isGone = true
+      }
+      ctx.open(`/${list}/${segment(other)}`)
+    }
+    const restoreTranslation = async (other: string, from: number) => {
+      if (hasEdits()) return refuseEdits("the restore opens the translation")
+      const answer = await api.send("POST", `${list}/${segment(other)}/restore`, { version: from })
+      if (!answer.ok) return failed(answer, "restore")
+      openOther(other)
+    }
+    const translate = async (locale: string) => {
+      if (hasEdits()) return refuseEdits("a translation starts from what is saved")
+      const source = await api.get<AdminEntry>(target())
+      if (!source.ok) return failed(source, "translate")
+      const { data, body: text, path: storedPath } = source.data.entry
+      const { additionalProperties } = schema
+      const properties = (schema.properties ?? {}) as object
+      const patterns = Object.keys((schema.patternProperties ?? {}) as object).map(
+        (pattern) => new RegExp(pattern, "u"),
+      )
+      const isNamed = (field: string) =>
+        Object.hasOwn(properties, field) || patterns.some((pattern) => pattern.test(field))
+      const answer = await api.send<{ id: string }>("POST", list, {
+        locale,
+        translationOf: id,
+        data:
+          additionalProperties === false
+            ? Object.fromEntries(Object.entries(data).filter(([field]) => isNamed(field)))
+            : data,
+        ...(text === null ? {} : { body: text }),
+        ...(storedPath === null ? {} : { path: storedPath }),
+      })
+      if (!answer.ok) return failed(answer, "translate")
+      openOther(answer.data.id)
+    }
     const trash = async () => {
       const result = await api.send<{ version: number }>("DELETE", target(), { version })
       if (!result.ok) return failed(result, "trash")
@@ -460,6 +513,7 @@ export function editorPage(ctx: EditorContext): {
       reviewed,
       history,
       difference,
+      inLocales.element,
       ...fields,
       form.element,
       ...(body ? [body.element] : []),

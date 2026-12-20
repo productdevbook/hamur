@@ -115,6 +115,14 @@ hamur-button[hidden] {
   margin: 0;
 }
 
+.cms-translations {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .cms-list tr[data-failed] .cms-row-message,
 .cms-error {
   color: #b42318;

@@ -133,12 +133,15 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
   const refuseFormsTo = refusalLine(doc, formsToField, formsTo)
   let savedFormsTo = ""
   let savedZone = ""
+  let fallback: Control | undefined
+  let savedFallback = false
   let version = 0
   const save = async (hasWebhooks: boolean) => {
     if (element.hasAttribute("inert")) return
     const sent = { feeds: feeds.rows(), webhooks: webhooks.rows() }
     const zoneSent = zone.value.trim()
     const formsToSent = formsTo.value.trim()
+    const fallbackSent = fallback?.value() === true
     const valuesOf = (rows: readonly Control[]) => rows.map((row) => row.value())
     // what is typed while the save runs would be replaced by its answer
     element.setAttribute("inert", "")
@@ -148,6 +151,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
         feeds: valuesOf(sent.feeds),
         ...(zoneSent === savedZone ? {} : { timeZone: zoneSent || DEFAULT_TIME_ZONE }),
         ...(formsToSent === savedFormsTo ? {} : { formsTo: formsToSent || null }),
+        ...(fallbackSent === savedFallback ? {} : { localeFallback: fallbackSent }),
         ...(hasWebhooks ? { webhooks: valuesOf(sent.webhooks) } : {}),
       })
       .finally(() => element.removeAttribute("inert"))
@@ -160,6 +164,7 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
       if (zoneSent !== savedZone) ctx.zoned?.(zoneSent || DEFAULT_TIME_ZONE)
       savedZone = zoneSent
       savedFormsTo = formsToSent
+      savedFallback = fallbackSent
       if (answer.data.webhooks) webhooks.set(answer.data.webhooks.map(webhookRow))
       return
     }
@@ -192,6 +197,17 @@ export function settingsPage(ctx: SettingsContext): { element: HTMLElement; load
     ctx.zoned?.(answer.data.timeZone)
     zone.disabled = !ctx.editable
     element.append(zoneField)
+    if (answer.data.localeFallback !== undefined) {
+      savedFallback = answer.data.localeFallback
+      fallback = fieldControl(
+        { doc, references: async () => [] },
+        { type: "boolean" },
+        savedFallback,
+        "Show an entry in the default locale where its translation is missing",
+      )
+      if (!ctx.editable) fallback.element.setAttribute("inert", "")
+      element.append(fallback.element)
+    }
     feeds.set(answer.data.feeds.map(feedRow))
     const feedSection = el(doc, "section", {}, [el(doc, "h2", {}, ["Feeds"]), feeds.list])
     element.append(feedSection)

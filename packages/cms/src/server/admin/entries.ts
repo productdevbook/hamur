@@ -8,6 +8,7 @@ import { formFields, mergeRows, mixedState, type MixedRow, type MixedState } fro
 import { iso, readJson, statement, type Dialect, type EntryReview, type EntryStatus } from "../publish.ts"
 import { contains } from "../text-match.ts"
 import type { AdminReview } from "./review.ts"
+import { OUTDATED, type AdminTranslation } from "./translations.ts"
 import type { AdminDeps } from "./types.ts"
 
 /** The file entries of a collection of files and rows, `undefined` for any other. */
@@ -52,6 +53,10 @@ export interface AdminRow {
   unpublishAt: string | null
   trashed: boolean
   review: EntryReview | null
+  /** The entry it is a translation of. */
+  translationOf?: string
+  /** Set for a translation whose source says something new since it was last saved. */
+  outdated?: true
   /** Set in a collection of files and rows. */
   state?: MixedState
 }
@@ -78,10 +83,12 @@ export interface AdminEntry {
   review: AdminReview | null
   /** What the policies let the member do with the entry beside a save; the API asks them again. */
   may: { publish: boolean; schedule: boolean }
+  /** The entry in each locale; left out without `@hamur/i18n`, for an entry in the trash and for a singleton. */
+  translations?: AdminTranslation[]
 }
 
 /** An entry as it is stored. */
-export type StoredEntry = Omit<AdminEntry, "page" | "review" | "may">
+export type StoredEntry = Omit<AdminEntry, "page" | "review" | "may" | "translations">
 
 export interface Dashboard {
   recent: AdminRow[]
@@ -105,11 +112,12 @@ type StoredRow = {
   unpublish_at: unknown
   trashed_at: unknown
   review: AdminRow["review"]
+  translation_of: string | null
+  outdated: number | string
   created_at: unknown
 }
 
-const COLUMNS =
-  "collection, id, locale, path, status, data, author, version, updated_at, published_at, unpublish_at, trashed_at, review, created_at"
+const COLUMNS = `collection, id, locale, path, status, data, author, version, updated_at, published_at, unpublish_at, trashed_at, review, translation_of, ${OUTDATED} AS outdated, created_at`
 
 const bad = (message: string) => createError({ status: 400, message })
 
@@ -138,6 +146,8 @@ function rowOf(dialect: Dialect, row: StoredRow): AdminRow {
     unpublishAt: iso(row.unpublish_at),
     trashed: row.trashed_at !== null && row.trashed_at !== undefined,
     review: row.review ?? null,
+    ...(row.translation_of ? { translationOf: row.translation_of } : {}),
+    ...(Number(row.outdated) === 1 ? { outdated: true as const } : {}),
   }
 }
 

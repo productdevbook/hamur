@@ -22,10 +22,13 @@ import { readableDrafts } from "./drafts.ts"
 import { withForms } from "./entry-forms.ts"
 import { withMedia, type EntryMedia } from "./entry-media.ts"
 import { liveTerms } from "./live.ts"
+import { localeOf, spellingsOf } from "./locales.ts"
 import { mergeRows, type MixedRow } from "./mixed.ts"
 import { previewOf } from "./preview.ts"
 import { createCollectionReader } from "./collections.ts"
 import { createBlockCheck, type AppBlocks } from "./props.ts"
+import { statement } from "./publish.ts"
+import { settingsOf } from "./tenants.ts"
 
 /** The columns of `cms_entries` a query reads as entry fields; every other field is read from `data`. */
 export const COLUMNS = { id: "id", collection: "collection", path: "path", locale: "locale", body: "body" } as const
@@ -43,6 +46,7 @@ const INTERNAL = new Set([
   "announced_version",
   "review",
   "translation_of",
+  "content_at",
 ])
 
 /** What a query of a db collection reads from its request. */
@@ -117,6 +121,45 @@ export interface EntryStoreOptions {
   media?(event: HamurEvent | undefined): EntryMedia
   /** `app.baseURL` of a build that answers the posts of forms: the blocks `CmsForm` of an entry get their fields. */
   forms?: { baseURL: string }
+  /** `i18n.defaultLocale` of an app with `@hamur/i18n`, the locale of an entry without one and the one `settings.localeFallback` reads. */
+  defaultLocale?: string
+}
+
+/** The locale a query names: `fallback` is the default one while the site reads it in place of a translation that is missing. */
+interface AskedLocale {
+  locale: string
+  defaultLocale: string | undefined
+  fallback: string | undefined
+}
+
+/** The condition on `cms_entries` of `AskedLocale`: a translation counts as missing while the request does not read it. */
+const inLocale = (collection: string, asked: EntryRequest, { locale, defaultLocale, fallback }: AskedLocale) =>
+  statement((bind, _dialect, splice) => {
+    const among = (column: string, code: string) =>
+      `${column} IN (${spellingsOf(code, defaultLocale)
+        .map((value) => bind(value))
+        .join(", ")})`
+    const own = among("cms_entries.locale", locale)
+    if (fallback === undefined) return own
+    const root = "COALESCE(cms_entries.translation_of, cms_entries.id)"
+    return `(${own} OR (${among("cms_entries.locale", fallback)} AND NOT EXISTS (SELECT 1 FROM cms_entries t WHERE ${splice(entryGates(collection, asked))} AND ${among("t.locale", locale)} AND (t.id = ${root} OR t.translation_of = ${root}))))`
+  })
+
+/** The merged entries of a mixed collection in `AskedLocale`; `rows` say which entry each is a translation of. */
+function entriesIn(
+  entries: readonly ContentEntry[],
+  rows: readonly MixedRow[],
+  { locale, defaultLocale, fallback }: AskedLocale,
+): ContentEntry[] {
+  const sources = new Map(rows.map(({ id, translationOf }) => [id, translationOf]))
+  const rootOf = ({ id }: ContentEntry) => sources.get(id) ?? id
+  const isIn = (entry: ContentEntry, code: string) =>
+    spellingsOf(code, defaultLocale).includes((entry as unknown as { locale?: string }).locale ?? "")
+  const translated = new Set(entries.filter((entry) => isIn(entry, locale)).map(rootOf))
+  return entries.filter(
+    (entry) =>
+      isIn(entry, locale) || (fallback !== undefined && isIn(entry, fallback) && !translated.has(rootOf(entry))),
+  )
 }
 
 /** An app without policies, or whose set does not declare `Cms::readDrafts`, allows no one drafts, and what a fork of a request reads is for every visitor. */
@@ -212,13 +255,14 @@ export function entryOf(dialect: Database["dialect"], collection: string, row: R
 async function mixedRows(db: Database, collection: string, asked: EntryRequest): Promise<MixedRow[]> {
   const rows = await db.sql<
     Record<string, unknown>
-  >`select id, path, locale, data, body, hidden from cms_entries where ${entryGates(collection, asked, true)} order by id`
+  >`select id, path, locale, data, body, translation_of, hidden from cms_entries where ${entryGates(collection, asked, true)} order by id`
   return rows.map((row) => ({
     id: String(row.id),
     ...(typeof row.path === "string" ? { path: row.path } : {}),
     ...(typeof row.locale === "string" && row.locale !== "" ? { locale: row.locale } : {}),
     data: ownFields(json(db.dialect, row.data) as Record<string, unknown>),
     ...(row.body === null || row.body === undefined ? {} : { body: json(db.dialect, row.body) }),
+    ...(typeof row.translation_of === "string" ? { translationOf: row.translation_of } : {}),
     hidden: Number(row.hidden) === 1,
   }))
 }
@@ -345,6 +389,7 @@ export function createEntryStore({
   blocksFingerprint = "",
   media,
   forms,
+  defaultLocale,
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
@@ -371,6 +416,15 @@ export function createEntryStore({
     collection?.type === "page" ? markdown : undefined
   const made = async (tenant: string, name: string) =>
     Object.hasOwn(app, name) ? undefined : (await collections(tenant)).find((collection) => collection.name === name)
+  /** `locale` as the site of the request reads it, its settings asked only where another locale may stand in. */
+  const asIn = async (locale: string, tenant: string, event: HamurEvent | undefined): Promise<AskedLocale> => {
+    if (defaultLocale === undefined || localeOf(locale, defaultLocale) === defaultLocale)
+      return { locale, defaultLocale, fallback: undefined }
+    if (event && isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
+    const row = await database().first<{ settings: unknown }>`select settings from cms_tenants where id = ${tenant}`
+    const isOn = settingsOf(row?.settings).localeFallback === true
+    return { locale, defaultLocale, fallback: isOn ? defaultLocale : undefined }
+  }
   const published = defineCachedFunction(
     async function cmsMixedRows(tenant: string, collection: string): Promise<PublishedRows> {
       const db = database()
@@ -394,7 +448,7 @@ export function createEntryStore({
       const found = await made(useSiteConfig(event).tenant, name)
       return found && { type: found.type }
     },
-    async merge(name, files, given) {
+    async merge(name, files, given, locale) {
       const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
@@ -403,7 +457,9 @@ export function createEntryStore({
         event && !asked.drafts && asked.preview?.collection !== name
           ? (await published(tenant, name)).rows
           : await mixedOf(database(), name, asked)
-      return shown(mergedEntries(name, files, rows, pagesOf(appCollection(name))), tenant, event)
+      const merged = mergedEntries(name, files, rows, pagesOf(appCollection(name)))
+      const read = locale === undefined ? merged : entriesIn(merged, rows, await asIn(locale, tenant, event))
+      return shown(read, tenant, event)
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -418,7 +474,10 @@ export function createEntryStore({
         dialect: db.dialect,
         columns: pages ? { ...COLUMNS, stem: "id" } : COLUMNS,
         data: "data",
-        conditions: [entryGates(name, asked)],
+        conditions: [
+          entryGates(name, asked),
+          ...(query.locale === undefined ? [] : [inLocale(name, asked, await asIn(query.locale, tenant, event))]),
+        ],
         ...sqlLimits(maxValues),
       }
       const fragment = toSql(query, table)

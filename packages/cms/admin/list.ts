@@ -119,7 +119,7 @@ export function listPage(ctx: ListContext): ListPage {
     const message = el(doc, "td", { class: "cms-row-message" })
     const when = el(doc, "small", { class: "cms-when" }, [datesText(row, zone)])
     const statusCell = el(doc, "td", {}, [el(doc, "span", { class: "cms-status" }, [row.status]), " ", when])
-    const origin = stateText(row.state)
+    const marks = [...(row.outdated ? ["out of date"] : []), ...[stateText(row.state) ?? []].flat()]
     const link = el(doc, "a", { href: `${ctx.base}/${path}/${segment(row.id)}` }, [row.title])
     link.addEventListener("click", (event) => {
       event.preventDefault()
@@ -131,7 +131,7 @@ export function listPage(ctx: ListContext): ListPage {
         doc,
         "td",
         {},
-        origin === undefined ? [link] : [link, " ", el(doc, "small", { class: "cms-origin" }, [origin])],
+        marks.length ? [link, " ", el(doc, "small", { class: "cms-origin" }, [marks.join(" · ")])] : [link],
       ),
       statusCell,
       el(doc, "td", {}, [row.locale]),

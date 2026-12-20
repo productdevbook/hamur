@@ -18,6 +18,8 @@ An editor makes a form in the admin and puts it on a page. A visitor needs no sc
 
 The messages are under `contact` in the admin, where you mark them done or spam and delete them. They are personal data: admins and editors read them, they go after a year by themselves, and spam after 30 days. A form holds 10,000: you get a mail at 80 % and one when it is full, and then it takes no more until you delete some.
 
+Translations of a page that name the same form share it, its labels and its messages. For another language make another form and name it in the translation.
+
 The form is a plain `<form class="cms-form">`, so style it with your own CSS. A browser shows a short page of thanks after the post. For an answer in your own page, send the fields yourself and read the JSON:
 
 @include samples/cms/send-form.sh

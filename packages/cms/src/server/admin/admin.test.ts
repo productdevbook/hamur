@@ -20,6 +20,7 @@ import type { ContentEntry } from "@hamur/content"
 import { can, type HamurEvent, type StandardSchemaV1 } from "hamur/server"
 import { createServerI18n, localePathOf } from "../../../../i18n/src/server/context.ts"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
+import type { SiteLocales } from "../locales.ts"
 import { previewOf, readPreviewLink } from "../preview.ts"
 import { jsonSchema } from "../json-schema.ts"
 import { bindJson, statement } from "../publish.ts"
@@ -1285,7 +1286,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         await insert("hello")
         await insert("gone", { trashed_at: at(1) })
         await insert("theirs", {}, "b")
-        const elsewhere = { localePath: () => "https://example.fr/hello" } as unknown as Partial<AdminDeps>
+        const elsewhere: Partial<AdminDeps> = {
+          locales: {
+            list: [{ code: "fr" }],
+            defaultLocale: "fr",
+            localePath: async () => "https://example.fr/hello",
+          },
+        }
+        await insert("bonjour", { locale: "fr" })
         const refused = async (answer: ReturnType<typeof open>) => {
           const { status, json, cookie } = await answer
           return [status, (json as { message: string }).message, cookie]
@@ -1296,9 +1304,9 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           undefined,
         ])
         expect((await refused(open({ collection: "posts", id: "gone" })))[0]).toBe(409)
-        expect(await refused(open({ collection: "posts", id: "hello" }, elsewhere))).toEqual([
+        expect(await refused(open({ collection: "posts", id: "bonjour" }, elsewhere))).toEqual([
           409,
-          'posts/hello is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"',
+          'posts/bonjour is shown at https://example.fr, and the live preview opens pages of this address only; use "Share preview"',
           undefined,
         ])
         expect((await refused(open({ collection: "posts", id: "hello", path: "https://x.example/" })))[0]).toBe(400)
@@ -1413,23 +1421,23 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           })
           return (await response.json()) as { page: string | null; url: string }
         }
-        const through =
-          (more: Partial<Parameters<typeof createServerI18n>[0]>): AdminDeps["localePath"] =>
-          (event, path, code) => {
-            const server = createServerI18n({
-              locales: ["en", "fr"].map((code) => ({ code, language: code, dir: "ltr" as const, name: code })),
-              defaultLocale: "en",
-              strategy: "prefix_except_default",
-              cookie: false,
-              copies: ["fr"],
-              routes: { page: { en: "/**:path", fr: "/fr/**:path" } },
-              baseURL: "/site/",
-              ...more,
-            })
-            return code === "en" || code === "fr"
-              ? Promise.resolve(localePathOf(server, event, path, code as "en"))
-              : undefined
+        const through = (more: Partial<Parameters<typeof createServerI18n>[0]>): SiteLocales => {
+          const server = createServerI18n({
+            locales: ["en", "fr"].map((code) => ({ code, language: code, dir: "ltr" as const, name: code })),
+            defaultLocale: "en",
+            strategy: "prefix_except_default",
+            cookie: false,
+            copies: ["fr"],
+            routes: { page: { en: "/**:path", fr: "/fr/**:path" } },
+            baseURL: "/site/",
+            ...more,
+          })
+          return {
+            list: [{ code: "en" }, { code: "fr" }],
+            defaultLocale: "en",
+            localePath: async (event, path, code) => localePathOf(server, event, path, code as "en"),
           }
+        }
         const prefixed = through({})
         const onDomain = through({
           copies: [],
@@ -1437,14 +1445,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           domains: { en: SITE, fr: "https://example.fr" },
         })
         expect((await at("c/posts/a%20b", {})).page).toBe("/site/a%20b")
-        expect((await at("c/posts/a%20b", { localePath: prefixed })).page).toBe("/site/fr/a%20b")
-        expect((await at("c/posts/fr%2Ffull", { localePath: prefixed })).page).toBe("/site/fr/full")
-        expect((await at("c/posts/home", { localePath: prefixed })).page).toBe("/site/home")
-        expect((await at("c/posts/plain", { localePath: prefixed })).page).toBe("/site/plain")
-        expect((await at("c/posts/a%20b", { localePath: onDomain })).page).toBe("https://example.fr/site/a%20b")
-        expect((await at("c/authors/x", { localePath: prefixed })).page).toBeNull()
-        const shared = async (localePath: AdminDeps["localePath"]) =>
-          (await at("c/posts/a%20b/preview", { localePath }, "POST")).url
+        expect((await at("c/posts/a%20b", { locales: prefixed })).page).toBe("/site/fr/a%20b")
+        expect((await at("c/posts/fr%2Ffull", { locales: prefixed })).page).toBe("/site/fr/full")
+        expect((await at("c/posts/home", { locales: prefixed })).page).toBe("/site/home")
+        expect((await at("c/posts/plain", { locales: prefixed })).page).toBeNull()
+        expect((await at("c/posts/a%20b", { locales: onDomain })).page).toBe("https://example.fr/site/a%20b")
+        expect((await at("c/authors/x", { locales: prefixed })).page).toBeNull()
+        const shared = async (locales: SiteLocales) => (await at("c/posts/a%20b/preview", { locales }, "POST")).url
         expect(await shared(prefixed)).toStartWith("/site/fr/a%20b?cms-preview=posts%2Fa+b&expires=")
         const other = new URL(await shared(onDomain))
         expect(other.href).toStartWith("https://example.fr/site/a%20b?cms-preview=")
@@ -1567,13 +1574,18 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         await insert("dots")
         await db.exec("update cms_entries set path = '//x.example/hello' where id = 'outside'")
         await db.exec("update cms_entries set path = '/.//x.example/hello' where id = 'dots'")
-        const localePath: AdminDeps["localePath"] = async (_event, path) => path
+        await db.exec("update cms_entries set locale = 'en'")
+        const locales: SiteLocales = {
+          list: [{ code: "en" }],
+          defaultLocale: "en",
+          localePath: async (_event, path) => path,
+        }
         for (const [id, baseURL] of [
           ["outside", "/"],
           ["outside", "/site/"],
           ["dots", "/"],
         ] as const)
-          for (const more of [{}, { localePath }]) {
+          for (const more of [{}, { locales }]) {
             const as = { ...deps, admin: { ...admin, baseURL }, ...more }
             const url = `${baseURL}admin/api/c/posts/${id}`
             const read = await answerAdminApi(request(url, { user: "ada" }), as)
