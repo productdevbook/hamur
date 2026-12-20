@@ -3,7 +3,7 @@ import { buildFixture, type Fixture } from "./utils/app.ts"
 import { checkCeiling, gzipSizes, staticGraph } from "./utils/static-graph.ts"
 
 /** JS gzipped file by file, the document's static graph, of a react app with `ssr: false` and one page. */
-const REACT_PAGE_CEILING = 171_000
+const REACT_PAGE_CEILING = 170_000
 
 /** What runs a `load` and what shows the HTML of a server-only component, which this app has none of. */
 const LEFT_OUT = [

@@ -117,7 +117,7 @@ describe("an app whose every document is an island page", () => {
 test("serviceWorker.exclude leaves out the stylesheet of a layout whose script the build left out, and the precache names no left out script", async () => {
   const { app, scripts } = await built(
     {},
-    { preset: "bun", serviceWorker: { generate: "precache", exclude: ["app/layouts/wide.ts", "app/assets/wide.css"] } },
+    { serviceWorker: { generate: "precache", exclude: ["app/layouts/wide.ts", "app/assets/wide.css"] } },
   )
   try {
     const worker = await page(app.root, "sw.js")
