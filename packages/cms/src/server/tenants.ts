@@ -38,9 +38,9 @@ export function settingsOf(value: unknown): Record<string, unknown> {
     : {}
 }
 
-/** `settings` as `useTenant` gives it: without the webhooks, whose secrets and URLs no page or cache may hold. */
+/** `settings` as `useTenant` gives it: without the webhooks and the address of the forms' mail, which no page or cache may hold. */
 export function tenantSettings(value: unknown): Record<string, unknown> {
-  const { webhooks: _, ...settings } = settingsOf(value)
+  const { webhooks: _, formsTo: _to, ...settings } = settingsOf(value)
   return settings
 }
 

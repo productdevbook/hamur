@@ -192,9 +192,9 @@ import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() =>
         const response = await fetch(`${server.origin}/admin/x`, { headers: { accept }, redirect: "manual" })
         expect([response.status, response.headers.get("location")], accept).toEqual([500, null])
       }
-      expect(server.output()).toContain(
-        JSON.stringify('auth.session.password reads env "AUTH_PASSWORD", which is not set').slice(1, -1),
-      )
+      const message = JSON.stringify('auth.session.password reads env "AUTH_PASSWORD", which is not set').slice(1, -1)
+      for (let i = 0; i < 100 && !server.output().includes(message); i++) await Bun.sleep(20)
+      expect(server.output()).toContain(message)
     } finally {
       await server?.stop()
       await app.cleanup()

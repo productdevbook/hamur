@@ -152,6 +152,6 @@ export interface CmsTenant {
   name: string
   plan: string
   status: "provisioning" | "active" | "suspended" | "deleting"
-  /** Without the key `webhooks`, whose items hold a secret. */
+  /** Without the keys `webhooks`, whose items hold a secret, and `formsTo`, an address. */
   settings: Record<string, unknown>
 }

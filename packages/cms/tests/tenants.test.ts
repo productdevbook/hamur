@@ -77,6 +77,7 @@ const TABLES = [
   "cms_domains",
   "cms_media",
   "cms_media_uploads",
+  "cms_submissions",
 ]
 
 const hookHost = (site: Site) => "hook-" + site.id + ".test"
@@ -379,6 +380,19 @@ const ROWS: Row[] = [
     ask: () => ({ path: admin("collections") }),
     shared: true,
     shows: (s) => "events" + s.id,
+  },
+  {
+    route: "GET admin/api/forms/ask<own>",
+    ask: (o) => ({ path: admin("forms/ask" + o.id) }),
+    other: 404,
+    says: "no form",
+  },
+  {
+    route: "DELETE admin/api/forms/ask<own>",
+    ask: (o) => ({ path: admin("forms/ask" + o.id), method: "DELETE", json: { status: "all" } }),
+    other: 404,
+    says: "no form",
+    refused: true,
   },
   { route: "GET admin/api/menus", ask: () => ({ path: admin("menus") }), shared: true, shows: (s) => s.mark },
   { route: "GET admin/api/redirects", ask: () => ({ path: admin("redirects") }), shared: true, shows: (s) => only(s) },
@@ -1298,6 +1312,8 @@ for (const runtime of RUNTIMES) {
         201,
       )
       await write(site, "POST", "c/" + events + "/hello/publish", { version: 1 }, 200)
+      const form = { type: "object", "x-hamur-cms": "form", properties: { message: { type: "string" } } }
+      await write(site, "POST", "collections", { name: "ask" + site.id, type: "data", schema: form }, 201)
       await write(
         site,
         "POST",

@@ -39,6 +39,7 @@
   "include": [
     "../packages/og-image/src/adapters/react.ts",
     "../packages/auth/src/adapters/react.ts",
+    "../packages/cms/src/adapters/react*.ts",
     "../packages/image/src/adapters/react*.ts",
     "../packages/icon/src/adapters/react*.ts",
     "../packages/content/src/adapters/react*.ts",

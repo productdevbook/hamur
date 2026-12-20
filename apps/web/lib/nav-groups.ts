@@ -191,6 +191,7 @@ export const SECTIONS: Section[] = [
           "/cms/rights": "Rights",
           "/cms/write-api": "The write API",
           "/cms/service": "A service with many sites",
+          "/cms/forms": "Forms",
           "/cms/importing": "Bring content in",
         },
       },
