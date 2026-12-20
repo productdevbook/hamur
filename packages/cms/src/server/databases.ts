@@ -40,6 +40,8 @@ export interface SiteSweep {
   after?: string | undefined
   /** When no further site is started. */
   until?: number
+  /** How long one site may hold up the others, in ms; what takes longer runs on with its database open. */
+  wait?: number
   signal?: AbortSignal | undefined
   /** What failed for a site, as the log says it: `cms: <what> of site "a" failed`. */
   what: string
@@ -59,7 +61,7 @@ export interface SiteDatabases {
   isTaken(tenant: string): Promise<boolean>
   /** Makes the database of a new site, marked as that site's, and brings it to the last migration. Refuses one the CMS did not make for the site. */
   prepare(tenant: string): Promise<Database>
-  /** Runs `run` on the database of one site, which is closed after it, and after the work it gives to `keep`, unless a request has it open. */
+  /** Runs `run` on the database of one site, which is closed after it, and after the work it gives to `keep`, unless a request has it open. Refuses a database that is not there or not the site's. */
   use<R>(tenant: string, run: (db: Database, keep: KeepOpen) => Promise<R>): Promise<R>
   /** Runs `run` for every site with a database of its own, `CONCURRENCY` at a time. A failure is logged and stops no other. Resolves the id to go on after, `undefined` at the end. */
   each(
@@ -198,7 +200,7 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
     await close(tenant)
   }
 
-  async function use<R>(tenant: string, run: (db: Database, keep: KeepOpen) => Promise<R>): Promise<R> {
+  async function lease<R>(tenant: string, run: (db: Database, keep: KeepOpen) => Promise<R>): Promise<R> {
     if (await isMissing(tenant)) throw unusable(tenant, NO_FILE)
     enter(tenant)
     try {
@@ -212,15 +214,17 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
   }
 
   const check = (tenant: string) =>
-    use(tenant, async (db): Promise<string | undefined> => {
+    lease(tenant, async (db): Promise<string | undefined> => {
       const problem = await markProblem(db, tenant)
       if (problem !== undefined) return problem
       const files = await migrations()
-      const pending = (await migrationStatus(db, files)).filter(({ state }) => state === "pending").length
+      const states = (await migrationStatus(db, files)).map(({ state }) => state)
+      const pending = states.filter((state) => state === "pending").length
       if (pending === files.length) return "it has no tables; restore it from a backup"
       if (pending && !apply)
         return `${pending} ${pending === 1 ? "migration is" : "migrations are"} not applied to it; run hamur cms migrate --all-tenants`
-      if (pending) await migrate(db, files, { lockTimeout: LOCK_TIMEOUT })
+      // refuses a migration that was changed after it was applied, as it does for the shared database at the start
+      if (pending || (apply && states.includes("changed"))) await migrate(db, files, { lockTimeout: LOCK_TIMEOUT })
       return undefined
     })
 
@@ -293,7 +297,12 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
       if (!isShared(tenant) && isolationOf(tenant) === "database") asked.set(tenant, Date.now())
       return problem(tenant)
     },
-    use,
+    use: (tenant, run) =>
+      lease(tenant, async (db, keep) => {
+        const found = await markProblem(db, tenant)
+        if (found !== undefined) throw unusable(tenant, found)
+        return run(db, keep)
+      }),
     async get(tenant) {
       if (isShared(tenant)) return shared()
       const row = await shared().first<{
@@ -336,7 +345,29 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
       nowReady(tenant)
       return db
     },
-    async each({ status, after, until = Infinity, signal, what }, run) {
+    async each({ status, after, until = Infinity, wait, signal, what }, run) {
+      const visit = async (id: string): Promise<void> => {
+        noteIsolation(id, "database")
+        try {
+          if (await isMissing(id)) return void (await problem(id))
+          await lease(id, async (db, keep) => {
+            if ((await problem(id)) === undefined) await run(db, id, keep)
+          })
+        } catch (error) {
+          log().error(error, `cms: ${what} of site ${JSON.stringify(id)} failed; the other sites went on`)
+        }
+      }
+      const visited = (id: string): Promise<void> => {
+        if (wait === undefined) return visit(id)
+        const { promise, resolve } = Promise.withResolvers<void>()
+        const timer = setTimeout(() => {
+          log().error(
+            `cms: ${what} of site ${JSON.stringify(id)} is not done after ${wait / 1000} s; the other sites go on`,
+          )
+          resolve()
+        }, wait)
+        return Promise.race([visit(id), promise]).finally(() => clearTimeout(timer))
+      }
       let last = after
       for (;;) {
         const page = await isolatedSites(shared(), last, status)
@@ -344,19 +375,7 @@ export function createSiteDatabases(options: SiteDatabasesOptions): SiteDatabase
         for (let at = 0; at < sites.length; at += CONCURRENCY) {
           if (signal?.aborted || Date.now() >= until) return last
           const some = sites.slice(at, at + CONCURRENCY)
-          await Promise.all(
-            some.map(async ({ id }) => {
-              noteIsolation(id, "database")
-              try {
-                if (await isMissing(id)) return void (await problem(id))
-                await use(id, async (db, keep) => {
-                  if ((await problem(id)) === undefined) await run(db, id, keep)
-                })
-              } catch (error) {
-                log().error(error, `cms: ${what} of site ${JSON.stringify(id)} failed; the other sites went on`)
-              }
-            }),
-          )
+          await Promise.all(some.map(({ id }) => visited(id)))
           last = some.at(-1)!.id
         }
         if (page.length < PAGE) return undefined

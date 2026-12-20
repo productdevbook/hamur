@@ -82,7 +82,10 @@ const FINISH_MAX = 100
 /** How long one sweep starts on sites to finish, in ms; each with a database of its own is opened and migrated. */
 const FINISH_FOR = 15_000
 
-/** Has `finish` activate the sites a signup wrote and did not activate, as after a crash; those of one sweep fail apart from each other. */
+/** The sites this instance could not finish, the one that failed last at the end. */
+const unfinished = new Set<string>()
+
+/** Has `finish` activate the sites a signup wrote and did not activate, as after a crash; those of one sweep fail apart from each other, and the next one starts with the others. */
 export async function finishSignups(
   db: Database,
   log: { error(error: unknown, message: string): void },
@@ -92,11 +95,15 @@ export async function finishSignups(
   const rows = await db.sql<{ id: string }>`select t.id from cms_tenants t
     join cms_domains d on d.tenant_id = t.id and d.is_primary = 1 and d.verified_at is not null
     where t.status = 'provisioning' order by t.created_at, t.id limit ${FINISH_MAX}`
-  for (const { id } of rows) {
+  const waiting = new Set(rows.map(({ id }) => id))
+  for (const id of unfinished) if (!waiting.has(id)) unfinished.delete(id)
+  for (const id of [...[...waiting].filter((id) => !unfinished.has(id)), ...unfinished]) {
     if (Date.now() >= until) return
+    unfinished.delete(id)
     try {
       await finish(id)
     } catch (error) {
+      unfinished.add(id)
       log.error(error, `cms: site ${JSON.stringify(id)} could not be activated; the next sweep tries again`)
     }
   }

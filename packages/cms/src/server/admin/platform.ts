@@ -6,7 +6,7 @@ import { askExport, exportSince } from "../export.ts"
 import { CLAIMED, graceEnd, removalBegan, removalOf } from "../grace.ts"
 import { bindAs, bindJson, iso, statement, timeOf, type Bind } from "../publish.ts"
 import { revalidateTenant } from "../tenants.ts"
-import { shownUsage, tellPlan, type ShownUsage } from "../usage.ts"
+import { shownUsage, tellPlan, untold, type ShownUsage } from "../usage.ts"
 import { changeAddress, lockSite, unlocked } from "./domains.ts"
 import { knownUsers } from "./invites.ts"
 import type { AdminDeps } from "./types.ts"
@@ -324,7 +324,9 @@ export async function changeTenant(
     const usage =
       to.plan === from.plan || !limits
         ? undefined
-        : await (isolation === "database" && databases ? databases.use(id, told) : told(db))
+        : await (isolation === "database" && databases
+            ? databases.use(id, told).catch((error: unknown) => untold(id, error))
+            : told(db))
     return { id, ...to, ...(usage ? { usage } : {}), ...noticed }
   }
   if (from.status === "deleting" && change.status !== undefined) {

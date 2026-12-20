@@ -51,6 +51,7 @@ import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
+import { sharedOf } from "./shared.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
 import type { KeepOpen, SiteDatabases } from "./databases.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
@@ -2107,11 +2108,17 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
     version: versionOf(row.version),
   })
   if (!holds()) return sweep.since
+  const common = sharedOf(db)
+  /** `OF_WRITABLE_SITE` for a site whose rows are beside no `cms_tenants` row. */
+  const isWritable = async (tenant: string) =>
+    common === db ||
+    !(await common.first`SELECT id FROM cms_tenants WHERE id = ${tenant} AND status IN ('suspended', 'deleting')`)
   const due =
     await db.sql<Due>`${statement((bind) => `SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${bind(now)} AND trashed_at IS NULL AND ${OF_WRITABLE_SITE}`)}`
   for (const row of due) {
     if (!holds()) return sweep.since
     try {
+      if (!(await isWritable(row.tenant_id))) continue
       await commit(db, row.tenant_id, row.collection, row.id, versionOf(row.version), DUE_PUBLISH, null, now)
     } catch (error) {
       if ((error as { status?: number }).status !== 409 && (error as { status?: number }).status !== 404)
@@ -2443,6 +2450,7 @@ export async function runSitesDue(
           what: "cms:due",
           status: ["active"],
           until: stop - SITE_TIME,
+          wait: SITE_TIME + SITE_SHARE,
           ...(typeof after === "string" ? { after } : {}),
         },
         (db, tenant, keep) => runSiteDue(db, tenant, log, Math.min(stop, Date.now() + SITE_TIME), keep, options),

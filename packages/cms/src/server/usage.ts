@@ -184,11 +184,15 @@ export async function tellPlan(
     }
     return used
   } catch (error) {
-    useLogger()
-      .child({ name: "cms" })
-      .error(error, `cms: the usage of site ${id} could not be read after its plan changed; cms.usage is not told`)
-    return undefined
+    return untold(id, error)
   }
+}
+
+/** Logs that the usage of a site whose plan changed could not be read; the change stands. */
+export function untold(id: string, error: unknown): undefined {
+  useLogger()
+    .child({ name: "cms" })
+    .error(error, `cms: the usage of site ${id} could not be read after its plan changed; cms.usage is not told`)
 }
 
 async function emitUsage(usage: CmsUsageEvent): Promise<void> {

@@ -276,7 +276,9 @@ export async function signUp(
     }
   if (holder === "unfilled")
     try {
-      page = await fillSite(deps, site, user)
+      // the name of the signup that wrote the row, which this one may go on with under another
+      const row = await db.first<{ name: string }>`select name from cms_tenants where id = ${site.slug}`
+      page = await fillSite(deps, { slug: site.slug, name: row!.name }, user)
     } catch (error) {
       useLogger()
         .child({ name: "cms" })

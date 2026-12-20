@@ -31,6 +31,7 @@ import { createSiteDatabases, type SiteDatabases } from "../databases.ts"
 import { fileExists, removeFile } from "../../site-file.ts"
 import { answerAdminApi } from "./api.ts"
 import { NO_RESOLVER, type AdminDomain } from "./domains.ts"
+import { changeTenant } from "./platform.ts"
 import { answerAdminPage } from "./shell.ts"
 import { finishSignup } from "./signup.ts"
 import type { AdminDeps } from "./types.ts"
@@ -564,8 +565,10 @@ function suite(
           expect(await statusOf("ada")).toBe("provisioning")
           expect(await createCmsTenantSource({ database: () => db }).lookup("ada.sites.example.com")).toBeUndefined()
           expect(await signup("ada", "u2", using)).toEqual(taken("ada"))
-          expect((await signup("ada", "u1", using))[0]).toBe(201)
+          expect((await signup("ada", "u1", using, "Another name"))[0]).toBe(201)
           expect([await statusOf("ada"), await contentOf(await sites.get("ada"), "ada")]).toEqual(["active", FILLED])
+          const page = await sites.of("ada").first<{ data: string }>`select data from cms_entries`
+          expect(JSON.parse(page!.data)).toEqual({ title: "Ada's site" })
         },
       )
 
@@ -579,6 +582,24 @@ function suite(
         expect([await statusOf("ada"), await contentOf(await sites.get("ada"), "ada")]).toEqual(["active", FILLED])
         const author = await sites.of("ada").first<{ author: string }>`select author from cms_entries`
         expect([author, errors, lines]).toEqual([{ author: "u1" }, [], []])
+      })
+
+      test("a plan of a site whose database is not there changes, and the answer leaves out what the site uses", async () => {
+        await signup("ada", "u1", own())
+        for (const one of [...opened.values()]) await one.close()
+        await rm(join(dir, "ada.sqlite"))
+        const using: AdminDeps = {
+          ...own(),
+          limits: { free: {}, pro: {} },
+          tenancy: { ...deps.tenancy!, isolation: "database", plans: { free: "database", pro: "database" } },
+        }
+        const event = eventOf("/admin/api/platform/ada", "op", "base", "PATCH")
+        expect(await changeTenant(event, using, "op", "ada", { plan: "pro" })).toEqual({
+          id: "ada",
+          plan: "pro",
+          status: "active",
+        })
+        expect(await db.sql`select plan from cms_tenants where id = 'ada'`).toEqual([{ plan: "pro" }])
       })
 
       test("a signup cut short after its first page is finished without a second one", async () => {

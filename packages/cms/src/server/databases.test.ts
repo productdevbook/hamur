@@ -32,6 +32,7 @@ import { createEntry, publishEntry, runSitesDue } from "./publish.ts"
 import { purgeTenants } from "./purge.ts"
 import { recountSite } from "./recount.ts"
 import { sharedOf } from "./shared.ts"
+import { finishSignups } from "./tenants.ts"
 
 const NOW = new Date("2026-12-18T10:00:00.000Z")
 const MOUNTS = ["data", "cache"]
@@ -239,6 +240,8 @@ test("a database the CMS did not make for the site is not used, not filled and n
   await Bun.write(fileOf("two"), Bun.file(fileOf("one")))
   await expect(sites.prepare("two")).rejects.toEqual(refusal("two", 'it is the database of site "one"'))
 
+  await expect(sites.use("two", entriesOf)).rejects.toEqual(refusal("two", 'it is the database of site "one"'))
+
   lines = []
   for (const id of ["app", "two", "one", "never"]) await sites.remove(id)
   expect(["app", "two", "one"].map((id) => existsSync(fileOf(id)))).toEqual([true, true, false])
@@ -363,6 +366,86 @@ test("a site behind the code is refused until it is migrated, and db.migrate app
     true,
   )
   expect(await instance().sites.problemOf("behind")).toBeUndefined()
+})
+
+test("a migration changed after it was applied closes the site where the server migrates, as it stops the shared database", async () => {
+  await addSite("edited")
+  await instance().sites.prepare("edited")
+  const migrations = files.with(-1, { ...files.at(-1)!, checksum: "of another file" })
+  expect(await instance({ migrations, apply: true }).sites.problemOf("edited")).toBe(
+    "it could not be opened or migrated",
+  )
+  expect(await instance({ migrations }).sites.problemOf("edited")).toBeUndefined()
+})
+
+test("a site that is suspended while the sweep runs publishes nothing until it is active again", async () => {
+  setAppEvents({ events: [async () => ({ default: cmsEvents })], listeners: [] })
+  await addSite("paused")
+  const { sites } = instance()
+  const db = await sites.prepare("paused")
+  const writer = { db, tenant: "paused", user: "ada", now: new Date(), announce: async () => {} }
+  await createEntry(writer, "posts", { id: "a", path: "/a", data: { title: "A" }, body: ["root", {}] })
+  await db.run`update cms_entries set status = 'scheduled', published_at = ${new Date(Date.now() - 1000)}`
+  const sweepWith = async (status: string) => {
+    const each: typeof sites.each = (sweep, run) =>
+      sites.each(sweep, async (own, tenant, keep) => {
+        await shared.run`update cms_tenants set status = ${status} where id = 'paused'`
+        await run(own, tenant, keep)
+      })
+    expect(await runSitesDue({ each }, log)).toBe(true)
+    return (await db.first<{ status: string }>`select status from cms_entries`)!.status
+  }
+  expect(await sweepWith("suspended")).toBe("scheduled")
+  await shared.run`update cms_tenants set status = 'active' where id = 'paused'`
+  expect([await sweepWith("active"), lines]).toEqual(["published", []])
+  setAppEvents({ events: [], listeners: [] })
+})
+
+test("a sweep goes on without a site that takes too long, whose database stays open until it is done", async () => {
+  const ids = ["w1", "w2", "w3", "w4", "w5"]
+  for (const id of ids) {
+    await addSite(id)
+    await instance().sites.prepare(id)
+  }
+  const { sites, count } = instance()
+  const lock = Promise.withResolvers<void>()
+  const ran: string[] = []
+  await sites.each({ what: "cms:test", wait: 1000 }, async (_db, tenant) => {
+    if (tenant === "w1") await lock.promise
+    ran.push(tenant)
+  })
+  expect(ran.toSorted()).toEqual(ids.slice(1))
+  expect(lines).toEqual(['cms: cms:test of site "w1" is not done after 1 s; the other sites go on'])
+  expect(count.opened - count.closed).toBe(1)
+  lock.resolve()
+  for (let i = 0; i < 200 && count.closed < count.opened; i++) await Bun.sleep(5)
+  expect([ran.at(-1), count.opened - count.closed]).toEqual(["w1", 0])
+})
+
+test("signups that fail slowly do not keep the sweep from the ones after them", async () => {
+  for (const id of ["f1", "f2", "f3"]) {
+    await addSite(id)
+    await shared.run`insert into cms_domains (host, tenant_id, verify_token, verified_at, is_primary) values (${id + ".test"}, ${id}, 't', ${NOW}, 1)`
+  }
+  await shared.run`update cms_tenants set status = 'provisioning'`
+  const asked: string[] = []
+  const sweep = async () => {
+    try {
+      await finishSignups(shared, log, async (id) => {
+        asked.push(id)
+        setSystemTime(new Date(Date.now() + 10_000))
+        if (id !== "f3") throw new Error("the database is locked")
+      })
+    } finally {
+      setSystemTime()
+    }
+    return asked.splice(0)
+  }
+  expect([await sweep(), await sweep(), await sweep()]).toEqual([
+    ["f1", "f2"],
+    ["f3", "f1"],
+    ["f3", "f2"],
+  ])
 })
 
 test("a sweep goes over every site, says which failed, and closes what it opened", async () => {
