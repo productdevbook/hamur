@@ -19,6 +19,7 @@ export const LINK_RULES: Record<LinkRuleId, LinkLevel> = {
   uppercase: "warning",
   whitespace: "warning",
   "external-broken": "warning",
+  "broken-asset": "error",
 }
 
 export interface ResolvedLinkChecker {
