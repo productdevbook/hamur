@@ -28,12 +28,21 @@ interface Pending {
   fragment?: string
 }
 
+interface PendingAsset {
+  at: number
+  /** The element and its attribute, as the message names them. */
+  what: string
+  shown: string
+  target: string
+}
+
 interface Seen {
   path: string
   status: number
   location?: string
   ids?: Set<string>
   pending: Pending[]
+  assets: PendingAsset[]
 }
 
 const trimSlash = (path: string) => path.replace(/(.)\/+$/, "$1")
@@ -59,13 +68,15 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
   const log = useLogger("seo")
   const { baseURL, trailingSlash } = hamur.options.app
   const buildAssets = `/${hamur.options.app.buildAssetsDir.replace(/^\/+|\/+$/g, "")}/`
+  const { cdnURL } = hamur.options.app
+  const cdnAssets = cdnURL ? `${cdnURL.replace(/\/+$/, "")}${buildAssets}` : undefined
   const excluded = options.exclude.length
     ? createRouteRules(Object.fromEntries(options.exclude.map((pattern) => [pattern, {}])))
     : undefined
   const routeRules = createRouteRules(hamur.routeRules)
   let pages = new Map<string, Seen>()
   let findings: Array<LinkFinding & { at: number }> = []
-  let externals = new Map<string, Set<string>>()
+  let externals = new Map<string, Array<{ page: string; what: string }>>()
   let scanned = 0
 
   const levelOf = (rule: LinkRuleId) => options.rules[rule] ?? LINK_RULES[rule]
@@ -84,10 +95,18 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     }
   }
 
+  const addExternal = (url: URL, page: string, what: string) => {
+    if (!options.external) return
+    const key = `${url.origin}${url.pathname}${url.search}`
+    const uses = externals.get(key)
+    if (uses) uses.push({ page, what })
+    else externals.set(key, [{ page, what }])
+  }
+
   function scanLinks(page: PrerenderPage, html: string): Seen {
     const scan = scanPage(html)
     scanned++
-    const seen: Seen = { path: page.path, status: page.status, ids: scan.ids, pending: [] }
+    const seen: Seen = { path: page.path, status: page.status, ids: scan.ids, pending: [], assets: [] }
     const from = `${ORIGIN}${baseURL.replace(/\/+$/, "")}${page.path}`
     const site = siteOrigin()
     for (const [at, { href: raw, named }] of scan.links.entries()) {
@@ -113,8 +132,7 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
       const onSite = absolute && site !== undefined && url.origin === site
       if (url.origin !== ORIGIN && !onSite) {
         if (!named) add(page.path, "empty-text", href, `link to ${href} has no text, aria-label or image alt`, at)
-        const key = `${url.origin}${url.pathname}${url.search}`
-        if (options.external) externals.set(key, (externals.get(key) ?? new Set()).add(page.path))
+        addExternal(url, page.path, "link")
         continue
       }
       const appPath = stripBase(url.pathname, baseURL)
@@ -150,6 +168,24 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
         ...(fragment === undefined ? {} : { fragment }),
       })
     }
+    for (const [index, { element, attribute, url: raw }] of scan.assets.entries()) {
+      let url: URL
+      try {
+        url = new URL(raw, from)
+      } catch {
+        continue
+      }
+      if (url.protocol !== "http:" && url.protocol !== "https:") continue
+      const what = `${element} ${attribute}`
+      if (url.origin !== ORIGIN && url.origin !== site) {
+        if (cdnAssets === undefined || !url.href.startsWith(cdnAssets)) addExternal(url, page.path, what)
+        continue
+      }
+      const appPath = stripBase(url.pathname, baseURL)
+      if (appPath === undefined || appPath.startsWith(buildAssets) || appPath.startsWith("/_hamur/")) continue
+      if (excluded?.match(appPath).matches.length) continue
+      seen.assets.push({ at: scan.links.length + index, what, shown: url.pathname, target: appPath })
+    }
     return seen
   }
 
@@ -159,7 +195,7 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     const seen =
       html && ok
         ? scanLinks(current, current.body as string)
-        : { path: current.path, status: current.status, pending: [] }
+        : { path: current.path, status: current.status, pending: [], assets: [] }
     const location = current.headers.get("location")
     pages.set(keyOf(current.path), { ...seen, ...(location ? { location } : {}) })
   }
@@ -171,11 +207,15 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
     }
     run.linksReported = true
     const failed = new Map(run.failed.map((answer) => [keyOf(answer.path), answer]))
-    const known = new Map<string, boolean>()
-    const exists = async (path: string) => {
-      if (!known.has(path)) known.set(path, await run.exists(path))
-      return known.get(path)!
+    const once = (look: (path: string) => Promise<boolean>) => {
+      const known = new Map<string, boolean>()
+      return async (path: string) => {
+        if (!known.has(path)) known.set(path, await look(path))
+        return known.get(path)!
+      }
     }
+    const exists = once((path) => run.exists(path))
+    const answers = once((path) => run.exists(path, { pages: false }))
     for (const seen of [...pages.values()].sort((a, b) => (a.path < b.path ? -1 : 1))) {
       for (const { at, shown, target, fragment } of seen.pending) {
         const key = keyOf(target)
@@ -196,11 +236,19 @@ export function createLinkChecker(hamur: HamurContext, options: ResolvedLinkChec
             at,
           )
       }
+      if (levelOf("broken-asset") === false) continue
+      for (const { at, what, shown, target } of seen.assets) {
+        const answer = failed.get(keyOf(target))
+        if (answer) add(seen.path, "broken-asset", shown, `${what} ${shown} answers ${answer.status}`, at)
+        else if (!(await answers(target)))
+          add(seen.path, "broken-asset", shown, `${what} ${shown} is no file of the build and no server route`, at)
+      }
     }
     if (externals.size) {
       const bad = await probeAll(externals.keys())
-      for (const [url, message] of bad)
-        for (const from of externals.get(url)!) add(from, "external-broken", url, message)
+      for (const [url, problem] of bad)
+        for (const { page, what } of externals.get(url)!)
+          add(page, "external-broken", url, `external ${what} ${url} ${problem}`)
     }
     const ordered = findings
       .toSorted((a, b) => (a.page < b.page ? -1 : a.page > b.page ? 1 : a.at - b.at))

@@ -58,7 +58,7 @@ Without `site.url` the build warns `site.url is not set; /sitemap.xml needs HAMU
 
 ### `LinkCheckerConfig`, `LinkRuleId`
 
-`seo.linkChecker` checks the links of every HTML page the prerender writes, so `hamur generate` reports them and `hamur build --check-links` reports them for every static route. The module reads each `<a href>` of the page with its own tokenizer, with the element's text, `aria-label`, `aria-labelledby`, `title` and `<img alt>`, and every `id` and `<a name>`.
+`seo.linkChecker` checks the links of every HTML page the prerender writes, so `hamur generate` reports them and `hamur build --check-links` reports them for every static route. The module reads each `<a href>` of the page with its own tokenizer, with the element's text, `aria-label`, `aria-labelledby`, `title` and `<img alt>`, every `id` and `<a name>`, and the files the page loads.
 
 ```ts
 type LinkRuleId =
@@ -73,6 +73,7 @@ type LinkRuleId =
   | "uppercase"
   | "whitespace"
   | "external-broken"
+  | "broken-asset"
 
 interface LinkCheckerConfig {
   failOnError?: boolean
@@ -88,7 +89,7 @@ interface LinkCheckerConfig {
 | `failOnError` | `boolean`                                                    | `false`: `true` fails the build when a finding has the level `error`                                             |
 | `external`    | `boolean`                                                    | `false`: external links are not fetched; `true` asks each distinct URL once with `HEAD`                          |
 | `report`      | `Array<"json" \| "markdown" \| "html">`                      | `[]`: each name writes `link-checker.json`, `link-checker.md` or `link-checker.html` under `<buildDir>/reports/` |
-| `exclude`     | `string[]`                                                   | `[]`: route rule patterns of link paths that are skipped                                                         |
+| `exclude`     | `string[]`                                                   | `[]`: route rule patterns of paths, of links and files, that are skipped                                         |
 | `rules`       | `Partial<Record<LinkRuleId, "error" \| "warning" \| false>>` | `{}`: a rule's level, or `false` to turn it off                                                                  |
 
 | Rule id             | Level   | Finding when                                                                                                                                               | Message                                                                                                  |
@@ -104,10 +105,13 @@ interface LinkCheckerConfig {
 | `uppercase`         | warning | an upper-case letter in the path of a same-origin link                                                                                                     | `link to /About has upper-case letters in its path`                                                      |
 | `whitespace`        | warning | white space at either end of the `href`, or unencoded in its path                                                                                          | `link href " /a" holds white space`                                                                      |
 | `external-broken`   | warning | with `external: true`, a `HEAD` answered 400 or more, or failed                                                                                            | `external link https://x.test/a answered 404`; `external link https://x.test/a failed: no answer in 5 s` |
+| `broken-asset`      | error   | a file the page loads that is not there                                                                                                                    | `img src /missing.png is no file of the build and no server route`; `img src /old.png answers 404`       |
 
-A param route the prerender did not render (`/blog/:slug` with no `/blog/x` written) matches as a route, so a link to `/blog/x` is not `broken`. Rules that need other pages (`broken`, `missing-anchor`, `redirect`) run when the prerender is done, once every status and id is known; a target the crawl did not visit is looked up in the route table, the server routes, `public/` and the route rules. External links are fetched only with `external: true`, each distinct URL once with `user-agent: hamur-link-checker`, a 5 s timeout and at most 8 at once; a `405` or `501` answer is tried once more with `GET`, and the body is not read.
+A param route the prerender did not render (`/blog/:slug` with no `/blog/x` written) matches as a route, so a link to `/blog/x` is not `broken`. Rules that need other pages (`broken`, `missing-anchor`, `redirect`) run when the prerender is done, once every status and id is known; a target the crawl did not visit is looked up in the route table, the server routes, the public files and the route rules. External links are fetched only with `external: true`, each distinct URL once with `user-agent: hamur-link-checker`, a 5 s timeout and at most 8 at once; a `405` or `501` answer is tried once more with `GET`, and the body is not read.
 
-After the prerender the findings are printed grouped by page in path order, in the order of the links on the page, one line each, then a count:
+`broken-asset` reads `src` of `img`, `source`, `video`, `audio`, `track`, `script` and `input type="image"`, each candidate of `srcset` of `img` and `source`, `poster` of `video`, and `href` and `imagesrcset` of a `link` whose `rel` is `stylesheet`, `icon`, `apple-touch-icon`, `manifest`, `preload` or `modulepreload`. It does not read `<meta>` images, CSS `url()`, `<iframe>`, `<object>` or a `link` of another `rel`. The file is there when it is a file of `public/` or of a module, a file the build or the prerender wrote, the path of a `GET` server route, or a path with a `redirect`, `rewrite` or `proxy` route rule. A page route is not enough, so a `[...slug]` page does not answer for a missing image. `data:` and `blob:` URLs and every path below `app.buildAssetsDir` or `<app.baseURL>_hamur/` are not looked up: the first need no file, the others are the build's own files and the images made at request time. A URL on the origin of `site.url` is looked up as a path. A file of another origin is fetched only with `external: true` and reported as `external-broken`: `external img src https://x.test/a.png answered 404`. A page gives one finding per element name, attribute and URL. `hamur build --check-links` without the module checks links only.
+
+After the prerender the findings are printed grouped by page in path order, in the order of the links on the page, then of the files it loads, one line each, then a count:
 
 ```text
 [seo] link checker: 3 findings on 1 page
