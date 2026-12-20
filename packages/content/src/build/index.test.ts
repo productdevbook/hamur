@@ -253,7 +253,7 @@ test("a mixed collection keeps its file chunks in the store module and is marked
 })
 
 test("a closed collection keeps its read in the store module, wherever its entries are; without it every visitor would read them", () => {
-  const closed = (more: object) => ({ type: "page" as const, read: "policy" as const, ...more })
+  const closed = <const T extends object>(more: T) => ({ type: "page" as const, read: "policy" as const, ...more })
   const text = storeModule(
     {
       collections: {
