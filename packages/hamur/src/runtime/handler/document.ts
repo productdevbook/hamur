@@ -12,7 +12,7 @@ import type { DocumentPolicy } from "./standalone.ts"
 import { inlineScriptsOf, inlineStylesOf, scriptDigestsOf, type HeadRender } from "../../app/head.ts"
 import { hasHook, hookEach, type Hooks } from "../../hooks/index.ts"
 import { createNonce, requestNonce } from "../../server/csp.ts"
-import { drainIfReady, markReadyBody } from "../../server/handler.ts"
+import { drainIfReady, holdBody, markReadyBody } from "../../server/handler.ts"
 import { isStreamBody, markStreamBody } from "../../server/telemetry/trace.ts"
 import { cspHash } from "../../shared/csp.ts"
 import { hasNonce, isPrerender, markNonce } from "../../shared/prerender.ts"
@@ -294,9 +294,8 @@ export async function respond(
   if (typeof result.body === "string" && !scripts) {
     const html = `${start}${parts.body}${end()}`
     if (policy?.recorded) await warnUnrecorded(context, html, policy)
-    return mark(
-      markReadyBody(new Response(transform ? await new Response(await transform(oneChunk(html))).text() : html, init)),
-    )
+    const sent = transform ? await new Response(await transform(oneChunk(html))).text() : html
+    return mark(holdBody(markReadyBody(new Response(sent, init)), sent))
   }
   let body = typeof result.body === "string" ? oneChunk(parts.body) : result.body
   if (typeof result.body !== "string" && !scripts && !transform && typeof setImmediate === "function") {
@@ -305,7 +304,7 @@ export async function respond(
     else {
       const html = joined([encoder.encode(start), ...drained.chunks, encoder.encode(end())])
       if (policy?.recorded) await warnUnrecorded(context, new TextDecoder().decode(html), policy)
-      return mark(markReadyBody(new Response(html, init)))
+      return mark(holdBody(markReadyBody(new Response(html, init)), html))
     }
   }
   const source: { cancel?: (reason: unknown) => void } = {}

@@ -66,40 +66,63 @@ const HTML_TYPE = "text/html; charset=utf-8"
 const BYTES_TYPE = "application/octet-stream"
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304])
 
-const buffered = /* @__PURE__ */ new WeakSet<Response>()
+/** What Hamur knows of the body of an answer it built. */
+interface BodyMarks {
+  buffered?: boolean
+  json?: boolean
+  ready?: boolean
+  held?: string | Uint8Array
+}
+
+const marks = /* @__PURE__ */ new WeakMap<Response, BodyMarks>()
+
+function marksOf(response: Response): BodyMarks {
+  let known = marks.get(response)
+  if (!known) marks.set(response, (known = {}))
+  return known
+}
 
 /** True for an answer `toResponse` built from a string, bytes, a blob or a JSON value; a stream or a `Response` a handler returned is not. */
 export function isBufferedBody(response: Response): boolean {
-  return buffered.has(response)
+  return marks.get(response)?.buffered === true
 }
-
-const serialized = /* @__PURE__ */ new WeakSet<Response>()
 
 /** True for an answer whose JSON body Hamur serialized from a returned value; a `Response` a handler built is not. */
 export function isSerializedJson(response: Response): boolean {
-  return serialized.has(response)
+  return marks.get(response)?.json === true
 }
 
 export function markSerializedJson<R extends Response>(response: R): R {
-  serialized.add(response)
+  marksOf(response).json = true
   return response
 }
 
 export function markBufferedBody<R extends Response>(response: R): R {
-  buffered.add(response)
+  marksOf(response).buffered = true
   return response
 }
-
-const ready = /* @__PURE__ */ new WeakSet<Response>()
 
 /** True for an answer whose whole body was in memory when it was built but which `toResponse` did not build, such as a page sent whole. */
 export function isReadyBody(response: Response): boolean {
-  return ready.has(response)
+  return marks.get(response)?.ready === true
 }
 
 export function markReadyBody<R extends Response>(response: R): R {
-  ready.add(response)
+  marksOf(response).ready = true
   return response
+}
+
+/** Notes the text or bytes `response` was built from, for `heldBody`; the bytes are Hamur's own, so nothing writes to them later. */
+export function holdBody<R extends Response>(response: R, body: string | Uint8Array): R {
+  marksOf(response).held = body
+  return response
+}
+
+/** What an answer Hamur built has as its body, while nothing read or locked that body: a reader of the whole body takes it in place of the stream. */
+export function heldBody(response: Response): string | Uint8Array | undefined {
+  const held = marks.get(response)?.held
+  if (held === undefined || response.bodyUsed) return undefined
+  return response.body?.locked === false ? held : undefined
 }
 
 /**
@@ -194,6 +217,7 @@ export function toResponse(value: unknown, event: HamurEvent): Response {
   if (!NULL_BODY_STATUS.has(status) && event.method !== "HEAD") {
     if (body instanceof ReadableStream) return markStreamBody(new Response(body, init(type)))
     const answer = markBufferedBody(new Response(body, init(type)))
+    if (typeof body === "string") holdBody(answer, body)
     return json ? markSerializedJson(answer) : answer
   }
   if (body instanceof ReadableStream) body.cancel().catch(() => {})
@@ -287,11 +311,11 @@ export function wireStatusText(error: HamurError): string {
 export function errorJson(error: HamurError, headers?: Headers, stack?: string[]): Response {
   const merged = new Headers(headers)
   merged.set("content-type", JSON_TYPE)
-  return markSerializedJson(
-    new Response(JSON.stringify(stack?.length && error.status >= 500 ? { ...error.toJSON(), stack } : error.toJSON()), {
-      status: error.status,
-      statusText: wireStatusText(error),
-      headers: merged,
-    }),
+  const text = JSON.stringify(stack?.length && error.status >= 500 ? { ...error.toJSON(), stack } : error.toJSON())
+  return holdBody(
+    markSerializedJson(
+      new Response(text, { status: error.status, statusText: wireStatusText(error), headers: merged }),
+    ),
+    text,
   )
 }
