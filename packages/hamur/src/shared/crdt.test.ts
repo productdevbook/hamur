@@ -1,57 +1,45 @@
 import { describe, expect, test } from "bun:test"
-import { crdtContent, crdtCovers, CrdtReplica, isCrdtOp, type CrdtNode, type CrdtOp, type CrdtSpan } from "./crdt.ts"
+import {
+  CRDT_BASE,
+  crdtCovers,
+  CrdtDocument,
+  crdtMatched,
+  isCrdtOp,
+  type CrdtDraft,
+  type CrdtOp,
+  type CrdtSpan,
+  type CrdtStep,
+  type CrdtVersion,
+} from "./crdt.ts"
 
 const NO_MARKS = {}
 const span = (text: string, marks: Record<string, unknown> = NO_MARKS): CrdtSpan => ({ text, marks })
-const node = (tag: string, text: string | CrdtSpan[] = "", nodes: CrdtNode[] = []): CrdtNode => ({
-  attrs: { tag },
-  text: typeof text === "string" ? (text === "" ? [] : [span(text)]) : text,
-  nodes,
-})
-const root = (...nodes: CrdtNode[]): CrdtNode => ({ attrs: {}, text: [], nodes })
+const P = { kind: "text", tag: "p" }
 
-/** A node without its ids, and with neighbours of the same marks as one span. */
-interface Plain {
-  attrs: unknown
-  text: unknown[]
-  nodes: Plain[]
+/** A document of paragraphs, each copy of it the same. */
+function bodyOf(...texts: string[]): CrdtDocument {
+  const base = new CrdtDocument(CRDT_BASE)
+  base.edit((draft) =>
+    draft.add(
+      undefined,
+      texts.map((text) => ({ attrs: P, in: "", text: text === "" ? [] : [span(text)] })),
+    ),
+  )
+  return base
 }
-function plain({ attrs, text, nodes }: CrdtNode): Plain {
-  const spans: CrdtSpan[] = []
-  for (const { text: own, atom, marks } of text) {
-    const last = spans.at(-1)
-    if (own !== undefined && last?.text !== undefined && Bun.deepEquals(last.marks, marks)) last.text += own
-    else if (own === undefined) spans.push({ atom, marks })
-    else spans.push({ text: own, marks })
-  }
-  return { attrs, text: spans, nodes: nodes.map(plain) }
+const pair = (...texts: string[]) => {
+  const base = bodyOf(...texts)
+  return [base.fork("a1"), base.fork("b1")] as const
 }
-const shown = (replica: CrdtReplica) => plain(replica.tree())
-const textOf = ({ text }: CrdtNode) => text.map((one) => one.text ?? "*").join("")
-const texts = (replica: CrdtReplica) => {
-  const read = (one: CrdtNode): string[] => [...(one.text.length ? [textOf(one)] : []), ...one.nodes.flatMap(read)]
-  return read(replica.tree())
-}
+const textOf = (text: readonly CrdtSpan[]) => text.map((one) => one.text ?? "*").join("")
+const texts = (one: CrdtDocument) => one.blocks().map(({ text }) => textOf(text))
+const idAt = (one: CrdtDocument, index: number) => one.blocks()[index]!.id
 
-const copied = (one: CrdtNode): CrdtNode => ({ ...one, nodes: one.nodes.map(copied) })
-/** The document of `replica` after `run` changed a copy of it. */
-function edit(replica: CrdtReplica, run: (tree: CrdtNode) => void) {
-  const tree = copied(replica.tree())
-  run(tree)
-  return replica.change(tree)
-}
-const nodesOf = (tree: CrdtNode) => tree.nodes as CrdtNode[]
-const type = (replica: CrdtReplica, index: number, text: string | CrdtSpan[]) =>
-  edit(replica, (tree) => {
-    nodesOf(tree)[index] = { ...tree.nodes[index]!, text: typeof text === "string" ? [span(text)] : text }
-  })
-
-const pair = (tree: CrdtNode) => [CrdtReplica.from(tree, "a"), CrdtReplica.from(tree, "b")] as const
-/** Gives each replica what the others have. */
-function exchange(...replicas: CrdtReplica[]): void {
-  const all = replicas.map((one) => one.since())
-  for (const one of replicas) for (const ops of all) one.apply(ops)
-  for (const one of replicas) expect(one.digest()).toBe(replicas[0]!.digest())
+/** Gives each copy what the others have. */
+function exchange(...copies: CrdtDocument[]): void {
+  const all = copies.map((one) => one.since())
+  for (const one of copies) for (const ops of all) one.apply(ops)
+  for (const one of copies) expect(one.digest()).toBe(copies[0]!.digest())
 }
 
 /** Mulberry32: the same numbers for the same seed. */
@@ -65,399 +53,543 @@ function randomOf(seed: number): (below: number) => number {
   }
 }
 
-const cut = (spans: readonly CrdtSpan[], from: number, to = Infinity): CrdtSpan[] => {
-  const units = spans.flatMap(({ text, atom, marks }): CrdtSpan[] =>
-    text === undefined ? [{ atom, marks }] : [...text].map((one) => ({ text: one, marks })),
-  )
-  return units.slice(from, to)
-}
-const LETTERS = ["a", "b", "c", " ", "é", "😀"]
-
-/** One change an editor makes, in a random place of `tree`. */
-function mutate(tree: CrdtNode, random: (below: number) => number): void {
-  const places: Array<{ up: CrdtNode; index: number }> = []
-  const read = (up: CrdtNode) =>
-    up.nodes.forEach((child, index) => {
-      places.push({ up, index })
-      read(child)
-    })
-  read(tree)
-  const within = (one: CrdtNode, other: CrdtNode): boolean =>
-    one === other || one.nodes.some((child) => within(child, other))
-  const place = places[random(places.length || 1)]
-  if (!place) {
-    nodesOf(tree).push(node("p", "new"))
-    return
+/** One change an editor makes, in a random place; gives whether it removes text. */
+function mutate(draft: CrdtDraft, random: (below: number) => number, letters: (count: number) => string): boolean {
+  const blocks = draft.blocks()
+  const frames = [...draft.frames().keys()]
+  if (!blocks.length) {
+    draft.add(undefined, [{ attrs: P, in: "", text: [span(letters(1))] }])
+    return false
   }
-  const siblings = nodesOf(place.up)
-  const own = siblings[place.index]!
-  const length = cut(own.text, 0).length
-  const [from, size] = [random(length + 1), random(4)]
-  const put = (text: CrdtSpan[]) => void (siblings[place.index] = { ...own, text })
-  switch (random(10)) {
+  const index = random(blocks.length)
+  const { id, text } = blocks[index]!
+  const offsets = [0]
+  for (const one of textOf(text)) offsets.push(offsets.at(-1)! + one.length)
+  const at = random(offsets.length)
+  const [from, to] = [offsets[at]!, offsets[Math.min(at + random(4), offsets.length - 1)]!]
+  switch (random(12)) {
     case 0:
-    case 1: {
-      const word = Array.from({ length: 1 + random(3) }, () => LETTERS[random(LETTERS.length)]).join("")
-      return put([...cut(own.text, 0, from), span(word), ...cut(own.text, from + random(2))])
-    }
+    case 1:
+      draft.type(id, from, [span(letters(1 + random(3)), random(3) ? NO_MARKS : { em: [0, {}] })])
+      return false
     case 2:
-      return put([...cut(own.text, 0, from), ...cut(own.text, from + size)])
-    case 3: {
-      const marks = [{ strong: [1, {}] }, { a: [0, { href: "/" }] }, NO_MARKS][random(3)]!
-      const inside = cut(own.text, from, from + size).map((one) => ({ ...one, marks }))
-      return put([...cut(own.text, 0, from), ...inside, ...cut(own.text, from + size)])
-    }
+      draft.cut(id, from, to)
+      return true
+    case 3:
+      draft.mark(id, from, to, "strong", random(2) ? [1, {}] : undefined)
+      return false
     case 4:
-      siblings[place.index] = { ...own, text: cut(own.text, 0, from) }
-      siblings.splice(place.index + 1, 0, { ...node("p"), text: cut(own.text, from) })
-      return
-    case 5: {
-      const before = siblings[place.index - 1]
-      if (!before) return
-      siblings[place.index - 1] = {
-        ...before,
-        text: [...before.text, ...own.text],
-        nodes: [...before.nodes, ...own.nodes],
-      }
-      siblings.splice(place.index, 1)
-      return
-    }
+    case 5:
+      draft.split(id, from, { attrs: P })
+      return false
     case 6:
-      siblings.splice(place.index, 1)
-      return
-    case 7: {
-      const target = places[random(places.length)]!
-      const into = random(2) ? target.up : target.up.nodes[target.index]!
-      if (within(own, into)) return
-      siblings.splice(place.index, 1)
-      nodesOf(into).splice(random(into.nodes.length + 1), 0, own)
-      return
-    }
+    case 7:
+      if (index) draft.join(id, blocks[index - 1]!.id)
+      return false
     case 8:
-      siblings[place.index] = { ...own, attrs: { ...own.attrs, [["tag", "start"][random(2)]!]: random(3) } }
-      return
-    default:
-      return put([
-        ...cut(own.text, 0, from),
-        { atom: ["img", { src: random(3) }], marks: NO_MARKS },
-        ...cut(own.text, from),
+      draft.remove(id)
+      return true
+    case 9: {
+      const ids = blocks.slice(index, index + 1 + random(2)).map((one) => one.id)
+      const before = blocks[random(blocks.length + 1)]?.id
+      if (before === undefined || !ids.includes(before)) draft.move(ids, before)
+      return false
+    }
+    case 10:
+      draft.add(random(4) ? id : undefined, [
+        { attrs: P, text: [span(letters(2))] },
+        { attrs: P, text: random(2) ? [span(letters(1))] : [] },
       ])
+      return false
+    default: {
+      const frame = random(2)
+        ? draft.frame({ kind: "quote" }, frames[random(frames.length)]!)
+        : frames[random(frames.length)]!
+      draft.put(random(3) ? id : (frames.find((one) => one !== "") ?? id), frame)
+      return false
+    }
   }
 }
 
-const START = () =>
-  root(
-    node("h1", "Title"),
-    node("ul", "", [node("li", "", [node("p", "one")]), node("li", "", [node("p", "two")])]),
-    node("p", [span("some "), span("bold", { strong: [0, {}] }), { atom: ["br", {}], marks: NO_MARKS }, span(" text")]),
-  )
-
-describe("replicas of one document", () => {
-  test("hold the same document after 10 000 random sessions, whatever the order and however often a change comes", () => {
+describe("random sessions", () => {
+  test("of three copies end in one document that has each letter once, in whatever order, however often and however late the changes come", () => {
     for (let seed = 1; seed <= 10_000; seed++) {
       const random = randomOf(seed)
-      const replicas = ["a", "b", "c"].map((site) => CrdtReplica.from(START(), site))
-      for (let count = 2 + random(6); count > 0; count--) {
-        const one = replicas[random(3)]!
-        const tree = copied(one.tree())
-        mutate(tree, random)
-        const wanted = plain(tree)
-        const { ops } = one.change(tree)
-        if (!Bun.deepEquals(shown(one.fork("z")), wanted))
-          throw new Error(`seed ${seed}: ${JSON.stringify([shown(one.fork("z")), wanted, ops])}`)
+      const fail = (why: string) => new Error(`seed ${seed}: ${why}`)
+      let count = 0
+      const typed = new Set<string>()
+      const letters = (size: number) => {
+        const made = Array.from({ length: size }, () => {
+          const one = String.fromCodePoint((++count % 3 ? 0x4e00 : 0x20000) + count)
+          typed.add(one)
+          return one
+        })
+        return made.join("")
+      }
+      const base = bodyOf(letters(4), letters(2), "", letters(3))
+      const copies = ["a1", "b1", "c1"].map((site) => {
+        const own = base.fork(site)
+        return { own, then: own.version, steps: [] as CrdtStep[] }
+      })
+      const removed = new Set<string>()
+      let isUndone = false
+      const lettersOf = (one: CrdtDocument) => new Set(texts(one).join(""))
+      for (let left = 4 + random(8); left > 0; left--) {
+        const copy = copies[random(3)]!
+        const { own, steps } = copy
+        const before = lettersOf(own)
+        let ops: CrdtOp[]
+        if (steps.length && !random(5)) {
+          const made = own.undo(steps.splice(random(steps.length), 1)[0]!)
+          steps.push(made.step)
+          ops = made.ops
+          isUndone = true
+          for (const one of before) if (!lettersOf(own).has(one)) removed.add(one)
+        } else {
+          let isRemoving = false
+          const version: CrdtVersion = random(3) ? own.version : copy.then
+          const made = own.edit((draft) => {
+            isRemoving = mutate(draft, random, letters)
+          }, version)
+          steps.push(made.step)
+          ops = made.ops
+          const after = lettersOf(own)
+          for (const one of before)
+            if (!after.has(one)) {
+              if (!isRemoving) throw fail(`${JSON.stringify(ops)} took a letter away`)
+              removed.add(one)
+            }
+        }
+        copy.then = own.version
         // Some changes reach one of the others at once, with what they follow or without it.
-        if (random(2)) replicas[random(3)]!.apply(random(2) ? ops : one.since())
+        if (random(2)) copies[random(3)]!.own.apply(random(2) ? ops : own.since())
       }
-      const all: CrdtOp[] = replicas.flatMap((one) => one.since())
-      for (const one of replicas) {
+      const all = copies.flatMap(({ own }) => own.since())
+      for (const { own } of copies) {
         const left = [...all, ...all.slice(0, random(5))]
-        while (left.length) one.apply(JSON.parse(JSON.stringify(left.splice(random(left.length), 1 + random(3)))))
+        while (left.length) own.apply(JSON.parse(JSON.stringify(left.splice(random(left.length), 1 + random(3)))))
       }
-      const [first, ...others] = replicas.map((one) => one.digest())
-      if (others.some((one) => one !== first)) throw new Error(`seed ${seed}: the replicas differ`)
+      const [first, ...others] = copies.map(({ own }) => own)
+      if (copies.some(({ own }) => own.waiting)) throw fail("a change still waits")
+      if (others.some((one) => one.digest() !== first!.digest())) throw fail("the copies differ")
+      if (first!.fork("z9").digest() !== first!.digest()) throw fail("the log gives another document")
+      const shown = [...texts(first!).join("")]
+      if (new Set(shown).size !== shown.length) throw fail(`a letter is there twice in ${shown.join("")}`)
+      for (const one of typed) {
+        if (!removed.has(one) && !shown.includes(one)) throw fail(`${one} is lost`)
+        if (removed.has(one) && !isUndone && shown.includes(one)) throw fail(`${one} is back`)
+      }
     }
-  }, 120_000)
+  }, 180_000)
 
   test("take back each change of a random session and do it again", () => {
     for (let seed = 1; seed <= 500; seed++) {
       const random = randomOf(seed)
-      const replica = CrdtReplica.from(START(), "a")
-      const states = [shown(replica)]
-      const steps = Array.from({ length: 5 }, () => {
-        const { step } = edit(replica, (tree) => mutate(tree, random))
-        states.push(shown(replica))
+      let count = 0
+      const letters = (size: number) =>
+        Array.from({ length: size }, () => String.fromCodePoint(0x4e00 + count++)).join("")
+      const own = bodyOf(letters(4), letters(2), letters(3)).fork("a1")
+      const states = [own.blocks()]
+      const steps = Array.from({ length: 6 }, () => {
+        const { step } = own.edit((draft) => void mutate(draft, random, letters))
+        states.push(own.blocks())
         return step
       })
       const redone = steps.toReversed().map((step, index) => {
-        const { step: again } = replica.undo(step)
-        expect(shown(replica), `seed ${seed}, undo ${index}`).toEqual(states[4 - index]!)
+        const { step: again } = own.undo(step)
+        expect(own.blocks(), `seed ${seed}, undo ${index}`).toEqual(states[5 - index]!)
         return again
       })
       for (const [index, step] of redone.toReversed().entries()) {
-        replica.undo(step)
-        expect(shown(replica), `seed ${seed}, redo ${index}`).toEqual(states[index + 1]!)
+        own.undo(step)
+        expect(own.blocks(), `seed ${seed}, redo ${index}`).toEqual(states[index + 1]!)
       }
     }
   }, 60_000)
 })
 
-describe("what two write at once", () => {
+describe("what two do at once", () => {
   test("at one place stands side by side, each word whole", () => {
-    const [a, b] = pair(root(node("p", "Hello world")))
-    type(a, 0, "Hello big world")
-    type(b, 0, "Hello old world")
+    const [a, b] = pair("Hello world")
+    a.edit((draft) => draft.type(idAt(a, 0), 6, [span("big ")]))
+    b.edit((draft) => draft.type(idAt(b, 0), 6, [span("old ")]))
     exchange(a, b)
-    expect(["Hello big old world", "Hello old big world"]).toContain(texts(a)[0]!)
+    expect(texts(a)).toEqual(["Hello big old world"])
   })
 
-  test("in a range the other removes stays, in its place", () => {
-    const [a, b] = pair(root(node("p", "one and three")))
-    type(a, 0, "one three")
-    type(b, 0, "one aNEWnd three")
+  test("two splits of one paragraph are both there and double no letter", () => {
+    const [a, b] = pair("one two three", "last")
+    a.edit((draft) => draft.split(idAt(a, 0), 4, { attrs: P }))
+    b.edit((draft) => draft.split(idAt(b, 0), 8, { attrs: P }))
     exchange(a, b)
-    expect(texts(a)).toEqual(["one NEWthree"])
+    expect(texts(a)).toEqual(["one ", "two ", "three", "last"])
+    const [c, d] = pair("one two three")
+    for (const one of [c, d]) one.edit((draft) => draft.split(idAt(one, 0), 4, { attrs: P }))
+    exchange(c, d)
+    expect(texts(c)).toEqual(["one ", "", "two three"])
   })
 
-  test("in a block the other removes keeps the block with what was typed; an untouched one goes", () => {
-    const [a, b] = pair(root(node("p", "first"), node("ul", "", [node("li", "item")]), node("p", "last")))
-    edit(a, (tree) => nodesOf(tree).splice(0, 2))
-    edit(b, (tree) => {
-      const list = tree.nodes[1]!
-      nodesOf(tree)[1] = { ...list, nodes: [{ ...list.nodes[0]!, text: [span("item, more")] }] }
+  test("two joins of one paragraph are one, and a split beside a join keeps its block", () => {
+    const [a, b] = pair("one", "two", "three")
+    for (const one of [a, b]) one.edit((draft) => draft.join(idAt(one, 1), idAt(one, 0)))
+    exchange(a, b)
+    expect(texts(a)).toEqual(["onetwo", "three"])
+    const [c, d] = pair("one", "two", "three")
+    c.edit((draft) => draft.split(idAt(c, 1), 1, { attrs: P }))
+    d.edit((draft) => draft.join(idAt(d, 1), idAt(d, 0)))
+    exchange(c, d)
+    expect(texts(c)).toEqual(["onet", "wo", "three"])
+  })
+
+  test("joins in a circle lose nothing", () => {
+    const [a, b] = pair("one", "two")
+    const [first, second] = [idAt(a, 0), idAt(a, 1)]
+    a.edit((draft) => draft.join(second, first))
+    b.edit((draft) => draft.move([second], first))
+    b.edit((draft) => draft.join(first, second))
+    exchange(a, b)
+    expect([...texts(a).join("")].sort().join("")).toBe([..."onetwo"].sort().join(""))
+  })
+
+  test("a moved paragraph has what the other typed in it, and the half split from it goes along", () => {
+    const [a, b] = pair("one", "two", "three")
+    const first = idAt(a, 0)
+    a.edit((draft) => draft.move([first], undefined))
+    b.edit((draft) => {
+      draft.type(first, 3, [span("!")])
+      draft.split(first, 2, { attrs: P })
     })
     exchange(a, b)
-    expect(shown(a).nodes).toEqual([
-      { attrs: { tag: "ul" }, text: [], nodes: [{ attrs: { tag: "li" }, text: [span(", more")], nodes: [] }] },
-      { attrs: { tag: "p" }, text: [span("last")], nodes: [] },
-    ])
+    expect(texts(a)).toEqual(["two", "three", "on", "e!"])
   })
 
-  test("a move keeps what the other types in the block, and two moves leave it once", () => {
-    const [a, b] = pair(root(node("p", "one"), node("p", "two"), node("p", "three")))
-    edit(a, (tree) => nodesOf(tree).push(nodesOf(tree).shift()!))
-    type(b, 0, "one!")
-    edit(b, (tree) => nodesOf(tree).splice(1, 0, nodesOf(tree).shift()!))
-    exchange(a, b)
-    expect(texts(a).filter((text) => text === "one!")).toHaveLength(1)
-    expect(texts(a).sort()).toEqual(["one!", "three", "two"])
+  test("a paragraph moved alone leaves the half split from it", () => {
+    const [a] = pair("one two", "three")
+    const first = idAt(a, 0)
+    a.edit((draft) => draft.split(first, 4, { attrs: P }))
+    a.edit((draft) => draft.move([first], undefined))
+    expect(texts(a)).toEqual(["two", "three", "one "])
   })
 
-  test("two lists moved into each other lose nothing", () => {
-    const [a, b] = pair(root(node("ul", "x", [node("li", "1")]), node("ul", "y", [node("li", "2")])))
-    const into = (from: number, to: number) => (tree: CrdtNode) => {
-      const [moved, target] = [tree.nodes[from]!, tree.nodes[to]!]
-      ;(tree as { nodes: CrdtNode[] }).nodes = [{ ...target, nodes: [...target.nodes, moved] }]
-    }
-    edit(a, into(0, 1))
-    edit(b, into(1, 0))
+  test("two who change the same two paragraphs about do it once", () => {
+    const [a, b] = pair("one", "two", "three")
+    for (const one of [a, b]) one.edit((draft) => draft.move([idAt(one, 1)], idAt(one, 0)))
     exchange(a, b)
-    expect(texts(a).sort()).toEqual(["1", "2", "x", "y"])
+    expect(texts(a)).toEqual(["two", "one", "three"])
   })
 
-  test("a split and typing in its first half, a merge and typing in what it joined: no letter is lost or doubled", () => {
-    const [a, b] = pair(root(node("p", "left right"), node("p", "second"), node("p", "third")))
-    edit(a, (tree) => {
-      const [own] = nodesOf(tree)
-      nodesOf(tree).splice(0, 1, { ...own!, text: [span("left ")] }, node("p", "right"))
-    })
-    type(b, 0, "left! right")
-    edit(b, (tree) => {
-      const [, second] = nodesOf(tree)
-      nodesOf(tree).splice(1, 2, { ...second!, text: [span("secondthird")] })
-    })
-    type(a, 3, "third?")
-    exchange(a, b)
-    expect(texts(a)).toEqual(["left! ", "right", "secondthird", "?"])
-  })
-
-  test("marks of two kinds both stay on a range; of one kind, and of one attribute, the last one", () => {
-    const [a, b] = pair(root(node("p", "word")))
-    type(a, 0, [span("word", { strong: [0, {}] })])
-    type(b, 0, [span("wo", { em: [0, {}] }), span("rd")])
-    exchange(a, b)
-    expect(shown(a).nodes[0]!.text).toEqual([
-      span("wo", { strong: [0, {}], em: [0, {}] }),
-      span("rd", { strong: [0, {}] }),
-    ])
-    for (const [one, start] of [
-      [a, 1],
-      [b, 2],
+  test("two pastes at one place stand one after the other, each whole", () => {
+    const [a, b] = pair("one", "last")
+    for (const [one, name] of [
+      [a, "A"],
+      [b, "B"],
     ] as const)
-      edit(one, (tree) => {
-        nodesOf(tree)[0] = { ...tree.nodes[0]!, attrs: { tag: "p", start, [one.site]: true } }
-      })
+      one.edit((draft) =>
+        draft.add(
+          idAt(one, 0),
+          [1, 2, 3].map((n) => ({ attrs: P, text: [span(`${name}${n}`)] })),
+        ),
+      )
     exchange(a, b)
-    expect(shown(a).nodes[0]!.attrs).toEqual({ tag: "p", start: 2, a: true, b: true })
+    expect(texts(a)).toEqual(["one", "A1", "A2", "A3", "B1", "B2", "B3", "last"])
   })
 
-  test("another content of one image is one image", () => {
-    const image = (alt: string): CrdtSpan => ({ atom: ["img", { src: "/a.png", alt }], marks: NO_MARKS })
-    const [a, b] = pair(root(node("p", [span("see "), image("")])))
-    type(a, 0, [span("see "), image("A")])
-    type(b, 0, [span("see "), image("B")])
+  test("what is typed at the end of a paragraph stays in it when the other adds one behind it", () => {
+    const [a, b] = pair("one", "last")
+    a.edit((draft) => draft.add(idAt(a, 0), [{ attrs: P, text: [span("new")] }]))
+    b.edit((draft) => draft.type(idAt(b, 0), 3, [span(" more")]))
     exchange(a, b)
-    expect(shown(a).nodes[0]!.text).toEqual([span("see "), image("B")])
+    expect(texts(a)).toEqual(["one more", "new", "last"])
+  })
+
+  test("a removed block is shown again, in its frame, with what the other typed in it; an untouched one goes", () => {
+    const base = new CrdtDocument(CRDT_BASE)
+    base.edit((draft) => {
+      const list = draft.frame({ kind: "list" }, "")
+      const items = [draft.frame({ kind: "item" }, list), draft.frame({ kind: "item" }, list)]
+      draft.add(
+        undefined,
+        items.map((item) => ({ attrs: P, in: item, text: [span("item")] })),
+      )
+    })
+    const [a, b] = [base.fork("a1"), base.fork("b1")]
+    const [first, second] = a.blocks()
+    a.edit((draft) => {
+      draft.remove(first!.id)
+      draft.remove(second!.id)
+    })
+    expect(a.blocks()).toEqual([])
+    b.edit((draft) => draft.type(second!.id, 4, [span(", more")]))
+    exchange(a, b)
+    expect(a.blocks()).toEqual([{ ...second!, text: [span(", more")] }])
+  })
+
+  test("a removed empty paragraph goes from the copy that emptied it too", () => {
+    const [a, b] = pair("one", "x")
+    a.edit((draft) => draft.cut(idAt(a, 1), 0, 1))
+    a.edit((draft) => draft.type(idAt(a, 1), 0, [span("")]))
+    b.apply(a.since())
+    a.apply(b.edit((draft) => draft.remove(idAt(b, 1))).ops)
+    expect(texts(a)).toEqual(["one"])
+    exchange(a, b)
+  })
+
+  test("two frames put into each other lose nothing: the one written last stands in itself", () => {
+    const base = new CrdtDocument(CRDT_BASE)
+    const frames: string[] = []
+    base.edit((draft) => {
+      frames.push(draft.frame({ kind: "quote" }, ""), draft.frame({ kind: "quote" }, ""))
+      draft.add(
+        undefined,
+        frames.map((frame, index) => ({ attrs: P, in: frame, text: [span(`${index}`)] })),
+      )
+    })
+    const [a, b] = [base.fork("a1"), base.fork("b1")]
+    const [one, two] = frames as [string, string]
+    a.edit((draft) => draft.put(one, two))
+    b.edit((draft) => draft.put(two, one))
+    exchange(a, b)
+    expect(texts(a)).toEqual(["0", "1"])
+    expect(a.frames().get(one)).toEqual({ id: one, in: two, attrs: { kind: "quote" } })
+    expect(a.frames().get(two)).toEqual({ id: two, in: "", attrs: { kind: "quote" }, isOver: true })
+  })
+
+  test("marks of two kinds both stay on a range; of one attribute the later, of one image the later", () => {
+    const [a, b] = pair("word")
+    const id = idAt(a, 0)
+    a.edit((draft) => draft.mark(id, 0, 4, "strong", [0, {}]))
+    b.edit((draft) => draft.mark(id, 0, 2, "em", [0, {}]))
+    a.edit((draft) => draft.set(id, { start: 1, a: true }))
+    b.edit((draft) => draft.set(id, { start: 2, b: true }))
+    exchange(a, b)
+    expect(a.blocks()[0]).toMatchObject({
+      attrs: { tag: "p", start: 2, a: true, b: true },
+      text: [span("wo", { strong: [0, {}], em: [0, {}] }), span("rd", { strong: [0, {}] })],
+    })
+    a.edit((draft) => draft.type(id, 4, [{ atom: "image", marks: NO_MARKS }]))
+    b.apply(a.since())
+    a.edit((draft) => draft.hold(id, 4, "A"))
+    b.edit((draft) => draft.hold(id, 4, "B"))
+    exchange(a, b)
+    expect(a.blocks()[0]!.text.at(-1)).toEqual({ atom: "B", marks: NO_MARKS })
+  })
+})
+
+describe("an edit of the document as it was", () => {
+  test("leaves what came since, and is refused when the site itself changed it since", () => {
+    const [a, b] = pair("one", "two")
+    const { version } = a
+    const id = idAt(a, 0)
+    a.apply(b.edit((draft) => draft.type(id, 0, [span("X")])).ops)
+    a.apply(b.edit((draft) => draft.add(id, [{ attrs: P, text: [span("new")] }])).ops)
+    a.edit((draft) => draft.cut(id, 0, 3), version)
+    expect(texts(a)).toEqual(["X", "new", "two"])
+    exchange(a, b)
+    expect(() => a.edit(() => {}, version)).toThrow(RangeError)
   })
 })
 
 describe("undo", () => {
   test("takes back one's own changes and leaves those of the other, in the same text too", () => {
-    const [a, b] = pair(root(node("p", "word"), node("p", "other")))
-    const typed = type(a, 0, "my word")
+    const [a, b] = pair("word", "other")
+    const id = idAt(a, 0)
+    const typed = a.edit((draft) => draft.type(id, 0, [span("my ")]))
     b.apply(typed.ops)
-    const { ops } = type(b, 0, "my own word")
-    edit(b, (tree) => nodesOf(tree).push(node("p", "theirs")))
+    b.edit((draft) => draft.type(id, 3, [span("own ")]))
     a.apply(b.since())
-    expect(ops.length).toBeGreaterThan(0)
     const { step } = a.undo(typed.step)
-    expect(texts(a)).toEqual(["own word", "other", "theirs"])
+    expect(texts(a)).toEqual(["own word", "other"])
     a.undo(step)
-    expect(texts(a)).toEqual(["my own word", "other", "theirs"])
+    expect(texts(a)).toEqual(["my own word", "other"])
     exchange(a, b)
   })
 
-  test("does not bring back what the other removed too, nor an attribute the other set since", () => {
-    const [a, b] = pair(root(node("p", "one two")))
-    const removed = type(a, 0, "one ")
-    const tagged = edit(a, (tree) => {
-      nodesOf(tree)[0] = { ...tree.nodes[0]!, attrs: { tag: "h1" } }
-    })
-    type(b, 0, "one ")
-    type(b, 0, "one, ")
-    b.apply(a.since())
-    edit(b, (tree) => {
-      nodesOf(tree)[0] = { ...tree.nodes[0]!, attrs: { tag: "h2" } }
-    })
-    a.apply(b.since())
-    a.undo(tagged.step)
-    expect(shown(a).nodes[0]!.attrs).toEqual({ tag: "h2" })
-    a.undo(removed.step)
-    exchange(a, b)
-    expect(texts(a)).toEqual(["one, "])
+  test("does not bring back what the other removed at the same moment, whichever site is the higher", () => {
+    for (const isFirst of [true, false]) {
+      const [a, b] = pair("one two three")
+      const id = idAt(a, 0)
+      const steps = [a, b].map((one) =>
+        one.edit((draft) => {
+          draft.cut(id, 4, 8)
+          draft.set(id, { tag: one.site })
+        }),
+      )
+      exchange(a, b)
+      const [mine, theirs] = isFirst ? [a, b] : [b, a]
+      const [own, other] = isFirst ? steps : steps.toReversed()
+      mine.undo(own!.step)
+      expect([texts(mine), mine.blocks()[0]!.attrs.tag]).toEqual([["one three"], theirs.site])
+      exchange(a, b)
+      theirs.undo(other!.step)
+      expect([texts(theirs), theirs.blocks()[0]!.attrs.tag]).toEqual([["one two three"], "p"])
+      exchange(a, b)
+    }
+  })
+
+  test("of a split joins, that of a join splits again", () => {
+    const [a] = pair("one two", "three")
+    const split = a.edit((draft) => draft.split(idAt(a, 0), 4, { attrs: P }))
+    a.undo(split.step)
+    expect(texts(a)).toEqual(["one two", "three"])
+    const joined = a.edit((draft) => draft.join(idAt(a, 1), idAt(a, 0)))
+    expect(texts(a)).toEqual(["one twothree"])
+    a.undo(joined.step)
+    expect(texts(a)).toEqual(["one two", "three"])
+  })
+
+  test("one that names the writes of another site takes nothing back", () => {
+    const [a, b] = pair("one two")
+    const { ops } = a.edit((draft) => draft.cut(idAt(a, 0), 3, 7))
+    b.apply(ops)
+    b.apply([{ s: "x1", l: ops[0]!.l + 1, p: 0, d: a.version, k: "undo", of: [ops[0]!.l] }])
+    expect(b.version.x1).toBe(ops[0]!.l + 2)
+    expect(texts(b)).toEqual(["one"])
   })
 })
 
 describe("changes that come", () => {
-  test("a replica that was away takes in what it missed, and gives what it made meanwhile", () => {
-    const [a, b] = pair(root(node("p", "start")))
-    for (let count = 0; count < 50; count++) type(a, 0, `${texts(a)[0]}${count} `)
-    type(b, 0, "away start")
+  test("a copy that was away takes in what it missed, and gives what it made meanwhile", () => {
+    const [a, b] = pair("start")
+    const id = idAt(a, 0)
+    for (let count = 0; count < 50; count++)
+      a.edit((draft) => draft.type(id, textOf(draft.blocks()[0]!.text).length, [span(".")]))
+    b.edit((draft) => draft.type(id, 0, [span("away ")]))
     const missed = a.since(b.version)
-    expect(missed.length).toBeLessThan(5)
+    expect(missed.length).toBe(1)
     b.apply(missed)
     a.apply(b.since(a.version))
-    expect([a.digest(), texts(a)[0]!.startsWith("away start0 1 ")]).toEqual([b.digest(), true])
+    expect([a.digest(), texts(a)]).toEqual([b.digest(), [`away start${".".repeat(50)}`]])
     expect([crdtCovers(a.version, b.version), a.since(b.version)]).toEqual([true, []])
   })
 
   test("one whose forerunner is missing waits for it", () => {
-    const [a, b] = pair(root(node("p", "x")))
-    const { ops: first } = edit(a, (tree) => nodesOf(tree).push(node("p", "new")))
-    const { ops: second } = type(a, 1, "newer")
-    expect(b.apply(second)).toBe(false)
-    expect(texts(b)).toEqual(["x"])
-    expect(b.apply(first)).toBe(true)
-    expect(b.digest()).toBe(a.digest())
-    expect(b.apply([...first, ...second])).toBe(false)
+    const [a, b] = pair("x")
+    const first = a.edit((draft) => draft.add(idAt(a, 0), [{ attrs: P, text: [span("new")] }]))
+    const second = a.edit((draft) => draft.type(idAt(a, 1), 3, [span("er")]))
+    expect(b.apply(second.ops)).toBe(false)
+    expect([texts(b), b.waiting]).toEqual([["x"], 1])
+    expect(b.apply(first.ops)).toBe(true)
+    expect([b.digest(), b.waiting]).toEqual([a.digest(), 0])
+    expect(b.apply([...first.ops, ...second.ops])).toBe(false)
   })
 
   test("a broken or forged one changes nothing, and those of the others still come in", () => {
-    const [a, b] = pair(root(node("p", "x")))
+    const [a, b] = pair("x")
     const before = a.digest()
-    const id = a.tree().nodes[0]!.id!
-    const head = { s: "evil", l: 1, p: 0 }
+    const id = idAt(a, 0)
+    const head = { s: "evil1", l: 1, p: 0 }
     const broken: unknown[] = [
       null,
       "text",
       [],
       {},
       { ...head, k: "later", id },
-      { ...head, k: "type", id, after: "", t: "" },
-      { ...head, k: "type", id, after: "", t: "\ud800" },
-      { ...head, k: "type", id, after: "nowhere", t: "a" },
-      { ...head, l: 0, k: "gone", id, v: true },
-      { ...head, l: 2 ** 60, k: "gone", id, v: true },
-      { ...head, k: "gone", id: "root", v: true },
-      { ...head, k: "place", id, up: id, pos: "" },
+      { ...head, s: "constructor", k: "undo", of: [] },
+      { ...head, k: "add", at: ["", 0], u: ["a"] },
+      { ...head, k: "add", at: [id, 1], u: [] },
+      { ...head, k: "add", at: [id, 1], u: [""] },
+      { ...head, k: "add", at: [id, 1], u: ["\ud800"] },
+      { ...head, k: "add", at: [id, 1], u: [{ start: { gone: true } }] },
+      { ...head, k: "add", at: [id, 1], u: ["a"], m: { "": 1 } },
+      { ...head, l: 0, k: "undo", of: [] },
+      { ...head, l: 2 ** 60, k: "undo", of: [] },
       { ...head, k: "set", id, a: { tag: "h1" } },
-      { ...head, k: "cut", id, r: [["a"]], v: true },
-      { ...head, k: "mark", id, r: [["0", 1, 1]], g: "", v: [] },
+      { ...head, k: "set", id, a: { kind: ["cell"] } },
+      { ...head, k: "set", id, a: { to: [[id, ""]] } },
+      { ...head, k: "set", id, a: { in: [7] } },
+      { ...head, k: "cut", r: [["a1"]] },
+      { ...head, k: "mark", r: [["0", 1, 1]], g: "", v: [] },
     ]
     expect(broken.filter(isCrdtOp)).toEqual([])
     expect(a.apply(broken)).toBe(false)
-    // Whole ones that name a stamp from the future, a node nobody has, and a range without an end.
-    a.apply([{ ...head, l: 2 ** 50, k: "gone", id, v: true }])
+    a.apply([{ ...head, l: 2 ** 50, k: "cut", r: [["0", 1, 9]] }])
     expect(a.digest()).toBe(before)
+    const d = { "0": a.version["0"]! }
     const odd = [
-      { ...head, k: "place", id: "77@nobody", up: "root", pos: "V" },
-      { ...head, l: 2, p: 2, k: "cut", id, r: [["nobody", 1, Number.MAX_SAFE_INTEGER]], v: true },
-      { ...head, l: 3, p: 3, k: "place", id, up: id, pos: "V" },
+      { ...head, d, k: "add", at: ["77@nobody1", 1], u: ["lost"] },
+      { ...head, l: 5, p: 5, k: "cut", r: [["nobody1", 1, Number.MAX_SAFE_INTEGER]] },
+      { ...head, l: 6, p: 6, k: "set", id, a: { gone: [id], to: [["77@nobody1", "V"]], in: ["77@nobody1"] } },
+      { ...head, l: 7, p: 7, k: "add", at: [id, 1], u: [{ start: {}, of: "77@nobody1", in: "77@nobody1" }] },
     ]
+    expect(odd.every(isCrdtOp)).toBe(true)
     for (const one of [a, b]) one.apply(odd)
-    type(b, 0, "x and more")
+    b.edit((draft) => draft.type(idAt(b, b.blocks().length - 1), 1, [span(" and more")]))
     exchange(a, b)
-    expect(texts(a)).toEqual(["x and more"])
+    expect(texts(a)).toEqual(["x", " and more"])
+  })
+
+  test("one past the bounds is none, and one within them does not hold up the others", () => {
+    const head = { s: "evil1", l: 1, p: 0 }
+    const ranges = (count: number) => Array.from({ length: count }, () => ["0", 1, 9_999_999])
+    const marks = (count: number) => Object.fromEntries(Array.from({ length: count }, (_, index) => [`m${index}`, 1]))
+    const deep = (depth: number): unknown => (depth ? [deep(depth - 1)] : 1)
+    const op = (rest: object) => isCrdtOp({ ...head, ...rest })
+    expect([op({ k: "cut", r: ranges(10_000) }), op({ k: "cut", r: ranges(10_001) })]).toEqual([true, false])
+    const add = (u: unknown[], m = {}) => op({ k: "add", at: ["", 1], u, m })
+    expect([add(["a".repeat(100_000)]), add(["a".repeat(100_000), "b"])]).toEqual([true, false])
+    expect([add(["a"], marks(32)), add(["a"], marks(33))]).toEqual([true, false])
+    expect([add([{ atom: deep(100) }]), add([{ atom: deep(101) }])]).toEqual([true, false])
+    const [a] = pair("a".repeat(60_000))
+    const started = performance.now()
+    a.apply([{ ...head, d: a.version, l: 60_002, k: "cut", r: ranges(10_000) }])
+    expect(texts(a)).toEqual([""])
+    expect(performance.now() - started).toBeLessThan(5000)
   })
 })
 
-test("a sealed node is moved and removed as a whole, and what is in it is not read", () => {
-  const replica = CrdtReplica.from(root(node("chart", "", [node("p", "inside")]), node("p", "after")), "a")
-  const [chart, after] = replica.tree().nodes as [CrdtNode, CrdtNode]
-  const sealed: CrdtNode = { id: chart.id!, attrs: {}, text: [], nodes: [], sealed: true }
-  replica.change({ ...root(after, sealed) })
-  expect(texts(replica.fork("z"))).toEqual(["after", "inside"])
-  replica.change(root(after))
-  expect(texts(replica.fork("z"))).toEqual(["after"])
+test("a place in a text is the one beside its unit after changes of others", () => {
+  const [a, b] = pair("héllo 😀 world")
+  const id = idAt(a, 0)
+  const unit = a.anchor(id, 8)
+  a.apply(b.edit((draft) => draft.type(id, 0, [span("well, ")])).ops)
+  expect(a.place(unit)).toEqual({ id, offset: 14 })
+  a.apply(b.edit((draft) => draft.cut(id, 6, 15)).ops)
+  expect([texts(a), a.place(unit)]).toEqual([["well, world"], { id, offset: 6 }])
+  const split = b.edit((draft) => draft.split(id, 3, { attrs: P }))
+  a.apply(split.ops)
+  expect(a.place(unit)).toEqual({ id: idAt(a, 1), offset: 3 })
+  expect(a.place("77@nobody1")).toBeUndefined()
 })
 
-test("the place in a text is the one beside its unit after changes of others", () => {
-  const [a, b] = pair(root(node("p", "héllo 😀 world")))
-  const { id } = a.tree().nodes[0]!
-  const unit = a.anchor(id!, 8)
-  type(b, 0, "well, héllo 😀 world")
-  a.apply(b.since())
-  expect(a.offset(id!, unit)).toBe(14)
-  expect(a.offset(id!, "")).toBe(0)
-  type(b, 0, "well, world")
-  a.apply(b.since())
-  expect(a.offset(id!, unit)).toBe(6)
+test("a long session keeps its changes near what was typed, and blocks moved to the end again and again short positions", () => {
+  const [a] = pair("", "two")
+  const id = idAt(a, 0)
+  for (let count = 0; count < 2000; count++) a.edit((draft) => draft.type(id, count, [span("abcdefghi "[count % 10]!)]))
+  const typed = a.since({ "0": a.version["0"]! })
+  expect(typed.length).toBeLessThan(10)
+  expect(JSON.stringify(typed).length).toBeLessThan(3000)
+  for (let count = 0; count < 100; count++) a.edit((draft) => draft.move([idAt(a, 0)], undefined))
+  const positions = a
+    .since()
+    .flatMap((op) => (op.k === "set" && op.a.to?.length ? [(op.a.to[0] as string[])[1]!.length] : []))
+  expect(positions.length).toBe(100)
+  expect(Math.max(...positions)).toBeLessThan(60)
 })
 
-test("a long session keeps its changes near what was typed: letters of one site join, and a list that grows at its end keeps short positions", () => {
-  const replica = CrdtReplica.from(root(node("p", "")), "a")
-  let text = ""
-  for (let count = 0; count < 2000; count++) type(replica, 0, (text += "abcdefghi "[count % 10]))
-  expect(replica.length).toBeLessThan(10)
-  expect(JSON.stringify(replica.since()).length).toBeLessThan(3000)
-  for (let count = 0; count < 300; count++) edit(replica, (tree) => nodesOf(tree).push(node("p", "line")))
-  const positions = replica.since().flatMap((op) => ("pos" in op ? [op.pos.length] : []))
-  expect(Math.max(...positions)).toBeLessThan(40)
-  expect(texts(replica.fork("z"))).toEqual(texts(replica))
-})
-
-describe("a copy that was edited without its ids", () => {
-  const body = () => root(node("p", "one two three"), node("h2", "A title here"), node("p", "last words of all"))
-
-  test("is taken in beside what changed since, by each replica as the same changes", () => {
-    const [a, b] = pair(body())
-    const { version } = a
-    type(a, 0, "one two three four")
-    const edited = root(node("p", "new first"), node("h2", "A title here"), node("p", "zero one two three"))
-    const ops = a.merge(edited, version, "v2")
-    expect(b.merge(edited, version, "v2")).toEqual(ops)
-    expect(texts(b)).toEqual(["new first", "A title here", "zero one two three"])
-    exchange(a, b)
-    expect(texts(b)).toEqual(["new first", "A title here", "zero one two three four"])
+test("a value its reader refuses is left out, and the text stays", () => {
+  const [a] = pair("word")
+  const id = idAt(a, 0)
+  a.edit((draft) => {
+    draft.mark(id, 0, 2, "bad", 1)
+    draft.set(id, { onclick: "x" })
   })
+  const [block] = a.blocks(({ key, site }) => site === CRDT_BASE || !["bad", "onclick"].includes(key))
+  expect(block).toEqual({ id, in: "", attrs: P, text: [span("word")] })
+})
 
-  test("changes nothing when its content is the same, whatever the order of its keys and the parts of its texts", () => {
-    const given = root({ ...node("p", [span("a", { link: { href: "/", title: "t" } })]), attrs: { tag: "p", z: 1 } })
-    const other = root({
-      ...node("p", [span("", {}), span("a", { link: { title: "t", href: "/" } })]),
-      attrs: { z: 1, tag: "p" },
-    })
-    expect(crdtContent(other)).toBe(crdtContent(given))
-    const replica = CrdtReplica.from(body(), "a")
-    expect(replica.merge(body(), replica.version, "v2")).toEqual([])
-  })
+test("the words two texts share are matched in their order", () => {
+  const isText = (key: string) => key
+  expect(crdtMatched([..."one two"], [..."one new two"], isText)).toEqual([
+    0,
+    1,
+    2,
+    3,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    4,
+    5,
+    6,
+  ])
 })
