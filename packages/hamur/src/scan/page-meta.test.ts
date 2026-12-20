@@ -7,6 +7,7 @@ import {
   metaEntries,
   metaLiteralsChanged,
   metaLiteralsOf,
+  mergeShellLiterals,
   parentsOf,
   pageRules,
   serverPageOf,
@@ -391,4 +392,14 @@ test("shellLiteralsOf reads what a shell holds, null for a key that is not a lit
   expect(unreadShellKeys(read(`export const meta = { ...base, ${all} }`))).toEqual([])
   expect(unreadShellKeys(read("export const meta = pageMeta()"))).toEqual(["meta"])
   expect(unreadShellKeys(read("export default () => 1"))).toEqual([])
+})
+
+test("a literal before a spread is not in the shell, as the spread may replace it, and one after it is", () => {
+  const read = (source: string) => shellLiteralsOf("/app/pages/a.ts", source, "app/pages/a.ts")
+  const folder = { scripts: false, layout: false }
+  const before = read('export const meta = { scripts: true, document: "embed", ...base }')
+  expect(mergeShellLiterals([before])).toEqual({})
+  expect(mergeShellLiterals([folder, before])).toEqual({ layout: false })
+  const after = read("export const meta = { scripts: false, ...base, scripts: true }")
+  expect(mergeShellLiterals([folder, after])).toEqual({ scripts: true, layout: false })
 })

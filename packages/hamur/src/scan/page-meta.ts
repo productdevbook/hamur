@@ -253,6 +253,8 @@ const SHELL_KEYS = ["head", "layout", "document", "scripts"] as const
 export interface ShellLiterals extends Partial<Record<(typeof SHELL_KEYS)[number], Literal>> {
   /** What else of `meta` may set one of the keys: all of it when it is no object literal, or a spread that not every key follows. */
   open?: "meta" | "a spread in meta"
+  /** The keys whose literal stands before a spread, which may set them to something else. */
+  hidden?: string[]
 }
 
 export function shellLiteralsOf(file: string, source: string, shown: string): ShellLiterals {
@@ -264,6 +266,11 @@ export function shellLiteralsOf(file: string, source: string, shown: string): Sh
       if (key === "...") {
         found.open = "a spread in meta"
         after.clear()
+        for (const name of SHELL_KEYS) {
+          if (found[name] === undefined || found[name] === null) continue
+          delete found[name]
+          ;(found.hidden ??= []).push(name)
+        }
       }
       const known = SHELL_KEYS.find((name) => name === key)
       if (!known) continue
@@ -281,11 +288,11 @@ export function unreadShellKeys(literals: ShellLiterals): string[] {
   return literals.open ? [...keys, literals.open] : keys
 }
 
-/** The `meta` a shell reads of a record: of each key, what the last of `files` that sets it holds, left out when that is not a literal. */
+/** The `meta` a shell reads of a record: of each key, what the last of `files` that sets it holds, left out when that is not a literal or a spread follows it. */
 export function mergeShellLiterals(files: ShellLiterals[]): Record<string, Literal> {
   return Object.fromEntries(
     SHELL_KEYS.flatMap((key) => {
-      const value = files.findLast((literals) => literals[key] !== undefined)?.[key]
+      const value = files.findLast((literals) => literals[key] !== undefined || literals.hidden?.includes(key))?.[key]
       return value === undefined || value === null ? [] : [[key, value]]
     }),
   )
