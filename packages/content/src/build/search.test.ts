@@ -125,3 +125,10 @@ test("on the docs site, search for laye ranks the Layers page first", async () =
     `apps/web search index: ${index.sections.length} sections, ${index.terms.length} terms, ${json.length} bytes JSON, ${Bun.gzipSync(json).length} bytes gzip`,
   )
 })
+
+test("a closed collection has no search index, which is one file for every visitor", () => {
+  const closed: ContentConfig = { collections: { guides: collection({ read: "signedIn" }) } }
+  expect(() => resolveSearch({ collections: ["guides"] }, closed)).toThrow(
+    'content.search.collections[0] "guides" has read "signedIn"; a search index is one file for every visitor',
+  )
+})

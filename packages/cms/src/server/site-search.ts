@@ -5,6 +5,7 @@ import { connection } from "#hamur/cms/publish"
 import { accessFingerprint, collections, maxBytes, siteTenants, tenancy } from "#hamur/cms/search"
 import { baseURL } from "#hamur/cms/tenancy"
 import { useBlob } from "@hamur/blob/server"
+import { appGrant } from "@hamur/content/db"
 import { useDatabase } from "@hamur/db/server"
 import { enqueue, type TaskName } from "hamur/server"
 import { publishedEntries } from "./entries.ts"
@@ -16,7 +17,7 @@ import { sweptTenants } from "./tenants.ts"
 
 /** The file entries of `collection` when it has files and rows, `undefined` for any other collection. */
 export const mixedFiles = async (collection: string) =>
-  store.collections[collection]?.mixed ? await store.entries(collection) : undefined
+  store.collections[collection]?.mixed ? await store.entries(appGrant(collection)) : undefined
 
 /** The app's search indexes of `cms.search.collections`. */
 export const searchIndexes = createSearchIndexes({

@@ -110,3 +110,43 @@ test("the route path of a trailing-slash app is read as the entry's path", async
     setPageSource(source)
   }
 })
+
+test("a page of a closed collection sends a reader who is signed out to the login page, whatever the address", async () => {
+  const source = pageSource()
+  const failing = (status: number) => () => ({
+    path: () => ({ first: () => Promise.reject(Object.assign(new Error("Unauthorized"), { status })) }),
+  })
+  const caught = (path: string, fullPath?: string) =>
+    loadPage("guides", path, fullPath).then(
+      (entry) => entry,
+      (error) => error,
+    )
+  try {
+    setPageSource({ ...source, closed: ["guides"], login: "/login", query: failing(401) as never })
+    expect(await caught("/guides/a", "/guides/a?tab=1")).toMatchObject({
+      to: "/login?redirect=%2Fguides%2Fa%3Ftab%3D1",
+      status: 302,
+    })
+    expect(await caught("/guides/none")).toMatchObject({ to: "/login?redirect=%2Fguides%2Fnone", status: 302 })
+    expect(await caught("/login/", "/login/?redirect=%2Fguides")).toBeNull()
+    setPageSource({ ...source, closed: ["guides"], query: failing(401) as never })
+    expect(await caught("/guides/a")).toBeNull()
+    setPageSource({ ...source, closed: ["guides"], login: "/login", query: failing(500) as never })
+    expect(await caught("/guides/a")).toMatchObject({ status: 500 })
+    setPageSource({ ...source, closed: ["other"], login: "/login", query: failing(401) as never })
+    expect(await caught("/guides/a")).toMatchObject({ status: 401 })
+  } finally {
+    setPageSource(source)
+  }
+})
+
+test("the head of a closed collection's page links no Markdown copy", () => {
+  const source = pageSource()
+  try {
+    setPageSource({ ...source, rawBase: "/", closed: ["guides"] })
+    expect(pageHead({ collection: "guides", path: "/guides/a" } as never)).toEqual({})
+    expect(pageHead({ collection: "docs", path: "/docs/a" } as never).link).toHaveLength(1)
+  } finally {
+    setPageSource(source)
+  }
+})

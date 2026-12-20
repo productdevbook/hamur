@@ -16,7 +16,7 @@ export function useContentPage<N extends CollectionName>(collection: N): UseCont
   const route = useRoute()
   const result = useAsyncData<PageEntry | null>(
     () => pageKey(collection, route.path),
-    () => loadPage(collection, route.path),
+    () => loadPage(collection, route.path, route.fullPath),
   )
   const read = () => settledPage(route.path, { data: result.data, error: result.error, status: result.status })
   useSeoMeta(() => pageSeo(result.status === "success" ? result.data : undefined))

@@ -103,12 +103,17 @@ export interface ContentLoader {
   load(ctx: LoaderContext): Promise<void>
 }
 
+/** Who may read the published entries of a collection: every visitor, who is signed in, or whom the policy action `Cms::view` allows. */
+export type CollectionRead = "everyone" | "signedIn" | "policy"
+
 interface CollectionBase {
   type: "page" | "data"
   /** Validates each entry's frontmatter or data at build; its output replaces the input. */
   schema?: StandardSchemaV1
   /** `false` keeps the collection server-only; default `true`. */
   expose?: boolean
+  /** Who may read the published entries, wherever they show; default `"everyone"`. */
+  read?: CollectionRead
   /** The collection's default order; default the source order. */
   order?: [field: string, direction: "ASC" | "DESC"]
   /** `"db"`: the entries are rows the store of `@hamur/cms` holds, read and written at run time. */

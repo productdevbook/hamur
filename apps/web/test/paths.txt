@@ -1479,6 +1479,8 @@
 /errors/HAMUR_E5396
 /errors/HAMUR_E5397
 /errors/HAMUR_E5398
+/errors/HAMUR_E5399
+/errors/HAMUR_E5400
 /errors/HAMUR_E5401
 /errors/HAMUR_E5402
 /errors/HAMUR_E5403

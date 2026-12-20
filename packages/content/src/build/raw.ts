@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { addTemplate, DiagnosticError, emitPublicAsset, hasModule, useLogger, type HamurContext } from "hamur/kit"
 import { stringifyMarkdown } from "hamur/markdown"
 import { withoutHeadingLinks } from "hamur/markdown/internal"
+import { isOpen } from "../runtime/grant.ts"
 import { rawPath } from "../runtime/raw-path.ts"
 import { leftOut } from "./left-out.ts"
 import { llmsFullText, llmsText, pageUrl } from "../runtime/llms.ts"
@@ -79,13 +80,14 @@ export interface BuiltLlmsSection {
   entries: PageEntry[]
 }
 
-/** Each section's page entries, in the collection's order, which `where` narrows. */
+/** Each section's page entries, in the collection's order, which `where` narrows; none of a collection that not everyone reads. */
 export function llmsSections(
   llms: LlmsOptions,
   config: ContentConfig,
   index: Record<string, ContentEntry[]>,
 ): BuiltLlmsSection[] {
   return llms.sections.map((section) => {
+    if (!isOpen(config.collections[section.collection]!)) return { title: section.title, entries: [] }
     const where = clausesOf(section.where)
     const found = runQuery(
       section.collection,
@@ -225,7 +227,7 @@ export function setupRaw(
     const isPublic = publicIn(hamur)
     if (raw) {
       for (const [name, collection] of Object.entries(config.collections)) {
-        if (collection.type !== "page" || atRunTime(name)) continue
+        if (collection.type !== "page" || atRunTime(name) || !isOpen(collection)) continue
         for (const entry of (entries[name] ?? []) as PageEntry[]) {
           if (!isPublic(entry, rawPath(entry.path))) continue
           const source = await text(entry, rawPath(entry.path))

@@ -15,6 +15,8 @@ export interface ClientCollection extends QueriedCollection {
   expose: boolean
   /** A page of the collection is under a `basicAuth` rule that the query endpoint does not share. */
   basicAuth?: true
+  /** `read` of the collection is not `"everyone"`: the browser always asks the server for it. */
+  closed?: true
   load?: () => Promise<{ default: ContentEntry[] }>
 }
 
@@ -22,11 +24,13 @@ export interface ClientQueryConfig {
   mode: "api" | "local"
   /** `app.baseURL`, present when `content.raw` is on. */
   raw?: string
+  /** `auth.redirect.login`, present when a collection is closed and `@hamur/auth` is in `use`. */
+  login?: string
   collections: Record<string, ClientCollection>
 }
 
 /** `POST <baseURL>_hamur/content/query`; a 400 is the engine's refusal. */
-export async function postQuery(body: { collection: string; query: CollectionQuery }): Promise<unknown> {
+export async function postQuery(body: { collection: string; query: CollectionQuery; signIn?: true }): Promise<unknown> {
   try {
     return await $fetch<unknown>(QUERY_PATH, { method: "POST", body, retry: 0 })
   } catch (error) {
@@ -45,10 +49,11 @@ export function forgetChunk(name: string): void {
   for (const cache of caches) cache.delete(name)
 }
 
-/** `queryCollection` in the browser, over the endpoint or the collection's chunk fetched once. */
+/** `queryCollection` in the browser, over the endpoint or the collection's chunk fetched once; with `signIn` the endpoint answers 401 to a reader of a closed collection who is signed out. */
 export function createClientQuery(
   config: ClientQueryConfig,
   post: typeof postQuery = postQuery,
+  signIn = false,
 ): <T = ContentEntry>(name: string) => CollectionQueryBuilder<T> {
   const loaded = new Map<string, Promise<ContentEntry[]>>()
   caches.add(loaded)
@@ -75,6 +80,6 @@ export function createClientQuery(
     const { load } = collection
     if (config.mode === "local" && load)
       return createQuery<T>(async (query) => runQuery(name, collection, await entries(name, load), query))
-    return createQuery<T>((query) => post({ collection: name, query }))
+    return createQuery<T>((query) => post({ collection: name, query, ...(signIn ? { signIn } : {}) }))
   }
 }

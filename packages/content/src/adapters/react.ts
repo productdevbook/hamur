@@ -112,9 +112,9 @@ export function useSearchCollection(
 /** The entry of `collection` whose `path` is the route path, suspending until it loads; throws the 404 when there is none. */
 export function useContentPage<N extends CollectionName>(collection: N): ContentPage<N> {
   checkPageCollection(collection)
-  const { path } = useRoute()
+  const { path, fullPath } = useRoute()
   const { data, error, status } = useAsyncData<PageEntry | null>(pageKey(collection, path), () =>
-    loadPage(collection, path),
+    loadPage(collection, path, fullPath),
   )
   const page = settledPage(path, { data, error, status })
   useSeoMeta(pageSeo(page))

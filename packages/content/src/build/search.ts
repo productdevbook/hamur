@@ -8,6 +8,7 @@ import {
   type HamurContext,
   type ImportHook,
 } from "hamur/kit"
+import { isOpen } from "../runtime/grant.ts"
 import { searchIndexOf } from "../runtime/search-index.ts"
 import type { ContentConfig, ContentEntry, ContentOptions } from "../types.ts"
 import { chunkFile, publicIn } from "./access.ts"
@@ -19,9 +20,10 @@ import { HAMUR_E5324 } from "../diagnostics/HAMUR_E5324.ts"
 import { HAMUR_E5325 } from "../diagnostics/HAMUR_E5325.ts"
 import { HAMUR_E5326 } from "../diagnostics/HAMUR_E5326.ts"
 import { HAMUR_E5394 } from "../diagnostics/HAMUR_E5394.ts"
+import { HAMUR_E5400 } from "../diagnostics/HAMUR_E5400.ts"
 import { buildsRows, dbCollections, rowsOnly } from "./db.ts"
 
-/** `content.search.collections`, each an exposed page collection of `content.config.ts`; with `atRunTime` none with `store: "db"`. */
+/** `content.search.collections`, each an exposed page collection that everyone reads, of `content.config.ts`; with `atRunTime` none with `store: "db"`. */
 export function resolveSearch(
   value: ContentOptions["search"] | undefined,
   config: ContentConfig,
@@ -38,6 +40,12 @@ export function resolveSearch(
     if (atRunTime && collection.store === "db") throw new DiagnosticError(HAMUR_E5394, { index, name })
     if (collection.expose === false) throw new DiagnosticError(HAMUR_E5325, { at })
     if (collection.type !== "page") throw new DiagnosticError(HAMUR_E5326, { at })
+    if (!isOpen(collection))
+      throw new DiagnosticError(HAMUR_E5400, {
+        what: at,
+        read: collection.read!,
+        why: "; a search index is one file for every visitor",
+      })
   })
   return [...new Set(collections as string[])]
 }

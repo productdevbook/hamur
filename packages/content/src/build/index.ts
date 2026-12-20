@@ -13,6 +13,7 @@ import type { Logger, StandardSchemaV1 } from "hamur/server"
 import { ContentError } from "../error.ts"
 import { DEFAULT_CSV, resolveCsv, type CsvOptions } from "../loaders/data.ts"
 import { sourceLoader } from "../loaders/glob.ts"
+import { isOpen } from "../runtime/grant.ts"
 import { generatedIn, setGenerated, type GeneratedField, type LoadedChunk } from "../runtime/generated.ts"
 import { descriptionOf, draftOf, navigationFieldOf, seoOf, titleOf } from "../runtime/page-fields.ts"
 import { dataModule } from "./data-module.ts"
@@ -632,13 +633,14 @@ export function storeModule(
   rows: ReadonlySet<string> = new Set(),
   mixed: ReadonlySet<string> = new Set(),
 ): string {
-  const collections = Object.entries(config.collections).map(([name, { type, expose = true, order }]) => {
+  const collections = Object.entries(config.collections).map(([name, { type, expose = true, order, read }]) => {
     if (rows.has(name))
       return `  ${JSON.stringify(name)}: ${JSON.stringify({ type, expose, ...(order ? { order } : {}), store: "db" })},`
     const meta = JSON.stringify({
       type,
       expose,
       ...(order ? { order } : {}),
+      ...(isOpen({ read }) ? {} : { read }),
       ...(mixed.has(name) ? { mixed: true } : {}),
     }).slice(0, -1)
     const ranges = chunks?.[name]

@@ -12,7 +12,7 @@ export function injectContentPage<N extends CollectionName>(collection: N): Sign
   const route = injectRoute()
   const result = injectAsyncData<PageEntry | null>(
     () => pageKey(collection, route().path),
-    () => loadPage(collection, route().path),
+    () => loadPage(collection, route().path, route().fullPath),
   )
   const settled = computed(() => {
     const read = result.snapshot()
