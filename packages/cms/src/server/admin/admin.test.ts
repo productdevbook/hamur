@@ -229,7 +229,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       for (const user of ["cy", "dee"])
         for (const init of [{}, { method: "DELETE", json: { status: "all" } }])
           expect(await ask(user, "forms/contact", init)).toEqual([403, FORBIDDEN])
-      expect(await ask("bob", "forms/contact")).toMatchObject([200, { items: [{ id: "m2" }, { id: "m1" }] }])
+      expect(await ask("bob", "forms/contact")).toMatchObject([
+        200,
+        {
+          items: [{ id: "m2" }, { id: "m1" }],
+          room: { form: { count: 2, max: 10_000 }, site: { count: 2, max: 50_000 } },
+        },
+      ])
       expect(await ask("bob", "forms/contact/m1", { method: "PATCH", json: { status: "done" } })).toEqual([
         200,
         { id: "m1", status: "done" },
@@ -257,7 +263,14 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
 
     test("the address of the forms' mail is saved by an admin of an app with mail, and shown to no one else", async () => {
       await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values ('a', 'a', 'A', 'free', 'active', '{}', ${at(0)})`
-      const save = async (formsTo: unknown, version: number, given: Partial<AdminDeps> = { mail: async () => {} }) => {
+      const save = async (
+        formsTo: unknown,
+        version: number,
+        given: Partial<AdminDeps> = {
+          mail: async () => {},
+          users: () => [{ id: "ada", email: "owner@a.test", emailVerified: true }],
+        },
+      ) => {
         const event = request("/admin/api/settings", { method: "PATCH", user: "ada", json: { version, formsTo } })
         const response = await answerAdminApi(event, { ...deps, ...given })
         return [response.status, await response.json()]
@@ -267,6 +280,13 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         { message: "settings.formsTo needs @hamur/mail in the app" },
       ])
       expect((await save("a@a.test, b@b.test", 0))[0]).toBe(422)
+      expect(await save("other@a.test", 0)).toEqual([
+        422,
+        {
+          message:
+            'settings.formsTo must be the verified email of a member of this site who may read the messages of its forms (got "other@a.test")',
+        },
+      ])
       expect(await save("owner@a.test", 0)).toMatchObject([200, { version: 1, formsTo: "owner@a.test" }])
       const read = async (user: string) => (await api("settings", { user })).json()
       expect(await read("ada")).toMatchObject({ formsTo: "owner@a.test" })

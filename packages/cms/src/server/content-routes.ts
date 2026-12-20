@@ -439,7 +439,7 @@ export const cmsForm = defineHandler({
     tags: ["cms"],
     summary: "Send a message with a form",
     description:
-      "Stores what a visitor sends with a form of the site: an object of its fields, or the fields of an HTML form. A browser that posts the form itself, whose `Accept` has `text/html`, is answered with a page. At most 64 KB, and five a minute from one address.",
+      "Stores what a visitor sends with a form of the site: an object of its fields, or the fields of an HTML form. A browser that posts the form itself, whose `Accept` has `text/html`, is answered with a page. At most 64 KB, and five a minute and fifty a day from one sender.",
     operationId: "sendCmsForm",
     requestBody: {
       required: true,
@@ -457,14 +457,14 @@ export const cmsForm = defineHandler({
       413: refusal("The body is over 64 KB"),
       415: refusal("The body is not application/json or the fields of a form"),
       422: { description: "The message does not pass the form", ...content(INVALID) },
-      429: refusal("More than five a minute"),
+      429: refusal("More than five a minute or fifty a day"),
       503: refusal("The site is suspended, or the form takes no messages at the moment"),
     },
   },
   handler: (_, { event }) => formsApi(event),
 })
 
-/** The page a browser without a script is led to once its message is stored. */
+/** The page a browser without a script is led to once its message is stored; without `sent`, the entry of a collection named `forms`. */
 export const cmsFormThanks = defineHandler({
   route: "/api/_cms/forms/:form",
   method: "GET",

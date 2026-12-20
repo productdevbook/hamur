@@ -50,6 +50,7 @@
       "@hamur/notifications/server": ["../packages/notifications/src/server/index.ts"],
       "@hamur/cms": ["../packages/cms/src/index.ts"],
       "@hamur/cms/server": ["../packages/cms/src/server/index.ts"],
+      "@hamur/cms/html": ["../packages/cms/src/adapters/html.ts"],
       "@hamur/cms/client": ["../packages/cms/src/client/index.ts"],
       "@hamur/ui-web/*": ["../packages/cms/admin/elements.d.ts"],
       "@hamur/adapter-*": ["../packages/adapter-*/src/index.ts"]

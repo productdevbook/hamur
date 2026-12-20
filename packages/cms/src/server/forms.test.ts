@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
+import { useCmsPolicies } from "../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../tests/utils/own-database.ts"
 import openBunSql from "../../../db/src/connectors/bun-sql.ts"
 import openBunSqlite from "../../../db/src/connectors/bun-sqlite.ts"
@@ -11,6 +12,7 @@ import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
+import { setAuthz } from "../../../hamur/src/server/authz/define.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
 import { memoryDriver } from "../../../hamur/src/server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage, useStorage } from "../../../hamur/src/server/storage/index.ts"
@@ -26,14 +28,15 @@ import {
   updateCollection,
   type CollectionWriter,
 } from "./collections.ts"
-import { checkFormsTo } from "./forms-to.ts"
+import { FORM_MAX } from "./form-room.ts"
+import { checkFormsTo, refuseFormsTo } from "./forms-to.ts"
 import { createFormsApi } from "./forms-api.ts"
 import {
   deleteSubmissions,
-  FORM_MAX,
   listSubmissions,
   markSubmission,
   purgeSubmissions,
+  readRoom,
   SUBMISSIONS_PAGE,
 } from "./submissions.ts"
 
@@ -57,6 +60,12 @@ const SCHEMA = {
 }
 
 let db: Database
+const USERS = [
+  { id: "ada", email: "Owner@a.test", emailVerified: true },
+  { id: "bob", email: "bob@a.test", emailVerified: false },
+  { id: "cy", email: "cy@a.test", emailVerified: true },
+  { id: "eve", email: "eve@b.test", emailVerified: true },
+]
 let mails: Array<Parameters<NonNullable<AdminDeps["mail"]>>[0]> = []
 let later: Array<() => Promise<void>> = []
 
@@ -65,6 +74,7 @@ const deps = {
   db: () => db,
   tenant: (event) => event.request.headers.get("x-tenant") ?? "a",
   site: () => ({ origin: SITE, name: "Site A" }),
+  users: (ids) => USERS.filter(({ id }) => ids.includes(id)),
   mail: async (message) => void mails.push(message),
 } as Partial<AdminDeps> as AdminDeps
 
@@ -100,7 +110,12 @@ async function send(
     },
     ...(method === "GET" ? {} : { body: json === undefined ? body : JSON.stringify(json) }),
   })
-  const api = createFormsApi({ deps: given, baseURL: "/", later: (_, run) => void later.push(run) })
+  const api = createFormsApi({
+    deps: given,
+    baseURL: "/",
+    later: (_, run) => void later.push(run),
+    entries: async () => Response.json({ entry: name }),
+  })
   const response = await api(createEvent(request, { address, params: { form: name } }))
   for (const run of later.splice(0)) await run()
   return response
@@ -123,8 +138,19 @@ const migrationsOf = async (dialect: Dialect) => {
 }
 
 const silent = { dev: false, warn: () => {} }
-beforeAll(() => configureAppKey(btoa("k".repeat(32)), silent))
-afterAll(() => configureAppKey(undefined, silent))
+beforeAll(async () => {
+  await configureAppKey(btoa("k".repeat(32)), silent)
+  await useCmsPolicies({
+    database: () => db,
+    user: async () => undefined,
+    tenant: deps.tenant,
+    files: { collections: [], files: async () => [] },
+  })
+})
+afterAll(async () => {
+  setAuthz(undefined)
+  await configureAppKey(undefined, silent)
+})
 
 function suite(
   name: string,
@@ -157,8 +183,17 @@ function suite(
       setSystemTime(NOW)
       mails = []
       await useStorage("ratelimit").clear()
-      for (const table of ["cms_tenants", "cms_entries", "cms_audit", "cms_collections", "cms_submissions"])
+      for (const table of [
+        "cms_tenants",
+        "cms_entries",
+        "cms_audit",
+        "cms_collections",
+        "cms_submissions",
+        "cms_usage",
+        "cms_memberships",
+      ])
         await db.exec(`delete from ${table}`)
+      await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'ada', 'admin', ${NOW}), ('a', 'bob', 'admin', ${NOW}), ('a', 'cy', 'author', ${NOW}), ('b', 'eve', 'admin', ${NOW})`
       await addForm()
     })
 
@@ -172,7 +207,7 @@ function suite(
       })
       expect([posted.status, posted.headers.get("location")]).toEqual([
         303,
-        "/api/_cms/forms/contact?back=%2Fcontact%3Ffrom%3Dmenu",
+        "/api/_cms/forms/contact?sent=1&back=%2Fcontact%3Ffrom%3Dmenu",
       ])
       const rows = await stored()
       expect(rows).toHaveLength(2)
@@ -181,7 +216,7 @@ function suite(
         status: "new",
         data: { message: "One\nTwo", seats: 3, topics: ["sales", "help"], news: false },
       })
-      const thanks = await send("contact", { method: "GET", path: "?back=%2Fcontact%3Ffrom%3Dmenu" })
+      const thanks = await send("contact", { method: "GET", path: "?sent=1&back=%2Fcontact%3Ffrom%3Dmenu" })
       expect([thanks.status, thanks.headers.get("cache-control")]).toEqual([200, "private, no-store"])
       expect(await thanks.text()).toContain('<a href="/contact?from=menu">Back to the page</a>')
     })
@@ -197,6 +232,24 @@ function suite(
       expect((await send("contact", { json: { message: "Number 5" }, address: "203.0.113.2" })).status).toBe(201)
       setSystemTime(new Date(NOW.getTime() + 60_000))
       expect((await send("contact", { json: { message: "Number 6" } })).status).toBe(201)
+    })
+
+    test("a sender posts 50 a day, and the addresses of one IPv6 network are one sender", async () => {
+      const post = (at: number, address: string) => {
+        setSystemTime(new Date(NOW.getTime() + at * 60_000))
+        return send("contact", { json: { message: `Number ${at}` }, address })
+      }
+      for (let at = 0; at < 5; at++)
+        expect((await send("contact", { json: { message: `${at}` }, address: `2001:db8:1:2::${at + 1}` })).status).toBe(
+          201,
+        )
+      expect((await send("contact", { json: { message: "5" }, address: "2001:db8:1:2:a:b:c:d" })).status).toBe(429)
+      expect((await send("contact", { json: { message: "5" }, address: "2001:db8:1:3::1" })).status).toBe(201)
+      for (let at = 1; at <= 45; at++) expect((await post(at, `2001:db8:1:2::${at}`)).status).toBe(201)
+      expect((await post(46, "2001:db8:1:2::1")).status).toBe(429)
+      expect((await post(46, "203.0.113.1")).status).toBe(201)
+      setSystemTime(new Date(NOW.getTime() + DAY))
+      expect((await send("contact", { json: { message: "Next" }, address: "2001:db8:1:2::1" })).status).toBe(201)
     })
 
     test("a filled honeypot, another origin, another type, a large body and an unknown form store nothing", async () => {
@@ -269,7 +322,7 @@ function suite(
 
     test("the way back is a path of the site alone", async () => {
       for (const back of ["//evil.test", "/\\evil.test", "https://evil.test/", "javascript:alert(1)", "/a\nb"]) {
-        const page = await send("contact", { method: "GET", path: `?back=${encodeURIComponent(back)}` })
+        const page = await send("contact", { method: "GET", path: `?sent=1&back=${encodeURIComponent(back)}` })
         expect(await page.text()).not.toContain("<a ")
       }
       const posted = await send("contact", { form: { message: "Hi" }, headers: { referer: "https://evil.test/x" } })
@@ -323,7 +376,7 @@ function suite(
         [],
         [{ status: "new", data: { message: "To b" } }],
       ])
-      const [{ id }] = (await listSubmissions({ db, tenant: "b" }, "contact")).items as [{ id: string }]
+      const [{ id }] = (await listSubmissions({ db, tenant: "b" }, "contact")).items as unknown as [{ id: string }]
       const a = { db, tenant: "a" }
       await expect(markSubmission(a, "contact", id, "spam")).rejects.toMatchObject({ status: 404 })
       await expect(deleteSubmissions(a, "ada", "contact", { id })).rejects.toMatchObject({ status: 404 })
@@ -347,25 +400,59 @@ function suite(
         status: 409,
         message: 'the form "contact" holds 1 message; delete every message first',
       })
-      const rows = Array.from(
-        { length: FORM_MAX - 1 },
-        (_, index) => `('a', 'x${index}', 'contact', '{}', '2026-01-01 00:00:00')`,
-      )
-      for (let from = 0; from < rows.length; from += 1000)
-        await db.exec(
-          `insert into cms_submissions (tenant_id, id, form, data, created_at) values ${rows.slice(from, from + 1000).join(", ")}`,
+      await mailTo("owner@a.test")
+      let held = 1
+      const fillTo = async (count: number) => {
+        const rows = Array.from(
+          { length: count - held },
+          (_, index) => `('a', 'x${held + index}', 'contact', '{}', '2026-01-01 00:00:00')`,
         )
+        for (let from = 0; from < rows.length; from += 1000)
+          await db.exec(
+            `insert into cms_submissions (tenant_id, id, form, data, created_at) values ${rows.slice(from, from + 1000).join(", ")}`,
+          )
+        held = count
+      }
+      let sender = 0
+      const post = async () => {
+        const { status } = await send("contact", {
+          json: { message: `Message ${sender}` },
+          address: `203.0.113.${(sender += 1)}`,
+        })
+        if (status === 201) held++
+        return status
+      }
+      const told = () => mails.map(({ subject }) => subject).filter((subject) => !subject.includes("new message"))
+      await fillTo(FORM_MAX * 0.8 - 2)
+      expect([await post(), told()]).toEqual([201, []])
+      const nearly = "Contact: 80 % full on Site A"
+      expect([await post(), told()]).toEqual([201, [nearly]])
+      expect([await post(), told()]).toEqual([201, [nearly]])
+      await fillTo(FORM_MAX - 1)
+      const full = [nearly, "Contact: full on Site A"]
+      expect([await post(), told()]).toEqual([201, full])
+      const refused = mails.length
+      for (let at = 0; at < 3; at++) expect(await post()).toBe(503)
+      expect(mails).toHaveLength(refused)
       expect(await answered(send("contact", { json: { message: "More" } }))).toEqual([
         503,
         { message: "This form takes no messages at the moment" },
       ])
+      expect(await readRoom({ db, tenant: "a" }, "contact")).toEqual({
+        form: { count: FORM_MAX, max: FORM_MAX },
+        site: { count: FORM_MAX, max: 50_000 },
+      })
+      const { items } = await listSubmissions({ db, tenant: "a" }, "contact")
+      expect(items).toHaveLength(SUBMISSIONS_PAGE)
       expect(await deleteSubmissions({ db, tenant: "a" }, "ada", "contact", {})).toEqual({ deleted: FORM_MAX })
       const audit = await db.sql<{
         user_id: string
         collection: string
       }>`select user_id, collection from cms_audit where action = 'submission:delete'`
       expect(audit).toEqual([{ user_id: "ada", collection: "contact" }])
-      expect((await send("contact", { json: { message: "More" } })).status).toBe(201)
+      expect([await post(), told()]).toEqual([201, full])
+      const marks = await db.sql<{ value: number | string }>`select value from cms_usage where tenant_id = 'a'`
+      expect(marks.map(({ value }) => Number(value))).toEqual([0])
       await deleteSubmissions({ db, tenant: "a" }, "ada", "contact", {})
       expect(await deleteCollection(writer(), "contact", 1)).toEqual({ name: "contact" })
     })
@@ -408,11 +495,74 @@ function suite(
       expect(errors).toEqual([])
     })
 
-    test("a form stays one and takes the fields a visitor can fill, and no collection is named forms", async () => {
-      await expect(addForm("forms")).rejects.toMatchObject({
-        status: 409,
-        message: "forms is the address the forms post to; choose another name",
-      })
+    test("the purge removes more than one statement takes, and a run that is stopped leaves the rest to the next", async () => {
+      const rows = Array.from(
+        { length: 200 },
+        (_, index) => `('${index % 2 ? "a" : "b"}', 'x${index}', 'contact', '{}', '2025-01-01 00:00:00')`,
+      )
+      await db.exec(`insert into cms_submissions (tenant_id, id, form, data, created_at) values ${rows.join(", ")}`)
+      const left = async () =>
+        Number(
+          (await db.first<{ left_over: number | string }>`select count(*) as left_over from cms_submissions`)!
+            .left_over,
+        )
+      const run = { db, now: NOW, log: { error: (error: unknown) => expect(error).toBeUndefined() } }
+      let reads = 0
+      const signal = {
+        get aborted() {
+          return reads++ > 0
+        },
+      } as AbortSignal
+      await purgeSubmissions({ ...run, signal })
+      expect(await left()).toBe(110)
+      await purgeSubmissions(run)
+      expect(await left()).toBe(0)
+    })
+
+    test("with tenants the mail goes to the verified email of a member who may read the messages alone, when it is saved and when it is sent", async () => {
+      const event = (tenant: string) => createEvent(new Request(SITE, { headers: { "x-tenant": tenant } }))
+      await refuseFormsTo(event("a"), deps, "owner@a.test")
+      for (const address of ["bob@a.test", "cy@a.test", "eve@b.test", "victim@c.test"])
+        await expect(refuseFormsTo(event("a"), deps, address)).rejects.toMatchObject({
+          status: 422,
+          message: `settings.formsTo must be the verified email of a member of this site who may read the messages of its forms (got "${address}")`,
+        })
+      await refuseFormsTo(event("base"), deps, "victim@c.test")
+      const tenancy = { baseDomain: "sites.test" } as AdminDeps["tenancy"]
+      await expect(
+        refuseFormsTo(event("base"), { ...deps, tenancy } as AdminDeps, "victim@c.test"),
+      ).rejects.toMatchObject({ status: 422 })
+
+      await mailTo("owner@a.test")
+      expect((await send("contact", { json: { message: "One" } })).status).toBe(201)
+      expect(mails).toHaveLength(1)
+      await db.run`update cms_memberships set role = 'author' where user_id = 'ada'`
+      expect((await send("contact", { json: { message: "Two" } })).status).toBe(201)
+      await db.run`delete from cms_memberships where user_id = 'ada'`
+      expect((await send("contact", { json: { message: "Three" } })).status).toBe(201)
+      expect(mails).toHaveLength(1)
+      expect(await stored()).toHaveLength(3)
+    })
+
+    test("a collection named forms is made, and its entries are read where the forms post to", async () => {
+      await createCollection(
+        writer(),
+        "forms",
+        collectionInput({ type: "data", schema: { type: "object", properties: {} } }, "name"),
+      )
+      for (const path of ["", "?drafts=1"])
+        expect(await answered(send("contact", { method: "GET", path }))).toEqual([200, { entry: "contact" }])
+      const thanks = await send("contact", { method: "GET", path: "?sent=1" })
+      expect(await thanks.text()).toContain("Thank you")
+    })
+
+    test("a form keeps the order of its fields", async () => {
+      const [contact] = await listCollections(db, "a")
+      expect(Object.keys(contact!.schema.properties as object)).toEqual(Object.keys(SCHEMA.properties))
+      expect(contact!.schema).toEqual({ $schema: expect.any(String), ...SCHEMA })
+    })
+
+    test("a form stays one and takes the fields a visitor can fill", async () => {
       const refused = (properties: object) => addForm("other", "a", { ...SCHEMA, required: [], properties })
       for (const field of [
         { type: "string", format: "date-time" },

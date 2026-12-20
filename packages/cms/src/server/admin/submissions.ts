@@ -6,6 +6,7 @@ import {
   isStatus,
   listSubmissions,
   markSubmission,
+  readRoom,
   type SubmissionSite,
   type SubmissionStatus,
 } from "../submissions.ts"
@@ -46,12 +47,11 @@ export async function submissions(
   if (method === "GET") {
     const { searchParams } = new URL(event.request.url)
     const [status, cursor] = [searchParams.get("status"), searchParams.get("cursor")]
-    return answer(
-      await listSubmissions(site, form, {
-        ...(status ? { status: statusOf(status) } : {}),
-        ...(cursor ? { cursor } : {}),
-      }),
-    )
+    const page = await listSubmissions(site, form, {
+      ...(status ? { status: statusOf(status) } : {}),
+      ...(cursor ? { cursor } : {}),
+    })
+    return answer({ ...page, room: await readRoom(site, form) })
   }
   if (method !== "DELETE") return answerMessage(404, "Not Found")
   // A body without a status could be a mistake, and it would empty the form.

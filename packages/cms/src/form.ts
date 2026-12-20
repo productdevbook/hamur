@@ -1,7 +1,5 @@
 /** The Markdown name of the block that shows a form, the component `CmsForm`. */
 export const FORM_BLOCK = "cms-form"
-/** The last segment of `/api/_cms/forms`, which takes the posts of forms, so no collection of rows has the name. */
-export const FORMS_NAME = "forms"
 /** A field no visitor sees: a post that fills it comes from a script. */
 export const HONEYPOT = "_website"
 
@@ -83,14 +81,23 @@ export function formProblem(schema: Json): string | undefined {
 
 const numberOf = (value: unknown): number | undefined => (typeof value === "number" ? value : undefined)
 
+const isMultiple = (value: number, of: number): boolean => Math.abs(value / of - Math.round(value / of)) < 1e-9
+
+/** A browser counts the steps of an input from its `min`, a schema from 0: the first multiple is the `min`, or any number passes the input. */
+function stepsOf({ type, minimum, multipleOf }: Json): Pick<FormField, "step" | "min"> {
+  const min = numberOf(minimum)
+  const step = numberOf(multipleOf) ?? (type === "integer" ? 1 : undefined)
+  if (step === undefined) return { step: "any", ...(min === undefined ? {} : { min }) }
+  if (min === undefined || isMultiple(min, step)) return { step, ...(min === undefined ? {} : { min }) }
+  return Number.isInteger(step) ? { step, min: Math.ceil(min / step) * step } : { step: "any", min }
+}
+
 /** The fields of a form in the order of its schema. */
 export function formFields(schema: Json): FormField[] {
   const required = Array.isArray(schema.required) ? schema.required : []
   return propertiesOf(schema).flatMap(([name, field]): FormField[] => {
     const control = controlOf(field)
     if (control === undefined) return []
-    const step =
-      control === "number" ? (numberOf(field.multipleOf) ?? (field.type === "integer" ? 1 : "any")) : undefined
     const options =
       control === "select" ? field.enum : control === "checkboxes" ? (field.items as Json).enum : undefined
     return [
@@ -102,9 +109,8 @@ export function formFields(schema: Json): FormField[] {
         ...(required.includes(name) ? { required: true } : {}),
         ...(options === undefined ? {} : { options: options as string[] }),
         ...defined({
-          min: numberOf(field.minimum),
+          ...(control === "number" ? stepsOf(field) : {}),
           max: numberOf(field.maximum),
-          step,
           minLength: numberOf(field.minLength),
           maxLength: numberOf(field.maxLength),
         }),
@@ -134,6 +140,9 @@ function controlNode(field: FormField, values: readonly string[]): FormElement {
   const attributes: Record<string, string | true> = { name, ...(field.required ? { required: true } : {}) }
   for (const key of ["min", "max", "step", "minLength", "maxLength"] as const)
     if (field[key] !== undefined) attributes[key.toLowerCase()] = String(field[key])
+  // Without a `min` a browser counts the steps from the value, so a refused one would keep the right ones out.
+  if (typeof field.step === "number" && field.min === undefined && value && !isMultiple(Number(value), field.step))
+    attributes.step = "any"
   if (control === "textarea") {
     const rows = { ...attributes, rows: "6" }
     return value === undefined ? ["textarea", rows] : ["textarea", rows, value]

@@ -33,18 +33,23 @@ function eachForm(value: unknown, change: (props: Json) => Json, depth = 0): unk
 export async function withForms<T extends object>(
   entries: readonly T[],
   { baseURL, read }: { baseURL: string; read(): Promise<readonly SiteCollection[]> },
+  plain: WeakSet<object> = new WeakSet(),
 ): Promise<T[]> {
-  let found = false
-  for (const entry of entries)
+  for (const entry of entries) {
+    if (plain.has(entry)) continue
+    let found = false
     eachForm(entry, (props) => {
       found = true
       return props
     })
-  if (!found) return [...entries]
-  const forms = new Map((await read()).filter(({ schema }) => isForm(schema)).map((form) => [form.name, form]))
-  const fill = ({ form }: Json): Json => {
-    const own = typeof form === "string" ? forms.get(form) : undefined
-    return own ? { form, action: formAction(baseURL, own.name), fields: formFields(own.schema) } : { form }
+    if (!found) plain.add(entry)
   }
-  return entries.map((entry) => eachForm(entry, fill) as T)
+  if (entries.every((entry) => plain.has(entry))) return [...entries]
+  const forms = new Map((await read()).filter(({ schema }) => isForm(schema)).map((form) => [form.name, form]))
+  const fill = ({ action: _action, fields: _fields, ...props }: Json): Json => {
+    const { form } = props
+    const own = typeof form === "string" ? forms.get(form) : undefined
+    return own ? { ...props, action: formAction(baseURL, own.name), fields: formFields(own.schema) } : props
+  }
+  return entries.map((entry) => (plain.has(entry) ? entry : (eachForm(entry, fill) as T)))
 }

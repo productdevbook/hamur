@@ -6,7 +6,7 @@ An editor makes a form in the admin and puts it on a page. A visitor needs no sc
 
 @include samples/cms/app/components/content/CmsForm.ts
 
-2. Add `@hamur/mail` if the messages should reach your inbox, and tell Hamur about your proxy if there is one. The limit of five posts a minute is counted by the visitor's address. Leave `server.requestIP` out when no proxy stands in front, or a visitor could claim any address:
+2. Add `@hamur/mail` if the messages should reach your inbox, and tell Hamur about your proxy if there is one. The limits of five posts a minute and fifty a day are counted by the visitor's address. Leave `server.requestIP` out when no proxy stands in front, or a visitor could claim any address:
 
 @include samples/cms/forms-config.ts
 
@@ -14,9 +14,9 @@ An editor makes a form in the admin and puts it on a page. A visitor needs no sc
 
 4. Open the page that should show it, add the block `CmsForm`, write `contact` in its field "Form" and publish. In Markdown the block is `::cms-form{form="contact"}` with `::` on the next line.
 
-5. On `/admin/settings`, write your address in "Send form messages to".
+5. On `/admin/settings`, write your address in "Send form messages to". In an app with tenants it must be the verified email of a member who may read the messages.
 
-The messages are under `contact` in the admin, where you mark them done or spam and delete them. They are personal data: admins and editors read them, they go after a year by themselves, and spam after 30 days.
+The messages are under `contact` in the admin, where you mark them done or spam and delete them. They are personal data: admins and editors read them, they go after a year by themselves, and spam after 30 days. A form holds 10,000: you get a mail at 80 % and one when it is full, and then it takes no more until you delete some.
 
 The form is a plain `<form class="cms-form">`, so style it with your own CSS. A browser shows a short page of thanks after the post. For an answer in your own page, send the fields yourself and read the JSON:
 

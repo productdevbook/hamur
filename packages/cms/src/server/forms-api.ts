@@ -14,9 +14,10 @@ import type { AdminDeps } from "./admin/types.ts"
 import { answerMessage, sameOrigin } from "./admin/write.ts"
 import { listCollections, type SiteCollection } from "./collections.ts"
 import { isTrapped, readFormInput } from "./form-input.ts"
-import { mailSubmission } from "./form-mail.ts"
+import { mailSubmission, tellRoom } from "./form-mail.ts"
 import { backOf, formAction, formPage, refusalPage, thanksPage } from "./form-page.ts"
 import { SUSPENDED } from "./request.ts"
+import { senderOf } from "./sender.ts"
 import { READ_ONLY, refuseSuspended, writeDeps } from "./site-writes.ts"
 import { noForm, storeSubmission } from "./submissions.ts"
 
@@ -29,13 +30,20 @@ export interface FormsApiOptions {
   baseURL: string
   /** Runs what waits for the answer; default `after` of the request. */
   later?(event: HamurEvent, run: () => Promise<void>): void
+  /** Answers a `GET` that asks for no page of this API: the entry of a collection of the site named `forms`. */
+  entries(event: HamurEvent): Promise<Response>
 }
 
-const limit = rateLimit({
-  limit: 5,
-  window: 60,
-  key: ({ event }) => `${FORM_BLOCK}:${getRequestIP(event) ?? "unknown"}`,
-})
+const visitorOf = (event: HamurEvent): string | undefined => {
+  const address = getRequestIP(event)
+  return address === undefined ? undefined : senderOf(address)
+}
+
+/** What one sender may post to the forms of a site, refused posts too. */
+const LIMITS = [
+  rateLimit({ limit: 5, window: 60, key: ({ event }) => `${FORM_BLOCK}:${visitorOf(event) ?? "unknown"}` }),
+  rateLimit({ limit: 50, window: 86_400, key: ({ event }) => `${FORM_BLOCK}:day:${visitorOf(event) ?? "unknown"}` }),
+]
 
 const typeOf = ({ request }: HamurEvent) =>
   (request.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase()
@@ -65,9 +73,9 @@ async function bodyOf(event: HamurEvent): Promise<FormData | Record<string, unkn
 /**
  * `POST /api/_cms/forms/<form>`: stores what a visitor sends with a form of the site and mails it. It asks for no session and no token, so
  * the page with the form can be cached for everyone: a request of another site is refused by its origin, a script by the field no visitor
- * sees, and one address sends five a minute. A browser that posts the form itself is answered with a page, anything else with JSON.
+ * sees, and one sender posts five a minute and fifty a day. A browser that posts the form itself is answered with a page, anything else with JSON.
  */
-export function createFormsApi({ deps, baseURL, later = after }: FormsApiOptions) {
+export function createFormsApi({ deps, baseURL, later = after, entries }: FormsApiOptions) {
   const formOf = async (event: HamurEvent, name: string): Promise<SiteCollection> => {
     const made = await listCollections(deps.db(), deps.tenant(event), deps.appCollections)
     const form = made.find((collection) => collection.name === name)
@@ -77,13 +85,13 @@ export function createFormsApi({ deps, baseURL, later = after }: FormsApiOptions
 
   const post = async (event: HamurEvent, name: string, isPage: boolean): Promise<Response> => {
     if (!sameOrigin(event)) throw createError({ status: 403, message: "Cross-origin request blocked" })
-    await limit({ event, input: undefined, context: {}, next: async () => undefined })
+    for (const limit of LIMITS) await limit({ event, input: undefined, context: {}, next: async () => undefined })
     const body = await bodyOf(event)
     if (isTrapped(body)) throw createError({ status: 400, message: "The message was not taken" })
     const form = await formOf(event, name)
     const back = cameFrom(event)
     const action = formAction(baseURL, name)
-    const query = back === undefined ? "" : `?back=${encodeURIComponent(back)}`
+    const query = back === undefined ? "" : `back=${encodeURIComponent(back)}`
     const { data, issues, values } = await readFormInput(form.schema, body)
     if (issues.length) {
       if (!isPage)
@@ -93,18 +101,22 @@ export function createFormsApi({ deps, baseURL, later = after }: FormsApiOptions
         )
       const texts = Object.fromEntries(issues.toReversed().map(({ path, message }) => [path[0] ?? "", message]))
       const isOld = issues.some(({ message }) => message === "Unknown field")
-      return formPage(form, `${action}${query}`, { values, issues: texts }, isOld, back)
+      return formPage(form, query ? `${action}?${query}` : action, { values, issues: texts }, isOld, back)
     }
     await refuseSuspended(event, deps)
-    const stored = await storeSubmission(
+    const { result, room, told } = await storeSubmission(
       { db: writeDeps(event, deps).db(), tenant: deps.tenant(event) },
-      { form: name, data, address: getRequestIP(event), secret: await derivedCode("hamur-cms-form") },
+      { form: name, data, address: visitorOf(event), secret: await derivedCode("hamur-cms-form") },
     )
-    if (stored === "stored") later(event, () => mailSubmission(event, deps, form, data))
+    later(event, async () => {
+      if (result === "stored") await mailSubmission(event, deps, form, data)
+      await tellRoom(event, deps, form, room, told)
+    })
+    if (result === "full") throw createError({ status: 503, message: "This form takes no messages at the moment" })
     return isPage
       ? new Response(null, {
           status: 303,
-          headers: { location: `${action}${query}`, "cache-control": "private, no-store" },
+          headers: { location: `${action}?sent=1${query && `&${query}`}`, "cache-control": "private, no-store" },
         })
       : Response.json({ form: name }, { status: 201, headers: { "cache-control": "private, no-store" } })
   }
@@ -112,6 +124,7 @@ export function createFormsApi({ deps, baseURL, later = after }: FormsApiOptions
   return async (event: HamurEvent): Promise<Response> => {
     const name = String(event.params.form ?? "")
     const isPost = event.request.method === "POST"
+    if (!isPost && !event.url.searchParams.has("sent")) return entries(event)
     const isPage =
       !isPost || (isFormType(typeOf(event)) && (event.request.headers.get("accept") ?? "").includes("text/html"))
     try {
@@ -122,10 +135,6 @@ export function createFormsApi({ deps, baseURL, later = after }: FormsApiOptions
       if (!isHamurError(error)) throw error
       const isSuspended = error.message === READ_ONLY
       const [status, message] = isSuspended ? [503, SUSPENDED] : [error.status, error.message]
-      if (status === 503 && !isSuspended)
-        event.log
-          .child({ name: "cms" })
-          .warn(`cms: the form ${JSON.stringify(name)} of ${deps.tenant(event)} is full; delete messages in the admin`)
       return isPage ? refusalPage(status, message, cameFrom(event)) : answerMessage(status, message)
     }
   }

@@ -1,8 +1,15 @@
 import type { Database } from "@hamur/db"
 import { createError, defineCachedFunction, revalidateTag, useLogger } from "hamur/server"
-import { formProblem, FORMS_NAME, isForm } from "../form.ts"
+import { formProblem, isForm } from "../form.ts"
 import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
-import { currentSchema, DRAFT, pageSchemaProblem, schemaProblem, type JsonSchema } from "./json-schema.ts"
+import {
+  currentSchema,
+  DRAFT,
+  orderedSchema,
+  pageSchemaProblem,
+  schemaProblem,
+  type JsonSchema,
+} from "./json-schema.ts"
 import { MEDIA_NAME } from "./media-url.ts"
 import { bindAs, bindJson, readJson, statement, type Bind, type Dialect } from "./publish.ts"
 import { SINGLETON_ID } from "./singletons.ts"
@@ -18,6 +25,10 @@ export interface SiteCollection {
 
 /** `schema` is a word of MySQL's grammar. */
 const SCHEMA = { sqlite: '"schema"', postgres: '"schema"', mysql: "`schema`" } as const
+
+/** The JSON of Postgres and MySQL sorts the keys of an object, so a schema names the order of its fields there. */
+const bindSchema = (bind: Bind, dialect: Dialect, schema: JsonSchema): string =>
+  bindJson(bind, dialect, dialect === "sqlite" ? schema : orderedSchema(schema))
 
 /** The collections `tenant` made in the admin, by name; one whose name `content.config.ts` (`app`) has come to hold is the app's. */
 export async function listCollections(
@@ -171,14 +182,12 @@ export async function createCollection(
     throw bad(`name must start with a small letter and hold at most 64 letters and digits (got ${shown(name)})`)
   if (name === MEDIA_NAME)
     throw createError({ status: 409, message: "media is the address of the media library; choose another name" })
-  if (name === FORMS_NAME)
-    throw createError({ status: 409, message: "forms is the address the forms post to; choose another name" })
   if (app.includes(name))
     throw createError({ status: 409, message: `${name} is a collection of the app; choose another name` })
   if (singleton) await refuseOthers(writer, name)
   const insert = statement(
     (bind, dialect) =>
-      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindJson(bind, dialect, schema)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
+      `INSERT INTO cms_collections (tenant_id, name, type, singleton, ${SCHEMA[dialect]}, version, created_at, updated_at) VALUES (${bind(tenant)}, ${bind(name)}, ${bind(type)}, ${singleton ? 1 : 0}, ${bindSchema(bind, dialect, schema)}, (SELECT COALESCE(MAX(version), 0) + 1 FROM cms_audit WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND entry_id IS NULL), ${bind(now)}, ${bind(now)})`,
   )
   const id = crypto.randomUUID()
   try {
@@ -293,7 +302,7 @@ export async function updateCollection(
         ? `(singleton = 1 OR NOT EXISTS (SELECT 1 FROM cms_entries WHERE tenant_id = ${bind(tenant)} AND collection = ${bind(name)} AND id <> ${bind(SINGLETON_ID)}))`
         : "1 = 1",
     write: (bind, dialect, now) =>
-      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindJson(bind, dialect, schema)}, version = version + 1, updated_at = ${bind(now)}`,
+      `UPDATE cms_collections SET type = ${bind(type)}, singleton = ${singleton ? 1 : 0}, ${SCHEMA[dialect]} = ${bindSchema(bind, dialect, schema)}, version = version + 1, updated_at = ${bind(now)}`,
   })
   if (!saved) {
     const stored = await storedVersion(writer, name)

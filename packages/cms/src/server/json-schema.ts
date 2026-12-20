@@ -343,19 +343,40 @@ export const jsonSchema = (schema: JsonSchema): StandardSchemaV1 => ({
   },
 })
 
-/** `schema` as it is stored now: an earlier CMS took a rich text field, always an array, with the type `"object"` and keywords `schemaProblem` refuses there. */
+/** The key under which a stored schema names its `properties` in their order; no schema the CMS takes has it. */
+const ORDER = "$order"
+
+/** `schema` and the schemas in it with the order of their fields, for a store that keeps none. */
+export function orderedSchema(schema: JsonSchema): JsonSchema {
+  const ordered = { ...schema }
+  for (const name of ["items", "additionalProperties"])
+    if (isRecord(schema[name])) ordered[name] = orderedSchema(schema[name])
+  if (!isRecord(schema.properties)) return ordered
+  ordered.properties = Object.fromEntries(
+    Object.entries(schema.properties).map(([name, field]) => [name, isRecord(field) ? orderedSchema(field) : field]),
+  )
+  ordered[ORDER] = Object.keys(schema.properties)
+  return ordered
+}
+
+/** `schema` as it is stored now, its fields in their order: an earlier CMS took a rich text field, always an array, with the type `"object"` and keywords `schemaProblem` refuses there. */
 export function currentSchema(schema: JsonSchema): JsonSchema {
   if (schema["x-hamur-cms"] === "markdown" && (schema.type === "object" || schema.type === "array")) {
     const kept = ANY.filter((name) => name !== "enum" && (name !== "default" || Array.isArray(schema.default)))
     return { ...Object.fromEntries(Object.entries(schema).filter(([name]) => kept.includes(name))), type: "array" }
   }
-  const current = { ...schema }
+  const { [ORDER]: order, ...current } = schema
   for (const name of ["items", "additionalProperties"])
     if (isRecord(schema[name])) current[name] = currentSchema(schema[name])
-  if (isRecord(schema.properties))
+  if (isRecord(schema.properties)) {
+    const fields = schema.properties
+    const names = new Set([...(Array.isArray(order) ? order : []), ...Object.keys(fields)].map(String))
     current.properties = Object.fromEntries(
-      Object.entries(schema.properties).map(([name, field]) => [name, isRecord(field) ? currentSchema(field) : field]),
+      [...names]
+        .filter((name) => Object.hasOwn(fields, name))
+        .map((name) => [name, isRecord(fields[name]) ? currentSchema(fields[name]) : fields[name]]),
     )
+  }
   return current
 }
 

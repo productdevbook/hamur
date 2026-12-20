@@ -60,7 +60,7 @@ import {
   type AdminDomain,
 } from "./domains.ts"
 import { isForm } from "../../form.ts"
-import { checkFormsTo } from "../forms-to.ts"
+import { checkFormsTo, refuseFormsTo } from "../forms-to.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { checkWebhooks, webhooksOf } from "../webhooks.ts"
 import { auditQuery, listAudit } from "./audit.ts"
@@ -1066,6 +1066,7 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     if (stored.version !== version) throw settingsChanged(version, stored.version)
     const pages = [...deps.admin.collections, ...made].filter(({ type }) => type === "page").map(({ name }) => name)
     const change = await settingsChange(body, deps, stored, pages)
+    if (change.formsTo) await refuseFormsTo(event, deps, change.formsTo)
     const saved = await saveSettings(db, tenant, access.user, change, stored)
     if (change.feeds) deps.feedsSaved?.(tenant)
     return answer(shownSettings(saved, read))

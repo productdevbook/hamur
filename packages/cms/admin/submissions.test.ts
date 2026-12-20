@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { JSDOM } from "jsdom"
+import type { FormRoom } from "../src/server/form-room.ts"
 import type { Submission } from "../src/server/submissions.ts"
 import { createApi } from "./api.ts"
 import { submissionsPage } from "./submissions.ts"
@@ -25,12 +26,21 @@ const message = (id: string, over: Partial<Submission> = {}): Submission => ({
   ...over,
 })
 
-async function mount(pages: Array<{ items: Submission[]; nextCursor: string | null }>, refuse?: string) {
+const roomOf = (form: number, site = form): FormRoom => ({
+  form: { count: form, max: 10_000 },
+  site: { count: site, max: 50_000 },
+})
+
+async function mount(
+  pages: Array<{ items: Submission[]; nextCursor: string | null }>,
+  refuse?: string,
+  room: FormRoom = roomOf(3),
+) {
   const calls: Array<[method: string, url: string, body?: unknown]> = []
   const api = createApi("/admin", async (url, init = {}) => {
     if (!init.method) {
       calls.push(["GET", url])
-      return Response.json(pages.shift() ?? { items: [], nextCursor: null })
+      return Response.json({ ...(pages.shift() ?? { items: [], nextCursor: null }), room })
     }
     calls.push([init.method, url, JSON.parse(String(init.body))])
     return refuse === undefined ? Response.json({ deleted: 2 }) : Response.json({ message: refuse }, { status: 404 })
@@ -90,6 +100,27 @@ test("messages are read 50 at a time, marked, and deleted one by one or all of a
     ["DELETE", "/admin/api/forms/contact", { status: "spam" }],
     ["GET", "/admin/api/forms/contact?status=spam"],
   ])
+})
+
+test("the page says how full the form is, warns from 80 % of it or of the site, and counts a message deleted", async () => {
+  const room = () => {
+    const element = doc.body.querySelector(".cms-room")!
+    return [element.textContent, element.getAttribute("role")]
+  }
+  await mount([], undefined, roomOf(7999))
+  expect(room()).toEqual(["7,999 of 10,000 messages.", null])
+  await mount([{ items: [message("m1")], nextCursor: null }], undefined, roomOf(8000))
+  const nearly = "Nearly full: delete messages you do not need, such as every one marked as spam."
+  expect(room()).toEqual([`8,000 of 10,000 messages. ${nearly}`, "alert"])
+  await press("Delete")
+  expect(room()).toEqual(["7,999 of 10,000 messages.", null])
+  await mount([], undefined, roomOf(10, 40_000))
+  expect(room()).toEqual([
+    `10 of 10,000 messages; all forms of the site: 40,000 of 50,000 messages. ${nearly}`,
+    "alert",
+  ])
+  await mount([], undefined, roomOf(10_000))
+  expect(room()).toEqual(["10,000 of 10,000 messages. Full: no new message is taken until you delete some.", "alert"])
 })
 
 test("a status that is not saved goes back to the one the message has", async () => {

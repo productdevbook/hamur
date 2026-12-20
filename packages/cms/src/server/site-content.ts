@@ -28,6 +28,6 @@ export const contentApi = createContentApi({
 })
 
 /** The answer of `/api/_cms/forms/<form>`, which no session and no token changes. */
-export const formsApi = createFormsApi({ deps, baseURL })
+export const formsApi = createFormsApi({ deps, baseURL, entries: contentApi })
 
 export const entryWriter = (event: HamurEvent, collection: string) => createEntryWriter(event, collection, deps)

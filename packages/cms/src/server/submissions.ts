@@ -2,13 +2,11 @@ import type { Database } from "@hamur/db"
 import { createError, type CursorPage } from "hamur/server"
 import { sha256Hex } from "hamur/server/internal"
 import { decodeCursor, encodeCursor } from "./admin/entries.ts"
+import { FORM_MAX, markMetric, SITE_MAX, type FormRoom, type Told } from "./form-room.ts"
 import { bindAs, bindJson, iso, readJson, statement, type Bind } from "./publish.ts"
 
 /** The rows one page of the list holds. */
 export const SUBMISSIONS_PAGE = 50
-/** The messages one form and one site keep; a site at either takes no more until some are deleted. */
-export const FORM_MAX = 10_000
-export const SITE_MAX = 50_000
 const DAY = 86_400_000
 /** The days a message is kept, and one marked as spam. */
 export const KEPT_DAYS = 365
@@ -53,26 +51,54 @@ async function idsOf(tenant: string, { form, data, address, secret, now = new Da
   return Promise.all([idAt(bucket), idAt(bucket - 1)])
 }
 
+/** What became of a message, and how full the form and the site are after it. */
+export interface Stored {
+  result: "stored" | "same" | "full"
+  room: FormRoom
+  told: Told
+}
+
+const countOf = (bind: Bind, tenant: string, form?: string) =>
+  `(SELECT count(*) FROM cms_submissions WHERE tenant_id = ${bind(tenant)}${form === undefined ? "" : ` AND form = ${bind(form)}`})`
+
+const roomOf = (held: { in_form: number | string; in_site: number | string }): FormRoom => ({
+  form: { count: Number(held.in_form), max: FORM_MAX },
+  site: { count: Number(held.in_site), max: SITE_MAX },
+})
+
+/** How many messages the form and the site hold, and how many they may. */
+export async function readRoom({ db, tenant }: SubmissionSite, form: string): Promise<FormRoom> {
+  const held = await db.first<{
+    in_form: number | string
+    in_site: number | string
+  }>`${statement((bind) => `SELECT ${countOf(bind, tenant, form)} AS in_form, ${countOf(bind, tenant)} AS in_site`)}`
+  return roomOf(held!)
+}
+
 /**
- * Stores a message of a form the site has: `"stored"`, or `"same"` for one sent twice within a minute, which is kept once. 404 for a form that
- * is gone, 503 for a site that holds as many as it may. The row of the form is locked first, as a delete of the form locks it, so no message
- * is left behind without one.
+ * Stores a message of a form the site has: `"same"` is one sent twice within a minute, which is kept once, and `"full"` one that is not stored,
+ * since the form or the site holds as many as it may. 404 for a form that is gone. The row of the form is locked first, as a delete of the form
+ * locks it, so no message is left behind without one.
  */
-export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent): Promise<"stored" | "same"> {
+export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent): Promise<Stored> {
   const { form, data, now = new Date() } = sent
   const ids = await idsOf(tenant, sent)
+  const metrics = await Promise.all([markMetric(form), markMetric()])
   // Read before the batch: counted inside it, the messages of two forms of a site would wait for each other on MySQL.
   const held = (await db.first<{
     in_form: number | string
     in_site: number | string
     same: number | string
+    form_told: number | string | null
+    site_told: number | string | null
   }>`${statement(
     (bind) =>
-      `SELECT (SELECT count(*) FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND form = ${bind(form)}) AS in_form, (SELECT count(*) FROM cms_submissions WHERE tenant_id = ${bind(tenant)}) AS in_site, (SELECT count(*) FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND id IN (${ids.map((id) => bind(id)).join(", ")})) AS same`,
+      `SELECT ${countOf(bind, tenant, form)} AS in_form, ${countOf(bind, tenant)} AS in_site, (SELECT count(*) FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND id IN (${ids.map((id) => bind(id)).join(", ")})) AS same, ${metrics.map((metric, index) => `(SELECT value FROM cms_usage WHERE tenant_id = ${bind(tenant)} AND metric = ${bind(metric)}) AS ${index ? "site_told" : "form_told"}`).join(", ")}`,
   )}`)!
-  if (Number(held.same) > 0) return "same"
-  if (Number(held.in_form) >= FORM_MAX || Number(held.in_site) >= SITE_MAX)
-    throw createError({ status: 503, message: "This form takes no messages at the moment" })
+  const room = roomOf(held)
+  const told = { form: Number(held.form_told), site: Number(held.site_told) }
+  if (Number(held.same) > 0) return { result: "same", room, told }
+  if (room.form.count >= FORM_MAX || room.site.count >= SITE_MAX) return { result: "full", room, told }
   const lock = statement(
     (bind) => `UPDATE cms_collections SET version = version WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}`,
   )
@@ -81,8 +107,13 @@ export async function storeSubmission({ db, tenant }: SubmissionSite, sent: Sent
       `INSERT ${dialect === "mysql" ? "IGNORE " : ""}INTO cms_submissions (tenant_id, id, form, data, created_at, status) SELECT tenant_id, ${bindAs(bind, dialect, ids[0]!, "text")}, name, ${bindJson(bind, dialect, data)}, ${bindAs(bind, dialect, now, "timestamptz")}, 'new' FROM cms_collections WHERE tenant_id = ${bind(tenant)} AND name = ${bind(form)}${dialect === "mysql" ? "" : " ON CONFLICT DO NOTHING"}`,
   )
   const [, stored] = await db.batch([db.run`${lock}`, db.run`${insert}`])
-  if (stored.changes > 0) return "stored"
-  if (await db.first`SELECT name FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${form}`) return "same"
+  if (stored.changes > 0) {
+    room.form.count++
+    room.site.count++
+    return { result: "stored", room, told }
+  }
+  if (await db.first`SELECT name FROM cms_collections WHERE tenant_id = ${tenant} AND name = ${form}`)
+    return { result: "same", room, told }
   throw noForm()
 }
 
@@ -168,7 +199,13 @@ export async function deleteSubmissions(
   return { deleted: changes }
 }
 
-/** Removes from every site the messages older than `KEPT_DAYS`, and those marked as spam older than `SPAM_DAYS`. */
+/** The rows one statement of the purge deletes: D1 binds at most 100 values. */
+const PURGE_CHUNK = 90
+
+/**
+ * Removes from every site the messages older than `KEPT_DAYS`, and those marked as spam older than `SPAM_DAYS`, a chunk at a time over the index
+ * of status and time, so a run that is stopped or fails keeps what it removed.
+ */
 export async function purgeSubmissions({
   db,
   log,
@@ -180,10 +217,29 @@ export async function purgeSubmissions({
   now?: Date
   signal?: AbortSignal
 }): Promise<void> {
-  if (signal?.aborted) return
-  const before = (days: number) => new Date(now.getTime() - days * DAY)
   try {
-    await db.run`DELETE FROM cms_submissions WHERE created_at <= ${before(KEPT_DAYS)} OR (status = 'spam' AND created_at <= ${before(SPAM_DAYS)})`
+    for (const status of STATUSES) {
+      const before = new Date(now.getTime() - (status === "spam" ? SPAM_DAYS : KEPT_DAYS) * DAY)
+      for (let left = PURGE_CHUNK; left === PURGE_CHUNK;) {
+        if (signal?.aborted) return
+        const rows = await db.sql<{ tenant_id: string; id: string }>`${statement(
+          (bind) =>
+            `SELECT tenant_id, id FROM cms_submissions WHERE status = ${bind(status)} AND created_at <= ${bind(before)} ORDER BY created_at LIMIT ${PURGE_CHUNK}`,
+        )}`
+        left = rows.length
+        if (left === 0) break
+        const removed = await db.batch(
+          [...Map.groupBy(rows, ({ tenant_id }) => tenant_id)].map(
+            ([tenant, messages]) =>
+              db.run`${statement(
+                (bind) =>
+                  `DELETE FROM cms_submissions WHERE tenant_id = ${bind(tenant)} AND id IN (${messages.map(({ id }) => bind(id)).join(", ")}) AND status = ${bind(status)}`,
+              )}`,
+          ),
+        )
+        if (removed.every(({ changes }) => changes === 0)) break
+      }
+    }
   } catch (error) {
     log.error(error, "cms: the old messages of forms could not be removed; the next cms:purge removes them")
   }

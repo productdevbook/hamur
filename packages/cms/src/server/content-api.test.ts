@@ -1391,6 +1391,11 @@ describe("the OpenAPI document", () => {
       ["get /api/_cms/{collection}", ["200", "400", "401", "403", "404"], undefined],
       [`get ${id}`, ["200", "400", "401", "403", "404", "409"], undefined],
       [`patch ${id}`, ["200", ...write, "422"], ["version"]],
+      [
+        "post /api/_cms/forms/{form}",
+        ["201", "303", "400", "403", "404", "413", "415", "422", "429", "503"],
+        undefined,
+      ],
       ["post /api/_cms/media", ["201", ...write], ["name", "type", "bytes"]],
       ["post /api/_cms/media/{id}/cancel", ["200", "401", "403", "404", "415"], undefined],
       ["post /api/_cms/media/{id}/complete", ["200", "401", "403", "404", "409", "413", "415"], undefined],

@@ -31,9 +31,11 @@ const isStorable = (value: unknown): boolean =>
 function fieldsOf(body: FormData | Record<string, unknown>): Map<string, unknown> {
   if (!(body instanceof FormData)) return new Map(Object.entries(body))
   const fields = new Map<string, unknown>()
-  for (const name of new Set(body.keys())) {
-    const all = body.getAll(name).filter((value) => typeof value === "string" || value.size > 0 || value.name !== "")
-    if (all.length) fields.set(name, all.length === 1 ? all[0] : all)
+  for (const [name, value] of body.entries()) {
+    if (typeof value !== "string" && value.size === 0 && value.name === "") continue
+    const before = fields.get(name)
+    if (Array.isArray(before)) before.push(value)
+    else fields.set(name, before === undefined ? value : [before, value])
   }
   return fields
 }

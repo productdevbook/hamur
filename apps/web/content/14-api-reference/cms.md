@@ -393,8 +393,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 A form is a collection made in the admin whose schema says `"x-hamur-cms": "form"` beside its `type`. Its fields are the form's, and it has messages in place of entries. "New form" at `/collections` makes one with an email address and a message. [Forms](/cms/forms) goes through it step by step.
 
-A form has the type `data` and is no singleton, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409. `forms` is the name of no collection, since `/api/_cms/forms` is the address of the posts: the admin answers 409, and a `store: "db"` collection of that name fails the build with [`HAMUR_E7128`](/errors/HAMUR_E7128).
-
+A form has the type `data` and is no singleton, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409.
 **On a page.** The block `CmsForm` shows a form. Add it to the app's blocks with one file, from the entry of the app's library:
 
 @include samples/cms/app/components/content/CmsForm.ts
@@ -419,17 +418,21 @@ A browser that posts the form itself (`Accept` has `text/html`) is answered with
 | a body over 64 KB                                                                                             | 413    |
 | another `content-type`                                                                                        | 415    |
 | a message the fields refuse, a field the form does not have, a file                                           | 422    |
-| the sixth post from one address in a minute, over every form of the site                                      | 429    |
+| the sixth post of a sender in a minute, or the 51st in a day (UTC), over every form of the site               | 429    |
 | a suspended site, or a form that holds 10,000 messages or stands on a site that holds 50,000 of all its forms | 503    |
 
 - A blank field counts as one that was not sent, so a page opened before a field was removed still posts. A field with text the form no longer has is a 422 and not lost in silence.
-- The address is `getRequestIP`'s. Behind a proxy of yours set `server.requestIP`, as in the sample below; without it all visitors share the five posts of the proxy's address.
-- The same message from the same address within a minute is stored and mailed once, as after a second click, and answered as stored.
+- A sender is the address of `getRequestIP`, for IPv6 its first 64 bits, since one connection has all the addresses below them. Behind a proxy of yours set `server.requestIP`, as in the sample below; without it all visitors share the posts of the proxy's address.
+- The same message from the same sender within a minute is stored and mailed once, as after a second click, and answered as stored.
 - A client that sends neither `Origin` nor `Sec-Fetch-Site`, such as `curl`, passes the origin check, as everywhere in Hamur. The limit and the checks are the same for it.
 
 **The mail.** With `@hamur/mail` in `use` each stored message is mailed to `settings.formsTo`, one address, "Send form messages to" on the settings page. `PATCH settings` takes it, or `null` for no mail; `GET settings` shows it to a member who may change it. Without `@hamur/mail` saving one is a 409 `settings.formsTo needs @hamur/mail in the app`. The subject is the label of the form and the name of the site. What a visitor wrote is in the body alone, as text: an address in it is never a recipient or a `Reply-To`. A mail that fails is logged, and the message stays in the admin.
 
+With tenants (`cms.tenancy`, or a site of `site.tenants`) the address must be the verified email of a member who may read the messages, as the file of `cms.users` gives it with `emailVerified`: another one is a 422 as it is saved, and once the member has left or may no longer read them, nothing is mailed and the log says so. Without tenants it may be any address.
+
 @include samples/cms/forms-config.ts
+
+**A full form.** A form at 10,000 messages, or a site at 50,000, refuses new ones and never drops an old one for them. When the form or the site reaches 80 %, and again when it is full, `settings.formsTo` gets one mail and the log one warning, whatever number of posts follow; a mark is told again once the count fell 10 points below it. The page of the form says how many messages it holds and warns from 80 %. Choose "Spam" there and press "Delete all shown" to make room.
 
 **Who reads them.** The page of a form in the admin lists its messages, marks them done or spam and deletes them. That asks `Cms::collections`, which the [shipped policies](#roles-and-policies) give admins and editors. No public route reads a message. The address of the visitor is not stored.
 
@@ -654,7 +657,7 @@ The admin's API is below `<admin.path>/api/`, for a member of the request's site
 | `POST collections`                          | `{ name, type, singleton?, schema }`                                  | 201 `{ name, version }`                                                                                                                                                                                                |
 | `PATCH collections/<name>`                  | `{ version, type?, singleton?, schema? }`                             | `{ name, version }`                                                                                                                                                                                                    |
 | `DELETE collections/<name>`                 | `{ version }`                                                         | `{ name }`                                                                                                                                                                                                             |
-| `GET forms/<form>`                          | — (`status`, `cursor`)                                                | `{ items, nextCursor }`, 50 a page, the newest first, each `{ id, at, status, data }`: the messages of a [form](#forms)                                                                                                |
+| `GET forms/<form>`                          | — (`status`, `cursor`)                                                | `{ items, nextCursor, room }`, 50 a page, the newest first, each `{ id, at, status, data }`: the messages of a [form](#forms); `room` is `{ form, site }`, each `{ count, max }`                                       |
 | `PATCH forms/<form>/<id>`                   | `{ status }`: `"new"`, `"done"` or `"spam"`                           | `{ id, status }`                                                                                                                                                                                                       |
 | `DELETE forms/<form>/<id>`                  | `{}`                                                                  | `{ deleted }`, gone for good                                                                                                                                                                                           |
 | `DELETE forms/<form>`                       | `{ status }`, or `"all"` for every one                                | `{ deleted }`, how many are gone for good                                                                                                                                                                              |

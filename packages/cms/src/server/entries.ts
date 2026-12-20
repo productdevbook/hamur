@@ -348,18 +348,22 @@ export function createEntryStore({
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
-  const plain = new WeakSet<object>()
+  const [plain, formless] = [new WeakSet<object>(), new WeakSet<object>()]
   /** After `check`, whose `propsSchema` is of a file's id, not of its URL. */
   const shown = async <T extends object>(entries: T[], tenant: string, event: HamurEvent | undefined): Promise<T[]> => {
     const read = media ? await withMedia(entries, media(event), plain) : entries
     if (!forms) return read
-    return withForms(read, {
-      ...forms,
-      read: async () => {
-        if (event && isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
-        return collections(tenant)
+    return withForms(
+      read,
+      {
+        ...forms,
+        read: async () => {
+          if (event && isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
+          return collections(tenant)
+        },
       },
-    })
+      formless,
+    )
   }
   const collections = createCollectionReader(database, Object.keys(app))
   const appCollection = (name: string) => (Object.hasOwn(app, name) ? app[name] : undefined)
