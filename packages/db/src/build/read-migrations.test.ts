@@ -14,10 +14,10 @@ test("one directory's files come in number order under the namespace, and migrat
   await writeFile(join(dir, "0002_add.sql"), "insert into notes (title) values ('first');\n")
   await writeFile(join(dir, "0001_init.sql"), "create table notes (title text not null);\n")
   await writeFile(join(dir, "README.md"), "notes")
-  const migrations = await readMigrations(dir, "cms")
+  const migrations = await readMigrations(dir, "notes")
   expect(migrations.map(({ id, namespace, name, file }) => [id, namespace, name, file])).toEqual([
-    ["0001", "cms", "init", "0001_init.sql"],
-    ["0002", "cms", "add", "0002_add.sql"],
+    ["0001", "notes", "init", "0001_init.sql"],
+    ["0002", "notes", "add", "0002_add.sql"],
   ])
 
   const databases = createOpenedDatabases(

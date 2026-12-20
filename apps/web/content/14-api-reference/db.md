@@ -163,7 +163,7 @@ type MigrationState =
   | { id: string; namespace?: string; name: string; state: "pending" | "changed" | "missing file" }
 ```
 
-For a module that gives a database `openDatabase` opened its tables, as `@hamur/cms` does for a site with a database of its own. `migrate` applies each pending migration once, in the order given, under the database's lock, and resolves to those it applied; the same checks as `hamur db migrate` run first. `migrationStatus` reads and never writes. On Postgres a `searchPath`'s schema must exist before either call.
+For a module that gives a database `openDatabase` opened its tables. `migrate` applies each pending migration once, in the order given, under the database's lock, and resolves to those it applied; the same checks as `hamur db migrate` run first. `migrationStatus` reads and never writes. On Postgres a `searchPath`'s schema must exist before either call.
 
 ### `defineDatabaseClient`
 
@@ -399,7 +399,7 @@ function openedDatabases(hamur: HamurContext): {
 function readMigrations(dir: string, namespace?: string): Promise<Migration[]>
 ```
 
-For a module's command that goes over databases the server opens at run time (`hamur cms migrate --all-tenants`): `openedDatabases` opens them as `openDatabase` does, on Bun, with an `env("NAME")` url read from the command's environment, and `readMigrations` reads the `.sql` files of one directory in number order, for `migrate` and `migrationStatus`, which this entry exports too. Close the databases when the command is done.
+For a module's command that goes over databases the server opens at run time: `openedDatabases` opens them as `openDatabase` does, on Bun, with an `env("NAME")` url read from the command's environment, and `readMigrations` reads the `.sql` files of one directory in number order, for `migrate` and `migrationStatus`, which this entry exports too. Close the databases when the command is done.
 
 ### `readAppSqlTables`
 
