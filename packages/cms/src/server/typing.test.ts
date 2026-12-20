@@ -148,6 +148,21 @@ function suite(
       expect(await rows()).toHaveLength(1)
     })
 
+    test("one who read no document while another made one reads that one", async () => {
+      const first: string[] = []
+      const late = {
+        ...db,
+        sql: (async (strings: TemplateStringsArray, ...values: unknown[]) => {
+          const found = await db.sql(strings, ...values)
+          if (!first.length) first.push((await openAs("ada")).typing.doc)
+          return found
+        }) as unknown as Database["sql"],
+      }
+      const { doc } = await openTyping(late, entry("posts", "a"), await read(), somebodyElse)
+      expect([doc]).toEqual(first)
+      expect(await rows()).toEqual([[1, doc]])
+    })
+
     test("a save has the changes of two, its version adds them, and the log names who else wrote them", async () => {
       const [ada, bob] = [await openAs("ada"), await openAs("bob")]
       const { doc } = ada.typing
@@ -271,7 +286,8 @@ function suite(
       const starts = Array.from({ length: 60_000 }, () => ({ start: {} }))
       const wide = { ...first!, u: starts }
       expect(await refused([wide, { ...wide, l: wide.l + 60_000, p: wide.l + 60_000 }])).toEqual(full)
-      const { ops } = document.fork(`${document.site}1`).edit((draft) => {
+      const own = (await openAs("ada")).document
+      const { ops } = own.fork(`${own.site}1`).edit((draft) => {
         const table = draft.frame({ kind: "table" }, "")
         const after = draft.blocks()[0]!.id
         const cells = (count: number) => {
@@ -288,8 +304,8 @@ function suite(
         for (let row = 0; row < 250; row++) cells(1)
         cells(250)
       })
-      const own = (await openAs("ada")).document
       own.apply(ops)
+      expect(own.waiting).toBe(0)
       expect(await refused(own.since({ "0": own.version["0"]! }))).toEqual([
         413,
         "The tables of posts/a would have more than 50000 cells",

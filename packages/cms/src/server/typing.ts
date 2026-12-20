@@ -182,16 +182,16 @@ function documentOf({ rows: [first, ...rest] }: Typing, site: string): CrdtDocum
 }
 
 /**
- * The shared document of an entry at `version` with the body `body`; none when it says something else, as after a deploy that changed the file
- * of the entry.
+ * The shared document `typing`, read from the rows of an entry at `version` with the body `body`; none when it says something else, as after a
+ * deploy that changed the file of the entry.
  */
 async function typingOf(
   db: Database,
   entry: EntryKey,
   { version, body }: StoredBody,
   site: string,
+  typing: Typing | undefined,
 ): Promise<{ typing: Typing; document: CrdtDocument } | undefined> {
-  const typing = await readTyping(db, entry)
   if (!typing) return undefined
   // Another save came between the read of the entry and that of its rows.
   if (typing.rows.at(-1)!.version > version) {
@@ -208,7 +208,7 @@ async function typingOf(
   return isSame ? { typing, document } : undefined
 }
 
-/** The statements that make `body` the first row of the document `doc`, in place of `old`, while the entry is at `version`. */
+/** The statements that make `body` the first row of a new document, in place of `old`, while the entry is at `version`. */
 function startOf(entry: EntryKey, version: number, body: MdRoot, old: string | undefined): SqlFragment[] {
   const doc = crypto.randomUUID()
   const stands = (bind: Bind) =>
@@ -261,14 +261,14 @@ export async function openTyping(
   const problem = body === null || body === undefined ? undefined : documentProblem(body, ["body"])
   if (problem)
     throw createError({ status: 422, message: `${label(entry)}: ${placeText(problem.path)}: ${problem.message}` })
-  const found = await typingOf(db, entry, { version, body }, "reader0")
+  const read = await readTyping(db, entry)
+  const found = await typingOf(db, entry, { version, body }, "reader0", read)
   if (found && (sent === found.typing.doc || !isLong(found) || !(await isAlone()))) return found.typing
-  const old = (found?.typing ?? (await readTyping(db, entry)))?.doc
   // A save that is under way would otherwise commit after the version was read and leave a document of the body before it.
   const lock = statement((bind) => `SELECT id FROM cms_entries WHERE ${entryAt(bind, entry)} FOR UPDATE`)
-  const steps = startOf(entry, version, (body ?? EMPTY) as MdRoot, old).map((step) => db.run`${step}`)
+  const steps = startOf(entry, version, (body ?? EMPTY) as MdRoot, read?.doc).map((step) => db.run`${step}`)
   await db.batch(db.dialect === "sqlite" ? steps : [db.run`${lock}`, ...steps])
-  const made = await typingOf(db, entry, { version, body }, "reader0")
+  const made = await typingOf(db, entry, { version, body }, "reader0", await readTyping(db, entry))
   if (made) return made.typing
   throw changed(version, await entryVersion(db, entry.tenant, entry.collection, entry.id))
 }
@@ -329,7 +329,7 @@ export async function typedSave(
 ): Promise<{ body?: MdRoot; write: TypingWrite; others: string[]; earlier: () => MdRoot[] }> {
   if (!changes.every((change) => isCrdtOp(change) && memberSite(change.s)))
     throw createError({ status: 400, message: "typing.changes hold something that is no change" })
-  const found = await typingOf(db, entry, { version, body }, "reader0")
+  const found = await typingOf(db, entry, { version, body }, "reader0", await readTyping(db, entry))
   if (found?.typing.doc !== doc)
     throw createError({ status: 409, message: `The body of ${label(entry)} was started anew since you opened it` })
   const { document, typing } = found
@@ -366,7 +366,7 @@ export async function mergedSave(
   { version, body }: StoredBody,
   next: unknown,
 ): Promise<TypingWrite> {
-  const found = await typingOf(db, entry, { version, body }, `v${version + 1}`)
+  const found = await typingOf(db, entry, { version, body }, `v${version + 1}`, await readTyping(db, entry))
   if (!found) return {}
   const { document, typing } = found
   const before = document.version
