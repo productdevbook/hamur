@@ -314,6 +314,18 @@ function suite(
       expect(await rows()).toHaveLength(1)
     })
 
+    test("saves of a whole body end the document once its changes are longer than one is read with", async () => {
+      await openAs("ada")
+      const save = (version: number) => {
+        const title = String(version).repeat(1_700_000)
+        return updateEntry(writer(), "posts", "a", { version, body: ["root", {}, ["p", { title }, "one"]] })
+      }
+      for (let version = 1; version < 5; version++) await save(version)
+      expect(await rows()).toHaveLength(5)
+      await save(5)
+      expect(await rows()).toEqual([])
+    })
+
     test("a block the entry came with is taken again when an undo brings it back after a save", async () => {
       const intro = { collection: "docs", id: "intro" }
       file = { ...FILE, body: ["root", {}, ["html", {}, "<b>old</b>"], ["p", {}, "text"]] }

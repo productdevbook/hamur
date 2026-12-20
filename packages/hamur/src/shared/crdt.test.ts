@@ -608,6 +608,26 @@ describe("changes that come", () => {
     expect(texts(a)).toEqual([""])
   })
 
+  test("one's own stay within the bounds however much is typed at once or after another, with marks too", () => {
+    const marks = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`m${index}`, 1]))
+    const [a, b] = pair("")
+    const id = idAt(a, 0)
+    a.edit((draft) => draft.type(id, 0, [span("x")]))
+    a.edit((draft) => draft.type(id, 1, [span("y".repeat(100_000))]))
+    a.edit((draft) => draft.type(id, 100_001, [span("z".repeat(100_000), marks)]))
+    const ops = a.since(b.version)
+    expect(ops.filter((op) => !isCrdtOp(op) || b.loadOf([op]).steps > 101_000)).toEqual([])
+    b.apply(ops)
+    expect([b.waiting, b.digest()]).toEqual([0, a.digest()])
+    const forged = { s: "c1", l: a.version.a1!, p: 0, d: a.version, k: "add", at: [id, 1], u: [{ atom: 1 }, "x"] }
+    const wide = { ...forged, u: [...Array.from({ length: 99_999 }, () => ({ atom: 1 })), "x"] }
+    const end = wide.l + 100_000
+    const next = { s: "c1", l: end, p: end, k: "add", at: [`${end - 1}@c1`, 1], u: ["y"] }
+    a.apply([wide, next])
+    expect(a.waiting).toBe(0)
+    expect(a.since(b.version).filter((op) => !isCrdtOp(op))).toEqual([])
+  })
+
   test("what changes cost is told before they are made, and counted once they are", () => {
     const [a] = pair("word", "other")
     const id = idAt(a, 0)
@@ -642,7 +662,8 @@ describe("changes that come", () => {
     const undos = a.since(version).filter((op) => op.k === "undo")
     const [told] = pair("a".repeat(50))
     told.apply(a.since().filter((op) => op.k !== "undo"))
-    expect(told.loadOf(undos)).toEqual({ steps: 4 * 40 + 50 + 51 + 52 + 53, blocks: 0 })
+    for (const ops of [undos, undos.toReversed()])
+      expect(told.loadOf(ops)).toEqual({ steps: 4 * 40 + 50 + 51 + 52 + 53, blocks: 0 })
     expect(a.blocks()[0]!.text).toHaveLength(50)
   })
 })

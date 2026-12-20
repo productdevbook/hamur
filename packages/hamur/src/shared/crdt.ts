@@ -532,12 +532,12 @@ export class CrdtDocument {
     return this.#walks
   }
 
-  /** What the changes in `ops` that are not here yet would cost; nothing is made of them. */
+  /** What the changes in `ops`, in any order, that are not here yet would cost; nothing is made of them. */
   loadOf(ops: readonly unknown[]): CrdtLoad {
     const load = { steps: 0, blocks: 0 }
     const reach = new Map<string, number>()
-    for (const op of ops) {
-      if (!isCrdtOp(op) || endOf(op) <= (this.#ends.get(op.s) ?? 0)) continue
+    const missing = ops.filter(isCrdtOp).filter((op) => endOf(op) > (this.#ends.get(op.s) ?? 0))
+    for (const op of missing.sort((a, b) => a.l - b.l)) {
       const steps = stepsOf(op, (id) => reach.get(id) ?? this.#writes.get(id)?.reach ?? 0)
       if (op.k === "undo") reach.set(keyOf(op.l, op.s), Math.min(steps + 1, REACH_MAX))
       else if (op.k !== "add" && op.k !== "frame") reach.set(keyOf(op.l, op.s), 1)
@@ -894,10 +894,9 @@ export class CrdtDocument {
   #type(left: Unit, text: readonly CrdtSpan[]): Unit {
     let last = left
     for (const { text: own, atom, marks } of text) {
+      const most = Math.ceil(UNITS_MAX / (1 + Object.keys(marks).length))
       const pieces: CrdtPiece[] =
-        own === undefined
-          ? [{ atom: atom ?? null }]
-          : parted([...cleanText(own)], UNITS_MAX).map((part) => part.join(""))
+        own === undefined ? [{ atom: atom ?? null }] : parted([...cleanText(own)], most).map((part) => part.join(""))
       for (const piece of pieces) {
         const op = this.#add(last, [piece], marks)
         last = this.#units.get(keyOf(endOf(op) - 1, this.site))!
@@ -1194,7 +1193,8 @@ export class CrdtDocument {
       op.l === endOf(last) &&
       op.at[1] === 1 &&
       op.at[0] === keyOf(op.l - 1, op.s) &&
-      text.length < JOINED_MAX &&
+      text.length + more.length <= JOINED_MAX &&
+      endOf(op) - last.l <= UNITS_MAX &&
       same(last.m, op.m)
     ) {
       this.#log[index!] = { ...last, u: [...last.u.slice(0, -1), text + more] }

@@ -28,7 +28,11 @@ import type { Answer } from "./api.ts"
 export const SEND_WAIT = 250
 /** How long a change that is missing may still come by itself before the others are asked for it. */
 export const ASK_WAIT = 1000
-/** A tab that said nothing for this long is gone; each says it is there every 30 s. */
+/** How long what others typed waits for more of it before one of those who have it says so. */
+const CONFIRM_WAIT = 2000
+/** How long it counts that a tab said what it has: each says it every 30 s, and a hidden or closed one no more. */
+const CONFIRMED = 35_000
+/** A tab that said nothing for this long is gone. */
 const GONE = 75_000
 /** The longest wait before a message that was not sent is tried again. */
 const RETRY_MAX = 30_000
@@ -98,6 +102,8 @@ interface Known {
   name: string
   caret: Place | undefined
   at: number
+  /** How far it knows the changes of this document. */
+  knows: CrdtVersion
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -174,16 +180,19 @@ const sorted = (value: unknown) =>
     isRecord(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one,
   )
 
-/** What each stamp of a change says; a site that types on may have the same stamps in longer or shorter changes. */
+/**
+ * What each stamp of a change says; a site that types on may have the same stamps in longer or shorter changes. What its site had read is
+ * said with the first one, as a change that names what it did not read does nothing.
+ */
 function* stampsOf(op: CrdtOp): Generator<[unit: string, says: string]> {
-  const { s, l, p: _p, d: _d, ...rest } = op
-  if (op.k !== "add") return void (yield [`${l}@${s}`, sorted(rest)])
+  const { s, l, p: _p, d = {}, ...rest } = op
+  if (op.k !== "add") return void (yield [`${l}@${s}`, sorted([rest, d])])
   let stamp = l
   let at: unknown = op.at
   for (const piece of op.u)
     for (const one of typeof piece === "string" ? [...piece] : [piece]) {
       const unit = `${stamp++}@${s}`
-      yield [unit, sorted([at, one, op.m ?? null])]
+      yield [unit, sorted([at, one, op.m ?? null, stamp === l + 1 ? d : {}])]
       at = [unit, 1]
     }
 }
@@ -266,10 +275,11 @@ export class Together {
     }))
   }
 
-  /** Whether leaving now loses something: changes the database lacks that no other tab has. */
+  /** Whether leaving now may lose something: changes the database lacks that no other tab said lately it has. */
   get isUnsaved(): boolean {
-    if (!this.#document.since(this.#stored.version).length) return false
-    return !this.#here().length || this.#unsent().length > 0
+    const typed = this.#document.since(this.#stored.version)
+    if (!typed.length) return false
+    return !this.#here().some(([, { at, knows }]) => Date.now() - at <= CONFIRMED && isCovered(typed, knows))
   }
 
   /** Why no save would be taken, for the member to read: the document has no room for what it holds. */
@@ -319,7 +329,10 @@ export class Together {
     const { from, name, message, seal } = heard
     const isNew = !this.#peers.has(from)
     if (message.bye) this.#peers.delete(from)
-    else this.#peers.set(from, { name, caret: message.caret, at: Date.now() })
+    else {
+      const knows = message.doc === this.#doc ? message.known : {}
+      this.#peers.set(from, { name, caret: message.caret, at: Date.now(), knows })
+    }
     if (message.doc === this.#doc) this.#take(from, message, seal)
     else if (message.version !== this.#doubted) {
       this.#doubted = message.version
@@ -382,6 +395,11 @@ export class Together {
   #here(): Array<[string, Known]> {
     for (const [from, { at }] of this.#peers) if (Date.now() - at > GONE) this.#peers.delete(from)
     return [...this.#peers]
+  }
+
+  /** Whether this tab is the one of those beside `from` that speaks for them. */
+  #isFirst(from: string): boolean {
+    return !this.#here().some(([other]) => other !== from && other < this.#tab)
   }
 
   #isOwn(site: string): boolean {
@@ -501,6 +519,8 @@ export class Together {
       this.#askSoon()
     } else if (digest !== undefined && crdtCovers(known, own) && digest !== this.#document.digest()) void this.#reload()
     if (ask) this.#answer(from, known)
+    // Who typed it leaves without a question once somebody has it.
+    if (isChanged && this.#isFirst(from)) this.#later("confirm", CONFIRM_WAIT, () => this.#say({}))
     if (isChanged) this.#context.changed(false)
   }
 
@@ -515,16 +535,12 @@ export class Together {
   /** Answers one who asked with one's own changes, and as the first of the tabs with those of who left; what is stored they read themselves. */
   #answer(from: string, known: CrdtVersion): void {
     const lacks = this.#document.since(higher(known, this.#stored.version))
-    const isFirst = !this.#here().some(([other]) => other !== from && other < this.#tab)
     const own = changesIn(lacks.filter(({ s }) => this.#isOwn(s)))
-    const left = isFirst ? this.#leftBehind(higher(known, this.#stored.version)) : []
-    const others = partsOf(left, ({ changes }) => changes)
-    for (let at = 0; at < Math.max(own.length, others.length); at++)
-      this.#say({
-        answer: true,
-        ...(own[at]?.length ? { changes: own[at]! } : {}),
-        ...(others[at]?.length ? { relayed: others[at]! } : {}),
-      })
+    const left = this.#isFirst(from) ? this.#leftBehind(higher(known, this.#stored.version)) : []
+    for (const changes of own) this.#say({ answer: true, ...(changes.length ? { changes } : {}) })
+    // Each was as much as a message holds already, so one's own do not go with them.
+    for (const relayed of partsOf(left, ({ changes }) => changes))
+      if (relayed.length) this.#say({ answer: true, relayed })
   }
 
   /** Reads the rows after those that are here. `told` is the version somebody said there is. */

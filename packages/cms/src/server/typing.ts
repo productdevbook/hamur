@@ -376,6 +376,7 @@ export async function mergedSave(
   const changes = document.since(before)
   const isKept =
     !isOver(document.load, DOCUMENT_MAX) &&
+    lengthOf(typing) + JSON.stringify(changes).length <= STORED_MAX &&
     isSameBody(bodyOf(document), wanted) &&
     entrySize({ changes: JSON.stringify(changes) }) <= ENTRY_MAX_BYTES
   return isKept ? { doc: typing.doc, changes } : {}

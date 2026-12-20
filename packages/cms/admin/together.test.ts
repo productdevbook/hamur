@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, jest, test } from "bun:test"
+import { afterEach, beforeEach, expect, jest, setSystemTime, test } from "bun:test"
 import type { MdNode, MdRoot } from "hamur/markdown"
 import { CrdtDocument, crdtHash, type CrdtOp, type CrdtStep } from "hamur/markdown/internal"
 import type { TypingDocument, TypingRow } from "../src/server/typing.ts"
@@ -170,7 +170,10 @@ function entry(...texts: string[]) {
 }
 
 beforeEach(() => void jest.useFakeTimers())
-afterEach(() => void jest.useRealTimers())
+afterEach(() => {
+  setSystemTime()
+  jest.useRealTimers()
+})
 
 test("two who type in one paragraph at once both have what each typed, and the caret of the other at its place", async () => {
   const { open } = entry("Hello world", "Bye")
@@ -222,6 +225,27 @@ test("who types alone sends nothing of it, and one who types with others one mes
   await wait(SEND_WAIT)
   expect(sent.map(({ message }) => message.changes?.length !== undefined)).toEqual([true])
   expect(bob.texts).toEqual(["Hello alone no more"])
+})
+
+test("what was typed is another tab's too only once one that listens said lately that it has it", async () => {
+  const { open } = entry("Hello")
+  const [ada, bob] = [open("Ada"), open("Bob")]
+  await calm()
+  bob.isDown = true
+  ada.type(0, " unheard")
+  await calm()
+  expect([bob.texts, ada.together.isUnsaved]).toEqual([["Hello"], true])
+  bob.isDown = false
+  bob.opens()
+  await calm()
+  expect([bob.texts, ada.together.isUnsaved]).toEqual([["Hello unheard"], false])
+  setSystemTime(new Date(Date.now() + 40_000))
+  expect(ada.together.isUnsaved).toBe(true)
+  bob.opens(false)
+  await calm()
+  expect(ada.together.isUnsaved).toBe(false)
+  bob.together.leave()
+  expect([ada.together.peers, ada.together.isUnsaved]).toEqual([[], true])
 })
 
 test("a tab that was away gets what it missed, what one typed who left since too, and the others what was typed there", async () => {
@@ -333,6 +357,22 @@ test("changes somebody stored in the name of a tab stand, and what was typed the
   ada.version = stored.version
   expect(await ada.save()).toBe(true)
   expect(texts()).toEqual(["Hello Ada!", "Bye forged"])
+})
+
+test("what was typed stays when somebody stores it without what its site had read, where it does nothing", async () => {
+  const { open, stored, write, texts } = entry("Hello")
+  const ada = open("Ada")
+  await calm()
+  ada.type(0, " Ada")
+  const changes = ada.together.unsaved().changes.map(({ d: _, ...one }) => one as CrdtOp)
+  expect(write(1, { form: 1, doc: "first", changes }).ok).toBe(true)
+  expect(texts()).toEqual(["Hello"])
+  ada.opens(false)
+  await calm()
+  expect([ada.texts, ada.together.unsaved().changes.length > 0]).toEqual([["Hello Ada"], true])
+  ada.version = stored.version
+  expect(await ada.save()).toBe(true)
+  expect(texts()).toEqual(["Hello Ada"])
 })
 
 test("a tab takes no change of another's site, of its own or of the server from a message, nor one of who left without the seal it came with", async () => {

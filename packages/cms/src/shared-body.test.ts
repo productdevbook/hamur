@@ -82,6 +82,10 @@ const ODD: Array<[string, MdRoot]> = [
   ["an empty list", body(["ul", {}])],
   ["text without a paragraph", body("a", ["em", {}, "b"], ["blockquote", {}, "c"])],
   ["two links side by side", body(p(["a", { href: "/" }, "a"], ["a", { href: "/" }, "b"], ["a", { href: "/" }, "c"]))],
+  [
+    "two links side by side with their props in another order",
+    body(p(["a", { href: "/", title: "x" }, "a"], ["a", { title: "x", href: "/" }, "b"])),
+  ],
   ["an element without text and one in itself", body(p("a", ["a", { id: "x" }], ["em", {}, "b", ["em", {}, "c"]]))],
   ["a mark in code", body(p(["code", {}, "a", ["strong", {}, "b"]], ["strong", {}, ["code", {}, "c"]]))],
   ["highlighted code", body(["pre", { language: "ts" }, ["code", {}, ["span", { class: "k" }, "let"], " a\n"]])],
