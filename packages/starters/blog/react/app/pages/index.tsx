@@ -1,8 +1,8 @@
-import { Link, useData, useHead } from "@hamur/adapter-react"
-import type { PostSummary } from "../../shared/posts.ts"
+import { Link, useAsyncData, useHead } from "@hamur/adapter-react"
+import { getPosts } from "#server"
 
 export default function Home() {
-  const posts = useData<PostSummary[]>()
+  const { data: posts = [] } = useAsyncData(getPosts)
   useHead({ title: "Blog", link: [{ rel: "alternate", type: "application/rss+xml", title: "RSS", href: "/rss.xml" }] })
   return (
     <main>

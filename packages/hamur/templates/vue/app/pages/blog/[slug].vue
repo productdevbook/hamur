@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { Link, useData, useHead, useRoute } from "@hamur/adapter-vue"
+import { Link, useAsyncData, useHead, useRoute } from "@hamur/adapter-vue"
+import { getPost } from "#server"
 
 const route = useRoute()
-const data = useData<{ title: string; loadedAt: string }>()
-useHead(() => ({ title: data.value.title }))
+const { data } = useAsyncData(getPost, () => ({ slug: String(route.params.slug) }))
+useHead(() => ({ title: data.value?.title ?? "Post" }))
 </script>
 
 <template>
   <main>
-    <h1>{{ data.title }}</h1>
+    <h1>{{ data?.title }}</h1>
     <p>Slug: {{ route.params.slug }}</p>
-    <p>Loaded at {{ data.loadedAt }}</p>
+    <p>Loaded at {{ data?.loadedAt }}</p>
     <Link to="/">Home</Link>
   </main>
 </template>

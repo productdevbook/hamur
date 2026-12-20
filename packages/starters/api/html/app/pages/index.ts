@@ -1,9 +1,9 @@
-import { useData, useHead } from "@hamur/adapter-html"
+import { useAsyncData, useHead } from "@hamur/adapter-html"
+import { listNotes } from "#server"
 import { escapeHtml } from "../../shared/html.ts"
-import type { Note } from "../../shared/note.ts"
 
 export default function Notes(): string {
-  const notes = useData<Note[]>()
+  const { data: notes = [] } = useAsyncData(listNotes)
   useHead({ title: "Notes" })
   return `<main>
   <h1>{{name}}</h1>

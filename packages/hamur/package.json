@@ -46,7 +46,7 @@
     "starters": [
       {
         "name": "basic",
-        "description": "Pages, a layout, a loader and an API route",
+        "description": "Pages, a layout, a page with data and an API route",
         "libraries": [
           "react",
           "vue",

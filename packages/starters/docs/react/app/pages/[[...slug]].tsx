@@ -1,6 +1,7 @@
-import { Link, useData } from "@hamur/adapter-react"
+import { Link, useAsyncData } from "@hamur/adapter-react"
 import type { NavigationItem } from "@hamur/content/query"
 import { ContentRenderer, useContentPage } from "@hamur/content/react"
+import { getNavigation } from "#server"
 
 function Sidebar({ items }: { items: NavigationItem[] }) {
   return (
@@ -16,7 +17,7 @@ function Sidebar({ items }: { items: NavigationItem[] }) {
 }
 
 export default function Page() {
-  const navigation = useData<NavigationItem[]>()
+  const { data: navigation = [] } = useAsyncData(getNavigation)
   const page = useContentPage("docs")
   return (
     <div style={{ display: "flex", gap: "2rem" }}>

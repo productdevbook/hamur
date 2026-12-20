@@ -1,14 +1,15 @@
-import { Link, useData, useHead, useRoute } from "@hamur/adapter-react"
+import { Link, useAsyncData, useHead, useRoute } from "@hamur/adapter-react"
+import { getPost } from "#server"
 
 export default function Post() {
   const { params } = useRoute()
-  const data = useData<{ title: string; loadedAt: string }>()
-  useHead({ title: data.title })
+  const { data } = useAsyncData(getPost, () => ({ slug: String(params.slug) }))
+  useHead({ title: data?.title ?? "Post" })
   return (
     <main>
-      <h1>{data.title}</h1>
+      <h1>{data?.title}</h1>
       <p>Slug: {params.slug}</p>
-      <p>Loaded at {data.loadedAt}</p>
+      <p>Loaded at {data?.loadedAt}</p>
       <Link to="/">Home</Link>
     </main>
   )

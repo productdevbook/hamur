@@ -38,7 +38,7 @@ A handler is a function that runs on the server. Create `server/time.ts`:
 
 @include samples/my-app/server/time.ts
 
-Then export it from `server/index.ts`, next to the one the app came with:
+Then export it from `server/index.ts`, next to the two the app came with:
 
 @include samples/my-app/server/index.ts
 

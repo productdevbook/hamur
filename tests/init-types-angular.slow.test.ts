@@ -6,6 +6,10 @@ import { bin, initTypes, REPO, run, starter } from "./init-types.ts"
 const app = initTypes("angular")
 
 const page = {
+  "app/pages/blog/[slug].load.ts": `import type { Load } from "hamur/app"
+
+export const load = (({ params }) => ({ title: String(params.slug) })) satisfies Load
+`,
   "app/pages/blog/[slug].ts": `import { Component } from "@angular/core"
 import { injectData } from "@hamur/adapter-angular"
 import type { Route } from "./+types/[slug]"
