@@ -17,6 +17,15 @@ export function entryTags(tenant: string, collection: string, id: string): strin
   return tag === undefined ? [collectionTag(tenant, collection)] : [collectionTag(tenant, collection), tag]
 }
 
+/**
+ * The cache tag of the comments of one entry; past the 256 characters of a tag the one of every entry whose own is too long.
+ */
+export function commentsTag(tenant: string, collection: string, id: string): string {
+  const all = `cms:${part(tenant)}:comments`
+  const tag = `${all}:${part(collection)}:${part(id)}`
+  return tag.length <= TAG_MAX ? tag : all
+}
+
 /** The cache tag of a site's settings and singletons. */
 export const settingsTag = (tenant: string): string => `cms:${part(tenant)}:settings`
 

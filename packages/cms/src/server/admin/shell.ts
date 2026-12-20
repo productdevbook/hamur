@@ -23,6 +23,8 @@ export interface AdminState {
   collections: AdminCollection[]
   /** The extensions of the site, with the pages and panels the user may open, and the script that holds their elements. */
   extensions?: { script: string; list: AdminExtension[] }
+  /** The names of the app's collections the admin does not edit, whose entries are files alone; unset without one. */
+  files?: string[]
   /** The components the editor inserts as blocks. */
   blocks: readonly AdminBlock[]
   /** `settings.timeZone` of the site; without one the admin reads and shows dates in UTC. */
@@ -234,11 +236,13 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     .find((page) => path.replace(/\/+$/, "") === `${admin.path}/${page.path}`)
   if (opened && !rights.includes(opened.can)) return refused(403, `You are not allowed to open ${opened.title}`)
   const extensions = shownExtensions(admin, settings, rights)
+  const files = reads ? deps.appCollections.filter((name) => !admin.collections.some((one) => one.name === name)) : []
   return shell({
     base,
     user: access.user,
     can,
     collections: reads ? await editedCollections(deps, db, tenant) : [],
+    ...(files.length ? { files } : {}),
     ...(missing === undefined ? {} : { noInvites: missing }),
     ...(extensions === undefined ? {} : { extensions }),
     blocks: deps.blocks?.list ?? [],

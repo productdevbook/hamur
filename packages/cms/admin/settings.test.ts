@@ -39,7 +39,7 @@ async function mount(feeds: unknown[], editable = true, refuse?: string | string
     { name: "news", type: "page" as const, schema: { title: "The news" } },
     { name: "authors", type: "data" as const, schema: {} },
   ]
-  const page = settingsPage({ doc, api, editable, collections })
+  const page = settingsPage({ doc, api, editable, collections, files: ["guides"] })
   doc.body.replaceChildren(page.element)
   await page.loaded
   return writes
@@ -290,5 +290,32 @@ test("the address of the forms' mail is sent once it is changed, null when it is
     { version: 4, feeds: [], formsTo: "ada@a.test" },
     { version: 5, feeds: [] },
     { version: 6, feeds: [], formsTo: null },
+  ])
+})
+
+test("the collections that take comments and who may send one are sent once they are changed, and a refusal shows beside them", async () => {
+  const message = 'settings.comments.collections: no collection "news" with entries on this site'
+  const writes = await mount([], true, message)
+  const fields = all("select").slice(-2) as HTMLSelectElement[]
+  const [collections, from] = fields as [HTMLSelectElement, HTMLSelectElement]
+  expect([...collections.options].map(({ textContent }) => textContent)).toEqual([
+    "posts",
+    "The news",
+    "authors",
+    "guides",
+  ])
+  expect([...from.options].map(({ textContent }) => textContent)).toEqual(["Signed-in users", "Everyone"])
+  collections.options[1]!.selected = true
+  from.options[1]!.selected = true
+  for (const error of [message, undefined, undefined]) {
+    press("Save")
+    await settle()
+    if (error !== undefined) expect(all(".cms-error").map(({ textContent }) => textContent)).toContain(message)
+  }
+  const comments = { collections: ["news"], guests: true }
+  expect(writes.map(({ body }) => body)).toEqual([
+    { version: 4, feeds: [], comments },
+    { version: 4, feeds: [], comments },
+    { version: 5, feeds: [] },
   ])
 })

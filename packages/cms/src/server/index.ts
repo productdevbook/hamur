@@ -5,14 +5,18 @@ import { QueryError } from "@hamur/content/db"
 import { queryCollection } from "@hamur/content/server"
 import { useDatabase } from "@hamur/db/server"
 import type { HamurEvent } from "hamur/server"
+import type { CmsCommentList } from "../comments.ts"
 import type { CmsMedia, CmsMenuItem, CmsTenant } from "../types.ts"
+import type { CommentsQuery } from "./comment-reader.ts"
 import type { CmsEntryWriter } from "./entry-writer.ts"
 import { handoffURL as urlOfHandoff } from "./handoff.ts"
 import { mediaReader } from "./media-app.ts"
 import { createMenuReader, type EntryPaths } from "./menus.ts"
 import { createTenantReader } from "./tenants.ts"
 
+export type { CmsComment, CmsCommentList, CommentNode } from "../comments.ts"
 export type { CmsUser, CmsUsers } from "../types.ts"
+export type { CommentsQuery } from "./comment-reader.ts"
 export type { CmsEntryInput, CmsEntryWriter } from "./entry-writer.ts"
 
 const database = () => useDatabase(connection)
@@ -44,6 +48,18 @@ export function useMenu(event: HamurEvent, name: string): Promise<CmsMenuItem[]>
  */
 export function useMedia(event: HamurEvent, id: string | null | undefined): Promise<CmsMedia | null> {
   return mediaReader.one(event, id)
+}
+
+/**
+ * The approved comments of an entry of the request's site, the newest thread first, with the form that sends one, as `CmsComments` draws
+ * them. None for an entry the request may not read and for a collection that is not in `settings.comments`.
+ */
+export async function useComments(
+  event: HamurEvent,
+  entry: { collection: string; id: string },
+  options?: CommentsQuery,
+): Promise<CmsCommentList> {
+  return (await import("./site-comments.ts")).readComments(event, entry, options)
 }
 
 /**

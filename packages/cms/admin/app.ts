@@ -5,6 +5,7 @@ import type { AdminState } from "../src/server/admin/shell.ts"
 import { createApi, type Fetcher } from "./api.ts"
 import { auditPage } from "./audit.ts"
 import { collectionsPage } from "./collections.ts"
+import { commentsPage } from "./comments.ts"
 import { dashboardPage } from "./dashboard.ts"
 import { el } from "./dom.ts"
 import { editorPage } from "./editor.ts"
@@ -28,6 +29,7 @@ export type AdminPage =
   | { name: "revisions"; collection: string; id: string }
   | { name: "new"; collection: string }
   | { name: "collections" }
+  | { name: "comments" }
   | { name: "media" }
   | { name: "menus" }
   | { name: "redirects" }
@@ -38,7 +40,17 @@ export type AdminPage =
   | { name: "missing" }
 
 /** Never a name with a hyphen, which is a page of an extension. */
-export const PAGES = ["collections", "media", "menus", "redirects", "trash", "audit", "users", "settings"] as const
+export const PAGES = [
+  "collections",
+  "comments",
+  "media",
+  "menus",
+  "redirects",
+  "trash",
+  "audit",
+  "users",
+  "settings",
+] as const
 
 /** The page of a URL path below `base`. */
 export function pageOf(base: string, pathname: string): AdminPage {
@@ -76,6 +88,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher, e
         .filter(({ schema }) => state.can.includes("Cms::collections") || !isForm(schema))
         .map((one) => link(collectionLabel(one), `/c/${encodeURIComponent(one.name)}`)),
       link("Collections", "/collections"),
+      ...(state.can.includes("Cms::collections") ? [link("Comments", "/comments")] : []),
       ...(media ? [link("Media", "/media")] : []),
       ...(state.can.includes("Cms::menus") ? [link("Menus", "/menus")] : []),
       ...(state.can.includes("Cms::redirects") ? [link("Redirects", "/redirects")] : []),
@@ -175,6 +188,7 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher, e
                               api,
                               editable: state.can.includes("Cms::settings"),
                               collections: state.collections,
+                              files: state.files ?? [],
                               domains: state.domains === true,
                               exports: state.exports === true,
                               zoned: (timeZone) => void (state.timeZone = timeZone),
@@ -201,10 +215,12 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher, e
                                     },
                                   }),
                                 )
-                              : (extensions?.page(
-                                  view.location.pathname.slice(state.base.length).replace(/^\/+|\/+$/g, ""),
-                                  open,
-                                ) ?? el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."]))
+                              : page.name === "comments"
+                                ? commentsPage({ ...context, collections: state.collections }).element
+                                : (extensions?.page(
+                                    view.location.pathname.slice(state.base.length).replace(/^\/+|\/+$/g, ""),
+                                    open,
+                                  ) ?? el(doc, "p", { class: "cms-notice" }, ["No page of the admin is here."]))
     main.replaceChildren(shown)
   }
   view.addEventListener("popstate", () => {

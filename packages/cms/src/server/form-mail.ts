@@ -8,14 +8,15 @@ import type { SiteCollection } from "./collections.ts"
 import { markMetric, moveMark, nextMark, type FormRoom, type Room, type Told } from "./form-room.ts"
 import { formsToOf, takesFormMail } from "./forms-to.ts"
 import { tenantMailFrom } from "./keys.ts"
+import type { Noun } from "./visitor-post.ts"
 
-interface FormMail {
+export interface FormMail {
   subject: string
   html: string
 }
 
 /** A text as one line of a subject. */
-const line = (text: string) =>
+export const line = (text: string) =>
   text
     .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
     .trim()
@@ -43,21 +44,28 @@ export function formMail(
   }
 }
 
-/** The mail that says once that a form, or every form of the site together, is filling up or full. */
-export function roomMail(what: string, site: string, { count, max }: Room, mark: number): FormMail {
+/** The mail that says once that a form, or what the site holds together, is filling up or full. */
+export function roomMail(
+  what: string,
+  site: string,
+  { count, max }: Room,
+  mark: number,
+  noun: Counted = "message",
+  act = "delete some",
+): FormMail {
   const state = mark === 100 ? "full" : `${mark} % full`
   const then =
     mark === 100
-      ? "No new message is taken until you delete some in the admin."
-      : "Once it is full no new message is taken: delete some in the admin before that."
+      ? `No new ${noun} is taken until you ${act} in the admin.`
+      : `Once it is full no new ${noun} is taken: ${act} in the admin before that.`
   return {
     subject: line(`${what}: ${state} on ${site}`),
-    html: `<p>${escapeXml(what)} on ${escapeXml(site)}: ${count} of ${max} messages.</p><p>${then}</p>`,
+    html: `<p>${escapeXml(what)} on ${escapeXml(site)}: ${count} of ${max} ${noun}s.</p><p>${then}</p>`,
   }
 }
 
 /** Sends to `settings.formsTo`, and to no one when the site has none or the address may not have its messages any more. */
-async function mailOwner(event: HamurEvent, deps: AdminDeps, mail: FormMail): Promise<void> {
+export async function mailOwner(event: HamurEvent, deps: AdminDeps, mail: FormMail): Promise<void> {
   if (!deps.mail) return
   const tenant = deps.tenant(event)
   const db = deps.db()
@@ -89,7 +97,49 @@ export async function mailSubmission(
   }
 }
 
-/** Tells the owner, in the log and by mail, once when a form or its site reaches 80 % of the messages it may hold and once when it is full. */
+/** What a mark counts; a comment that waits takes no place of one that is shown. */
+type Counted = Noun | "waiting comment"
+
+export interface Holder {
+  /** What holds them: in the log, and in the mail. */
+  what: string
+  label: string
+  noun: Counted
+  /** What makes room in the admin; "delete some" without it. */
+  act?: string
+  metric: string
+  form?: string
+}
+
+/** Tells the owner, in the log and by mail, once when what the site holds reaches 80 % of what it may and once when it is full. */
+export async function tellMark(
+  event: HamurEvent,
+  deps: AdminDeps,
+  { what, label, noun, act = "delete some", ...mark }: Holder,
+  room: Room,
+  told: number,
+): Promise<void> {
+  const next = nextMark(room, told)
+  if (next === told) return
+  const tenant = deps.tenant(event)
+  const log = event.log.child({ name: "cms" })
+  try {
+    const at = { tenant, ...mark }
+    const isOwn = await moveMark(deps.db(), at, told, next)
+    if (!isOwn || next < told) return
+    try {
+      await mailOwner(event, deps, roomMail(label, deps.site(event).name, room, next, noun, act))
+    } catch (error) {
+      await moveMark(deps.db(), at, next, told)
+      throw error
+    }
+    log.warn(`cms: ${what} ${room.count} of ${room.max} ${noun}s; ${act} in the admin`)
+  } catch (error) {
+    log.error(error, `cms: the owner of ${tenant} was not told how full its ${noun}s are; the next ${noun} tries again`)
+  }
+}
+
+/** `tellMark` of a form and of every form of its site together. */
 export async function tellRoom(
   event: HamurEvent,
   deps: AdminDeps,
@@ -98,27 +148,12 @@ export async function tellRoom(
   told: Told,
 ): Promise<void> {
   const tenant = deps.tenant(event)
-  const log = event.log.child({ name: "cms" })
-  for (const scope of ["form", "site"] as const) {
-    const mark = nextMark(room[scope], told[scope])
-    if (mark === told[scope]) continue
-    try {
-      const at = { tenant, form: form.name, metric: await markMetric(scope === "form" ? form.name : undefined) }
-      const isOwn = await moveMark(deps.db(), at, told[scope], mark)
-      if (!isOwn || mark < told[scope]) continue
-      const { count, max } = room[scope]
-      const what =
-        scope === "form" ? `the form ${JSON.stringify(form.name)} of ${tenant} holds` : `the forms of ${tenant} hold`
-      const label = scope === "form" ? collectionLabel(form) : "All forms"
-      try {
-        await mailOwner(event, deps, roomMail(label, deps.site(event).name, room[scope], mark))
-      } catch (error) {
-        await moveMark(deps.db(), at, mark, told[scope])
-        throw error
-      }
-      log.warn(`cms: ${what} ${count} of ${max} messages; delete some in the admin`)
-    } catch (error) {
-      log.error(error, `cms: the owner of ${tenant} was not told how full its forms are; the next message tries again`)
-    }
+  const own = {
+    what: `the form ${JSON.stringify(form.name)} of ${tenant} holds`,
+    label: collectionLabel(form),
+    metric: await markMetric(form.name),
   }
+  const all = { what: `the forms of ${tenant} hold`, label: "All forms", metric: await markMetric() }
+  await tellMark(event, deps, { ...own, noun: "message", form: form.name }, room.form, told.form)
+  await tellMark(event, deps, { ...all, noun: "message", form: form.name }, room.site, told.site)
 }
