@@ -29,13 +29,13 @@ export function createPrecacheScope(network: Record<string, string> = {}, origin
   }
 
   const cacheOf = (map: Map<string, Response>) => ({
-    match: async (key: string, options?: { ignoreSearch?: boolean }) => {
-      const found = options?.ignoreSearch
-        ? [...map].find(([stored]) => stored.split("?")[0] === key.split("?")[0])?.[1]
-        : map.get(key)
-      return found?.clone()
+    match: async (key: string) => map.get(key)?.clone(),
+    put: async (key: string, response: Response) => {
+      map.delete(key)
+      map.set(key, response)
     },
-    put: async (key: string, response: Response) => void map.set(key, response),
+    keys: async () => [...map.keys()].map((key) => new Request(key)),
+    delete: async (request: string | Request) => map.delete(typeof request === "string" ? request : request.url),
     addAll: async (urls: string[]) => {
       const responses = await Promise.all(urls.map((url) => scope.fetch(url)))
       urls.forEach((url, index) => map.set(url, responses[index]!))

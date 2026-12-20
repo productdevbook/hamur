@@ -5,6 +5,8 @@ export interface PrecacheManifest {
   immutable: readonly { url: string; size: number }[]
   publicFiles: readonly { url: string; size: number }[]
   prerendered: readonly { url: string }[]
+  /** A static build lists every document its host answers, so a query changes none of them; a server preset renders per request. */
+  staticOutput?: boolean
   /** The document a static host answers every address without a file with; only in a static build with `ssr: false`. */
   fallback?: {
     url: string
@@ -37,6 +39,7 @@ export interface PrecacheScope {
 }
 
 export const DEFAULT_MAX_FILE_SIZE = 2_097_152
+export const DEFAULT_MAX_ANSWERS = 50
 
 const PREFIX = "hamur-"
 const VERSION_FILE = "_version.json"
@@ -45,11 +48,14 @@ const VERSION_FILE = "_version.json"
 export function createPrecache(
   scope: PrecacheScope,
   manifest: PrecacheManifest,
-): (options?: { maxFileSize?: number }) => void {
-  return ({ maxFileSize = DEFAULT_MAX_FILE_SIZE } = {}) => {
+): (options?: { maxFileSize?: number; maxAnswers?: number }) => void {
+  return ({ maxFileSize = DEFAULT_MAX_FILE_SIZE, maxAnswers = DEFAULT_MAX_ANSWERS } = {}) => {
+    if (!Number.isInteger(maxAnswers) || maxAnswers < 0)
+      throw new TypeError(`precache() maxAnswers must be an integer of 0 or more (got ${JSON.stringify(maxAnswers)})`)
     const { origin } = scope.location
     const base = `${manifest.baseURL.replace(/\/+$/, "")}/`
     const cacheName = `${PREFIX}${manifest.revision}`
+    const answersName = `${cacheName}-answers`
     const absolute = (url: string): string => new URL(url, origin).href
     const files = [...manifest.immutable, ...manifest.publicFiles]
       .filter((file) => file.size <= maxFileSize)
@@ -58,6 +64,10 @@ export function createPrecache(
     const { fallback } = manifest
     const shell = fallback && absolute(fallback.url)
     const list = fallback?.payloads === undefined ? undefined : absolute(fallback.payloads)
+    const listed = new Set(manifest.prerendered.map((file) => absolute(file.url)))
+    const pages = new Set(
+      manifest.prerendered.filter((file) => !file.url.endsWith("/_payload.json")).map((file) => absolute(file.url)),
+    )
     const known = new Set([...manifest.immutable, ...manifest.publicFiles].map((file) => absolute(file.url)))
     const precached = new Set(files)
     const origins = new Set([origin, ...manifest.immutable.map((file) => new URL(file.url, origin).origin)])
@@ -76,7 +86,7 @@ export function createPrecache(
           .then((names) =>
             Promise.all(
               names
-                .filter((name) => name.startsWith(PREFIX) && name !== cacheName)
+                .filter((name) => name.startsWith(PREFIX) && name !== cacheName && name !== answersName)
                 .map((name) => scope.caches.delete(name)),
             ),
           )
@@ -126,6 +136,25 @@ export function createPrecache(
       event.waitUntil(scope.caches.open(cacheName).then((cache) => cache.put(key, copy)))
     }
 
+    let answering: Promise<unknown> = Promise.resolve()
+    const storeAnswer = (event: FetchEvent, key: string, response: Response): void => {
+      if (maxAnswers === 0) return
+      const copy = response.clone()
+      const done = answering.then(async () => {
+        const cache = await scope.caches.open(answersName)
+        await cache.put(key, copy)
+        const stored = await cache.keys()
+        await Promise.all(stored.slice(0, Math.max(0, stored.length - maxAnswers)).map((old) => cache.delete(old)))
+      })
+      answering = done.catch(() => {})
+      event.waitUntil(done)
+    }
+
+    const lookup = async (key: string): Promise<Response | undefined> => {
+      const files = await scope.caches.open(cacheName)
+      return (await files.match(key)) ?? (await (await scope.caches.open(answersName)).match(key))
+    }
+
     const cacheFirst = (event: FetchEvent, key: string, runtime: boolean): Promise<Response> =>
       scope.caches
         .open(cacheName)
@@ -142,21 +171,27 @@ export function createPrecache(
           return response
         })
 
-    const networkFirst = (event: FetchEvent, key: string, ignoreSearch: boolean, preload = false): Promise<Response> =>
+    const networkFirst = (
+      event: FetchEvent,
+      key: string,
+      where: "files" | "answers" | undefined,
+      preload = false,
+    ): Promise<Response> =>
       (preload
         ? Promise.resolve(event.preloadResponse).then((early) => early ?? scope.fetch(event.request))
         : scope.fetch(event.request)
       ).then(
         (response) => {
-          if (storable(event.request, response)) store(event, key, response)
+          if (where && storable(event.request, response))
+            (where === "files" ? store : storeAnswer)(event, key, response)
           return response
         },
         async (error: unknown) => {
-          const cache = await scope.caches.open(cacheName)
-          const hit = await cache.match(key, { ignoreSearch })
+          const hit = await lookup(key)
           if (hit) return hit
           const page = event.request.mode === "navigate" && !known.has(key) && fallback?.answers(new URL(key))
-          const document = page && shell !== undefined ? await cache.match(shell) : undefined
+          const document =
+            page && shell !== undefined ? await (await scope.caches.open(cacheName)).match(shell) : undefined
           if (document) return document
           throw error
         },
@@ -171,11 +206,20 @@ export function createPrecache(
       const same = url.origin === origin
       if (same && (url.pathname === `${base}sw.js` || url.pathname === `${base}${VERSION_FILE}`)) return
       if (precached.has(key)) return void event.respondWith(cacheFirst(event, key, false))
-      if (request.mode === "navigate" && same) return void event.respondWith(networkFirst(event, key, false, true))
-      if (same && (url.pathname.endsWith("/_payload.json") || `${origin}${url.pathname}` === list))
-        return void event.respondWith(networkFirst(event, key, true))
+      const path = `${origin}${url.pathname}`
+      if (request.mode === "navigate" && same) {
+        const listedPage = pages.has(path)
+        if (manifest.staticOutput)
+          return void event.respondWith(networkFirst(event, path, listedPage ? "files" : undefined, true))
+        const where = url.search ? undefined : listedPage ? "files" : "answers"
+        return void event.respondWith(networkFirst(event, `${path}${url.search}`, where, true))
+      }
+      if (same && (url.pathname.endsWith("/_payload.json") || path === list))
+        return void event.respondWith(
+          networkFirst(event, path, listed.has(path) || path === list ? "files" : undefined),
+        )
       if (same && url.pathname.startsWith(`${base}_hamur/fn/`))
-        return void event.respondWith(networkFirst(event, key, false))
+        return void event.respondWith(networkFirst(event, key, "answers"))
       if (!origins.has(url.origin)) return
       if (same && url.pathname.startsWith(`${base}_hamur/`) && !/\.[^/]+$/.test(url.pathname)) return
       event.respondWith(cacheFirst(event, key, true))

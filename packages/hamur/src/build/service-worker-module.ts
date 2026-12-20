@@ -148,6 +148,7 @@ export async function serviceWorkerManifest(
         diagnostic("HAMUR_W1497", diagnostic("HAMUR_W1497", { index, glob: JSON.stringify(glob), reason })),
       )
     }
+  const staticOutput = runtimeName(options.preset) === "static"
   const publicFiles = found(
     await Promise.all(sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/"))))),
   )
@@ -178,5 +179,14 @@ export async function serviceWorkerManifest(
       (file) => ["\0", file.url, "\0", file.revision],
     ),
   )
-  return { buildId, baseURL, revision, immutable, publicFiles, prerendered, ...(fallback ? { fallback } : {}) }
+  return {
+    buildId,
+    baseURL,
+    revision,
+    immutable,
+    publicFiles,
+    prerendered,
+    ...(fallback ? { fallback } : {}),
+    ...(staticOutput ? { staticOutput } : {}),
+  }
 }

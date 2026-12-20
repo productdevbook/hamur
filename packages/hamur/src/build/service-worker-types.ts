@@ -24,6 +24,8 @@ export interface ServiceWorkerManifest {
   prerendered: ServiceWorkerFile[]
   /** `200.html` of a static build with `ssr: false`, its `_payloads.json` and the addresses it answers, for `precache()` alone: the module does not export it. */
   fallback?: { document: ServiceWorkerFile; payloads?: ServiceWorkerFile; addresses: PageAddresses }
+  /** A static preset: every document its host answers is a listed file or the fallback, so a query changes none of them. For `precache()` alone. */
+  staticOutput?: true
 }
 
 /** The types of `.hamur/types-sw/service-worker.d.ts`. */
@@ -37,8 +39,8 @@ export const SERVICE_WORKER_DECLARATION = `declare module "${SERVICE_WORKER_MODU
   export const immutable: readonly ServiceWorkerFile[];
   export const publicFiles: readonly ServiceWorkerFile[];
   export const prerendered: readonly ServiceWorkerFile[];
-  /** Adds the \`install\`, \`activate\`, \`message\` and \`fetch\` listeners of the generated worker; files over \`maxFileSize\` bytes (default 2 MiB) are not precached. */
-  export function precache(options?: { maxFileSize?: number }): void;
+  /** Adds the \`install\`, \`activate\`, \`message\` and \`fetch\` listeners of the generated worker; files over \`maxFileSize\` bytes (default 2 MiB) are not precached, and the answers cache keeps at most \`maxAnswers\` answers (default 50). */
+  export function precache(options?: { maxFileSize?: number; maxAnswers?: number }): void;
 }
 `
 
@@ -55,7 +57,7 @@ export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerMani
 }
 
 export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): string {
-  const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback } = manifest
+  const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback, staticOutput } = manifest
   const shell =
     fallback &&
     `{ url: ${JSON.stringify(fallback.document.url)}, ${fallback.payloads ? `payloads: ${JSON.stringify(fallback.payloads.url)}, ` : ""}answers: createPageTest(${JSON.stringify(fallback.addresses)}, baseURL) }`
@@ -68,7 +70,7 @@ export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): stri
     `export const immutable = ${JSON.stringify(immutable)};`,
     `export const publicFiles = ${JSON.stringify(publicFiles)};`,
     `export const prerendered = ${JSON.stringify(prerendered)};`,
-    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""} })(options);`,
+    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${shell ? `, fallback: ${shell}` : ""}${staticOutput ? ", staticOutput: true" : ""} })(options);`,
     "",
   ].join("\n")
 }

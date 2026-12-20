@@ -10,5 +10,5 @@ declare module "#hamur/service-worker" {
   export const immutable: readonly ServiceWorkerFile[]
   export const publicFiles: readonly ServiceWorkerFile[]
   export const prerendered: readonly ServiceWorkerFile[]
-  export function precache(options?: { maxFileSize?: number }): void
+  export function precache(options?: { maxFileSize?: number; maxAnswers?: number }): void
 }
