@@ -39,8 +39,14 @@ browserDescribe("the revisions, the trash and the audit log of the CMS", () => {
       await page.evaluate("void (window.confirm = () => true)")
       await click(page, button("Restore"))
       await shows(page, NOTICE, "Version 1 is saved as version 3")
+      let isPresent = false
+      const off = page.session.on("Network.responseReceived", ({ response }) => {
+        if (response.url.endsWith("/told/presence")) isPresent = true
+      })
       await click(page, '[...document.querySelectorAll("a")].find((one) => one.textContent === "Back to the entry")')
       await shows(page, `${text("First")} !== undefined`, true)
+      // Sent as the entry opens; one that reaches the server after the entry is in the trash is a 409.
+      await page.waitFor(() => Promise.resolve(isPresent), Boolean, "the answer of told/presence").finally(off)
 
       await click(page, button("Move to trash"))
       await shows(page, "location.pathname", "/admin/c/posts")
