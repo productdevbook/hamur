@@ -19,6 +19,7 @@ import { ownFields } from "../body.ts"
 import { collectionTag, entryTag, settingsTag } from "./cache-tags.ts"
 import { sqlLimits } from "./d1.ts"
 import { readableDrafts } from "./drafts.ts"
+import { withForms } from "./entry-forms.ts"
 import { withMedia, type EntryMedia } from "./entry-media.ts"
 import { liveTerms } from "./live.ts"
 import { localeOf, spellingsOf } from "./locales.ts"
@@ -118,6 +119,8 @@ export interface EntryStoreOptions {
   blocksFingerprint?: string
   /** How a query of a request reads the files its entries name; left out, the entries are as they are stored. */
   media?(event: HamurEvent | undefined): EntryMedia
+  /** `app.baseURL` of a build that answers the posts of forms: the blocks `CmsForm` of an entry get their fields. */
+  forms?: { baseURL: string }
   /** `i18n.defaultLocale` of an app with `@hamur/i18n`, the locale of an entry without one and the one `settings.localeFallback` reads. */
   defaultLocale?: string
 }
@@ -385,14 +388,28 @@ export function createEntryStore({
   check = async (_tenant, _collection, rows) => [...rows],
   blocksFingerprint = "",
   media,
+  forms,
   defaultLocale,
 }: EntryStoreOptions): DbStore {
   const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
     checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
-  const plain = new WeakSet<object>()
+  const [plain, formless] = [new WeakSet<object>(), new WeakSet<object>()]
   /** After `check`, whose `propsSchema` is of a file's id, not of its URL. */
-  const shown = async <T extends object>(entries: T[], event: HamurEvent | undefined): Promise<T[]> =>
-    media ? withMedia(entries, media(event), plain) : entries
+  const shown = async <T extends object>(entries: T[], tenant: string, event: HamurEvent | undefined): Promise<T[]> => {
+    const read = media ? await withMedia(entries, media(event), plain) : entries
+    if (!forms) return read
+    return withForms(
+      read,
+      {
+        ...forms,
+        read: async () => {
+          if (event && isCacheFork(event)) await cacheTag(event, settingsTag(tenant))
+          return collections(tenant)
+        },
+      },
+      formless,
+    )
+  }
   const collections = createCollectionReader(database, Object.keys(app))
   const appCollection = (name: string) => (Object.hasOwn(app, name) ? app[name] : undefined)
   const pagesOf = (collection: Pick<QueriedCollection, "type"> | undefined) =>
@@ -442,7 +459,7 @@ export function createEntryStore({
           : await mixedOf(database(), name, asked)
       const merged = mergedEntries(name, files, rows, pagesOf(appCollection(name)))
       const read = locale === undefined ? merged : entriesIn(merged, rows, await asIn(locale, tenant, event))
-      return shown(read, event)
+      return shown(read, tenant, event)
     },
     async query(name, query, given) {
       refuseInternal(name, query)
@@ -473,7 +490,7 @@ export function createEntryStore({
         name,
         rows.map((row) => entryOf(db.dialect, name, row)),
       )
-      const entries = await shown(checked, event)
+      const entries = await shown(checked, tenant, event)
       if (tagged && isLookup(query) && entries.length)
         await cacheTag(event, ...entries.flatMap((entry) => entryTag(tenant, name, entry.id) ?? []))
       return pages ? entries.map((entry) => rowPage(entry, pages)) : entries

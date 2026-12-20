@@ -1,3 +1,4 @@
+import { isForm } from "../src/form.ts"
 import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import type { AdminState } from "../src/server/admin/shell.ts"
@@ -15,6 +16,7 @@ import { redirectsPage } from "./redirects.ts"
 import { revisionsPage } from "./revisions.ts"
 import { settingsPage } from "./settings.ts"
 import { allSitesLink } from "./sites.ts"
+import { submissionsPage } from "./submissions.ts"
 import { trashPage } from "./trash.ts"
 import { usersPage } from "./users.ts"
 
@@ -68,7 +70,9 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
   const links = () =>
     el(doc, "ul", {}, [
       link("Dashboard", ""),
-      ...state.collections.map((one) => link(collectionLabel(one), `/c/${encodeURIComponent(one.name)}`)),
+      ...state.collections
+        .filter(({ schema }) => state.can.includes("Cms::collections") || !isForm(schema))
+        .map((one) => link(collectionLabel(one), `/c/${encodeURIComponent(one.name)}`)),
       link("Collections", "/collections"),
       ...(media ? [link("Media", "/media")] : []),
       ...(state.can.includes("Cms::menus") ? [link("Menus", "/menus")] : []),
@@ -122,7 +126,9 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
     const page = pageOf(state.base, view.location.pathname)
     const collection =
       page.name === "list" || page.name === "entry" || page.name === "new"
-        ? state.collections.find(({ name }) => name === page.collection)
+        ? state.collections.find(
+            ({ name, schema }) => name === page.collection && (page.name === "list" || !isForm(schema)),
+          )
         : undefined
     const context = {
       doc,
@@ -170,7 +176,8 @@ export function mountAdmin(doc: Document, state: AdminState, fetcher: Fetcher): 
                               zoned: (timeZone) => void (state.timeZone = timeZone),
                             }).element
                           : collection && page.name === "list"
-                            ? listPage({ ...context, collection }).element
+                            ? (isForm(collection.schema) ? submissionsPage : listPage)({ ...context, collection })
+                                .element
                             : collection && (page.name === "entry" || page.name === "new")
                               ? editor(
                                   editorPage({

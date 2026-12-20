@@ -37,6 +37,7 @@
   "include": [
     "../packages/og-image/src/adapters/preact.ts",
     "../packages/auth/src/adapters/preact.ts",
+    "../packages/cms/src/adapters/preact*.ts",
     "../packages/image/src/adapters/preact*.ts",
     "../packages/icon/src/adapters/preact*.ts",
     "../packages/content/src/adapters/preact*.ts",

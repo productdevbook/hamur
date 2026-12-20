@@ -40,6 +40,7 @@
   "include": [
     "../packages/og-image/src/adapters/solid.ts",
     "../packages/auth/src/adapters/solid.ts",
+    "../packages/cms/src/adapters/solid*.ts",
     "../packages/image/src/adapters/solid*.ts",
     "../packages/icon/src/adapters/solid*.ts",
     "../packages/content/src/adapters/solid*.ts",
