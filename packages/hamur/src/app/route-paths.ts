@@ -9,6 +9,8 @@ export interface RoutePath {
   path: string
   /** Param name → matcher name. */
   matchers?: Record<string, string>
+  /** A child that ends in an optional param answers the path. */
+  optionalChild?: true
 }
 
 type Names = keyof HamurRoutes extends never ? string : keyof HamurRoutes & string
@@ -41,6 +43,7 @@ export function setRoutePaths(list: RoutePath[], baseURL = base): void {
     name: route.name,
     path: route.path,
     ...(route.matchers ? { matchers: route.matchers } : {}),
+    ...(route.optionalChild ? { optionalChild: true as const } : {}),
     children: [],
   }))
   base = baseURL
@@ -57,14 +60,14 @@ export function routePathList(): NamedRoute[] {
   return paths
 }
 
-/** A parent whose index child has its path is matched only through that child, which follows it in the list. */
+/** A parent whose index child has its path is matched only through that child, which follows it in the list; one with `optionalChild` through that child. */
 function matchable(): Router<string> {
   if (router) return router
   const byPath = new Map<string, string>()
   for (const route of paths) byPath.set(trimSlash(route.path), route.name)
   router = createRouter<string>()
   for (const route of inMatcherOrder(paths, (entry) => entry.matchers))
-    if (byPath.get(trimSlash(route.path)) === route.name)
+    if (!route.optionalChild && byPath.get(trimSlash(route.path)) === route.name)
       for (const path of expandOptional(route.path))
         router.insert(path, route.name, { matchers: matchersOf(route.matchers) })
   return router

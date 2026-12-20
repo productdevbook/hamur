@@ -35,6 +35,19 @@ test("resolveRoute and matchRoute run with no app context", () => {
   expect(matchRoute("/blog/a%20b")).toEqual({ name: "blog-slug", params: { slug: "a b" } })
 })
 
+test("matchRoute names the optional child at its parent's path, and resolveRoute still knows the parent", () => {
+  setRoutePaths(
+    [
+      { name: "shop", path: "/shop", optionalChild: true },
+      { name: "shop-view", path: "/shop/:view?" },
+    ],
+    "/",
+  )
+  expect(matchRoute("/shop")?.name).toBe("shop-view")
+  expect(matchRoute("/shop/a")).toEqual({ name: "shop-view", params: { view: "a" } })
+  expect(resolveRoute("shop")).toBe("/shop")
+})
+
 test("resolveRoute adds the query and the hash and throws the errors of locationHref", () => {
   expect(
     resolveRoute(

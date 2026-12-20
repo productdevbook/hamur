@@ -1983,6 +1983,23 @@ test("a crawled link to an unlisted value is not written", async () => {
   expect(await outFile(open.root, "public/blog/c/index.html").exists()).toBe(true)
 })
 
+test("a layout's own address is written through its optional child, and not at all when the child does not list it", async () => {
+  const files = (entries: string) => ({
+    "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
+    "app/pages/shop.ts": `export default () => "<h1>shop</h1>";`,
+    "app/pages/shop/[[view]].ts": `export default (params) => "<h2>" + (params.view ?? "all") + "</h2>";`,
+    "app/pages/shop/[[view]].load.ts": `export const entries = () => ${entries};\nexport const dynamicParams = false;`,
+  })
+  const listed = await app(files(`[{}, { view: "a" }]`), configFor("static"))
+  await quietBuild(listed.root)
+  expect(await outFile(listed.root, "public/shop/index.html").text()).toContain("<h1>shop</h1><h2>all</h2>")
+  expect(await outFile(listed.root, "public/shop/a/index.html").text()).toContain("<h1>shop</h1><h2>a</h2>")
+  const bare = await app(files(`[{ view: "a" }]`), configFor("static"))
+  await quietBuild(bare.root)
+  expect(await outFile(bare.root, "public/shop/a/index.html").exists()).toBe(true)
+  expect(await outFile(bare.root, "public/shop/index.html").exists()).toBe(false)
+})
+
 const listPages = {
   "app/pages/index.ts": `export default () => "<h1>home</h1>";`,
   "app/pages/about.ts": `export default () => "<h1>about</h1>";`,

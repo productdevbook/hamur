@@ -201,6 +201,7 @@ const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
 interface PathNode {
   path: string
   pathless?: true
+  aliases?: readonly string[]
   children: PathNode[]
 }
 
@@ -209,6 +210,22 @@ export function hasIndexChild(route: PathNode): boolean {
   return route.children.some((child) =>
     child.pathless ? hasIndexChild(child) : trimSlash(child.path) === trimSlash(route.path),
   )
+}
+
+const OPTIONAL_LAST = /\/(?:\*\*)?:[A-Za-z_]\w*\?$/
+
+/** A parent whose child ends in an optional param or catch-all (`parent/[[view]]`) is matched at its path only through that child, the param left out. */
+export function hasOptionalChild(route: PathNode): boolean {
+  return route.children.some((child) =>
+    child.pathless
+      ? hasOptionalChild(child)
+      : OPTIONAL_LAST.test(child.path) && trimSlash(child.path.replace(OPTIONAL_LAST, "/")) === trimSlash(route.path),
+  )
+}
+
+/** Whether no request renders `route` as the innermost page: a child answers its path, and no alias of its own is left. */
+export function answeredByChild(route: PathNode): boolean {
+  return hasIndexChild(route) || (hasOptionalChild(route) && !route.aliases?.length)
 }
 
 function collect(routes: LazyRoute[], parents: LazyRoute[], visit: (chain: LazyRoute[]) => void): void {
@@ -260,11 +277,12 @@ export function createRouteTable(routes: LazyRoute[], baseURL = "/", appRule?: A
   const { strict } = matching
   const chains: LazyRoute[][] = []
   collect(routes, [], (chain) => chains.push(chain))
-  const entries = chains.flatMap((chain) =>
-    [chain[chain.length - 1]!.path, ...(chain[chain.length - 1]!.aliases ?? [])]
+  const entries = chains.flatMap((chain) => {
+    const route = chain[chain.length - 1]!
+    return [...(hasOptionalChild(route) ? [] : [route.path]), ...(route.aliases ?? [])]
       .flatMap(expandOptional)
-      .map((path) => ({ path, chain })),
-  )
+      .map((path) => ({ path, chain }))
+  })
   for (const { path, chain } of inMatcherOrder(entries, (entry) => entry.chain[entry.chain.length - 1]!.matchers)) {
     router.insert(path, chain, { matchers: matchersOf(chain[chain.length - 1]!.matchers) })
   }

@@ -793,6 +793,37 @@ test("parent + parent/index share a path: the table matches it through the index
   expect(table.match("/solo")!.chain.map((entry) => entry.name)).toEqual(["solo"])
 })
 
+test("a child that ends in an optional param answers its parent's path, below the parent", () => {
+  const group = (name: string, children: LazyRoute[]): LazyRoute => ({ ...route(name, "/", children), pathless: true })
+  const table = createRouteTable([
+    route("shop", "/shop", [route("shop-view", "/shop/:view?")]),
+    route("docs", "/docs", [route("docs-path", "/docs/**:path?")]),
+    route("both", "/both", [route("both-index", "/both"), route("both-view", "/both/:view?")]),
+    route("grouped", "/grouped", [group("grouped-(a)", [route("grouped-(a)-view", "/grouped/:view?")])]),
+    route("tag", "/tag", [route("tag-x", "/tag/:x"), route("tag-edit", "/tag/edit/:y?")]),
+    { ...route("old", "/new", [route("old-view", "/new/:view?")]), aliases: ["/old"] },
+  ])
+  const names = (path: string) => table.match(path)?.chain.map((entry) => entry.name)
+  expect(names("/shop")).toEqual(["shop", "shop-view"])
+  expect(names("/shop/")).toEqual(["shop", "shop-view"])
+  expect(table.match("/shop")!.params.view).toBeUndefined()
+  expect(names("/shop/a")).toEqual(["shop", "shop-view"])
+  expect(names("/docs")).toEqual(["docs", "docs-path"])
+  expect(names("/docs/a/b")).toEqual(["docs", "docs-path"])
+  expect(names("/both")).toEqual(["both", "both-index"])
+  expect(names("/both/a")).toEqual(["both", "both-view"])
+  expect(names("/grouped")).toEqual(["grouped", "grouped-(a)", "grouped-(a)-view"])
+  expect(names("/tag")).toEqual(["tag"])
+  expect(names("/new")).toEqual(["old", "old-view"])
+  expect(names("/old")).toEqual(["old"])
+})
+
+test("a catch-all at the root keeps the pages beside it", () => {
+  const table = createRouteTable([route("index", "/"), route("slug", "/**:slug?")])
+  expect(table.match("/")!.route.name).toBe("index")
+  expect(table.match("/a")!.route.name).toBe("slug")
+})
+
 test("route.matched is { name, path, meta } per page, outermost first, the same from the server and the client chain, and stable", async () => {
   const parentModule = { default: "P", meta: { layout: "shop" } }
   const childModule = { default: "C" }

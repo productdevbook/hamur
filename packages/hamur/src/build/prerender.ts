@@ -4,7 +4,7 @@ import { basename, dirname, extname, join, relative, resolve, sep } from "node:p
 import { pathToFileURL } from "node:url"
 import { payloadFile } from "../app/data.ts"
 import { matchersOf, setParamMatchers } from "../app/params.ts"
-import { createRouteTable, hasIndexChild, type LazyRoute } from "../app/routes.ts"
+import { answeredByChild, createRouteTable, hasOptionalChild, type LazyRoute, type RouteTable } from "../app/routes.ts"
 import { buildLogger } from "../log/index.ts"
 import { runtimeName, type Preset } from "../presets/index.ts"
 import { locationHref, type RouteLocation } from "../app/location.ts"
@@ -357,7 +357,7 @@ function loaderFreePaths(routes: RouteRecord[], inherited = false): string[] {
   return routes.flatMap((route) => {
     const loads = inherited || route.hasLoader === true
     return [
-      ...(route.pathless || loads || isDynamicPage(route.path) ? [] : [pageUrl(route.path)]),
+      ...(route.pathless || loads || isDynamicPage(route.path) || hasOptionalChild(route) ? [] : [pageUrl(route.path)]),
       ...loaderFreePaths(route.children, loads),
     ]
   })
@@ -370,10 +370,10 @@ export const probeOf = (path: string) =>
     .map((segment) => (isDynamic(segment.replace(/\\[\s\S]/g, "")) ? "~param" : segment))
     .join("/")
 
-/** The page route behind a path, as a route table makes it: a parent that has an index child of its own path is not one. */
+/** The page route behind a path, as a route table makes it: a parent whose own path a child answers is not one. */
 export function leaves(routes: RouteRecord[]): RouteRecord[] {
   return routes.flatMap((route) => [
-    ...(route.pathless || hasIndexChild(route) ? [] : [route]),
+    ...(route.pathless || answeredByChild(route) ? [] : [route]),
     ...leaves(route.children),
   ])
 }
@@ -901,6 +901,19 @@ export async function prerender(
   }
 }
 
+/** Whether a page `path` matches has `dynamicParams = false` and does not list its params, so the server answers 404. */
+function refusesParams(table: RouteTable, fixed: FixedParamsTable, path: string): boolean {
+  try {
+    const match = table.match(path)
+    return (
+      match !== undefined &&
+      match.chain.some((route) => Object.hasOwn(fixed, route.name) && !isListed(fixed[route.name]!, match.params))
+    )
+  } catch {
+    return false
+  }
+}
+
 async function prerenderRoutes(
   hamur: HamurContext,
   preset: Preset,
@@ -1010,6 +1023,8 @@ async function prerenderRoutes(
     : { seeds: [], fixed: {}, keys: new Map(), queries: new Map() }
   const entryPaths = entered.seeds
   if (!checkOnly) hamur.fixedParams = entered.fixed
+  const hasFixed = Object.keys(entered.fixed).length > 0
+  const table = createRouteTable(lazyRoutes(hamur.routes))
   const seedSet = new Set<string>([
     ...(everything
       ? [
@@ -1017,7 +1032,9 @@ async function prerenderRoutes(
           ...records
             .map((route) => route.path)
             .filter((path) => !isDynamicPage(path))
-            .map(pageUrl),
+            .map(pageUrl)
+            // a parent's own path is its optional child's, which may not list the param left out
+            .filter((path) => !unlisted(path)),
         ]
       : []),
     ...(everything ? hamur.serverRoutes.filter(isFeedRoute).map((route) => route.path) : []),
@@ -1067,7 +1084,6 @@ async function prerenderRoutes(
   const base = options.app.baseURL.replace(/\/+$/, "")
   const publicOrigin = startOrigin(options.app.origin, process.env)
   const publicDir = join(options.outputDir, "public")
-  const table = createRouteTable(lazyRoutes(hamur.routes))
 
   const pagePaths = new Set(
     records
@@ -1248,17 +1264,7 @@ async function prerenderRoutes(
 
   /** A link to a value a `dynamicParams = false` page does not list is the 404 the server answers, so nothing is written for it. */
   function unlisted(path: string): boolean {
-    const { fixed } = entered
-    if (!Object.keys(fixed).length) return false
-    try {
-      const match = table.match(path)
-      return (
-        match !== undefined &&
-        match.chain.some((route) => Object.hasOwn(fixed, route.name) && !isListed(fixed[route.name]!, match.params))
-      )
-    } catch {
-      return false
-    }
+    return hasFixed && refusesParams(table, entered.fixed, path)
   }
 
   /** A file of the build below `app.buildAssetsDir`, which no answer of a route takes the place of. */
