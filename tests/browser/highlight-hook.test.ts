@@ -37,7 +37,7 @@ browserDescribe("A whole pre from the markdown:highlight hook", () => {
         expect(read).toMatchObject({
           count: 1,
           tabindex: "0",
-          code: "const a = 1",
+          code: "const a = 1\n",
           lines: 1,
           nested: 0,
         })
