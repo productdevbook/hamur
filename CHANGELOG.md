@@ -1,5 +1,151 @@
 # Changelog
 
+## 0.4.0 (2026-12-20)
+
+The CMS release. `@hamur/cms` is new: an admin with a block editor, live preview, a media library, members and roles, reviews and dates, forms, comments, menus, translations and redirects, for one site or many sites of one app. It reads Markdown files and database rows as one collection, several people can write in one body, and a WordPress export, a Markdown folder or an exported site can be brought in. Start one with `bunx hamur init --template cms`.
+
+Documents can also come from a database at run time now: `@hamur/content` has database collections, and a document's components are found by name in every adapter. An app without `ssr` is smaller and runs no page module on the server, and every public report up to this release is answered.
+
+**Upgrading:** run `bun upgrade` first, then `hamur upgrade --major`. In an app with an `@hamur/ui-*`, `@hamur/emoji-data` or `@hamur/phone-data` package run `bunx hamur@0.4.0 upgrade --major` instead, because the command of 0.3 writes an older version for those. The addresses of prerendered social images change once, by themselves. [Upgrading from 0.3 to 0.4](https://server.hamur.dev/migration#upgrading-from-03-to-04) says what to do for each change.
+
+### 🚨 Breaking Changes
+
+- **hamur**:
+  - Hamur needs Bun 1.5.0 or newer and refuses to start on an older one. Run `bun upgrade`, and raise the Bun version of your CI, your Docker image and your host. - in [#661](https://github.com/productdevbook/hamur/pull/661) ([17f69ff](https://github.com/productdevbook/hamur/commit/17f69ff59aeed072ae20e919ef326427178da997))
+  - `MarkdownRenderer` and `MarkdownRendererProps` are no longer exported from `@hamur/adapter-<library>`, for every library. Import them from `@hamur/adapter-<library>/markdown`. - in [#672](https://github.com/productdevbook/hamur/pull/672) ([dd48324](https://github.com/productdevbook/hamur/commit/dd4832487dca76e30ffb4ed9492655350b4b4bca))
+  - `#hamur/` modules are in a namespace of their own, `hamur-virtual`. This touches only a Bun plugin of your own, whose `onResolve` sees `#hamur/…` as the `importer`: resolve from `resolveDir`. - in [#666](https://github.com/productdevbook/hamur/pull/666) ([5a22e64](https://github.com/productdevbook/hamur/commit/5a22e64536004337ec27739c4784dfa7642a7aae))
+  - `site.tenants[].id`: two entries whose first hosts differ only in `.` and `-`, or a first host of more than 63 characters, fail the config. Give such an entry an `id`. - in [#716](https://github.com/productdevbook/hamur/pull/716) ([0bfe7d7](https://github.com/productdevbook/hamur/commit/0bfe7d7d9ca2e39b1d7e9df5b6c6a9b0dc81f1fa))
+- **@hamur/auth**: With `site.tenants` a session and an access token count only on the tenant they were made on. Visitors sign in once on each tenant's host. Add `tenant_id` to `access_tokens` with `update access_tokens set tenant_id = 'base'` (or a tenant's id) to keep the tokens you have. - in [#716](https://github.com/productdevbook/hamur/pull/716) ([0bfe7d7](https://github.com/productdevbook/hamur/commit/0bfe7d7d9ca2e39b1d7e9df5b6c6a9b0dc81f1fa))
+- **@hamur/seo**: `linkChecker` with `failOnError` also fails on `broken-asset`, a file a page loads that is not there. Add the file, or set `rules: { "broken-asset": "warning" }`. - in [#716](https://github.com/productdevbook/hamur/pull/716) ([0bfe7d7](https://github.com/productdevbook/hamur/commit/0bfe7d7d9ca2e39b1d7e9df5b6c6a9b0dc81f1fa))
+
+### 🚀 Features
+
+- Turn the site's front pages into a bakery, in ten languages - in [#721](https://github.com/productdevbook/hamur/pull/721) ([1de9ac6](https://github.com/productdevbook/hamur/commit/1de9ac6e62d648e8b6f085bb2e3bc8e8a36fe05e))
+- **hamur**:
+  - Tell of every later build, and leave files out of the precache ([#632](https://github.com/productdevbook/hamur/issues/632), [#637](https://github.com/productdevbook/hamur/issues/637)) - in [#714](https://github.com/productdevbook/hamur/pull/714) ([6fa0939](https://github.com/productdevbook/hamur/commit/6fa0939450ce8e81e6f6bf9d6baa3429bae4f36f))
+  - State on Navigate, and a pre of your own from markdown:highlight ([#638](https://github.com/productdevbook/hamur/issues/638), [#639](https://github.com/productdevbook/hamur/issues/639)) - in [#713](https://github.com/productdevbook/hamur/pull/713) ([bb1d59e](https://github.com/productdevbook/hamur/commit/bb1d59e1f62d897452395d90d76f2ee814da2d34))
+  - Let a module name a directory to watch ([#634](https://github.com/productdevbook/hamur/issues/634)) - in [#710](https://github.com/productdevbook/hamur/pull/710) ([f531787](https://github.com/productdevbook/hamur/commit/f5317872e7ea63b3715a9654953242503e067978))
+  - Compile the bun-compile executable ahead of time with build.bytecode "aot" - in [#673](https://github.com/productdevbook/hamur/pull/673) ([60b3803](https://github.com/productdevbook/hamur/commit/60b3803611f4924be3b10ad26fa46bb75e98577e))
+  - Load the components a run-time document names by themselves - in [#662](https://github.com/productdevbook/hamur/pull/662) ([d641e22](https://github.com/productdevbook/hamur/commit/d641e22fa19d62ae30828ba657056e32c3de8d33))
+  - Pass devServer.allowedHosts to Bun's dev server - in [#664](https://github.com/productdevbook/hamur/pull/664) ([b2ee713](https://github.com/productdevbook/hamur/commit/b2ee713a7b18d81cee9d4c60e0a20169b2d16b0f))
+  - One definition of a Markdown node for the check and the renderers - in [#652](https://github.com/productdevbook/hamur/pull/652) ([e99db44](https://github.com/productdevbook/hamur/commit/e99db449a1b5b635385d0903aab54765d8253d82))
+  - bypassCache and CMS preview links signed per tenant and entry - in [#610](https://github.com/productdevbook/hamur/pull/610) ([cdf3c16](https://github.com/productdevbook/hamur/commit/cdf3c16ff5ab68f8b2099bc5cf48475679c40994))
+  - Every cache key the core builds carries the tenant - in [#594](https://github.com/productdevbook/hamur/pull/594) ([10e6f11](https://github.com/productdevbook/hamur/commit/10e6f11a8e55cd707b80026b033b4d832caaa284))
+  - Tenant ids and a run-time tenant source for site.tenants - in [#589](https://github.com/productdevbook/hamur/pull/589) ([c50dfb4](https://github.com/productdevbook/hamur/commit/c50dfb420b23bc7155570f7b44338885906b95a5))
+  - cacheTag returns a promise and reads tag versions when called - in [#587](https://github.com/productdevbook/hamur/pull/587) ([c77a7fa](https://github.com/productdevbook/hamur/commit/c77a7fa762790f2deb31f49457661d37a22992ff))
+  - Write a Markdown AST back to Markdown with stringifyMarkdown - in [#585](https://github.com/productdevbook/hamur/pull/585) ([b96bc96](https://github.com/productdevbook/hamur/commit/b96bc96ecc1e71be6c734bb281a924ad48b71f2e))
+  - Point coding agents and migration reports at the first-party modules - in [#583](https://github.com/productdevbook/hamur/pull/583) ([14d2523](https://github.com/productdevbook/hamur/commit/14d25237c9a970d25441f6d917d0d1b3219da783))
+- **@hamur/adapter-angular**: Find a run-time document's components by name in every adapter - in [#672](https://github.com/productdevbook/hamur/pull/672) ([dd48324](https://github.com/productdevbook/hamur/commit/dd4832487dca76e30ffb4ed9492655350b4b4bca))
+- **@hamur/auth**: Access tokens carry their tenant - in [#592](https://github.com/productdevbook/hamur/pull/592) ([14c5ad0](https://github.com/productdevbook/hamur/commit/14c5ad04b844a067d4010e244f8967f64300cea5))
+- **@hamur/cms**:
+  - Write in one body together - in [#704](https://github.com/productdevbook/hamur/pull/704) ([220a5f1](https://github.com/productdevbook/hamur/commit/220a5f1eabc3b5de8f0764f196df59f5f1f95ac5))
+  - One document for a body that several people write - in [#701](https://github.com/productdevbook/hamur/pull/701) ([a443fea](https://github.com/productdevbook/hamur/commit/a443fea67fbf215f9ff32784d406c29f99c5e331))
+  - Say who may read a collection - in [#703](https://github.com/productdevbook/hamur/pull/703) ([1b51532](https://github.com/productdevbook/hamur/commit/1b51532bad7b8daf5c790a08e35bdb2f01a4dd8e))
+  - A database per site - in [#699](https://github.com/productdevbook/hamur/pull/699) ([99c1bc9](https://github.com/productdevbook/hamur/commit/99c1bc937e1cb5cbf4ac305f537b30bba416fd2c))
+  - Extend the admin, and let a site choose a theme - in [#698](https://github.com/productdevbook/hamur/pull/698) ([0feba00](https://github.com/productdevbook/hamur/commit/0feba005ac4a2a2cdd928771dd1cd1fd9158b317))
+  - Comments with moderation - in [#700](https://github.com/productdevbook/hamur/pull/700) ([87493b9](https://github.com/productdevbook/hamur/commit/87493b95b932d4b27eba2cd3b20690719ea8ec8d))
+  - Show who edits a field, and keep it theirs - in [#697](https://github.com/productdevbook/hamur/pull/697) ([7050e9a](https://github.com/productdevbook/hamur/commit/7050e9a30c4713a66c800b25675203eb0dfefc98))
+  - Forms that store what visitors send - in [#693](https://github.com/productdevbook/hamur/pull/693) ([bf0b07b](https://github.com/productdevbook/hamur/commit/bf0b07b00c38e10eac37e139504457275f412f1c))
+  - Import a Markdown folder or an exported site - in [#694](https://github.com/productdevbook/hamur/pull/694) ([b158200](https://github.com/productdevbook/hamur/commit/b15820013627c9b57c127f9f4a8a57b8b7faafda))
+  - Linked translations - in [#692](https://github.com/productdevbook/hamur/pull/692) ([88d8a39](https://github.com/productdevbook/hamur/commit/88d8a39d7ac66b512a6a9b781c01084076065411))
+  - Import a WordPress export - in [#688](https://github.com/productdevbook/hamur/pull/688) ([1d7e35e](https://github.com/productdevbook/hamur/commit/1d7e35e8018dc82c445ad9a083ebbee458fef202))
+  - Remove the revisions of deleted entries after cms.retentionDays - in [#689](https://github.com/productdevbook/hamur/pull/689) ([5fc48bb](https://github.com/productdevbook/hamur/commit/5fc48bb76c2c4bc40dbc69f0e91f8b44fb18a603))
+  - A cms starter and a setup page for the first admin - in [#686](https://github.com/productdevbook/hamur/pull/686) ([de5749f](https://github.com/productdevbook/hamur/commit/de5749fd14d99e5f7cbd6edc8c401d69738e1fb4))
+  - Reviews, date pickers and moving the dates of an entry - in [#687](https://github.com/productdevbook/hamur/pull/687) ([b12d787](https://github.com/productdevbook/hamur/commit/b12d7877eb528d4759954c6382d920e139ae7462))
+  - The trash, the revisions of an entry and the audit log in the admin - in [#684](https://github.com/productdevbook/hamur/pull/684) ([ce5fa25](https://github.com/productdevbook/hamur/commit/ce5fa25c0a2e48bb6bba5add7b975a6ccbad965f))
+  - Plans with limits and usage for the sites of the CMS - in [#680](https://github.com/productdevbook/hamur/pull/680) ([c759054](https://github.com/productdevbook/hamur/commit/c759054e4477fdfea51d3ebdbf1d6ed86afd9634))
+  - Edit a text as Markdown in the admin - in [#682](https://github.com/productdevbook/hamur/pull/682) ([fdf0f33](https://github.com/productdevbook/hamur/commit/fdf0f33759c1b9fb58644f66639b48acf390c387))
+  - Suspend, export and delete a site of the CMS - in [#678](https://github.com/productdevbook/hamur/pull/678) ([ebabeb6](https://github.com/productdevbook/hamur/commit/ebabeb6a06cf08625af71cb81e867c51bc1cb0a5))
+  - Live preview and edit in place in the CMS admin - in [#676](https://github.com/productdevbook/hamur/pull/676) ([f056746](https://github.com/productdevbook/hamur/commit/f056746596268cc9988a6a5d55f29a36fa18b840))
+  - Remove the location and other metadata from files uploaded to the CMS - in [#677](https://github.com/productdevbook/hamur/pull/677) ([3cc2e61](https://github.com/productdevbook/hamur/commit/3cc2e6192bf123956a57eb0f92bbce28dd452647))
+  - A media library in the CMS admin - in [#648](https://github.com/productdevbook/hamur/pull/648) ([178bec5](https://github.com/productdevbook/hamur/commit/178bec5c19f385f87e76351b8a66c7fd87d884ce))
+  - A block editor in the CMS admin - in [#649](https://github.com/productdevbook/hamur/pull/649) ([e8c0309](https://github.com/productdevbook/hamur/commit/e8c030972bbe2f113798a8f4897b5c923c18c8e8))
+  - Members of a CMS site, moving between sites and the platform role - in [#654](https://github.com/productdevbook/hamur/pull/654) ([6addae7](https://github.com/productdevbook/hamur/commit/6addae7a69be199e798f2193fa1317a9acc7448c))
+  - Signup and own domains for the sites of a CMS - in [#650](https://github.com/productdevbook/hamur/pull/650) ([8cea517](https://github.com/productdevbook/hamur/commit/8cea51740777c6281b74372b5a40775139034331))
+  - A write API for the CMS, with tokens - in [#644](https://github.com/productdevbook/hamur/pull/644) ([72448c9](https://github.com/productdevbook/hamur/commit/72448c98dc642f81717b3c940298ca52e9583a99))
+  - A stable id for CMS webhooks and the addresses an event leaves behind - in [#651](https://github.com/productdevbook/hamur/pull/651) ([6fda3e7](https://github.com/productdevbook/hamur/commit/6fda3e7dc2247f1617e779dea98cb656524cd3ee))
+  - CMS webhooks, a rebuild hook and a separate admin deployment - in [#642](https://github.com/productdevbook/hamur/pull/642) ([d8ad005](https://github.com/productdevbook/hamur/commit/d8ad0052f20ff2e349b345907f5496c2b3514284))
+  - CMS roles as Cedar policies, invites, and policies a module declares - in [#615](https://github.com/productdevbook/hamur/pull/615) ([2a71373](https://github.com/productdevbook/hamur/commit/2a713737121ec8a8e050517fda09c295e9a32473))
+  - Collections made in the CMS admin, a read API for them, and hamur cms pull - in [#616](https://github.com/productdevbook/hamur/pull/616) ([dd4599f](https://github.com/productdevbook/hamur/commit/dd4599f426eb1ab3c2b7d6298368806d89361625))
+  - The CMS builds its search index at run time, per tenant and collection - in [#614](https://github.com/productdevbook/hamur/pull/614) ([b46d21c](https://github.com/productdevbook/hamur/commit/b46d21ccaa41c9ea9373eea0b69463835393e799))
+  - CMS menus, singletons, redirect rules and redirects on a slug change - in [#612](https://github.com/productdevbook/hamur/pull/612) ([ac4b794](https://github.com/productdevbook/hamur/commit/ac4b794eb4ede077136588b6fa65f94a40973bf4))
+  - The CMS serves llms.txt, raw Markdown, its sitemap source and feeds at run time - in [#611](https://github.com/productdevbook/hamur/pull/611) ([d349a38](https://github.com/productdevbook/hamur/commit/d349a387519b8b05e367b0a56a31b53a0eb45dff))
+  - The CMS admin shell, lists and forms from schemas - in [#608](https://github.com/productdevbook/hamur/pull/608) ([8a77306](https://github.com/productdevbook/hamur/commit/8a77306ef8892134fd0a284feb4665d5b0f36b02))
+  - A module declares the app events it emits with addAppEvents - in [#606](https://github.com/productdevbook/hamur/pull/606) ([eb2a983](https://github.com/productdevbook/hamur/commit/eb2a9831dd9797606177df65031d1d5c37f6d068))
+  - Tenancy by rows, the CMS's tenant source, sessions per tenant and the handoff - in [#607](https://github.com/productdevbook/hamur/pull/607) ([39ef5d9](https://github.com/productdevbook/hamur/commit/39ef5d95c303dfface1be8c0ccbcf4a3954a408f))
+  - CMS publishing, the guarded write batch, revisions, cms:announce and cms:due - in [#604](https://github.com/productdevbook/hamur/pull/604) ([345d9a4](https://github.com/productdevbook/hamur/commit/345d9a4556ce0698a90594bc51cf31b47491c80e))
+  - Mixed collections, files and rows in one collection - in [#603](https://github.com/productdevbook/hamur/pull/603) ([a9c9011](https://github.com/productdevbook/hamur/commit/a9c90110b0ab94fe7a88e7724c8632fd74d31ff0))
+  - The CMS needs a shared tag index and refuses isr where it cannot purge - in [#596](https://github.com/productdevbook/hamur/pull/596) ([61befbe](https://github.com/productdevbook/hamur/commit/61befbe790840ea46a7d930673eea5caf1ae744a))
+  - The @hamur/cms package, its config, its tables and hamur cms migrate - in [#590](https://github.com/productdevbook/hamur/pull/590) ([3e2b432](https://github.com/productdevbook/hamur/commit/3e2b4324cbba0c9314c9cee3209dd5bcbc372fa6))
+- **@hamur/content**:
+  - Say who may read a collection - in [#696](https://github.com/productdevbook/hamur/pull/696) ([f14003f](https://github.com/productdevbook/hamur/commit/f14003fc5d960000962697237d2fbc137fc87480))
+  - Edit markup in ContentRenderer under preview mode, and an Angular entry for @hamur/content - in [#605](https://github.com/productdevbook/hamur/pull/605) ([55da823](https://github.com/productdevbook/hamur/commit/55da82367257fc2a5ece307c1a25f38775c8c6e6))
+  - Database collections in @hamur/content with the request's gates - in [#598](https://github.com/productdevbook/hamur/pull/598) ([63cf5bb](https://github.com/productdevbook/hamur/commit/63cf5bbc1a83dc1c0546d21d68fe984d18edd3a3))
+  - A SQL form of the content query engine - in [#588](https://github.com/productdevbook/hamur/pull/588) ([edf910f](https://github.com/productdevbook/hamur/commit/edf910f44b1b059dc66e99cab93b995e95340f05))
+- **@hamur/db**:
+  - Cap, migrate and check the databases openDatabase opens - in [#702](https://github.com/productdevbook/hamur/pull/702) ([5f61154](https://github.com/productdevbook/hamur/commit/5f61154138801601f9e8285baac8212041c3fe14))
+  - openDatabase opens a connection at run time - in [#595](https://github.com/productdevbook/hamur/pull/595) ([988cda1](https://github.com/productdevbook/hamur/commit/988cda1d5673d5f0ca29984f6498f67dbdc0dda5))
+  - Refuse app SQL that names a cms_ table - in [#591](https://github.com/productdevbook/hamur/pull/591) ([536fc74](https://github.com/productdevbook/hamur/commit/536fc7481926db1145b809928113b028efa3c351))
+- **@hamur/image**:
+  - Image sources of a module, signed upload lengths and binary prerendered files - in [#653](https://github.com/productdevbook/hamur/pull/653) ([9841529](https://github.com/productdevbook/hamur/commit/98415295cdff4d6cd5301d569208e066d05212eb))
+  - Let an image blob store refuse a key before it is read - in [#586](https://github.com/productdevbook/hamur/pull/586) ([3b48ac2](https://github.com/productdevbook/hamur/commit/3b48ac28e5376db9d578d6318b0ce7fc3cd400af))
+- **@hamur/seo**:
+  - Check the files a page names, and draw equal social images once ([#640](https://github.com/productdevbook/hamur/issues/640), [#641](https://github.com/productdevbook/hamur/issues/641)) - in [#711](https://github.com/productdevbook/hamur/pull/711) ([c686401](https://github.com/productdevbook/hamur/commit/c6864016b299e9312f826ca948eb6cfa9de97806))
+  - Call sitemap sources in process with the request's event - in [#593](https://github.com/productdevbook/hamur/pull/593) ([e944d7a](https://github.com/productdevbook/hamur/commit/e944d7ac33098522aef9722b4f7b64a530e3e2fa))
+
+### 🐞 Bug Fixes
+
+- Rehearse the next minor release after a breaking commit - in [#658](https://github.com/productdevbook/hamur/pull/658) ([89ba0da](https://github.com/productdevbook/hamur/commit/89ba0daa99dbdf628909ca080964929c0f628631))
+- **hamur**:
+  - Leave another tenant's session as it is on a read, and five smaller bugs - in [#720](https://github.com/productdevbook/hamur/pull/720) ([47301e2](https://github.com/productdevbook/hamur/commit/47301e226f4c5750791d618ff21f2f33f30f0542))
+  - Bound what a YAML alias expands to, and keep an export to what its reader may see - in [#718](https://github.com/productdevbook/hamur/pull/718) ([8c88b8b](https://github.com/productdevbook/hamur/commit/8c88b8ba8d8ce918991b0bf6f387357c66760173))
+  - Lose no text at a bold URL, and keep Markdown the same on its way out and back - in [#719](https://github.com/productdevbook/hamur/pull/719) ([4e813f9](https://github.com/productdevbook/hamur/commit/4e813f9eb48d6df579d72057fe9dc2b865a12b78))
+  - Render an optional child at the address of its layout, and honour entries in dev and prerender ([#631](https://github.com/productdevbook/hamur/issues/631), [#623](https://github.com/productdevbook/hamur/issues/623), [#624](https://github.com/productdevbook/hamur/issues/624)) - in [#709](https://github.com/productdevbook/hamur/pull/709) ([edb4eb2](https://github.com/productdevbook/hamur/commit/edb4eb2c50db8013e0f115757672011775831782))
+  - `ssr: false` runs no page module on the server ([#619](https://github.com/productdevbook/hamur/issues/619)) - in [#712](https://github.com/productdevbook/hamur/pull/712) ([9b8ed81](https://github.com/productdevbook/hamur/commit/9b8ed818adf972808d54cc041d8cb008106eb7e0))
+  - Keep a static app without ssr in one document, online and offline ([#617](https://github.com/productdevbook/hamur/issues/617), [#618](https://github.com/productdevbook/hamur/issues/618), [#626](https://github.com/productdevbook/hamur/issues/626)) - in [#708](https://github.com/productdevbook/hamur/pull/708) ([bdccc08](https://github.com/productdevbook/hamur/commit/bdccc08bf45b7367b59b06cac24f8188ba7a611a))
+  - Keep system-ui as written, and import the file whose name matches in case ([#627](https://github.com/productdevbook/hamur/issues/627), [#628](https://github.com/productdevbook/hamur/issues/628), [#629](https://github.com/productdevbook/hamur/issues/629)) - in [#707](https://github.com/productdevbook/hamur/pull/707) ([056c9df](https://github.com/productdevbook/hamur/commit/056c9df6a6e9571c6fb507df5d84d2c0b5a53aab))
+  - Render components without ssr, know module hooks in typegen, keep alternate links ([#636](https://github.com/productdevbook/hamur/issues/636), [#635](https://github.com/productdevbook/hamur/issues/635), [#620](https://github.com/productdevbook/hamur/issues/620)) - in [#705](https://github.com/productdevbook/hamur/pull/705) ([f0e1d91](https://github.com/productdevbook/hamur/commit/f0e1d915880e55374329bb4a1f03ab5d17cdf7d6))
+  - Count the addresses of one IPv6 network as one client in rate limits - in [#695](https://github.com/productdevbook/hamur/pull/695) ([35f13f0](https://github.com/productdevbook/hamur/commit/35f13f0d99a2063a1459e8c5679341a987410425))
+  - Wait for the unit store before hamur dev removes its server folder - in [#669](https://github.com/productdevbook/hamur/pull/669) ([83b7ff3](https://github.com/productdevbook/hamur/commit/83b7ff33231b44b54881e69679e3d5b1c87fa36f))
+  - Keep unmapped code unmapped in composed source maps and rewrite nested helper calls - in [#670](https://github.com/productdevbook/hamur/pull/670) ([cecdbf5](https://github.com/productdevbook/hamur/commit/cecdbf585cbde9505f458db003c5130d318553b0))
+  - Keep server code out of client source maps, and name the source of a compiled file - in [#667](https://github.com/productdevbook/hamur/pull/667) ([7f553e8](https://github.com/productdevbook/hamur/commit/7f553e84d155a2e7fc30f304f882e8e1d810168b))
+  - Keep a save made while a new top-level directory gets its watch - in [#659](https://github.com/productdevbook/hamur/pull/659) ([720f509](https://github.com/productdevbook/hamur/commit/720f50917eaeb988a525cd15faa1e7529a1c7540))
+  - Escape the slug in the html starter's blog page - in [#646](https://github.com/productdevbook/hamur/pull/646) ([f39db0b](https://github.com/productdevbook/hamur/commit/f39db0b2bb221645bb225d3e202d3f83a11b8022))
+  - Module replaces rejects a package.json that is not an object, and the pwa note and migrate skill say only what they do - in [#600](https://github.com/productdevbook/hamur/pull/600) ([41644c4](https://github.com/productdevbook/hamur/commit/41644c4c31617d0991238eef35676645d6fdfeda))
+  - Key tenant cache entries by host name, bound tenant lookups to 5 seconds - in [#601](https://github.com/productdevbook/hamur/pull/601) ([4ed35b1](https://github.com/productdevbook/hamur/commit/4ed35b1bf9cea806a3e9fca6a522bf049c01792c))
+  - Keep stringifyMarkdown output reading back to the same AST - in [#599](https://github.com/productdevbook/hamur/pull/599) ([6906593](https://github.com/productdevbook/hamur/commit/69065938b95f62a5f3ea103f0ae336725606d2cf))
+  - Match site tenants on the request's own host under app.origin - in [#584](https://github.com/productdevbook/hamur/pull/584) ([e0bcee9](https://github.com/productdevbook/hamur/commit/e0bcee952d915c1edef3bf83e0e12f2ac049ceb7))
+- **@hamur/auth**: Make the way from 0.3 to 0.4 whole - in [#716](https://github.com/productdevbook/hamur/pull/716) ([0bfe7d7](https://github.com/productdevbook/hamur/commit/0bfe7d7d9ca2e39b1d7e9df5b6c6a9b0dc81f1fa))
+- **@hamur/cms**:
+  - Keep what is typed, and check a preview as a save - in [#717](https://github.com/productdevbook/hamur/pull/717) ([fd6b235](https://github.com/productdevbook/hamur/commit/fd6b235087079d119cd7f41269b1a5fd28a00828))
+  - Keep draft mode on when the preview is reopened at once - in [#681](https://github.com/productdevbook/hamur/pull/681) ([b4f7f6f](https://github.com/productdevbook/hamur/commit/b4f7f6feb34144c8468eea209d340824f0b7ef0b))
+  - Keep the member and platform lists of the admin in step, and link the sites list at app.origin - in [#671](https://github.com/productdevbook/hamur/pull/671) ([fcbeb08](https://github.com/productdevbook/hamur/commit/fcbeb0866dd9129de107e3d24a7ed24530f31501))
+  - Hide the menu items a CMS member may not read, and two stale states - in [#643](https://github.com/productdevbook/hamur/pull/643) ([4e1737a](https://github.com/productdevbook/hamur/commit/4e1737abe8ad1276b974a3e1a5c006605eae99b1))
+- **@hamur/content**: Let a Prose file extend its library's default component - in [#609](https://github.com/productdevbook/hamur/pull/609) ([a6e403f](https://github.com/productdevbook/hamur/commit/a6e403f67a6ed53ecb46ed5e85d14840cc7ec9a7))
+- **@hamur/db**: The cms_ table guard reads SQL without false refusals and misses - in [#602](https://github.com/productdevbook/hamur/pull/602) ([75bd602](https://github.com/productdevbook/hamur/commit/75bd602ee79a2f2e2b075804fd294fdb5d2253c1))
+- **@hamur/image**: Find images below a renamed assets directory, renew a push subscription of an old key ([#625](https://github.com/productdevbook/hamur/issues/625), [#633](https://github.com/productdevbook/hamur/issues/633)) - in [#706](https://github.com/productdevbook/hamur/pull/706) ([a38db18](https://github.com/productdevbook/hamur/commit/a38db1829876e00e2ac4488ccb336249216b43d1))
+- **@hamur/starters**: Limit login attempts in the saas starter - in [#690](https://github.com/productdevbook/hamur/pull/690) ([81e12a9](https://github.com/productdevbook/hamur/commit/81e12a9e323efd07982cd417aff7c1530ba8a6de))
+
+### 🏎 Performance
+
+- **hamur**: Leave out of the client what the app does not use ([#621](https://github.com/productdevbook/hamur/issues/621), [#622](https://github.com/productdevbook/hamur/issues/622)) - in [#715](https://github.com/productdevbook/hamur/pull/715) ([baafcde](https://github.com/productdevbook/hamur/commit/baafcde5f2e60fb8b6ac30f1fc5304fecd8b6802))
+
+### 💅 Refactors
+
+- **hamur**:
+  - Load virtual modules from a namespace of their own - in [#666](https://github.com/productdevbook/hamur/pull/666) ([5a22e64](https://github.com/productdevbook/hamur/commit/5a22e64536004337ec27739c4784dfa7642a7aae))
+  - Remove the workarounds that Bun 1.5 makes unnecessary - in [#663](https://github.com/productdevbook/hamur/pull/663) ([1f568eb](https://github.com/productdevbook/hamur/commit/1f568eb84289406462df4c89b8ec8e364be5db0f))
+
+### 📖 Documentation
+
+- Explain how a run-time document finds its components - in [#675](https://github.com/productdevbook/hamur/pull/675) ([5a4643f](https://github.com/productdevbook/hamur/commit/5a4643f8467ecf0e03f76cc8446ba3f5ee174b89))
+- Drop the early preview notes now that every package is released - in [#582](https://github.com/productdevbook/hamur/pull/582) ([60c9255](https://github.com/productdevbook/hamur/commit/60c9255386967dbc96e88aa3737e98b7f23230bd))
+- **@hamur/starters**: A guide to the CMS - in [#691](https://github.com/productdevbook/hamur/pull/691) ([1cba3ff](https://github.com/productdevbook/hamur/commit/1cba3ffc721d7c71818b1825c6dde7cd926c41ce))
+
+The UI libraries have their own release notes: [UI v0.7.0](https://github.com/productdevbook/hamur/releases/tag/ui-v0.7.0).
+
+##### [View changes on GitHub](https://github.com/productdevbook/hamur/compare/v0.3.3...v0.4.0)
+
 ## 0.3.3 (2026-12-18)
 
 The router release. A reload and Back paint at the saved scroll position from the first frame, also for an app with an `appId`, and a container's position comes back too. Links, forms and `navigateTo` take a path with a query object and typed queries, `navigate` returns its result, and data is fresh after a handler's redirect. An optional param may stand before other segments, `[[lang]]/about.tsx`, with `@hamur/i18n` as well. Slots fail alone, island swaps are announced and prefetched, and a new app can start with a theme of /ui/create.
