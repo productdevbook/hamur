@@ -106,6 +106,7 @@ import {
   scanIslandFiles,
   scanStandaloneHydrate,
 } from "./islands.ts"
+import { readShellMeta } from "./shell-meta.ts"
 import type { IslandEntry } from "../scan/islands.ts"
 import { typegen } from "./typegen.ts"
 import { createVfs, unlistedGenerator, type Vfs, type VirtualModule } from "./vfs.ts"
@@ -563,6 +564,7 @@ export async function rescanSources(hamur: HamurContext): Promise<void> {
   reportPageRules(hamur)
   checkServerOnlyRules(hamur)
   checkIslandRules(hamur)
+  await readShellMeta(hamur)
   await prepareServerOnlyPages(hamur)
   addKitSources(hamur)
   await writeTemplates(hamur)
@@ -870,6 +872,7 @@ export async function createContext(options: CreateContextOptions = {}): Promise
     await trace.step("scan/kit", () => applyKit(hamur))
     checkServerOnlyRules(hamur)
     checkIslandRules(hamur)
+    await readShellMeta(hamur)
     await trace.step("scan/tasks", async () => {
       hamur.appEvents = await scanAppEventsOf(hamur)
       hamur.tasks = await scanAllTasks(hamur, hamur.appEvents)

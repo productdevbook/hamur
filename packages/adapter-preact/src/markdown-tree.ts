@@ -49,7 +49,7 @@ function render(view: MdView, raw: (html: string) => string, components: Compone
 
 /** Renders the Markdown AST as Preact elements, an internal link as `Link`, a component node as its component in `components`. */
 export function MarkdownTree({ value, components: given = {}, raw }: MarkdownTreeProps): VNode {
-  const { value: nodes, components } = markdownProse(value, given)
+  const { value: nodes, components } = markdownProse(value, given, { html: raw !== undefined })
   return createElement(
     Fragment,
     null,

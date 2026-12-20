@@ -3216,6 +3216,28 @@ export const DIAGNOSTICS = {
       "`hamur dev` or `hamur build --watch` met a folder below the app, a layer or a directory of `addWatchDir` that it may not read (`EACCES`, `EPERM`), or the system refused one more watch (`ENOSPC` on Linux, where `fs.inotify.max_user_watches` is the limit). The folder is left out and the rest is watched.",
     fix: "Make the folder readable, or leave it out: `ignore` or `.hamurignore` for one in the app, the `files` globs of `addWatchDir` or the `include` of a content source for one outside. For `ENOSPC`, raise the limit or set `devServer.watch.poll`.",
   },
+  HAMUR_W1494: {
+    title: "A shell goes out without a meta key that is not a literal",
+    message:
+      "{file}: {what}, so the shell of this page (ssr: false) goes out without {it}{browser}; write {it} as {literal}{place}",
+    cause:
+      "The server answers a page it does not render (`ssr: false`) without loading the page file, so it knows only the `head`, `layout`, `document` and `scripts` of `meta` that the build read as literals. A variable, a call or a spread is none.",
+    fix: "Write the value as a literal in `export const meta = { … }`. A head that every page shares can go in `app.head`.",
+  },
+  HAMUR_W1495: {
+    title: "meta.ssr does not turn server rendering on",
+    message: "{file}: meta.ssr is {value}, but ssr is false in {from}, so {pages} in the browser; {fix} on the server",
+    cause:
+      'The strictest of the config or the route rule and `meta.ssr` decides, so `meta.ssr: true` or `"data-only"` changes nothing where `ssr` is `false` already.',
+    fix: "Set `meta.rules: { ssr: true }` on the page, or `ssr: true` in the route rule the message names, or list the path in `prerender.routes`; or remove `meta.ssr`.",
+  },
+  HAMUR_E1496: {
+    title: "The markdown:highlight hook returned a pre without one code child",
+    message: 'markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]',
+    cause:
+      "A `markdown:highlight` hook returned a `pre` element, a `root` that holds one, or an HTML string that is one `<pre>`, and that `pre` holds anything but a single `code` element. A `pre` the hook returns replaces the block's own, so it must hold the block's code.",
+    fix: 'Return `["pre", props, ["code", props, …]]`, or an HTML `<pre><code>…</code></pre>`.',
+  },
   HAMUR_W1497: {
     title: "A serviceWorker.exclude glob leaves nothing out",
     message: "serviceWorker.exclude[{index}] {glob} {reason}",

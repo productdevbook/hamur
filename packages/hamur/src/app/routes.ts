@@ -50,6 +50,10 @@ export interface LazyRoute {
   hasLoader?: boolean
   /** `hamur dev` client only: the page's `x.load.ts`, else the page file, relative to `rootDir`; the `meta.instant` warning names it. */
   loadFile?: string
+  /** Server target only: what a document the server does not render (`ssr: false`) reads of the route's `meta`, its folder configs' included, without loading their modules. */
+  shellMeta?: ResolvedRoute["meta"]
+  /** The deployed server bundle holds no code of this page, only its prerendered file answers. */
+  fileOnly?: true
   /** Set only by a record built by hand. */
   /** The query keys the route's loader reads; its `ctx.query`, `ctx.url.search` and `ctx.search` hold only these. */
   searchKeys?: readonly string[]
@@ -397,6 +401,18 @@ export function loadModules(chain: LazyRoute[], retry = true): Promise<PageModul
       return module
     }),
   )
+}
+
+/** `loadModules` for a shell: each route's `shellMeta` as a module, `undefined` when a route has none. */
+export function shellModules(chain: LazyRoute[]): PageModule[] | undefined {
+  const modules: PageModule[] = []
+  for (const route of chain) {
+    if (!route.shellMeta) return undefined
+    const module: PageModule = { meta: route.shellMeta }
+    pageNames.set(module, pageName(route))
+    modules.push(module)
+  }
+  return modules
 }
 
 const matches = new WeakMap<LazyRoute, WeakMap<PageModule, RouteMatch>>()
@@ -1178,10 +1194,16 @@ export function notFoundTree(
   return tree
 }
 
+/** A not-found component; the root one has the `shellMeta` of a route where a document may be a shell. */
+export interface NotFoundLoader {
+  (): Promise<LayoutModule>
+  shellMeta?: ResolvedRoute["meta"]
+}
+
 /** What answers a URL no page matches: the chain to render, empty for the root not-found component, and the component in its `Outlet`. */
 export interface NotFoundMatch {
   match: TableMatch
-  component: () => Promise<LayoutModule>
+  component: NotFoundLoader
 }
 
 export interface NotFoundTable {
@@ -1194,7 +1216,7 @@ const REST = "__hamurNotFound"
 export function createNotFoundTable(
   routes: LazyRoute[],
   baseURL = "/",
-  rootNotFound?: () => Promise<LayoutModule>,
+  rootNotFound?: NotFoundLoader,
   mode: "root" | "fuzzy" = "root",
   appRule?: AppRuleOf,
 ): NotFoundTable {
