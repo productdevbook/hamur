@@ -107,7 +107,7 @@ function metaStart(code: string): number | undefined {
   return undefined
 }
 
-/** The top-level keys of the object that `export const meta = { … }` holds in transpiled code, each with the code from its terminating `:`, `,`, `}` or `(`. */
+/** The top-level keys of the object that `export const meta = { … }` holds in transpiled code, each with the code from its terminating `:`, `,`, `}` or `(`; a spread has the key `...`. */
 export function metaEntries(code: string): Array<{ key: string; rest: string }> {
   let at = metaStart(code)
   if (at === undefined) return []
@@ -116,6 +116,7 @@ export function metaEntries(code: string): Array<{ key: string; rest: string }> 
   let entry = true
   while (at < code.length && depth > 0) {
     if (entry && depth === 1) {
+      if (/^\s*\.\.\./.test(code.slice(at, at + 300))) entries.push({ key: "...", rest: code.slice(at) })
       const key = /^\s*(?:"([^"\n]+)"|'([^'\n]+)'|([A-Za-z_$][\w$]*))\s*[:,}(]/.exec(code.slice(at, at + 300))
       if (key) entries.push({ key: key[1] ?? key[2] ?? key[3]!, rest: code.slice(at + key[0].length - 1) })
     }
@@ -244,6 +245,44 @@ export interface MetaLiterals {
   ssr?: SsrLiteral
   /** `meta.title` when it is a string literal; any other value leaves it absent. */
   title?: string
+}
+
+const SHELL_KEYS = ["head", "layout", "document", "scripts"] as const
+
+/** The keys of a file's `meta` that the document of a page the server does not render holds; `null` for one that is not a literal. */
+export interface ShellLiterals extends Partial<Record<(typeof SHELL_KEYS)[number], Literal>> {
+  /** `meta` is no object literal, or spreads another object. */
+  open?: true
+}
+
+export function shellLiteralsOf(file: string, source: string, shown: string): ShellLiterals {
+  const found: ShellLiterals = {}
+  for (const code of transpiledScripts(file, source, shown)) {
+    if (metaStart(code) === undefined && exportScanner.scan(code).exports.includes("meta")) found.open = true
+    for (const { key, rest } of metaEntries(code)) {
+      if (key === "...") found.open = true
+      const known = SHELL_KEYS.find((name) => name === key)
+      if (known) found[known] = literalOf(rest) ?? null
+    }
+  }
+  return found
+}
+
+/** The first key of `literals` the build could not read: one that is not a literal, else the whole `meta` when it may hold a `head`. */
+export function unreadShellKey(literals: ShellLiterals): string | undefined {
+  const key = SHELL_KEYS.find((name) => literals[name] === null)
+  if (key) return `meta.${key}`
+  return literals.open && literals.head === undefined ? "meta" : undefined
+}
+
+/** The `meta` a shell reads of a record: of each key, what the last of `files` that sets it holds, left out when that is not a literal. */
+export function mergeShellLiterals(files: ShellLiterals[]): Record<string, Literal> {
+  return Object.fromEntries(
+    SHELL_KEYS.flatMap((key) => {
+      const value = files.findLast((literals) => literals[key] !== undefined)?.[key]
+      return value === undefined || value === null ? [] : [[key, value]]
+    }),
+  )
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -505,6 +544,13 @@ const folderSsrs = new Map<string, SsrLiteral>()
 
 /** `meta.ssr` of the folder config `file`, as the scan read it. */
 export const folderSsr = (file: string): SsrLiteral | undefined => folderSsrs.get(file)
+
+/** The `meta.ssr` that holds for the page of `record` alone: its own, else the one of its innermost folder config that sets it, with that `folder` config. */
+export function ssrOf(record: RouteRecord): { value: SsrLiteral | undefined; folder?: string } {
+  const own = readLiterals(record).ssr
+  const folder = own === undefined ? record.folderConfig?.findLast((file) => folderSsr(file) !== undefined) : undefined
+  return folder === undefined ? { value: own } : { value: folderSsr(folder), folder }
+}
 
 /** Keeps `meta.ssr` of the folder config `file`, whose `meta` has `entries`. */
 export function setFolderSsr(file: string, entries: Array<{ key: string; rest: string }>): void {

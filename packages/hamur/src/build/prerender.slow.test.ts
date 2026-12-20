@@ -2034,6 +2034,26 @@ test("the loading template is in 200.html and in a shell page, and not in a page
   expect(await outFile(root, "public/team/index.html").text()).not.toContain('id="__hamur_loader"')
 })
 
+test("a page that reads window at import is written as a shell with its title under meta.ssr: false, and fails where it is rendered", async () => {
+  const editor = (meta: string) => ({
+    ...listPages,
+    "app/pages/editor.ts": `export const meta = ${meta}; const width = window.innerWidth; export default () => "<h1>" + width + "</h1>";`,
+  })
+  const { root } = await app(
+    editor('{ ssr: false, head: { title: "Editor" } }'),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static" }));`,
+  )
+  await quietBuild(root)
+  const shell = await outFile(root, "public/editor/index.html").text()
+  expect(shell).toContain("<title>Editor</title>")
+  expect(shell).toContain('"serverRendered":false')
+  const listed = await app(
+    editor('{ head: { title: "Editor" } }'),
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", ssr: false, prerender: { crawl: false, routes: ["/editor"] } }));`,
+  )
+  await expect(quietBuild(listed.root)).rejects.toThrow("Prerender failed for 1 route:\n  /editor: 500")
+})
+
 test("with ssr: false a listed path whose rule says ssr: false stays a shell", async () => {
   const { root } = await app(
     listPages,

@@ -11,6 +11,7 @@ import type { ManifestRoute } from "../app/route-manifest.ts"
 import { realPath } from "./paths.ts"
 import { partitionRoutes } from "./route-manifest.ts"
 import { shownFile } from "./module-parts.ts"
+import { shellMetaOf } from "./shell-meta.ts"
 
 const q = JSON.stringify
 
@@ -41,6 +42,9 @@ function routeValue(
     file: target === "server" && hamur.options.dev ? route.file : shownFile(rootDir, route.file),
     component: own(pageComponentFile(hamur, route, target)),
   }
+  const shellMeta = target === "server" ? shellMetaOf(hamur, route) : undefined
+  if (shellMeta) value.shellMeta = shellMeta
+  if (fileOnly) value.fileOnly = true
   const serverPage = wrapsServerPage(hamur, route)
   if (serverPage) value.serverOnly = true
   if (route.islands) value.islands = true
