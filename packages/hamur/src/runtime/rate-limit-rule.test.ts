@@ -96,6 +96,14 @@ test("each rule counts apart; one pattern counts its paths together; two address
   expect((await get("/api/items", {}, "203.0.113.2")).status).toBe(200)
 })
 
+test("the addresses of one IPv6 /64 count as one under the rule", async () => {
+  const { get } = setup(LIMITED)
+  expect((await get("/api/items", {}, "2001:db8:1:2::1")).status).toBe(200)
+  expect((await get("/api/items", {}, "2001:db8:1:2::2")).status).toBe(200)
+  expect((await get("/api/items", {}, "2001:db8:1:2::3")).status).toBe(429)
+  expect((await get("/api/items", {}, "2001:db8:1:3::1")).status).toBe(200)
+})
+
 test("paths outside the rule and a more specific false are not counted", async () => {
   const { get } = setup({ ...LIMITED, "/api/other": { rateLimit: false } })
   for (let i = 0; i < 4; i++) {

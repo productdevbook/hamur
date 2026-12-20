@@ -1,4 +1,4 @@
-import { defineMiddleware, getRequestIP, rateLimit } from "hamur/server"
+import { defineMiddleware, getRequestFingerprint, rateLimit } from "hamur/server"
 import { emailOf } from "./utils/email.ts"
 
 /** What one address may ask of the password hash; each handler it stands on counts apart. */
@@ -9,7 +9,7 @@ export const guessLimit = defineMiddleware({
   server: rateLimit({
     limit: 5,
     window: 60,
-    key: ({ event, input }) => `${getRequestIP(event) ?? "unknown"}|${emailOf(input)}`,
+    key: async ({ event, input }) => `${await getRequestFingerprint(event)}|${emailOf(input)}`,
   }),
 })
 

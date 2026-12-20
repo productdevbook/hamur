@@ -59,11 +59,31 @@ function parseIPv6(text: string): number[] | undefined {
   return [...words.flatMap((word) => [word >> 8, word & 0xff]), ...ipv4]
 }
 
+/** The first 12 bytes of `::ffff:0:0/96`. */
+const MAPPED = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff]
+
 /** 16 bytes; an IPv4 address is held as `::ffff:a.b.c.d`, so every spelling in `::ffff:0:0/96` compares as the IPv4 address it is. */
 function parseAddress(text: string): number[] | undefined {
   if (text.includes(":")) return parseIPv6(text)
   const ipv4 = parseIPv4(text)
-  return ipv4 && [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, ...ipv4]
+  return ipv4 && [...MAPPED, ...ipv4]
+}
+
+/**
+ * What a limit counts a client address under: an IPv4 address, also one written as IPv4-mapped IPv6, or the /64 of an IPv6 address,
+ * since one client has every address of its /64. Brackets, a port and a zone are left out; text that is no address stays as it is.
+ */
+export function addressKey(address: string): string {
+  const bytes = parseAddress(
+    address
+      .replace(/^\[([^\]]*)\](?::\d+)?$/, "$1")
+      .replace(/^(\d+(?:\.\d+){3}):\d+$/, "$1")
+      .replace(/%.*$/, ""),
+  )
+  if (!bytes) return address
+  if (MAPPED.every((byte, index) => bytes[index] === byte)) return bytes.slice(12).join(".")
+  const groups = [0, 2, 4, 6].map((index) => ((bytes[index]! << 8) | bytes[index + 1]!).toString(16))
+  return `${groups.join(":")}::/64`
 }
 
 function parseRange(text: unknown): Range | undefined {

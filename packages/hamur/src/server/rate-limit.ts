@@ -2,6 +2,7 @@ import { createError } from "../app/error.ts"
 import type { ServerStep } from "../app/server-function.ts"
 import { eventInternals, type HamurEvent } from "./event.ts"
 import { getRequestFingerprint } from "./fingerprint.ts"
+import { addressKey } from "./ip-restriction.ts"
 import { useStorage } from "./storage/index.ts"
 import { sha256Hex } from "./storage/sigv4.ts"
 import { getRequestIP } from "./utils.ts"
@@ -24,7 +25,7 @@ export interface RateLimitOptions {
   limit: number
   /** Seconds of the fixed window, an integer from 1 to 86400. */
   window: number
-  /** `"ip"` (default) counts per client address (`getRequestIP`), `"fingerprint"` per `getRequestFingerprint(event)`; a function gives the key text. */
+  /** `"ip"` (default) counts per client address (`getRequestIP`), an IPv6 one by its /64, `"fingerprint"` per `getRequestFingerprint(event)`; a function gives the key text. */
   key?: RateLimitKey
   /** The storage mount that counts; default `ratelimit`. */
   storage?: string
@@ -52,7 +53,7 @@ let warnedUnknown = false
 
 function ipKey(event: HamurEvent): string {
   const address = getRequestIP(event)
-  if (address !== undefined) return `ip:${address}`
+  if (address !== undefined) return `ip:${addressKey(address)}`
   if (!warnedUnknown) {
     warnedUnknown = true
     event.log.child({ name: "hamur" }).warn(diagnostic(HAMUR_W2026, {}))

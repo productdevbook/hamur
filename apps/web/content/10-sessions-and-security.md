@@ -160,7 +160,7 @@ The route rule `cors` does the same for every path under a pattern, ahead of ser
 
 @include samples/security/limits-door.ts
 
-`key` is what a count is kept for: `"ip"` (the default) counts per client address, `"fingerprint"` per `getRequestFingerprint(event)`, and a function returns any string, such as the address and the email of a login. `getRequestFingerprint` is the hash of the parts of the request you choose (`ip`, `method`, `path`, `userAgent`), so a limit can be more than the address alone. The key text is hashed before it becomes a storage key, so an email never reaches storage.
+`key` is what a count is kept for: `"ip"` (the default) counts per client address, `"fingerprint"` per `getRequestFingerprint(event)`, and a function returns any string, such as the address and the email of a login. An IPv6 address counts by its /64, since one client has every address of it. `getRequestFingerprint` is the hash of the parts of the request you choose (`ip`, `method`, `path`, `userAgent`), so a limit can be more than the address alone. In a function of your own use it for the address too, `await getRequestFingerprint(event)`: `getRequestIP` is the whole address, and a client with an IPv6 /64 could take a new one for each try. The key text is hashed before it becomes a storage key, so an email never reaches storage.
 
 The count is only as good as two settings:
 

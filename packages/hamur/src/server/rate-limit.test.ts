@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test"
 import { createLogger, type LogRecord } from "../log/index.ts"
 import { createEvent, eventInternals, type CreateEventOptions, type HamurEvent } from "./event.ts"
-import { limitByRule, rateLimit, type RateLimitOptions } from "./rate-limit.ts"
+import { getRequestFingerprint } from "./fingerprint.ts"
+import { limitByRule, rateLimit, type RateLimitKey, type RateLimitOptions } from "./rate-limit.ts"
 import type { SiteConfig } from "../shared/site.ts"
 import { memoryDriver } from "./storage/drivers/memory.ts"
 import { mountStorage, useStorage } from "./storage/index.ts"
@@ -70,6 +71,25 @@ describe("rateLimit", () => {
     expect((await outcome(step, eventFrom({ address: "203.0.113.1" }))).status).toBe(429)
     expect((await outcome(step, eventFrom({ address: "203.0.113.2" }))).status).toBe(200)
     expect((await outcome(step, eventFrom({ address: "2001:db8::1" }))).status).toBe(200)
+  })
+
+  test("the addresses of one IPv6 /64 count as one under each key, an IPv4 address and its IPv4-mapped form too", async () => {
+    const keys: RateLimitKey[] = [
+      "ip",
+      "fingerprint",
+      async ({ event }) => `${await getRequestFingerprint(event)}|ada@example.com`,
+    ]
+    for (const key of keys) {
+      const { step } = limited({ limit: 1, window: 60, key })
+      const from = async (address: string) => (await outcome(step, eventFrom({ address }))).status
+      expect(await from("2001:db8:1:2::1")).toBe(200)
+      expect(await from("2001:db8:1:2::2")).toBe(429)
+      expect(await from("[2001:DB8:1:2:a:b:c:d%eth0]")).toBe(429)
+      expect(await from("2001:db8:1:3::1")).toBe(200)
+      expect(await from("203.0.113.1")).toBe(200)
+      expect(await from("::ffff:203.0.113.1")).toBe(429)
+      expect(await from("::ffff:203.0.113.2")).toBe(200)
+    }
   })
 
   test("the window resets after window seconds, at floor(now / window) · window", async () => {
