@@ -65,6 +65,8 @@ interface Line {
   block?: BlockLine
   /** The quotes the line is in. */
   quotes?: number
+  /** The line continues a paragraph from outside its quote or list item. */
+  lazy?: boolean
   inTable?: boolean
 }
 
@@ -89,7 +91,7 @@ const MDC_CLOSE = /^(:{2,})[ \t]*$/
 const MARKDOC_NAME = /^[ \t]*([A-Za-z][A-Za-z0-9-]*)(?=[ \t]|$)/
 const MARKDOC_CLOSE = /^\{%[ \t]*\/([A-Za-z][A-Za-z0-9-]*)[ \t]*%\}[ \t]*$/
 const SLOT = /^#([a-z][a-z0-9]*(?:-[a-z0-9]+)*)[ \t]*$/
-const FENCE_OPEN = /^(`{3,}|~{3,})(.*)$/
+const FENCE_OPEN = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/
 const LIST_MARKER = /^(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$)/
 const CONTAINER = /[ \t]*(?:(>)|(?:[-+*]|\d{1,9}[.)])(?=[ \t]|$))/y
 const QUOTE_PREFIX = /^[ \t]*> ?/
@@ -207,6 +209,7 @@ function classify(
     }
     let { inside, indent, text: trimmed } = enter(raw, containers)
     const isContinued = paragraph && (indent >= 4 || !startsBlock(trimmed))
+    const lazy = isContinued && inside < containers.length
     if (inside < containers.length && !isContinued) {
       containers.length = inside
       paragraph = false
@@ -240,12 +243,12 @@ function classify(
     }
     const quotes = containers.filter((container) => container === ">").length
     if (indent >= 4) {
-      out.push(paragraph ? { text: raw, kind: "text", quotes } : { text: raw, kind: "code" })
+      out.push(paragraph ? { text: raw, kind: "text", quotes, lazy } : { text: raw, kind: "code" })
       continue
     }
     const prefix = raw.slice(0, raw.length - trimmed.length)
     const opening = FENCE_OPEN.exec(trimmed)
-    if (opening && !(opening[1]![0] === "`" && opening[2]!.includes("`"))) {
+    if (opening) {
       fence = { char: opening[1]![0]!, length: opening[1]!.length }
       paragraph = false
       out.push({ text: prefix + encodeFence(opening[1]!, opening[2]!, fences, file, index + 1), kind: "code" })
@@ -272,7 +275,7 @@ function classify(
       (paragraph && SETEXT_UNDERLINE.test(trimmed)) ||
       trimmed === ""
     )
-    out.push({ text: raw, kind: "text", quotes })
+    out.push({ text: raw, kind: "text", quotes, lazy })
   }
   return out
 }
@@ -897,10 +900,24 @@ function withoutQuotes(line: string, quotes: number): string {
   return rest
 }
 
-/** The rows of a table in a run of text lines: the line before a delimiter row, and all after it. */
+/** The rows of the tables in a run of text lines: the line before a delimiter row, and all after it up to another block. */
 function markTable(rows: Line[]): void {
-  const rule = rows.findIndex(({ text }, index) => index > 0 && text.includes("|") && isTableRule(text))
-  if (rule !== -1) for (const row of rows.slice(rule - 1)) row.inTable = true
+  let inTable = false
+  for (const [index, row] of rows.entries()) {
+    if (inTable && endsTable(row, rows[index - 1]!)) inTable = false
+    if (!inTable && index > 0 && row.text.includes("|") && isTableRule(row.text)) {
+      inTable = true
+      rows[index - 1]!.inTable = true
+    }
+    if (inTable) row.inTable = true
+  }
+}
+
+/** Whether a row starts a heading, a break, a list item or a quote, or is outside the quote or list item of the row `before`. A `<` starts a row's first cell here, as an HTML block is no text line. */
+function endsTable({ text, quotes = 0, lazy }: Line, before: Line): boolean {
+  if ((lazy && !before.lazy) || quotes !== (before.quotes ?? 0)) return true
+  const content = withoutQuotes(text, quotes).trimStart()
+  return content[0] !== "<" && startsBlock(content)
 }
 
 function isTableRule(text: string): boolean {

@@ -50,10 +50,22 @@ function prune(routes: RouteRecord[], keep: Set<RouteRecord>): RouteRecord[] {
   })
 }
 
+const trimSlash = (path: string) => path.replace(/(.)\/$/, "$1")
+
+/** The pages that answer the path of `route`: its index, else its optional children's own, else itself. */
+function pagesAt(route: RouteRecord): RouteRecord[] {
+  if (hasIndexChild(route))
+    return leaves(route.children).filter((page) => trimSlash(page.path) === trimSlash(route.path))
+  const optional = optionalChildren(route)
+  return optional.length ? optional.flatMap(pagesAt) : [route]
+}
+
 /** The pages that answer the path of a layout `matches` keeps, with their last param left out. */
 function answering(routes: RouteRecord[], matches: (path: string) => boolean): RouteRecord[] {
   return routes.flatMap((route) => [
-    ...(!route.pathless && !hasIndexChild(route) && matches(route.path) ? optionalChildren(route) : []),
+    ...(!route.pathless && !hasIndexChild(route) && matches(route.path)
+      ? optionalChildren(route).flatMap(pagesAt)
+      : []),
     ...answering(route.children, matches),
   ])
 }

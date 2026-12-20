@@ -129,6 +129,17 @@ test("a concrete page renders locally; a catch-all page loses to the proxy", asy
   }
 })
 
+test("an alias of a layout's catch-all child loses to the proxy, a static alias and the layout's own address do not", async () => {
+  const child = { ...page("docs-path", "/docs/:lang/**:path?"), aliases: ["/:lang/**:path?", "/help/me"] }
+  const handler = handlerWith([{ ...page("docs", "/docs/:lang"), children: [child] }])
+  const before = seen.length
+  for (const path of ["/docs/fr", "/help/me"])
+    expect((await handler.fetch(new Request(`http://app.test${path}`, { headers: html }))).status).toBe(200)
+  expect(seen.length).toBe(before)
+  const legacy = await handler.fetch(new Request("http://app.test/fr", { headers: html }))
+  expect(await legacy.text()).toBe("legacy /fr")
+})
+
 test("a 405 and a handler's own 404 are never proxied", async () => {
   const handler = handlerWith([page("about", "/about")])
   const before = seen.length

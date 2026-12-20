@@ -26,6 +26,7 @@ import {
   useSession,
   useSiteConfig,
   type HamurEvent,
+  type SessionOptions,
   type TenantSource,
 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
@@ -44,8 +45,9 @@ import { createOutputs } from "./outputs.ts"
 import { createGate, createRequestStep, DOMAIN_CHECK, redirectRowProblem, SUSPENDED, UNOWNED } from "./request.ts"
 import { createCmsTenantSource, isSuspended } from "./tenants.ts"
 
+const sessionOptions: SessionOptions = {}
 mockAuthTemplates()
-mock.module("#hamur/auth/options", () => ({ session: {} }))
+mock.module("#hamur/auth/options", () => ({ session: sessionOptions }))
 mock.module("#hamur/auth/single-use", () => ({ singleUse: { preset: "bun" } }))
 mock.module("#hamur/auth/access-tokens", () => ({
   accessTokens: {
@@ -57,7 +59,8 @@ mock.module("#hamur/auth/atproto", () => ({ routes: [], hostFetch: undefined }))
 mock.module("#hamur/auth/email", () => ({ email: undefined, siteUrl: null, templates: [], loadMail: undefined }))
 mock.module("#hamur/auth/webauthn", () => ({ webauthn: { used: false, listedHosts: false } }))
 const { answerHandoff, handoffURL, HANDOFF } = await import("./handoff.ts")
-const { createAccessToken, createAuthToken, getUserSession, replaceUserSession } = await import("@hamur/auth/server")
+const { clearUserSession, createAccessToken, createAuthToken, getUserSession, replaceUserSession } =
+  await import("@hamur/auth/server")
 const { asToken } = await import("./as-token.ts")
 const { requestUser } = await import("./admin/session-user.ts")
 
@@ -103,6 +106,8 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   setSystemTime()
+  delete sessionOptions.idleTimeout
+  delete sessionOptions.storage
   setTenantResolver(undefined)
   await unmountStorage("session")
   await unmountStorage("cache")
@@ -399,6 +404,13 @@ function serve(
             {
               route: "/me",
               handler: defineMiddleware(async ({ event }) => Response.json(await getUserSession(event))),
+            },
+            {
+              route: "/logout",
+              handler: defineMiddleware(async ({ event }) => {
+                await clearUserSession(event)
+                return new Response("out")
+              }),
             },
             {
               route: "/token",
@@ -992,6 +1004,32 @@ describe("sessions per tenant", () => {
     expect(session).toMatchObject({ user: { id: "u1" } })
     expect(guest.id).not.toBe(session.id)
   })
+
+  test.each([["a cookie"], ["the session store"]])(
+    "an idle session of A in %s is renewed on A alone: B answers no cookie to a read or a logout",
+    async (kept) => {
+      sessionOptions.idleTimeout = 1000
+      if (kept === "the session store") sessionOptions.storage = "session"
+      await tenant("a", [{ host: "a.com", primary: true }])
+      await tenant("b", [{ host: "b.com", primary: true }])
+      const { get } = serve()
+      const start = Date.now()
+      setSystemTime(new Date(start))
+      const cookie = cookieOf(await get("http://a.com/login"))
+      const json = { headers: { cookie, accept: "application/json" } }
+      setSystemTime(new Date(start + 600_000))
+      for (const path of ["/me", "/logout"]) {
+        const other = await get(`http://b.com${path}`, json)
+        expect([other.status, other.headers.getSetCookie()]).toEqual([200, []])
+      }
+      const own = await get("http://a.com/me", json)
+      expect(own.headers.getSetCookie()).toHaveLength(1)
+      expect(await own.json()).toMatchObject({ user: { id: "u1" } })
+      setSystemTime(new Date(start + 1_500_000))
+      const later = await get("http://a.com/me", { headers: { ...json.headers, cookie: cookieOf(own) } })
+      expect(await later.json()).toMatchObject({ user: { id: "u1" } })
+    },
+  )
 
   test("a session written before the app had tenants is the base site's: read there, signed out on a tenant", async () => {
     await tenant("a", [{ host: "a.com", primary: true }])

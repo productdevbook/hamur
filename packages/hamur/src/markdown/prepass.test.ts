@@ -420,6 +420,31 @@ describe("forms and fences in containers", () => {
     expect(await blocks(":badge[\\\nb]\n")).toEqual([["p", {}, ["badge", {}, ["br", {}], "b"]]])
   })
 
+  test("a form below a table keeps its \\|, a second table's does not", async () => {
+    const form = ':badge{p="a\\|b"}'
+    const below = await blocks(`| a |\n|---|\n| b |\n# Next\n${form}\n`)
+    expect(below.at(-1)).toEqual(["p", {}, ["badge", { p: "a\\|b" }]])
+    const tables = await blocks(`| a |\n|---|\n| b |\n# Next\n| c |\n|---|\n| ${form} |\n`)
+    expect(JSON.stringify(tables.at(-1))).toContain('["badge",{"p":"a|b"}]')
+  })
+
+  test("a table ends at a quote and where its own quote or list item ends", async () => {
+    const form = ':badge{p="a\\|b"}'
+    for (const source of [
+      `| a |\n|---|\n| b |\n> ${form}\n`,
+      `> | a |\n> |---|\n> | b |\n${form}\n`,
+      `- | a |\n  |---|\n  | b |\n${form}\n`,
+    ])
+      expect(JSON.stringify(await blocks(source)), source).toContain(JSON.stringify(["badge", { p: "a\\|b" }]))
+    for (const source of [
+      `> | a |\n> |---|\n> | ${form} |\n`,
+      `- | a |\n  |---|\n  | ${form} |\n`,
+      `> | a |\n> |---|\n> | b |\n| c |\n|---|\n| ${form} |\n`,
+      `| a | b |\n|---|---|\n\`\`\`x\`\`\` | ${form} |\n`,
+    ])
+      expect(JSON.stringify(await blocks(source)), source).toContain('["badge",{"p":"a|b"}]')
+  })
+
   test("an escaped | in a form of a table cell is a |", async () => {
     expect(await blocks('| a |\n|---|\n| :badge[x\\|y]{p="1\\|2"} |\n')).toEqual([
       [

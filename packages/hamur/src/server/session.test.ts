@@ -7,7 +7,7 @@ import { parseCookies } from "../shared/cookie.ts"
 import { createConsoleSink, createLogger } from "../log/index.ts"
 import { createEvent, setServerLogger } from "./event.ts"
 import { eventHandler } from "./handler.ts"
-import { flushSessions, renewSessions, seal, storedSessionId, unseal, useSession } from "./session.ts"
+import { flushSessions, renewSessions, seal, storedSessionId, unseal, useOwnedSession, useSession } from "./session.ts"
 import {
   defaultStorage,
   mountStorage,
@@ -1175,6 +1175,35 @@ describe("idle timeout", () => {
     const reads = await Promise.all(Array.from({ length: 5 }, () => read(options, cookie)))
     expect(reads.every(({ e }) => sent(e).length === 1)).toBe(true)
     expect(recorded.writes()).toBe(0)
+  })
+
+  test("a read of a session its reader does not own gives the data and renews neither the seal nor the key's ttl", async () => {
+    const recorded = mountRecorded()
+    at(0)
+    const sealed = await issued({ user: "ada" }, idle)
+    const { id, cookie } = await storedIssue(store({ idleTimeout: 1000 }))
+    const expires = async () => (await useStorage(STORE).getMeta(`__Host-hamur-session:${id}`)).expires
+    at(600)
+    recorded.calls.length = 0
+    for (const [options, value] of [
+      [idle, sealed.cookie],
+      [store({ idleTimeout: 1000 }), cookie],
+    ] as const) {
+      const e = event(`__Host-hamur-session=${value}`)
+      expect((await useOwnedSession(e, options, (data) => data.user !== "ada")).data).toEqual({ user: "ada" })
+      await flushSessions(e)
+      expect(sent(e)).toEqual([])
+    }
+    const frame = async (owned: boolean) => {
+      const socket = event(`__Host-hamur-session=${cookie}`)
+      await renewSessions(socket)
+      await useOwnedSession(socket, store({ idleTimeout: 1000 }), () => owned)
+    }
+    await frame(false)
+    expect(recorded.writes()).toBe(0)
+    expect(await expires()).toBe(T0 + 1000_000)
+    await frame(true)
+    expect(await expires()).toBe(T0 + 1600_000)
   })
 
   test("storage without maxAge: a refresh renews the key's ttl with the entry as it was re-read, not as it was loaded", async () => {

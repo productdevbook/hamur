@@ -69,6 +69,35 @@ test("at a layout's address that its optional child answers, the layout's path c
   expect(reason("/v1.2/a")).toBe("fallback-proxy")
 })
 
+test("at an alias of an optional child the layout's path does not count", () => {
+  const routes: LazyRoute[] = [
+    {
+      ...page("docs", "/docs/:lang"),
+      children: [{ ...page("docs-path", "/docs/:lang/**:path?"), aliases: ["/:lang/**:path?"] }],
+    },
+    {
+      ...page("shop", "/shop/:id"),
+      children: [{ ...page("shop-view", "/shop/:id/**:view?"), aliases: ["/shop/:id-foo/**:view?"] }],
+    },
+  ]
+  const proxied = check(routes, { ...emptyClientPaths(), fallbackProxy: true })
+  expect(proxied("/docs/fr")).toBeUndefined()
+  expect(proxied("/fr")).toBe("fallback-proxy")
+  const served = check(routes, { ...emptyClientPaths(), server: ["/shop/:id"] })
+  expect(served("/shop/x")).toBeUndefined()
+  expect(served("/shop/x-foo")).toBe("server-route")
+})
+
+test("a static alias of a catch-all page is a concrete page", () => {
+  const child = { ...page("docs-path", "/docs/**:path?"), aliases: ["/help"] }
+  const reason = check([{ ...page("docs", "/docs"), children: [child] }], {
+    ...emptyClientPaths(),
+    fallbackProxy: true,
+  })
+  expect(reason("/help")).toBeUndefined()
+  expect(reason("/docs/a")).toBe("fallback-proxy")
+})
+
 test("a public file is native, spaces and escapes included; a /** entry covers everything below the directory", () => {
   const reason = check()
   expect(reason("/robots.txt")).toBe("public")
