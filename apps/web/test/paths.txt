@@ -61,6 +61,7 @@
 /cms
 /cms/admin
 /cms/collections
+/cms/comments
 /cms/components
 /cms/forms
 /cms/importing

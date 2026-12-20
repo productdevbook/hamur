@@ -23,6 +23,7 @@ export const ACTIONS: Readonly<Record<string, string>> = {
   "media:restore": "File taken out of the trash",
   "media:delete": "File deleted for good",
   "submission:delete": "Messages of a form deleted",
+  "comment:delete": "Comments deleted",
   settings: "Settings saved",
   domain: "Domain",
   invite: "Invited",

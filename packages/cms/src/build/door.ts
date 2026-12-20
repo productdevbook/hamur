@@ -21,6 +21,8 @@ const CONTENT_HANDLERS = [
   "cmsMediaCancel",
   "cmsForm",
   "cmsFormThanks",
+  "cmsComment",
+  "cmsCommentThanks",
   "cmsEntryOther",
 ]
 const FILE = "cms/server/door.ts"

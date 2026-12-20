@@ -1,6 +1,7 @@
 import { formFields, formHtml, formNode, type FormNode, type FormState } from "../form.ts"
 import { collectionLabel } from "../label.ts"
 import type { SiteCollection } from "./collections.ts"
+import type { Noun } from "./visitor-post.ts"
 
 /** The address a form posts to. */
 export const formAction = (baseURL: string, form: string): string =>
@@ -14,7 +15,7 @@ export const backOf = (path: string | null | undefined): string | undefined =>
   path && path.length <= BACK_MAX && /^\/(?![/\\])[^\\\x00-\x20\x7f]*$/.test(path) ? path : undefined
 
 /** A page of its own for a post without a script: no script, no style and nothing a cache keeps. */
-function page(status: number, title: string, body: FormNode[], back: string | undefined): Response {
+export function page(status: number, title: string, body: FormNode[], back: string | undefined): Response {
   const nodes: FormNode[] = [
     ["h1", {}, title],
     ...body,
@@ -35,11 +36,16 @@ function page(status: number, title: string, body: FormNode[], back: string | un
   )
 }
 
-export const thanksPage = (back: string | undefined): Response =>
-  page(200, "Thank you", [["p", {}, "Your message was sent."]], back)
+export const thanksPage = (back: string | undefined, text = "Your message was sent."): Response =>
+  page(200, "Thank you", [["p", {}, text]], back)
 
-export const refusalPage = (status: number, message: string, back: string | undefined): Response =>
-  page(status, "Your message was not sent", [["p", { role: "alert" }, message]], back)
+export const refusalPage = (
+  status: number,
+  message: string,
+  back: string | undefined,
+  noun: Noun = "message",
+  more: FormNode[] = [],
+): Response => page(status, `Your ${noun} was not sent`, [["p", { role: "alert" }, message], ...more], back)
 
 /** The form again with what the visitor wrote and why it was refused. */
 export function formPage(
