@@ -80,6 +80,23 @@ test("a linked package that brings its own zustand leaves one copy in the client
   expect(deduped.server).not.toContain("ZUSTAND_LINKED_COPY")
 }, 60_000)
 
+test("two files whose names differ only in case are each imported by their own name, in the client and the server", async () => {
+  const { client, server } = await built(
+    {
+      "app/lib/Mapping.tsx": `export default (value: string) => "COMPONENT:" + value;\n`,
+      "app/lib/mapping.ts": `export const mapping = "MAPPING_VALUE";\n`,
+      "app/pages/index.ts": `import Mapping from "#app/lib/Mapping";\nimport { mapping } from "#app/lib/mapping";\nexport default () => Mapping(mapping);\n`,
+    },
+    "{}",
+    (app) =>
+      app.write("package.json", JSON.stringify({ name: "fixture", type: "module", imports: { "#app/*": "./app/*" } })),
+  )
+  for (const text of [client, server]) {
+    expect(text).toContain("COMPONENT:")
+    expect(text).toContain("MAPPING_VALUE")
+  }
+}, 60_000)
+
 test("build.conditions.client picks a package's custom export in the client build and not in the server build", async () => {
   const pick = {
     "node_modules/pick/package.json": JSON.stringify({

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { parseMarkdown } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
+import { glob } from "../loaders/glob.ts"
 import type { ContentConfig, ContentEntry } from "../types.ts"
 import {
   changedIds,
@@ -11,6 +12,7 @@ import {
   createContentUpdater,
   devRouteServes,
   fileIds,
+  sourceDirs,
   type ContentFailure,
   type ContentFixed,
   type ContentUpdate,
@@ -110,6 +112,38 @@ test("a file feeds the collections whose source matches it, and a loader collect
   expect(collectionsOf(config, root, join(root, "content/people/ada.yml"))).toEqual(["people", "remote"])
   expect(collectionsOf(config, root, join(root, "app/pages/index.tsx"))).toEqual([])
   expect(collectionsOf(CONFIG, root, join(root, "content.config.ts"))).toEqual([])
+})
+
+test("the watched files are what the globs match below the cwd of each source, also outside the app, and the base of glob(); a repository, another loader and rows have none", () => {
+  const config: ContentConfig = {
+    collections: {
+      ...CONFIG.collections,
+      mixed: {
+        type: "page",
+        source: [
+          { cwd: "../../shared", include: "*.md" },
+          { repository: "https://github.com/org/docs", include: "**/*.md" },
+          { cwd: "docs", include: "*.md" },
+        ],
+      },
+      guides: { type: "page", loader: glob({ pattern: "*.md", base: "../../guides", exclude: ["skip.md"] }) },
+      remote: { type: "data", loader: { name: "remote", load: async () => {} } },
+      posts: { type: "page", store: "db" },
+    },
+  }
+  expect(sourceDirs(config, root)).toEqual([
+    { dir: join(root, "content"), files: ["blog/*.md"] },
+    { dir: join(root, "content"), files: ["blog/.navigation.{yml,yaml}"] },
+    { dir: join(root, "content/docs"), files: ["**/*.md"] },
+    { dir: join(root, "content/docs"), files: ["**/.navigation.{yml,yaml}"] },
+    { dir: join(root, "content"), files: ["people/*.yml"] },
+    { dir: join(root, "../shared"), files: ["*.md"] },
+    { dir: join(root, "content/docs"), files: ["*.md"] },
+    { dir: join(root, "../guides"), files: ["*.md", "!skip.md"] },
+  ])
+  expect(collectionsOf(config, root, join(root, "../shared/a.md"))).toEqual(["mixed"])
+  expect(collectionsOf(config, root, join(root, "../guides/a.md"))).toEqual(["guides"])
+  expect(collectionsOf(config, root, join(root, "../guides/skip.md"))).toEqual([])
 })
 
 test("the ids of a saved file are its stem, and <stem>/<n> for each item of an array file", () => {

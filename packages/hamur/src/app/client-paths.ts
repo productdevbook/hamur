@@ -29,8 +29,8 @@ export interface ClientPaths {
   redirectWhen?: Record<string, ClientRuleEntry[]>
   /** Patterns of the pages whose payload file a navigation reads, least specific first; `!<pattern>` ends it for a narrower one. Absent in dev and on a static build. */
   prerender?: string[]
-  /** The build writes `<baseURL>_payloads.json`: the pages read from their payload file that no `prerender` pattern covers, and the keys whose file holds nothing. Absent in dev and with `ssr` off. */
-  payloads?: true
+  /** The build writes `<baseURL>_payloads.json`: the pages read from their payload file that no `prerender` pattern covers, and the keys whose file holds nothing. `"all"`: `paths` names every page without a `load` that has something to read, so one it does not name has no file (a static build with `ssr: false`). Absent in dev, and with `ssr` off on a server preset. */
+  payloads?: true | "all"
   /** `rewrite` rules as `[pattern, target]`, least specific first; a `null` target (a conditional rule) is a full load. */
   rewrite?: Array<[pattern: string, target: string | null]>
   /** Socket route patterns, each `true` when its `websocket` object literal sets `schema`, so `connectWebSocket` speaks JSON there. */

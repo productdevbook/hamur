@@ -3,6 +3,7 @@ import type { BunPlugin, OnLoadCallback, OnLoadResult, PluginBuilder, PluginCons
 import { shownPath } from "../config/errors.ts"
 import { buildLogger } from "../log/index.ts"
 import { composeMappings, decodeInlineMap, splitInlineMap, type SourceMapV3 } from "../shared/sourcemap.ts"
+import { buildConditions } from "./imports.ts"
 import { fromRealPath, realPath } from "./paths.ts"
 import { VIRTUAL_NAMESPACE, type BuildTarget } from "./vfs.ts"
 
@@ -36,6 +37,8 @@ export interface StepContext extends TransformContext {
   /** The file's text as read from disk when no plugin loaded it; `undefined` for a plugin's `onLoad` result. Always set for a check. */
   source?: string
   rootDir: string
+  /** What the build that loads the module reads `package.json` `imports` with; `undefined` when its config is not known. */
+  conditions?: ReadonlySet<string>
 }
 
 /** One step of the transform chain. */
@@ -325,6 +328,7 @@ function stepContext(
   path: string,
   namespace: string,
   loader: Bun.Loader,
+  conditions: ReadonlySet<string> | undefined,
   source?: string,
 ): StepContext {
   return {
@@ -335,15 +339,20 @@ function stepContext(
     path,
     namespace,
     rootDir: options.rootDir,
+    ...(conditions ? { conditions } : {}),
     ...(source === undefined ? {} : { source }),
   }
 }
+
+const conditionsOf = ({ config }: { config?: Bun.BuildConfig }, { dev }: ChainOptions) =>
+  config && buildConditions(config, dev)
 
 /** `plugin` with each `onLoad` result whose `contents` is text or bytes put through the steps that see it. */
 export function chainPlugin(steps: readonly ChainStep[], plugin: BunPlugin, options: ChainOptions): BunPlugin {
   return {
     ...plugin,
     setup(build) {
+      const conditions = conditionsOf(build, options)
       const proxy: PluginBuilder = new Proxy(build, {
         get(target, key) {
           if (key === "onLoad") {
@@ -362,7 +371,7 @@ export function chainPlugin(steps: readonly ChainStep[], plugin: BunPlugin, opti
                 const out = await runChain(
                   seen,
                   contents,
-                  stepContext(options, path, namespace, loader),
+                  stepContext(options, path, namespace, loader, conditions),
                   options.cache,
                   options.inspect,
                 )
@@ -391,6 +400,7 @@ export function withChain(steps: readonly ChainStep[], plugins: BunPlugin[], opt
   const rest: BunPlugin = {
     name: "hamur-transforms",
     setup(build) {
+      const conditions = conditionsOf(build, options)
       build.onLoad({ filter: union(steps.map((step) => step.files)), namespace: "file" }, async (args) => {
         const seen = steps.filter((step) => step.sees(args.path, "file", false))
         if (!seen.length) return undefined
@@ -398,7 +408,7 @@ export function withChain(steps: readonly ChainStep[], plugins: BunPlugin[], opt
         const out = await runChain(
           seen,
           source,
-          stepContext(options, args.path, "file", scriptLoader(args.path) ?? args.loader, source),
+          stepContext(options, args.path, "file", scriptLoader(args.path) ?? args.loader, conditions, source),
           options.cache,
           options.inspect,
         )

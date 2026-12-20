@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
 import {
   decodeParams,
+  drawnFile,
   encodeParams,
   fnv1a,
   imageFile,
@@ -91,6 +92,22 @@ test("a path that is no <page>.<v>.<ext> parses to nothing", () => {
   ]) {
     expect(parseImageFile(path)).toBeUndefined()
   }
+})
+
+test("a prerendered image is named by 16 hex digits of what it shows, and no page is part of it", async () => {
+  const drawn = { html: "<h1>A</h1>", width: 1200, height: 630, fonts: ["Inter:400"], emoji: "noto" as const }
+  const file = await drawnFile(drawn)
+  const text = '["<h1>A</h1>",1200,630,["Inter:400"],"noto"]'
+  expect(file).toBe(`${new Bun.CryptoHasher("sha256").update(text).digest("hex").slice(0, 16)}.png`)
+  expect(await drawnFile({ ...drawn })).toBe(file)
+  for (const changed of [
+    { html: "<h1>B</h1>" },
+    { width: 1201 },
+    { height: 631 },
+    { fonts: [] },
+    { emoji: false as const },
+  ])
+    expect(await drawnFile({ ...drawn, ...changed })).not.toBe(file)
 })
 
 test("the signed text is <page>.<v>.<ext>?p=<p> with the page decoded", () => {

@@ -8,6 +8,7 @@ import { hasPayloadFile, isEmptyPayload, type ClientPaths } from "../client-path
 import {
   createPartReader,
   depsOf,
+  hasLoaders,
   isPrerenderedData,
   payloadListURL,
   payloadURL,
@@ -26,7 +27,7 @@ import { createHeldPayloads, type DataCache } from "../prefetch.ts"
 import { isPreviewMode, previewDraft } from "../preview.ts"
 import { whenAppReady } from "../ready.ts"
 import type { RouteContextValues } from "../route-context.ts"
-import { metaOf, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
+import { metaOf, slotLoads, type LazyRoute, type PageModule, type TableMatch } from "../routes.ts"
 import { urlReadsOf, type UrlReads } from "../url-reads.ts"
 
 const ownParamNames = /* @__PURE__ */ new WeakMap<LazyRoute, string[]>()
@@ -267,6 +268,16 @@ export function createPayload(context: PayloadState) {
     if (state.listed) return pick(state.listed)
     const list = readPayloadList()
     return list ? list.then(pick) : pick(undefined)
+  }
+
+  /**
+   * The payload list says the page of `match`, whose `loaders` and slots have no `load`, has no file to read; `undefined` where the
+   * list does not name every such page. A page with a `load` reads its file without the list, as does every page of an unread one.
+   */
+  function needsNoFile(match: TableMatch, loaders: LazyRoute[]): boolean | Promise<boolean> | undefined {
+    if (paths.payloads !== "all") return undefined
+    if (hasLoaders(loaders) || slotLoads(match).length) return false
+    return withList((list) => !!list && !list.unread && !hasPayloadFile(match.path, paths, list.paths))
   }
 
   /**
@@ -615,6 +626,7 @@ export function createPayload(context: PayloadState) {
     readPart,
     readPayloadList,
     withList,
+    needsNoFile,
     searchLoaders,
     narrowedSearch,
     sourceKey,

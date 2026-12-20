@@ -177,7 +177,7 @@ export function createPagePrefetch(parent: PagePrefetchContext) {
     const reading = data || (visible && state.visibleFiles < VISIBLE_DATA_LIMIT)
     const listing = reading && state.listed === undefined && readPayloadList() !== undefined
     if (listing) loadModules(match.chain, false).catch(noop)
-    const source = !reading ? undefined : isPrerenderedData() ? staticSource(match.path) : payloadSource(url, match)
+    const source = !reading ? undefined : isPrerenderedData() ? staticSource(match, loaders) : payloadSource(url, match)
     const found = source instanceof Promise ? await source : source
     let payloadPath = typeof found === "object" ? undefined : found
     if (typeof found === "object") held = Promise.resolve(found)

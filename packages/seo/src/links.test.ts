@@ -2,14 +2,21 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { HamurContext, PrerenderPage, PrerenderRun } from "hamur/kit"
+import {
+  addPublicAssets,
+  defineModule,
+  emitPublicAsset,
+  type HamurContext,
+  type PrerenderPage,
+  type PrerenderRun,
+} from "hamur/kit"
 import { addBuildLogSink, type LogRecord } from "../../hamur/src/log/index.ts"
-import { buildFixture } from "../../../tests/utils/app.ts"
+import { buildFixture, writeDoorFiles } from "../../../tests/utils/app.ts"
 import seo from "./index.ts"
 import { createLinkChecker } from "./links/check.ts"
 import { probe, probeAll } from "./links/external.ts"
 import { resolveLinkChecker, type ResolvedLinkChecker } from "./links/options.ts"
-import { scanPage } from "./links/scan.ts"
+import { scanPage, srcsetUrls } from "./links/scan.ts"
 
 const options = (over: Partial<ResolvedLinkChecker> = {}): ResolvedLinkChecker => ({
   failOnError: false,
@@ -27,6 +34,8 @@ function context(
     routeRules?: Record<string, unknown>
     buildDir?: string
     url?: string
+    preset?: string
+    image?: Record<string, unknown>
   } = {},
 ): HamurContext {
   return {
@@ -34,6 +43,8 @@ function context(
       app: { baseURL: over.baseURL ?? "/", trailingSlash: over.trailingSlash ?? "ignore", buildAssetsDir: "/_hamur/" },
       site: { url: over.url ?? "https://example.com" },
       buildDir: over.buildDir ?? tmpdir(),
+      preset: over.preset ?? "bun",
+      modules: over.image ? [{ "~use": { meta: { name: "image" } }, options: over.image }] : [],
     },
     routeRules: over.routeRules ?? {},
   } as unknown as HamurContext
@@ -109,6 +120,58 @@ describe("scanPage", () => {
 
   test("an href is decoded and keeps its white space", () => {
     expect(scanPage(`<a href=" /a?x=1&amp;y=2 ">A</a>`).links[0]!.href).toBe(" /a?x=1&y=2 ")
+  })
+})
+
+describe("the files a page loads", () => {
+  const shown = (html: string) =>
+    scanPage(html).assets.map(({ element, attribute, url }) => `${element} ${attribute} ${url}`)
+
+  test("each element and attribute that loads a file is read, in document order", () => {
+    expect(
+      shown(
+        `<link rel="stylesheet" href="/a.css"><link rel="shortcut icon" href="/a.ico"><link rel="apple-touch-icon" href="/t.png"><link rel="manifest" href="/m.webmanifest"><link rel="modulepreload" href="/m.js"><link rel="preload" as="image" href="/h.png" imageSrcSet="/h.png 1x, /h2.png 2x"><img src="/i.png" srcSet="/i-1.png 640w, /i-2.png 1280w"><picture><source srcset="/s.webp"></picture><video src="/v.mp4" poster="/p.jpg"><source src="/v.webm"><track src="/v.vtt"></video><audio src="/a.mp3"></audio><input type="IMAGE" src="/b.png"><script type="module" src="/x.js"></script>`,
+      ),
+    ).toEqual([
+      "link href /a.css",
+      "link href /a.ico",
+      "link href /t.png",
+      "link href /m.webmanifest",
+      "link href /m.js",
+      "link href /h.png",
+      "link imagesrcset /h.png",
+      "link imagesrcset /h2.png",
+      "img src /i.png",
+      "img srcset /i-1.png",
+      "img srcset /i-2.png",
+      "source srcset /s.webp",
+      "video src /v.mp4",
+      "video poster /p.jpg",
+      "source src /v.webm",
+      "track src /v.vtt",
+      "audio src /a.mp3",
+      "input src /b.png",
+      "script src /x.js",
+    ])
+  })
+
+  test("what loads no file is not read, nor is the text of a script or a comment", () => {
+    expect(
+      shown(
+        `<link rel="canonical" href="/a"><link rel="alternate" href="/feed.xml"><meta property="og:image" content="/o.png"><iframe src="/f"></iframe><object data="/o"></object><input src="/n.png"><img src=""><img alt=""><script>document.write('<img src="/w.png">')</script><!-- <img src="/c.png"> -->`,
+      ),
+    ).toEqual([])
+  })
+
+  test("a srcset is split at its candidates, not at a comma of a URL", () => {
+    expect(srcsetUrls(" /a.png 1x ,/b,c.png 2x, data:image/png;base64,AA== 3x,/d.png")).toEqual([
+      "/a.png",
+      "/b,c.png",
+      "data:image/png;base64,AA==",
+      "/d.png",
+    ])
+    expect(srcsetUrls("/a.png, /b.png 100w (x, y), /c.png")).toEqual(["/a.png", "/b.png", "/c.png"])
+    expect(srcsetUrls(" , ")).toEqual([])
   })
 })
 
@@ -282,6 +345,169 @@ describe("rules", () => {
   })
 })
 
+describe("broken-asset", () => {
+  const missing = { exists: async (_path: string, options?: { pages?: boolean }) => options?.pages !== false }
+
+  test("a file that is not there is an error, once per page, element, attribute and URL", async () => {
+    const out = await check(
+      [
+        html(
+          "/blog/a",
+          '<img src="/missing.png" srcset="/missing-2x.png 2x"><img src="/missing.png"><video poster="p.jpg" src="/v.mp4?x=1"></video>',
+        ),
+      ],
+      {},
+      context(),
+      missing,
+    )
+    expect(out).toContain("4 findings on 1 page")
+    expect(out).toContain("error    broken-asset      img src /missing.png is no file of the build and no server route")
+    expect(out).toContain("img srcset /missing-2x.png is no file")
+    expect(out).toContain("video src /v.mp4 is no file")
+    expect(out).toContain("video poster /blog/p.jpg is no file")
+  })
+
+  test("a path something answers is not a finding, one the server answered with 404 is", async () => {
+    expect(await check([html("/a", '<img src="/there.png">')])).toBe("")
+    const out = await check([html("/a", '<img src="/old.png">')], {}, context(), {
+      failed: [{ path: "/old.png", status: 404 }],
+    })
+    expect(out).toContain("error    broken-asset      img src /old.png answers 404")
+  })
+
+  test("data:, blob:, the build's own files and the images made at request time are not looked up", async () => {
+    const asked: string[] = []
+    const ctx = context({ baseURL: "/docs/" })
+    ctx.options.app.buildAssetsDir = "/assets/"
+    const out = await check(
+      [
+        html(
+          "/a",
+          '<img src="data:image/png;base64,AA=="><img src="blob:x"><script src="/docs/assets/a.js"></script><img src="/docs/_hamur/image/w_1/a.png.webp"><img src="/outside.png"><img src="/docs/in.png">',
+        ),
+      ],
+      {},
+      ctx,
+      { exists: async (path) => (asked.push(path), false) },
+    )
+    expect(asked).toEqual(["/in.png"])
+    expect(out).toContain("img src /docs/in.png is no file")
+  })
+
+  test("an image address a platform answers is no error, and the image it names is looked up", async () => {
+    const addresses = (image: string) => [
+      `/_vercel/image?url=${encodeURIComponent(`/app/${image}`)}&w=640&q=75`,
+      `/.netlify/images?url=${encodeURIComponent(`/app/${image}`)}&w=640`,
+      `/cdn-cgi/image/width=640,format=auto/app/${image}`,
+      `/_amplify/image?url=${encodeURIComponent(`/app/${image}`)}&w=640&q=75`,
+    ]
+    for (const baseURL of ["/", "/app/"])
+      for (const [index, address] of addresses("a.jpg").entries()) {
+        const asked: string[] = []
+        const page = html("/a", `<img src="${address.replace(/&/g, "&amp;")}">`)
+        const look = (there: boolean) => ({ exists: async (path: string) => (asked.push(path), there) })
+        expect(await check([page], {}, context({ baseURL }), look(true))).toBe("")
+        expect(asked).toEqual([baseURL === "/" ? "/app/a.jpg" : "/a.jpg"])
+        const out = await check([page], {}, context({ baseURL }), look(false))
+        expect([index, out.includes("img src /app/a.jpg is no file")]).toEqual([index, true])
+      }
+  })
+
+  test("a platform address whose source is not in it, or is remote, is no error", async () => {
+    const body = [
+      "/_vercel/insights/script.js",
+      "/_vercel/image?w=640",
+      "/.netlify/images?url=a.jpg",
+      "/cdn-cgi/image/width=640/https://x.test/a.jpg?x=1",
+      "/cdn-cgi/image/width=640",
+    ]
+      .map((src) => `<img src="${src}" alt="">`)
+      .join("")
+    const links = '<a href="/cdn-cgi/image/width=9/a.jpg">a</a>'
+    const result = { exists: async () => false, failed: [{ path: "/cdn-cgi/image/width=9/a.jpg", status: 404 }] }
+    expect(await check([html("/a", body + links)], {}, context(), result)).toBe("")
+  })
+
+  test("an image provider that answers on the site is no error below its origin, one elsewhere changes nothing", async () => {
+    const page = [html("/a", '<img src="/ipx/w_640/a.jpg"><img src="/b.jpg">')]
+    for (const origin of ["https://example.com/ipx/", "/ipx"]) {
+      const image = { provider: "ipx", providers: { ipx: { options: { origin } } } }
+      const out = await check(page, {}, context({ image }), missing)
+      expect(out).toContain("1 finding on 1 page")
+      expect(out).toContain("img src /b.jpg is no file")
+    }
+    const image = { providers: { ipx: { options: { origin: "https://ipx.test" } } } }
+    expect(await check(page, {}, context({ image }), missing)).toContain("2 findings on 1 page")
+  })
+
+  test("with a provider that answers anywhere on the site only images are passed", async () => {
+    const page = [html("/a", '<img src="/media/a.jpg?w=640"><script src="/x.js"></script>')]
+    for (const image of [
+      { provider: "glide" },
+      { presets: { hero: { provider: "umbraco" } } },
+      { provider: "own", providers: { own: { provider: "./own.ts" } } },
+      { providers: { imgix: { options: { origin: "https://example.com" } } } },
+    ]) {
+      const out = await check(page, {}, context({ image }), missing)
+      expect(out).toContain("1 finding on 1 page")
+      expect(out).toContain("script src /x.js is no file")
+    }
+    for (const provider of ["fastly", "imgix", "vercel"])
+      expect(await check(page, {}, context({ image: { provider } }), missing)).toContain("2 findings on 1 page")
+  })
+
+  test("a CDN below the origin of site.url is the CDN, not a path of the app", async () => {
+    const ctx = context()
+    ctx.options.app.cdnURL = "https://example.com/static/"
+    const body = [
+      '<script src="https://example.com/static/_hamur/entry.js"></script>',
+      '<link rel="stylesheet" href="/static/_hamur/entry.css">',
+      '<img src="https://example.com/static/logo.png">',
+      '<a href="https://example.com/static/a.pdf">a</a>',
+      '<img src="/c.png">',
+    ].join("")
+    const out = await check([html("/a", body)], {}, ctx, { exists: async () => false })
+    expect(out).toContain("1 finding on 1 page")
+    expect(out).toContain("img src /c.png is no file")
+  })
+
+  test("a CDN at the root of site.url leaves the paths of the app to the lookup", async () => {
+    const ctx = context()
+    ctx.options.app.cdnURL = "https://example.com/"
+    const body = '<script src="https://example.com/_hamur/entry.js"></script><img src="https://example.com/c.png">'
+    const out = await check([html("/a", body)], {}, ctx, missing)
+    expect(out).toContain("1 finding on 1 page")
+    expect(out).toContain("img src /c.png is no file")
+  })
+
+  test("the answer to a path without its query is not the answer to the file with one", async () => {
+    const failed = [{ path: "/api/thumb", status: 400 }]
+    const page = (src: string) => [html("/a", `<img src="${src}">`)]
+    expect(await check(page("/api/thumb?src=a.png"), {}, context(), { failed })).toBe("")
+    expect(await check(page("/api/thumb"), {}, context(), { failed })).toContain("img src /api/thumb answers 400")
+  })
+
+  test("on a static preset the message names no server route", async () => {
+    const out = await check([html("/a", '<img src="/x.png">')], {}, context({ preset: "static" }), missing)
+    expect(out).toContain("img src /x.png is no file of the build")
+    expect(out).not.toContain("server route")
+  })
+
+  test("a URL on the origin of site.url is looked up as a path, without the rules of links", async () => {
+    const out = await check([html("/a", '<img src="https://example.com/A//b.png">')], {}, context(), missing)
+    expect(out).toContain("img src /A//b.png is no file")
+    expect(out).toContain("1 finding on 1 page")
+  })
+
+  test("exclude, a level and false apply", async () => {
+    const pages = [html("/a", '<img src="/cdn/x.png"><img src="/y.png">')]
+    const out = await check(pages, { exclude: ["/cdn/**"], rules: { "broken-asset": "warning" } }, context(), missing)
+    expect(out).toContain("warning  broken-asset      img src /y.png is no file")
+    expect(out).toContain("1 finding on 1 page")
+    expect(await check(pages, { rules: { "broken-asset": false } }, context(), missing)).toBe("")
+  })
+})
+
 describe("external links", () => {
   const real = globalThis.fetch
   afterEach(() => {
@@ -317,6 +543,26 @@ describe("external links", () => {
     expect(out).toContain("2 findings on 2 pages")
   })
 
+  test("a file of another origin is asked only with external, and a file of the build on app.cdnURL never", async () => {
+    const calls: string[] = []
+    globalThis.fetch = (async (url: string) => {
+      calls.push(String(url))
+      return new Response(null, { status: 404 })
+    }) as unknown as typeof fetch
+    const page = html(
+      "/a",
+      '<a href="https://x.test/a.png">a</a><img src="https://x.test/a.png"><script src="https://cdn.test/v1/_hamur/a.js"></script>',
+    )
+    const ctx = context()
+    ctx.options.app.cdnURL = "https://cdn.test/v1/"
+    expect(await check([page], {}, ctx)).toBe("")
+    expect(calls).toEqual([])
+    const out = await check([page], { external: true }, ctx)
+    expect(calls).toEqual(["https://x.test/a.png"])
+    expect(out).toContain("warning  external-broken   external link https://x.test/a.png answered 404")
+    expect(out).toContain("warning  external-broken   external img src https://x.test/a.png answered 404")
+  })
+
   test("a 405 is asked again with GET, a failure reports its reason, a timeout says no answer in 5 s", async () => {
     const methods: string[] = []
     globalThis.fetch = (async (url: string, init: RequestInit) => {
@@ -327,8 +573,8 @@ describe("external links", () => {
     }) as unknown as typeof fetch
     expect(await probe("https://x.test/ok")).toBeUndefined()
     expect(methods).toEqual(["HEAD https://x.test/ok", "GET https://x.test/ok"])
-    expect(await probe("https://x.test/slow")).toBe("external link https://x.test/slow failed: no answer in 5 s")
-    expect(await probe("https://x.test/down")).toBe("external link https://x.test/down failed: connection refused")
+    expect(await probe("https://x.test/slow")).toBe("failed: no answer in 5 s")
+    expect(await probe("https://x.test/down")).toBe("failed: connection refused")
   })
 
   test("at most 8 requests are open at once", async () => {
@@ -475,6 +721,78 @@ describe("tests/fixtures/seo-links on the static preset", () => {
       await fixture.close()
     }
   }, 120_000)
+
+  const ASSETS_PAGE = `export default (): string => '${[
+    "/missing.png",
+    "/public.png",
+    "/emitted.png",
+    "/dir/module.png",
+    "/route.png",
+    "/api/wild/a.png",
+    "/ruled.png",
+    "/written.txt",
+    "/late.png",
+  ]
+    .map((src) => `<img src="${src}" alt="">`)
+    .join("")}'`
+
+  const emits = defineModule({
+    meta: { name: "emits" },
+    setup: (_, hamur) => {
+      addPublicAssets({ dir: "extra", baseURL: "/dir/" })
+      emitPublicAsset("/emitted.png", "x")
+      hamur.hooks.hook("prerender:done", () => void emitPublicAsset("/late.png", "x"))
+    },
+  })
+
+  for (const preset of ["static", "bun"] as const)
+    test(`${preset}: only an image nothing answers is broken-asset, beside a [...slug] page and before the module that emits it`, async () => {
+      const fixture = await buildFixture("seo-links", {
+        preset,
+        config: {
+          use: [seo({ linkChecker: { report: ["json", "markdown", "html"] } }), emits()],
+          app: { manifest: { name: "Links" } },
+          routeRules: {
+            "/assets": { prerender: true },
+            "/written.txt": { prerender: true },
+            "/ruled.png": { redirect: "/public.png" },
+          },
+        },
+        prepare: async (root) => {
+          await Bun.write(join(root, "app/pages/[...slug].ts"), 'export default (): string => "<h1>any</h1>"')
+          await Bun.write(join(root, "app/pages/assets.ts"), ASSETS_PAGE)
+          await Bun.write(join(root, "public/public.png"), "x")
+          await Bun.write(join(root, "extra/module.png"), "x")
+          await writeDoorFiles(root, {
+            "GET /route.png": 'export default () => new Response("x")',
+            "GET /api/wild/**:rest": 'export default () => new Response("x")',
+            "GET /written.txt": 'export default () => new Response("x")',
+          })
+        },
+      })
+      try {
+        const read = (name: string) => readFile(join(fixture.root, ".hamur/reports", name), "utf8")
+        const { findings } = JSON.parse(await read("link-checker.json")) as {
+          findings: Array<Record<string, string>>
+        }
+        // a static output has no server, so a route the prerender did not write answers nothing
+        const broken = preset === "static" ? ["/missing.png", "/route.png", "/api/wild/a.png"] : ["/missing.png"]
+        const problem = `is no file of the build${preset === "static" ? "" : " and no server route"}`
+        expect(findings.filter(({ rule }) => rule === "broken-asset")).toEqual(
+          broken.map((link) => ({
+            page: "/assets",
+            rule: "broken-asset",
+            level: "error",
+            link,
+            message: `img src ${link} ${problem}`,
+          })),
+        )
+        for (const name of ["link-checker.md", "link-checker.html"])
+          expect(await read(name)).toContain(`img src /missing.png ${problem}`)
+      } finally {
+        await fixture.close()
+      }
+    }, 120_000)
 
   test("no external link is fetched by default", async () => {
     const real = globalThis.fetch

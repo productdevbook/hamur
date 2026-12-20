@@ -54,7 +54,7 @@ The levels are the `features` of the preset: `hamur build` warns or fails when t
 
 @include samples/prerender-config.ts
 
-The output has `200.html`, the single-page fallback, and `404.html`. Point the host's fallback at them: unknown paths get `404.html`, and a route that is not prerendered can use `200.html`. `hamur preview` serves the files and `404.html` for unknown paths only: it applies neither `200.html`, `_headers` nor `_redirects`, which are for the host. The server is only used while building, so storage, sessions and server routes work during the build and nowhere after it. Server routes that a prerendered page links to are written as files.
+The output has `200.html`, the single-page fallback, and `404.html`. `200.html` is the document of `/` without its markup and data; it preloads the scripts every page starts with, and the page of the address loads its own. Point the host's fallback at them: unknown paths get `404.html`, and a route that is not prerendered can use `200.html`. `hamur preview` serves the files and `404.html` for unknown paths only: it applies neither `200.html`, `_headers` nor `_redirects`, which are for the host. The server is only used while building, so storage, sessions and server routes work during the build and nowhere after it. Server routes that a prerendered page links to are written as files.
 
 The build also writes `_headers` and `_redirects` into `.output/public/` from your `headers`, `noindex` and `redirect` [route rules](/deploy#route-rules), for hosts that read them (Netlify and Cloudflare do; others ignore them). It writes no single-page fallback rule.
 

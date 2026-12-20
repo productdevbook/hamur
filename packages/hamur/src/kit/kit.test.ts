@@ -60,6 +60,7 @@ test("every context function throws outside a module", () => {
     () => kit.emitPublicAsset("/a.txt", "x"),
     () => kit.addDevServerHandler({ route: "/a", handler: () => undefined }),
     () => kit.addWatchFile("/a"),
+    () => kit.addWatchDir("/a"),
     () => kit.useDevChannel(),
     () => kit.hasStorageMount("session"),
     () => kit.isIgnored("app/pages/_a.ts"),
