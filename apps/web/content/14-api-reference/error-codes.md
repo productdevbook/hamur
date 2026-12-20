@@ -1726,6 +1726,7 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E5586](/errors/HAMUR_E5586) | openDatabase names a connection of db.connections |  |
 | [HAMUR_E5587](/errors/HAMUR_E5587) | openDatabase names an opened database with another connection |  |
 | [HAMUR_E5588](/errors/HAMUR_E5588) | An openDatabase url does not name its database by its scheme |  |
+| [HAMUR_E5589](/errors/HAMUR_E5589) | A Postgres connection does not have its searchPath |  |
 
 ## @hamur/devtools (5601 – 5700)
 
