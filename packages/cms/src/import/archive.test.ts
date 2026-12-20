@@ -365,6 +365,24 @@ test("a redirect to an entry whose path has a ? or a # leads to the entry", asyn
   expect(site.redirects.get("/old")).toBe("/posts/why%3F%20%231")
 })
 
+test("a redirect to a translation leads to its page in its locale, and one that is out of date is named", async () => {
+  const site = fakeSite()
+  const slug = { from_path: "/tr/eski", to_path: null, status: 301, source: "slug", collection: "posts" }
+  const { code, lines } = await run(site, {
+    tables: {
+      cms_entries: [
+        entry("merhaba", { locale: "tr", translation_of: "hello", content_at: AT }),
+        entry("salut", { locale: "fr", translation_of: "hello", content_at: LATER }),
+        entry("hello", { content_at: "2024-05-02T09:00:00.000Z" }),
+      ],
+      cms_redirects: [{ ...slug, entry_id: "merhaba" }],
+    },
+  })
+  expect(code).toBe(0)
+  expect(site.redirects.get("/tr/eski")).toBe("/tr/posts/merhaba")
+  expect(lines).toContain("out of date: 1 translation, which the site does not mark, first posts/merhaba")
+})
+
 test("a collection of an older export is made with the schema of today", async () => {
   const site = fakeSite()
   const of = (type: string) => ({ type: "object", properties: { text: { type, "x-hamur-cms": "markdown" } } })

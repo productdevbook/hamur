@@ -147,6 +147,14 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       if (answer.status === 404) return undefined
       throw fail(`answered ${answer.status}: ${answer.problem}`)
     },
+    /** The path of the page of an entry below the address of the site, in the entry's locale; `undefined` when the site names none. */
+    async pageOf(collection: string, id: string): Promise<string | undefined> {
+      const answer = await call<{ page: string | null }>("GET", `${admin}/c/${enc(collection)}/${enc(id)}`)
+      if (answer.problem !== undefined || typeof answer.body.page !== "string") return undefined
+      const { pathname } = new URL(answer.body.page, url)
+      const base = new URL(url).pathname.replace(/\/$/, "")
+      return pathname.startsWith(`${base}/`) ? pathname.slice(base.length) : pathname
+    },
     /** Makes a collection of the site. */
     createCollection: (collection: { name: string; type: string; singleton: boolean; schema: unknown }) =>
       call("POST", `${admin}/collections`, collection),

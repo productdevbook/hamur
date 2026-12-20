@@ -7,6 +7,7 @@
       "hamur/test/internal": ["../packages/hamur/src/test/internal.ts"],
       "hamur/*": ["../packages/hamur/src/*/index.ts"],
       "@hamur/i18n": ["../packages/i18n/src/index.ts"],
+      "@hamur/i18n/server": ["../packages/i18n/src/server/index.ts"],
       "@hamur/db": ["../packages/db/src/index.ts"],
       "@hamur/db/server": ["../packages/db/src/server/index.ts"],
       "@hamur/db/storage": ["../packages/db/src/storage/define.ts"],

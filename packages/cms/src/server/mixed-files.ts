@@ -9,52 +9,69 @@ export interface MixedFiles {
   files(collection: string): Promise<readonly ContentEntry[]>
 }
 
-const pathOf = (file: ContentEntry): string | null => {
-  const { path } = file as { path?: unknown }
-  return typeof path === "string" ? path : null
+/** Where an entry is stored to be read, in its locale. */
+export interface StoredPlace {
+  path: string
+  locale: string
+}
+
+function placeOf(file: ContentEntry): StoredPlace | null {
+  const { path, locale } = file as { path?: unknown; locale?: unknown }
+  return typeof path === "string" ? { path, locale: typeof locale === "string" ? locale : "" } : null
 }
 
 /** The row visitors read over the file entry `id`, a hidden one too. */
 const rowOver = (db: Database, tenant: string, collection: string, id: string, now: Date) =>
   db.first<{
     path: string | null
+    locale: string
     hidden: number | string
-  }>`select path, hidden from cms_entries where ${entryGates(collection, { tenant, drafts: false, now }, true)} and id = ${id}`
+  }>`select path, locale, hidden from cms_entries where ${entryGates(collection, { tenant, drafts: false, now }, true)} and id = ${id}`
 
-/** The path visitors read a file entry at, its row merged over it; `null` when they read none. */
-async function pathRead(db: Database, tenant: string, collection: string, file: ContentEntry, now: Date) {
+/** Where visitors read a file entry, its row merged over it; `null` when they read none. */
+async function placeRead(
+  db: Database,
+  tenant: string,
+  collection: string,
+  file: ContentEntry,
+  now: Date,
+): Promise<StoredPlace | null> {
+  const own = placeOf(file)
   const row = await rowOver(db, tenant, collection, file.id, now)
-  if (!row) return pathOf(file)
-  return Number(row.hidden) === 1 ? null : (row.path ?? pathOf(file))
+  if (!row) return own
+  if (Number(row.hidden) === 1) return null
+  const path = row.path ?? own?.path
+  return path === undefined ? null : { path, locale: row.locale || (own?.locale ?? "") }
 }
 
-/** The file entry visitors read at one of `paths`, which no row of `cms_entries` says. */
+/** The file entry visitors read at one of the stored `paths` whose page `isAsked` says is the one asked for; no row of `cms_entries` says it. */
 export async function fileEntryAt(
   db: Database,
   tenant: string,
   mixed: MixedFiles,
   paths: readonly string[],
   now: Date,
+  isAsked: (place: StoredPlace) => Promise<boolean>,
 ): Promise<{ collection: string; id: string } | undefined> {
   for (const collection of mixed.collections)
     for (const file of await mixed.files(collection)) {
-      if (!paths.includes(pathOf(file) ?? "")) continue
-      const path = await pathRead(db, tenant, collection, file, now)
-      if (path !== null && paths.includes(path)) return { collection, id: file.id }
+      if (!paths.includes(placeOf(file)?.path ?? "")) continue
+      const place = await placeRead(db, tenant, collection, file, now)
+      if (place && paths.includes(place.path) && (await isAsked(place))) return { collection, id: file.id }
     }
   return undefined
 }
 
-/** The path visitors read the entry `id` at when a file holds it, `null` when they read none; `undefined` for an entry without a file. */
-export async function fileEntryPath(
+/** Where visitors read the entry `id` when a file holds it, `null` when they read none; `undefined` for an entry without a file. */
+export async function fileEntryPlace(
   db: Database,
   tenant: string,
   mixed: MixedFiles,
   collection: string,
   id: string,
   now: Date,
-): Promise<string | null | undefined> {
+): Promise<StoredPlace | null | undefined> {
   if (!mixed.collections.includes(collection)) return undefined
   const file = (await mixed.files(collection)).find((entry) => entry.id === id)
-  return file && pathRead(db, tenant, collection, file, now)
+  return file && placeRead(db, tenant, collection, file, now)
 }

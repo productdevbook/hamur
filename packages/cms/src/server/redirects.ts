@@ -1,7 +1,9 @@
 import { createError, type SqlFragment } from "hamur/server"
 import type { Database } from "@hamur/db"
 import { live } from "./live.ts"
-import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
+import { entryAt } from "./entry-at.ts"
+import type { Pages } from "./locales.ts"
+import { fileEntryPlace, type MixedFiles } from "./mixed-files.ts"
 import { bindAs, bindJson, iso, statement, type Bind } from "./publish.ts"
 import { decodedPath, partsOf, resolvedPath, withoutSlash } from "./paths.ts"
 import { redirectTargetOf } from "./request.ts"
@@ -18,7 +20,7 @@ const SAVE_TRIES = 5
 /** A row of `cms_redirects` as the admin lists it. */
 export interface AdminRedirect {
   from: string
-  /** The target of a `manual` row; the path of the entry a `slug` row follows, `null` while that entry is not live. */
+  /** The target of a `manual` row; where the page of the entry a `slug` row follows is, `null` while that entry is not live. */
   to: string | null
   status: number
   source: "slug" | "manual"
@@ -41,9 +43,10 @@ export interface EntryWrite {
   now: Date
 }
 
-/** A path visitors read an entry at before a write moved it: its row's path while the row is live, its file's while it is not. */
+/** A path visitors read an entry at before a write moved it, and the entry's locale: its row's path while the row is live, its file's while it is not. */
 export interface LeftPath {
   path: string
+  locale: string
   heldBy: "row" | "file"
 }
 
@@ -95,6 +98,8 @@ export interface RedirectSite {
   user?: string
   now?: Date
   files?: MixedFiles
+  /** The pages of the entries in their locales; left out, they are at the paths as stored. */
+  pages?: Pages
   /** The output of the site at a path, such as `a feed`. */
   outputAt?(path: string): Promise<string | undefined>
 }
@@ -106,17 +111,18 @@ interface EntryId {
 
 const named = ({ collection, id }: EntryId) => `${collection}/${id}`
 
+const AS_STORED: Pages = {
+  at: async (path) => ({ path, origin: "" }),
+  storedFor: async (path) => [path],
+}
+
 /** The live entry that holds `path`, or the output there. */
 async function holderOf(
-  { db, tenant, files, outputAt }: RedirectSite,
+  { db, tenant, files, pages = AS_STORED, outputAt }: RedirectSite,
   path: string,
   now: Date,
 ): Promise<{ entry: EntryId; output?: undefined } | { entry?: undefined; output: string } | undefined> {
-  const row = await db.first<EntryId>`${statement(
-    (bind) =>
-      `SELECT e.collection, e.id FROM cms_entries e WHERE e.tenant_id = ${bind(tenant)} AND e.path = ${bind(path)} AND ${live(bind, "e", now)} ORDER BY e.collection, e.id`,
-  )}`
-  const entry = row ?? (files && (await fileEntryAt(db, tenant, files, [path], now)))
+  const entry = await entryAt({ db, tenant, files, pages, now }, [path], { anywhere: true })
   if (entry) return { entry: { collection: entry.collection, id: entry.id } }
   const output = await outputAt?.(path)
   return output === undefined ? undefined : { output }
@@ -260,7 +266,7 @@ export async function listRedirects(
   readable: (entries: readonly EntryId[]) => Promise<boolean[]>,
   after: string = "",
 ): Promise<{ items: AdminRedirect[]; nextCursor: string | null }> {
-  const { db, tenant, files, now = new Date() } = site
+  const { db, tenant, files, pages = AS_STORED, now = new Date() } = site
   const rows = await db.sql<{
     from_path: string
     to_path: string | null
@@ -269,10 +275,11 @@ export async function listRedirects(
     collection: string | null
     entry_id: string | null
     entry_path: string | null
+    entry_locale: string | null
     created_at: unknown
   }>`${statement(
     (bind) =>
-      `SELECT r.from_path, r.to_path, r.status, r.source, r.collection, r.entry_id, t.path AS entry_path, r.created_at FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path > ${bind(after)} ORDER BY r.from_path LIMIT ${REDIRECT_PAGE + 1}`,
+      `SELECT r.from_path, r.to_path, r.status, r.source, r.collection, r.entry_id, t.path AS entry_path, t.locale AS entry_locale, r.created_at FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path > ${bind(after)} ORDER BY r.from_path LIMIT ${REDIRECT_PAGE + 1}`,
   )}`
   const found: Array<{
     item: Omit<AdminRedirect, "entry" | "heldBy">
@@ -282,11 +289,16 @@ export async function listRedirects(
   for (const row of rows.slice(0, REDIRECT_PAGE)) {
     const follows = row.source === "slug" ? { collection: row.collection!, id: row.entry_id! } : undefined
     const held =
-      follows && files ? await fileEntryPath(db, tenant, files, follows.collection, follows.id, now) : undefined
+      follows && files ? await fileEntryPlace(db, tenant, files, follows.collection, follows.id, now) : undefined
+    const entry =
+      held === undefined && row.entry_path !== null
+        ? { path: row.entry_path, locale: row.entry_locale ?? "" }
+        : (held ?? null)
+    const page = entry && (await pages.at(entry.path, entry.locale))
     found.push({
       item: {
         from: row.from_path,
-        to: follows ? (held === undefined ? row.entry_path : held) : row.to_path,
+        to: follows ? (page ? `${page.origin}${page.path}` : null) : row.to_path,
         status: Number(row.status),
         source: row.source,
         createdAt: iso(row.created_at)!,

@@ -4,6 +4,7 @@ import { urlPath } from "../server/paths.ts"
 import { ARCHIVE } from "../server/site-tables.ts"
 import { reasonOf } from "./download.ts"
 import { isRecord } from "./fields.ts"
+import { Tally } from "./tally.ts"
 import type { ArchiveFile } from "./untar.ts"
 
 type Row = Record<string, unknown>
@@ -28,6 +29,8 @@ export interface ArchivedRedirect {
   from: string
   /** Where it leads: a target, or the path of an entry, `undefined` for one that visitors do not read. */
   to: string | undefined
+  /** The entry it leads to, when its locale may say where its page is. */
+  entry?: { collection: string; id: string }
   status: number
 }
 
@@ -42,6 +45,8 @@ export interface ArchiveContents {
   /** How many entries of each collection there are to import. */
   entries: ReadonlyMap<string, number>
   hasTranslations: boolean
+  /** Translations whose source says something new since they were last saved. */
+  outdated: Tally
   /** The rows of entries that are files of the app. */
   edits: number
   reviews: number
@@ -144,7 +149,11 @@ export async function contentsOf(
   const menus: ArchiveContents["menus"] = []
   const manual: ArchivedRedirect[] = []
   const slugs: Array<{ from: string; entry: string }> = []
-  const paths = new Map<string, string>()
+  const paths = new Map<string, { path: string; entry?: { collection: string; id: string } }>()
+  /** When the content of each entry out of the trash changed, by its collection and id. */
+  const changed = new Map<string, string>()
+  const translations: Array<{ named: string; source: string }> = []
+  const outdated = new Tally()
   const entries = new Map<string, number>()
   const rows = new Map<string, number>()
   const seen = new Set<string>()
@@ -186,10 +195,20 @@ export async function contentsOf(
       entries.set(collection, (entries.get(collection) ?? 0) + 1)
       if (typeof row.review === "string") reviews++
       if (typeof row.published_at === "string" && !isLiveRow(row, now)) dates++
-      hasTranslations ||= typeof row.translation_of === "string"
+      const named = `${collection}/${id}`
+      if (typeof row.content_at === "string" && (row.trashed_at ?? null) === null) {
+        keep([named, row.content_at])
+        changed.set(named, row.content_at)
+      }
+      if (typeof row.translation_of === "string") {
+        hasTranslations = true
+        const translation = { named, source: `${collection}/${row.translation_of}` }
+        keep(translation)
+        translations.push(translation)
+      }
       if (path === null || !isLiveRow(row, now)) return
       keep([collection, id, path])
-      paths.set(`${collection}/${id}`, path)
+      paths.set(named, { path, ...(row.locale ? { entry: { collection, id } } : {}) })
     },
     cms_media(row, at) {
       if (row.status !== "ready") return
@@ -245,6 +264,8 @@ export async function contentsOf(
     rows.set(table, count)
   }
   if (!seen.has("cms_entries")) throw fail(`is no archive of hamur cms export: it has no ${ENTRIES_FILE}`)
+  for (const { named, source } of translations)
+    if (Date.parse(changed.get(source) ?? "") > Date.parse(changed.get(named) ?? "")) outdated.add("", named)
   return {
     settings,
     collections,
@@ -254,12 +275,18 @@ export async function contentsOf(
     redirects: [
       ...manual,
       ...slugs.map(({ from, entry }) => {
-        const path = paths.get(entry)
-        return { from, to: path === undefined ? undefined : urlPath(path), status: 301 }
+        const live = paths.get(entry)
+        return {
+          from,
+          to: live && urlPath(live.path),
+          ...(live?.entry ? { entry: live.entry } : {}),
+          status: 301,
+        }
       }),
     ],
     entries,
     hasTranslations,
+    outdated,
     edits,
     reviews,
     dates,

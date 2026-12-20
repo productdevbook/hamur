@@ -4,8 +4,10 @@ import { isPrerender, sourceAnswers, unownedRequestHost } from "hamur/server/int
 import { domainOf } from "./dns.ts"
 import { live } from "./live.ts"
 import { MEDIA_ROUTE } from "./media-url.ts"
-import { fileEntryAt, fileEntryPath, type MixedFiles } from "./mixed-files.ts"
-import { answeredForm, decodedPath, partsOf, resolvedTarget, withoutSlash } from "./paths.ts"
+import { entryAt } from "./entry-at.ts"
+import { pagesFor, type Pages, type SiteLocales } from "./locales.ts"
+import { fileEntryPlace, type MixedFiles } from "./mixed-files.ts"
+import { answeredForm, decodedPath, partsOf, resolvedTarget, urlPath, withoutSlash } from "./paths.ts"
 import { previewOf, readPreviewLink } from "./preview.ts"
 import { statement } from "./publish.ts"
 import { isSuspended } from "./tenants.ts"
@@ -38,6 +40,8 @@ export interface RequestStepOptions {
   trailingSlash?: string
   /** The file entries of the collections of files and rows, whose paths no row holds. */
   files?: MixedFiles
+  /** The locales of `@hamur/i18n`, in whose paths the pages of the entries are. */
+  locales?: SiteLocales
   /** The output of the request's site that answers `path`, which no row hides. */
   outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
 }
@@ -174,17 +178,14 @@ interface RedirectRow {
   collection: string | null
   entry_id: string | null
   entry_path: string | null
+  entry_locale: string | null
 }
 
-/** The rows of `paths` that may answer at `now`: no live entry holds the path. A `slug` row has its entry's path while it is live. */
-const answeringRows = (tenant: string, paths: readonly [string, string], now: Date) =>
+/** The rows of `paths`, the one of the first before the other. A `slug` row has its entry's path while it is live. */
+const rowsFrom = (tenant: string, paths: readonly [string, string], now: Date) =>
   statement((bind) => {
-    const list = () => paths.map((path) => bind(path)).join(", ")
-    return `SELECT r.from_path, r.source, r.status, r.to_path, r.collection, r.entry_id, t.path AS entry_path FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path IN (${list()}) AND NOT EXISTS (SELECT 1 FROM cms_entries e WHERE e.tenant_id = r.tenant_id AND e.path IN (${list()}) AND ${live(bind, "e", now)}) ORDER BY CASE WHEN r.from_path = ${bind(paths[0])} THEN 0 ELSE 1 END`
+    return `SELECT r.from_path, r.source, r.status, r.to_path, r.collection, r.entry_id, t.path AS entry_path, t.locale AS entry_locale FROM cms_redirects r LEFT JOIN cms_entries t ON t.tenant_id = r.tenant_id AND t.collection = r.collection AND t.id = r.entry_id AND ${live(bind, "t", now)} WHERE r.tenant_id = ${bind(tenant)} AND r.from_path IN (${paths.map((path) => bind(path)).join(", ")}) ORDER BY CASE WHEN r.from_path = ${bind(paths[0])} THEN 0 ELSE 1 END`
   })
-
-/** An entry's path as a URL path: a `?` or a `#` in it starts no query and no fragment. */
-const urlPath = (path: string) => path.toWellFormed().split("/").map(encodeURIComponent).join("/")
 
 const PERMANENT = new Set([301, 308])
 
@@ -194,7 +195,7 @@ const statusOf = (first: number, later: number) =>
 
 /**
  * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry and no output holds the
- * path, and a `slug` row while its entry is live, at that entry's path; what makes a row answer or not is read at the request, so no
+ * path, and a `slug` row while its entry is live, at the path of that entry's page in its locale; what makes a row answer or not is read at the request, so no
  * write has to follow a publish or a date. Paths are compared without a slash at their end and the target is sent in the form of
  * `app.trailingSlash`. A chain is followed to its last target and answered in one hop, never stored by a cache.
  */
@@ -204,24 +205,29 @@ export function createRequestStep({
   adminPath,
   trailingSlash,
   files,
+  locales,
   outputAt,
 }: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
   /** The target of the row that answers `path`, as it is in the URL. */
-  const targetOf = async (event: HamurEvent, tenant: string, path: string, now: Date) => {
+  const targetOf = async (event: HamurEvent, pages: Pages, tenant: string, path: string, now: Date) => {
     const db = database()
     const paths = [path, decodedPath(path)] as const
-    const rows = await db.sql<RedirectRow>`${answeringRows(tenant, paths, now)}`
-    if (!rows.length || (files && (await fileEntryAt(db, tenant, files, paths, now)))) return undefined
+    const rows = await db.sql<RedirectRow>`${rowsFrom(tenant, paths, now)}`
+    if (!rows.length || (await entryAt({ db, tenant, files, pages, now }, paths))) return undefined
     if (await outputAt?.(event, path)) return undefined
     for (const row of rows) {
       const slug = row.source === "slug"
       const held =
-        slug && files ? await fileEntryPath(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
-      const entryPath = held === undefined ? row.entry_path : held
-      if (slug && entryPath === null) continue
-      const target = redirectTargetOf(slug ? urlPath(entryPath!) : row.to_path, row.status)
-      if ("to" in target) return { to: target.to, status: Number(row.status), slug }
+        slug && files ? await fileEntryPlace(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
+      const entry =
+        held === undefined && row.entry_path !== null
+          ? { path: row.entry_path, locale: row.entry_locale ?? "" }
+          : (held ?? null)
+      const page = slug && entry ? await pages.at(entry.path, entry.locale) : undefined
+      if (slug && !page) continue
+      const target = redirectTargetOf(page ? urlPath(page.path) : row.to_path, row.status)
+      if ("to" in target) return { to: target.to, status: Number(row.status), slug, origin: page?.origin ?? "" }
       warnSkipped(event, tenant, row.from_path, target.problem)
     }
     return undefined
@@ -235,22 +241,24 @@ export function createRequestStep({
     const path = withoutSlash(asked)
     const { tenant } = useSiteConfig(event)
     const now = new Date()
-    const first = await targetOf(event, tenant, path, now)
+    const pages = pagesFor(event, locales, baseURL)
+    const first = await targetOf(event, pages, tenant, path, now)
     if (!first) return undefined
-    let { status } = first
+    let { status, origin } = first
     let last = partsOf(first.to)
     let ended = first.slug
     for (let rows = 1; !ended && rows < WALK_MAX && !inAdmin(last.path, adminPath); rows++) {
-      const next = await targetOf(event, tenant, last.path, now)
+      const next = await targetOf(event, pages, tenant, last.path, now)
       if (!next) break
       const parts = partsOf(next.to)
       last = { path: parts.path, query: parts.query || last.query, fragment: parts.fragment || last.fragment }
       status = statusOf(status, next.status)
       ended = next.slug
+      origin = next.origin
     }
-    if (decodedPath(last.path) === decodedPath(path)) return undefined
+    if (origin === "" && decodedPath(last.path) === decodedPath(path)) return undefined
     const location = asLocation(
-      `${base}${answeredForm(last.path, trailingSlash)}${last.query || event.url.search}${last.fragment}`,
+      `${origin}${base}${answeredForm(last.path, trailingSlash)}${last.query || event.url.search}${last.fragment}`,
     )
     return new Response(null, { status, headers: { location, "cache-control": "no-store" } })
   }

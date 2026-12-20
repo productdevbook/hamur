@@ -50,6 +50,29 @@ test("/settings is the settings page", () => {
   expect(pageOf("/admin", "/admin/settings/x")).toEqual({ name: "missing" })
 })
 
+test("the locale fallback is a switch of an app with locales, sent when it changed", async () => {
+  const writes: unknown[] = []
+  const api = createApi("/admin", async (_url, init = {}) => {
+    if (init.method) writes.push(JSON.parse(String(init.body)))
+    return Response.json({ version: 4 + writes.length, feeds: [], localeFallback: writes.length > 0 })
+  })
+  const page = settingsPage({ doc, api, editable: true, collections: [] })
+  doc.body.replaceChildren(page.element)
+  await page.loaded
+  press("Save")
+  await settle()
+  const control = all<HTMLElement>("hamur-switch")[0]!
+  control.dispatchEvent(new window.CustomEvent("checkedchange", { detail: { value: true } }) as never)
+  press("Save")
+  await settle()
+  expect(writes).toEqual([
+    { version: 4, feeds: [] },
+    { version: 5, feeds: [], localeFallback: true },
+  ])
+  await mount([])
+  expect(all("hamur-switch")).toEqual([])
+})
+
 test("what the site uses of its plan stands first, with the limit where the plan has one", async () => {
   const usage = {
     entries: { value: 3, limit: 500 },

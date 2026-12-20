@@ -398,7 +398,8 @@ async function writeRedirects(
   say: (line: string) => void,
 ): Promise<number> {
   let made = 0
-  for (const { from, to, status } of contents.redirects) {
+  for (const { from, to: path, entry, status } of contents.redirects) {
+    const to = path === undefined || !entry ? path : ((await site?.pageOf(entry.collection, entry.id)) ?? path)
     if (to === undefined) {
       say(`no redirect from ${from}: the entry it leads to is not public`)
       continue
@@ -457,7 +458,7 @@ async function writeSettings(
 
 /** A line for each kind of thing the archive holds and an import does not write. */
 function tellLeftOut(
-  { rows, edits, reviews, dates, trashedMedia }: ArchiveContents,
+  { rows, edits, reviews, dates, trashedMedia, outdated }: ArchiveContents,
   say: (line: string) => void,
 ): void {
   const left = (count: number, one: string, many: string, why = "") => {
@@ -468,6 +469,8 @@ function tellLeftOut(
   left(trashedMedia, "file in the trash", "files in the trash")
   left(reviews, "request for a review", "requests for a review")
   left(dates, "publish date of an entry that is not public", "publish dates of entries that are not public")
+  for (const { count, first } of outdated.names.values())
+    say(`out of date: ${plural(count, "translation")}, which the site does not mark, first ${first}`)
   left(of("cms_revisions"), "revision", "revisions", "the history of each entry starts anew")
   left(
     of("cms_audit"),

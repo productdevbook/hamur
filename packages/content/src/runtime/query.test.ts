@@ -125,6 +125,13 @@ test("an unknown field is refused at run", async () => {
   )
 })
 
+test("locale() is refused for a collection read at build, and takes a code", async () => {
+  await expect(things().locale("fr").all()).rejects.toThrow(
+    'queryCollection: collection "things" is read at build, and locale() needs store: "db" read at run time; use where("locale", "=", "fr")',
+  )
+  expect(() => things().locale("")).toThrow('queryCollection: locale must be the code of a locale (got "")')
+})
+
 describe("the endpoint's answers", () => {
   const store = createStore({
     things: { type: "data", expose: true, load: () => Promise.resolve({ default: THINGS }) },

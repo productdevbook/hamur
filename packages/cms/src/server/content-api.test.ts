@@ -1319,6 +1319,8 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
           { message: "An access token does not change webhooks; a member does in the admin" },
         ])
         for (const [method, path] of [
+          ["GET", "c/posts"],
+          ["DELETE", "c/posts/a"],
           ["GET", "redirects"],
           ["DELETE", "redirects"],
           ["GET", "menus"],
@@ -1448,6 +1450,72 @@ when { context has scopes && !context.scopes.contains("posts:read") };`,
         expect(to.replaceAll(copy, cat)).toBe(from)
         expect(await readArchive()).toEqual([0, "imported 0 events, 0 posts, 0 media; skipped 5 (exists)"])
         expect(await rowsOf("b")).toBe(to)
+      })
+
+      test("a group of translations, the locale fallback and the redirect of a moved translation come back", async () => {
+        deps.locales = {
+          list: ["en", "fr", "tr"].map((code) => ({ code })),
+          defaultLocale: "en",
+          localePath: async (_event, path, code) => (code === "en" ? path : `/${code}${path}`),
+        }
+        try {
+          const a = await siteFor("ada", ["cms:import"])
+          const headers = await token("ada")
+          const post = (id: string, more: object = {}) =>
+            a.create("posts", { id, path: `/posts/${id}`, data: { title: id }, ...more })
+          const problems = [
+            await post("hello"),
+            await a.publish("posts", "hello", 1, {}),
+            await post("bonjour", { locale: "fr", translationOf: "hello" }),
+            await a.publish("posts", "bonjour", 1, {}),
+          ]
+          const moved = { method: "PATCH", json: { version: 2, path: "/posts/salut" }, headers }
+          expect((await call("/api/_cms/posts/bonjour", moved)).status).toBe(200)
+          await Bun.sleep(10)
+          problems.push(await a.update("posts", "hello", { version: 2, data: { title: "Hello again" } }))
+          await Bun.sleep(10)
+          problems.push(await post("merhaba", { locale: "tr", translationOf: "bonjour" }))
+          problems.push(await a.saveSettings({ version: 0, localeFallback: true }))
+          expect(problems.map(({ problem }) => problem)).toEqual(problems.map(() => undefined))
+
+          const run = { tenant: "a", name: exportName(new Date()) }
+          await runExport({ db, store: blobs, log: { warn: () => {} } }, run)
+          const { body } = await blobs.serve({ request: new Request("https://a.test/") } as HamurEvent, exportFile(run))
+          const archive = new Blob([await new Response(body).bytes()])
+          const b = await siteFor("grace", ["cms:import"], "b.test")
+          const readArchive = async () => {
+            const lines: string[] = []
+            const code = await importArchive({
+              read: () => tarBytes(archive, failed),
+              site: b,
+              out: (line) => void lines.push(line),
+              failFile: failed,
+              failSite: failed,
+            })
+            return { code, lines }
+          }
+          const { code, lines } = await readArchive()
+          expect([code, lines.at(-1)]).toEqual([0, "imported 3 posts, 0 media"])
+          expect(lines).toContain("settings: localeFallback")
+          expect(lines).toContain("out of date: 1 translation, which the site does not mark, first posts/bonjour")
+          expect(
+            await db.sql`select id, locale, path, status, translation_of from cms_entries where tenant_id = 'b' order by id`,
+          ).toEqual([
+            { id: "bonjour", locale: "fr", path: "/posts/salut", status: "published", translation_of: "hello" },
+            { id: "hello", locale: "", path: "/posts/hello", status: "published", translation_of: null },
+            { id: "merhaba", locale: "tr", path: "/posts/merhaba", status: "draft", translation_of: "hello" },
+          ])
+          expect(await db.sql`select from_path, to_path from cms_redirects where tenant_id = 'b'`).toEqual([
+            { from_path: "/fr/posts/bonjour", to_path: "/fr/posts/salut" },
+          ])
+          expect((await b.settings()).body).toMatchObject({ localeFallback: true })
+          const before = await rowsOf("b")
+          const again = await readArchive()
+          expect([again.code, again.lines.at(-1)]).toEqual([0, "imported 0 posts, 0 media; skipped 3 (exists)"])
+          expect(await rowsOf("b")).toBe(before)
+        } finally {
+          delete deps.locales
+        }
       })
     })
 

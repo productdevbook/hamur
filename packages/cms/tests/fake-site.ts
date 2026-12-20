@@ -120,6 +120,12 @@ export function fakeSite() {
           ...collections,
         ],
       })
+    const asked = /^\/admin\/api\/c\/([^/]+)\/([^/]+)$/.exec(pathname)
+    if (asked) {
+      const entry = entries.get(`${asked[1]}/${asked[2]}`)
+      if (!entry) return refusal(404, "no entry")
+      return Response.json({ page: `https://new.example.com${entry.locale ? `/${entry.locale}` : ""}${entry.path}` })
+    }
     if (pathname === "/admin/api/menus") {
       if (menus.has(body.name)) return refusal(409, "a menu has this name")
       menus.set(body.name, body.items)
