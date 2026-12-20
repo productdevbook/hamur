@@ -73,6 +73,7 @@ import {
   type DataCacheOptions,
   type Navigator,
 } from "../app/navigator/index.ts"
+import { createAssets } from "../app/navigator/assets.ts"
 import { linkHref, linkOf } from "../app/anchor.ts"
 import { anchorLike, decideIntercept } from "../app/intercept.ts"
 import { setFilesHead, setRouteHeads } from "../app/route-heads.ts"
@@ -136,6 +137,7 @@ import {
   resolveSearch,
   refuseUnlisted,
   loadSlots,
+  slotEntryNames,
   slotFailure,
   slotInput,
   slotKey,
@@ -1067,6 +1069,33 @@ async function startApp(
   let tree: RenderTree
   let later: RenderTree | undefined
   let boundary = served
+  let styles: Promise<void> | undefined
+  /** Links the stylesheets of this page in place of those of the page the document was written for, as a navigation does. */
+  const linkStyles = async (): Promise<void> => {
+    const assets = createAssets({
+      app,
+      baseURL,
+      trailingSlash: trailingSlash ?? "ignore",
+      cssURL,
+      subresource,
+      prefetchPreloadTags,
+      appPathname: (shown) => stripBase(shown.pathname, baseURL) ?? shown.pathname,
+      appRule,
+    })
+    let urls: string[]
+    try {
+      const layout = layoutName(route.meta, layouts)
+      urls = await assets.targetCss(chain, layout, slotEntryNames(match))
+      const missed =
+        lost &&
+        (await cssURL(chain.length ? `outlet-not-found/${chain.at(-1)!.name}` : `not-found/${ROOT_NOT_FOUND_ID}`))
+      if (missed && !urls.includes(missed)) urls.push(missed)
+      await assets.addStyles(0, urls, layout)
+    } catch (error) {
+      return logError(error)
+    }
+    assets.settleStyles(0, urls)
+  }
   const caught = boundaryCatch(match.chain)
   const clearError = (options?: ClearErrorOptions) => app.error!.clear(options)
   try {
@@ -1239,6 +1268,8 @@ async function startApp(
       if (isRewrite(target)) return refuseRewrite(rewriteAppPath(target, named))
       if (target) return replaceDocument(startTarget(target, named, baseURL, url, shownURL))
       layoutRecords = layoutChain()
+      // `200.html` names no route, and a host may answer with the document of another page.
+      if (payload.route !== route.name) styles = linkStyles()
       if (caught.failure) shownTo = caught.failure.index
       const slotsLoading = loadSlotData({}, routeContext, isPrerenderedData() ? [] : undefined)
       slotsLoading.catch(() => {})
@@ -1415,6 +1446,7 @@ async function startApp(
     if (hydrating || errorPage === undefined) throw raw
     return showStartError(raw)
   }
+  await styles
   await render(route, () => tree, undefined, boundary !== undefined, later)
 }
 

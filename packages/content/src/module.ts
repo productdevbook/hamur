@@ -1,4 +1,4 @@
-import { defineModule } from "hamur/kit"
+import { addWatchFile, defineModule } from "hamur/kit"
 import { setupDev } from "./build/dev.ts"
 import { setupIndex } from "./build/index.ts"
 import { setupLive } from "./build/live.ts"
@@ -19,6 +19,7 @@ export default defineModule<ContentOptions>({
     compatibility: { frameworks: ["angular", "html", "preact", "qwik", "react", "solid", "svelte", "vue"] },
   },
   async setup(options, hamur) {
+    addWatchFile("content.config.ts")
     const config = await setupConfig(hamur.options.rootDir)
     setupDb(config, hamur)
     setupRead(config, hamur)

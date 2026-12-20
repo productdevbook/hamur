@@ -178,7 +178,12 @@ test("experimental.islandLibraries reads the framework from the whole config", (
 test("the react, typescript, serviceWorker, skewProtection and debug defaults", () => {
   expect(sectionDefaults(REACT_CONFIG)).toEqual({ strictMode: true })
   expect(sectionDefaults(TYPESCRIPT_CONFIG)).toEqual({ strict: true, typedPaths: true, openapi: {} })
-  expect(sectionDefaults(SERVICE_WORKER_CONFIG)).toEqual({ register: true, dev: false, generate: false })
+  expect(sectionDefaults(SERVICE_WORKER_CONFIG)).toEqual({
+    register: true,
+    dev: false,
+    generate: false,
+    exclude: [],
+  })
   expect(sectionDefaults(SKEW_PROTECTION_CONFIG)).toEqual({ keep: 0 })
   expect(sectionDefaults(DEBUG_CONFIG)).toEqual({ hooks: false, templates: false, modules: false })
 })

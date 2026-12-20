@@ -305,12 +305,14 @@ function canonicalURL(site: SiteConfig, page: SiteHeadPage): string | undefined
 
 ### `markdownProse`, `MarkdownProseOptions`
 
-What every `MarkdownRenderer` does with the prose components in its `components`: each element whose tag has a `Prose<Tag>` there (`ProseA` for `a`, `ProseH2` for `h2`) becomes a component node of that component, with the element's attributes as `markdownView` checks them as its props; a `pre` gets `code`, `language`, `filename` and `highlights` besides, and a task-list item stays the plain element. It returns the value to render and the `components` with each prose component under a key no Markdown component name can have; a value with no prose component and nothing in `drop` comes back as it is. `drop` lists the tags whose element is removed and whose children are kept; `rename` maps an attribute name to the prop name a library spells differently (`class` to `className`).
+What every `MarkdownRenderer` does with the prose components in its `components`: each element whose tag has a `Prose<Tag>` there (`ProseA` for `a`, `ProseH2` for `h2`) becomes a component node of that component, with the element's attributes as `markdownView` checks them as its props; a `pre` gets `code`, `language`, `filename` and `highlights` besides, and a task-list item stays the plain element. It returns the value to render and the `components` with each prose component under a key no Markdown component name can have; a value with no prose component and nothing in `drop` comes back as it is. `drop` lists the tags whose element is removed and whose children are kept; `rename` maps an attribute name to the prop name a library spells differently (`class` to `className`). A `pre` also gives its own attributes as props, `class` and the like by the same checks; its `style` only with `html: true` (the renderer writes `html` nodes), in the form `style` returns for the CSS text, which is the text itself without it.
 
 ```ts
 interface MarkdownProseOptions {
   drop?: ReadonlySet<string>
   rename?: Record<string, string>
+  html?: boolean
+  style?: (css: string) => unknown
 }
 
 function markdownProse<Component>(
@@ -318,6 +320,14 @@ function markdownProse<Component>(
   components: Record<string, Component>,
   options?: MarkdownProseOptions,
 ): { value: MdNode | MdNode[] | { ast: MdRoot }; components: Record<string, Component> }
+```
+
+### `styleObject`
+
+`styleObject(css)` is the `style` object of a CSS declaration list, for a library that takes one (React): names camel-cased (`background-color` is `backgroundColor`, `-webkit-x` `WebkitX`, `-ms-x` `msX`), custom properties (`--name`) kept as written, values as written; a part with no `:` or no value is skipped. React's `MarkdownTree` writes a `pre`'s `style` through it, and passes it to `markdownProse` as `style`.
+
+```ts
+function styleObject(css: string): Record<string, string>
 ```
 
 ### `hamur/adapter/documents`, `documentFiles`, `documentComponents`, `loadDocument`, `DocumentFiles`, `DocumentComponents`
@@ -1222,7 +1232,7 @@ function timeAttributes<T extends object>(props: T): Record<string, unknown>
 
 ### `createAppUpdate`, `APP_UPDATE_OFF`, `AppUpdateState`, `AppUpdateActions`, `AppUpdateStore`, `AppUpdateStartOptions`, `AppUpdateEnvironment`
 
-What `useAppUpdate` of every adapter is built on. `createAppUpdate(app)` returns the app's one `AppUpdateStore`, made by the first call. `get()` is the immutable `AppUpdateState`, `subscribe(listener)` runs on every change and `check()` fetches the version file and resolves `available`. The client entry of a production build starts the store (`start`, not part of the adapter's use); on the server, under `hamur dev` and before it starts, `get()` is `APP_UPDATE_OFF` and `check()` resolves `false`. `reloads()` is `true` when an update is known and `app.update.reloadOnNavigate` is on, which the navigator reads.
+What `useAppUpdate` of every adapter is built on. `createAppUpdate(app)` returns the app's one `AppUpdateStore`, made by the first call. `get()` is the immutable `AppUpdateState`, `subscribe(listener)` runs on every change and `check()` fetches the version file and resolves `available`, also after an update was found: the state follows the build the server serves, back to `APP_UPDATE_OFF` when that is the tab's own again. The client entry of a production build starts the store (`start`, not part of the adapter's use); on the server, under `hamur dev` and before it starts, `get()` is `APP_UPDATE_OFF` and `check()` resolves `false`. `reloads()` is `true` when an update is known and `app.update.reloadOnNavigate` is on, which the navigator reads.
 
 ```ts
 interface AppUpdateState {

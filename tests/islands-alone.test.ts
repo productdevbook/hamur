@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { basename, join } from "node:path"
 import { build } from "../packages/hamur/src/build/build.ts"
 import { createContext } from "../packages/hamur/src/build/context.ts"
+import type { HamurConfig } from "../packages/hamur/src/config/types.ts"
 import { addBuildLogSink, setBuildLogLevel } from "../packages/hamur/src/log/index.ts"
 import { buildFixture, copyFixture, type Fixture } from "./utils/app.ts"
 import { removeDirectory } from "./utils/remove.ts"
@@ -23,7 +24,7 @@ interface Built {
   entry: string
 }
 
-async function built(files: Record<string, string> = {}): Promise<Built> {
+async function built(files: Record<string, string> = {}, config: HamurConfig = {}): Promise<Built> {
   let metafile: Bun.BuildMetafile | undefined
   let entry: string | undefined
   const app = await buildFixture("islands-alone-html", {
@@ -31,6 +32,7 @@ async function built(files: Record<string, string> = {}): Promise<Built> {
       for (const [path, text] of Object.entries(files)) await Bun.write(join(root, path), text)
     },
     config: {
+      ...config,
       hooks: {
         "build:manifest": (manifest) => void (entry = manifest.entry),
         "build:done": ({ client }) => void (metafile = client.metafile!),
@@ -111,6 +113,27 @@ describe("an app whose every document is an island page", () => {
     expect(named.filter((file) => !app.scripts.has(file))).toEqual([])
   })
 })
+
+test("serviceWorker.exclude leaves out the stylesheet of a layout whose script the build left out, and the precache names no left out script", async () => {
+  const { app, scripts } = await built(
+    {},
+    { preset: "bun", serviceWorker: { generate: "precache", exclude: ["app/layouts/wide.ts", "app/assets/wide.css"] } },
+  )
+  try {
+    const worker = await page(app.root, "sw.js")
+    const dir = join(app.root, ".output/public/_hamur")
+    const listed: Record<string, boolean> = {}
+    for (const file of await readdir(dir)) {
+      const name = file.endsWith(".css") && /\.alone-([a-z]+)/.exec(await readFile(join(dir, file), "utf8"))?.[1]
+      if (name) listed[name] = worker.includes(file)
+    }
+    expect(listed).toMatchObject({ layout: true, root: true, wide: false })
+    const named = [...worker.matchAll(/_hamur\/([0-9a-f]{16}\.js)\b/g)].map((match) => match[1]!)
+    expect(named.toSorted()).toEqual([...scripts.keys()].toSorted())
+  } finally {
+    await app.close()
+  }
+}, 240_000)
 
 test("a change of a layout alone gives another build id, and the same app in another directory the same one", async () => {
   const idOf = async (files?: Record<string, string>) => {

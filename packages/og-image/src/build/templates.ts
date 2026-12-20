@@ -19,6 +19,9 @@ export interface OgImageRuntime {
   /** `<ext>` of a run-time URL: `png` where a run-time rasteriser serves the preset. */
   runtimeExt: "png" | "svg"
   baseURL: string
+  /** `ogImage.fonts` and `ogImage.emoji`, part of a prerendered image's file name. */
+  fonts: string[]
+  emoji: "noto" | false
   names: string[]
   /** The names of the templates that are components of the app's library; the others are `.ts` templates. */
   components: string[]

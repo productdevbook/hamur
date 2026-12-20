@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
 import { emptyClientPaths, hasPayloadFile, type ClientPaths } from "../app/client-paths.ts"
 import { MAX_DIR_FILES, clientPaths, payloadListPaths, payloadPatterns, scanPublicFiles } from "./client-paths.ts"
+import type { HamurConfig } from "../config/types.ts"
 import { createContext } from "./context.ts"
 import type { ServerRouteRecord } from "../scan/server.ts"
 
@@ -242,6 +243,20 @@ test("the static preset's client path list says the build writes _payloads.json 
   const paths = JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, "")) as ClientPaths
   expect(paths.payloads).toBe(true)
   expect(paths.prerender).toBeUndefined()
+})
+
+test("a static build with ssr: false says _payloads.json names every payload file; a hash history, a server preset and dev do not", async () => {
+  app = await createApp({ "app/pages/index.ts": "export default () => 'home';\n" })
+  const { root } = app
+  const payloadsOf = async (overrides: HamurConfig, dev = false) => {
+    const hamur = await createContext({ rootDir: root, dev, overrides: { ssr: false, ...overrides } })
+    const source = await hamur.vfs.source("#hamur/client-paths", "client")
+    return (JSON.parse(source.replace(/^export default /, "").replace(/;\s*$/, "")) as ClientPaths).payloads
+  }
+  expect(await payloadsOf({ preset: "static" })).toBe("all")
+  expect(await payloadsOf({ preset: "static", app: { history: "hash" } })).toBeUndefined()
+  expect(await payloadsOf({ preset: "bun" })).toBeUndefined()
+  expect(await payloadsOf({ preset: "static" }, true)).toBeUndefined()
 })
 
 test("rewrite lists each rewrite rule with its target, least specific first; none without a rewrite rule", () => {

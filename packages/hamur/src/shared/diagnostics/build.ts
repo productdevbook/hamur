@@ -3202,4 +3202,47 @@ export const DIAGNOSTICS = {
       "A module that adds policies owns the entity types and actions of its namespace, and the app owns every other. The app's `entities.ts` gives a source for a type of a module, or a module's gives one for a type outside its namespace or has `links`, or a policy file of a module is not named after its namespace.",
     fix: "In the app, remove the source: a policy reads what the module's schema declares. In a module, keep `sources` to the types of its namespace, leave `links` out, and name its policy files after the namespace in lower case.",
   },
+  HAMUR_W1492: {
+    title: "A directory of addWatchDir does not exist",
+    message: "addWatchDir: {dir} is not a directory; its files are seen once it is there",
+    cause:
+      "A module watches a directory outside the app with `addWatchDir`, as `@hamur/content` does for the `cwd` of a source, and there was no directory at that path when `hamur dev` or `hamur build --watch` started.",
+    fix: "Create the directory, which needs no restart, or fix the path.",
+  },
+  HAMUR_W1493: {
+    title: "A folder cannot be watched",
+    message: "{dir} cannot be watched ({code}), so its changes are not seen",
+    cause:
+      "`hamur dev` or `hamur build --watch` met a folder below the app, a layer or a directory of `addWatchDir` that it may not read (`EACCES`, `EPERM`), or the system refused one more watch (`ENOSPC` on Linux, where `fs.inotify.max_user_watches` is the limit). The folder is left out and the rest is watched.",
+    fix: "Make the folder readable, or leave it out: `ignore` or `.hamurignore` for one in the app, the `files` globs of `addWatchDir` or the `include` of a content source for one outside. For `ENOSPC`, raise the limit or set `devServer.watch.poll`.",
+  },
+  HAMUR_W1494: {
+    title: "A shell goes out without a meta key that is not a literal",
+    message:
+      "{file}: {what}, so the shell of this page (ssr: false) goes out without {it}{browser}; write {it} as {literal}{place}",
+    cause:
+      "The server answers a page it does not render (`ssr: false`) without loading the page file, so it knows only the `head`, `layout`, `document` and `scripts` of `meta` that the build read as literals. A variable, a call or a spread is none.",
+    fix: "Write the value as a literal in `export const meta = { … }`. A head that every page shares can go in `app.head`.",
+  },
+  HAMUR_W1495: {
+    title: "meta.ssr does not turn server rendering on",
+    message: "{file}: meta.ssr is {value}, but ssr is false in {from}, so {pages} in the browser; {fix} on the server",
+    cause:
+      'The strictest of the config or the route rule and `meta.ssr` decides, so `meta.ssr: true` or `"data-only"` changes nothing where `ssr` is `false` already.',
+    fix: "Set `meta.rules: { ssr: true }` on the page, or `ssr: true` in the route rule the message names, or list the path in `prerender.routes`; or remove `meta.ssr`.",
+  },
+  HAMUR_E1496: {
+    title: "The markdown:highlight hook returned a pre without one code child",
+    message: 'markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]',
+    cause:
+      "A `markdown:highlight` hook returned a `pre` element, a `root` that holds one, or an HTML string that is one `<pre>`, and that `pre` holds anything but a single `code` element. A `pre` the hook returns replaces the block's own, so it must hold the block's code.",
+    fix: 'Return `["pre", props, ["code", props, …]]`, or an HTML `<pre><code>…</code></pre>`.',
+  },
+  HAMUR_W1497: {
+    title: "A serviceWorker.exclude glob leaves nothing out",
+    message: "serviceWorker.exclude[{index}] {glob} {reason}",
+    cause:
+      "No source file the client build read and no public file matches the glob, or every file of the build made from a match is also needed by code or a prerendered page that stays. Globs are relative to the root, so a path below `app/` starts with `app/`.",
+    fix: "Write the path of the source files from the root, for example `app/locales/**`; load the module only with `import()`, match the code that uses the asset too, or move a large asset to `public/` and match it there; or remove the glob.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

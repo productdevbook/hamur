@@ -9,8 +9,8 @@ import {
   createRouteTable,
   type AppRootLoader,
   type LayoutMap,
-  type LayoutModule,
   type LazyRoute,
+  type NotFoundLoader,
   type StandaloneMeta,
   type FixedSource,
   type RouteTable,
@@ -125,7 +125,7 @@ export interface AppHandlerOptions {
   documents?: Record<string, string>
   appRoot?: AppRootLoader
   /** `#hamur/routes`'s `notFound`: `app/pages/_not-found.<ext>`, which answers a URL no page matches. */
-  notFound?: () => Promise<LayoutModule>
+  notFound?: NotFoundLoader
   /** `#hamur/routes`'s `notFoundHydrate`: the hydration mode of `notFound`. */
   notFoundHydrate?: "full" | "islands"
   /** `app.notFoundMode`; default `"root"`. */

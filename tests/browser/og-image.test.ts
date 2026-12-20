@@ -10,48 +10,80 @@ const CARD = `import { defineOgTemplate, html } from "@hamur/og-image/template";
 export default defineOgTemplate((props: { title: string }) => html\`<div style="width:100%;height:100%;background:#0b1020;color:#fff"><h1>\${props.title}</h1><img src="https://example.com/tracker.png"><img src="/logo.svg"></div>\`);
 `
 
-const PAGE = `import { defineOgImage } from "@hamur/og-image/html";
+const PAGE = (title: string, alt: string) => `import { defineOgImage } from "@hamur/og-image/html";
 
 export default function Page(): string {
-  defineOgImage({ template: "Card", props: { title: "Hello OG" } });
+  defineOgImage({ template: "Card", props: { title: "${title}" }, alt: "${alt}" });
   return "<main><h1>OG</h1></main>";
 }
 `
 
-browserDescribe("OG images rasterised by Bun.WebView at build", () => {
-  let app: Fixture
+/** The image URL of a page, as its `og:image` tag holds it. */
+async function imageOf(app: Fixture, path: string): Promise<string> {
+  const match = /<meta property="og:image" content="https:\/\/example\.com(\/_hamur\/og\/[0-9a-f]{16}\.png)"/.exec(
+    await app.html(path),
+  )
+  expect(match).not.toBeNull()
+  return match![1]!
+}
 
-  beforeAll(async () => {
-    app = await buildFixture("conformance-html", {
-      preset: "static",
-      config: { use: [ogImage()], site: { url: "https://example.com" }, prerender: { failOnError: false } },
-      prepare: async (root) => {
-        await mkdir(join(root, "app/og"), { recursive: true })
-        await mkdir(join(root, "app/pages/og"), { recursive: true })
-        await mkdir(join(root, "public"), { recursive: true })
-        await writeFile(join(root, "app/og/Card.ts"), CARD)
-        await writeFile(join(root, "app/pages/og/a.ts"), PAGE)
-        await writeFile(
-          join(root, "public/logo.svg"),
-          '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
-        )
-      },
+for (const preset of ["static", "bun"] as const)
+  browserDescribe(`OG images rasterised by Bun.WebView at build, on ${preset}`, () => {
+    let app: Fixture
+
+    beforeAll(async () => {
+      app = await buildFixture("conformance-html", {
+        preset,
+        config: {
+          use: [ogImage()],
+          site: { url: "https://example.com" },
+          prerender: { failOnError: false },
+          routeRules: Object.fromEntries(["a", "b", "c", "d"].map((name) => [`/og/${name}`, { prerender: true }])),
+        },
+        prepare: async (root) => {
+          await mkdir(join(root, "app/og"), { recursive: true })
+          await mkdir(join(root, "app/pages/og"), { recursive: true })
+          await mkdir(join(root, "public"), { recursive: true })
+          await writeFile(join(root, "app/og/Card.ts"), CARD)
+          for (const name of ["a", "b", "c"])
+            await writeFile(join(root, `app/pages/og/${name}.ts`), PAGE("Hello OG", `Card ${name}`))
+          await writeFile(join(root, "app/pages/og/d.ts"), PAGE("Another", "Card d"))
+          await writeFile(
+            join(root, "public/logo.svg"),
+            '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>',
+          )
+        },
+      })
+    }, SERVER_TIMEOUT)
+
+    afterAll(() => app?.close())
+
+    test("pages with equal props share one file, a page with its own props has another, each a 1200 × 630 PNG", async () => {
+      const [a, b, c, d] = await Promise.all(["a", "b", "c", "d"].map((name) => imageOf(app, `/og/${name}`)))
+      expect([b, c]).toEqual([a, a])
+      expect(d).not.toBe(a)
+      const files = await readdir(join(app.root, ".output/public/_hamur/og"))
+      expect(files.sort()).toEqual([a!, d!].map((url) => url.slice("/_hamur/og/".length)).sort())
+      for (const url of [a!, d!]) {
+        const answer = await app.fetch(url)
+        expect([answer.status, answer.headers.get("content-type"), answer.headers.get("cache-control")]).toEqual([
+          200,
+          "image/png",
+          "public, max-age=31536000, immutable",
+        ])
+        const meta = await new Bun.Image(new Uint8Array(await answer.arrayBuffer())).metadata()
+        expect(meta).toEqual({ width: 1200, height: 630, format: "png" })
+      }
     })
-  }, SERVER_TIMEOUT)
 
-  afterAll(() => app?.close())
-
-  test("hamur generate writes .output/public/_hamur/og/<page>.<v>.png, a 1200 × 630 PNG, for the page's og:image", async () => {
-    const dir = join(app.root, ".output/public/_hamur/og/og")
-    const files = await readdir(dir)
-    expect(files).toEqual([expect.stringMatching(/^a\.[0-9a-f]{8}\.png$/)])
-    expect(await app.html("/og/a")).toContain(
-      `<meta property="og:image" content="https://example.com/_hamur/og/og/${files[0]}"`,
-    )
-    const meta = await new Bun.Image(await Bun.file(join(dir, files[0]!)).bytes()).metadata()
-    expect(meta).toEqual({ width: 1200, height: 630, format: "png" })
+    test("the alt text stays the page's own, and the payload holds the tags' URL", async () => {
+      const html = await app.html("/og/b")
+      expect(html).toContain('<meta property="og:image:alt" content="Card b"')
+      expect(html).toContain('"hamur:og-image"')
+      // og:image, twitter:image and the payload's state
+      expect(html.split(await imageOf(app, "/og/b")).length - 1).toBeGreaterThan(2)
+    })
   })
-})
 
 const body = (extra: string) =>
   `<div style="width:100%;height:100%;background:#fff;color:#111;font:400 96px Inter, sans-serif">${extra}Hamburgefonstiv 0123</div>`
@@ -104,13 +136,11 @@ browserDescribe("fonts inlined into the template, no network", () => {
   afterAll(() => app?.close())
 
   test("a template that asks the network for Inter gives the PNG of one that does not, since the build inlines the font and blocks the network", async () => {
-    const dir = join(app.root, ".output/public/_hamur/og/og")
-    const files = await readdir(dir)
-    const hash = async (page: string) => {
-      const file = files.find((name) => name.startsWith(`${page}.`))
-      expect(file).toBeDefined()
-      return new Bun.CryptoHasher("sha256").update(await Bun.file(join(dir, file!)).bytes()).digest("hex")
-    }
-    expect(await hash("online")).toBe(await hash("offline"))
+    const online = await imageOf(app, "/og/online")
+    const offline = await imageOf(app, "/og/offline")
+    expect(online).not.toBe(offline)
+    const hash = async (url: string) =>
+      new Bun.CryptoHasher("sha256").update(await Bun.file(join(app.root, ".output/public", url)).bytes()).digest("hex")
+    expect(await hash(online)).toBe(await hash(offline))
   })
 })

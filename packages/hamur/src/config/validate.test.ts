@@ -2510,6 +2510,23 @@ test('serviceWorker.generate is false, "precache" or "unregister"', () => {
   ])
 })
 
+test("serviceWorker.exclude is an array of globs relative to the root", () => {
+  expect(createDefaults(false).serviceWorker?.exclude).toEqual([])
+  expect(validateConfig({ serviceWorker: { exclude: ["app/locales/**", "../shared/public/*.mp4"] } })).toEqual([])
+  expect(validateConfig({ serviceWorker: { exclude: "app/locales/**" } } as never)).toEqual([
+    `serviceWorker.exclude must be an array of globs of source files relative to the root (got "app/locales/**")`,
+  ])
+  expect(
+    validateConfig({ serviceWorker: { exclude: ["/app/locales", "", "!app/en.ts", "C:/app", 1] } } as never),
+  ).toEqual([
+    `serviceWorker.exclude[0] must be a non-empty glob relative to the root (got "/app/locales")`,
+    `serviceWorker.exclude[1] must be a non-empty glob relative to the root (got "")`,
+    `serviceWorker.exclude[2] must be a non-empty glob relative to the root (got "!app/en.ts")`,
+    `serviceWorker.exclude[3] must be a non-empty glob relative to the root (got "C:/app")`,
+    `serviceWorker.exclude[4] must be a non-empty glob relative to the root (got 1)`,
+  ])
+})
+
 test('app.chunkErrors is "reload", "reload-immediate" or "manual"', () => {
   for (const value of ["reload", "reload-immediate", "manual"] as const)
     expect(validateConfig({ app: { chunkErrors: value } })).toEqual([])

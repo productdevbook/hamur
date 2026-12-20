@@ -6,21 +6,59 @@ import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT 
 browserDescribe("serviceWorker.generate", () => {
   let site: Awaited<ReturnType<typeof previewFixture>> | undefined
   let removing: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let excluding: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let single: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     site = await previewFixture("service-worker-precache-html", "service-worker-precache")
     removing = await previewFixture("service-worker-precache-html", "service-worker-unregister", (root) =>
       editFile(root, "hamur.config.ts", (source) => source.replace('generate: "precache"', 'generate: "unregister"')),
     )
+    excluding = await previewFixture("service-worker-precache-html", "service-worker-exclude", async (root) => {
+      await Bun.write(join(root, "app/locales/tr.ts"), `export default "locale on demand"\n`)
+      await editFile(
+        root,
+        "app/pages/about.ts",
+        (source) =>
+          `if (typeof document !== "undefined") Object.assign(globalThis, { locale: () => import("../locales/tr.ts").then((file) => file.default) })\n${source}`,
+      )
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace('generate: "precache"', 'generate: "precache", exclude: ["app/locales/**"]'),
+      )
+    })
+    single = await previewFixture("service-worker-precache-html", "service-worker-precache-spa", async (root) => {
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace('preset: "static"', 'preset: "static", ssr: false'),
+      )
+      await editFile(root, "app/pages/index.ts", (source) =>
+        source.replace("</main>", '<a href="/item/7">Item</a></main>'),
+      )
+      await Bun.write(join(root, "app/styles/item.css"), "h1 { color: rgb(1, 2, 3); }\n")
+      await Bun.write(
+        join(root, "app/pages/item/[id].ts"),
+        `import { useRoute } from "@hamur/adapter-html"\nimport "../../styles/item.css"\nexport default (): string => "<main><h1>Number " + useRoute().params.id + "</h1></main>"\n`,
+      )
+    })
   }, SERVER_TIMEOUT)
   const precache = {
     label: "service-worker-precache-html",
     origin: () => site!.origin,
     output: () => site?.output() ?? "",
   }
+  const spa = {
+    label: "service-worker-precache-spa-html",
+    origin: () => single!.origin,
+    output: () => single?.output() ?? "",
+  }
   const unregister = {
     label: "service-worker-unregister-html",
     origin: () => removing!.origin,
     output: () => removing?.output() ?? "",
+  }
+
+  const exclude = {
+    label: "service-worker-exclude-html",
+    origin: () => excluding!.origin,
+    output: () => excluding?.output() ?? "",
   }
 
   browserTest("the build writes sw.js as one classic script without an app/sw.ts", precache, async () => {
@@ -47,6 +85,41 @@ browserDescribe("serviceWorker.generate", () => {
     )
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "ssr: false: a click to a route with params stays in the document, and an address never visited opens with the server stopped",
+    spa,
+    async (page) => {
+      const shows = (text: string) =>
+        page.waitFor(
+          () => page.text(),
+          (shown) => shown.includes(text),
+          `"${text}" on the page`,
+        )
+      await page.goto("/")
+      await shows("Home")
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(
+            `caches.match("/200.html").then((found) => found !== undefined && navigator.serviceWorker.controller !== null)`,
+          ),
+        Boolean,
+        "a controlling worker with 200.html in its cache",
+      )
+      await page.evaluate("void (window.kept = true)")
+      await page.click("Item")
+      await shows("Number 7")
+      expect(await page.evaluate<boolean>("window.kept === true")).toBe(true)
+
+      await single!.stop()
+
+      await page.goto("/item/8")
+      await shows("Number 8")
+      expect(await page.evaluate<string>(`getComputedStyle(document.querySelector("h1")).color`)).toBe("rgb(1, 2, 3)")
+      await page.goto("/about")
+      await shows("About")
+    },
+  )
 
   browserTest(
     "after one online visit a precached page, a public file and a hashed asset answer with the server stopped",
@@ -86,6 +159,38 @@ browserDescribe("serviceWorker.generate", () => {
         await page.evaluate<number>(`fetch("/_hamur/" + ${JSON.stringify(asset)}).then((response) => response.status)`),
       ).toBe(200)
       expect(await page.evaluate<boolean>(`fetch("/not-cached.txt").then(() => false, () => true)`)).toBe(true)
+    },
+  )
+
+  browserTest(
+    "a chunk serviceWorker.exclude leaves out is not in the precache, is stored on its first use and then answers offline",
+    exclude,
+    async (page) => {
+      const dir = join(excluding!.root, ".output/public/_hamur")
+      const names = (await readdir(dir)).filter((name) => name.endsWith(".js"))
+      const texts = await Promise.all(names.map((name) => readFile(join(dir, name), "utf8")))
+      const chunk = `/_hamur/${names[texts.findIndex((text) => text.includes("locale on demand"))]}`
+      const cached = () =>
+        page.evaluate<boolean>(`caches.match(${JSON.stringify(chunk)}).then((response) => response !== undefined)`)
+      const ready = () =>
+        page.waitFor(() => page.evaluate<boolean>(`typeof locale === "function"`), Boolean, "the page's script")
+
+      await page.goto("/about")
+      await page.waitFor(
+        () => page.evaluate<boolean>("navigator.serviceWorker.controller !== null"),
+        Boolean,
+        "a service worker that controls the page",
+      )
+      await page.goto("/about")
+      await ready()
+      expect(await cached()).toBe(false)
+      expect(await page.evaluate<string>("locale()")).toBe("locale on demand")
+      await page.waitFor(cached, Boolean, "the chunk in the cache")
+
+      await excluding!.stop()
+      await page.goto("/about")
+      await ready()
+      expect(await page.evaluate<string>("locale()")).toBe("locale on demand")
     },
   )
 })

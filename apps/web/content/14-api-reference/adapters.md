@@ -438,7 +438,7 @@ const { progress, isLoading, error, start, finish, set, clear } = useLoadingIndi
 
 ### `useAppUpdate`
 
-`useAppUpdate()` tells a page that the server now runs another build of the app than the one the tab loaded. It returns `{ available, buildId, time, check }`: `available` is `false` until a check finds a new build id and never turns back in that document; `buildId` and `time` (ms) are the new build's, `undefined` until then. `check()` fetches `<baseURL>_version.json` now, resolves `available` and never rejects. The client checks on its own every `app.update.pollInterval` and when the tab becomes visible; `check()` is for a button. On the server and under `hamur dev` `available` is `false` and `check()` resolves `false`.
+`useAppUpdate()` tells a page that the server now runs another build of the app than the one the tab loaded. It returns `{ available, buildId, time, check }`: `available` is `true` while the last answer of the version file named another build id, and `false` again after a rollback to the tab's own; `buildId` and `time` (ms) are those of that other build, `undefined` while `available` is `false`. `check()` fetches `<baseURL>_version.json` now, resolves `available` and never rejects. The client checks on its own every `app.update.pollInterval` and when the tab becomes visible; `check()` is for a button. On the server and under `hamur dev` `available` is `false` and `check()` resolves `false`.
 
 ```tsx
 const { available, check } = useAppUpdate()
@@ -595,15 +595,15 @@ function MyButtonLink({ to, children }: { to: string; children: ReactNode }) {
 
 ### `Navigate`, `NavigateProps`
 
-`<Navigate to="/login" />` sends the visitor to `to`, an app path or a route location, checked like a `Link`'s `to`; `replace` replaces the history entry. In the browser it calls [`navigateTo(to, { replace })`](#navigateto-navigatetooptions) once, after it mounted, and renders nothing. During server rendering it throws the redirect `navigateTo` throws there, so a document whose body has not started answers `302` with `location: <to>` under `app.baseURL` and no body. When a streamed React render already sent its shell and `Navigate` renders later (inside a `Suspense`), the stream ends with `<meta http-equiv="refresh" content="0; url=<to>">` and the client navigates when that part renders in the browser. `NavigateProps` is exported by React, Preact, Solid and html.
+`<Navigate to="/login" />` sends the visitor to `to`, an app path or a route location, checked like a `Link`'s `to`; `replace` replaces the history entry; `state` (`NavigateOptions["state"]`, a serializable object, as a `Link`'s `state`) is stored with the entry and the target reads it as `useRoute().state`. In the browser it calls [`navigateTo(to, { replace, state })`](#navigateto-navigatetooptions) once, after it mounted, and renders nothing. During server rendering it throws the redirect `navigateTo` throws there, so a document whose body has not started answers `302` with `location: <to>` under `app.baseURL` and no body; a `302` carries no state, so the target of a first request has `useRoute().state` `{}`. When a streamed React render already sent its shell and `Navigate` renders later (inside a `Suspense`), the stream ends with `<meta http-equiv="refresh" content="0; url=<to>">` and the client navigates when that part renders in the browser. `NavigateProps` is exported by React, Preact, Solid and html.
 
-|      | React                     | Preact                    | Vue                              | Solid                     | Svelte                           | html                                                                        |
-| ---- | ------------------------- | ------------------------- | -------------------------------- | ------------------------- | -------------------------------- | --------------------------------------------------------------------------- |
-| form | component, renders `null` | component, renders `null` | component, props `to`, `replace` | component, renders `null` | component, props `to`, `replace` | `Navigate(props): string`, returns `""` and navigates once the page painted |
+|      | React                     | Preact                    | Vue                                       | Solid                     | Svelte                                    | html                                                                        |
+| ---- | ------------------------- | ------------------------- | ----------------------------------------- | ------------------------- | ----------------------------------------- | --------------------------------------------------------------------------- |
+| form | component, renders `null` | component, renders `null` | component, props `to`, `replace`, `state` | component, renders `null` | component, props `to`, `replace`, `state` | `Navigate(props): string`, returns `""` and navigates once the page painted |
 
 ```tsx
 export default function Old() {
-  return <Navigate to="/new" replace />
+  return <Navigate to="/new" replace state={{ from: "old" }} />
 }
 ```
 
@@ -1056,7 +1056,7 @@ Angular only. Each is the `use…` name of the same section, called in an inject
 | `useBlocker(options)`, `usePreventNavigate(fn)`                      | `injectBlocker(options): Signal<Blocker>`, `injectPreventNavigate(fn)`                     |
 | `useMatches()`, `useRouteData(name)`                                 | `injectMatches(): Signal<MatchedRoute[]>`, `injectRouteData(name): Signal<RouteDataOf<N>>` |
 
-`Link` is the directive `a[hamurLink]`: `hamurLink` takes the path or the route location, and `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `viewTransition`, `query`, `state`, `relative`, `mask`, `unmaskOnReload`, `activeClass`, `exactActiveClass`, `pendingClass`, `prefetchedClass`, `ariaCurrentValue`, `external`, `noRel`, `scroll` and `keepFocus` are its inputs, `beforeNavigate` its output. `Outlet` is the component `hamur-outlet` with the inputs `name` and `context`, and `Navigate` the component `hamur-navigate` with `to` and `replace`. `onBeforeNavigate`, `onNavigate`, `onAfterNavigate`, `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `injectBlocker` and `injectPreventNavigate` unregister when the component is destroyed.
+`Link` is the directive `a[hamurLink]`: `hamurLink` takes the path or the route location, and `replace`, `prefetch`, `prefetchOn`, `prefetchDelay`, `viewTransition`, `query`, `state`, `relative`, `mask`, `unmaskOnReload`, `activeClass`, `exactActiveClass`, `pendingClass`, `prefetchedClass`, `ariaCurrentValue`, `external`, `noRel`, `scroll` and `keepFocus` are its inputs, `beforeNavigate` its output. `Outlet` is the component `hamur-outlet` with the inputs `name` and `context`, and `Navigate` the component `hamur-navigate` with `to`, `replace` and `state`. `onBeforeNavigate`, `onNavigate`, `onAfterNavigate`, `onBeforeRouteLeave`, `onBeforeRouteUpdate`, `injectBlocker` and `injectPreventNavigate` unregister when the component is destroyed.
 
 ### `injectData`, `injectAsyncData`, `injectFetch`, `injectLazyAsyncData`, `injectLazyFetch`, `injectNuxtData`, `AsyncDataResource`, `InjectAsyncDataOptions`, `InjectFetchOptions`
 
@@ -1227,7 +1227,7 @@ function showError(error: unknown): void
 
 The function of `hamur/app`, re-exported by every adapter.
 
-`navigateTo(to, options?)` goes to `to`, an app path, a URL or a route location. In the browser it calls `navigate`, or `replace` with `replace: true`, and resolves when the navigation ends, with what `navigate` resolves to: `undefined`, or a `NavigationFailure` when it was cancelled or superseded; `block: false` asks no navigation blocker; a target on another origin throws a `TypeError` unless `external: true`; `document: true` loads the target with `location.assign` (`location.replace` with `replace`) instead. On an [island page](/islands-and-streaming#swaps-and-partials) it swaps when the page has `data-hamur-swap` and loads the document otherwise. During server rendering, and in route middleware on the server and in the browser, it throws the redirect that `redirect(to, { status: redirectCode, external })` returns, so `return navigateTo("/login")` and `await navigateTo("/login")` both end the middleware; `redirectCode` defaults to 302. With `open: { target, windowFeatures? }`, in the browser it calls `window.open(href, target, features)` instead and navigates nowhere: `href` is the target under `app.baseURL`, and the features are `key=value` joined with `,`, `true` written `yes` and `false` written `no` (`{ noopener: true, width: 400 }` is `"noopener=yes,width=400"`), led by `noopener=yes,noreferrer=yes` unless `windowFeatures` names `noopener` or `noreferrer`, so the new window gets no `window.opener`; the `external` rule still applies. On the server `open` is ignored (dev logs `[hamur] navigateTo() open is ignored on the server`).
+`navigateTo(to, options?)` goes to `to`, an app path, a URL or a route location. `state` is a serializable object stored with the history entry, read at the target as `useRoute().state`, as in `navigate(to, { state })`; on the server a redirect carries none. In the browser it calls `navigate`, or `replace` with `replace: true`, and resolves when the navigation ends, with what `navigate` resolves to: `undefined`, or a `NavigationFailure` when it was cancelled or superseded; `block: false` asks no navigation blocker; a target on another origin throws a `TypeError` unless `external: true`; `document: true` loads the target with `location.assign` (`location.replace` with `replace`) instead. On an [island page](/islands-and-streaming#swaps-and-partials) it swaps when the page has `data-hamur-swap` and loads the document otherwise. During server rendering, and in route middleware on the server and in the browser, it throws the redirect that `redirect(to, { status: redirectCode, external })` returns, so `return navigateTo("/login")` and `await navigateTo("/login")` both end the middleware; `redirectCode` defaults to 302. With `open: { target, windowFeatures? }`, in the browser it calls `window.open(href, target, features)` instead and navigates nowhere: `href` is the target under `app.baseURL`, and the features are `key=value` joined with `,`, `true` written `yes` and `false` written `no` (`{ noopener: true, width: 400 }` is `"noopener=yes,width=400"`), led by `noopener=yes,noreferrer=yes` unless `windowFeatures` names `noopener` or `noreferrer`, so the new window gets no `window.opener`; the `external` rule still applies. On the server `open` is ignored (dev logs `[hamur] navigateTo() open is ignored on the server`).
 
 ```ts
 function navigateTo(
@@ -1238,6 +1238,7 @@ function navigateTo(
     document?: true
     block?: boolean
     redirectCode?: number
+    state?: Record<string, unknown>
     open?: { target: string; windowFeatures?: Record<string, string | number | boolean> }
   },
 ): Promise<NavigationFailure | undefined>

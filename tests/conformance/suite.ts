@@ -191,6 +191,7 @@ const EXCLUDED: Partial<Record<PresetName, Record<string, string>>> = {
     "K72 ·": "the input is the request's query, and a static page has no request",
     "K73 ·": "a data call's redirect depends on the request; the build skips /k73",
     "K91 ·": "a Navigate redirect answers a request; no page links to /navigate, so the build does not write it",
+    "highlight hook ·": "no page links to /highlight-hook, so the build does not write it",
     "K74 · the endpoints": "a static site has no handler endpoint",
     "K75 · /v1/k75": "a route is a server route, which a static build drops",
     "K76 ·": "a static site has no server to post to",
@@ -489,6 +490,23 @@ function pages(library: string) {
       )
 
       kTest(
+        "highlight hook · /highlight-hook, whose fence the markdown:highlight hook answers with a whole <pre>, has one pre with the hook's class, style and tabindex, and the app's ProsePre gets the source, language, class and style",
+        async () => {
+          const html = await app.html("/highlight-hook")
+          const pres = html.match(/<pre\b[^>]*>/g) ?? []
+          expect(pres).toHaveLength(1)
+          const pre = pres[0]!
+          expect(pre).toMatch(/\bclass="shiki nord ?"/)
+          expect(pre).toContain("background-color:#2e3440ff")
+          expect(pre).toContain("--shiki-dark:#d8dee9")
+          expect(pre).toMatch(/\btabindex="0"/)
+          expect(pre).toContain('data-language="shiki"')
+          expect(pre).toMatch(/\bdata-code="const a = 1(?:\n|&#10;|&#xA;)"/)
+          expect(html).toContain('<span class="line">')
+        },
+      )
+
+      kTest(
         "mdx · /docs-intro, a Markdown or MDX page, has its frontmatter title and description, and its layout reads useMarkdownPage() for the table of contents",
         async () => {
           const html = await app.html("/docs-intro")
@@ -709,6 +727,20 @@ function pages(library: string) {
         expect(payload(html).serverRendered).toBe(false)
         expect(html).toMatch(/<script type="module" src="\/_hamur\/[0-9a-f]{16}\.js" fetchpriority="low"><\/script>/)
       })
+
+      for (const [path, title, by] of [
+        ["/spa", "SPA", "meta.ssr"],
+        ["/spa-rule", "SPA rule", "a route rule"],
+        ["/spa-folder", "SPA folder", "its folder's _meta.ts"],
+      ] as const)
+        kTest(`K11 · ${path}, a shell by ${by}, has its title without the server loading the page`, async () => {
+          const response = await app.fetch(path)
+          expect(response.status).toBe(200)
+          const html = await response.text()
+          expect(rootContent(html)).toBe("")
+          expect(html).toContain(`<title>${title} · Conformance</title>`)
+          expect(payload(html).serverRendered).toBe(false)
+        })
 
       kTest.skipIf(!hasPage(library, "app-info"))(
         "K13 · /app-info shows the runtime config, a public key read as the app config was, navigation state and app",
@@ -1020,6 +1052,15 @@ function pages(library: string) {
             "/about",
             "",
           ])
+        },
+      )
+
+      kTest(
+        'K91 · /navigate-state, which renders <Navigate to="/navigate-state-target" state={{ from: "old" }} />, answers 302 and its target has no state',
+        async () => {
+          const response = await app.fetch("/navigate-state", { headers: { accept: "text/html" }, redirect: "manual" })
+          expect([response.status, response.headers.get("location")]).toEqual([302, "/navigate-state-target"])
+          expect(visible(await app.html("/navigate-state-target"))).toContain("State from: none")
         },
       )
 

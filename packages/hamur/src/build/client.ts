@@ -46,6 +46,7 @@ import {
 import { discoversLazily } from "./route-manifest.ts"
 import { assetsPath, defines, plugins, publicPath, runBuild } from "./shared.ts"
 import { preparePageStyles } from "./page-styles.ts"
+import { precacheExclusion } from "./precache-exclude.ts"
 import { pageComponentFile, serverStyleEntries, serverStyleModule, type ServerStyleEntry } from "./server-only-pages.ts"
 import {
   buildsIslandPages,
@@ -395,6 +396,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   const { trace } = hamur
   const cssNames = (metafile: Bun.BuildMetafile) =>
     trace.step("client/css-names", () => hashCssFiles(hamur, metafile, config.outdir!))
+  const exclusion = (metafile: Bun.BuildMetafile) =>
+    precacheExclusion(hamur, metafile, config.entrypoints, config.outdir!)
   const integrity = (metafile: Bun.BuildMetafile, sri: SriAlgorithm) =>
     trace.step("client/integrity", () => clientIntegrity(metafile, config.outdir!, publicPath(hamur), sri))
   const components = {
@@ -416,6 +419,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   }
   if (stylesOnly) {
     const manifest = await styleManifest(serverStyles)
+    hamur.precacheExclusion = await exclusion(output.metafile!)
     await dropScripts(output.metafile!, config.outdir!)
     output.outputs = output.outputs.filter((artifact) => !/\.js(\.map)?$/.test(artifact.path))
     if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
@@ -426,6 +430,8 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   // Before the CSS files get their names, as one of the same bytes as a layout's would then be the layout's.
   if (noEntry && componentChunks) await dropEntryCss(output.metafile!, config.outdir!, COMPONENT_CHUNKS_INPUT)
   const styled = noEntry ? await styleManifest([]) : undefined
+  // Read before the scripts go, since a stylesheet is excluded with the script that imports it.
+  const styleExclusion = styled && (await exclusion(output.metafile!))
   const unshipped = styled && (await dropUnshipped(hamur, output.metafile!, config, { styles, shipped }))
   const envReads = await trace.step("client/env-reads", () =>
     findEnvReads(output.metafile!, { rootDir: options.rootDir, outdir: config.outdir! }),
@@ -443,6 +449,7 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     )
     await hashSingleBundle(hamur, output.metafile!, { outdir: config.outdir!, sourcemap: config.sourcemap, workers })
     await cssNames(output.metafile!)
+    hamur.precacheExclusion = await exclusion(output.metafile!)
     const manifest = singleManifest(hamur, output.metafile!)
     if (Object.keys(options.app.importMap).length) manifest.importMap = { ...options.app.importMap }
     if (options.build.sri) manifest.integrity = await integrity(output.metafile!, options.build.sri)
@@ -476,6 +483,12 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
   )
   output.metafile = metafile
   await cssNames(metafile)
+  hamur.precacheExclusion = await exclusion(metafile)
+  if (hamur.precacheExclusion && styleExclusion)
+    hamur.precacheExclusion.files = {
+      ...Object.fromEntries(Object.entries(styleExclusion.files).filter(([name]) => !name.endsWith(".js"))),
+      ...hamur.precacheExclusion.files,
+    }
   if (lazy) await dropRouteChunks(metafile, urls, config.outdir!, publicPath(hamur))
   const held = new Map<string, string[]>()
   const manifest = createManifest({

@@ -6,5 +6,6 @@ export default defineConfig(() => ({
     register: true,
     dev: false,
     generate: false,
+    exclude: [],
   },
 }))

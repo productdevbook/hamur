@@ -269,6 +269,7 @@ export interface NavigatorHost extends BaseFunctions {
   resumeShown(record?: Attempt): Promise<void>
   pageFailed(raw: unknown): void
   clearDirty(names: Iterable<string>, marked: number): void
+  needsNoFile(match: TableMatch, loaders: LazyRoute[]): boolean | Promise<boolean> | undefined
   markDirty(mark: number): void
   markChanged(test: (dependency: string) => boolean): boolean
   dropAll(): void

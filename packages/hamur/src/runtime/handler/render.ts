@@ -39,7 +39,6 @@ import {
   failureId,
   type FixedSource,
   type LayoutMap,
-  type LayoutModule,
   layoutName,
   type LazyRoute,
   loadAppRoot,
@@ -51,6 +50,7 @@ import {
   loadSlots,
   loadTemplates,
   metaHeads,
+  type NotFoundLoader,
   type NotFoundMatch,
   notFoundMeta,
   notFoundTree,
@@ -102,7 +102,7 @@ import { eventStage, type HamurEvent, runtimeInfo, type RuntimeInfo } from "../.
 import { servePublic, type StaticOptions } from "../../shared/static.ts"
 import { useRuntimeEnv } from "../../server/runtime-env.ts"
 import { withoutFormKey } from "../../app/form.ts"
-import { chainSsr, type ChainSsr, type SsrMode } from "../ssr-mode.ts"
+import { chainSsr, type ChainSsr, knownShell, type SsrMode } from "../ssr-mode.ts"
 import {
   addIslandKeys,
   isFullPayload,
@@ -237,7 +237,7 @@ export interface PageRenderContext {
   adapterName: string | undefined
   layouts: LayoutMap
   appRoot: AppRootLoader | undefined
-  rootNotFound: (() => Promise<LayoutModule>) | undefined
+  rootNotFound: NotFoundLoader | undefined
   notFoundHydrate: "full" | "islands" | undefined
   keepalive: KeepAliveOption | undefined
   islandDirectives: readonly string[]
@@ -546,8 +546,12 @@ export async function pageResponse(
   if (!page && !lost) throw noPage()
   const match = page ?? lost!.match
   const { chain } = match
-  const modules = await loadModules(chain)
   const leaf = chain.at(-1)
+  const island = leaf ? leaf.islands === true : notFoundHydrate === "islands"
+  const full = isFullPayload(event.request)
+  const base = rule.ssr ?? (ssr || isFullRender(event.request))
+  const shell = island || full ? undefined : knownShell(base, chain)
+  const modules = shell ?? (await loadModules(chain))
   if (metrics && leaf) eventStage(event).route = leaf.path
   if (dev) {
     for (const line of emptySlots(match)) {
@@ -558,15 +562,12 @@ export async function pageResponse(
   }
   const resolved = lost && !leaf ? errorRoute(url) : toResolvedRoute(url, match, modules)
   if (lost && !leaf) {
-    const own = await notFoundMeta(lost).catch(() => undefined)
+    const own = (shell && lost.component.shellMeta) ?? (await notFoundMeta(lost).catch(() => undefined))
     if (own?.scripts === false) resolved.meta.scripts = false
     if (notFoundHydrate === "islands") resolved.meta.hydrate = "islands"
   }
   if (!scripts) resolved.meta.scripts = false
-  const island = leaf ? leaf.islands === true : notFoundHydrate === "islands"
-  const chosen: ChainSsr = island
-    ? { mode: true, warnings: [] }
-    : chainSsr(rule.ssr ?? (ssr || isFullRender(event.request)), modules, resolved)
+  const chosen: ChainSsr = island ? { mode: true, warnings: [] } : chainSsr(base, modules, resolved)
   if (dev) {
     for (const line of chosen.warnings) {
       if (warnedSsr.has(line)) continue
@@ -577,9 +578,9 @@ export async function pageResponse(
   const serverRendered = chosen.mode !== false
   const caught = serverRendered ? boundaryCatch(chain, normalizeError) : undefined
   if (page) await refuseUnlisted(page, fixedSource, caught)
-  if (page && !caught?.failure && modules.at(-1)?.default === FILE_ONLY)
+  if (page && !caught?.failure && (leaf?.fileOnly || modules.at(-1)?.default === FILE_ONLY))
     return fileOnlyAnswer(pageContext, event, url, page)
-  const route = await resolveSearch(resolved, modules, caught)
+  const route = serverRendered || full ? await resolveSearch(resolved, modules, caught) : resolved
   const rewritten = rewriteOf(event)
   if (rewritten) route.mask = rewritten.from
   const meta = route.meta
@@ -602,7 +603,6 @@ export async function pageResponse(
       ? undefined
       : storedShell(shellContext, url)
 
-  const full = isFullPayload(event.request)
   const mode = documentMode(event, cached)
   const nonce = requestNonce(event)
   const scriptHashes: string[] | undefined = mode === "hash" ? [] : undefined
