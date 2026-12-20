@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
 import { diagnostic } from "hamur/kit"
@@ -5,6 +6,7 @@ import { defineHandler } from "hamur/server"
 import { build } from "../../../hamur/src/build/build.ts"
 import { createContext } from "../../../hamur/src/build/context.ts"
 import { createApp, linkPackages, serveOutput, type FakeApp, type ServedOutput } from "../../../../tests/utils/app.ts"
+import { DIAGNOSTICS } from "../diagnostics.ts"
 import type { User } from "../index.ts"
 import type { requireAccessToken } from "../middleware.ts"
 
@@ -17,6 +19,12 @@ const MIGRATION = `create table access_tokens (
   expires_at text, last_used_at text, created_at text not null
 );
 `
+
+const TENANT_MIGRATION = readFileSync(
+  join(import.meta.dir, "../../../../apps/web/samples/auth/access-tokens-tenant.sql"),
+  "utf8",
+)
+const BACKFILL = TENANT_MIGRATION.slice(TENANT_MIGRATION.indexOf("update "))
 
 const MIGRATION_FILE = "server/db/migrations/0001_access_tokens.sql"
 const TENANTS = `{ url: "https://base.test", tenants: [{ id: "a", hosts: ["a.test"], url: "https://a.test" }, { id: "b", hosts: ["b.test"], url: "https://b.test" }] }`
@@ -92,13 +100,15 @@ export const rpcSocket = defineHandler({ route: "/rpc/ws", websocket: { origin: 
 export const who = defineHandler({ route: "/who", method: "GET", raw: true, handler: (_, { event }) => identity(event) });
 export const loaded = defineHandler({ route: "/loaded", method: "GET", raw: true, handler: () => globalThis.loaded ?? {} });
 export const act = defineHandler({ route: "/act", method: "POST", raw: true, async handler(_, { event }) {
-  const { login, idless, create, revoke, expire, appToken } = await event.request.json();
+  const { login, idless, create, revoke, expire, appToken, exec, session } = await event.request.json();
   if (login) await setUserSession(event, { user: { id: login } });
   if (idless) await setUserSession(event, { user: { name: idless } });
   if (create) return createAccessToken(event, create);
   if (revoke) await revokeAccessToken(event, revoke);
   if (expire) await useDatabase().run\`update access_tokens set expires_at = \${new Date(Date.now() - 1).toISOString()} where id = \${expire}\`;
   if (appToken) await useDatabase().run\`update access_tokens set tenant_id = null where id = \${appToken}\`;
+  if (exec) await useDatabase().exec(exec);
+  if (session) return getUserSession(event);
   return { done: true };
 } });
 export const rows = defineHandler({ route: "/rows", method: "GET", raw: true, handler: () => useDatabase().sql\`select * from access_tokens\` });
@@ -441,24 +451,45 @@ describe("access tokens in an app with site.tenants", () => {
     expect(await me("a.test", token)).toEqual(REFUSED)
   })
 
-  test("a session made on A is refused on B with 401 and a set-cookie that clears it, and read on A", async () => {
-    const cookie = (await act("a.test", { login: "u1" })).headers
+  const cookieOf = (answer: Response) =>
+    answer.headers
       .getSetCookie()
       .map((line) => line.split(";")[0])
       .join("; ")
-    const who = (host: string) =>
-      fetch(`${server.origin}/who`, { headers: { host, cookie, accept: "application/json" } })
-    const refused = await who("b.test")
-    expect(refused.status).toBe(401)
-    expect(await refused.json()).toEqual({ status: 401, message: "This session is not valid for this site" })
-    const cleared = refused.headers.getSetCookie()
-    expect(cleared).toHaveLength(1)
-    expect(cleared[0]).toStartWith(`${cookie.split("=")[0]}=;`)
-    expect(cleared[0]).toContain("Max-Age=0")
-    expect((await who(BASE)).status).toBe(401)
-    const own = await who("a.test")
-    expect(own.status).toBe(200)
-    expect(await own.json()).toMatchObject({ session: "u1" })
+  const who = async (host: string, cookie: string) => {
+    const answer = await fetch(`${server.origin}/who`, { headers: { host, cookie, accept: "application/json" } })
+    return [answer.status, answer.headers.getSetCookie(), ((await answer.json()) as { session: string | null }).session]
+  }
+
+  test("a session made on A is signed out on B and on the base site, keeps its cookie there, and is read on A", async () => {
+    const cookie = cookieOf(await act("a.test", { login: "u1" }))
+    expect(await who("b.test", cookie)).toEqual([200, [], null])
+    expect(await who(BASE, cookie)).toEqual([200, [], null])
+    expect(await who("a.test", cookie)).toEqual([200, [], "u1"])
+  })
+
+  test("a login on B over A's cookie writes one session, of B alone and with nothing of A's", async () => {
+    const cookie = cookieOf(await act("a.test", { login: "u1" }))
+    const login = await act("b.test", { idless: "ada" }, { cookie })
+    expect(login.status).toBe(200)
+    expect(login.headers.getSetCookie()).toHaveLength(1)
+    const own = cookieOf(login)
+    expect(own.split("=")[0]).toBe(cookie.split("=")[0]!)
+    expect(await (await act("b.test", { session: true }, { cookie: own })).json()).toEqual({
+      id: expect.any(String),
+      user: { name: "ada" },
+    })
+    expect(await who("a.test", own)).toEqual([200, [], null])
+  })
+
+  test("the tokens made before the app had tenants work on the site the sample's update gives them", async () => {
+    const { id, token } = await create("a.test")
+    await act(BASE, { appToken: id })
+    expect(await me(BASE, token)).toEqual(REFUSED)
+    await act(BASE, { exec: BACKFILL })
+    expect((await rowOf(id)).tenant_id).toBe("base")
+    expect((await me(BASE, token))[0]).toBe(200)
+    expect(await me("a.test", token)).toEqual(REFUSED)
   })
 
   test("an app token is refused by every route that requires a tenant's token", async () => {
@@ -604,9 +635,15 @@ export const list = defineHandler({ method: "GET", route: "/list", middleware: [
       )
       const withColumn = MIGRATION.replace("created_at text not null", "created_at text not null, tenant_id text")
       expect(await buildError({ ...files, [MIGRATION_FILE]: withColumn }, "auth, db, tenants")).toBe("")
+      const second = { "server/db/migrations/0002_tenant.sql": TENANT_MIGRATION }
+      expect(await buildError({ ...files, ...second }, "auth, db, tenants")).toBe("")
     },
     TIMEOUT,
   )
+})
+
+test("the fix of a missing tenant_id names the update for the tokens that are there", () => {
+  expect(DIAGNOSTICS.HAMUR_E5136.fix).toContain("update access_tokens set tenant_id = 'base'")
 })
 
 test("requireAccessToken types ctx.context and event.context", () => {

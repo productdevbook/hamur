@@ -1,10 +1,4 @@
-import {
-  consumeAuthToken,
-  createAuthToken,
-  getUserSession,
-  replaceUserSession,
-  requireUserSession,
-} from "@hamur/auth/server"
+import { consumeAuthToken, createAuthToken, replaceUserSession, requireUserSession } from "@hamur/auth/server"
 import type { User } from "@hamur/auth"
 import { createError, isHamurError, siteOfTenant, useSiteConfig, type HamurEvent } from "hamur/server"
 import { BASE_TENANT, ownRequestURL } from "hamur/server/internal"
@@ -49,12 +43,9 @@ export async function handoffURL(event: HamurEvent, tenant: string, admin: strin
 /**
  * `<admin>/handoff?token=…`: spends the token and makes this tenant's session for its user, then sends the browser to the admin. A
  * used or expired token, or one made for another tenant, answers 400; a link that no page of the base host opened, 403, since anyone can send
- * a link to a site of their own. A session this tenant refuses is cleared first, so the link still signs in.
+ * a link to a site of their own. A session of another site in the request is replaced.
  */
 export async function answerHandoff(event: HamurEvent, admin: string): Promise<Response> {
-  await getUserSession(event).catch((error: unknown) => {
-    if (!isHamurError(error) || error.status !== 401) throw error
-  })
   let data: unknown
   try {
     data = await consumeAuthToken(event, event.url.searchParams.get("token") ?? "", HANDOFF)
