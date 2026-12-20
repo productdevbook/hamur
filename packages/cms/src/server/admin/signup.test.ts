@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
-import { readdir } from "node:fs/promises"
+import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { cachedHandler, setCdnPurge, type CdnPurgeState } from "../../../../hamur/src/server/cache.ts"
 import { configureAppKey } from "../../../../hamur/src/server/crypto/app-key.ts"
@@ -16,7 +17,7 @@ import openD1 from "../../../../db/src/connectors/d1.ts"
 import { fakeD1 } from "../../../../db/src/connectors/d1-fake.ts"
 import type { Connector } from "../../../../db/src/runtime/connector.ts"
 import { createDatabase } from "../../../../db/src/runtime/database.ts"
-import { migrate } from "../../../../db/src/runtime/migrate.ts"
+import { migrate, migrationStatus } from "../../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../../db/src/types.ts"
 import type { HamurEvent, StandardSchemaV1 } from "hamur/server"
 import { MIGRATIONS_DIR } from "../../build/migrations.ts"
@@ -26,10 +27,12 @@ import { useCmsPolicies } from "../../../../../tests/utils/cms-policies.ts"
 import { ownDatabase } from "../../../../../tests/utils/own-database.ts"
 import { notePurge, purgeAgain, purgeSite } from "../cdn.ts"
 import { runDue } from "../publish.ts"
+import { createSiteDatabases, type SiteDatabases } from "../databases.ts"
+import { removeFile } from "../../site-file.ts"
 import { answerAdminApi } from "./api.ts"
 import { NO_RESOLVER, type AdminDomain } from "./domains.ts"
 import { answerAdminPage } from "./shell.ts"
-import { NO_DATABASES } from "./signup.ts"
+import { finishSignup } from "./signup.ts"
 import type { AdminDeps } from "./types.ts"
 
 const RESOLVER = "https://dns.test/query?ct=json"
@@ -379,15 +382,11 @@ function suite(
         expect(await statusOf("ada")).toBe("active")
       })
 
-      test("needs a session, the base host, cms.tenancy.signup and sites kept by rows", async () => {
+      test("needs a session, the base host and cms.tenancy.signup", async () => {
         const body = { json: { name: "A", slug: "ada" } }
         expect(await call("signup", { ...body, user: "" })).toEqual([401, { message: "Unauthorized" }])
         expect((await call("signup", { ...body, tenant: "other" }))[0]).toBe(403)
         expect((await signup("ada", "u1", { ...deps, tenancy: { ...deps.tenancy!, signup: false } }))[0]).toBe(403)
-        expect(await signup("ada", "u1", { ...deps, tenancy: { ...deps.tenancy!, isolation: "database" } })).toEqual([
-          501,
-          { message: NO_DATABASES },
-        ])
         const foreign = eventOf("/admin/api/signup", "u1", "base", "POST", body.json)
         foreign.request.headers.set("sec-fetch-site", "cross-site")
         expect((await answerAdminApi(foreign, deps)).status).toBe(403)
@@ -434,6 +433,143 @@ function suite(
         expect((await page("new", "other")).status).toBe(403)
         const { tenancy: _, ...single } = deps
         expect((await page("new", "base", single)).status).toBe(403)
+      })
+    })
+
+    describe("signup into a database of the site's own", () => {
+      let dir: string
+      let opened: Map<string, Database>
+      let sites: SiteDatabases
+      let lines: string[]
+      beforeEach(async () => {
+        dir = await mkdtemp(join(tmpdir(), "cms-signup-"))
+        opened = new Map()
+        lines = []
+        const log = { error: (...args: unknown[]) => void lines.push(String(args.at(-1))) }
+        const files = await migrationsOf("sqlite")
+        sites = createSiteDatabases({
+          shared: () => db,
+          open(name, connection) {
+            if (connection.connector === "bun-sql") throw new Error("a file was expected")
+            const { path } = connection
+            const own =
+              opened.get(name) ?? createDatabase(name, "sqlite", () => openBunSqlite({ name, dialect: "sqlite", path }))
+            opened.set(name, own)
+            return own
+          },
+          target: { kind: "file", connector: "bun-sqlite", dir },
+          isolated: true,
+          migrations: async () => files,
+          apply: false,
+          migrate,
+          migrationStatus,
+          removeFile,
+          log: () => log,
+        })
+      })
+      afterEach(async () => {
+        for (const own of opened.values()) await own.close()
+        await rm(dir, { recursive: true, force: true })
+      })
+
+      const own = (databases: AdminDeps["databases"] = sites): AdminDeps => ({
+        ...deps,
+        databases: databases!,
+        tenancy: { ...deps.tenancy!, isolation: "database" },
+      })
+      /** The databases, of which the first one made fails: before it is made, or at the batch of what the site shows. */
+      const failing = (at: "make" | "fill"): AdminDeps["databases"] => {
+        let failed = false
+        const once = () => {
+          if (failed) return
+          failed = true
+          throw new Error("postgres://app:secret@db.example.com is down")
+        }
+        return {
+          use: (tenant, run) => sites.use(tenant, run),
+          async prepare(tenant) {
+            if (at === "make") once()
+            const made = await sites.prepare(tenant)
+            return new Proxy(made, {
+              get: (target, key) =>
+                key === "batch"
+                  ? async (statements: Parameters<Database["batch"]>[0]) => {
+                      if (at === "fill") once()
+                      return target.batch(statements)
+                    }
+                  : Reflect.get(target, key),
+            })
+          },
+        }
+      }
+      const contentOf = async (from: Database, id: string) => ({
+        entries: await from.sql`select id, path, status from cms_entries where tenant_id = ${id}`,
+        menus: await from.sql`select id from cms_menus where tenant_id = ${id}`,
+        revisions: await from.sql`select entry_id from cms_revisions where tenant_id = ${id}`,
+      })
+      const NONE = { entries: [], menus: [], revisions: [] }
+      const FILLED = {
+        entries: [{ id: "index", path: "/", status: "published" }],
+        menus: [{ id: "main" }],
+        revisions: [{ entry_id: "index" }],
+      }
+      const NOT_READY: [number, unknown] = [
+        503,
+        {
+          message:
+            'ada.sites.example.com is yours, but the site is not ready yet. Press "Create site" again in a few minutes.',
+        },
+      ]
+
+      test("the site has its database, migrated and with its first page, before it is active", async () => {
+        const announced: unknown[] = []
+        const using = { ...own(), announce: async (one: unknown) => void announced.push(one) }
+        expect(await signup("ada", "u1", using)).toEqual([
+          201,
+          { tenant: "ada", url: "https://ada.sites.example.com/admin/handoff?token=t" },
+        ])
+        expect(await db.sql`select id, status, isolation from cms_tenants`).toEqual([
+          { id: "ada", status: "active", isolation: "database" },
+        ])
+        expect([await contentOf(db, "ada"), await contentOf(await sites.get("ada"), "ada")]).toEqual([NONE, FILLED])
+        expect(announced).toEqual([{ tenant: "ada", collection: "posts", id: "index", version: 1 }])
+        expect(await countsOf("ada")).toEqual({ users: 1 })
+        expect((await signup("ada", "u1", using))[0]).toBe(200)
+        expect(await signup("ada", "u2", using)).toEqual(taken("ada"))
+      })
+
+      test.each(["make", "fill"] as const)(
+        "a signup whose database fails to %s is not active, says so without the reason, and the next one finishes it",
+        async (at) => {
+          const using = own(failing(at))
+          expect(await signup("ada", "u1", using)).toEqual(NOT_READY)
+          expect(await statusOf("ada")).toBe("provisioning")
+          expect(await createCmsTenantSource({ database: () => db }).lookup("ada.sites.example.com")).toBeUndefined()
+          expect(await signup("ada", "u2", using)).toEqual(taken("ada"))
+          expect((await signup("ada", "u1", using))[0]).toBe(201)
+          expect([await statusOf("ada"), await contentOf(await sites.get("ada"), "ada")]).toEqual(["active", FILLED])
+        },
+      )
+
+      test.each(["make", "fill"] as const)("the sweep finishes a signup whose database failed to %s", async (at) => {
+        const using = own(failing(at))
+        expect(await signup("ada", "u1", using)).toEqual(NOT_READY)
+        const errors: string[] = []
+        const sweep = () =>
+          finishSignups(db, { error: (_error, line) => void errors.push(line) }, (id) => finishSignup(using, id))
+        await sweep()
+        expect([await statusOf("ada"), await contentOf(await sites.get("ada"), "ada")]).toEqual(["active", FILLED])
+        const author = await sites.of("ada").first<{ author: string }>`select author from cms_entries`
+        expect([author, errors, lines]).toEqual([{ author: "u1" }, [], []])
+      })
+
+      test("a signup cut short after its first page is finished without a second one", async () => {
+        await signup("ada", "u1", own())
+        await db.run`update cms_tenants set status = 'provisioning'`
+        await finishSignup(own(), "ada")
+        await db.run`update cms_tenants set status = 'provisioning'`
+        expect((await signup("ada", "u1", own()))[0]).toBe(201)
+        expect([await statusOf("ada"), await contentOf(await sites.get("ada"), "ada")]).toEqual(["active", FILLED])
       })
     })
 

@@ -1414,8 +1414,8 @@ for (const [runtime, isolation] of RUNTIMES) {
     /** Resolves once every write before it is announced, which moves `announced_version` after the write was answered. */
     async function announced(): Promise<void> {
       for (const until = Date.now() + 60_000; Date.now() < until; await Bun.sleep(100)) {
-        const [entries] = (await stored()) as Array<Array<{ version: number; announced_version: number }>>
-        if (entries!.every((entry) => entry.announced_version >= entry.version)) return
+        const rows = ((await stored()) as Array<Array<{ version: number; announced_version?: number }>>).flat()
+        if (rows.every((row) => row.announced_version === undefined || row.announced_version >= row.version)) return
       }
       throw new Error("an entry was not announced")
     }
