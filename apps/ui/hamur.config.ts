@@ -58,6 +58,7 @@ export default defineConfig(() => ({
     routes: () => [
       '/',
       '/apply',
+      '/benchmarks',
       '/blog',
       '/changelog',
       '/components',

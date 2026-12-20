@@ -2,9 +2,11 @@
 import { GITHUB_URL } from '../../../ui-showcase/src/layout'
 import type { Post, PostMeta, Share } from '../lib/blog'
 import { inline } from '../lib/blog-posts'
+import { readRuns, type AppRuns } from './runs'
 import { COPY, homeImage } from './copies'
 import type { Chrome, Copy } from './copy'
 import { inLang, langOf, type Lang } from './lang'
+import type { App } from './metrics'
 import type { Receipt } from './receipts'
 import { loadReceipts } from './receipts-source'
 
@@ -22,7 +24,8 @@ const linked = (lang: Lang, text: string) =>
   inline(
     text
       .replace('(changelog)', `(${inLang(lang, '/changelog')})`)
-      .replace('(github)', `(${GITHUB_URL}/releases)`),
+      .replace('(github)', `(${GITHUB_URL}/releases)`)
+      .replace('(issues)', `(${GITHUB_URL}/issues)`),
   )
 
 export interface FreshRelease {
@@ -80,6 +83,41 @@ export function changelogData(lang: Lang): ChangelogData {
       .map((receipt) => ({ ...receipt, shown: dateIn(lang, receipt.date, 'long') })),
     // The notes are in English under every language, so the English page is the one to list.
     share: { title: t.changelog.title, text: t.changelog.text, image: '/og/changelog.png', path: '/changelog' },
+  }
+}
+
+export interface BenchmarksData {
+  t: Chrome & Pick<Copy, 'benchmarks'>
+  apps: Record<App, AppRuns>
+  /** The size of Hamur's own source in each app. */
+  sources: Record<App, string>
+  /** HTML. */
+  measured: string
+  wrong: string
+  how: string[]
+  share: Share
+}
+
+export function benchmarksData(lang: Lang): BenchmarksData {
+  const t = COPY[lang]
+  const words = t.benchmarks
+  const { newest, apps, sources, versions } = readRuns(lang, words, (iso, month) => dateIn(lang, iso, month))
+  const commit = `[${newest.commit.slice(0, 7)}](${GITHUB_URL}/commit/${newest.commit})`
+  const fill = (line: string) =>
+    line
+      .replace('{machine}', newest.machine)
+      .replace('{node}', newest.node.split('.')[0])
+      .replace('{bun}', newest.bun)
+  return {
+    t: { ...chrome(t), benchmarks: words },
+    apps,
+    sources,
+    measured: inline(
+      words.measured.replace('{date}', dateIn(lang, newest.date, 'long', true)).replace('{commit}', commit),
+    ),
+    wrong: linked(lang, words.wrong),
+    how: [...words.how.lines.map(fill), versions],
+    share: { title: words.title.replace('\n', ' '), text: words.text, image: '/og/benchmarks.png' },
   }
 }
 

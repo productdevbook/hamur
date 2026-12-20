@@ -38,7 +38,7 @@ export default function Home() {
     void navigate(`/docs${window.location.search}`, { replace: true })
   }, [navigate])
   return (
-    <Shell t={t} page="home" path="/" links={<TopLinks t={t} />} foot={<Foot t={t} />}>
+    <Shell t={t} page="home" path="/" foot={<Foot t={t} />}>
       <Hero t={t} versions={versions} />
       <Shift t={t} />
       <Cut t={t} />
@@ -83,20 +83,6 @@ function Links({ t, links }: Part & { links: HomeLink[] }) {
       {t.links[label] ?? label}
     </a>
   ))
-}
-
-function TopLinks({ t }: Part) {
-  return (
-    <>
-      <a href="/components">{t.foot.uiDocs}</a>
-      <a href={SERVER_URL}>{t.foot.serverDocs}</a>
-      <a href="#cut">{t.nav.inside}</a>
-      <a href="#label">{t.nav.zero}</a>
-      <a href={inLang(t.lang, '/changelog')}>{t.nav.changelog}</a>
-      <a href={inLang(t.lang, '/blog')}>{t.nav.blog}</a>
-      <a href={GITHUB_URL}>GitHub</a>
-    </>
-  )
 }
 
 function Hero({ t, versions }: Baked) {
@@ -663,6 +649,7 @@ function Foot({ t }: Part) {
       [
         [inLang(t.lang, '/blog'), t.nav.blog],
         [inLang(t.lang, '/changelog'), t.nav.changelog],
+        [inLang(t.lang, '/benchmarks'), t.nav.benchmarks],
         [`${NPMX}/org/hamur`, t.foot.npmx],
         ['#sponsors', t.foot.sponsors],
       ],

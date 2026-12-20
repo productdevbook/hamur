@@ -7,12 +7,12 @@ import { PREFIXED } from '../home/lang'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
 
 const IN_APP = new RegExp(
-  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|privacy$|brand$|apply$|components$|compare$|blog$|changelog$|ui$|(?:docs|handbook|compare|blog|ui)/)`,
+  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|privacy$|brand$|apply$|components$|compare$|blog$|changelog$|benchmarks$|ui$|(?:docs|handbook|compare|blog|ui)/)`,
 )
 
 /**
  * A link of the site (`/`, its languages, `/components`, `/docs/…`, `/compare/…`, `/blog/…`, `/handbook/…`,
- * `/changelog`, `/apply`, `/mcp`,
+ * `/changelog`, `/benchmarks`, `/apply`, `/mcp`,
  * `/privacy`, `/brand`, and `/ui/…` where the section is built) navigates in the app, not with a reload.
  */
 export function useInAppLinks(after?: () => void) {

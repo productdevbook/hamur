@@ -29,7 +29,7 @@ bun bench/run.ts <scenario>
 BENCH_MACHINE="Namespace 16 vCPU / 32 GB, Linux x64" bun bench/run.ts all --readme
 ```
 
-`all` runs every scenario, the large app in React and then in Vue, and takes hours. The workflow `bench-readme` runs it on one machine and opens a pull request with the file; `large-app` runs the large app alone every Sunday and keeps the file as an artifact.
+`all` runs every scenario, the large app in React and then in Vue, and takes hours. The workflow `bench-readme` runs it on one machine and opens a pull request with the file; `large-app` runs the large app alone every Sunday and keeps the file as an artifact. `bench-daily` runs `frameworks` every night, commits its tables to `main` and adds the run to [hamur.dev/benchmarks](https://hamur.dev/benchmarks) (`bench/history.ts`).
 
 ## Scenarios
 

@@ -1,5 +1,5 @@
 /*
- * The bakery's pages (the home page, the changelog, the blog): Tailwind CSS, its utilities under
+ * The bakery's pages (the home page, the changelog, the benchmarks, the blog): Tailwind CSS, its utilities under
  * `.bk`, so they reach no other page and win over the resets here. What follows the resets is what a
  * utility cannot say: gradients of several layers, and the text of a post.
  */
@@ -49,18 +49,25 @@
 :is(html, body):has(.bk[data-page='changelog']) {
   background: #ffd58a;
 }
+:is(html, body):has(.bk[data-page='benchmarks']) {
+  background: #cfe6f5;
+}
 [data-page='home'] {
   --mark: #fbe9c6;
   --mark-line: #fbe9c6;
   --mark-fold: #14213d;
   color: #ffffff;
 }
-[data-page='changelog'] {
+:is([data-page='changelog'], [data-page='benchmarks']) {
   --mark: #ffffff;
   color: #14213d;
 }
 [data-page='blog'] {
   --mark: var(--loaf);
+  --bar: light-dark(#e6f1f9, #22345f);
+  --bar-ink: light-dark(#14213d, #f3f6fb);
+  --bar-doc: light-dark(#cfe6f5, #31446d);
+  --bar-hover: light-dark(#d5e7f3, #31446d);
   color: var(--fg);
 }
 .bk {
