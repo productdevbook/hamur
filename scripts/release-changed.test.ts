@@ -433,7 +433,7 @@ describe("a release against a registry", () => {
         name: "@hamur/starters",
         version: "0.0.2",
         license: "MIT",
-        files: ["*/"],
+        files: ["*/**"],
       }),
       "packages/starters/blog/react/package.json": json({
         name: "{{name}}",

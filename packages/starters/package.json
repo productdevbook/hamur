@@ -7,7 +7,7 @@
   },
   "license": "MIT",
   "files": [
-    "*/"
+    "*/**"
   ],
   "dependencies": {}
 }
