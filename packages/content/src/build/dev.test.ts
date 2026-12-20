@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { parseMarkdown } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
+import { glob } from "../loaders/glob.ts"
 import type { ContentConfig, ContentEntry } from "../types.ts"
 import {
   changedIds,
@@ -113,7 +114,7 @@ test("a file feeds the collections whose source matches it, and a loader collect
   expect(collectionsOf(CONFIG, root, join(root, "content.config.ts"))).toEqual([])
 })
 
-test("the watched directories are the cwd of each source, also outside the app; a repository, a loader and rows have none", () => {
+test("the watched directories are the cwd of each source, also outside the app, and the base of glob(); a repository, another loader and rows have none", () => {
   const config: ContentConfig = {
     collections: {
       ...CONFIG.collections,
@@ -125,12 +126,20 @@ test("the watched directories are the cwd of each source, also outside the app; 
           { cwd: "docs", include: "*.md" },
         ],
       },
+      guides: { type: "page", loader: glob({ pattern: "*.md", base: "../../guides", exclude: ["skip.md"] }) },
       remote: { type: "data", loader: { name: "remote", load: async () => {} } },
       posts: { type: "page", store: "db" },
     },
   }
-  expect(sourceDirs(config, root)).toEqual([join(root, "content"), join(root, "content/docs"), join(root, "../shared")])
+  expect(sourceDirs(config, root)).toEqual([
+    join(root, "content"),
+    join(root, "content/docs"),
+    join(root, "../shared"),
+    join(root, "../guides"),
+  ])
   expect(collectionsOf(config, root, join(root, "../shared/a.md"))).toEqual(["mixed"])
+  expect(collectionsOf(config, root, join(root, "../guides/a.md"))).toEqual(["guides"])
+  expect(collectionsOf(config, root, join(root, "../guides/skip.md"))).toEqual([])
 })
 
 test("the ids of a saved file are its stem, and <stem>/<n> for each item of an array file", () => {

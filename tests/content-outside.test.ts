@@ -19,7 +19,7 @@ export default defineConfig(() => ({
   use: [content()],
 }))
 `,
-  "app/content.config.ts": `import { defineCollection, defineContentConfig } from "@hamur/content"
+  "app/content.config.ts": `import { defineCollection, defineContentConfig, glob } from "@hamur/content"
 
 export default defineContentConfig({
   collections: {
@@ -30,6 +30,7 @@ export default defineContentConfig({
         { cwd: "in", include: "*.md" },
       ],
     }),
+    teams: defineCollection({ type: "data", loader: glob({ pattern: "*.yml", base: "../../teams" }) }),
   },
 })
 `,
@@ -43,6 +44,7 @@ export default function Page(): string {
   "app/app/pages/index.ts": `export default (): string => "<main>home</main>"\n`,
   "content-watch-docs/a.md": "outside one\n",
   "app/content/in/b.md": "inside one\n",
+  "teams/core.yml": "name: one\n",
 }
 
 let base = ""
@@ -107,11 +109,11 @@ test("hamur dev updates a page of a source outside the app as one inside it: a s
       opened.onopen = () => resolve()
       opened.onerror = () => reject(new Error("the reload socket did not open"))
     })
-    const updated = (id: string) =>
+    const updated = (id: string, collection = "docs") =>
       until(
         () =>
           messages.includes(
-            `{"type":"custom","event":"content:update","data":{"collection":"docs","id":${JSON.stringify(id)}}}`,
+            `{"type":"custom","event":"content:update","data":{"collection":"${collection}","id":"${id}"}}`,
           ),
         `content:update of ${id}`,
       )
@@ -122,6 +124,9 @@ test("hamur dev updates a page of a source outside the app as one inside it: a s
     await writeFile(join(inside, "b.md"), "inside two\n")
     await updated("b")
     await shows("/b", "inside two")
+
+    await writeFile(join(root, "../teams/core.yml"), "name: two\n")
+    await updated("core", "teams")
 
     await writeFile(join(outside, "c.md"), "outside three\n")
     await updated("c")

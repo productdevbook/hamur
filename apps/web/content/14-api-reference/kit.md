@@ -1341,7 +1341,7 @@ function useServerPlugins(): ServerPlugins
 
 Makes a directory outside the app one that `hamur dev` watches, for files a module reads by itself. A file added, changed or removed anywhere below `dir` calls the [`dev:change`](/api-reference/hamur#devchange) hook, with `relative` from the app's root (`../docs/a.md`), and nothing restarts; `addWatchFile` is the call that restarts. `dir` is absolute or relative to the app's root. The ignored names of the app's watcher (`node_modules`, `.hamur`, `.output`, `.git`, temporary files) and [`devServer.watch.poll`](/dev-server#watching-with-polling) hold there too. A directory the watcher covers already, such as one inside the app, gets no second watch.
 
-`hamur build --watch` builds again on a change there, and with [`build.cache`](/build-output#buildcache-and-cachedir) an added, edited or removed file is a miss, also in a directory inside the app. `@hamur/content` calls it for the `cwd` of each source. An adding call.
+`hamur build --watch` builds again on a change there, and with [`build.cache`](/build-output#buildcache-and-cachedir) an added, edited or removed file is a miss, also in a directory inside the app. `@hamur/content` calls it for the `cwd` of each source and the `base` of each `glob()` loader. An adding call.
 
 A directory outside the app that is not there when `hamur dev` starts logs once `addWatchDir: ../docs is not a directory, so its changes are not seen; create it and restart hamur dev` ([HAMUR_W1492](/errors/HAMUR_W1492)).
 
@@ -1355,7 +1355,7 @@ function addWatchDir(dir: string): void
 
 ### `addWatchFile`
 
-`hamur dev` restarts when the file changes, as for an edit of `hamur.config.ts`, and logs `[hamur] <path> changed; restarting`. `path` is absolute or relative to the app's root; a file outside the app's directories is watched through its folder. `hamur build` ignores it.
+`hamur dev` restarts when the file changes, as for an edit of `hamur.config.ts`, and logs `[hamur] <path> changed; restarting`. `path` is absolute or relative to the app's root; a file outside the app's directories is watched through its folder. `hamur build` does not watch it, but with [`build.cache`](/build-output#buildcache-and-cachedir) the file is an input: a change of it is a miss.
 
 ```ts
 function addWatchFile(path: string): void

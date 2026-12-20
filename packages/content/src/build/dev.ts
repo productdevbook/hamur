@@ -9,14 +9,8 @@ import {
   useLogger,
   type HamurContext,
 } from "hamur/kit"
-import type {
-  CollectionDefinition,
-  CollectionSource,
-  ContentConfig,
-  ContentEntry,
-  LoadedContentConfig,
-  SourceOptions,
-} from "../types.ts"
+import type { CollectionDefinition, ContentConfig, ContentEntry, LoadedContentConfig, SourceOptions } from "../types.ts"
+import { globSource } from "../loaders/glob.ts"
 import { isOpen } from "../runtime/grant.ts"
 import { parseRefreshBody } from "../runtime/refresh-body.ts"
 import { chunkFile, publicIn } from "./access.ts"
@@ -49,11 +43,14 @@ const isInside = (file: string, dir: string): boolean => {
   return path !== "" && !path.startsWith("..") && !isAbsolute(path)
 }
 
-/** The sources below `content/`; a remote source's files are not watched. */
-const sourcesOf = (source: CollectionSource): SourceOptions[] =>
-  (Array.isArray(source) ? source : [source]).flatMap((item) =>
+/** The sources of a collection, or the one its `glob()` loader stands for; a remote source's files are not watched. */
+function sourcesOf(collection: CollectionDefinition): SourceOptions[] {
+  const source = collection.source ?? globSource(collection.loader)
+  if (source === undefined) return []
+  return (Array.isArray(source) ? source : [source]).flatMap((item) =>
     typeof item === "string" ? [{ include: item }] : item.repository === undefined ? [item] : [],
   )
+}
 
 const shownOf = (rootDir: string, file: string): string => relative(rootDir, file).split(sep).join("/")
 
@@ -76,10 +73,10 @@ function matchOf(
   return { stem: extension ? path.slice(0, dot) : path, extension }
 }
 
-/** The directory of each source, absolute and once; none for a remote source or a loader. */
+/** The directory of each source, absolute and once; none for a remote source or a loader other than `glob()`. */
 export function sourceDirs(config: ContentConfig, rootDir: string): string[] {
-  const dirs = Object.values(config.collections).flatMap(({ source }) =>
-    source === undefined ? [] : sourcesOf(source).map(({ cwd }) => resolve(rootDir, "content", cwd ?? "")),
+  const dirs = Object.values(config.collections).flatMap((collection) =>
+    sourcesOf(collection).map(({ cwd }) => resolve(rootDir, "content", cwd ?? "")),
   )
   return [...new Set(dirs)]
 }
@@ -88,24 +85,23 @@ export function sourceDirs(config: ContentConfig, rootDir: string): string[] {
 export function collectionsOf(config: ContentConfig, rootDir: string, file: string): string[] {
   const content = resolve(rootDir, "content")
   return Object.entries(config.collections)
-    .filter(([, collection]) =>
-      collection.source === undefined
-        ? collection.loader !== undefined && isInside(file, content)
-        : sourcesOf(collection.source).some((source) => matchOf(source, rootDir, file)),
+    .filter(
+      ([, collection]) =>
+        (collection.loader !== undefined && isInside(file, content)) ||
+        sourcesOf(collection).some((source) => matchOf(source, rootDir, file)),
     )
     .map(([name]) => name)
 }
 
-/** The ids of the entries `file` gives a source collection: its stem, and `<stem>/<n>` for an array file. */
+/** The ids of the entries `file` gives a collection of a source or `glob()`: its stem, and `<stem>/<n>` for an array file. */
 export function fileIds(
   collection: CollectionDefinition,
   rootDir: string,
   file: string,
   entries: readonly ContentEntry[],
 ): string[] {
-  if (collection.source === undefined) return []
   const ids = new Set<string>()
-  for (const source of sourcesOf(collection.source)) {
+  for (const source of sourcesOf(collection)) {
     const match = matchOf(source, rootDir, file)
     if (match)
       for (const entry of entries)
