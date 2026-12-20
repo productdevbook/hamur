@@ -212,6 +212,7 @@
         "@fontsource-variable/playfair-display": "^5.3.0",
         "@fontsource-variable/public-sans": "^5.3.0",
         "@fontsource-variable/space-grotesk": "^5.3.0",
+        "@fontsource/m-plus-rounded-1c": "^5.3.1",
         "@hamur/adapter-angular": "workspace:*",
         "@hamur/adapter-html": "workspace:*",
         "@hamur/adapter-react": "workspace:*",
@@ -2367,6 +2368,8 @@
     "@fontsource-variable/public-sans": ["@fontsource-variable/public-sans@5.3.1", "", {}, "sha512-CqFfKAccDwwTjSB+8xcAyiCbOcd9V35/Jm/X01OjmAkzTX5+MO78vw09oNfX9qxYcdEf+/wTc0X0SjcEIkMXEQ=="],
 
     "@fontsource-variable/space-grotesk": ["@fontsource-variable/space-grotesk@5.3.1", "", {}, "sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg=="],
+
+    "@fontsource/m-plus-rounded-1c": ["@fontsource/m-plus-rounded-1c@5.3.1", "", {}, "sha512-G6Ta2plpcS/OD2h2djA3kpxeuyhd36b8WEdNpb1poyhKF7PMTFC2jTuWGb250Ds6QeIZm7hB0ztlVITgZ5E/Pw=="],
 
     "@fuma-translate/react": ["@fuma-translate/react@1.0.2", "", { "peerDependencies": { "@types/react": "*", "react": "^19.2.0", "react-dom": "^19.2.0" }, "optionalPeers": ["@types/react"] }, "sha512-uOiOtBx3nRXR8Nu1GzBf1tApgF1FErDBTHxRIAQeyQdyOoZbrNRN6H4kDCWObY4qyGeGbHydG0DHzgeUgFDMIw=="],
 

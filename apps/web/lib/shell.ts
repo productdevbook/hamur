@@ -64,7 +64,7 @@ export const ICONS = {
 }
 
 /** The dough: hamur's mark, in a 30 by 22 box. */
-const MARK = `<svg width="26" height="19" viewBox="0 0 30 22" aria-hidden="true"><path d="M2 19C2 10 7 3 15 3C23 3 28 10 28 19C24 20.3 20 20.8 15 20.8C10 20.8 6 20.3 2 19Z" fill="var(--bg)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 11C8.6 8.4 11 7 13.6 6.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`
+const MARK = `<svg width="26" height="19" viewBox="0 0 30 22" aria-hidden="true"><path d="M2 19C2 10 7 3 15 3C23 3 28 10 28 19C24 20.3 20 20.8 15 20.8C10 20.8 6 20.3 2 19Z" fill="var(--loaf)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 11C8.6 8.4 11 7 13.6 6.8" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`
 
 export const logo = (): string =>
   `<a href="/" class="ds-logo" aria-label="${NAME} home">${MARK}<span aria-hidden="true">hamur</span><span class="ds-logo-sub" aria-hidden="true">server</span></a>`

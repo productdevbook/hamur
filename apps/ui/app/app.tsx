@@ -141,7 +141,8 @@ function structuredData(path: string, share: Share & { image: string }): JsonLdT
 }
 
 /** The page's canonical address, share card and structured data, from its path and its `share`. */
-function shareHead(path: string, own: Share | undefined): HeadInput {
+function shareHead(pathname: string, own: Share | undefined): HeadInput {
+  const path = own?.path ?? pathname
   const url = `${ORIGIN}${path}`
   const share = shareOf(path, own)
   const article = share.article

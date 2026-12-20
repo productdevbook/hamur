@@ -306,13 +306,12 @@ export default function Brand() {
                 One component set.
               </p>
               <p className="ip-tile-name">
-                <b>Inter</b> for text
+                <b>Inter</b> for text, <b>M PLUS Rounded 1c</b> for titles
               </p>
               <p className="u-note">
                 Licensed under the SIL Open Font License.{' '}
-                <a href="https://rsms.me/inter/" rel="noreferrer">
-                  rsms.me/inter
-                </a>
+                <a href="/fonts/Inter-OFL.txt">Inter</a> ·{' '}
+                <a href="/fonts/MPLUSRounded1c-OFL.txt">M PLUS Rounded 1c</a>
               </p>
             </div>
           </div>

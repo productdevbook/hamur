@@ -1,7 +1,8 @@
 /**
  * Writes `scripts/ui/reports/sponsors.json`: the public GitHub sponsors of the maintainer account, newest
  * first, for the docs site's footer (owner, 2026-11-05). Only what GitHub shows publicly: login,
- * name, avatar and profile URL; no amounts, no dates, no private sponsorships.
+ * name, avatar and profile URL; no amounts, no dates, no private sponsorships. The avatars are
+ * copied to `apps/ui/public/sponsors/`, so the site's readers ask GitHub for nothing.
  *
  *   bun scripts/ui/sponsors.ts            # uses `gh api` (the gh CLI's login)
  *   GITHUB_TOKEN=… bun scripts/ui/sponsors.ts
@@ -55,17 +56,34 @@ async function query(): Promise<{ totalCount: number; nodes: { sponsorEntity: En
 }
 
 const data = await query()
-const sponsors = data.nodes
-  .map((n) => n.sponsorEntity)
-  .filter((e): e is Entity => !!e)
-  .map((e) => ({
-    login: e.login,
-    name: e.name || e.login,
-    avatar: e.avatarUrl,
-    url: e.url,
-    org: e.__typename === 'Organization',
-  }))
-const out = resolve(import.meta.dir, 'scripts/ui/reports/sponsors.json')
+const IMAGES = resolve(import.meta.dir, '../../apps/ui/public/sponsors')
+
+async function imageOf(e: Entity) {
+  const url = new URL(e.avatarUrl)
+  url.searchParams.set('s', '144')
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`${e.login}: the avatar answers ${res.status}`)
+  const name = `${e.login}.${res.headers.get('content-type') === 'image/jpeg' ? 'jpg' : 'png'}`
+  await Bun.write(resolve(IMAGES, name), await res.arrayBuffer())
+  return `/sponsors/${name}`
+}
+
+/** "Email Testing for Developers - SMTP Labs, Inc." is SMTP Labs. */
+const nameOf = (e: Entity) => (e.name || e.login).replace(/^.* - /, '').replace(/,? Inc\.?$/, '')
+
+const sponsors = await Promise.all(
+  data.nodes
+    .map((n) => n.sponsorEntity)
+    .filter((e): e is Entity => !!e)
+    .map(async (e) => ({
+      login: e.login,
+      name: nameOf(e),
+      image: await imageOf(e),
+      url: e.url,
+      org: e.__typename === 'Organization',
+    })),
+)
+const out = resolve(import.meta.dir, 'reports/sponsors.json')
 writeFileSync(
   out,
   `${JSON.stringify({ account: ACCOUNT, page: `https://github.com/sponsors/${ACCOUNT}`, sponsors }, null, 2)}\n`,

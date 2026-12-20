@@ -90,8 +90,8 @@
 }
 .ui-stats dd {
   margin: 0;
-  font: 600 28px/32px var(--font-sans);
-  letter-spacing: -0.02em;
+  font: 900 30px/34px var(--font-display);
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
 .ds .ui-home .hp-card .u-meta a {

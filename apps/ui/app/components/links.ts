@@ -3,13 +3,15 @@ import { useHydrated, useRoute, useRouter } from '@hamur/adapter-react'
 import { useCallback, type MouseEvent } from 'react'
 import { track } from '../../../ui-showcase/src/api'
 import { frameworkById, frameworks } from '../../../ui-showcase/src/site'
+import { PREFIXED } from '../home/lang'
 import { hasWebExample, webFramework, type DocsFramework } from '../lib/web'
 
-const IN_APP =
-  /^\/(?:$|mcp$|privacy$|brand$|apply$|components$|compare$|blog$|changelog$|ui$|(?:docs|handbook|compare|blog|ui)\/)/
+const IN_APP = new RegExp(
+  `^/(?:$|(?:${PREFIXED.join('|')})(?:$|/)|mcp$|privacy$|brand$|apply$|components$|compare$|blog$|changelog$|ui$|(?:docs|handbook|compare|blog|ui)/)`,
+)
 
 /**
- * A link of the site (`/`, `/components`, `/docs/…`, `/compare/…`, `/blog/…`, `/handbook/…`,
+ * A link of the site (`/`, its languages, `/components`, `/docs/…`, `/compare/…`, `/blog/…`, `/handbook/…`,
  * `/changelog`, `/apply`, `/mcp`,
  * `/privacy`, `/brand`, and `/ui/…` where the section is built) navigates in the app, not with a reload.
  */
