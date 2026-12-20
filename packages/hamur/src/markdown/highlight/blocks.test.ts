@@ -230,7 +230,7 @@ test("a root with a pre and more, or a node that is not a pre, goes inside code 
 test("a pre from the hook that holds anything but one code fails with the fence's line", async () => {
   const source = "# T\n\n```ts\na\n```\n"
   const message =
-    'post.md:3: HAMUR_E1492 markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]'
+    'post.md:3: HAMUR_E1496 markdown:highlight returned a pre without one code child; return ["pre", props, ["code", props, …]]'
   for (const result of [
     ["pre", {}],
     ["pre", {}, "a"],

@@ -1,6 +1,6 @@
 import { DiagnosticError } from "../../shared/diagnostic-link.ts"
 import { HAMUR_E1318 } from "../../shared/diagnostics/build/HAMUR_E1318.ts"
-import { HAMUR_E1492 } from "../../shared/diagnostics/build/HAMUR_E1492.ts"
+import { HAMUR_E1496 } from "../../shared/diagnostics/build/HAMUR_E1496.ts"
 import { childrenOf, type MdElement, type MdNode, type MdRoot } from "../ast.ts"
 import { atOf } from "../frontmatter.ts"
 import type { MarkdownOptions } from "../options.ts"
@@ -100,7 +100,7 @@ async function highlightBlock(pre: MdElement, context: HighlightContext): Promis
       const inner = childrenOf(whole.pre).filter((child) => typeof child !== "string" || child.trim() !== "")
       const [only] = inner
       if (inner.length !== 1 || typeof only === "string" || only![0] !== "code")
-        throw new DiagnosticError(HAMUR_E1492, {}, atOf(where))
+        throw new DiagnosticError(HAMUR_E1496, {}, atOf(where))
       return void pre.splice(1, pre.length - 1, { ...kept, ...whole.pre[1] }, only!)
     }
     if (typeof result === "string") return void code.splice(2, code.length, ["html", { text }, result])
