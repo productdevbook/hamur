@@ -3,6 +3,7 @@ import { readdir, readFile } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { parse } from "../shared/serialize.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import type { ChunkGraph } from "../runtime/preload.ts"
 import { addBuildLogSink, setBuildLogLevel } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
@@ -373,6 +374,20 @@ describe("serviceWorker.exclude", () => {
     const [chunk] = await holding(root, "marker-tr")
     expect(left).toContain(chunk!)
   }, 60_000)
+
+  test("a page does not prefetch a left-out chunk when idle, and still prefetches the others it loads with import()", async () => {
+    const prefetched = async (exclude: string[]) => {
+      const { root } = await app({ ...LOCALES, "app/sw.ts": SW }, config(exclude))
+      await built(root)
+      const [name] = await holding(root, '"dynamic":')
+      const graph = (await Bun.file(join(root, ".output/public/_hamur", name!)).json()) as ChunkGraph
+      const targets = new Set(Object.values(graph.dynamic).flatMap((to) => to.map((at) => `${graph.files[at]}.js`)))
+      const among = async (mark: string) => (await holding(root, mark)).some((file) => targets.has(file))
+      return [await among("marker-tr"), await among("marker-de")]
+    }
+    expect(await prefetched([])).toEqual([true, true])
+    expect(await prefetched(["app/locales/**"])).toEqual([false, true])
+  }, 120_000)
 
   test("the generated precache worker leaves the same files out", async () => {
     const { root } = await app(LOCALES, config(["app/locales/**", "public/videos/**"], "", `, generate: "precache"`))
