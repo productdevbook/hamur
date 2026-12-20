@@ -10,7 +10,7 @@ A collection is a list of entries with the same fields: pages, posts, events. Yo
 | Database | `store: "db"`            | people, in the admin                | posts, pages, anything edited every week     |
 | Mixed    | `source` + `store: "db"` | you in git, and people in the admin | docs that start as files and get small fixes |
 
-Restart `hamur dev` after a change of `content.config.ts`.
+`hamur dev` restarts when `content.config.ts` changes.
 
 ## Show the entries
 

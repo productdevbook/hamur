@@ -169,12 +169,22 @@ export interface GlobOptions {
   prefix?: string
 }
 
+const GLOB_SOURCE = Symbol.for("@hamur/content:glob-source")
+
+type GlobLoader = ContentLoader & { [GLOB_SOURCE]?: CollectionSource }
+
+/** The source a `glob()` loader stands for; none for another loader. */
+export const globSource = (loader: ContentLoader | undefined): CollectionSource | undefined =>
+  (loader as GlobLoader | undefined)?.[GLOB_SOURCE]
+
 /** Reads `.md`, `.yml`, `.yaml`, `.json`, `.json5`, `.toml` and `.csv` files matching `pattern` below `base`. */
 export function glob({ pattern, base, exclude, prefix }: GlobOptions): ContentLoader {
-  return sourceLoader({
+  const source: CollectionSource = {
     include: pattern,
     ...(base === undefined ? {} : { cwd: base }),
     ...(exclude === undefined ? {} : { exclude }),
     ...(prefix === undefined ? {} : { prefix }),
-  })
+  }
+  const loader: GlobLoader = { ...sourceLoader(source), [GLOB_SOURCE]: source }
+  return loader
 }

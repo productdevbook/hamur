@@ -128,6 +128,7 @@ import { warmup } from "./warmup.ts"
 import { createClientLoads } from "./client-loads.ts"
 import { createSourceCss } from "./source-css.ts"
 import { createPublicPatches } from "./public-patches.ts"
+import { namedDirs, unreadWarner, warnMissing } from "./named-dirs.ts"
 import { createSsrWorkers, ssrBuildConfig, type DevSocket, type DevSocketData } from "./ssr.ts"
 import { WHOLE_BUILD } from "./units.ts"
 import { createDevVirtual, RELOAD_ENDPOINT, type ReloadSocket, type ReloadSocketData } from "./virtual.ts"
@@ -137,9 +138,10 @@ import { ignoreOf, IGNORE_FILE } from "../scan/ignore.ts"
 import { EVENTS_FILES } from "../scan/events.ts"
 import {
   changedBetween,
+  existingDirs,
   FileSet,
-  isIgnored,
   isInside,
+  isWatched,
   snapshotFiles,
   watchFiles,
   wslPollNotice,
@@ -216,18 +218,6 @@ async function publicFile(publicFolders: string[], path: string): Promise<Static
     if (info?.isFile()) return { size: info.size, mtimeMs: info.mtimeMs, open: () => file }
   }
   return undefined
-}
-
-async function existingDirs(dirs: string[]): Promise<string[]> {
-  const found = await Promise.all(
-    dirs.map((dir) =>
-      stat(dir).then(
-        (info) => info.isDirectory(),
-        () => false,
-      ),
-    ),
-  )
-  return dirs.filter((_, index) => found[index])
 }
 
 function isLoopbackBind(hostname: string | undefined): boolean {
@@ -365,8 +355,14 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     ...moduleEventFiles,
     ...modulePolicyDirs,
   ]
-  const ignored = (file: string) => ignoreRules.ignored(file)
-  const startFiles = await snapshotFiles(startPaths, ignored)
+  const named = namedDirs(kitState(hamur).watchDirs, [
+    hamur.options.outputDir,
+    hamur.options.buildDir,
+    hamur.options.cacheDir,
+  ])
+  const extras = { named, unread: unreadWarner(rootDir) }
+  const ignored = (file: string, directory?: boolean) => ignoreRules.ignored(file, directory)
+  const startFiles = await snapshotFiles(startPaths, ignored, extras)
   await publicSources(hamur)
   const devHandlers = await loadDevHandlers(hamur)
 
@@ -1423,6 +1419,8 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     }
   }
 
+  warnMissing(named, rootDir, (dir) => isWatched(dir, rootDirs))
+
   let queue = Promise.resolve()
   watcher = watchFiles(
     [...rootDirs, ...(await existingDirs(publicFolders)), ...(await globDirsOutside()), ...modulePolicyDirs],
@@ -1459,11 +1457,10 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
     },
     ignored,
     poll === false ? undefined : poll,
+    extras,
   )
 
-  const outside = [...watchedFiles, ...moduleEventFiles].filter(
-    (file) => ![...rootDirs].some((dir) => isInside(file, dir) && !isIgnored(relative(dir, file))),
-  )
+  const outside = [...watchedFiles, ...moduleEventFiles].filter((file) => !isWatched(file, rootDirs))
   const outsideChanged = (file: string) => {
     queue = queue.then(() => handle([file])).catch(report)
   }
@@ -1481,7 +1478,7 @@ export async function runDev(options: RunnerOptions, embedded = false): Promise<
   // macOS fs.watch returns before FSEvents delivers; a save right after `Local:` must not be missed.
   if (!(await watcher.armed(WATCH_ARM_MS)) && options.debug)
     log(`The file watcher reported no probe within ${WATCH_ARM_MS / 1000} s; a save made now may be missed`)
-  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored))) {
+  for (const file of changedBetween(startFiles, await snapshotFiles(startPaths, ignored, extras))) {
     if (outside.includes(file)) outsideChanged(file)
     else watcher.notify(file)
   }

@@ -1337,9 +1337,25 @@ interface ServerPlugins {
 function useServerPlugins(): ServerPlugins
 ```
 
+### `addWatchDir`
+
+Makes a directory outside the app one that `hamur dev` watches, for files a module reads by itself. `files` are globs from `dir` for the files that count, where one that starts with `!` leaves files out (`["guide/**/*.md", "!guide/draft/**"]`); `*` and `**` enter no folder that starts with a dot, and without `files` every file counts. A file that counts, added, changed or removed, calls the [`dev:change`](/api-reference/hamur#devchange) hook, with `relative` from the app's root (`../docs/a.md`), and nothing restarts; `addWatchFile` is the call that restarts. `dir` is absolute or relative to the app's root. Below `dir`, `node_modules`, `.git`, `.hamur`, `.output`, `.data` and the output, build and cache directories are neither watched nor an input of the cache; temporary files are ignored, and [`devServer.watch.poll`](/dev-server#watching-with-polling) holds there too. A directory the watcher covers already, such as one inside the app, gets no second watch, and `dev:change` is called there for every file.
+
+`hamur build --watch` builds again on a change there, and with [`build.cache`](/build-output#buildcache-and-cachedir) an added, edited or removed file that counts is a miss, also in a directory inside the app. A folder there that cannot be read is a miss too. Give `files` where `dir` holds more than the module reads: each file that counts is hashed. `@hamur/content` calls it for the `cwd` of each source and the `base` of each `glob()` loader, with their globs. An adding call.
+
+A directory outside the app that is not there at the start logs once `addWatchDir: ../docs is not a directory; its files are seen once it is there` ([HAMUR_W1492](/errors/HAMUR_W1492)); one that is made later, or removed and made again, is watched within a second, with no restart. A folder that cannot be read logs once `../docs/private cannot be watched (EACCES), so its changes are not seen` ([HAMUR_W1493](/errors/HAMUR_W1493)) and the rest is watched.
+
+Errors: `hamur/kit: addWatchDir dir must be a non-empty string (got undefined)`, `hamur/kit: addWatchDir "../docs" files must be an array of non-empty strings`.
+
+```ts
+function addWatchDir(dir: string, options?: { files?: string[] }): void
+```
+
+@include samples/api/kit-watch-dir.ts
+
 ### `addWatchFile`
 
-`hamur dev` restarts when the file changes, as for an edit of `hamur.config.ts`, and logs `[hamur] <path> changed; restarting`. `path` is absolute or relative to the app's root; a file outside the app's directories is watched through its folder. `hamur build` ignores it.
+`hamur dev` restarts when the file changes, as for an edit of `hamur.config.ts`, and logs `[hamur] <path> changed; restarting`. `path` is absolute or relative to the app's root; a file outside the app's directories is watched through its folder. `hamur build` does not watch it, but with [`build.cache`](/build-output#buildcache-and-cachedir) the file is an input: a change of it is a miss.
 
 ```ts
 function addWatchFile(path: string): void
