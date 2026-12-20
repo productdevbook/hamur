@@ -35,7 +35,7 @@ function plugins(
 }
 
 const parse = (source: string, given: { remark?: MarkdownPlugin[]; rehype?: MarkdownPlugin[] }, warnings?: string[]) =>
-  parseMarkdownWith(source, { file: "post.md" }, plugins(given, warnings))
+  parseMarkdownWith("app", source, { file: "post.md" }, plugins(given, warnings))
 
 describe("the mdast and hast views convert back to the same Markdown AST", () => {
   const files = [
@@ -48,6 +48,7 @@ describe("the mdast and hast views convert back to the same Markdown AST", () =>
   for (const file of files) {
     test(file, async () => {
       const { ast } = await parseMarkdownWith(
+        "app",
         await Bun.file(`${FIXTURES}/${file}`).text(),
         { html: true, wikiLinks: true, headingLinks: "prepend", externalLinks: {}, highlight: false },
         undefined,
@@ -327,8 +328,8 @@ describe("running plugins", () => {
 
   test("without plugins parseMarkdown's AST is unchanged", async () => {
     const source = await Bun.file(`${FIXTURES}/post.md`).text()
-    expect((await parseMarkdownWith(source, { wikiLinks: true }, plugins({}))).ast).toEqual(
-      (await parseMarkdownWith(source, { wikiLinks: true }, undefined)).ast,
+    expect((await parseMarkdownWith("app", source, { wikiLinks: true }, plugins({}))).ast).toEqual(
+      (await parseMarkdownWith("app", source, { wikiLinks: true }, undefined)).ast,
     )
   })
 })

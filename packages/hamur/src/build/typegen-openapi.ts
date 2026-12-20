@@ -3,6 +3,7 @@ import { OPENAPI_NAME } from "../config/schema.ts"
 import { buildLogger } from "../log/index.ts"
 import type { OpenApiSource } from "../config/types.ts"
 import { diagnostic, DiagnosticError } from "../shared/diagnostics/index.ts"
+import { readYaml } from "../shared/yaml.ts"
 
 type Json = Record<string, unknown>
 
@@ -101,19 +102,21 @@ export function openApiCache(buildDir: string, name: string): string {
 }
 
 function parseDocument(name: string, text: string, yaml: boolean, shown: string): unknown {
-  try {
-    return yaml ? Bun.YAML.parse(text) : JSON.parse(text)
-  } catch (error) {
+  const fail = (message: string): never => {
     throw new DiagnosticError(
       "HAMUR_E1466",
-      diagnostic("HAMUR_E1466", {
-        name,
-        shown,
-        format: yaml ? "YAML" : "JSON",
-        message: error instanceof Error ? error.message : String(error),
-      }),
+      diagnostic("HAMUR_E1466", { name, shown, format: yaml ? "YAML" : "JSON", message }),
     )
   }
+  let read: ReturnType<typeof readYaml>
+  try {
+    if (!yaml) return JSON.parse(text)
+    read = readYaml(text, (part) => Bun.YAML.parse(part), "app")
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error))
+  }
+  if (read.flaw === undefined) return read.value
+  return fail(`${read.line === undefined ? "" : `line ${read.line}: `}it has ${read.flaw}`)
 }
 
 /** The one request of a type run; `hamur typegen` writes the result to `.hamur/openapi/<name>.json`. */

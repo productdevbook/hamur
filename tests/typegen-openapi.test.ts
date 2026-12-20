@@ -310,6 +310,11 @@ describe("the errors of a document", () => {
       fetchOpenApi("petstore", "https://petstore.test/x.json", async () => new Response("{")),
     ).rejects.toThrow("HAMUR_E1466 typescript.openapi.petstore: https://petstore.test/x.json is not valid JSON:")
     await expect(
+      fetchOpenApi("petstore", "https://petstore.test/x.yaml", async () => new Response("a: 1\nb: &b [*b]\n")),
+    ).rejects.toThrow(
+      "https://petstore.test/x.yaml is not valid YAML: line 2: it has the alias *b, which makes a cycle",
+    )
+    await expect(
       fetchOpenApi("petstore", "https://petstore.test/x", async () => {
         throw new Error("offline")
       }),

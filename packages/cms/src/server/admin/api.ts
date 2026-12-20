@@ -50,10 +50,19 @@ import { unsavedFields } from "../props.ts"
 import { isSingleton, SINGLETON_ID } from "../singletons.ts"
 import { previewLink } from "../preview.ts"
 import { below, inAdmin } from "../request.ts"
-import { NOT_A_MEMBER, adminAccess, allow, allows, allowsEach, scopesOf, type CmsAction } from "./access.ts"
+import {
+  NOT_A_MEMBER,
+  SITE_ACTIONS,
+  adminAccess,
+  allow,
+  allows,
+  allowsEach,
+  scopesOf,
+  type CmsAction,
+} from "./access.ts"
 import { checkExtensions, checkTheme, fieldTypes } from "./extensions.ts"
 import { urlPath } from "../paths.ts"
-import { draftsReader, readableDrafts } from "../drafts.ts"
+import { draftsReader, hidesDrafts, readableDrafts } from "../drafts.ts"
 import { checkFeeds } from "../feeds.ts"
 import {
   addDomain,
@@ -895,11 +904,23 @@ async function platform(event: HamurEvent, deps: AdminDeps, user: string, id: st
   return answerMessage(404, "Not Found")
 }
 
-/** `exports`: the archives of the site, for a member who may change its settings. */
+/** Throws the 403 of a member who may not see elsewhere in the admin all that an export holds. */
+async function allowExport(event: HamurEvent, db: Database, tenant: string): Promise<void> {
+  await allow(event, tenant, "Cms::settings")
+  const refuse = (action: CmsAction, what: string) =>
+    createError({ status: 403, message: `An export holds all of the site, and you may not do ${action} on ${what}` })
+  const actions = ["Cms::read", ...SITE_ACTIONS] as const
+  const allowed = await Promise.all(actions.map((action) => allows(event, tenant, action)))
+  const missing = actions.find((_, index) => !allowed[index])
+  if (missing) throw refuse(missing, "it")
+  if (await hidesDrafts(event, db, tenant)) throw refuse("Cms::readDrafts", "each of its entries")
+}
+
+/** `exports`: the archives of the site, for a member who may see all they hold and change its settings. */
 async function exportsOfSite(event: HamurEvent, deps: AdminDeps, tenant: string): Promise<Response> {
   const { method } = event.request
   if (!deps.exports || (method !== "GET" && method !== "POST")) return answerMessage(404, "Not Found")
-  await allow(event, tenant, "Cms::settings")
+  await allowExport(event, deps.db(), tenant)
   return method === "GET" ? answer(await listExports(event, deps)) : answer(await makeExport(event, deps), 202)
 }
 

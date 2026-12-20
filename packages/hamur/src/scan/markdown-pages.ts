@@ -51,7 +51,7 @@ export function metaExport(meta: Record<string, unknown>): string {
 
 /** What the scan reads of a Markdown page in place of its text: the `meta` export its page module has. */
 export function markdownMetaSource(source: string, shown: string): string {
-  const { frontmatter } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)
+  const { frontmatter } = splitFrontmatter("app", source, (text) => Bun.YAML.parse(text), shown)
   return metaExport(markdownPageMeta(frontmatter, shown))
 }
 
@@ -82,7 +82,7 @@ function mdxEsm(body: string): string {
 /** The ESM of an MDX file, its frontmatter left out unread, scanned; `undefined` when it does not parse, which MDX's own compile reports. */
 function scanMdxEsm(source: string): ReturnType<Bun.Transpiler["scan"]> | undefined {
   try {
-    return esmScanner.scan(mdxEsm(splitFrontmatter(source, () => ({})).body))
+    return esmScanner.scan(mdxEsm(splitFrontmatter("app", source, () => ({})).body))
   } catch {
     return undefined
   }
@@ -93,7 +93,7 @@ export const mdxExportNames = (source: string): string[] => scanMdxEsm(source)?.
 
 /** An MDX page's `meta` export as for a Markdown page; an `export const meta` of its own, outside a code block, fails. */
 export function mdxMetaSource(source: string, shown: string): string {
-  const { frontmatter } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)
+  const { frontmatter } = splitFrontmatter("app", source, (text) => Bun.YAML.parse(text), shown)
   if (mdxExportNames(source).includes("meta"))
     throw new ScanError("HAMUR_E1266", diagnostic("HAMUR_E1266", {}), {
       at: shown,

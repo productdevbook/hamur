@@ -124,7 +124,12 @@ describe("the CommonMark corpus holds no form", () => {
     .sort()) {
     test(file, async () => {
       const source = await Bun.file(`${CORPUS}/${file}`).text()
-      const scanned = prepass(source, { html: true, frontmatter: {}, parseYaml: (text) => Bun.YAML.parse(text) })
+      const scanned = prepass(source, {
+        trust: "app",
+        html: true,
+        frontmatter: {},
+        parseYaml: (text) => Bun.YAML.parse(text),
+      })
       expect(scanned.parts.length).toBe(1)
       expect(typeof scanned.parts[0]).toBe("string")
       expect(scanned.inline).toEqual([])
@@ -267,6 +272,7 @@ describe("errors", () => {
   test("a binding path the frontmatter lacks renders as nothing and warns once", async () => {
     const warn = mock((_message: string) => {})
     const document = await parseMarkdownWith(
+      "app",
       "---\na: 1\n---\nx {{ $doc.autor }}{{ $doc.autor }} {{ $doc.a }}\n",
       { file: "post.md" },
       { remark: [], rehype: [], warn },
@@ -346,7 +352,7 @@ describe("review fixes", () => {
   })
 
   const scan = (source: string) =>
-    prepass(source, { file: "post.md", frontmatter: { a: 1 }, parseYaml: (text) => Bun.YAML.parse(text) })
+    prepass(source, { trust: "app", file: "post.md", frontmatter: { a: 1 }, parseYaml: (text) => Bun.YAML.parse(text) })
   const quick = (source: string): void => {
     const started = performance.now()
     scan(source)

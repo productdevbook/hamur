@@ -5,6 +5,7 @@ import { HAMUR_E1300 } from "../shared/diagnostics/build/HAMUR_E1300.ts"
 import { HAMUR_E1322 } from "../shared/diagnostics/build/HAMUR_E1322.ts"
 import { HAMUR_E1323 } from "../shared/diagnostics/build/HAMUR_E1323.ts"
 import { HAMUR_E1348 } from "../shared/diagnostics/build/HAMUR_E1348.ts"
+import { DEPTH_MAX, isTooDeep, readYaml, type YamlRead, type YamlTrust } from "../shared/yaml.ts"
 import { at, atOf } from "./frontmatter.ts"
 import { MARKDOWN_TAGS } from "./nodes.ts"
 import { FENCE_MARK, INLINE_CLOSE, INLINE_OPEN, fenceMeta, type FenceMeta } from "./walk.ts"
@@ -46,6 +47,8 @@ export interface PrepassOptions {
   autolinks?: Autolinks
   frontmatter: Record<string, unknown>
   parseYaml(text: string): unknown
+  /** Who wrote the document, whose blocks share what its aliases may stand for. */
+  trust: YamlTrust
   warn?(message: string): void
 }
 
@@ -553,9 +556,9 @@ function nextWhere(lines: Line[], test: (line: Line) => boolean): number[] {
 }
 
 function yamlProps(text: string, index: number, shown: string, options: PrepassOptions): MdProps {
-  let value: unknown
+  let read: YamlRead
   try {
-    value = options.parseYaml(text)
+    read = readYaml(text, options.parseYaml, options.trust)
   } catch (error) {
     throw new DiagnosticError(
       HAMUR_E1323,
@@ -563,6 +566,13 @@ function yamlProps(text: string, index: number, shown: string, options: PrepassO
       atOf(at(options.file, index + 1)),
     )
   }
+  if (read.flaw !== undefined)
+    throw new DiagnosticError(
+      HAMUR_E1323,
+      { component: shown, problem: `have ${read.flaw}` },
+      atOf(at(options.file, index + 1 + (read.line ?? 0))),
+    )
+  const { value } = read
   if (value === null || value === undefined) return {}
   if (typeof value !== "object" || Array.isArray(value)) {
     throw new DiagnosticError(
@@ -615,11 +625,14 @@ function attributeList(text: string, fail: (subject: string, problem: string) =>
         if (!value) return undefined
         const written = value[1] ?? value[2] ?? value[3]!
         if (json) {
+          let parsed: unknown
           try {
-            props[name] = JSON.parse(written) as MdProps[string]
+            parsed = JSON.parse(written)
           } catch {
             fail(`:${name}${value[0]}:`, "not JSON")
           }
+          if (isTooDeep(parsed)) fail(`:${name}`, `nests more than ${DEPTH_MAX} levels deep`)
+          props[name] = parsed as MdProps[string]
         } else {
           props[name] = written
         }

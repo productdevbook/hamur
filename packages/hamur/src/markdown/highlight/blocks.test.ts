@@ -92,7 +92,7 @@ test("the hook gets the block and its result is in the AST: a node, HTML, or und
   const seen: HighlightBlock[] = []
   const results: unknown[] = [["span", { class: "mine" }, "a"], "<b>c</b>", undefined]
   const source = "```ts [x.ts] {1}\na\n```\n\n```css\nc\n```\n\n```js\nlet\n```\n"
-  const { ast } = await parseMarkdownWith(source, { file: "post.md" }, undefined, (block) => {
+  const { ast } = await parseMarkdownWith("app", source, { file: "post.md" }, undefined, (block) => {
     seen.push(block)
     return results[seen.length - 1] as never
   })
@@ -119,11 +119,11 @@ test("the hook gets the block and its result is in the AST: a node, HTML, or und
 test("a hook that throws or returns another type fails with the fence's line", async () => {
   const source = "# T\n\n```ts\na\n```\n"
   await expect(
-    parseMarkdownWith(source, { file: "post.md" }, undefined, () => {
+    parseMarkdownWith("app", source, { file: "post.md" }, undefined, () => {
       throw new Error("boom")
     }),
   ).rejects.toThrow("post.md:3: markdown:highlight failed: boom")
-  await expect(parseMarkdownWith(source, { file: "post.md" }, undefined, () => 42 as never)).rejects.toThrow(
+  await expect(parseMarkdownWith("app", source, { file: "post.md" }, undefined, () => 42 as never)).rejects.toThrow(
     "post.md:3: HAMUR_E1318 markdown:highlight returned number; return a Markdown AST node, an HTML string or undefined",
   )
 })
@@ -131,6 +131,7 @@ test("a hook that throws or returns another type fails with the fence's line", a
 test("a highlighted line beyond the block is a warning and is ignored", async () => {
   const warnings: string[] = []
   const { ast } = await parseMarkdownWith(
+    "app",
     "```ts {1,9}\na\n```\n",
     { file: "post.md" },
     { remark: [], rehype: [], warn: (message) => warnings.push(message) },
@@ -157,6 +158,7 @@ test("five thousand repeated line ranges over a long block take time for the lin
 test("a line range holds at most one line more than the block, so a short list never grows into thousands of lines", async () => {
   const warnings: string[] = []
   const { ast } = await parseMarkdownWith(
+    "app",
     "```ts {2-99999}\na\nb\n```\n",
     { file: "post.md" },
     { remark: [], rehype: [], warn: (message) => warnings.push(message) },
@@ -174,6 +176,7 @@ const WHOLE =
 
 test("an HTML string that is one pre replaces the block's pre, its attributes become props, and the source stays its text", async () => {
   const { ast } = await parseMarkdownWith(
+    "app",
     "```ts [x.ts] {1}\na < b\n```\n",
     { file: "post.md" },
     undefined,
@@ -197,13 +200,19 @@ test("an HTML string that is one pre replaces the block's pre, its attributes be
 })
 
 test("an HTML string pre without a code keeps its content as the html child of code", async () => {
-  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => '<pre class="x"><b>a</b></pre>')
+  const { ast } = await parseMarkdownWith(
+    "app",
+    "```ts\na\n```\n",
+    {},
+    undefined,
+    () => '<pre class="x"><b>a</b></pre>',
+  )
   expect(ast[2]).toEqual(["pre", { language: "ts", class: "x" }, ["code", {}, ["html", { text: "a\n" }, "<b>a</b>"]]])
 })
 
 test("an HTML string that is more than one pre, or has text around it, goes inside code as before", async () => {
   for (const html of ["<pre>a</pre><pre>b</pre>", "x<pre>a</pre>", "<pre>a</pre>x", "<pre>a"]) {
-    const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => html)
+    const { ast } = await parseMarkdownWith("app", "```ts\na\n```\n", {}, undefined, () => html)
     expect(ast[2]).toEqual(["pre", { language: "ts" }, ["code", {}, ["html", { text: "a\n" }, html]]])
   }
 })
@@ -212,7 +221,7 @@ test("a pre element or a root with one pre from the hook replaces the block's pr
   const code = ["code", {}, ["span", { class: "line" }, "a"]]
   const pre = ["pre", { class: "shiki", style: "color:red", language: "text" }, code]
   for (const result of [pre, ["root", {}, pre], ["root", {}, "\n", pre, "\n"]]) {
-    const { ast } = await parseMarkdownWith("```ts {1}\na\n```\n", {}, undefined, () => result as never)
+    const { ast } = await parseMarkdownWith("app", "```ts {1}\na\n```\n", {}, undefined, () => result as never)
     expect(ast[2]).toEqual([
       "pre",
       { language: "text", highlights: [1], meta: "{1}", class: "shiki", style: "color:red" },
@@ -226,13 +235,13 @@ test("a root with a pre and more, or a node that is not a pre, goes inside code 
     ["pre", {}, ["code", {}, "a"]],
     ["p", {}, "b"],
   ]
-  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => ["root", {}, ...rest] as never)
+  const { ast } = await parseMarkdownWith("app", "```ts\na\n```\n", {}, undefined, () => ["root", {}, ...rest] as never)
   expect(ast[2]).toEqual(["pre", { language: "ts" }, ["code", {}, ...(rest as never[])]])
 })
 
 test("a pre string with more after its code stays whole inside code, and one with several code elements is refused", async () => {
   const html = '<pre class="x"><code>a</code><button>Copy</button></pre>'
-  const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => html)
+  const { ast } = await parseMarkdownWith("app", "```ts\na\n```\n", {}, undefined, () => html)
   expect(ast[2]).toEqual([
     "pre",
     { language: "ts", class: "x" },
@@ -240,6 +249,7 @@ test("a pre string with more after its code stays whole inside code, and one wit
   ])
   await expect(
     parseMarkdownWith(
+      "app",
       "```ts\na\n```\n",
       { file: "post.md" },
       undefined,
@@ -250,7 +260,7 @@ test("a pre string with more after its code stays whole inside code, and one wit
 
 test("language-<lang> stays beside a class the hook's code has", async () => {
   for (const result of ['<pre><code class="hljs">a</code></pre>', ["pre", {}, ["code", { class: "hljs" }, "a"]]]) {
-    const { ast } = await parseMarkdownWith("```ts\na\n```\n", {}, undefined, () => result as never)
+    const { ast } = await parseMarkdownWith("app", "```ts\na\n```\n", {}, undefined, () => result as never)
     expect((ast[2] as [string, unknown, [string, { class: string }]])[2][1].class).toBe("language-ts hljs")
   }
 })
@@ -265,7 +275,7 @@ test("a pre from the hook that holds anything but one code fails with the fence'
     ["pre", {}, ["code", {}, "a"], ["code", {}, "b"]],
     ["root", {}, ["pre", {}, ["span", {}, "a"]]],
   ])
-    await expect(parseMarkdownWith(source, { file: "post.md" }, undefined, () => result as never)).rejects.toThrow(
-      message,
-    )
+    await expect(
+      parseMarkdownWith("app", source, { file: "post.md" }, undefined, () => result as never),
+    ).rejects.toThrow(message)
 })

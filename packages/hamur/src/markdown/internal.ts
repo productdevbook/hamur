@@ -13,6 +13,8 @@ export type {
   CrdtVersion,
   CrdtWritten,
 } from "../shared/crdt.ts"
+export { readYaml } from "../shared/yaml.ts"
+export type { YamlRead, YamlTrust } from "../shared/yaml.ts"
 export { markdownView } from "./view.ts"
 export type { MdView } from "./view.ts"
 export { isMarkdownComponent, isMarkdownNode, isMdElement, markdownNodes, MARKDOWN_TAGS, MARKER_TAGS } from "./nodes.ts"
