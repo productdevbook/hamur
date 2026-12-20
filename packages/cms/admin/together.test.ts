@@ -373,6 +373,22 @@ test("changes somebody stored in the name of a tab stand, and what was typed the
   expect(texts()).toEqual(["Hello Ada!", "Bye forged"])
 })
 
+test("what was typed stays when somebody stores it without what its site had read, where it does nothing", async () => {
+  const { open, stored, write, texts } = entry("Hello")
+  const ada = open("Ada")
+  await calm()
+  ada.type(0, " Ada")
+  const changes = ada.together.unsaved().changes.map(({ d: _, ...one }) => one as CrdtOp)
+  expect(write(1, { form: 1, doc: "first", changes }).ok).toBe(true)
+  expect(texts()).toEqual(["Hello"])
+  ada.opens(false)
+  await calm()
+  expect([ada.texts, ada.together.unsaved().changes.length > 0]).toEqual([["Hello Ada"], true])
+  ada.version = stored.version
+  expect(await ada.save()).toBe(true)
+  expect(texts()).toEqual(["Hello Ada"])
+})
+
 test("a tab takes no change of another's site, of its own or of the server from a message, nor one of who left without the seal it came with", async () => {
   const { open, deliver, sent, stored } = entry("Hello")
   const [ada, bob, cy] = [open("Ada"), open("Bob"), open("Cy")]

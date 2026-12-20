@@ -357,8 +357,12 @@ export function isSavedProp(tag: string, name: string, value: unknown): boolean 
   if (name === "__proto__" || ((isBlock || tag === "span") && !PROP.test(name))) return false
   if (TEXT_PROPS[tag]?.includes(name) && typeof value !== "string") return false
   if (outgrows(value, DEPTH_MAX) || (!isBlock && contentProblem([tag, { [name]: value }] as MdElement))) return false
-  for (const { node } of elementsOf(value))
-    if (isRoot(node) ? documentProblem(node, []) : !isComponent(node[0]) && contentProblem(node)) return false
+  for (const { node } of elementsOf(value)) {
+    if (isRoot(node)) {
+      const nodes = node.slice(2) as MdNode[]
+      if (documentProblem(node, []) || !nodes.every((one) => typeof one === "string" || isSavedNode(one))) return false
+    } else if (!isComponent(node[0]) && contentProblem(node)) return false
+  }
   return true
 }
 

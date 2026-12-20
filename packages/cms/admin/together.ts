@@ -180,16 +180,19 @@ const sorted = (value: unknown) =>
     isRecord(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one,
   )
 
-/** What each stamp of a change says; a site that types on may have the same stamps in longer or shorter changes. */
+/**
+ * What each stamp of a change says; a site that types on may have the same stamps in longer or shorter changes. What its site had read is
+ * said with the first one, as a change that names what it did not read does nothing.
+ */
 function* stampsOf(op: CrdtOp): Generator<[unit: string, says: string]> {
-  const { s, l, p: _p, d: _d, ...rest } = op
-  if (op.k !== "add") return void (yield [`${l}@${s}`, sorted(rest)])
+  const { s, l, p: _p, d = {}, ...rest } = op
+  if (op.k !== "add") return void (yield [`${l}@${s}`, sorted([rest, d])])
   let stamp = l
   let at: unknown = op.at
   for (const piece of op.u)
     for (const one of typeof piece === "string" ? [...piece] : [piece]) {
       const unit = `${stamp++}@${s}`
-      yield [unit, sorted([at, one, op.m ?? null])]
+      yield [unit, sorted([at, one, op.m ?? null, stamp === l + 1 ? d : {}])]
       at = [unit, 1]
     }
 }
@@ -555,13 +558,10 @@ export class Together {
     const lacks = this.#document.since(higher(known, this.#stored.version))
     const own = changesIn(lacks.filter(({ s }) => this.#isOwn(s)))
     const left = this.#isFirst(from) ? this.#leftBehind(higher(known, this.#stored.version)) : []
-    const others = partsOf(left, ({ changes }) => changes)
-    for (let at = 0; at < Math.max(own.length, others.length); at++)
-      this.#say({
-        answer: true,
-        ...(own[at]?.length ? { changes: own[at]! } : {}),
-        ...(others[at]?.length ? { relayed: others[at]! } : {}),
-      })
+    for (const changes of own) this.#say({ answer: true, ...(changes.length ? { changes } : {}) })
+    // Each was as much as a message holds already, so one's own do not go with them.
+    for (const relayed of partsOf(left, ({ changes }) => changes))
+      if (relayed.length) this.#say({ answer: true, relayed })
   }
 
   /** Reads the rows after those that are here. `told` is the version somebody said there is. */

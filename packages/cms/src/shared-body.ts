@@ -128,7 +128,7 @@ export function spansOf(nodes: readonly MdNode[], around: Readonly<Record<string
       last = undefined
       return [{ atom: node, marks: around }]
     }
-    const key = jsonOf([tag, props])
+    const key = canonical([tag, props])
     // Two links side by side are two, where the marks of their texts would make them one.
     const part: number = last?.key === key ? 1 - last.part : 0
     last = { key, part }
