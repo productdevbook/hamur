@@ -8,7 +8,7 @@ import type { HamurConfig } from "../config/types.ts"
 import { stringify } from "../shared/serialize.ts"
 import { createEvent } from "../server/event.ts"
 import { setRequestScopedFlights } from "../server/in-flight.ts"
-import { presence } from "../server/presence.ts"
+import { presence, presenceMembers } from "../server/presence.ts"
 import { HamurError } from "../app/error.ts"
 import {
   publish,
@@ -2635,6 +2635,10 @@ describe("presence on cloudflare joins the list the HamurWebSocket object holds"
           fetch: async () => new Response(null),
           publish: async () => {},
           subscribe: async () => new ReadableStream<Uint8Array>(),
+          presenceMembers: async (topic: string) => {
+            if (topic === "unreachable") throw new Error("Network connection lost.")
+            return object.presenceMembers(topic)
+          },
           leavePresence: async (key: string) => {
             left.push(key)
             object.leavePresence(key)
@@ -2657,6 +2661,8 @@ describe("presence on cloudflare joins the list the HamurWebSocket object holds"
     expect((await lists.next()).value).toEqual([{ id: "ada" }])
     const bob = listsOf(object.presence("room", { id: "bob" }))
     expect((await lists.next()).value).toEqual([{ id: "ada" }, { id: "bob" }])
+    expect(await presenceMembers("room")).toEqual([{ id: "ada" }, { id: "bob" }])
+    expect(await presenceMembers("unreachable")).toBeUndefined()
     stop.abort()
     expect(await lists.next()).toEqual({ done: true, value: undefined })
     await Bun.sleep(10)
@@ -2683,5 +2689,12 @@ describe("presence on cloudflare joins the list the HamurWebSocket object holds"
     expect(() => presence("room", { id: "ada" }, { signal: new AbortController().signal })).toThrow(
       new DiagnosticError(HAMUR_E2155, {}),
     )
+    expect(await presenceMembers("room")).toBeUndefined()
+  })
+
+  test("without the binding presenceMembers has no list to read", async () => {
+    const worker = serve(handler, {})
+    await worker.fetch(new Request("http://x/"), {})
+    expect(await presenceMembers("room")).toBeUndefined()
   })
 })

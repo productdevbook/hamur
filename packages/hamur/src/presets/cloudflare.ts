@@ -8,11 +8,13 @@ import { reportError, useLogger, type HamurEvent, type Upgrade } from "../server
 import { errorJson } from "../server/handler.ts"
 import { setRequestScopedFlights } from "../server/in-flight.ts"
 import {
+  PRESENCE_ANSWER,
   presenceFull,
   PresenceTopics,
   readPresence,
   setPresenceSource,
   type PresenceMember,
+  type PresenceReader,
   type PresenceSource,
 } from "../server/presence.ts"
 import type { ServerHooks } from "../server/plugin.ts"
@@ -136,6 +138,7 @@ interface SocketObjectStub {
   subscribe(topic: string): Promise<ReadableStream<Uint8Array>>
   presence(topic: string, member: PresenceMember, key: string): Promise<ReadableStream<Uint8Array>>
   leavePresence(key: string): Promise<void>
+  presenceMembers(topic: string): Promise<PresenceMember[]>
 }
 
 interface DurableObjectNamespace {
@@ -294,6 +297,23 @@ const presenceInObject: PresenceSource = (topic, member, push, end) => {
     } catch {
       // the request's context is over; the leave is already sent
     }
+  }
+}
+
+/** `presenceMembers` on `"durable"` asks the RPC of the `"hamur"` object, which keeps the only lists; `undefined` without the binding, and when the object fails or does not answer in time. */
+const readInObject: PresenceReader = async (topic) => {
+  const namespace = socketNamespace(isolateEnv)
+  if (!namespace) return undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      namespace.get(namespace.idFromName(DEFAULT_OBJECT)).presenceMembers(topic),
+      new Promise<undefined>((resolve) => (timer = setTimeout(resolve, PRESENCE_ANSWER, undefined))),
+    ])
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -555,6 +575,7 @@ export interface SocketObject {
   subscribe(topic: string): ReadableStream<Uint8Array>
   presence(topic: string, member: PresenceMember, key?: string): ReadableStream<Uint8Array>
   leavePresence(key: string): void
+  presenceMembers(topic: string): Promise<PresenceMember[]>
 }
 
 /**
@@ -807,6 +828,12 @@ export function socketObject(
     leavePresence(key: string): void {
       this.#leaves.get(key)?.()
     }
+
+    /** RPC; this object's list of `topic`, for a reader that does not join. */
+    presenceMembers(topic: string): Promise<PresenceMember[]> {
+      checkTopic(topic)
+      return this.#presence.members(topic)
+    }
   }
 }
 
@@ -861,7 +888,8 @@ export default function serve(handler: WorkersHandler, options: CloudflareEntryO
   const workerSockets = socketHandlers()
   addPublisher(websocket === "worker" ? refuseTopics : publishToObject)
   setTopicSource(websocket === "worker" ? refuseTopics : subscribeToObject)
-  setPresenceSource(websocket === "worker" ? refuseTopics : presenceInObject)
+  if (websocket === "worker") setPresenceSource(refuseTopics, async () => undefined)
+  else setPresenceSource(presenceInObject, readInObject)
 
   return {
     async fetch(request: Request, env?: unknown, ctx?: ExecutionContext): Promise<Response> {

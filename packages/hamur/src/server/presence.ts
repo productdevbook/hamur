@@ -10,6 +10,8 @@ export interface PresenceMember {
 /** How often an instance sends its members of a topic to the others, and how long after its last one they are dropped. */
 export const PRESENCE_REFRESH = 15_000
 export const PRESENCE_EXPIRY = 45_000
+/** How long `members` waits for the other instances' members; one that has not answered by then is left out. */
+export const PRESENCE_ANSWER = 500
 /** The most members a topic holds. */
 export const MAX_MEMBERS = 1000
 
@@ -38,10 +40,11 @@ export type PresenceDelay = (ms: number, run: () => void) => () => void
 /**
  * What `server.pubsub` registers: `send` carries this instance's members of a topic to the others (`sync` asks them to answer
  * with theirs at once); `use` says the instance gained its first member of a topic or lost its last. Once the instance listens on a
- * topic it gained, and again after each reconnect, the relay calls `ready(topic)`, which sends the members with `sync`.
+ * topic it gained, and again after each reconnect, the relay calls `ready(topic)`, which sends the members with `sync`. `send`
+ * resolves with how many other instances listen on the topic, when the relay can tell.
  */
 export interface PresenceRelay {
-  send(topic: string, members: PresenceMember[], sync: boolean): void
+  send(topic: string, members: PresenceMember[], sync: boolean): void | Promise<number | undefined>
   use(topic: string, used: boolean): void
 }
 
@@ -55,11 +58,28 @@ interface Remote {
   cancel: () => void
 }
 
+/** The instances that answered the last `sync` of a topic, and how many were asked: `Infinity` until the relay says. */
+interface Answers {
+  heard: Set<string>
+  asked: number
+}
+
 interface TopicState {
   sessions: Set<Session>
   remote: Map<string, Remote>
   shown: PresenceMember[]
+  answers: Answers
+  /** The calls of `members` that wait for the answers. */
+  readers: Set<() => void>
 }
+
+const newState = (): TopicState => ({
+  sessions: new Set(),
+  remote: new Map(),
+  shown: [],
+  answers: { heard: new Set(), asked: Infinity },
+  readers: new Set(),
+})
 
 const timeoutDelay: PresenceDelay = (ms, run) => {
   const timer = setTimeout(run, ms)
@@ -105,7 +125,7 @@ export class PresenceTopics {
     this.#delay = delay
   }
 
-  /** The topics that have a member here. */
+  /** The topics that have a member or a reader here. */
   get size(): number {
     return this.#topics.size
   }
@@ -123,7 +143,7 @@ export class PresenceTopics {
       if (list.length >= MAX_MEMBERS && !list.some((held) => held.id === member.id)) throw presenceFull(topic)
     }
     const fresh = !state
-    state ??= { sessions: new Set(), remote: new Map(), shown: [] }
+    state ??= newState()
     if (fresh) this.#topics.set(topic, state)
     const session: Session = { member, push }
     state.sessions.add(session)
@@ -158,6 +178,38 @@ export class PresenceTopics {
     }
     if (sync) this.#announce(topic, state, false)
     this.#changed(state)
+    state.answers.heard.add(instance)
+    this.#settle(state)
+  }
+
+  /**
+   * The list of `topic` for a reader that does not join it. With a relay and no list kept here yet, it asks the other instances and
+   * waits for their answers, `PRESENCE_ANSWER` at most.
+   */
+  async members(topic: string): Promise<PresenceMember[]> {
+    const held = this.#topics.get(topic)
+    if (!this.#relay || (held && this.#isWhole(held))) return held ? this.#list(held) : []
+    const state = held ?? newState()
+    const whole = new Promise<void>((resolve) => {
+      const done = () => {
+        cancel()
+        state.readers.delete(done)
+        resolve()
+      }
+      const cancel = this.#delay(PRESENCE_ANSWER, () => {
+        state.answers.asked = 0
+        this.#settle(state)
+      })
+      state.readers.add(done)
+    })
+    if (!held) {
+      this.#topics.set(topic, state)
+      this.#relay.use(topic, true)
+    }
+    await whole
+    const list = this.#list(state)
+    if (!state.sessions.size && !state.readers.size && this.#topics.get(topic) === state) this.#drop(topic, state)
+    return list
   }
 
   /** Called by `server.pubsub` at start, and with nothing at its close, which drops the other instances' members. */
@@ -168,6 +220,8 @@ export class PresenceTopics {
     for (const [topic, state] of this.#topics) {
       for (const { cancel } of state.remote.values()) cancel()
       state.remote.clear()
+      state.answers = { heard: new Set(), asked: next ? Infinity : 0 }
+      this.#settle(state)
       next?.use(topic, true)
       this.#changed(state)
     }
@@ -177,20 +231,39 @@ export class PresenceTopics {
   /** Called by the relay once the instance listens on `topic`: sends this instance's members and asks the others for theirs. */
   ready(topic: string): void {
     const state = this.#topics.get(topic)
-    if (state) this.#announce(topic, state, true)
+    if (!state) return
+    const answers: Answers = { heard: new Set(), asked: Infinity }
+    state.answers = answers
+    void Promise.resolve(this.#announce(topic, state, true)).then((others) => {
+      if (others === undefined) return
+      answers.asked = others
+      this.#settle(state)
+    })
   }
 
   #leave(topic: string, state: TopicState, session: Session): void {
     state.sessions.delete(session)
-    if (state.sessions.size) {
+    if (state.sessions.size || state.readers.size) {
       this.#announce(topic, state, false)
       this.#changed(state)
       return
     }
+    this.#relay?.send(topic, [], false)
+    this.#drop(topic, state)
+  }
+
+  #isWhole({ answers }: TopicState): boolean {
+    return answers.heard.size >= answers.asked
+  }
+
+  #settle(state: TopicState): void {
+    if (this.#isWhole(state)) for (const done of [...state.readers]) done()
+  }
+
+  #drop(topic: string, state: TopicState): void {
     this.#topics.delete(topic)
     for (const { cancel } of state.remote.values()) cancel()
     state.remote.clear()
-    this.#relay?.send(topic, [], false)
     this.#relay?.use(topic, false)
     if (!this.#topics.size) {
       this.#stopRefresh?.()
@@ -208,8 +281,8 @@ export class PresenceTopics {
     return [...members.values()].sort(byId)
   }
 
-  #announce(topic: string, state: TopicState, sync: boolean): void {
-    this.#relay?.send(topic, this.#list(state, false), sync)
+  #announce(topic: string, state: TopicState, sync: boolean): void | Promise<number | undefined> {
+    return this.#relay?.send(topic, this.#list(state, false), sync)
   }
 
   /** Pushes the list to every session when it changed, and to `joined` whatever it is; one array for all, which a reader copies. */
@@ -258,11 +331,16 @@ export type PresenceSource = (
 
 const localSource: PresenceSource = (topic, member, push) => processTopics.join(topic, member, push)
 
+/** How `presenceMembers` reads the list of a topic; `undefined` when no list is kept or it cannot be reached. */
+export type PresenceReader = (topic: string) => Promise<PresenceMember[] | undefined>
+
 let presenceSource: PresenceSource | undefined
+let presenceReader: PresenceReader = (topic) => processTopics.members(topic)
 
 /** Called by a preset whose `presence` joins elsewhere than this process: cloudflare, the `"hamur"` object or the refusal. */
-export function setPresenceSource(source: PresenceSource | undefined): void {
+export function setPresenceSource(source: PresenceSource, reader: PresenceReader): void {
   presenceSource = source
+  presenceReader = reader
 }
 
 const READ_DONE: IteratorReturnResult<undefined> = { done: true, value: undefined }
@@ -353,4 +431,10 @@ export function presence<M extends { id: string; data?: unknown }>(
   if (refused) throw refused
   const source = presenceSource ?? localSource
   return readPresence<M>(options.signal, (push, end) => source(topic, member, push, end))
+}
+
+/** The members of `topic` now, for a reader that does not join; `undefined` on a preset that keeps no lists, and while the list cannot be reached. */
+export async function presenceMembers(topic: string): Promise<PresenceMember[] | undefined> {
+  checkTopic(topic)
+  return presetRefusal() ? undefined : presenceReader(topic)
 }
