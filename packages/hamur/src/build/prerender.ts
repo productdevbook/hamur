@@ -472,6 +472,9 @@ function envFailure(error: unknown): never {
   throw error
 }
 
+/** The fallback document, which a static host answers an address without a file of its own with. */
+export const FALLBACK_FILE = "200.html"
+
 /** The SPA shell for `200.html`: a rendered document with an empty root and a config-only payload. */
 export function shellDocument(
   html: string,
@@ -1945,7 +1948,7 @@ async function prerenderRoutes(
       options.app.spaLoader.html ? options.app.spaLoader : undefined,
       options.appId,
     )
-    if (shell) await write("200.html", shell, "the generated one is not written")
+    if (shell) await write(FALLBACK_FILE, shell, "the generated one is not written")
     for (const status of errorPageStatuses(options.prerender.errorPages, (message) =>
       log.warn(diagnostic("HAMUR_W1214", message)),
     )) {

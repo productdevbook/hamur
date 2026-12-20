@@ -20,6 +20,8 @@ export interface ServiceWorkerManifest {
   immutable: ServiceWorkerFile[]
   publicFiles: ServiceWorkerFile[]
   prerendered: ServiceWorkerFile[]
+  /** `200.html` of a static build with `ssr: false`, for `precache()` alone: the module does not export it. */
+  fallback?: ServiceWorkerFile
 }
 
 /** The types of `.hamur/types-sw/service-worker.d.ts`. */
@@ -28,7 +30,7 @@ export const SERVICE_WORKER_DECLARATION = `declare module "${SERVICE_WORKER_MODU
   export interface ServiceWorkerFile { url: string; revision: string; size: number }
   export const buildId: string;
   export const baseURL: string;
-  /** 16 hex of SHA-256 over \`buildId\` and every listed file's \`url\` and \`revision\`; changes when any of them changes. */
+  /** 16 hex of SHA-256 over \`buildId\` and every listed file's \`url\` and \`revision\`, and those of the \`200.html\` of a static build with \`ssr: false\`; changes when any of them changes. */
   export const revision: string;
   export const immutable: readonly ServiceWorkerFile[];
   export const publicFiles: readonly ServiceWorkerFile[];
@@ -51,7 +53,7 @@ export function devServiceWorkerManifest(hamur: HamurContext): ServiceWorkerMani
 }
 
 export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): string {
-  const { buildId, baseURL, revision, immutable, publicFiles, prerendered } = manifest
+  const { buildId, baseURL, revision, immutable, publicFiles, prerendered, fallback } = manifest
   return [
     `import { createPrecache } from ${JSON.stringify(PRECACHE)};`,
     `export const buildId = ${JSON.stringify(buildId)};`,
@@ -60,7 +62,7 @@ export function serviceWorkerModuleSource(manifest: ServiceWorkerManifest): stri
     `export const immutable = ${JSON.stringify(immutable)};`,
     `export const publicFiles = ${JSON.stringify(publicFiles)};`,
     `export const prerendered = ${JSON.stringify(prerendered)};`,
-    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered })(options);`,
+    `export const precache = (options) => createPrecache(self, { baseURL, revision, immutable, publicFiles, prerendered${fallback ? `, fallback: ${JSON.stringify(fallback)}` : ""} })(options);`,
     "",
   ].join("\n")
 }

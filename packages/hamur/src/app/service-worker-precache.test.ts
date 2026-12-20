@@ -99,6 +99,56 @@ describe("install and activate", () => {
   })
 })
 
+describe("the fallback document", () => {
+  const fallback = { url: "/200.html" }
+
+  test("install caches it, and a navigation to an address without a cached copy is answered with it offline", async () => {
+    const worker = start({ fallback })
+    await worker.dispatch("install")
+    await worker.request({ url: "/about", mode: "navigate" })
+    worker.offline = true
+    expect(await text(await worker.request({ url: "/item/1?q=1", mode: "navigate" }))).toBe("content of /200.html")
+    expect(await text(await worker.request({ url: "/about", mode: "navigate" }))).toBe("content of /about")
+    expect(await text(await worker.request({ url: "/", mode: "navigate" }))).toBe("content of /")
+  })
+
+  test("online the network's answer wins, and nothing but a navigation to a page gets the document", async () => {
+    const worker = start({ fallback })
+    await worker.dispatch("install")
+    expect(await text(await worker.request({ url: "/item/1", mode: "navigate" }))).toBe("content of /item/1")
+    worker.offline = true
+    for (const request of [
+      { url: "/item/2/_payload.json" },
+      { url: "/plain.txt" },
+      { url: "/_hamur/huge.abc.js", mode: "navigate" },
+    ])
+      await expect(worker.request(request)).rejects.toThrow("Failed to fetch")
+  })
+
+  test("a host that redirects the file gives a copy a navigation may be answered with; one without it fails the install", async () => {
+    const answering = (answer: () => Response) => {
+      const worker = start({ fallback })
+      const { fetch } = worker.scope
+      worker.scope.fetch = (async (input: string) =>
+        input.endsWith("/200.html") ? answer() : fetch(input)) as typeof fetch
+      return worker
+    }
+    const moved = answering(() => {
+      const response = new Response("shell", { headers: { "content-type": "text/html" } })
+      return Object.defineProperty(response, "redirected", { value: true })
+    })
+    await moved.dispatch("install")
+    const stored = moved.stores.get(CACHE)!.get("http://localhost/200.html")!
+    expect([stored.redirected, stored.headers.get("content-type"), await text(stored)]).toEqual([
+      false,
+      "text/html",
+      "shell",
+    ])
+    const missing = answering(() => new Response("missing", { status: 404 }))
+    await expect(missing.dispatch("install")).rejects.toThrow("404 http://localhost/200.html")
+  })
+})
+
 describe("fetch", () => {
   test("a precached file is answered cache first and a miss goes to the network", async () => {
     const worker = start()

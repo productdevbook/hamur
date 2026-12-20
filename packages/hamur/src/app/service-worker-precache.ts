@@ -5,6 +5,8 @@ export interface PrecacheManifest {
   immutable: readonly { url: string; size: number }[]
   publicFiles: readonly { url: string; size: number }[]
   prerendered: readonly { url: string }[]
+  /** The document a static host answers every address without a file with; only in a static build with `ssr: false`. */
+  fallback?: { url: string }
 }
 
 interface ExtendableEvent {
@@ -47,6 +49,8 @@ export function createPrecache(
       .filter((file) => file.size <= maxFileSize)
       .map((file) => absolute(file.url))
     const documents = manifest.prerendered.some((file) => file.url === base) ? [absolute(base)] : []
+    const fallback = manifest.fallback && absolute(manifest.fallback.url)
+    const known = new Set([...manifest.immutable, ...manifest.publicFiles].map((file) => absolute(file.url)))
     const precached = new Set(files)
     const origins = new Set([origin, ...manifest.immutable.map((file) => new URL(file.url, origin).origin)])
 
@@ -80,8 +84,24 @@ export function createPrecache(
     if (manifest.revision === "dev") return
 
     scope.addEventListener("install", (event: ExtendableEvent) => {
-      event.waitUntil(scope.caches.open(cacheName).then((cache) => cache.addAll([...files, ...documents])))
+      event.waitUntil(
+        scope.caches
+          .open(cacheName)
+          .then((cache) =>
+            Promise.all([
+              cache.addAll([...files, ...documents]),
+              ...(fallback ? [fetchFallback(fallback).then((response) => cache.put(fallback, response))] : []),
+            ]),
+          ),
+      )
     })
+
+    const fetchFallback = async (url: string): Promise<Response> => {
+      const response = await scope.fetch(url)
+      if (!response.ok) throw new TypeError(`${response.status} ${url}`)
+      // A host that drops `.html` redirects the file, and a browser refuses a redirected answer to a navigation.
+      return response.redirected ? new Response(await response.blob(), { headers: response.headers }) : response
+    }
 
     const storable = (request: Request, response: Response): boolean =>
       response.status === 200 &&
@@ -122,8 +142,12 @@ export function createPrecache(
           return response
         },
         async (error: unknown) => {
-          const hit = await scope.caches.open(cacheName).then((cache) => cache.match(key, { ignoreSearch }))
+          const cache = await scope.caches.open(cacheName)
+          const hit = await cache.match(key, { ignoreSearch })
           if (hit) return hit
+          const shell =
+            fallback && event.request.mode === "navigate" && !known.has(key) && (await cache.match(fallback))
+          if (shell) return shell
           throw error
         },
       )

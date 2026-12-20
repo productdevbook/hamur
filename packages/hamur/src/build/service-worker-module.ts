@@ -2,12 +2,13 @@ import { readdir, readFile } from "node:fs/promises"
 import { basename, join, relative, sep } from "node:path"
 import { payloadFile } from "../app/data.ts"
 import { publicSources } from "../kit/assets.ts"
+import { runtimeName } from "../presets/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
 import { slashForm } from "../shared/url.ts"
 import type { HamurContext } from "./context.ts"
 import { clientOutDir } from "./client.ts"
 import { scanMetadataImages } from "./metadata-images.ts"
-import type { PrerenderedPage } from "./prerender.ts"
+import { FALLBACK_FILE, type PrerenderedPage } from "./prerender.ts"
 import { assetsPath, publicPath } from "./shared.ts"
 import type { ServiceWorkerFile, ServiceWorkerManifest } from "./service-worker-types.ts"
 
@@ -88,9 +89,19 @@ export async function serviceWorkerManifest(
     ).flat(),
   )
 
+  const fallback =
+    options.ssr === false && runtimeName(options.preset) === "static"
+      ? await fileEntry(`${base}/${FALLBACK_FILE}`, join(outDir, FALLBACK_FILE))
+      : undefined
+
   const revision = digest(
     buildId,
-    ...[...immutable, ...publicFiles, ...prerendered].flatMap((file) => ["\0", file.url, "\0", file.revision]),
+    ...[...immutable, ...publicFiles, ...prerendered, ...(fallback ? [fallback] : [])].flatMap((file) => [
+      "\0",
+      file.url,
+      "\0",
+      file.revision,
+    ]),
   )
-  return { buildId, baseURL, revision, immutable, publicFiles, prerendered }
+  return { buildId, baseURL, revision, immutable, publicFiles, prerendered, ...(fallback ? { fallback } : {}) }
 }

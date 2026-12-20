@@ -6,16 +6,34 @@ import { browserDescribe, browserTest, editFile, previewFixture, SERVER_TIMEOUT 
 browserDescribe("serviceWorker.generate", () => {
   let site: Awaited<ReturnType<typeof previewFixture>> | undefined
   let removing: Awaited<ReturnType<typeof previewFixture>> | undefined
+  let single: Awaited<ReturnType<typeof previewFixture>> | undefined
   beforeAll(async () => {
     site = await previewFixture("service-worker-precache-html", "service-worker-precache")
     removing = await previewFixture("service-worker-precache-html", "service-worker-unregister", (root) =>
       editFile(root, "hamur.config.ts", (source) => source.replace('generate: "precache"', 'generate: "unregister"')),
     )
+    single = await previewFixture("service-worker-precache-html", "service-worker-precache-spa", async (root) => {
+      await editFile(root, "hamur.config.ts", (source) =>
+        source.replace('preset: "static"', 'preset: "static", ssr: false'),
+      )
+      await editFile(root, "app/pages/index.ts", (source) =>
+        source.replace("</main>", '<a href="/item/7">Item</a></main>'),
+      )
+      await Bun.write(
+        join(root, "app/pages/item/[id].ts"),
+        `import { useRoute } from "@hamur/adapter-html"\nexport default (): string => "<main><h1>Number " + useRoute().params.id + "</h1></main>"\n`,
+      )
+    })
   }, SERVER_TIMEOUT)
   const precache = {
     label: "service-worker-precache-html",
     origin: () => site!.origin,
     output: () => site?.output() ?? "",
+  }
+  const spa = {
+    label: "service-worker-precache-spa-html",
+    origin: () => single!.origin,
+    output: () => single?.output() ?? "",
   }
   const unregister = {
     label: "service-worker-unregister-html",
@@ -47,6 +65,40 @@ browserDescribe("serviceWorker.generate", () => {
     )
     expect(page.problems()).toEqual([])
   })
+
+  browserTest(
+    "ssr: false: a click to a route with params stays in the document, and an address never visited opens with the server stopped",
+    spa,
+    async (page) => {
+      const shows = (text: string) =>
+        page.waitFor(
+          () => page.text(),
+          (shown) => shown.includes(text),
+          `"${text}" on the page`,
+        )
+      await page.goto("/")
+      await shows("Home")
+      await page.waitFor(
+        () =>
+          page.evaluate<boolean>(
+            `caches.match("/200.html").then((found) => found !== undefined && navigator.serviceWorker.controller !== null)`,
+          ),
+        Boolean,
+        "a controlling worker with 200.html in its cache",
+      )
+      await page.evaluate("void (window.kept = true)")
+      await page.click("Item")
+      await shows("Number 7")
+      expect(await page.evaluate<boolean>("window.kept === true")).toBe(true)
+
+      await single!.stop()
+
+      await page.goto("/item/8")
+      await shows("Number 8")
+      await page.goto("/about")
+      await shows("About")
+    },
+  )
 
   browserTest(
     "after one online visit a precached page, a public file and a hashed asset answer with the server stopped",
