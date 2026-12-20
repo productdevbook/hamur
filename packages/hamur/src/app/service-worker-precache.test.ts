@@ -14,7 +14,7 @@ const manifest = (over: Partial<PrecacheManifest> = {}): PrecacheManifest => ({
   ...over,
 })
 
-function start(over: Partial<PrecacheManifest> = {}, options?: { maxFileSize?: number }) {
+function start(over: Partial<PrecacheManifest> = {}, options?: { maxFileSize?: number; maxAnswers?: number }) {
   const worker = createPrecacheScope()
   createPrecache(worker.scope, manifest(over))(options)
   return worker
@@ -374,7 +374,7 @@ describe("what is stored, and under which key", () => {
 describe("the answers cache", () => {
   const answered = async (urls: string[], options?: { maxAnswers?: number }) => {
     const worker = start({}, options)
-    for (const url of urls) await worker.request({ url, mode: "navigate" })
+    for (const url of urls) await worker.request({ url, mode: url.startsWith("/_hamur/") ? "cors" : "navigate" })
     return keysOf(worker, ANSWERS)
   }
 
@@ -405,7 +405,7 @@ describe("the answers cache", () => {
     const worker = start()
     for (const name of [CACHE, ANSWERS, "hamur-old", "hamur-old-answers"]) worker.stores.set(name, new Map())
     await worker.dispatch("activate")
-    expect([...worker.stores.keys()].toSorted()).toEqual([ANSWERS, CACHE])
+    expect([...worker.stores.keys()].toSorted()).toEqual([CACHE, ANSWERS])
   })
 
   test("a maxAnswers that is not an integer of 0 or more throws when precache() is called", () => {
