@@ -790,6 +790,19 @@ export function withGraph(map: Record<string, string>, appId: string, url: strin
   )
 }
 
+/** `graph` without the `dynamic` edges to the chunks whose file name is in `left`, so no page prefetches them when idle. */
+export function withoutPrefetch<Graph extends Pick<ChunkGraph, "dynamic" | "files">>(
+  graph: Graph,
+  left: ReadonlySet<string>,
+): Graph {
+  const dynamic: Record<string, number[]> = {}
+  for (const [from, targets] of Object.entries(graph.dynamic)) {
+    const kept = targets.filter((at) => !left.has(`${graph.files[at]}.js`))
+    if (kept.length) dynamic[from] = kept
+  }
+  return { ...graph, dynamic }
+}
+
 /**
  * Writes the chunk graph's file `<16 hex>.json`, its JSON text, into `outdir` with `styles` and `css` from `css`, each CSS key and the URL of its file, and
  * adds it to `metafile`; returns its URL. It holds every chunk's file name, so it is written after the CSS files have theirs.

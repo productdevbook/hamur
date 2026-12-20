@@ -24,6 +24,7 @@ import {
   stableChunks,
   withGraph,
   withoutIdentifiers,
+  withoutPrefetch,
   withoutTrailer,
   writeChunkGraph,
   type RenderImports,
@@ -519,7 +520,13 @@ export async function buildClient(hamur: HamurContext): Promise<ClientBuild> {
     const table = islandPluginTable(hamur, metafile, publicPath(hamur))
     if (table.length) manifest.islands.plugins = table
   }
-  const graphURL = await writeChunkGraph(hamur, graph, cssKeys(manifest), config.outdir!, metafile)
+  const graphURL = await writeChunkGraph(
+    hamur,
+    withoutPrefetch(graph, new Set(Object.keys(hamur.precacheExclusion?.files ?? {}))),
+    cssKeys(manifest),
+    config.outdir!,
+    metafile,
+  )
   hamur.chunkURLs = withGraph(urls, options.appId, graphURL)
   hamur.entryImports = entryImports(metafile, urls, publicPath(hamur))
   manifest.importMap = { ...options.app.importMap, ...withGraph(importMap, options.appId, graphURL) }
