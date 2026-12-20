@@ -46,6 +46,11 @@ export function failedSection(name: SectionName, startedAt: Date): Section {
 }
 
 export const README = join(import.meta.dir, "README.md")
+
+export const NAV_ROUNDS = 11
+export const NAV_FIRST = "Navigation to `/posts`, first visit, "
+export const NAV_HOVER = "Navigation to `/posts`, first visit after 400 ms of hover, "
+export const NAV_SECOND = "Navigation to `/posts`, second visit, "
 const REPO = join(import.meta.dir, "..")
 
 export const READ_AS_RELATIVE =
