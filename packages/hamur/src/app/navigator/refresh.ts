@@ -352,6 +352,7 @@ export function createRefresh(host: NavigatorHost): Refresh {
       if (!only.size) {
         prefetched?.run.abort()
         rerunning = undefined
+        rerunByUser = false
         return
       }
       const id = nextId()

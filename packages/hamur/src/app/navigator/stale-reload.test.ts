@@ -456,7 +456,7 @@ test("a page whose middleware fails shows its boundary under data loaded again, 
   }))
 
 describe("a navigation an afterEach hook starts, its reroute still on its way", () => {
-  const started = async () => {
+  const started = async (before?: (made: ReturnType<typeof staleSetup>) => Promise<void>) => {
     let release: (() => void) | undefined
     setReroute({
       input: (url) =>
@@ -466,6 +466,7 @@ describe("a navigation an afterEach hook starts, its reroute still on its way", 
     })
     const made = staleSetup()
     await made.visited()
+    await before?.(made)
     let next: Promise<unknown> | undefined
     made.navigator.afterEach((to) => {
       if (to.name === "post") next ??= made.navigator.navigate("/login")
@@ -484,6 +485,21 @@ describe("a navigation an afterEach hook starts, its reroute still on its way", 
     await settle()
     expect(updates.map((update) => update.route)).toEqual(["post", "login"])
     expect(runs.post).toHaveLength(1)
+  })
+
+  test("is not ended by it either after a refresh(key) that matched nothing", async () => {
+    const { updates, release, next } = await started(async ({ runOf, updates, navigator }) => {
+      const item = navigator.navigate("/item/1")
+      const run = await runOf("item", 0)
+      void navigator.refresh("other")
+      run.answer("item")
+      await item
+      await settle()
+      updates.length = 0
+    })
+    release()
+    await next()
+    expect(updates.map((update) => update.route)).toEqual(["post", "login"])
   })
 
   test("is followed by the background load when it leaves the page on screen", async () => {
