@@ -326,7 +326,7 @@ function suite(
         expect(await page.text()).not.toContain("<a ")
       }
       const posted = await send("contact", { form: { message: "Hi" }, headers: { referer: "https://evil.test/x" } })
-      expect(posted.headers.get("location")).toBe("/api/_cms/forms/contact")
+      expect(posted.headers.get("location")).toBe("/api/_cms/forms/contact?sent=1")
     })
 
     test("a message sent twice is stored and mailed once, at the same moment and over the end of a minute too", async () => {
