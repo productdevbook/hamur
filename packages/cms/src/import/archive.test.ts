@@ -301,7 +301,7 @@ test("a file the site refused comes into what names it by a later run, and every
   const send = site.send
   let isFull = true
   site.send = async (url, init) =>
-    isFull && init.method === "POST" && url.endsWith("/admin/api/media") ? refusal(403, "no room") : send(url, init)
+    isFull && init.method === "POST" && url.endsWith("/api/_cms/media") ? refusal(403, "no room") : send(url, init)
   const { code, lines } = await run(site)
   expect(code).toBe(1)
   expect(lines).toContain("not imported: the menu main: it names a file that is left out")

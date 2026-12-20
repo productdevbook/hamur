@@ -251,7 +251,7 @@ test("files the site refused come into their entries by a later run, and every r
   const send = site.send
   let isFull = true
   site.send = async (url, init) =>
-    isFull && init.method === "POST" && url.endsWith("/admin/api/media") ? refusal(403, "no room") : send(url, init)
+    isFull && init.method === "POST" && url.endsWith("/api/_cms/media") ? refusal(403, "no room") : send(url, init)
   expect((await run(site)).code).toBe(1)
   const lake = entryOf(site, "/posts/lake")!
   expect(lake.data.image).toBeUndefined()
@@ -277,7 +277,7 @@ test("a field an editor changed since stays when the missing files come", async 
   const send = site.send
   let isFull = true
   site.send = async (url, init) =>
-    isFull && init.method === "POST" && url.endsWith("/admin/api/media") ? refusal(403, "no room") : send(url, init)
+    isFull && init.method === "POST" && url.endsWith("/api/_cms/media") ? refusal(403, "no room") : send(url, init)
   await run(site)
   const lake = entryOf(site, "/posts/lake")!
   Object.assign(lake, { data: { title: "Mine" }, version: 3 })
