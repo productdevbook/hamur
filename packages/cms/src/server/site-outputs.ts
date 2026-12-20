@@ -1,11 +1,9 @@
 /// <reference path="../env.d.ts" />
 import { blocksFingerprint } from "#hamur/cms/blocks"
 import { locales } from "#hamur/cms/locales"
-import { connection } from "#hamur/cms/publish"
 import { llms, llmsFull, pages, publicFiles } from "#hamur/cms/outputs"
 import { adminPath, baseURL } from "#hamur/cms/tenancy"
 import type { ContentEntry } from "@hamur/content"
-import { useDatabase } from "@hamur/db/server"
 import { queryCollection } from "@hamur/content/server"
 import { appAnswers } from "hamur/server/internal"
 import type { HamurEvent } from "hamur/server"
@@ -13,6 +11,7 @@ import { appFiles } from "./app-files.ts"
 import { isPublicFile } from "./feeds.ts"
 import { createOutputs } from "./outputs.ts"
 import { siteCollections } from "./site-api.ts"
+import { database } from "./site-databases.ts"
 import { searchIndexes } from "./site-search.ts"
 
 /** Whether the app itself answers `path`, in the form of `feedPath`. */
@@ -30,7 +29,7 @@ export const outputs = createOutputs({
   blocksFingerprint,
   ...(locales ? { locales } : {}),
   files: appFiles,
-  database: () => useDatabase(connection),
+  database,
   query: (event, name) => queryCollection<ContentEntry>(event, name as never),
 })
 

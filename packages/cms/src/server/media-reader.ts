@@ -28,7 +28,7 @@ export function createMediaReader({
   urls,
   isStatic = false,
 }: {
-  database(): Database
+  database(tenant: string): Database
   urls(): MediaUrls
   isStatic?: boolean
 }): MediaReader {
@@ -46,7 +46,7 @@ export function createMediaReader({
     const { tenant } = useSiteConfig(event)
     const isCached = isCacheFork(event)
     if (isCached) await cacheTag(event, mediaTag(tenant))
-    const library = { db: database(), tenant, urls: urls() }
+    const library = { db: database(tenant), tenant, urls: urls() }
     let files = await mediaOf(library, [...ids])
     const missing = [...ids].filter((id) => !files.has(id))
     if (isCached && missing.length) {

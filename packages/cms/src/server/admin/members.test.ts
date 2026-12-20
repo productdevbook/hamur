@@ -495,6 +495,7 @@ function suite(
             items: [{ ...of("a"), usage: { entries: { value: 3 }, users: { value: 2 } } }, of("b")],
             nextCursor: null,
             plans: ["free", "pro"],
+            databasePlans: ["own"],
           },
         ])
         const using: AdminDeps = { ...deps, limits: { free: { entries: 500 }, pro: { users: 5 } } }
@@ -607,8 +608,8 @@ function suite(
           [
             "a",
             { plan: "own" },
-            501,
-            'Plan "own" needs a database per site, which is not built yet; choose one whose isolation is "rows"',
+            409,
+            'Site "a" shares the database of the app, and plan "own" has the isolation "database"; a site keeps the isolation it was made with, so give it one of these plans: free, pro',
           ],
           ["p", { status: "active" }, 409, 'Site "p" is provisioning; only an active or a suspended one is changed'],
           ["base", { status: "suspended" }, 404, 'no site "base"'],

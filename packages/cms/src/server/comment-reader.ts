@@ -18,7 +18,8 @@ export interface CommentsQuery {
 const THREADS = 20
 
 interface ReaderOptions {
-  database(): Database
+  /** The database of the rows of a site. */
+  database(tenant: string): Database
   tenant(event: HamurEvent): Promise<Pick<CmsTenant, "settings"> | undefined>
   entry: CommentsApiOptions["entry"]
   baseURL: string
@@ -50,7 +51,7 @@ export function createCommentReader({ database, tenant: readTenant, entry: readE
     const paths = found?.paths ?? []
     const allowed = paths.length ? await allowedPaths(event, () => [...paths]) : undefined
     if (!found || (allowed && !paths.every(allowed))) return { count: 0, items: [] }
-    const list = await readComments({ db: database(), tenant }, ref, { limit, cursor: cursor || undefined })
+    const list = await readComments({ db: database(tenant), tenant }, ref, { limit, cursor: cursor || undefined })
     return { ...list, ...(found.closed ? {} : { form: commentForm(page, ref, settings) }) }
   }
 }

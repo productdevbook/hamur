@@ -3,6 +3,7 @@ import { createError } from "hamur/server"
 import { sealFor, unsealFor, urlProblem } from "hamur/server/internal"
 import { claimRetry, dropRetry, dueRetries, keepRetry, retryId, retryWait, RETRY_FOR } from "./retries.ts"
 import { timeOf } from "./publish.ts"
+import { sharedOf } from "./shared.ts"
 import { settingsOf } from "./tenants.ts"
 
 const EVENTS = ["published", "unpublished", "deleted"] as const
@@ -163,8 +164,8 @@ export type SendWebhooks = (body: EntryWebhook) => Promise<void>
 
 export interface Webhooks {
   send: SendWebhooks
-  /** Queues the kept ones whose wait is over, until the time `until`. */
-  again(options: { until: number }): Promise<void>
+  /** Queues the ones `db` keeps whose wait is over, until the time `until`. */
+  again(options: { until: number; db?: Database }): Promise<void>
 }
 
 const named = (site: string, id: string) => `cms: webhook ${id} of site ${site}`
@@ -179,13 +180,14 @@ export function createWebhooks({
   notify,
   log,
 }: {
-  database: () => Database
+  /** The database of `tenant`, the shared one without it. */
+  database: (tenant?: string) => Database | Promise<Database>
   notify: Notify
   log(): { error(message: string): void; error(error: unknown, message: string): void }
 }): Webhooks {
   /** The site's webhooks that list the event of `body` now. */
   const listening = async (body: EntryWebhook): Promise<Webhook[]> => {
-    const row = await database().first<{
+    const row = await sharedOf(await database()).first<{
       settings: unknown
     }>`SELECT settings FROM cms_tenants WHERE id = ${body.site}`
     if (!row) return []
@@ -223,14 +225,14 @@ export function createWebhooks({
               `${named(body.site, id)} could not be queued; cms:due tries again in ${retryWait(1).text}`,
             )
             const text = JSON.stringify(body)
-            await keepRetry(database(), { tenant: body.site, id: await retryId(id, text) }, id, text)
+            await keepRetry(await database(body.site), { tenant: body.site, id: await retryId(id, text) }, id, text)
           }
         }),
       )
     },
-    async again({ until }) {
+    async again({ until, db: given }) {
       if (Date.now() >= until) return
-      const db = database()
+      const db = given ?? (await database())
       for (const row of await dueRetries(db, "webhooks")) {
         if (Date.now() >= until) return
         const body = bodyOf(row)

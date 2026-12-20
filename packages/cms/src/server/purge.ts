@@ -5,8 +5,11 @@ import { unlocked, lockSite } from "./admin/domains.ts"
 import { collectionTag, mediaTag, menusTag, missingMediaTag, settingsTag } from "./cache-tags.ts"
 import { askExport, exportSince, forgetExports, type SiteExports } from "./export.ts"
 import { CLAIMED, graceEnd, removalBegan } from "./grace.ts"
+import type { CmsIsolation } from "../types.ts"
+import type { SiteDatabases } from "./databases.ts"
 import { tenantBlobPath } from "./keys.ts"
-import { bindAs, bindJson, statement, timeOf, type Bind } from "./publish.ts"
+import { bindAs, bindJson, dueKey, statement, timeOf, type Bind } from "./publish.ts"
+import { revisionsKey } from "./retention.ts"
 import { keyOf, SITE_TABLES, type SiteTable } from "./site-tables.ts"
 
 /** The folders of a site in the blob store that go before its archive, every other blob the CMS writes; an app may keep its own beside them. */
@@ -18,6 +21,8 @@ const LARGE_CHUNK = 100
 export interface PurgeOptions {
   db: Database
   exports: SiteExports
+  /** The databases of the sites that have one of their own, which go with them. */
+  databases?: Pick<SiteDatabases, "use" | "remove">
   /** `cms.tenancy.graceDays`. */
   graceDays: number
   log: { error(error: unknown, message: string): void; warn(message: string): void }
@@ -56,12 +61,25 @@ async function deleteRows({ db, signal }: PurgeOptions, table: SiteTable, tenant
 
 /** What cached answers of the site read, so none of them is served to a later site of the same id. */
 async function revalidateSite(db: Database, tenant: string): Promise<void> {
+  for (const tagOf of [settingsTag, menusTag, mediaTag, missingMediaTag])
+    await revalidateTag(tagOf(tenant), { mode: "expire" })
   const rows = await db.sql<{
     name: string
   }>`SELECT name FROM cms_collections WHERE tenant_id = ${tenant} UNION SELECT collection AS name FROM cms_entries WHERE tenant_id = ${tenant}`
-  const tags = [settingsTag, menusTag, mediaTag, missingMediaTag].map((tagOf) => tagOf(tenant))
-  for (const tag of [...tags, ...rows.map(({ name }) => collectionTag(tenant, name))])
-    await revalidateTag(tag, { mode: "expire" })
+  for (const { name } of rows) await revalidateTag(collectionTag(tenant, name), { mode: "expire" })
+}
+
+/** Deletes the database of a site, which may be broken or gone already, after what its cached answers read. */
+async function removeDatabase({ databases, log }: PurgeOptions, tenant: string): Promise<void> {
+  try {
+    await databases!.use(tenant, (own) => revalidateSite(own, tenant))
+  } catch (error) {
+    log.error(
+      error,
+      `cms: the collections of the removed site ${JSON.stringify(tenant)} could not be read from its database; their cached answers end by themselves`,
+    )
+  }
+  await databases!.remove(tenant)
 }
 
 async function deleteBlobs(
@@ -105,15 +123,22 @@ const retired = (tenant: string, now: Date, end: Date) =>
       `INSERT INTO cms_removed_tenants (id, removed_at) SELECT id, ${bindAs(bind, dialect, now, "timestamptz")} FROM cms_tenants WHERE ${isOver(bind, tenant, end)}`,
   )
 
+interface DeletedTenant {
+  id: string
+  plan: string
+  deleted_at: unknown
+  isolation: CmsIsolation
+}
+
 /**
- * Removes a site that is past its days of grace, once its export is there: what its cached answers read, its rows in chunks, the files
+ * Removes a site that is past its days of grace, once its export is there: what its cached answers read, the database it has of its own, its rows in chunks, the files
  * they named, its archive, and last the row of `cms_tenants`, with what is left. Every step can run again, so the next run finishes
  * one that stopped anywhere. Its id stays in `cms_removed_tenants` and no signup takes it: tokens, sessions, links and rows of the app
  * that name it would be the next site's.
  */
 async function purgeTenant(
   options: PurgeOptions,
-  { id: tenant, plan, deleted_at }: { id: string; plan: string; deleted_at: unknown },
+  { id: tenant, plan, deleted_at, isolation }: DeletedTenant,
   now: Date,
 ): Promise<void> {
   const { db, exports, graceDays } = options
@@ -133,11 +158,13 @@ async function purgeTenant(
       await db.run`${statement((bind) => `UPDATE cms_tenants SET deleted_at = ${bind(CLAIMED)} WHERE ${isOver(bind, tenant, end)}`)}`
     if (changes === 0) return
   }
-  await revalidateSite(db, tenant)
+  if (isolation === "database" && options.databases) await removeDatabase(options, tenant)
+  else await revalidateSite(db, tenant)
   for (const table of SITE_TABLES) await deleteRows(options, table, tenant, end)
   await deleteBlobs(options, tenant, FOLDERS)
   const storage = useStorage("data")
   for (const key of await storage.getKeys(`cms:search:${encodeURIComponent(tenant)}:`)) await storage.removeItem(key)
+  for (const key of [dueKey(tenant), revisionsKey(tenant)]) await storage.removeItem(key)
   await deleteBlobs(options, tenant, ["exports"])
   await forgetExports(tenant)
   await unlocked(() =>
@@ -154,11 +181,8 @@ async function purgeTenant(
 /** The body of `cms:purge`: asks for the export a deleted site lacks, and removes the sites past their days of grace. A site that fails is logged and left to the next run. */
 export async function purgeTenants(options: PurgeOptions): Promise<void> {
   const { db, log, signal, now = new Date() } = options
-  const rows = await db.sql<{
-    id: string
-    plan: string
-    deleted_at: unknown
-  }>`SELECT id, plan, deleted_at FROM cms_tenants WHERE status = 'deleting' AND deleted_at IS NOT NULL ORDER BY deleted_at, id`
+  const rows =
+    await db.sql<DeletedTenant>`SELECT id, plan, deleted_at, isolation FROM cms_tenants WHERE status = 'deleting' AND deleted_at IS NOT NULL ORDER BY deleted_at, id`
   for (const row of rows) {
     if (signal?.aborted) return
     if (row.id === BASE_TENANT || listedTenantId(row.id)) continue

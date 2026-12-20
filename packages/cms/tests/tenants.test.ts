@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { Database } from "bun:sqlite"
 import { mkdir, symlink } from "node:fs/promises"
-import { join } from "node:path"
+import { basename, dirname, join } from "node:path"
 import { build } from "../../hamur/src/build/build.ts"
 import { createContext } from "../../hamur/src/build/context.ts"
 import { png } from "../../../tests/utils/png.ts"
 import { createApp, serveOutput, type FakeApp, type ServedOutput } from "../../../tests/utils/app.ts"
-import { runDbCommand } from "../../db/src/cli.ts"
+import { migrate, openedDatabases, readMigrations, runDbCommand } from "../../db/src/cli.ts"
 import { runWrangler, serveWrangler, WRANGLER } from "../../../tests/utils/wrangler.ts"
 import { parse } from "../../hamur/src/shared/serialize.ts"
 
@@ -123,6 +123,7 @@ interface Ask {
  * twice (the second time the caches hold the first answer), and fails on an answer that holds a word, id or host of another site.
  */
 type Runtime = "bun" | "cloudflare"
+type Isolation = "rows" | "database"
 
 interface Row {
   route: string
@@ -767,6 +768,12 @@ const ROWS: Row[] = [
     says: '{"count":0,"items":[]}',
     shows: (s) => "Comment " + s.mark,
   },
+  {
+    route: "useTenant in a server route, its theme",
+    ask: () => ({ path: "/test/theme" }),
+    shared: true,
+    shows: (s) => "theme-" + s.id,
+  },
   { route: "useMenu in a server route", ask: () => ({ path: "/test/menu" }), shared: true, shows: (s) => s.mark },
   { route: "GET / (the page's payload)", ask: () => ({ path: "/", html: true }), shared: true, shows: (s) => s.hash },
   { route: "a handler with cache", ask: () => ({ path: "/test/cached" }), shared: true, shows: (s) => s.mark },
@@ -1017,7 +1024,7 @@ const SERVER_FILES: Record<string, string> = {
     'import { defineServer } from "hamur/server"',
     'import { resolver } from "./resolver.ts"',
     'export { handoff, login, me, rows, seen, token, whoami } from "./session.ts"',
-    'export { cached, comments, inner, innerCached, media, menu, posts, site, swr, view } from "./content.ts"',
+    'export { cached, comments, inner, innerCached, media, menu, posts, site, swr, theme, view } from "./content.ts"',
     'export { deliveries } from "./deliveries.ts"',
     "export default defineServer({ plugins: [resolver] })",
   ),
@@ -1041,8 +1048,9 @@ const SERVER_FILES: Record<string, string> = {
     'import { requireAccessToken } from "@hamur/auth/middleware"',
     'import { createAccessToken, getUserSession, setUserSession } from "@hamur/auth/server"',
     'import { handoffURL } from "@hamur/cms/server"',
-    'import { useDatabase } from "@hamur/db/server"',
+    'import { openDatabase, useDatabase } from "@hamur/db/server"',
     'import { defineHandler, getRequestURL, useSiteConfig } from "hamur/server"',
+    'import { files } from "./site-files.ts"',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
     "  await setUserSession(event, { user: { id: user } })",
@@ -1059,9 +1067,9 @@ const SERVER_FILES: Record<string, string> = {
     "}) })",
     'export const me = defineHandler({ route: "/test/me", method: "GET", handler: async (_, { event }) => (await getUserSession(event)).user ?? null })',
     'export const rows = defineHandler({ route: "/test/rows", method: "GET", handler: async () => {',
-    "  const db = useDatabase()",
+    '  const own = files.map((path) => openDatabase("rows of " + path, { connector: "bun-sqlite", path }))',
     "  const found = []",
-    "  for (const table of " + JSON.stringify(TABLES) + ") {",
+    "  for (const db of [useDatabase(), ...own]) for (const table of " + JSON.stringify(TABLES) + ") {",
     '    const text = "select * from " + table + " order by 1, 2, 3"',
     "    found.push(await db.sql(Object.assign([text], { raw: [text] })))",
     "  }",
@@ -1072,7 +1080,7 @@ const SERVER_FILES: Record<string, string> = {
   ),
   "server/content.ts": lines(
     'import { queryCollection } from "@hamur/content/server"',
-    'import { useComments, useMedia, useMenu } from "@hamur/cms/server"',
+    'import { useComments, useMedia, useMenu, useTenant } from "@hamur/cms/server"',
     'import { $fetch, defineHandler, useSiteConfig } from "hamur/server"',
     'const titles = async (event) => (await queryCollection(event, "posts").select("title").all()).map((entry) => entry.title).sort()',
     'export const posts = defineHandler({ route: "/test/posts", method: "GET", handler: (_, { event }) => titles(event) })',
@@ -1084,6 +1092,7 @@ const SERVER_FILES: Record<string, string> = {
     "  return { url, name, indexable }",
     "} })",
     'export const menu = defineHandler({ route: "/test/menu", method: "GET", handler: (_, { event }) => useMenu(event, "main") })',
+    'export const theme = defineHandler({ route: "/test/theme", method: "GET", handler: async (_, { event }) => (await useTenant(event))?.settings.theme ?? null })',
     'export const comments = defineHandler({ route: "/test/comments", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => useComments(event, { collection: "posts", id: event.url.searchParams.get("id") }) })',
     'export const media = defineHandler({ route: "/test/media", method: "GET", handler: (_, { event }) => useMedia(event, event.url.searchParams.get("id")) })',
     'export const swr = defineHandler({ route: "/test/swr", method: "GET", handler: (_, { event }) => titles(event) })',
@@ -1123,7 +1132,11 @@ const SERVER_FILES: Record<string, string> = {
   ),
 }
 
-const CONFIG = (runtime: Runtime, database: string) =>
+/** The sites that have a database of their own with `isolation: "database"`: those made at run time. */
+const MADE = ["s", "mu", "n", "z"]
+const siteFile = (database: string, id: string) => join(dirname(database), "tenants", id + ".sqlite")
+
+const CONFIG = (runtime: Runtime, database: string, isolation: Isolation) =>
   lines(
     ...["content", "db", "auth", "blob", "seo", "notifications", "cms", "image"].map(
       (name) => "import " + name + " from " + JSON.stringify(join(PACKAGES, name, "src/index.ts")),
@@ -1148,7 +1161,11 @@ const CONFIG = (runtime: Runtime, database: string) =>
     "    blob(),",
     "    seo(),",
     "    notifications(),",
-    '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, tenancy: { baseDomain: "sites.test", dnsResolver: "https://dns.test/query" } }),',
+    '    cms({ users: "server/cms-users.ts", search: { collections: ["posts"] }, themes: ["theme-a", "theme-s", "theme-mu", "theme-base"], tenancy: { baseDomain: "sites.test", dnsResolver: "https://dns.test/query", isolation: ' +
+      JSON.stringify(isolation) +
+      ", dataDir: " +
+      JSON.stringify(join(dirname(database), "tenants")) +
+      " } }),",
     ...(runtime === "bun" ? ["    image({ widths: [256] }),"] : []),
     "  ],",
     "}))",
@@ -1162,7 +1179,7 @@ const WRANGLER_JSON = JSON.stringify({
 const quoted = (value: string) => "'" + value.replaceAll("'", "''") + "'"
 
 /** The rows no admin request writes: the sites of the CMS's own tables, the members, and one invite for each site. */
-function seedSql(sites: Site[]): string {
+function seedSql(sites: Site[], isolation: Isolation): string {
   const rows: string[] = []
   for (const [id, name, status, settings] of [
     ["a", "Alpha", "active", "{}"],
@@ -1173,8 +1190,8 @@ function seedSql(sites: Site[]): string {
     ["z", "Zeta", "suspended", "{}"],
   ] as const)
     rows.push(
-      "insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values (" +
-        [id, id, name, "free", status, settings, NOW].map(quoted).join(", ") +
+      "insert into cms_tenants (id, slug, name, plan, status, settings, created_at, isolation) values (" +
+        [id, id, name, "free", status, settings, NOW, MADE.includes(id) ? isolation : "rows"].map(quoted).join(", ") +
         ");",
     )
   for (const [host, id, state] of [
@@ -1218,26 +1235,35 @@ function seedSql(sites: Site[]): string {
           .join(", ") +
         ");",
     )
-    for (const entry of ["hello", only(site)])
-      rows.push(
-        "insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values (" +
-          [site.id, entry, "posts", entry, site.mark, JSON.stringify(["root", {}, ["p", {}, "Comment " + site.mark]])]
-            .concat("approved", NOW)
-            .map(quoted)
-            .join(", ") +
-          ");",
-      )
+    if (isolation === "rows" || !MADE.includes(site.id)) rows.push(commentsSql(site))
   }
   return rows.join("\n") + "\n"
 }
 
-const RUNTIMES: Runtime[] = ["bun"]
-if (WRANGLER) RUNTIMES.push("cloudflare")
+/** A comment on an entry every site has, and one on an entry only `site` has. */
+const commentsSql = (site: Site) =>
+  ["hello", only(site)]
+    .map(
+      (entry) =>
+        "insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values (" +
+        [site.id, entry, "posts", entry, site.mark, JSON.stringify(["root", {}, ["p", {}, "Comment " + site.mark]])]
+          .concat("approved", NOW)
+          .map(quoted)
+          .join(", ") +
+        ");",
+    )
+    .join("\n")
+
+const RUNTIMES: Array<[Runtime, Isolation]> = [
+  ["bun", "rows"],
+  ["bun", "database"],
+]
+if (WRANGLER) RUNTIMES.push(["cloudflare", "rows"])
 else if (process.env.HAMUR_TEST_WRANGLER_REQUIRED === "1")
   throw new Error("HAMUR_TEST_WRANGLER is not set, and HAMUR_TEST_WRANGLER_REQUIRED=1 requires it")
 
-for (const runtime of RUNTIMES) {
-  describe(runtime, () => {
+for (const [runtime, isolation] of RUNTIMES) {
+  describe(isolation === "rows" ? runtime : runtime + ', isolation "database"', () => {
     /** A is on the config list, S and M are rows of the CMS's own tables as a signup writes them, and BASE is the site no tenant owns. */
     const A = site("a", "a.test", "alphamark", "ada")
     const S = site("s", "s.test", "sigmamark", "sam")
@@ -1370,6 +1396,7 @@ for (const runtime of RUNTIMES) {
           version,
           feeds: [{ path: "/feed.xml", collections: ["posts"], title: "Feed " + site.mark }],
           comments: { collections: ["posts"], guests: true },
+          theme: "theme-" + site.id,
           webhooks: [{ url: "https://" + hookHost(site) + "/in", secret: hookSecret(site.id), events: ["published"] }],
         },
         200,
@@ -1441,8 +1468,8 @@ for (const runtime of RUNTIMES) {
     /** Resolves once every write before it is announced, which moves `announced_version` after the write was answered. */
     async function announced(): Promise<void> {
       for (const until = Date.now() + 60_000; Date.now() < until; await Bun.sleep(100)) {
-        const [entries] = (await stored()) as Array<Array<{ version: number; announced_version: number }>>
-        if (entries!.every((entry) => entry.announced_version >= entry.version)) return
+        const rows = ((await stored()) as Array<Array<{ version: number; announced_version?: number }>>).flat()
+        if (rows.every((row) => row.announced_version === undefined || row.announced_version >= row.version)) return
       }
       throw new Error("an entry was not announced")
     }
@@ -1460,7 +1487,9 @@ for (const runtime of RUNTIMES) {
         ...(runtime === "cloudflare" ? { "wrangler.json": WRANGLER_JSON } : {}),
       })
       database = join(app.root, ".data/site.sqlite")
-      await app.write("hamur.config.ts", CONFIG(runtime, database))
+      await app.write("hamur.config.ts", CONFIG(runtime, database, isolation))
+      const files = isolation === "database" ? MADE.map((id) => siteFile(database, id)) : []
+      await app.write("server/site-files.ts", "export const files: string[] = " + JSON.stringify(files) + "\n")
       await mkdir(join(app.root, "node_modules/@hamur"), { recursive: true })
       for (const name of ["adapter-html", "auth", "blob", "content", "cms", "db", "image", "notifications"])
         await symlink(join(PACKAGES, name), join(app.root, "node_modules/@hamur", name))
@@ -1468,9 +1497,19 @@ for (const runtime of RUNTIMES) {
         await mkdir(join(app.root, ".data"), { recursive: true })
         const migrating = await createContext({ rootDir: app.root })
         expect(await runDbCommand({ command: "migrate", out: () => {} }, migrating)).toBe(0)
+        const migrations = await readMigrations(join(PACKAGES, "cms/migrations/sqlite"), "cms")
+        const opened = openedDatabases(migrating)
+        for (const path of files) {
+          const own = opened.open(path, { connector: "bun-sqlite", path })
+          await own.exec(`create table _hamur_cms_site as select '${basename(path, ".sqlite")}' as id`)
+          await migrate(own, migrations)
+          const site = SITES.find(({ id }) => siteFile(database, id) === path)
+          if (site) await own.exec(commentsSql(site))
+        }
+        await opened.close()
         await migrating.hooks.callHook("close")
         const sqlite = new Database(database)
-        sqlite.exec(seedSql(SITES))
+        sqlite.exec(seedSql(SITES, isolation))
         sqlite.close()
         await build(await createContext({ rootDir: app.root }))
         server = await serveOutput(app.root, "bun", { HAMUR_KEY: KEY, HAMUR_ORIGIN: ORIGIN })
@@ -1478,7 +1517,7 @@ for (const runtime of RUNTIMES) {
         await build(await createContext({ rootDir: app.root }))
         const config = [".output/wrangler.json"].flatMap((path) => ["--config", path])
         await runWrangler(app.root, ["d1", "migrations", "apply", "DB", "--local", ...config])
-        await app.write("seed.sql", seedSql(SITES))
+        await app.write("seed.sql", seedSql(SITES, isolation))
         await runWrangler(app.root, ["d1", "execute", "DB", "--local", "--file", "seed.sql", ...config])
         const vars = "HAMUR_KEY=" + KEY + "\nHAMUR_ORIGIN=" + ORIGIN + "\n"
         await app.write(".output/.dev.vars", vars)
@@ -1536,6 +1575,36 @@ for (const runtime of RUNTIMES) {
         })
       }
     })
+
+    if (isolation === "database")
+      test("what a site holds is in its own database alone, and the shared one has its members and domains", () => {
+        const tenantsOf = (path: string, table: string) => {
+          const sqlite = new Database(path, { readonly: true })
+          const rows = sqlite
+            .query<{ tenant_id: string }, []>("select distinct tenant_id from " + table + " order by tenant_id")
+            .all()
+          sqlite.close()
+          return rows.map(({ tenant_id }) => tenant_id)
+        }
+        for (const table of [
+          "cms_entries",
+          "cms_revisions",
+          "cms_collections",
+          "cms_redirects",
+          "cms_media",
+          "cms_comments",
+        ]) {
+          expect([table, tenantsOf(database, table)]).toEqual([table, ["a", "base"]])
+          for (const id of ["s", "mu"]) expect([table, tenantsOf(siteFile(database, id), table)]).toEqual([table, [id]])
+        }
+        for (const table of ["cms_tenants", "cms_domains", "cms_memberships", "cms_invites"]) {
+          const sqlite = new Database(siteFile(database, "s"), { readonly: true })
+          const rows = sqlite.query("select * from " + table).all()
+          sqlite.close()
+          expect([table, rows]).toEqual([table, []])
+        }
+        expect(tenantsOf(database, "cms_domains")).toContain("s")
+      })
 
     describe("a host no site owns, and a site that is suspended", () => {
       const ask = (host: string, path: string) =>

@@ -6,11 +6,14 @@ import { dbCli } from "./build/db.ts"
 import { pullTypes } from "./build/types.ts"
 import { exportSite, type ExportCommand } from "./export-command.ts"
 import { importSite, type ImportCommand } from "./import-command.ts"
+import { migrateSites } from "./migrate-sites.ts"
 import { resolvedOptions } from "./module.ts"
 import { HAMUR_E7114 } from "./diagnostics/HAMUR_E7114.ts"
 
 export interface CmsCommand extends ExportCommand, ImportCommand {
   command: "init" | "migrate" | "pull" | "export" | "import"
+  /** `migrate`: also the database of every site that has one of its own. */
+  allTenants?: boolean
 }
 
 type RunDbCommand = (
@@ -43,5 +46,6 @@ export async function runCmsCommand(args: CmsCommand, hamur: HamurContext): Prom
   if (args.command === "export") return exportSite(args, options.admin.path)
   if (args.command === "import") return importSite(args, options.admin.path)
   const { runDbCommand } = (await import(dbCli(hamur))) as { runDbCommand: RunDbCommand }
-  return runDbCommand({ command: args.command, connection: options.connection, out: args.out }, hamur)
+  const code = await runDbCommand({ command: args.command, connection: options.connection, out: args.out }, hamur)
+  return code === 0 && args.allTenants ? migrateSites(options, hamur, args.out) : code
 }

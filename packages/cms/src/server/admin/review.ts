@@ -5,6 +5,7 @@ import { DEFAULT_TIME_ZONE, zonedText } from "../../time-zone.ts"
 import { mailFromOf } from "../keys.ts"
 import { entryState, iso, readJson, statement, type EntryReview } from "../publish.ts"
 import type { ReviewNotice } from "../review-notice.ts"
+import { sharedOf } from "../shared.ts"
 import { userMay } from "./access.ts"
 import { filesOf, readEntry } from "./entries.ts"
 import { knownUsers } from "./invites.ts"
@@ -73,7 +74,7 @@ async function toldOf(
   }
   const told: string[] = []
   for (let offset = 0; told.length < REVIEWERS; offset += REVIEWERS) {
-    const members = await db.sql<{ user_id: string }>`${statement(
+    const members = await sharedOf(db).sql<{ user_id: string }>`${statement(
       (bind) =>
         `SELECT user_id FROM cms_memberships WHERE tenant_id = ${bind(tenant)} AND user_id <> ${bind(user)} ORDER BY CASE role WHEN 'admin' THEN 0 WHEN 'editor' THEN 1 WHEN 'author' THEN 2 ELSE 3 END, created_at, user_id LIMIT ${REVIEWERS} OFFSET ${offset}`,
     )}`

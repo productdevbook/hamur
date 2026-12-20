@@ -11,6 +11,8 @@ const DELETES = 40
 const CHUNK = 100
 /** Where a run that did not reach the end of the log stopped. */
 const CURSOR_KEY = "cms:purge:revisions"
+/** `CURSOR_KEY` of the database of one site. */
+export const revisionsKey = (tenant: string): string => `${CURSOR_KEY}:${encodeURIComponent(tenant)}`
 /** A time after every row of a site. */
 const LAST = "9999-12-31T00:00:00.000Z"
 
@@ -19,6 +21,8 @@ export interface RetentionOptions {
   /** `cms.retentionDays`. */
   retentionDays: number
   log: { error(error: unknown, message: string): void }
+  /** The `data` key of the place of a stopped run; that of the shared database by default. */
+  cursorKey?: string
   now?: Date
   signal?: AbortSignal
 }
@@ -131,11 +135,11 @@ async function removeOf(
  * a restored backup brought back, is found again.
  */
 export async function purgeRevisions(options: RetentionOptions): Promise<void> {
-  const { db, log, retentionDays, now = new Date(), signal } = options
+  const { db, log, retentionDays, cursorKey = CURSOR_KEY, now = new Date(), signal } = options
   const end = new Date(Math.max(0, now.getTime() - retentionDays * DAY))
   const storage = useStorage("data")
   try {
-    let cursor = await storage.getItem<Cursor>(CURSOR_KEY)
+    let cursor = await storage.getItem<Cursor>(cursorKey)
     for (;;) {
       if (signal?.aborted) return
       const rows = await readLog(db, cursor)
@@ -153,9 +157,9 @@ export async function purgeRevisions(options: RetentionOptions): Promise<void> {
         timeOf(last.at) > end.getTime()
           ? { tenant: last.tenant_id, at: LAST, id: "" }
           : { tenant: last.tenant_id, at: iso(last.at)!, id: last.id }
-      if (isDone) await storage.setItem(CURSOR_KEY, cursor)
+      if (isDone) await storage.setItem(cursorKey, cursor)
     }
-    await storage.removeItem(CURSOR_KEY)
+    await storage.removeItem(cursorKey)
   } catch (error) {
     log.error(
       error,

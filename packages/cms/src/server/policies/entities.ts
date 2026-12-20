@@ -1,13 +1,12 @@
 /// <reference path="../../env.d.ts" />
-import { connection } from "#hamur/cms/publish"
-import { useDatabase } from "@hamur/db/server"
 import { defineEntities, useSiteConfig } from "hamur/server"
 import { requestUser } from "../admin/session-user.ts"
 import { appFiles } from "../app-files.ts"
 import { createFacts } from "../facts.ts"
+import { database } from "../site-databases.ts"
 
 const facts = createFacts({
-  database: () => useDatabase(connection),
+  database,
   user: requestUser,
   tenant: (event) => useSiteConfig(event).tenant,
   files: appFiles,
