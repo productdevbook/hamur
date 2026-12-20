@@ -11,6 +11,7 @@ import { setupOpenAPI } from "./build/openapi.ts"
 import { setupTagIndex } from "./build/tag-index.ts"
 import { setupPublish } from "./build/publish.ts"
 import { checkAppSql } from "./build/sql.ts"
+import { setupSiteDatabases } from "./build/site-databases.ts"
 import { setupTenancy } from "./build/tenancy.ts"
 import { setupOutputs } from "./build/outputs.ts"
 import { setupTypes } from "./build/types.ts"
@@ -26,6 +27,7 @@ export default defineModule<CmsOptions>({
     const options = resolveOptions(input)
     requireModules()
     setupMigrations(options, hamur)
+    setupSiteDatabases(options, hamur)
     const entries = setupEntries(options, hamur)
     setupBlocks()
     setupTagIndex(hamur)

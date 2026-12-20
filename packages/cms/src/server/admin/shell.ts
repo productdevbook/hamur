@@ -2,12 +2,13 @@ import type { Database } from "@hamur/db"
 import { html, unsafeHTML, type HamurEvent } from "hamur/server"
 import { BASE_TENANT } from "hamur/server/internal"
 import { listCollections } from "../collections.ts"
+import { sharedOf } from "../shared.ts"
 import { NOT_A_MEMBER, adminAccess, allows, siteActions, type CmsAction } from "./access.ts"
 import { hasDomains } from "./domains.ts"
 import { inviteFor, noInvites, openInvite } from "./invites.ts"
 import { isPlatform, onBaseHost, PLATFORM_ONLY } from "./platform.ts"
 import { ADMINS_SET_UP, setupFor, tellCode } from "./setup.ts"
-import { NO_DATABASES, offersSignup } from "./signup.ts"
+import { offersSignup } from "./signup.ts"
 import { storedSettings, timeZoneOf } from "./settings.ts"
 import { shownExtensions, siteExtensions } from "./extensions.ts"
 import type { AdminBlock, AdminCollection, AdminConfig, AdminDeps, AdminExtension, AdminRole } from "./types.ts"
@@ -169,6 +170,7 @@ const refused = (status: number, message: string) =>
  */
 export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promise<Response> {
   const { admin } = deps
+  const common: AdminDeps = { ...deps, db: () => sharedOf(deps.db()) }
   const url = new URL(event.request.url)
   const path = appPathOf(admin.baseURL, url.pathname)
   const user = await deps.user(event)
@@ -185,7 +187,7 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
   if (isSetup && setup === undefined) return refused(404, "Not Found")
   const token = path === `${admin.path}/invite` ? (url.searchParams.get("token") ?? "") : undefined
   if (token !== undefined) {
-    const open = await openInvite(event, deps, token)
+    const open = await openInvite(event, common, token)
     if (!("invite" in open)) return refused(open.status, open.message)
   }
   if (user === undefined)
@@ -208,14 +210,12 @@ export async function answerAdminPage(event: HamurEvent, deps: AdminDeps): Promi
     if (first) return found(`${base}/setup`)
   }
   if (token !== undefined) {
-    const checked = await inviteFor(event, deps, token, user)
+    const checked = await inviteFor(event, common, token, user)
     if (!("invite" in checked)) return refused(checked.status, checked.message)
     return shell({ base, invite: { site: deps.site(event).name, role: checked.invite.role } })
   }
-  if (path === `${admin.path}/signup` && offersSignup(event, deps)) {
-    if (deps.tenancy!.isolation === "database") return refused(501, NO_DATABASES)
+  if (path === `${admin.path}/signup` && offersSignup(event, deps))
     return shell({ base, signup: { baseDomain: deps.tenancy!.baseDomain } })
-  }
   const atBase = onBaseHost(event, deps)
   if (path === `${admin.path}/sites` && atBase) return shell({ base, sites: true })
   if (path === `${admin.path}/platform` && atBase)

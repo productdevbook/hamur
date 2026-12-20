@@ -1,6 +1,7 @@
 import type { Database } from "@hamur/db"
 import { authorize, can, canEach, createError, isHamurError, type EntityRef, type HamurEvent } from "hamur/server"
 import { canAs } from "hamur/server/internal"
+import { sharedOf } from "../shared.ts"
 import type { AdminRole } from "./types.ts"
 
 export type AdminAccess =
@@ -11,7 +12,8 @@ export const NOT_A_MEMBER = "You are not a member of this site."
 /** Whether `user` may use the admin of `tenant`: a row of `cms_memberships`. What a member may do there is `allow`'s. */
 export async function adminAccess(db: Database, tenant: string, user: string | undefined): Promise<AdminAccess> {
   if (user === undefined) return { state: "signed-out" }
-  const row = await db.first`SELECT user_id FROM cms_memberships WHERE tenant_id = ${tenant} AND user_id = ${user}`
+  const row = await sharedOf(db)
+    .first`SELECT user_id FROM cms_memberships WHERE tenant_id = ${tenant} AND user_id = ${user}`
   return row ? { state: "member", user } : { state: "outsider", user }
 }
 

@@ -6,9 +6,11 @@ import { D1_MAX_VALUES } from "./d1.ts"
 import type { MixedFiles } from "./mixed-files.ts"
 import { entryRef } from "./menus.ts"
 import { statement } from "./publish.ts"
+import { sharedOf } from "./shared.ts"
 
 export interface FactsOptions {
-  database(): Database
+  /** The database of `tenant`, the shared one without it. */
+  database(tenant?: string): Database
   /** The id of the signed-in user, `undefined` without a session. */
   user(event: HamurEvent): Promise<string | undefined>
   tenant(event: HamurEvent): string
@@ -41,7 +43,7 @@ export function createFacts({ database, user, tenant, files }: FactsOptions): Cm
     const rows = new Map<string, { author: string | null; status: string }>()
     const size = D1_MAX_VALUES - 2
     for (let from = 0; from < ids.length; from += size) {
-      const found = await database().sql<{ id: string; author: string | null; status: string }>`${statement(
+      const found = await database(site.id).sql<{ id: string; author: string | null; status: string }>`${statement(
         (bind) =>
           `SELECT id, author, status FROM cms_entries WHERE tenant_id = ${bind(site.id)} AND collection = ${bind(collection)} AND id IN (${ids
             .slice(from, from + size)
@@ -81,7 +83,7 @@ export function createFacts({ database, user, tenant, files }: FactsOptions): Cm
       const site = siteOf(event)
       return present(
         ids.map(async (id) => {
-          const row = await database().first<{
+          const row = await sharedOf(database(site.id)).first<{
             role: AdminRole
           }>`SELECT role FROM cms_memberships WHERE tenant_id = ${site.id} AND user_id = ${id}`
           return row ? { id, attrs: { tenant: site, role: row.role } } : undefined
@@ -95,7 +97,7 @@ export function createFacts({ database, user, tenant, files }: FactsOptions): Cm
         attributes: { tenant: "tenant_id", collection: "collection", id: "id", author: "author", status: "status" },
         parents: { tenant_id: "Cms::Tenant" },
       },
-      database,
+      () => database(),
       async (uids, { event }) => {
         const site = siteOf(event)
         const byCollection = new Map<string, string[]>()
@@ -113,7 +115,8 @@ export function createFacts({ database, user, tenant, files }: FactsOptions): Cm
       const site = siteOf(event)
       return present(
         ids.map(async (id) => {
-          const row = await database().first`SELECT id FROM cms_media WHERE tenant_id = ${site.id} AND id = ${id}`
+          const row = await database(site.id)
+            .first`SELECT id FROM cms_media WHERE tenant_id = ${site.id} AND id = ${id}`
           return row ? { id, attrs: { tenant: site }, parents: [site] } : undefined
         }),
       )

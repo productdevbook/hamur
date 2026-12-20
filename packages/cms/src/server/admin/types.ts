@@ -10,6 +10,7 @@ import type { MixedFiles } from "../mixed-files.ts"
 import type { AppBlocks } from "../props.ts"
 import type { Announcement } from "../publish.ts"
 import type { Rebuild } from "../rebuild.ts"
+import type { SiteDatabases } from "../databases.ts"
 import type { TellReview } from "../review-notice.ts"
 import type { PlanLimits } from "../usage.ts"
 import type { DnsFetch } from "../dns.ts"
@@ -74,6 +75,8 @@ export interface AdminDeps {
   /** The id of the signed-in user, `undefined` without a session. */
   user(event: HamurEvent): Promise<string | undefined>
   tenant(event: HamurEvent): string
+  /** The databases of the sites that have one of their own; unset where no site does. */
+  databases?: Pick<SiteDatabases, "isTaken" | "prepare" | "use">
   /** The request's site as an invite names and links it; no `origin` when only the request's Host tells it. */
   site(event: HamurEvent): { origin?: string; name: string }
   /** `sendMail` of `@hamur/mail`; unset without the module, when no one can be invited. */

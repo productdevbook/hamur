@@ -66,6 +66,7 @@ import {
 } from "./domains.ts"
 import { isForm } from "../../form.ts"
 import { checkFormsTo, refuseFormsTo } from "../forms-to.ts"
+import { sharedOf } from "../shared.ts"
 import { refuseSuspended, writeDeps } from "../site-writes.ts"
 import { TYPING_FORM } from "../../typing-format.ts"
 import {
@@ -1165,9 +1166,10 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
   if (!isRead) await refuseSuspended(event, given)
   const deps = isRead ? given : writeDeps(event, given)
   const db = deps.db()
+  const common: AdminDeps = { ...deps, db: () => sharedOf(deps.db()) }
   if (method === "POST" && first === "invites" && collection === "accept" && id === undefined) {
     const { token } = await bodyOf(event)
-    return answer(await acceptInvite(event, deps, typeof token === "string" ? token : "", access.user))
+    return answer(await acceptInvite(event, common, typeof token === "string" ? token : "", access.user))
   }
   if (method === "POST" && first === "signup" && collection === undefined && offersSignup(event, deps)) {
     const { made, site } = await signUp(event, deps, access.user, await bodyOf(event))
@@ -1213,11 +1215,11 @@ async function route(event: HamurEvent, given: AdminDeps): Promise<Response> {
     }
     return redirects(event, site, body)
   }
-  if (first === "invites" && id === undefined) return invites(event, deps, tenant, access.user, collection, body)
-  if (first === "members" && id === undefined) return members(event, deps, tenant, access.user, collection, body)
+  if (first === "invites" && id === undefined) return invites(event, common, tenant, access.user, collection, body)
+  if (first === "members" && id === undefined) return members(event, common, tenant, access.user, collection, body)
   if (first === "exports" && collection === undefined) return exportsOfSite(event, deps, tenant)
   if (first === "domains" && action === undefined)
-    return domains(event, deps, tenant, access.user, [collection, id], body)
+    return domains(event, common, tenant, access.user, [collection, id], body)
   if (first === "collections" && id === undefined)
     return collections(event, deps, db, tenant, { user: access.user, made }, collection, body)
   if (first === "forms" && collection !== undefined && action === undefined)

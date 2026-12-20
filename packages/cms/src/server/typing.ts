@@ -17,6 +17,7 @@ import {
 } from "../typing-format.ts"
 import { assertEntryFits, ENTRY_MAX_BYTES, entrySize, entryTooLarge } from "./entry-size.ts"
 import { bindAs, bindJson, changed, entryVersion, readJson, statement, type Bind, type Dialect } from "./publish.ts"
+import { sharedOf } from "./shared.ts"
 
 interface EntryKey {
   tenant: string
@@ -298,7 +299,7 @@ async function writersOf(
   const parts = new Set(changes.map(({ s }) => s.slice(0, s.indexOf("."))))
   if (user) parts.delete(await userPart(user))
   if (!parts.size) return []
-  const members = await db.sql<{
+  const members = await sharedOf(db).sql<{
     user_id: string
   }>`SELECT user_id FROM cms_memberships WHERE tenant_id = ${tenant} ORDER BY user_id`
   const named = await Promise.all(members.map(async ({ user_id }) => ({ user_id, part: await userPart(user_id) })))

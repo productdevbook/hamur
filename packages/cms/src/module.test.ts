@@ -207,6 +207,7 @@ test(
         "cms:0016_translations.sql",
         "cms:0017_submissions_age.sql",
         "cms:0018_comments.sql",
+        "cms:0019_site_databases.sql",
         "cms:0021_typing.sql",
         "app:0001_init.sql",
         "app:0002_link.sql",
@@ -234,6 +235,7 @@ test(
         "cms:0016",
         "cms:0017",
         "cms:0018",
+        "cms:0019",
         "cms:0021",
       ])
     } finally {
@@ -268,6 +270,88 @@ test(
     expect(await failure(createContext({ rootDir: app.root }))).toBe(
       diagnostic(
         { code: "HAMUR_E7102", message: 'cms.connection "analytics" is not a connection of db.connections' },
+        {},
+      ),
+    )
+  },
+  TIMEOUT,
+)
+
+const D1 = DB('{ default: { connector: "d1", binding: "DB" } }')
+
+test.each([
+  [
+    "cloudflare",
+    D1,
+    'cms({ tenancy: { baseDomain: "sites.example.com", isolation: "database" } })',
+    "HAMUR_E7140",
+    'cms.tenancy.isolation "database" needs the bun or node preset; on cloudflare a D1 database is a binding fixed at deploy, so every tenant shares the d1 connection',
+  ],
+  [
+    "vercel",
+    SQLITE,
+    'cms({ tenancy: { baseDomain: "sites.example.com", isolation: "database" } })',
+    "HAMUR_E7141",
+    'cms.tenancy.isolation "database" needs the bun or node preset; the vercel preset has no local file for a database per tenant',
+  ],
+  [
+    "netlify",
+    SQLITE,
+    'cms({ tenancy: { baseDomain: "sites.example.com", isolation: "database" } })',
+    "HAMUR_E7141",
+    'cms.tenancy.isolation "database" needs the bun or node preset; the netlify preset has no local file for a database per tenant',
+  ],
+  [
+    "cloudflare",
+    D1,
+    'cms({ tenancy: { baseDomain: "sites.example.com" }, plans: { free: {}, own: { isolation: "database" } } })',
+    "HAMUR_E7140",
+    'cms.plans.own.isolation "database" needs the bun or node preset; on cloudflare a D1 database is a binding fixed at deploy, so every tenant shares the d1 connection',
+  ],
+] as const)(
+  "a database per site fails the build on %s",
+  async (preset, db, cms, code, message) => {
+    const app = await appOf(Object.values({ ...CALLS, db }), cms)
+    expect(await failure(createContext({ rootDir: app.root, overrides: { preset } }))).toBe(
+      diagnostic({ code, message }, {}),
+    )
+  },
+  TIMEOUT,
+)
+
+test(
+  "the databases of the sites are files of cms.tenancy.dataDir, and schemas beside a Postgres connection with a url",
+  async () => {
+    const tenancy = 'tenancy: { baseDomain: "sites.example.com", isolation: "database"'
+    const targetOf = async (db: string, cms: string, preset: "bun" | "node") => {
+      const app = await appOf(Object.values({ ...CALLS, db }), cms)
+      const hamur = await createContext({ rootDir: app.root, overrides: { preset } })
+      const source = (await hamur.vfs.source("#hamur/cms/databases", "server"))!
+      return /^export const target = (.*);$/m.exec(source)![1]!
+    }
+    expect(JSON.parse(await targetOf(SQLITE, `cms({ ${tenancy} } })`, "bun"))).toEqual({
+      kind: "file",
+      connector: "bun-sqlite",
+      dir: ".data/tenants",
+    })
+    expect(JSON.parse(await targetOf(SQLITE, `cms({ ${tenancy}, dataDir: "/srv/sites" } })`, "node"))).toEqual({
+      kind: "file",
+      connector: "node-sqlite",
+      dir: "/srv/sites",
+    })
+    const url = "postgres://db.example.com/app"
+    const postgres = (more: string) => DB(`{ default: { connector: "bun-sql", dialect: "postgres"${more} } }`)
+    expect(JSON.parse(await targetOf(postgres(`, url: "${url}"`), `cms({ ${tenancy} } })`, "bun"))).toEqual({
+      kind: "schema",
+      url,
+    })
+    expect(await failure(targetOf(postgres(""), `cms({ ${tenancy} } })`, "bun"))).toBe(
+      diagnostic(
+        {
+          code: "HAMUR_E7142",
+          message:
+            'cms.tenancy.isolation "database" needs a url on db.connections.default: each site gets a schema of its own in that Postgres database',
+        },
         {},
       ),
     )

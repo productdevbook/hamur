@@ -1,9 +1,11 @@
 import type { Database } from "@hamur/db"
 import type { SqlFragment } from "hamur/server"
 import { BASE_TENANT } from "hamur/server/internal"
+import type { CmsIsolation } from "../types.ts"
 import { countMembers } from "./admin/invites.ts"
 import { countUsage, heldBySite } from "./media.ts"
 import { statement } from "./publish.ts"
+import { sharedOf } from "./shared.ts"
 import {
   COUNTED,
   countedBatch,
@@ -32,6 +34,8 @@ export interface RecountOptions {
 }
 
 interface Site {
+  /** Whether its entries and media are in a database of its own. */
+  isOwn?: boolean
   id: string
   /** Unset for a site of the app's config. */
   plan?: string
@@ -66,8 +70,11 @@ async function* pagesOf(db: Database, listed: readonly string[]): AsyncGenerator
     const rows = await db.sql<{
       id: string
       plan: string
-    }>`SELECT id, plan FROM cms_tenants WHERE id > ${after} AND status <> 'deleting' ORDER BY id LIMIT ${PAGE}`
-    const made = rows.filter(({ id }) => !own.includes(id))
+      isolation: CmsIsolation
+    }>`SELECT id, plan, isolation FROM cms_tenants WHERE id > ${after} AND status <> 'deleting' ORDER BY id LIMIT ${PAGE}`
+    const made = rows
+      .filter(({ id }) => !own.includes(id))
+      .map(({ id, plan, isolation }) => ({ id, plan, isOwn: isolation === "database" }))
     if (made.length) yield made
     if (rows.length < PAGE) return
     after = rows.at(-1)!.id
@@ -78,50 +85,66 @@ type Row = { tenant_id: string; value: number | string }
 
 const byTenant = (rows: Row[]) => new Map(rows.map(({ tenant_id, value }) => [tenant_id, Number(value)]))
 
+/** Sets the counters of `metrics` the rows of `page` in `db` do not bear out to what they are. */
+async function recount(
+  { db, limits, log, signal }: Omit<RecountOptions, "listed">,
+  page: readonly Site[],
+  metrics: readonly Counter[],
+): Promise<void> {
+  if (!page.length) return
+  const listOf = (bind: (value: string) => string) => page.map(({ id }) => bind(id)).join(", ")
+  for (const { metric, held, count } of COUNTERS.filter(({ metric }) => metrics.includes(metric))) {
+    const rows = byTenant(await db.sql<Row>`${statement((bind) => held(listOf(bind)))}`)
+    const stored = byTenant(
+      await db.sql<Row>`${statement(
+        (bind) =>
+          `SELECT tenant_id, value FROM cms_usage WHERE tenant_id IN (${listOf(bind)}) AND metric = ${bind(metric)}`,
+      )}`,
+    )
+    for (const { id, plan } of page) {
+      if ((rows.get(id) ?? 0) === (stored.get(id) ?? 0)) continue
+      if (signal?.aborted) return
+      const limit = plan === undefined ? undefined : limitIn(limits, { id, plan }, metric)
+      try {
+        await countedBatch(db, { tenant: id, metric, limit, count: count(id) }, [])
+      } catch (error) {
+        log.error(
+          error,
+          `cms: the ${metric} of site ${JSON.stringify(id)} could not be counted; the next cms:purge counts them`,
+        )
+      }
+    }
+  }
+}
+
+/** `recountUsage` of what the database of one site, `db`, holds: its entries and its media. */
+export async function recountSite(options: Omit<RecountOptions, "listed">, tenant: string): Promise<void> {
+  const site = await sharedOf(options.db).first<{ plan: string }>`SELECT plan FROM cms_tenants WHERE id = ${tenant}`
+  if (site) await recount(options, [{ id: tenant, plan: site.plan }], ["entries", "media_bytes"])
+}
+
 /**
  * Sets each counter of rows that is not what the rows are to what they are, as after writes of a version that did not count. The counters
  * of a page of sites are compared in one read, and one that differs is counted again alone, under its lock; a count that so reaches 80 or
  * 100 % of its limit is told like any other. Then drops the counts of requests older than `KEPT_DAYS`. A page or a site that fails is
  * logged and left to the next run.
  */
-export async function recountUsage({
-  db,
-  limits,
-  listed,
-  log,
-  now = new Date(),
-  signal,
-}: RecountOptions): Promise<void> {
+export async function recountUsage(options: RecountOptions): Promise<void> {
+  const { db, listed, log, now = new Date(), signal } = options
   const kept = requestsOn(dayOf(now.getTime() - KEPT_DAYS * DAY))
   for await (const page of pagesOf(db, listed)) {
     if (signal?.aborted) return
-    const listOf = (bind: (value: string) => string) => page.map(({ id }) => bind(id)).join(", ")
     try {
-      for (const { metric, held, count } of COUNTERS) {
-        const rows = byTenant(await db.sql<Row>`${statement((bind) => held(listOf(bind)))}`)
-        const stored = byTenant(
-          await db.sql<Row>`${statement(
-            (bind) =>
-              `SELECT tenant_id, value FROM cms_usage WHERE tenant_id IN (${listOf(bind)}) AND metric = ${bind(metric)}`,
-          )}`,
-        )
-        for (const { id, plan } of page) {
-          if ((rows.get(id) ?? 0) === (stored.get(id) ?? 0)) continue
-          if (signal?.aborted) return
-          const limit = plan === undefined ? undefined : limitIn(limits, { id, plan }, metric)
-          try {
-            await countedBatch(db, { tenant: id, metric, limit, count: count(id) }, [])
-          } catch (error) {
-            log.error(
-              error,
-              `cms: the ${metric} of site ${JSON.stringify(id)} could not be counted; the next cms:purge counts them`,
-            )
-          }
-        }
-      }
+      await recount(options, page, ["users"])
+      await recount(
+        options,
+        page.filter(({ isOwn }) => !isOwn),
+        ["entries", "media_bytes"],
+      )
+      if (signal?.aborted) return
       await db.run`${statement(
         (bind) =>
-          `DELETE FROM cms_usage WHERE tenant_id IN (${listOf(bind)}) AND metric LIKE 'requests:%' AND metric < ${bind(kept)}`,
+          `DELETE FROM cms_usage WHERE tenant_id IN (${page.map(({ id }) => bind(id)).join(", ")}) AND metric LIKE 'requests:%' AND metric < ${bind(kept)}`,
       )}`
     } catch (error) {
       log.error(

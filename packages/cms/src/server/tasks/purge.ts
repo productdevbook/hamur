@@ -6,8 +6,9 @@ import { useDatabase } from "@hamur/db/server"
 import { defineTask, withLock } from "hamur/server"
 import { purgeComments } from "../comments.ts"
 import { purgeTenants } from "../purge.ts"
-import { recountUsage } from "../recount.ts"
-import { purgeRevisions } from "../retention.ts"
+import { recountSite, recountUsage } from "../recount.ts"
+import { purgeRevisions, revisionsKey } from "../retention.ts"
+import { siteDatabases } from "../site-databases.ts"
 import { siteExports } from "../site-exports.ts"
 import { purgeSubmissions } from "../submissions.ts"
 
@@ -23,12 +24,19 @@ export default defineTask({
       async () => {
         const run = { db: useDatabase(connection), log: ctx.log, signal: ctx.signal }
         if (tenancy) {
-          await purgeTenants({ ...run, exports: siteExports, graceDays: tenancy.graceDays })
+          await purgeTenants({ ...run, exports: siteExports, databases: siteDatabases, graceDays: tenancy.graceDays })
           await recountUsage({ ...run, limits, listed: siteTenants })
         }
         await purgeRevisions({ ...run, retentionDays })
         await purgeSubmissions(run)
         await purgeComments(run)
+        if (tenancy)
+          await siteDatabases.each({ what: "cms:purge", signal: ctx.signal }, async (db, tenant) => {
+            await recountSite({ ...run, db, limits }, tenant)
+            await purgeRevisions({ ...run, db, retentionDays, cursorKey: revisionsKey(tenant) })
+            await purgeSubmissions({ ...run, db })
+            await purgeComments({ ...run, db })
+          })
       },
       { ttl: LEASE },
     )

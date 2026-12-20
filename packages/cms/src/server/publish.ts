@@ -51,7 +51,9 @@ import { announceMenus } from "./menus.ts"
 import { withoutSlash } from "./paths.ts"
 import { refuseDocuments, type AppBlocks } from "./props.ts"
 import { slugRedirect, type LeftPath } from "./redirects.ts"
+import { sharedOf } from "./shared.ts"
 import { isSingleton, SINGLETON_ID } from "./singletons.ts"
+import type { KeepOpen, SiteDatabases } from "./databases.ts"
 import type { AskRebuild, Rebuild } from "./rebuild.ts"
 import {
   claimRetry,
@@ -2048,8 +2050,9 @@ type RunListeners = (emit: () => Promise<void>) => Promise<void>
 /**
  * Waits for the listeners of one part of a sweep, at most `wait` ms for an event and not past `until`. One that is not done by then goes
  * on apart from the sweep, with its event in the row, and the events after it are left to a later sweep: their listeners may be as slow.
+ * `keep` gets that one, which still has to delete its row.
  */
-function listenersWithin(until: number, wait: number): RunListeners {
+function listenersWithin(until: number, wait: number, keep?: KeepOpen): RunListeners {
   let held = false
   return async (emit) => {
     if (held || Date.now() >= until) return
@@ -2061,8 +2064,10 @@ function listenersWithin(until: number, wait: number): RunListeners {
     } finally {
       clearTimeout(timer)
     }
+    if (!held) return
     // after the wait nobody else sees its rejection; the row is still there
-    if (held) done.catch(() => {})
+    done.catch(() => {})
+    keep?.(done)
   }
 }
 
@@ -2160,11 +2165,17 @@ export async function sweepDue(db: Database, sweep: Sweep = {}): Promise<SweepCu
     version: versionOf(row.version),
   })
   if (!holds()) return sweep.since
+  const common = sharedOf(db)
+  /** `OF_WRITABLE_SITE` for a site whose rows are beside no `cms_tenants` row. */
+  const isWritable = async (tenant: string) =>
+    common === db ||
+    !(await common.first`SELECT id FROM cms_tenants WHERE id = ${tenant} AND status IN ('suspended', 'deleting')`)
   const due =
     await db.sql<Due>`${statement((bind) => `SELECT tenant_id, id, collection, version FROM cms_entries WHERE status = 'scheduled' AND published_at <= ${bind(now)} AND trashed_at IS NULL AND ${OF_WRITABLE_SITE}`)}`
   for (const row of due) {
     if (!holds()) return sweep.since
     try {
+      if (!(await isWritable(row.tenant_id))) continue
       await commit(db, row.tenant_id, row.collection, row.id, versionOf(row.version), DUE_PUBLISH, null, now)
     } catch (error) {
       if ((error as { status?: number }).status !== 409 && (error as { status?: number }).status !== 404)
@@ -2337,6 +2348,13 @@ const SEARCH_SHARE = 10_000
 /** The end of that share the asks of `cms_search_asks` leave to the sweep of the indexes. */
 const REPAIR_SHARE = 5000
 const SINCE_KEY = "cms:due:since"
+/** `SINCE_KEY` of the database of one site. */
+export const dueKey = (tenant: string): string => `${SINCE_KEY}:${encodeURIComponent(tenant)}`
+/** The id of the last site whose database a sweep got to, when it left some for the next. */
+const SITES_KEY = "cms:due:sites"
+/** The most time one sweep gives the database of one site, in ms, and the end of it the announces leave to what comes after them. */
+const SITE_TIME = 10_000
+const SITE_SHARE = 3000
 
 type StoredCursor = { at?: unknown; entry?: { tenant?: unknown; collection?: unknown; id?: unknown } }
 
@@ -2417,6 +2435,86 @@ export async function runDue(
       }
       if (Date.now() < stop) await uploads?.({ until: stop, log: ownLog })
       await purged
+    },
+    { ttl: LEASE },
+  )
+  return outcome.ran
+}
+
+interface SitesDueOptions {
+  files?: MixedCollections["files"]
+  search?: AskSearch | undefined
+  webhooks?: Webhooks | undefined
+  rebuild?: Rebuild | undefined
+  uploads?: (db: Database, limits: { until: number; log: Log }) => Promise<void>
+  listenerWait?: number
+}
+
+/** What `runDue` does with the rows, on the database of one site. */
+async function runSiteDue(
+  db: Database,
+  tenant: string,
+  log: Log,
+  until: number,
+  keep: KeepOpen,
+  { files, search, webhooks, rebuild, uploads, listenerWait = LISTENER_WAIT }: SitesDueOptions,
+): Promise<void> {
+  const storage = useStorage("data")
+  const key = dueKey(tenant)
+  const since = cursorOf(await storage.getItem<StoredCursor>(key))
+  const entriesStop = until - SITE_SHARE
+  const keepCursor = async ({ at, entry }: SweepCursor) =>
+    storage.setItem(key, { at: at.toISOString(), ...(entry ? { entry } : {}) })
+  const sweep: Sweep = {
+    holds: () => Date.now() < entriesStop,
+    ...(since ? { since } : {}),
+    log,
+    files,
+    search,
+    webhooks: webhooks?.send,
+    ...(rebuild ? { rebuild: { ask: rebuild.ask } } : {}),
+    keepCursor,
+    listeners: listenersWithin(entriesStop, listenerWait, keep),
+  }
+  const next = await sweepDue(db, sweep)
+  if (next) await keepCursor(next)
+  await dropOldWebhooks(db, { until, log })
+  await webhooks?.again({ until, db })
+  const listeners = listenersWithin(until, listenerWait, keep)
+  await retryEntries(db, { until, announce: announcer(db, { ...sweep, listeners }, log), listeners, log })
+  if (search) await askAgain(db, search, until, log)
+  if (Date.now() < until) await uploads?.(db, { until, log })
+}
+
+/**
+ * `cms:due` over the sites with a database of their own, under a lock of its own beside `runDue`: several at once, each for `SITE_TIME`
+ * at most, so a slow or a broken one holds up no other. What a run did not get to comes first in the next. Resolves `false` when
+ * another run holds the lock.
+ */
+export async function runSitesDue(
+  sites: Pick<SiteDatabases, "each">,
+  log: Log,
+  options: SitesDueOptions = {},
+): Promise<boolean> {
+  const stop = Date.now() + LEASE * 1000 - SWEEP_MARGIN
+  const outcome = await withLock(
+    SITES_KEY,
+    async () => {
+      const storage = useStorage("data")
+      const after = await storage.getItem<string>(SITES_KEY)
+      const next = await sites.each(
+        {
+          what: "cms:due",
+          status: ["active"],
+          until: stop - SITE_TIME,
+          wait: SITE_TIME + SITE_SHARE,
+          ...(typeof after === "string" ? { after } : {}),
+        },
+        (db, tenant, keep) => runSiteDue(db, tenant, log, Math.min(stop, Date.now() + SITE_TIME), keep, options),
+      )
+      if (next !== undefined) await storage.setItem(SITES_KEY, next)
+      else if (after) await storage.removeItem(SITES_KEY)
+      if (Date.now() < stop) await options.rebuild?.post()
     },
     { ttl: LEASE },
   )

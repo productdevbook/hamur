@@ -26,6 +26,22 @@ The CMS keeps its own tables apart by site. **The tables of your app are yours t
 
 A query that forgets it shows one customer the rows of another. The cache, the sessions and the rate limits of Hamur are kept apart by site for you.
 
+## A database for each site
+
+Sites share one database and are kept apart by row. To keep each customer's content in a database of its own, set `isolation`:
+
+@include samples/cms/isolation-config.ts
+
+A new site then gets a SQLite file in `dataDir`, or on Postgres a schema of its own. Members, domains and the list of sites stay in the shared database. Sites made before keep their rows where they are. This works on the `bun` and `node` presets.
+
+When a new version brings a migration, run this in the server's directory before the version goes live:
+
+@include samples/cms/migrate-sites.sh
+
+A site whose database was not migrated, or is broken, answers 503 until it is; the others go on. The command names each site that failed and exits with 1.
+
+Back up the shared database and all of `dataDir` together: one without the other is not a whole site ([A database per site](/api-reference/cms#a-database-per-site)).
+
 ## Domains of customers
 
 A site's admin adds a domain in "Settings", sets the TXT record the page shows, and presses "Check". This needs `dnsResolver`, a DNS-over-HTTPS address that answers JSON, as in the config above. The record has to stay: without it another site can take the domain.
