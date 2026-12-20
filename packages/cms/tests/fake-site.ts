@@ -51,6 +51,8 @@ export function fakeSite() {
     stopAt: Infinity,
     loseAt: Infinity,
     schema: { type: "object", properties: { title: { type: "string" } } } as Record<string, unknown>,
+    /** Who reads its `posts`. */
+    read: undefined as string | undefined,
     send: async (url: string, init: RequestInit): Promise<Response> => {
       if (calls.length >= site.stopAt) throw new Error("the line is down")
       const { pathname, searchParams } = new URL(url)
@@ -114,7 +116,7 @@ export function fakeSite() {
     if (pathname === "/admin/api/collections")
       return Response.json({
         items: [
-          { name: "posts", type: "page", singleton: false, schema: site.schema },
+          { name: "posts", type: "page", singleton: false, schema: site.schema, read: site.read },
           { name: "pages", type: "page", singleton: false, schema: {} },
           { name: "facts", type: "data", singleton: false, schema: {} },
           ...collections,

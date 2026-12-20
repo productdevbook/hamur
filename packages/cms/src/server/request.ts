@@ -45,6 +45,8 @@ export interface RequestStepOptions {
   files?: MixedFiles
   /** The locales of `@hamur/i18n`, in whose paths the pages of the entries are. */
   locales?: SiteLocales
+  /** Whether the one who asks may read the collection, whose `slug` rows answer them alone: a target is the address of an entry. */
+  mayRead(event: HamurEvent, collection: string): Promise<boolean>
   /** The output of the request's site that answers `path`, which no row hides. */
   outputAt?(event: HamurEvent, path: string): Promise<string | undefined>
 }
@@ -142,7 +144,7 @@ export function redirectTargetOf(to: unknown, status: unknown): { to: string } |
 }
 
 /** The `request` hook of an app without `cms.tenancy`, which has no tenant source and so no gate: it reads the preview link as early. */
-export function createPreviewHook({ baseURL, adminPath }: Omit<RequestStepOptions, "database">) {
+export function createPreviewHook({ baseURL, adminPath }: Omit<RequestStepOptions, "database" | "mayRead">) {
   return async (event: HamurEvent): Promise<void> => {
     const path = below(event.url.pathname, baseURL)
     if (path !== undefined && !inAdmin(path, adminPath)) await readPreviewLink(event)
@@ -200,7 +202,7 @@ const statusOf = (first: number, later: number) =>
 
 /**
  * The CMS's request step. A `cms_redirects` row of a `GET` or `HEAD` path answers while no live entry and no output holds the
- * path, and a `slug` row while its entry is live, at the path of that entry's page in its locale; what makes a row answer or not is read at the request, so no
+ * path, and a `slug` row while its entry is live, for who may read its collection, at the path of that entry's page in its locale; what makes a row answer or not is read at the request, so no
  * write has to follow a publish or a date. Paths are compared without a slash at their end and the target is sent in the form of
  * `app.trailingSlash`. A chain is followed to its last target and answered in one hop, never stored by a cache.
  */
@@ -211,6 +213,7 @@ export function createRequestStep({
   trailingSlash,
   files,
   locales,
+  mayRead,
   outputAt,
 }: RequestStepOptions) {
   const base = baseURL.replace(/\/+$/, "")
@@ -223,6 +226,7 @@ export function createRequestStep({
     if (await outputAt?.(event, path)) return undefined
     for (const row of rows) {
       const slug = row.source === "slug"
+      if (slug && !(await mayRead(event, row.collection!))) continue
       const held =
         slug && files ? await fileEntryPlace(db, tenant, files, row.collection!, row.entry_id!, now) : undefined
       const entry =

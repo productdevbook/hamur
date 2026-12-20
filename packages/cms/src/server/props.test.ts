@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import type { MdNode } from "hamur/markdown"
 import type { StandardSchemaV1 } from "hamur/server"
 import { createEvent, setServerLogger, useLogger } from "../../../hamur/src/server/event.ts"
@@ -526,7 +527,7 @@ describe("a read", () => {
       app: { posts: { type: "data" } },
       check,
     })
-    const read = async () => (await store.query("posts", {})) as Array<Record<string, unknown>>
+    const read = async () => (await store.query(appGrant("posts"), {})) as Array<Record<string, unknown>>
     await create("a", { body: root() })
     const bad: MdNode = ["callout", { type: "note" }, p("secret")]
     await db.run`update cms_entries set body = ${JSON.stringify(root(p("a"), bad, p("b"), ["callout", { type: "tip" }, bad]))}, data = ${JSON.stringify({ intro: root(bad) })}, status = 'published', published_at = ${new Date(0)} where id = 'a'`
@@ -534,7 +535,7 @@ describe("a read", () => {
     expect(entry!.body).toEqual(root(p("a"), ["html", {}], p("b"), ["callout", { type: "tip" }, ["html", {}]]))
     expect(entry!.intro).toEqual(root(["html", {}]))
     await read()
-    const [published] = await publishedEntries(db, { tenant: "a", collection: "posts", now: new Date(), check })
+    const [published] = await publishedEntries(db, { tenant: "a", grant: appGrant("posts"), now: new Date(), check })
     expect(published).toMatchObject({ body: entry!.body })
     expect(refused()).toHaveLength(1)
     expect(refused()[0]).toBe(
@@ -585,7 +586,7 @@ describe("a read", () => {
   }
   /** Empties the cached rows of mixed collections. */
   const dropCachedRows = () => void mountStorage("cache", memoryDriver())
-  const first = async () => ((await readOf().query("posts", {})) as Array<Record<string, unknown>>)[0]!
+  const first = async () => ((await readOf().query(appGrant("posts"), {})) as Array<Record<string, unknown>>)[0]!
 
   test("leaves out of a stored block what it may not carry, with a line for each, so no renderer gets it", async () => {
     const evil = "<img src=x onerror=alert(1)>"
@@ -641,7 +642,7 @@ describe("a read", () => {
     const data = { body: { a: 1 }, excerpt: [1, 2], data: { body: true, excerpt: 5 } }
     const merged = async () => {
       const event = createEvent(new Request("http://a.test/"))
-      return (await readOf().merge("posts", [], event))[0] as unknown as Record<string, unknown>
+      return (await readOf().merge(appGrant("posts"), [], event))[0] as unknown as Record<string, unknown>
     }
     await put(root(p("x")), { data, other: data, excerpt: "E" })
     expect(await first()).toMatchObject({ data, other: data, excerpt: "E", body: root(p("x")) })
@@ -721,7 +722,7 @@ describe("a read", () => {
         check: createEntryCheck(() => db, list),
         blocksFingerprint: fingerprint,
       })
-      return (await store.merge("posts", [], event))[0]
+      return (await store.merge(appGrant("posts"), [], event))[0]
     }
     const loose = await read("one", blocks)
     const strict = {

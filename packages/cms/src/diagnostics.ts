@@ -299,4 +299,11 @@ export const DIAGNOSTICS = {
       'The site has a database of its own, from `isolation: "database"`, and it is missing, empty, behind the migrations of this build or not reachable. Its visitors and its admin get a 503 until it can be used; the other sites are not touched.',
     fix: "Do what the message says. Migrations that are not applied are applied by `hamur cms migrate --all-tenants`. A database without tables was lost: put its file or its schema back from a backup. The cause in the log says why one cannot be opened.",
   },
+  HAMUR_E7144: {
+    title: "cms.search.collections names a collection that not everyone reads",
+    message: "cms.search.collections[{index}] {name} has read {read}; a search index is one file for every visitor",
+    cause:
+      'An entry of `cms.search.collections` is a collection whose `read` is `"signedIn"` or `"policy"`, and its index would show what the entries say to everyone.',
+    fix: 'Remove the entry, or set `read: "everyone"` on the collection. A route of the app can search it for the one who asks.',
+  },
 } as const satisfies Record<string, DiagnosticRow>

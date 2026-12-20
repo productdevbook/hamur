@@ -17,6 +17,7 @@ import { accessFor } from "../../../content/src/server/access.ts"
 import { answerRest } from "../../../content/src/server/rest.ts"
 import { contentList } from "../../../content/src/server/graphql.ts"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import type { HamurEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { resolveOptions } from "../options.ts"
@@ -381,7 +382,7 @@ test("the files a file's body names are read too, with no row, under a row that 
   await save("a", "usage", await edit(files[2]!, { body: ["root", {}, "none"] }))
   const shown = ["root", {}, ["img", { src: file.url, alt: "A cat", loading: "lazy", decoding: "async" }]]
   for (let n = 0; n < 2; n++) {
-    const merged = (await merge("docs", files, visitor)) as unknown as Array<Record<string, unknown>>
+    const merged = (await merge(appGrant("docs"), files, visitor)) as unknown as Array<Record<string, unknown>>
     expect(merged.map((entry) => [entry.title, entry.body])).toEqual([
       ["Intro", shown],
       ["Edited", shown],

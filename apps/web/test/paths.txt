@@ -1930,6 +1930,7 @@
 /errors/HAMUR_E7141
 /errors/HAMUR_E7142
 /errors/HAMUR_E7143
+/errors/HAMUR_E7144
 /errors/HAMUR_W0190
 /errors/HAMUR_W0191
 /errors/HAMUR_W0192

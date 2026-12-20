@@ -1,5 +1,5 @@
 /// <reference path="../env.d.ts" />
-import { SEARCH_FORMAT, searchIndexOf, type SearchIndex } from "@hamur/content/db"
+import { SEARCH_FORMAT, searchIndexOf, type ReadGrant, type SearchIndex } from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import {
   cacheTag,
@@ -543,9 +543,9 @@ export function createSearchIndexes({
       const found = await readFor(event, collections)
       return Object.fromEntries(found.map(([{ collection }, state]) => [collection, currentHash(state) ?? null]))
     },
-    /** `DbStore.searchIndex`: what reads the stored index of `collection`, an empty one for a site that has none to serve. */
-    reader(collection: string): ((event: HamurEvent) => Promise<SearchIndex>) | undefined {
-      if (!collections.includes(collection)) return undefined
+    /** `DbStore.searchIndex`: what reads the stored index of the collection of `grant`, an empty one for a site that has none to serve. */
+    reader({ collection, only }: ReadGrant): ((event: HamurEvent) => Promise<SearchIndex>) | undefined {
+      if (only !== undefined || !collections.includes(collection)) return undefined
       return async (event) => {
         refusePrerender(collection, { event, prerender: import.meta.prerender === true || isPrerender(event.request) })
         const [[run, state]] = (await readFor(event, [collection])) as [[SearchRun, SearchState]]

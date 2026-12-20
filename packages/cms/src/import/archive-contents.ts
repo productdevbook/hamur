@@ -14,6 +14,7 @@ export interface ArchivedCollection {
   type: string
   singleton: boolean
   schema: unknown
+  read: string
 }
 
 export interface ArchivedFile {
@@ -31,6 +32,8 @@ export interface ArchivedRedirect {
   to: string | undefined
   /** The entry it leads to, when its locale may say where its page is. */
   entry?: { collection: string; id: string }
+  /** The collection of the entry a slug change left it for. */
+  collection?: string
   status: number
 }
 
@@ -148,7 +151,7 @@ export async function contentsOf(
   const media = new Map<string, ArchivedFile>()
   const menus: ArchiveContents["menus"] = []
   const manual: ArchivedRedirect[] = []
-  const slugs: Array<{ from: string; entry: string }> = []
+  const slugs: Array<{ from: string; collection: string; entry: string }> = []
   const paths = new Map<string, { path: string; entry?: { collection: string; id: string } }>()
   /** When the content of each entry out of the trash changed, by its collection and id. */
   const changed = new Map<string, string>()
@@ -179,6 +182,7 @@ export async function contentsOf(
         type: text(row, "type", at),
         singleton: isSet(singleton),
         schema,
+        read: optionalTextIn(row, "read_by", at, fail) ?? "everyone",
       }
       keep(collection)
       if (isRecord(schema)) collection.schema = currentSchema(schema)
@@ -235,9 +239,10 @@ export async function contentsOf(
       const from = text(row, "from_path", at)
       if (!from.startsWith("/")) throw fail(`is damaged: ${at} has no path in from_path`)
       if (row.source === "slug") {
-        const entry = `${text(row, "collection", at)}/${text(row, "entry_id", at)}`
+        const collection = text(row, "collection", at)
+        const entry = `${collection}/${text(row, "entry_id", at)}`
         keep([from, entry])
-        slugs.push({ from, entry })
+        slugs.push({ from, collection, entry })
         return
       }
       const redirect = { from, to: text(row, "to_path", at), status: Number(row.status) }
@@ -274,12 +279,13 @@ export async function contentsOf(
     menus,
     redirects: [
       ...manual,
-      ...slugs.map(({ from, entry }) => {
+      ...slugs.map(({ from, collection, entry }) => {
         const live = paths.get(entry)
         return {
           from,
           to: live && urlPath(live.path),
           ...(live?.entry ? { entry: live.entry } : {}),
+          collection,
           status: 301,
         }
       }),

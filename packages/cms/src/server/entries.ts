@@ -10,7 +10,16 @@ import {
   type SqlFragment,
 } from "hamur/server"
 import { createSqlFragment, declaresAction, isCacheFork, isPrerender, sqlFragment } from "hamur/server/internal"
-import { QueryError, rowPage, toSql, type DbStore, type QueriedCollection, type SqlTable } from "@hamur/content/db"
+import {
+  appGrant,
+  QueryError,
+  rowPage,
+  toSql,
+  type DbStore,
+  type QueriedCollection,
+  type ReadGrant,
+  type SqlTable,
+} from "@hamur/content/db"
 import type { ContentEntry } from "@hamur/content"
 import type { CollectionQuery, QueryClause } from "@hamur/content/query"
 import type { ParseMarkdownOptions } from "hamur/markdown"
@@ -134,7 +143,7 @@ interface AskedLocale {
 }
 
 /** The condition on `cms_entries` of `AskedLocale`: a translation counts as missing while the request does not read it. */
-const inLocale = (collection: string, asked: EntryRequest, { locale, defaultLocale, fallback }: AskedLocale) =>
+const inLocale = (grant: ReadGrant, asked: EntryRequest, { locale, defaultLocale, fallback }: AskedLocale) =>
   statement((bind, _dialect, splice) => {
     const among = (column: string, code: string) =>
       `${column} IN (${spellingsOf(code, defaultLocale)
@@ -143,7 +152,7 @@ const inLocale = (collection: string, asked: EntryRequest, { locale, defaultLoca
     const own = among("cms_entries.locale", locale)
     if (fallback === undefined) return own
     const root = "COALESCE(cms_entries.translation_of, cms_entries.id)"
-    return `(${own} OR (${among("cms_entries.locale", fallback)} AND NOT EXISTS (SELECT 1 FROM cms_entries t WHERE ${splice(entryGates(collection, asked))} AND ${among("t.locale", locale)} AND (t.id = ${root} OR t.translation_of = ${root}))))`
+    return `(${own} OR (${among("cms_entries.locale", fallback)} AND NOT EXISTS (SELECT 1 FROM cms_entries t WHERE ${splice(entryGates(grant, asked))} AND ${among("t.locale", locale)} AND (t.id = ${root} OR t.translation_of = ${root}))))`
   })
 
 /** The merged entries of a mixed collection in `AskedLocale`; `rows` say which entry each is a translation of. */
@@ -205,12 +214,12 @@ export function refuseInternal(name: string, query: CollectionQuery): void {
 }
 
 /**
- * The three gates of the request: its tenant, the published and scheduled rows read at its clock unless it reads drafts (the
+ * The gates of the request: the collection of its `grant`, its tenant, the published and scheduled rows read at its clock unless it reads drafts (the
  * entry of its preview link in any status), no hidden or trashed row. With `hidden` the hidden rows pass too: in a mixed
  * collection they hide file entries.
  */
 export function entryGates(
-  collection: string,
+  grant: ReadGrant,
   { tenant, drafts, now, preview }: EntryRequest,
   hidden = false,
 ): SqlFragment {
@@ -222,16 +231,18 @@ export function entryGates(
       return dialect === "postgres" ? `$${index}` : dialect === "sqlite" ? `?${index}` : "?"
     }
     const column = (name: string) => (dialect === "mysql" ? `\`${name}\`` : `"${name}"`)
-    const terms = [`${column("tenant_id")} = ${bound(tenant)}`, `${column("collection")} = ${bound(collection)}`]
-    const opened: string[] = []
-    if (drafts !== true && preview?.collection === collection) opened.push(`${column("id")} = ${bound(preview.id)}`)
-    if (typeof drafts === "object") {
-      const allowed = drafts[sqlFragment](dialect, first + values.length)
-      values.push(...allowed.values)
-      opened.push(allowed.text)
+    const terms = [`${column("tenant_id")} = ${bound(tenant)}`]
+    const opened = () => {
+      const found: string[] = []
+      if (preview?.collection === grant.collection) found.push(`${column("id")} = ${bound(preview.id)}`)
+      if (typeof drafts === "object") {
+        const allowed = drafts[sqlFragment](dialect, first + values.length)
+        values.push(...allowed.values)
+        found.push(allowed.text)
+      }
+      return found.join(" OR ")
     }
-    const shown = opened.length ? { opened: opened.join(" OR ") } : {}
-    terms.push(...liveTerms(column, bound, now, { drafts: drafts === true, hidden, ...shown }))
+    terms.push(...liveTerms([grant], column, bound, now, { drafts: drafts === true, hidden, opened }))
     return { text: terms.join(" AND "), values }
   })
 }
@@ -253,10 +264,10 @@ export function entryOf(dialect: Database["dialect"], collection: string, row: R
 }
 
 /** The rows of a mixed collection the request reads, hidden ones too, in `id` order. */
-async function mixedRows(db: Database, collection: string, asked: EntryRequest): Promise<MixedRow[]> {
+async function mixedRows(db: Database, grant: ReadGrant, asked: EntryRequest): Promise<MixedRow[]> {
   const rows = await db.sql<
     Record<string, unknown>
-  >`select id, path, locale, data, body, translation_of, hidden from cms_entries where ${entryGates(collection, asked, true)} order by id`
+  >`select id, path, locale, data, body, translation_of, hidden from cms_entries where ${entryGates(grant, asked, true)} order by id`
   return rows.map((row) => ({
     id: String(row.id),
     ...(typeof row.path === "string" ? { path: row.path } : {}),
@@ -304,29 +315,30 @@ function mergedEntries(
   })
 }
 
-/** The entries of `collection` a visitor of `tenant` reads at `now`, in `id` order, those of a page collection with the page fields `pages` gives; with `files`, those of a mixed collection, its rows merged over them. */
+/** The entries of the collection of `grant` a visitor of `tenant` reads at `now`, in `id` order, those of a page collection with the page fields `pages` gives; with `files`, those of a mixed collection, its rows merged over them. */
 export async function publishedEntries(
   db: Database,
   {
     tenant,
-    collection,
+    grant,
     now,
     check,
     pages,
-  }: { tenant: string; collection: string; now: Date; check: EntryCheck; pages?: ParseMarkdownOptions },
+  }: { tenant: string; grant: ReadGrant; now: Date; check: EntryCheck; pages?: ParseMarkdownOptions },
   files?: readonly ContentEntry[],
 ): Promise<ContentEntry[]> {
+  const { collection } = grant
   const asked: EntryRequest = { tenant, drafts: false, now }
   if (files)
     return mergedEntries(
       collection,
       files,
-      await checkedRows(check, tenant, collection, await mixedRows(db, collection, asked)),
+      await checkedRows(check, tenant, collection, await mixedRows(db, grant, asked)),
       pages,
     )
   const rows = await db.sql<
     Record<string, unknown>
-  >`select id, path, locale, data, body from cms_entries where ${entryGates(collection, asked)} order by id`
+  >`select id, path, locale, data, body from cms_entries where ${entryGates(grant, asked)} order by id`
   const entries = await check(
     tenant,
     collection,
@@ -392,8 +404,8 @@ export function createEntryStore({
   forms,
   defaultLocale,
 }: EntryStoreOptions): DbStore {
-  const mixedOf = async (db: Database, collection: string, asked: EntryRequest) =>
-    checkedRows(check, asked.tenant, collection, await mixedRows(db, collection, asked))
+  const mixedOf = async (db: Database, grant: ReadGrant, asked: EntryRequest) =>
+    checkedRows(check, asked.tenant, grant.collection, await mixedRows(db, grant, asked))
   const [plain, formless] = [new WeakSet<object>(), new WeakSet<object>()]
   /** After `check`, whose `propsSchema` is of a file's id, not of its URL. */
   const shown = async <T extends object>(entries: T[], tenant: string, event: HamurEvent | undefined): Promise<T[]> => {
@@ -433,7 +445,7 @@ export function createEntryStore({
       const db = database(tenant)
       const now = new Date()
       const [rows, due] = await Promise.all([
-        mixedOf(db, collection, { tenant, drafts: false, now }),
+        mixedOf(db, appGrant(collection), { tenant, drafts: false, now }),
         nextDue(db, collection, tenant, now),
       ])
       return due === undefined ? { rows } : { rows, due }
@@ -449,22 +461,28 @@ export function createEntryStore({
   return {
     async collection(name, event) {
       const found = await made(useSiteConfig(event).tenant, name)
-      return found && { type: found.type }
+      return found && { type: found.type, read: found.read }
     },
-    async merge(name, files, given, locale) {
+    previewed(event, name) {
+      const opened = visitorReads.has(event) ? undefined : previewOf(event)
+      return opened?.collection === name && opened.tenant === useSiteConfig(event).tenant ? opened.id : undefined
+    },
+    async merge(grant, files, given, locale) {
+      const { collection: name } = grant
       const asked = await request(given, name)
       const { tenant, event } = asked
       refusePrerender(name, asked)
       if (event && isCacheFork(event)) await cacheTag(event, collectionTag(tenant, name))
       const rows =
-        event && !asked.drafts && asked.preview?.collection !== name
+        event && !asked.drafts && asked.preview?.collection !== name && grant.only === undefined
           ? (await published(tenant, name)).rows
-          : await mixedOf(database(tenant), name, asked)
+          : await mixedOf(database(tenant), grant, asked)
       const merged = mergedEntries(name, files, rows, pagesOf(appCollection(name)))
       const read = locale === undefined ? merged : entriesIn(merged, rows, await asIn(locale, tenant, event))
       return shown(read, tenant, event)
     },
-    async query(name, query, given) {
+    async query(grant, query, given) {
+      const { collection: name } = grant
       refuseInternal(name, query)
       const asked = await request(given, name)
       const { tenant, event } = asked
@@ -478,8 +496,8 @@ export function createEntryStore({
         columns: pages ? { ...COLUMNS, stem: "id" } : COLUMNS,
         data: "data",
         conditions: [
-          entryGates(name, asked),
-          ...(query.locale === undefined ? [] : [inLocale(name, asked, await asIn(query.locale, tenant, event))]),
+          entryGates(grant, asked),
+          ...(query.locale === undefined ? [] : [inLocale(grant, asked, await asIn(query.locale, tenant, event))]),
         ],
         ...sqlLimits(maxValues),
       }

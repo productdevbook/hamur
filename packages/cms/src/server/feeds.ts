@@ -72,9 +72,11 @@ function problemOf(
     paths.add(asked)
     const listed = feed.collections
     if (!Array.isArray(listed) || !listed.length) return `${at}.collections must name at least one collection`
-    for (const [place, collection] of listed.entries())
+    for (const [place, collection] of listed.entries()) {
+      const named = `${at}.collections[${place}] ${shown(collection)}`
       if (typeof collection !== "string" || !collections.includes(collection))
-        return `${at}.collections[${place}] ${shown(collection)} is not a page collection the CMS stores on this site`
+        return `${named} is not a page collection the CMS stores on this site`
+    }
     if (feed.format !== undefined && !FORMATS.includes(feed.format))
       return `${at}.format must be "rss", "atom" or "json" (got ${shown(feed.format)})`
     for (const key of ["title", "description"] as const)

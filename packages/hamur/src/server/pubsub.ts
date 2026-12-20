@@ -328,9 +328,8 @@ export function startPubsub(options: PubsubOptions): Pubsub {
         .catch(() => {})
     },
   }
-  const broadcast = async (call: CacheInvalidation, args: unknown[]) => {
-    await send(cacheChannel, JSON.stringify({ i: id, call, args }))
-  }
+  const broadcast = async (call: CacheInvalidation, args: unknown[]) =>
+    (await send(cacheChannel, JSON.stringify({ i: id, call, args }))) !== undefined
   setTopicRelay(relay)
   setCacheBroadcast(broadcast)
   setPresenceRelay(presenceRelay)

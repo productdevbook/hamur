@@ -13,6 +13,7 @@ import { createDatabase } from "../../../db/src/runtime/database.ts"
 import { migrate } from "../../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import { signURL, useEvent } from "hamur/server"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import { previewOfPost } from "../../../../apps/web/samples/cms/preview-link.ts"
@@ -82,8 +83,8 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         adapter: {
           render: async () => {
             const event = useEvent()
-            const posts = titles(await entries.query("posts", { order: [["id", "ASC"]] }, event))
-            return { body: `<p>${posts}</p><i>${titles(await entries.merge!("docs", FILES, event))}</i>` }
+            const posts = titles(await entries.query(appGrant("posts"), { order: [["id", "ASC"]] }, event))
+            return { body: `<p>${posts}</p><i>${titles(await entries.merge(appGrant("docs"), FILES, event))}</i>` }
           },
         },
         rootId: "r",

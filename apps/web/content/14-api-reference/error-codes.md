@@ -2189,3 +2189,4 @@ Every error and warning that Hamur writes for the app's config, files or command
 | [HAMUR_E7141](/errors/HAMUR_E7141) | The preset has no local file for a database per site |  |
 | [HAMUR_E7142](/errors/HAMUR_E7142) | A database per site needs the url of the Postgres connection |  |
 | [HAMUR_E7143](/errors/HAMUR_E7143) | The database of a site cannot be used |  |
+| [HAMUR_E7144](/errors/HAMUR_E7144) | cms.search.collections names a collection that not everyone reads |  |

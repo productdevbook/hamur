@@ -295,9 +295,9 @@ test(
 
 test("the type of an item keeps its id when the schema is a union", () => {
   const schema = { type: "object", enum: [{ kind: "talk" }, { kind: "party" }] }
-  expect(collectionTypes([{ name: "events", type: "page", singleton: false, version: 1, schema }])).toContain(
-    'body?: unknown } & ({ kind: "talk" } | { kind: "party" })\n',
-  )
+  expect(
+    collectionTypes([{ name: "events", type: "page", singleton: false, version: 1, read: "everyone", schema }]),
+  ).toContain('body?: unknown } & ({ kind: "talk" } | { kind: "party" })\n')
 })
 
 test(

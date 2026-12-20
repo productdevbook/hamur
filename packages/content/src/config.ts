@@ -31,7 +31,7 @@ import { HAMUR_E5317 } from "./diagnostics/HAMUR_E5317.ts"
 import { HAMUR_E5391 } from "./diagnostics/HAMUR_E5391.ts"
 import { HAMUR_E5398 } from "./diagnostics/HAMUR_E5398.ts"
 import { HAMUR_E5399 } from "./diagnostics/HAMUR_E5399.ts"
-import { isOpen, READS } from "./runtime/grant.ts"
+import { READS } from "./runtime/grant.ts"
 
 export { defineCollection, defineContentConfig, defineLiveCollection, defineTransformer } from "./define.ts"
 
@@ -89,17 +89,14 @@ export function checkConfig(value: unknown): LoadedContentConfig {
   return { ...(value as object), collections: built, live }
 }
 
-function checkRead(name: string, collection: { read?: unknown; store?: unknown }): void {
-  const { read, store } = collection
-  const refused = (problem: string) => new DiagnosticError(HAMUR_E5399, { name, problem })
+function checkRead(name: string, { read }: { read?: unknown }): void {
   const shown =
     typeof read === "string" ? JSON.stringify(read) : typeof read === "object" && read ? "an object" : String(read)
   if (read !== undefined && !READS.includes(read as never))
-    throw refused(`: read must be "everyone", "signedIn" or "policy" (got ${shown})`)
-  if (store === "db" && !isOpen(collection))
-    throw refused(
-      `: read ${shown} is for a collection of files or of a loader; one with store: "db" is open to everyone`,
-    )
+    throw new DiagnosticError(HAMUR_E5399, {
+      name,
+      problem: `: read must be "everyone", "signedIn" or "policy" (got ${shown})`,
+    })
 }
 
 function checkLive(name: string, collection: LiveCollectionDefinition): LiveCollectionDefinition {
