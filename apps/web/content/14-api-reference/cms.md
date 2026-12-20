@@ -885,16 +885,16 @@ A `static` build writes each file that a document or a `useMedia` of its pages n
 
 A member of a site has a role in `cms_memberships`: `admin`, `editor`, `author` or `contributor`. What a role may do is written as [Cedar policies](/authorization), which the module ships and every route of the admin's API asks:
 
-| Action                                             | admin | editor | author      | contributor |
-| -------------------------------------------------- | ----- | ------ | ----------- | ----------- |
-| `Cms::read`, `Cms::readDrafts`, `Cms::create`      | yes   | yes    | yes         | yes         |
-| `Cms::update`                                      | yes   | yes    | own entries | own drafts  |
-| `Cms::publish`, `Cms::unpublish`, `Cms::schedule`  | yes   | yes    | own entries | no          |
-| `Cms::trash`, `Cms::restore`                       | yes   | yes    | own entries | own drafts  |
-| `Cms::delete`                                      | yes   | yes    | no          | no          |
-| `Cms::media`                                       | yes   | yes    | yes         | upload only |
-| `Cms::menus`, `Cms::redirects`, `Cms::collections` | yes   | yes    | no          | no          |
-| `Cms::users`, `Cms::settings`                      | yes   | no     | no          | no          |
+| Action                                                     | admin | editor | author      | contributor |
+| ---------------------------------------------------------- | ----- | ------ | ----------- | ----------- |
+| `Cms::read`, `Cms::readDrafts`, `Cms::create`, `Cms::view` | yes   | yes    | yes         | yes         |
+| `Cms::update`                                              | yes   | yes    | own entries | own drafts  |
+| `Cms::publish`, `Cms::unpublish`, `Cms::schedule`          | yes   | yes    | own entries | no          |
+| `Cms::trash`, `Cms::restore`                               | yes   | yes    | own entries | own drafts  |
+| `Cms::delete`                                              | yes   | yes    | no          | no          |
+| `Cms::media`                                               | yes   | yes    | yes         | upload only |
+| `Cms::menus`, `Cms::redirects`, `Cms::collections`         | yes   | yes    | no          | no          |
+| `Cms::users`, `Cms::settings`                              | yes   | no     | no          | no          |
 
 Every policy says `resource in principal.tenant`, so a role counts on its own site only. An own entry is one whose author is the user who created it; an entry of a file that no one edited has no author and counts as published. A denied request answers 403 `{"message":"Forbidden"}`, and an entry that does not exist 404 `{"message":"posts/a does not exist"}`. A publish with an `at` later than now asks `Cms::schedule`, any other `Cms::publish`; a [move of the dates](#dates-and-the-time-zone) asks `Cms::schedule`, with `Cms::unpublish` for an end on a live entry and `Cms::publish` for a new end of one that has ended, and a save of a scheduled entry asks it beside `Cms::update`; an ask for a [review](#review) asks `Cms::update`, and sending the entry back `Cms::publish`; a preview link asks `Cms::readDrafts` on its entry; `GET settings` asks `Cms::read`, and so does every `c/<collection>` before its own action, so a member without it gets 403 for a collection the site does not have too. No refusal names an entry the request did not name. The page of the admin holds the collections and their schemas only for a member who may `Cms::read`. Its navigation shows the menus, the redirects and the users to those who may edit them, and the audit log to those who may read it.
 
@@ -907,7 +907,7 @@ The schema declares everything in the namespace `Cms`, so an app may have a `Use
 | `Cms::Entry`  | `tenant`, `collection`, `id`, `author?`, `status`; its entity id is `<collection>/<id>` |
 | `Cms::Media`  | `tenant`: a file of the library                                                         |
 
-An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`; `Cms::media` is asked on the `Cms::Tenant` for an upload and on the `Cms::Media` for a change to a file that is there. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::users` carries the role an invite or a membership gives or takes as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
+An action on one entry is asked on its `Cms::Entry`, every other on the `Cms::Tenant`; `Cms::media` is asked on the `Cms::Tenant` for an upload and on the `Cms::Media` for a change to a file that is there. `Cms::create` has no entry yet, so it carries the collection as `context.collection`. `Cms::view` asks whether the published entries of a collection with [`read: "policy"`](/content#who-may-read-a-collection) are shown to the user, and carries its name as `context.collection` too. `Cms::users` carries the role an invite or a membership gives or takes as `context.role`, and leaves it out where the question is whether the users page opens at all: a policy tests `context has role` first.
 
 A write is decided once its body is read, on the version of the entry it changes: a version the entry does not have yet answers the 409. An entry that changes while `GET c/<collection>/<id>` or its preview link is checked answers the 409 too.
 
@@ -919,7 +919,7 @@ A collection that only admins see takes two policies, one on its entries and one
 
 @include samples/cms/server/policies/hr.cedar
 
-The policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. `expose: false` keeps it out of the content API only; a page collection keeps its pages, their `<path>.md` and its lines in the sitemap. [Keep a collection private](/cms/rights#keep-a-collection-private) shows what closes all of them.
+Apart from `Cms::view`, the policies rule the admin and draft mode, not the live site: a published entry of `hr` stays readable to every visitor, at `/api/_cms/hr` too. `expose: false` keeps it out of the content API only; a page collection keeps its pages, their `<path>.md` and its lines in the sitemap. [Keep a collection private](/cms/rights#keep-a-collection-private) shows what closes all of them.
 
 Every action carries the scopes of the request's access token as `context.scopes`, a set of strings, and leaves it out where there is no token, for a session. The CMS gives two scopes a meaning: without `cms:export` a token [exports](#suspend-export-and-delete-a-site) no site, and without `cms:import` it asks nothing of the admin that [an import](#import-from-wordpress) needs, whoever its user is and whatever the policies say. In all else a token does what its user may until a policy of the app says less. Here a token writes only with the scope `cms:write`:
 

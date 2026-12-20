@@ -39,7 +39,13 @@ To edit the shipped policies themselves, run `bunx hamur cms init`. It copies th
 
 ## Keep a collection private
 
-**Policies rule the admin and drafts, not the live site.** A published entry of `hr` is public until you close it. `expose: false` closes the content API only: an entry of a page collection keeps its page, its `<path>.md` when `content.raw` is on, and its line in the sitemap. There are two ways to close all of it.
+**Policies rule the admin and drafts, not the live site.** A published entry of `hr` is public until you close it. `expose: false` closes the content API only: an entry of a page collection keeps its page, its `<path>.md` when `content.raw` is on, and its line in the sitemap. There are two ways to close all of it, and a third for entries that are files.
+
+**For a collection of files or of a loader**, set [`read`](/content#who-may-read-a-collection). `"signedIn"` is for anyone with an account, who need not be a member of the site; `"policy"` is for its members, whom the shipped policies all allow `Cms::view`. This policy of the app leaves `guides` to the admins and the editors:
+
+@include samples/cms/server/policies/guides.cedar
+
+A collection with `store: "db"` takes no `read`, and the two ways below are for it.
 
 **For text that some signed-in people may read**, make it a data collection that is not exposed:
 
@@ -53,7 +59,7 @@ Its entries have no page, so they are in no `<path>.md`, sitemap, feed, `llms.tx
 
 The rule covers the page and its `<path>.md`. The sitemap, the feeds, `llms.txt` and the search index leave the entry out, and the content API answers it only to a request that passes the rule. It goes by the address and not by the collection, so an entry of `hr` with a path outside `/hr` is public.
 
-Neither way covers these:
+Neither of these two covers:
 
 - A list, a navigation or a menu that your own server code makes holds every entry the code reads.
 - A file of "Media" is open to anyone who has its URL.
