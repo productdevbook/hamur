@@ -134,6 +134,7 @@ test("writes the collections, files, entries, menus, redirects and settings, eac
     "left out: 1 edit of an entry that is a file; the app has the files",
     "left out: 1 file in the trash",
     "left out: 1 request for a review",
+    "left out: 1 publish date of an entry that is not public",
     "left out: 2 revisions; the history of each entry starts anew",
     "left out: 1 row of the audit log; the site logs the import as the user of the token",
     "left out: 1 member; invite them on the site",
@@ -165,7 +166,7 @@ test("writes the collections, files, entries, menus, redirects and settings, eac
     ["/alt", "/posts/hello"],
     ["/eski", "/posts/hello"],
   ])
-  expect(site.settings).toEqual({ version: 1, feeds: [], timeZone: "Europe/Istanbul" })
+  expect(site.settings).toEqual({ version: 1, feeds: [], localeFallback: false, timeZone: "Europe/Istanbul" })
   expect(stateOf(site)).not.toContain(CAT)
 })
 
@@ -293,4 +294,81 @@ test("a document the site would refuse, and a collection it lacks, are named", a
     'has no collection named "news", of which the archive has 1 entry; add it to the content.config.ts',
   )
   expect(missing.calls).toEqual(["GET /admin/api/collections"])
+})
+
+test("a file the site refused comes into what names it by a later run, and every run before it fails", async () => {
+  const site = fakeSite()
+  const send = site.send
+  let isFull = true
+  site.send = async (url, init) =>
+    isFull && init.method === "POST" && url.endsWith("/admin/api/media") ? refusal(403, "no room") : send(url, init)
+  const { code, lines } = await run(site)
+  expect(code).toBe(1)
+  expect(lines).toContain("not imported: the menu main: it names a file that is left out")
+  expect(site.menus.size).toBe(0)
+  expect((await run(site)).code).toBe(1)
+  isFull = false
+  const mended = await run(site)
+  expect(mended.code).toBe(0)
+  expect(mended.lines).toContain("media: 2 entries of an earlier run got the files missing then")
+  expect(mended.lines.filter((line) => line.startsWith("kept: "))).toEqual([])
+  expect(stateOf(site)).not.toContain(CAT)
+  const [cat] = [...site.files.values()]
+  expect(site.entries.get("posts/hello")!.data).toEqual({ title: "Hello", image: cat!.id })
+  expect(JSON.stringify(site.menus.get("main"))).toContain(cat!.id)
+  const after = stateOf(site)
+  expect((await run(site)).code).toBe(0)
+  expect(stateOf(site)).toBe(after)
+})
+
+test("a setting the site refuses costs no other", async () => {
+  const site = fakeSite()
+  const send = site.send
+  site.send = async (url, init) =>
+    typeof init.body === "string" && init.body.includes('"feeds"') ? refusal(400, "no such feed") : send(url, init)
+  const settings = { feeds: [{ path: "/feed.xml" }], timeZone: "Europe/Istanbul", localeFallback: true }
+  const given = withRows("cms_tenants", [{ id: "a", settings }])
+  const { code, lines } = await run(site, given)
+  expect(code).toBe(1)
+  expect(lines).toContain("not imported: the setting feeds: no such feed")
+  expect(lines).toContain("settings: timeZone, localeFallback")
+  expect(site.settings).toEqual({ version: 2, feeds: [], timeZone: "Europe/Istanbul", localeFallback: true })
+})
+
+test("a site that links no translations loses neither a link nor the locale fallback without a word", async () => {
+  const site = fakeSite()
+  delete site.settings.localeFallback
+  const settings = { timeZone: "Europe/Istanbul", localeFallback: true }
+  const { code, lines } = await run(site, withRows("cms_tenants", [{ id: "a", settings }]))
+  expect(code).toBe(0)
+  expect(lines).toContain("no translation of hello any more: posts/a-merhaba: the site links no translations")
+  expect(lines).toContain("left out: the setting localeFallback, which needs @hamur/i18n in the app")
+  expect(site.entries.get("posts/a-merhaba")!.translationOf).toBeUndefined()
+  expect(site.settings.timeZone).toBe("Europe/Istanbul")
+})
+
+test("a redirect whose path could name another host is refused before the site is asked anything", async () => {
+  const site = fakeSite()
+  for (const from_path of ["@evil.example/", ".evil.example/"]) {
+    const row = { from_path, to_path: "/a", status: 301, source: "manual", collection: null, entry_id: null }
+    await expect(run(site, withRows("cms_redirects", [row]))).rejects.toThrow("has no path in from_path")
+  }
+  expect(site.calls).toEqual([])
+})
+
+test("a redirect to an entry whose path has a ? or a # leads to the entry", async () => {
+  const site = fakeSite()
+  const slug = { from_path: "/old", to_path: null, status: 301, source: "slug", collection: "posts", entry_id: "why" }
+  await run(site, {
+    tables: { cms_entries: [entry("why", { path: "/posts/why? #1" })], cms_redirects: [slug] },
+  })
+  expect(site.redirects.get("/old")).toBe("/posts/why%3F%20%231")
+})
+
+test("a collection of an older export is made with the schema of today", async () => {
+  const site = fakeSite()
+  const of = (type: string) => ({ type: "object", properties: { text: { type, "x-hamur-cms": "markdown" } } })
+  const schema = of("object")
+  await run(site, withRows("cms_collections", [{ name: "events", type: "data", singleton: 0, schema }]))
+  expect(site.collections[0]!.schema).toEqual(of("array"))
 })

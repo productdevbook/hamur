@@ -16,7 +16,7 @@ Posts and pages keep their dates, pictures and links, and old addresses redirect
 
 @include samples/cms/import-markdown.sh
 
-`posts/hello.md` becomes `/posts/hello` in the collection `posts`. The frontmatter is the fields. `draft: true` keeps a file a draft, and a `date` in the future schedules it. Pictures beside the files go to the media library.
+`posts/hello.md` becomes `/posts/hello` in the collection `posts`. The frontmatter is the fields. `draft: true` keeps a file a draft, and a `date` in the future schedules it. A date that cannot be read makes a draft. Pictures beside the files go to the media library.
 
 ## From another site
 
@@ -34,4 +34,4 @@ The command names what it could not import and why, and ends with a line that su
 imported 412 posts, 23 pages, 1 210 media; skipped 3 (exists)
 ```
 
-Nothing on the site is written over. If the run stops, or you fixed what was refused, run the same command again: it adds only what is missing. What becomes of each part is in the reference: [WordPress](/api-reference/cms#import-from-wordpress), [Markdown](/api-reference/cms#import-a-folder-of-markdown), [an archive](/api-reference/cms#import-an-archive).
+Nothing on the site is written over. If the run stops, or you fixed what was refused, run the same command again: it adds only what is missing, also the pictures that earlier entries lack. What becomes of each part is in the reference: [WordPress](/api-reference/cms#import-from-wordpress), [Markdown](/api-reference/cms#import-a-folder-of-markdown), [an archive](/api-reference/cms#import-an-archive).

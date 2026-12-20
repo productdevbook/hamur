@@ -5,7 +5,7 @@ import { fromBase64Url, readImageMeta, toBase64Url } from "hamur/server/internal
 import type { CmsMedia } from "../types.ts"
 import { tenantBlobPath } from "./keys.ts"
 import { cleanMedia, HEAD_BYTES, UncleanMedia } from "./media-clean.ts"
-import { extensionOf, isAnimated, sniffMedia, takesType } from "./media-type.ts"
+import { extensionOf, FILE_MAX, isAnimated, sniffMedia, takesType } from "./media-type.ts"
 import type { MediaFile, MediaUrls } from "./media-url.ts"
 import { bindAs, iso, statement, type Bind, type Dialect } from "./publish.ts"
 import { listed, lockUsage, METRIC } from "./media-usage.ts"
@@ -103,8 +103,6 @@ const RESERVED_FOR = 7_200_000
 const LATE_PUT = 86_400_000
 /** A blob that could not be deleted is tried again this much later, so it keeps no other upload waiting. */
 const RETRY_AFTER = 3_600_000
-/** The largest file of a library: what one `PUT` to a bucket takes. */
-const FILE_MAX = 5_000_000_000
 const TEXT_MAX = 255
 const ALT_MAX = 2000
 const NAME_TRIES = 5

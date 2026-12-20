@@ -3,18 +3,18 @@ import { tmpdir } from "node:os"
 import { join, sep } from "node:path"
 import { DiagnosticError } from "hamur/kit"
 import { parseMarkdown, type MdNode, type MdProps, type MdRoot } from "hamur/markdown"
-import { safeUrl } from "../body.ts"
+import { isComponent, safeUrl } from "../body.ts"
 import { isMediaId, MEDIA_ROUTE } from "../server/media-url.ts"
-import { decodedPath } from "../server/paths.ts"
+import { decodedPath, urlPath } from "../server/paths.ts"
 import type { Send } from "./download.ts"
 import { fieldOf, takesField, withMedia, withProps } from "./fields.ts"
 import { shortHash } from "./hash.ts"
 import { createLibrary, type Library } from "./library.ts"
 import type { Target } from "./outline.ts"
-import { plural, printable, Refusals, summaryOf, tellFates } from "./report.ts"
+import { plural, printable, Refusals, summaryOf, tellFates, tellKept, tellMended } from "./report.ts"
 import type { Entry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
-import { createDraft, finishDraft, unfinished, type Created } from "./writer.ts"
+import { createDraft, finishDraft, holds, isUnfinished } from "./writer.ts"
 
 export interface MarkdownRun {
   /** The folder that is read. */
@@ -36,6 +36,8 @@ export interface MarkdownRun {
   now?: Date
 }
 
+/** Stands for any file of the library where two texts are compared. */
+const ANY_FILE = `${MEDIA_ROUTE}x`
 /** The collection of the files that are in no folder. */
 const TOP = "pages"
 /** The longest file that is read. */
@@ -48,6 +50,9 @@ const COMMENTS = /^\s*(?:<!--[\s\S]*?-->\s*)+$/
 /** The text of an `html` node. */
 const htmlOf = ({ text }: MdProps, children: readonly MdNode[]) =>
   typeof text === "string" ? text : children.filter((child) => typeof child === "string").join("")
+
+/** The blocks of a stored document. */
+const childrenOf = (body: unknown): MdNode[] => (Array.isArray(body) ? (body.slice(2) as MdNode[]) : [])
 
 /** A moment of the frontmatter; a day, or a time without a zone, is in UTC. */
 function momentOf(value: unknown): Date | undefined {
@@ -91,8 +96,9 @@ async function markdownFiles(dir: string): Promise<{ files: string[]; links: str
 
 /**
  * Writes the Markdown files of a folder to a site, one at a time, each by the writes an editor makes: its frontmatter is the fields, its path in
- * the folder the path. An entry has the id its file's path gives it, and a picture the name its bytes give it, so a second run passes over what is there and
- * finishes what a stopped one left. Resolves to the exit code.
+ * the folder the path. An entry has the id its collection, its locale, its path and its file's path in the folder give it, wherever the folder is,
+ * and a picture the name its bytes give it, so a second run passes over what is there, finishes what a stopped one left and puts in the files that
+ * were refused then. Resolves to the exit code.
  */
 export async function importMarkdown(run: MarkdownRun): Promise<number> {
   const { site, send, failFile, failSite, folders, prefixes, now = new Date() } = run
@@ -143,6 +149,8 @@ export async function importMarkdown(run: MarkdownRun): Promise<number> {
     if (report.elsewhere) say(`media: ${plural(report.elsewhere, "picture")} of other sites stay at their address`)
     for (const [what, { count, first }] of report.missing.names)
       say(`${what}: ${plural(count, "address", "addresses")} left as written, first in ${first}`)
+    tellMended(report.mended, say)
+    tellKept(report.kept, "folder", say)
     if (report.comments) say(`taken out of the text: ${plural(report.comments, "comment")}`)
     if (links.length)
       say(`left out: ${plural(links.length, "link")} of the file system, first ${links[0]}; none is followed`)
@@ -177,6 +185,10 @@ interface Work {
 
 interface Report {
   skipped: number
+  /** Entries of an earlier run that got the files they were left without. */
+  mended: number
+  /** Entries that were there and say something else than their file. */
+  kept: Tally
   elsewhere: number
   comments: number
   /** The addresses of files that are not in the folder. */
@@ -185,8 +197,24 @@ interface Report {
 
 async function writeFiles({ run, root, now, places, schemas, library, refusals, made, say }: Work): Promise<Report> {
   const { site } = run
-  const report: Report = { skipped: 0, elsewhere: 0, comments: 0, missing: new Tally() }
+  const report: Report = {
+    skipped: 0,
+    mended: 0,
+    kept: new Tally(),
+    elsewhere: 0,
+    comments: 0,
+    missing: new Tally(),
+  }
+  /** How many files the library did not take, or a field names that are nowhere. */
+  let lost = 0
   const claimed = new Map<string, string>()
+
+  /** Whether `text`, a prop of a component, is an address only the folder has: no schema says that it names a file, so none is brought. */
+  async function isLocal(file: string, text: string): Promise<boolean> {
+    if (/^\.{1,2}\//.test(text)) return true
+    const found = /\.[a-z0-9]{1,8}$/i.test(text) && !text.startsWith("/") ? resolved(file, text) : undefined
+    return found ? (await realpath(join(root, found.file)).catch(() => undefined)) !== undefined : false
+  }
 
   /** The id in the library of the file `href` names in `file`; `undefined` for one that is not in the folder. */
   async function localId(file: string, href: string, alt: string, isPicture: boolean): Promise<string | undefined> {
@@ -204,28 +232,58 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
       return undefined
     }
     const folder = ["markdown", ...found!.file.split("/").slice(0, -1)].map((part) => part.trim()).join("/")
-    return library.idOfFile(real, { folder: folder.length > FOLDER_MAX ? "markdown" : folder, named: found!.file, alt })
+    const place = { folder: folder.length > FOLDER_MAX ? "markdown" : folder, named: found!.file, alt }
+    const id = await library.idOfFile(real, place)
+    if (id === undefined) lost++
+    return id
   }
 
-  const bodyOf = (file: string, nodes: readonly MdNode[]): Promise<MdNode[]> =>
+  /** `nodes` with the files from the library and the links to other files as those to their entries; `isStored` for the text of an entry, whose links are so already. */
+  const bodyOf = (file: string, nodes: readonly MdNode[], isStored = false): Promise<MdNode[]> =>
     withProps(nodes, async (tag, props, children) => {
-      if (tag === "html" && COMMENTS.test(htmlOf(props, children))) {
+      if (tag === "html") {
+        if (!COMMENTS.test(htmlOf(props, children))) return props
         report.comments++
         return undefined
+      }
+      if (isComponent(tag)) {
+        for (const value of Object.values(props))
+          if (typeof value === "string" && (await isLocal(file, value))) report.missing.add("in a component", file)
+        return props
       }
       const address = tag === "img" ? props.src : tag === "a" ? props.href : undefined
       if (typeof address !== "string" || address.startsWith(MEDIA_ROUTE)) return props
       if (tag === "img") {
-        if (/^(?:https?:)?\/\//i.test(address)) report.elsewhere++
+        if (!isStored && /^(?:https?:)?\/\//i.test(address)) report.elsewhere++
         const id = await localId(file, address, String(props.alt ?? ""), true)
         return id === undefined ? props : { ...props, src: `${MEDIA_ROUTE}${id}` }
       }
-      const target = resolved(file, address)
-      const place = target ? places.get(target.file) : undefined
-      if (place) return { ...props, href: `${encodeURI(place.path)}${target!.rest}` }
-      if (!target || !/\.[a-z0-9]{1,8}$/i.test(target.file) || /\.(?:md|html?)$/i.test(target.file)) return props
-      const id = await localId(file, address, "", false)
+      const link = linkOf(file, address)
+      if (link !== undefined) return { ...props, href: link }
+      const id = isFileLink(file, address) ? await localId(file, address, "", false) : undefined
       return id === undefined ? props : { ...props, href: `${MEDIA_ROUTE}${id}` }
+    })
+
+  /** The address of the entry of the file that `href` names in `file`. */
+  function linkOf(file: string, href: string): string | undefined {
+    const target = resolved(file, href)
+    const place = target ? places.get(target.file) : undefined
+    return place && `${urlPath(place.path)}${target!.rest}`
+  }
+  const isFileLink = (file: string, href: string) => {
+    const name = resolved(file, href)?.file ?? ""
+    return /\.[a-z0-9]{1,8}$/i.test(name) && !/\.(?:md|html?)$/i.test(name)
+  }
+
+  /** `nodes` as both the text of a file and that of its entry are, whichever files the library has. */
+  const alike = (file: string, nodes: readonly MdNode[]): Promise<MdNode[]> =>
+    withProps(nodes, async (tag, props, children) => {
+      if (tag === "html" && COMMENTS.test(htmlOf(props, children))) return undefined
+      if (tag === "img" && typeof props.src === "string")
+        return resolved(file, props.src) === undefined ? props : { ...props, src: ANY_FILE }
+      if (tag !== "a" || typeof props.href !== "string") return props
+      const href = linkOf(file, props.href) ?? props.href
+      return { ...props, href: href.startsWith(MEDIA_ROUTE) || isFileLink(file, href) ? ANY_FILE : href }
     })
 
   async function parse(file: string) {
@@ -258,23 +316,33 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
   }
 
   /** The fields of an entry: the frontmatter, but for what says how the entry is published. */
-  async function dataOf(
-    file: string,
+  function fieldsOf(
     schema: unknown,
     { draft, locale: _, ...given }: Record<string, unknown>,
     title: string | undefined,
-  ): Promise<Record<string, unknown>> {
-    const fields = {
+  ): Record<string, unknown> {
+    const fields: Record<string, unknown> = {
       ...(title !== undefined && fieldOf(schema, "title") !== undefined ? { title } : {}),
       ...given,
       ...(draft !== undefined && fieldOf(schema, "draft") !== undefined ? { draft } : {}),
     }
-    if (!takesField(schema, "date")) delete (fields as { date?: unknown }).date
+    if (!takesField(schema, "date")) delete fields.date
+    return fields
+  }
+
+  /** `fields` with the files of the media fields from the library. */
+  async function dataOf(
+    file: string,
+    schema: unknown,
+    fields: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     const bring = async (address: string) => {
-      if (isMediaId(address) || !safeUrl(address)) return address
-      if (/^https?:/i.test(address)) return library.idOf(address, "")
-      const id = await localId(file, address, "", true)
+      const isOwn: boolean = isMediaId(address) || !safeUrl(address)
+      if (isOwn) return address
+      const isURL = /^https?:/i.test(address)
+      const id = isURL ? await library.idOf(address, "") : await localId(file, address, "", true)
       if (id === undefined && address.startsWith("/")) report.missing.add("not in the folder", file)
+      if (id === undefined) lost++
       return id
     }
     return (await withMedia(schema, fields, bring)) as Record<string, unknown>
@@ -286,7 +354,8 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
     const parsed = await parse(file)
     if (parsed.problem !== undefined) return refuse(parsed.problem)
     const { ast, frontmatter, title } = parsed
-    const { locale, draft, date } = frontmatter
+    const { locale, draft } = frontmatter
+    const date = frontmatter.date ?? undefined
     if (locale !== undefined && typeof locale !== "string")
       return refuse(`locale must be a string (got ${JSON.stringify(locale)})`)
     const key = JSON.stringify([collection, locale ?? "", path])
@@ -295,35 +364,92 @@ async function writeFiles({ run, root, now, places, schemas, library, refusals, 
     claimed.set(key, file)
 
     const at = momentOf(date)
+    const isUnread = draft !== true && date !== undefined && at === undefined
     const target: Target =
-      draft === true
+      draft === true || isUnread
         ? { to: "draft" }
         : { to: at && at > now ? "scheduled" : "published", ...(at ? { at: at.toISOString() } : {}) }
-    const id = `md-${shortHash(file, 16)}`
+    const id = `md-${shortHash(JSON.stringify([collection, locale ?? "", path, file]), 16)}`
+    const schema = schemas.get(collection)
+    const fields = fieldsOf(schema, frontmatter, title)
+    const nodes = ast.slice(2) as MdNode[]
+
+    /** Whether an entry says what the file does, but for the files of the library. */
+    async function isSame({ entry }: Entry): Promise<boolean> {
+      const bare = (data: Record<string, unknown>) => withMedia(schema, data, async () => undefined)
+      const [mine, its] = [await bare(fields), await bare(entry)]
+      // Twice, since the first time makes the links of the file those of an entry.
+      const written = await alike(file, await alike(file, nodes))
+      return holds(
+        { entry: { ...(its as Record<string, unknown>), body: await alike(file, childrenOf(entry.body)) } },
+        { data: mine as Record<string, unknown>, body: written },
+      )
+    }
+
+    /** Puts the files an earlier run could not bring into its entry, once all are there: in the text where it names them still, in the fields while nobody saved it since. */
+    async function mend({ entry, status, version }: Entry, same: boolean): Promise<void> {
+      const { id: _, collection: __, path: ___, locale: ____, body, ...data } = entry
+      const before = lost
+      const children = childrenOf(body)
+      const moved = await bodyOf(file, children, true)
+      const isShort = async () => {
+        const marked = (given: Record<string, unknown>) => withMedia(schema, given, async () => "x")
+        return !holds(
+          { entry: (await marked(data)) as Entry["entry"] },
+          { data: (await marked(fields)) as Entry["entry"] },
+        )
+      }
+      const isUntouched = same && version <= (status === "draft" ? 1 : 2)
+      const full = isUntouched && (await isShort()) ? await dataOf(file, schema, fields) : undefined
+      if (lost > before) return
+      const change = {
+        ...(Bun.deepEquals(moved, children) ? {} : { body: ["root", {}, ...moved] }),
+        ...(full === undefined ? {} : { data: { ...data, ...full } }),
+      }
+      if (!Object.keys(change).length) return
+      const answer = await site!.update(collection, id, { version, ...change })
+      if (answer.problem === undefined) report.mended++
+      else refusals.add("still without its files", file, answer.problem)
+    }
+
+    let isResumed = false
+    /** The version of the draft a stopped run left; else the entry gets the files it lacks. */
+    async function resume(there: Entry): Promise<number | undefined> {
+      const same = await isSame(there)
+      if (same && isUnfinished(there, target)) {
+        isResumed = true
+        return there.version
+      }
+      if (!same) report.kept.add("", file)
+      await mend(there, same)
+      return undefined
+    }
+
     const found = await site?.entry(collection, id)
-    // Only such a draft may be one a stopped run left, which is worth reading the files of.
-    if (found && (found.status !== "draft" || found.version !== 1 || target.to === "draft"))
-      return void report.skipped++
-    const [, , ...nodes] = ast
-    const entry = {
-      id,
-      path,
-      ...(locale === undefined ? {} : { locale }),
-      data: await dataOf(file, schemas.get(collection), frontmatter, title),
-      body: ["root", {}, ...(await bodyOf(file, nodes as MdNode[]))],
+    let version = found && (await resume(found))
+    if (found && version === undefined) return void report.skipped++
+    if (version === undefined) {
+      const entry = {
+        id,
+        path,
+        ...(locale === undefined ? {} : { locale }),
+        data: await dataOf(file, schema, fields),
+        body: ["root", {}, ...(await bodyOf(file, nodes))],
+      }
+      const created = site && (await createDraft(site, collection, entry, target, resume))
+      if (created?.isThere) return void report.skipped++
+      if (created?.problem !== undefined) return refuse(created.problem)
+      if (created?.lostPath) say(`draft without a path: ${file}: another entry has ${path}`)
+      version = created?.version
     }
     if (site) {
-      const draftOf = (there: Entry) => unfinished(there, entry, target)
-      const stopped = found && draftOf(found)
-      if (found && stopped === undefined) return void report.skipped++
-      const created: Created =
-        stopped === undefined ? await createDraft(site, collection, entry, target, draftOf) : { version: stopped }
-      if (created.isThere) return void report.skipped++
-      if (created.problem !== undefined) return refuse(created.problem)
-      if (created.lostPath) say(`draft without a path: ${file}: another entry has ${path}`)
-      const problem = await finishDraft(site, collection, id, created.version, target)
+      const problem = await finishDraft(site, collection, id, version!, target)
       if (problem !== undefined) return refusals.add("left as a draft", file, problem)
+      // After the publish, since a save raises the version by which a later run knows a draft no one wrote.
+      const resumed = isResumed ? await site.entry(collection, id) : undefined
+      if (resumed) await mend(resumed, true)
     }
+    if (isUnread) say(`draft, since its date ${JSON.stringify(date)} cannot be read: ${file}`)
     made.get(collection)!.add(target.to, file)
   }
 

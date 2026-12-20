@@ -62,17 +62,13 @@ export async function finishDraft(
 }
 
 /**
- * The version of `there` when it is the draft a run that stopped left, still as `written`, and `target` is more than a draft. Every write after
- * the create raises the version, an ask for a review and its answer too: such a draft is an editor's to publish.
+ * Whether `there` may be the draft a run that stopped left, which is one only while it still `holds` what that run wrote. Every write after the
+ * create raises the version, an ask for a review and its answer too: such a draft is an editor's to publish.
  */
-export function unfinished(
-  { entry, status, version }: Entry,
-  written: Pick<NewEntry, "data" | "body">,
-  target: Target,
-): number | undefined {
-  if (status !== "draft" || version !== 1 || target.to === "draft") return undefined
-  const isSame =
-    Object.entries(written.data).every(([key, value]) => Bun.deepEquals(entry[key], value)) &&
-    Bun.deepEquals(entry.body ?? null, written.body ?? null)
-  return isSame ? version : undefined
-}
+export const isUnfinished = ({ status, version }: Entry, target: Target): boolean =>
+  status === "draft" && version === 1 && target.to !== "draft"
+
+/** Whether an entry of the site has the text and the fields of `written`. */
+export const holds = ({ entry }: Pick<Entry, "entry">, written: Pick<NewEntry, "data" | "body">): boolean =>
+  Object.entries(written.data).every(([key, value]) => Bun.deepEquals(entry[key], value)) &&
+  Bun.deepEquals(entry.body ?? null, written.body ?? null)

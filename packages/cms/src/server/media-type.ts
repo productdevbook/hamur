@@ -91,6 +91,9 @@ const EXTENSIONS: Record<string, string> = {
   "application/pdf": "pdf",
 }
 
+/** The largest file of a library: what one `PUT` to a bucket takes. */
+export const FILE_MAX = 5_000_000_000
+
 /** The extension of a file of `type` in its URL; `bin` for a type the sniffer never names. */
 export const extensionOf = (type: string): string => EXTENSIONS[type] ?? "bin"
 

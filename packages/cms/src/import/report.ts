@@ -24,6 +24,17 @@ export function tellFates(collections: ReadonlyMap<string, Tally>, say: (line: s
   }
 }
 
+/** How many entries of an earlier run got files it could not bring. */
+export function tellMended(count: number, say: (line: string) => void): void {
+  if (count) say(`media: ${plural(count, "entry", "entries")} of an earlier run got the files missing then`)
+}
+
+/** The entries that were there and are not what `source`, the folder or the archive, has: they were edited, or are of another import. */
+export function tellKept({ names }: Tally, source: string, say: (line: string) => void): void {
+  for (const { count, first } of names.values())
+    say(`kept: ${plural(count, "entry", "entries")} of the site, not as in the ${source}, first ${first}`)
+}
+
 export interface Summary {
   isDry: boolean
   collections: ReadonlyMap<string, Tally>

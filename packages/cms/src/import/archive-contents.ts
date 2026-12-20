@@ -1,4 +1,6 @@
+import { currentSchema } from "../server/json-schema.ts"
 import { FILE_HASH } from "../server/mixed.ts"
+import { urlPath } from "../server/paths.ts"
 import { ARCHIVE } from "../server/site-tables.ts"
 import { reasonOf } from "./download.ts"
 import { isRecord } from "./fields.ts"
@@ -43,6 +45,8 @@ export interface ArchiveContents {
   /** The rows of entries that are files of the app. */
   edits: number
   reviews: number
+  /** Publish dates of entries that are drafts or archived. */
+  dates: number
   /** How many rows each table has. */
   rows: ReadonlyMap<string, number>
 }
@@ -144,7 +148,7 @@ export async function contentsOf(
   const entries = new Map<string, number>()
   const rows = new Map<string, number>()
   const seen = new Set<string>()
-  let [trashedMedia, edits, reviews, kept] = [0, 0, 0, 0]
+  let [trashedMedia, edits, reviews, dates, kept] = [0, 0, 0, 0, 0]
   let hasTranslations = false
   const keep = (value: unknown) => {
     try {
@@ -168,6 +172,7 @@ export async function contentsOf(
         schema,
       }
       keep(collection)
+      if (isRecord(schema)) collection.schema = currentSchema(schema)
       collections.push(collection)
     },
     cms_entries(row, at) {
@@ -180,6 +185,7 @@ export async function contentsOf(
       if (!entries.has(collection)) keep(collection)
       entries.set(collection, (entries.get(collection) ?? 0) + 1)
       if (typeof row.review === "string") reviews++
+      if (typeof row.published_at === "string" && !isLiveRow(row, now)) dates++
       hasTranslations ||= typeof row.translation_of === "string"
       if (path === null || !isLiveRow(row, now)) return
       keep([collection, id, path])
@@ -208,6 +214,7 @@ export async function contentsOf(
     },
     cms_redirects(row, at) {
       const from = text(row, "from_path", at)
+      if (!from.startsWith("/")) throw fail(`is damaged: ${at} has no path in from_path`)
       if (row.source === "slug") {
         const entry = `${text(row, "collection", at)}/${text(row, "entry_id", at)}`
         keep([from, entry])
@@ -248,13 +255,14 @@ export async function contentsOf(
       ...manual,
       ...slugs.map(({ from, entry }) => {
         const path = paths.get(entry)
-        return { from, to: path === undefined ? undefined : encodeURI(path), status: 301 }
+        return { from, to: path === undefined ? undefined : urlPath(path), status: 301 }
       }),
     ],
     entries,
     hasTranslations,
     edits,
     reviews,
+    dates,
     rows,
   }
 }

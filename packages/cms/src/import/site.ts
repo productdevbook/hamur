@@ -126,7 +126,7 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
     }
   }
 
-  async function isCompleted(id: string): Promise<boolean> {
+  async function hasFile(id: string): Promise<boolean> {
     const answer = await call<Record<string, unknown>>("GET", `/api/_cms/media?id=${enc(id)}`)
     return answer.problem === undefined && Boolean(answer.body[id])
   }
@@ -152,7 +152,8 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       call("POST", `${admin}/collections`, collection),
     createMenu: (menu: { name: string; items: unknown }) => call("POST", `${admin}/menus`, menu),
     settings: () => call<AdminSettings & Record<string, unknown>>("GET", `${admin}/settings`),
-    saveSettings: (change: { version: number } & Record<string, unknown>) => call("PATCH", `${admin}/settings`, change),
+    saveSettings: (change: { version: number } & Record<string, unknown>) =>
+      call<AdminSettings>("PATCH", `${admin}/settings`, change),
     create: (collection: string, entry: NewEntry) => call<{ version: number }>("POST", entries(collection), entry),
     publish: (collection: string, id: string, version: number, { at, until }: { at?: string; until?: string }) =>
       call<{ version: number }>("POST", `${entries(collection)}/${enc(id)}/publish`, {
@@ -192,6 +193,8 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
       } while (cursor !== null)
       return found
     },
+    /** Whether the library has the file `id`. */
+    hasFile,
     /** The hash of the bytes a visitor gets of a file of the library; `undefined` when the site does not answer them. */
     async hashOf(file: Pick<AdminMedia, "url">): Promise<string | undefined> {
       const response = await ask(new URL(file.url, url).href, () => ({ method: "GET" }), {
@@ -224,7 +227,7 @@ export function createSite({ url, adminPath, token, fail, send = fetch, wait = B
         }
         const done = await call("POST", `/api/_cms/media/${enc(id)}/complete`)
         // The complete of an earlier try counts, whose answer was lost.
-        return done.status === 409 && (await isCompleted(id)) ? undefined : done.problem
+        return done.status === 409 && (await hasFile(id)) ? undefined : done.problem
       }
       let problem: string | undefined
       try {

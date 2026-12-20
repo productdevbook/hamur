@@ -2,7 +2,9 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { dataProblem, documentProblem, isRoot, placeText } from "../body.ts"
+import { FILE_MAX } from "../server/media-type.ts"
 import type { AdminMedia } from "../server/media.ts"
+import { urlPath } from "../server/paths.ts"
 import {
   contentsOf,
   ENTRIES_FILE,
@@ -18,11 +20,11 @@ import { writeTo } from "./download.ts"
 import { isRecord } from "./fields.ts"
 import { hashOf } from "./hash.ts"
 import type { Target } from "./outline.ts"
-import { grouped, plural, printable, Refusals, summaryOf, tellFates } from "./report.ts"
+import { grouped, plural, printable, Refusals, summaryOf, tellFates, tellKept, tellMended } from "./report.ts"
 import type { Entry, NewEntry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
 import { untar, type ArchiveFile } from "./untar.ts"
-import { createDraft, finishDraft, unfinished, type Created } from "./writer.ts"
+import { createDraft, finishDraft, holds, isUnfinished, type Created } from "./writer.ts"
 
 export interface ArchiveRun {
   /** The bytes of the tar, from its start each time. */
@@ -51,13 +53,16 @@ function renamed<T>(value: T, ids: ReadonlyMap<string, string>): T {
   return JSON.parse(text) as T
 }
 
-/** A path as a URL holds it, with a `?` or a `#` of the path written out. */
-const asURL = (path: string) => path.split("/").map(encodeURIComponent).join("/")
+/** The files of the archive that `value` names. */
+const filesIn = (value: unknown, { media }: ArchiveContents): string[] => [
+  ...new Set([...JSON.stringify(value ?? null).matchAll(MEDIA)].map(([, id]) => id!).filter((id) => media.has(id))),
+]
+const LOST_FILE = "it names a file that is left out"
 
 /**
  * Writes an archive of `hamur cms export` to a site by the writes an editor makes: the collections made in the admin, the files under new ids, the
- * entries that name them, the menus, the redirects and the settings the site lacks. What is there is never written over, so a second run passes over it and
- * finishes what a stopped one left. Resolves to the exit code.
+ * entries that name them, the menus, the redirects and the settings the site lacks. What is there is never written over, so a second run passes over it,
+ * finishes what a stopped one left and puts in the files that were refused then. Resolves to the exit code.
  */
 export async function importArchive(run: ArchiveRun): Promise<number> {
   const { site, now = new Date() } = run
@@ -72,7 +77,7 @@ export async function importArchive(run: ArchiveRun): Promise<number> {
     const media = await bringMedia(site, files(), contents, join(dir, "file"), say)
     const entries = await writeEntries({ site, files, contents, ids: media.ids, refusals, now, say, failFile })
     const menus = await writeMenus(site, contents, media.ids, refusals, say)
-    const redirects = await writeRedirects(site, contents, media.ids, say)
+    const redirects = await writeRedirects(site, contents, media.ids, refusals, say)
     await writeSettings(site, contents, media.ids, refusals, say)
 
     tellFates(entries.made, say)
@@ -80,6 +85,8 @@ export async function importArchive(run: ArchiveRun): Promise<number> {
       say(
         `draft, since ${count === 1 ? "it was" : "they were"} ${why}: ${plural(count, "entry", "entries")}, first ${first}`,
       )
+    tellMended(entries.mended, say)
+    tellKept(entries.kept, "archive", say)
     if (menus) say(`menus: ${grouped(menus)}`)
     if (redirects) say(`redirects: ${grouped(redirects)}`)
     tellLeftOut(contents, say)
@@ -171,6 +178,11 @@ async function bringMedia(
     const row = id === undefined ? undefined : media.get(id)
     if (!row || met.has(row.id)) continue
     met.add(row.id)
+    const named = row.folder === "" ? row.name : `${row.folder}/${row.name}`
+    if (file.size > FILE_MAX) {
+      refused.add("left out", named, "it is larger than 5 GB")
+      continue
+    }
     if (!site) {
       result.made++
       continue
@@ -185,7 +197,7 @@ async function bringMedia(
     }
     const { name, folder, type, alt, focal } = row
     const made = await site.upload(path, { name, folder, type, bytes: file.size, alt, ...(focal ? { focal } : {}) })
-    if ("problem" in made) refused.add("left out", folder === "" ? name : `${folder}/${name}`, made.problem)
+    if ("problem" in made) refused.add("left out", named, made.problem)
     else {
       result.ids.set(row.id, made.id)
       result.made++
@@ -214,6 +226,10 @@ interface EntriesReport {
   /** Why some that visitors could read once are drafts. */
   drafts: Tally
   skipped: number
+  /** Entries of an earlier run that got the files they were left without. */
+  mended: number
+  /** Entries that were there and are not as in the archive. */
+  kept: Tally
 }
 
 /** What becomes of the entry of a row, and why one that was more than a draft is one. */
@@ -252,7 +268,28 @@ async function writeEntries({
     made: new Map([...contents.entries.keys()].map((name) => [name, new Tally()])),
     drafts: new Tally(),
     skipped: 0,
+    mended: 0,
+    kept: new Tally(),
   }
+  const there = new Map<string, Promise<boolean>>()
+  const hasFile = (id: string) => {
+    let answer = there.get(id)
+    if (!answer) there.set(id, (answer = site!.hasFile(id)))
+    return answer
+  }
+  /** The files an entry of the site names as the archive does, which the site has under another id now. */
+  async function lacking({ entry }: Entry): Promise<Map<string, string>> {
+    const found = new Map<string, string>()
+    for (const id of filesIn(entry, contents)) {
+      const to = ids.get(id)
+      if (to !== undefined && to !== id && !(await hasFile(id))) found.set(id, to)
+    }
+    return found
+  }
+
+  // A site answers this setting only when it links translations; one that does not may drop the link without a word.
+  const linking = site && contents.hasTranslations ? await site.settings() : undefined
+  const isLinking = linking?.problem !== undefined || linking?.body.localeFallback !== undefined
 
   async function write(row: Row, at: string): Promise<void> {
     const collection = textIn(row, "collection", at, failFile)
@@ -274,14 +311,36 @@ async function writeEntries({
       ...renamed({ data, ...(body === null || body === undefined ? {} : { body }) }, ids),
     }
     if (site) {
-      const draftOf = (there: Entry) => unfinished(there, entry, target)
+      let isResumed = false
+      async function mend(there: Entry): Promise<void> {
+        const lost = await lacking(there)
+        if (!lost.size) return
+        const { id: _, collection: __, path: ___, locale: ____, body, ...data } = renamed(there.entry, lost)
+        const change = { version: there.version, data, ...(body === null || body === undefined ? {} : { body }) }
+        const answer = await site!.update(collection, id, change)
+        if (answer.problem === undefined) report.mended++
+        else refusals.add("still without its files", named, answer.problem)
+      }
+      /** The version of the draft a stopped run left; else the entry gets the files it lacks. */
+      const resume = async (there: Entry): Promise<number | undefined> => {
+        const same = holds({ entry: renamed(there.entry, await lacking(there)) }, entry)
+        if (same && isUnfinished(there, target)) {
+          isResumed = true
+          return there.version
+        }
+        if (!same) report.kept.add("", named)
+        await mend(there)
+        return undefined
+      }
       let created: Created
-      if (source === null) created = await createDraft(site, collection, entry, target, draftOf)
+      if (source === null) created = await createDraft(site, collection, entry, target, resume)
       else {
-        created = await createDraft(site, collection, { ...entry, translationOf: source }, target, draftOf)
+        created = isLinking
+          ? await createDraft(site, collection, { ...entry, translationOf: source }, target, resume)
+          : { problem: "the site links no translations" }
         if (created.problem !== undefined) {
           const { problem } = created
-          created = await createDraft(site, collection, entry, target, draftOf)
+          created = await createDraft(site, collection, entry, target, resume)
           if (created.version !== undefined) say(`no translation of ${source} any more: ${named}: ${problem}`)
         }
       }
@@ -290,6 +349,9 @@ async function writeEntries({
       if (created.lostPath) say(`without its path: ${named}: another entry has ${entry.path}`)
       const left = await finishDraft(site, collection, id, created.version, target)
       if (left !== undefined) return refusals.add("left as a draft", named, left)
+      // After the publish, since a save raises the version by which a later run knows a draft no one wrote.
+      const resumed = isResumed && target.to !== "trash" ? await site.entry(collection, id) : undefined
+      if (resumed) await mend(resumed)
     }
     report.made.get(collection)!.add(target.to, named)
     if (because !== undefined) report.drafts.add(because, named)
@@ -308,13 +370,18 @@ async function writeEntries({
 
 async function writeMenus(
   site: Site | undefined,
-  { menus }: ArchiveContents,
+  contents: ArchiveContents,
   ids: ReadonlyMap<string, string>,
   refusals: Refusals,
   say: (line: string) => void,
 ): Promise<number> {
   let made = 0
-  for (const { name, items } of menus) {
+  for (const { name, items } of contents.menus) {
+    // No import changes a menu that is there, so one that lacks a file waits for the run that has it.
+    if (site && filesIn(items, contents).some((id) => !ids.has(id))) {
+      refusals.add("not imported", `the menu ${name}`, LOST_FILE)
+      continue
+    }
     const answer = await site?.createMenu({ name, items: renamed(items, ids) })
     if (answer?.problem === undefined) made++
     else if (answer.status === 409) say(`kept: the menu ${name} of the site`)
@@ -325,17 +392,22 @@ async function writeMenus(
 
 async function writeRedirects(
   site: Site | undefined,
-  { redirects }: ArchiveContents,
+  contents: ArchiveContents,
   ids: ReadonlyMap<string, string>,
+  refusals: Refusals,
   say: (line: string) => void,
 ): Promise<number> {
   let made = 0
-  for (const { from, to, status } of redirects) {
+  for (const { from, to, status } of contents.redirects) {
     if (to === undefined) {
       say(`no redirect from ${from}: the entry it leads to is not public`)
       continue
     }
-    const answer = await site?.redirect(asURL(from), renamed(to, ids), status)
+    if (site && filesIn(to, contents).some((id) => !ids.has(id))) {
+      refusals.add("not imported", `the redirect from ${from}`, LOST_FILE)
+      continue
+    }
+    const answer = await site?.redirect(urlPath(from), renamed(to, ids), status)
     if (answer?.problem === undefined) made++
     else say(`no redirect from ${from}: ${answer.problem}`)
   }
@@ -344,7 +416,9 @@ async function writeRedirects(
 
 /** The settings an import writes, and only where the site has none: a feed and a time zone of its own stay. */
 const SETTINGS = ["feeds", "timeZone", "localeFallback"]
-const isUnset = (value: unknown) => value === undefined || value === null || (Array.isArray(value) && !value.length)
+const isEmpty = (value: unknown) => value === undefined || value === null || (Array.isArray(value) && !value.length)
+/** `localeFallback` is answered as `false` by a site that never chose. */
+const isUnset = (value: unknown) => value === false || isEmpty(value)
 
 async function writeSettings(
   site: Site | undefined,
@@ -354,7 +428,7 @@ async function writeSettings(
   say: (line: string) => void,
 ): Promise<void> {
   const given = SETTINGS.filter((key) => !isUnset(settings[key]))
-  const others = Object.keys(settings).filter((key) => !SETTINGS.includes(key) && !isUnset(settings[key]))
+  const others = Object.keys(settings).filter((key) => !SETTINGS.includes(key) && !isEmpty(settings[key]))
   if (others.length) say(`left out: the settings ${others.sort().join(", ")}; set them on the site`)
   if (!given.length) return
   if (!site) return say(`settings: ${given.join(", ")}`)
@@ -363,16 +437,29 @@ async function writeSettings(
   const own = there.body
   const kept = given.filter((key) => !isUnset(own[key]) && !Bun.deepEquals(own[key], settings[key]))
   if (kept.length) say(`kept: the settings ${kept.join(", ")} of the site`)
-  const missing = given.filter((key) => isUnset(own[key]))
-  if (!missing.length) return
-  const change = Object.fromEntries(missing.map((key) => [key, renamed(settings[key], ids)]))
-  const answer = await site.saveSettings({ version: own.version, ...change })
-  if (answer.problem === undefined) say(`settings: ${missing.join(", ")}`)
-  else refusals.add("not imported", `the settings ${missing.join(", ")}`, answer.problem)
+  let { version } = own
+  const saved: string[] = []
+  // One at a time, so one the site does not take costs no other.
+  for (const key of given.filter((name) => isUnset(own[name]))) {
+    if (key === "localeFallback" && own[key] === undefined) {
+      say("left out: the setting localeFallback, which needs @hamur/i18n in the app")
+      continue
+    }
+    const answer = await site.saveSettings({ version, [key]: renamed(settings[key], ids) })
+    if (answer.problem !== undefined) refusals.add("not imported", `the setting ${key}`, answer.problem)
+    else {
+      version = answer.body.version
+      saved.push(key)
+    }
+  }
+  if (saved.length) say(`settings: ${saved.join(", ")}`)
 }
 
 /** A line for each kind of thing the archive holds and an import does not write. */
-function tellLeftOut({ rows, edits, reviews, trashedMedia }: ArchiveContents, say: (line: string) => void): void {
+function tellLeftOut(
+  { rows, edits, reviews, dates, trashedMedia }: ArchiveContents,
+  say: (line: string) => void,
+): void {
   const left = (count: number, one: string, many: string, why = "") => {
     if (count) say(`left out: ${plural(count, one, many)}${why === "" ? "" : `; ${why}`}`)
   }
@@ -380,6 +467,7 @@ function tellLeftOut({ rows, edits, reviews, trashedMedia }: ArchiveContents, sa
   left(edits, "edit of an entry that is a file", "edits of entries that are files", "the app has the files")
   left(trashedMedia, "file in the trash", "files in the trash")
   left(reviews, "request for a review", "requests for a review")
+  left(dates, "publish date of an entry that is not public", "publish dates of entries that are not public")
   left(of("cms_revisions"), "revision", "revisions", "the history of each entry starts anew")
   left(
     of("cms_audit"),

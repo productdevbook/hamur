@@ -42,7 +42,7 @@ export function fakeSite() {
     menus,
     /** The collections made in the admin. */
     collections,
-    settings: { version: 0, feeds: [] } as { version: number } & Record<string, unknown>,
+    settings: { version: 0, feeds: [], localeFallback: false } as { version: number } & Record<string, unknown>,
     pages,
     entries,
     redirects,

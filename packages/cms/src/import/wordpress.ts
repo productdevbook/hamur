@@ -12,7 +12,7 @@ import { shortHash } from "./hash.ts"
 import { plainText } from "./html.ts"
 import { createLibrary, type Library } from "./library.ts"
 import { isLive, outlineOf, type Outline, type Place } from "./outline.ts"
-import { grouped, plural, printable, summaryOf, tellFates } from "./report.ts"
+import { grouped, plural, printable, summaryOf, tellFates, tellMended } from "./report.ts"
 import type { Entry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
 import { textBlocks } from "./text.ts"
@@ -420,8 +420,7 @@ function tell(
       `media: ${plural(counts.left, "file")} left out; the texts name ${counts.left === 1 ? "it" : "them"} at the old address`,
     )
   if (report.elsewhere) say(`media: ${plural(report.elsewhere, "picture")} of other sites stay at their address`)
-  if (report.mended)
-    say(`media: ${plural(report.mended, "entry", "entries")} of an earlier run got the files missing then`)
+  tellMended(report.mended, say)
   if (report.redirects) say(`redirects: ${plural(report.redirects, "old address", "old addresses")}`)
   if (report.withQuery)
     say(
