@@ -3240,4 +3240,11 @@ export const DIAGNOSTICS = {
       "A `markdown:highlight` hook returned a `pre` element, a `root` that holds one, or an HTML string that is one `<pre>`, and that `pre` holds anything but a single `code` element. A `pre` the hook returns replaces the block's own, so it must hold the block's code.",
     fix: 'Return `["pre", props, ["code", props, …]]`, or an HTML `<pre><code>…</code></pre>`.',
   },
+  HAMUR_W1497: {
+    title: "A serviceWorker.exclude glob leaves nothing out",
+    message: "serviceWorker.exclude[{index}] {glob} {reason}",
+    cause:
+      "No source file the client build read and no public file matches the glob, or every file of the build made from a match is also needed by code or a prerendered page that stays. Globs are relative to the root, so a path below `app/` starts with `app/`.",
+    fix: "Write the path of the source files from the root, for example `app/locales/**`; load the module only with `import()`, match the code that uses the asset too, or move a large asset to `public/` and match it there; or remove the glob.",
+  },
 } as const satisfies Record<string, DiagnosticRow>

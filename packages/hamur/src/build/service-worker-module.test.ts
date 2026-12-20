@@ -3,6 +3,8 @@ import { readdir, readFile } from "node:fs/promises"
 import { join, relative } from "node:path"
 import { parse } from "../shared/serialize.ts"
 import { createApp, type FakeApp } from "../../../../tests/utils/app.ts"
+import type { ChunkGraph } from "../runtime/preload.ts"
+import { addBuildLogSink, setBuildLogLevel } from "../log/index.ts"
 import { build } from "./build.ts"
 import { createContext } from "./context.ts"
 import { runServiceWorkerBuild, serviceWorkerConfig, serviceWorkerOf } from "./service-worker.ts"
@@ -167,6 +169,246 @@ test("immutable lists every payload part a precached document links, so the inst
   const immutable = manifest.immutable.map((file) => file.url)
   for (const url of linked) expect(immutable).toContain(url)
 }, 60_000)
+
+describe("serviceWorker.exclude", () => {
+  const config = (exclude: string[], extra = "", worker = "") =>
+    `import { defineConfig } from ${DEFINE_CONFIG}\nexport default defineConfig(() => ({ framework: "fake", preset: "static", serviceWorker: { exclude: ${JSON.stringify(exclude)}${worker} }${extra} }));`
+  const never = (file: string) => `if (globalThis.never) void import("${file}");`
+  const LOCALES = {
+    ".env": "",
+    "app/pages/home.css": `.marker-home{color:red}`,
+    "app/pages/index.ts": `import "./home.css"; export default () => { ${never("../locales/tr.ts")} ${never("../locales/de.ts")} ${never("../locales/en.ts")} return "home"; };`,
+    "app/pages/about.ts": `import en from "../locales/en.ts"; export default () => en;`,
+    "app/greet.ts": `export const greet = (name) => "marker-greet " + name;`,
+    "app/locales/en.ts": `export default "marker-en";`,
+    "app/locales/de.ts": `import { greet } from "../greet.ts"; export default greet("marker-de");`,
+    "app/locales/tr.ts": `import "./tr.css"; import flag from "./tr-flag.png"; import { wave } from "tiny-wave"; export default wave("marker-tr") + flag;`,
+    "app/locales/tr.css": `.marker-css{color:blue}`,
+    "app/locales/tr-flag.png": "\u0001".repeat(20_000),
+    "node_modules/tiny-wave/package.json": `{ "name": "tiny-wave", "version": "1.0.0", "type": "module", "main": "./index.js" }`,
+    "node_modules/tiny-wave/index.js": `export const wave = (name) => globalThis.never ? "marker-package" : name;`,
+    "public/note.txt": "note\n",
+    "public/videos/intro.mp4": "video\n",
+  }
+
+  /** The files below the assets dir whose name or text has `mark`, relative to it. */
+  async function holding(root: string, mark: string): Promise<string[]> {
+    const dir = join(root, ".output/public/_hamur")
+    const held: string[] = []
+    for (const name of await files(dir))
+      if (!name.endsWith(".map") && (name.includes(mark) || (await Bun.file(join(dir, name)).text()).includes(mark)))
+        held.push(name)
+    return held
+  }
+
+  async function logged(run: () => Promise<unknown>): Promise<string[]> {
+    const lines: string[] = []
+    const remove = addBuildLogSink({ write: (record) => void lines.push(record.msg) })
+    const level = setBuildLogLevel("info")
+    try {
+      await run()
+    } finally {
+      setBuildLogLevel(level)
+      remove()
+    }
+    return lines
+  }
+
+  test("a chunk the app reaches only through matched modules leaves immutable with its package, its stylesheet and its assets; one a page imports and one that holds another module of the app stay", async () => {
+    const { root } = await app({ ...LOCALES, "app/sw.ts": SW }, config(["app/locales/**"]))
+    const manifest = await built(root)
+    const listed = new Set(manifest.immutable.map((file) => file.url.replace("/_hamur/", "")))
+    for (const mark of ["marker-tr", "marker-package"]) {
+      const held = await holding(root, mark)
+      expect(held, mark).not.toEqual([])
+      expect(
+        held.filter((name) => listed.has(name)),
+        mark,
+      ).toEqual([])
+    }
+    const flag = (await files(join(root, ".output/public/_hamur"))).filter((name) => name.startsWith("tr-flag-"))
+    expect(flag).toHaveLength(1)
+    expect(listed.has(flag[0]!)).toBe(false)
+    const home = await holding(root, "marker-home")
+    expect(home).not.toEqual([])
+    // the page's own stylesheet also holds the rules of what it loads with import()
+    for (const name of await holding(root, "marker-css")) expect(listed.has(name), name).toBe(home.includes(name))
+    for (const mark of ["marker-en", "marker-de", "marker-greet"]) {
+      const held = await holding(root, mark)
+      expect(held, mark).not.toEqual([])
+      expect(
+        held.filter((name) => !listed.has(name)),
+        mark,
+      ).toEqual([])
+    }
+    expect(manifest.publicFiles.map((file) => file.url)).toEqual(["/note.txt", "/videos/intro.mp4"])
+    for (const file of manifest.immutable) expect(Object.keys(file).toSorted()).toEqual(["revision", "size", "url"])
+    expect(await readFile(join(root, ".output/public/sw.js"), "utf8")).not.toContain("locales")
+  }, 60_000)
+
+  test("without the key every file of the build is listed", async () => {
+    const { root } = await app({ ...LOCALES, "app/sw.ts": SW }, config([]))
+    const manifest = await built(root)
+    const hashed = (await files(join(root, ".output/public/_hamur"))).filter((name) => !name.endsWith(".map"))
+    expect(manifest.immutable.map((file) => file.url)).toEqual(hashed.map((name) => `/_hamur/${name}`))
+    expect(manifest.publicFiles.map((file) => file.url)).toEqual(["/note.txt", "/videos/intro.mp4"])
+  }, 60_000)
+
+  test("a matched public file leaves publicFiles, and a glob that matches nothing warns with its position", async () => {
+    const { root } = await app(
+      { ...LOCALES, "app/sw.ts": SW },
+      config(["app/locales/**", "public/videos/**", "app/locale/**"]),
+    )
+    let manifest: ServiceWorkerManifest | undefined
+    const lines = await logged(async () => (manifest = await built(root)))
+    expect(manifest!.publicFiles.map((file) => file.url)).toEqual(["/note.txt"])
+    expect(lines.filter((line) => line.includes("HAMUR_W1497"))).toEqual([
+      expect.stringContaining(
+        'serviceWorker.exclude[2] "app/locale/**" matches no file of the client build or public/',
+      ),
+    ])
+  }, 60_000)
+
+  const unlisted = async (root: string, manifest: ServiceWorkerManifest) => {
+    const listed = new Set(manifest.immutable.map((file) => file.url.replace("/_hamur/", "")))
+    return (await files(join(root, ".output/public/_hamur"))).filter(
+      (name) => !name.endsWith(".map") && !listed.has(name),
+    )
+  }
+  const warnings = (lines: string[]) => lines.filter((line) => line.includes("HAMUR_W1497"))
+
+  test("a matched module the entry imports keeps the chunk its import() loads", async () => {
+    const { root } = await app(
+      {
+        ...LOCALES,
+        "app/sw.ts": SW,
+        "app/plugins/locale.ts": `import en from "../locales/en.ts"; export default () => { globalThis.locale = en; ${never("../locales/en.ts")} };`,
+      },
+      config(["app/locales/**"]),
+    )
+    const left = (await unlisted(root, await built(root))).filter((name) => name.endsWith(".js"))
+    expect(left).not.toEqual([])
+    const tr = await holding(root, "marker-tr")
+    expect(left.filter((name) => !tr.includes(name))).toEqual([])
+  }, 60_000)
+
+  test("the chunk of an extracted useAsyncData handler stays with the matched module the page imports for it", async () => {
+    const { root } = await app(
+      {
+        "app/sw.ts": SW,
+        "app/locales/fr.ts": `export default "marker-fr";`,
+        "app/pages/index.ts": `import { useAsyncData } from "@hamur/adapter-fake"; import fr from "../locales/fr.ts"; export default () => { useAsyncData("fr", () => Promise.resolve(fr)); return "marker-home"; };`,
+        "node_modules/@hamur/adapter-fake/package.json": JSON.stringify({
+          name: "@hamur/adapter-fake",
+          version: "1.0.0",
+          type: "module",
+          exports: {
+            ".": "./index.js",
+            "./adapter": "./adapter.js",
+            "./client": "./client.js",
+            "./server": "./server.js",
+          },
+        }),
+        "node_modules/@hamur/adapter-fake/index.js": `export const useAsyncData = (key, handler) => (globalThis.handlers ??= {}, globalThis.handlers[key] = handler);`,
+      },
+      config(["app/locales/**"], ", build: { extractAsyncDataHandlers: true }"),
+    )
+    const manifest = await built(root)
+    const held = await holding(root, "marker-fr")
+    const page = await holding(root, "marker-home")
+    expect(held).not.toEqual([])
+    expect(held.filter((name) => page.includes(name))).toEqual([])
+    expect(await unlisted(root, manifest)).toEqual([])
+  }, 60_000)
+
+  test("a glob on an asset leaves it out when only left-out code uses it, and says why not when a page does", async () => {
+    const { root } = await app(
+      {
+        ...LOCALES,
+        "app/sw.ts": SW,
+        "app/videos/clip.mp4": "\u0001".repeat(20_000),
+        "app/flags/tr-flag.png": "\u0002".repeat(20_000),
+        "app/icons/tr-icon.png": "\u0003".repeat(20_000),
+        "app/locales/tr.ts": `import flag from "../flags/tr-flag.png"; import icon from "../icons/tr-icon.png"; export default "marker-tr" + flag + icon;`,
+        "app/pages/about.ts": `import clip from "../videos/clip.mp4"; export default () => clip;`,
+      },
+      config(["app/locales/tr.ts", "app/flags/**", "app/videos/**"]),
+    )
+    let manifest: ServiceWorkerManifest | undefined
+    const lines = await logged(async () => (manifest = await built(root)))
+    const left = await unlisted(root, manifest!)
+    expect(left.some((name) => name.startsWith("tr-flag-"))).toBe(true)
+    expect(left.some((name) => name.startsWith("tr-icon-"))).toBe(true)
+    expect(left.some((name) => name.startsWith("clip-"))).toBe(false)
+    expect(warnings(lines)).toEqual([
+      expect.stringContaining(
+        'serviceWorker.exclude[2] "app/videos/**" leaves nothing out: the app reaches no file of the build only through what it matches, such as app/videos/clip.mp4',
+      ),
+    ])
+  }, 60_000)
+
+  test("a glob on a module a page imports warns that it leaves nothing out", async () => {
+    const { root } = await app({ ...LOCALES, "app/sw.ts": SW }, config(["app/locales/en.ts"]))
+    let manifest: ServiceWorkerManifest | undefined
+    const lines = await logged(async () => (manifest = await built(root)))
+    expect(await unlisted(root, manifest!)).toEqual([])
+    expect(warnings(lines)).toEqual([
+      expect.stringContaining('serviceWorker.exclude[0] "app/locales/en.ts" leaves nothing out'),
+    ])
+  }, 60_000)
+
+  test("an asset a prerendered page names stays, though only left-out code of the client uses it", async () => {
+    const { root } = await app(
+      {
+        ...LOCALES,
+        "app/sw.ts": SW,
+        "app/pages/about.ts": `export default () => "about";`,
+        "app/pages/about.load.ts": `import flag from "../locales/tr-flag.png"; export const load = () => ({ flag });`,
+      },
+      config(["app/locales/**"]),
+    )
+    const manifest = await built(root)
+    expect(await Bun.file(join(root, ".output/public/about/index.html")).text()).toContain("tr-flag-")
+    const left = await unlisted(root, manifest)
+    expect(left.some((name) => name.startsWith("tr-flag-"))).toBe(false)
+    const [chunk] = await holding(root, "marker-tr")
+    expect(left).toContain(chunk!)
+  }, 60_000)
+
+  test("a page does not prefetch a left-out chunk when idle, and still prefetches the others it loads with import()", async () => {
+    const prefetched = async (exclude: string[]) => {
+      const { root } = await app({ ...LOCALES, "app/sw.ts": SW }, config(exclude))
+      await built(root)
+      const [name] = await holding(root, '"dynamic":')
+      const graph = (await Bun.file(join(root, ".output/public/_hamur", name!)).json()) as ChunkGraph
+      const targets = new Set(Object.values(graph.dynamic).flatMap((to) => to.map((at) => `${graph.files[at]}.js`)))
+      const among = async (mark: string) => (await holding(root, mark)).some((file) => targets.has(file))
+      return [await among("marker-tr"), await among("marker-de")]
+    }
+    expect(await prefetched([])).toEqual([true, true])
+    expect(await prefetched(["app/locales/**"])).toEqual([false, true])
+  }, 120_000)
+
+  test("the generated precache worker leaves the same files out", async () => {
+    const { root } = await app(LOCALES, config(["app/locales/**", "public/videos/**"], "", `, generate: "precache"`))
+    await build(await createContext({ rootDir: root }))
+    const worker = await readFile(join(root, ".output/public/sw.js"), "utf8")
+    for (const name of await holding(root, "marker-tr")) expect(worker).not.toContain(name)
+    for (const name of await holding(root, "marker-en")) expect(worker).toContain(name)
+    expect(worker).not.toContain("intro.mp4")
+    expect(worker).toContain("note.txt")
+  }, 60_000)
+
+  test("a build restored from the cache leaves the same files out and does not warn", async () => {
+    const { root } = await app({ ...LOCALES, "app/sw.ts": SW }, config(["app/locales/**"], ", build: { cache: true }"))
+    const first = await built(root)
+    let second: ServiceWorkerManifest | undefined
+    const lines = await logged(async () => (second = await built(root)))
+    expect(lines.some((line) => line.startsWith("Build cache: restored"))).toBe(true)
+    expect(second!.immutable).toEqual(first.immutable)
+    expect(lines.filter((line) => line.includes("HAMUR_W1497"))).toEqual([])
+  }, 120_000)
+})
 
 describe("the import guard", () => {
   test("a page that imports #hamur/service-worker fails the build naming the importer", async () => {

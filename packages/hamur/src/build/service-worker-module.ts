@@ -1,14 +1,18 @@
-import { readdir, readFile } from "node:fs/promises"
-import { basename, join, relative, sep } from "node:path"
+import { readFile } from "node:fs/promises"
+import { basename, join, relative } from "node:path"
 import { payloadFile } from "../app/data.ts"
 import { publicSources } from "../kit/assets.ts"
+import { buildLogger } from "../log/index.ts"
 import { runtimeName } from "../presets/index.ts"
 import { buildIdOf } from "../runtime/build-id.ts"
+import { diagnostic } from "../shared/diagnostics/index.ts"
+import { slashPath } from "../shared/slash-path.ts"
 import { slashForm } from "../shared/url.ts"
 import { clientPaths, pagePatterns } from "./client-paths.ts"
 import type { HamurContext } from "./context.ts"
 import { clientOutDir } from "./client.ts"
 import { scanMetadataImages } from "./metadata-images.ts"
+import { CODE, excludeMatcher, listFiles } from "./precache-exclude.ts"
 import { FALLBACK_FILE, type PrerenderedPage } from "./prerender.ts"
 import { assetsPath, publicPath } from "./shared.ts"
 import type { ServiceWorkerFile, ServiceWorkerManifest } from "./service-worker-types.ts"
@@ -17,14 +21,6 @@ function digest(...parts: Array<string | Uint8Array>): string {
   const hasher = new Bun.CryptoHasher("sha256")
   for (const part of parts) hasher.update(part)
   return hasher.digest("hex").slice(0, 16)
-}
-
-async function listFiles(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => [])
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join("/"))
-    .toSorted()
 }
 
 async function fileEntry(url: string, file: string): Promise<ServiceWorkerFile | undefined> {
@@ -42,11 +38,26 @@ const found = (files: Array<ServiceWorkerFile | undefined>): ServiceWorkerFile[]
     .filter((file): file is ServiceWorkerFile => file !== undefined)
     .toSorted((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0))
 
-/** What `precache()` answers an address without a file with: only where a static host answers it with `200.html`. */
+/** Takes from `excluded` each asset that a prerendered page names in its document or payload, which no script of the client needs to show it. */
+async function keepNamed(excluded: Map<string, number[]>, files: readonly string[]): Promise<void> {
+  const assets = new Set([...excluded.keys()].filter((name) => !CODE.test(name)))
+  for (const file of files) {
+    if (!assets.size) return
+    const text = await readFile(file, "utf8").catch(() => "")
+    for (const name of assets)
+      if (text.includes(name)) {
+        assets.delete(name)
+        excluded.delete(name)
+      }
+  }
+}
+
+/** What `precache()` answers an address without a file with: only where a static host answers it with `200.html`. `leftOut` are the public files no list names, which are not pages either. */
 async function fallbackOf(
   { options, serverRoutes, routeRules, routes }: HamurContext,
   base: string,
   outDir: string,
+  leftOut: string[],
 ): Promise<ServiceWorkerManifest["fallback"]> {
   if (options.ssr !== false || runtimeName(options.preset) !== "static") return undefined
   const [document, payloads] = await Promise.all(
@@ -54,14 +65,15 @@ async function fallbackOf(
   )
   if (!document) return undefined
   const pages = pagePatterns(routes)
-  const { server, proxy, redirect, redirectWhen, rewrite, fallbackProxy } = clientPaths(
-    serverRoutes,
-    [],
-    routeRules,
-    undefined,
-    options.server.fallbackProxy !== undefined,
-    pages,
-  )
+  const {
+    server,
+    public: files,
+    proxy,
+    redirect,
+    redirectWhen,
+    rewrite,
+    fallbackProxy,
+  } = clientPaths(serverRoutes, leftOut, routeRules, undefined, options.server.fallbackProxy !== undefined, pages)
   return {
     document,
     ...(payloads ? { payloads } : {}),
@@ -69,7 +81,7 @@ async function fallbackOf(
       pages,
       paths: {
         server,
-        public: [],
+        public: files,
         proxy,
         redirect,
         ...(redirectWhen ? { redirectWhen } : {}),
@@ -81,7 +93,7 @@ async function fallbackOf(
   }
 }
 
-/** The service worker manifest of the finished output, read from the files the build wrote; run after the prerender, `writeEmitted` and the inlining. */
+/** The service worker manifest of the finished output without what `serviceWorker.exclude` matches, read from the files the build wrote; run after the prerender, `writeEmitted` and the inlining. */
 export async function serviceWorkerManifest(
   hamur: HamurContext,
   pages: readonly PrerenderedPage[],
@@ -94,8 +106,14 @@ export async function serviceWorkerManifest(
   const buildId = hamur.buildId ?? (await buildIdOf(hamur.manifest))
 
   const metadata = new Set(scanMetadataImages(hamur).map((image) => basename(image.url)))
+  const documents = pages.filter((page) => page.status === 200 && page.file.endsWith(".html"))
+  const excluded = new Map(Object.entries(hamur.precacheExclusion?.files ?? {}))
+  await keepNamed(
+    excluded,
+    documents.flatMap((page) => [page.file, payloadFile(page.path)]).map((file) => join(outDir, ...file.split("/"))),
+  )
   const hashed = (await listFiles(clientOutDir(hamur))).filter(
-    (rel) => !rel.endsWith(".map") && !metadata.has(basename(rel)),
+    (rel) => !rel.endsWith(".map") && !metadata.has(basename(rel)) && !excluded.has(rel),
   )
   const immutable = found(
     await Promise.all(
@@ -103,14 +121,37 @@ export async function serviceWorkerManifest(
     ),
   )
 
-  const sources = [...(await publicSources(hamur)).keys()].filter(
-    (path) => !(assets && path.startsWith(`/${assets}`)) && !path.startsWith("/.well-known/") && path !== "/sw.js",
-  )
+  const match = excludeMatcher(hamur)
+  const effective = new Set([...excluded.values()].flat())
+  const sources: string[] = []
+  const leftOut: string[] = []
+  for (const [path, { file }] of await publicSources(hamur)) {
+    const globs = file === undefined ? [] : match(slashPath(relative(options.rootDir, file)))
+    for (const index of globs) effective.add(index)
+    if (globs.length) leftOut.push(path)
+    if (
+      !globs.length &&
+      !(assets && path.startsWith(`/${assets}`)) &&
+      !path.startsWith("/.well-known/") &&
+      path !== "/sw.js"
+    )
+      sources.push(path)
+  }
+  for (const [index, glob] of options.serviceWorker.exclude.entries())
+    if (!effective.has(index)) {
+      const source = hamur.precacheExclusion?.matched[index]
+      const reason =
+        source === undefined
+          ? "matches no file of the client build or public/"
+          : `leaves nothing out: the app reaches no file of the build only through what it matches, such as ${source}`
+      buildLogger("hamur").warn(
+        diagnostic("HAMUR_W1497", diagnostic("HAMUR_W1497", { index, glob: JSON.stringify(glob), reason })),
+      )
+    }
   const publicFiles = found(
     await Promise.all(sources.map((path) => fileEntry(`${base}${path}`, join(outDir, ...path.slice(1).split("/"))))),
   )
 
-  const documents = pages.filter((page) => page.status === 200 && page.file.endsWith(".html"))
   const prerendered = found(
     (
       await Promise.all(
@@ -129,7 +170,7 @@ export async function serviceWorkerManifest(
     ).flat(),
   )
 
-  const fallback = await fallbackOf(hamur, base, outDir)
+  const fallback = await fallbackOf(hamur, base, outDir, leftOut)
 
   const revision = digest(
     buildId,
