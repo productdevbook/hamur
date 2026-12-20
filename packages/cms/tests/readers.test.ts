@@ -30,6 +30,7 @@ const COLLECTIONS: Collection[] = [
   { name: "events", read: "signedIn", made: true },
   { name: "notices", read: "policy", made: true },
   { name: "forms", read: "policy", made: true },
+  { name: "comments", read: "policy", made: true },
 ]
 const isOfApp = ({ made }: Collection) => !made
 const isStored = ({ files }: Collection) => !files
@@ -37,6 +38,8 @@ const isStored = ({ files }: Collection) => !files
 const titleOf = (name: string) => `Title-${name}`
 const wordsOf = (name: string) => `Words-${name}`
 const keyOf = (name: string) => `${name}-key`
+/** The text of an approved comment on the entry. */
+const remarkOf = (name: string) => `Remark-${name}`
 
 /** mel is a member of the site, nora has an account and is none. "token" is an access token of mel, sent without a session. */
 const READERS = ["mel", "visitor", "nora", "token"] as const
@@ -69,9 +72,14 @@ interface Outlet {
   takesToken?: true
   /** What an answer with the entry holds. Default its title. */
   shows?(name: string): string
+  /** What an answer to a reader who may not read the entry says. */
+  refused?: string
 }
 
 const entryPath = (name: string) => `/${name}/${keyOf(name)}`
+
+/** The answer of `useComments` for an entry its reader may not read: no comment, no count and no form. */
+const NO_COMMENTS = '{"count":0,"items":[]}'
 
 const OUTLETS: Outlet[] = [
   ...COLLECTIONS.filter(isOfApp).map((collection): Outlet => ({
@@ -98,6 +106,12 @@ const OUTLETS: Outlet[] = [
     takesToken: true,
   },
   {
+    route: "GET /api/_cms/comments/:collection",
+    ask: (name) => ({ path: `/api/_cms/${name}/${keyOf(name)}` }),
+    of: ({ name }) => name === "comments",
+    takesToken: true,
+  },
+  {
     route: "POST /_hamur/content/query",
     ask: (name) => ({ path: "/_hamur/content/query", method: "POST", json: { collection: name, query: {} } }),
     of: isOfApp,
@@ -115,6 +129,26 @@ const OUTLETS: Outlet[] = [
     ask: (name) => ({ path: entryPath(name), html: true }),
     of: isOfApp,
     shows: wordsOf,
+  },
+  {
+    route: "useComments in a handler",
+    ask: (name) => ({ path: `/test/comments/${name}` }),
+    of: isStored,
+    shows: remarkOf,
+    refused: NO_COMMENTS,
+  },
+  {
+    route: "useComments in a handler with cache",
+    ask: (name) => ({ path: `/test/cached-comments/${name}` }),
+    of: isStored,
+    shows: remarkOf,
+    refused: NO_COMMENTS,
+  },
+  {
+    route: "CmsComments on a page with swr",
+    ask: (name) => ({ path: entryPath(name), html: true }),
+    of: (collection) => isOfApp(collection) && isStored(collection),
+    shows: remarkOf,
   },
   {
     route: "the redirect of an old path",
@@ -147,6 +181,7 @@ const NO_ENTRIES: Record<string, string> = {
   "POST /api/_cms/:collection/:id/review": "a write, which the policies allow a member",
   "POST /api/_cms/:collection/:id/restore": "a write, which the policies allow a member",
   "POST /api/_cms/forms/:form": "a message of a visitor, which no answer of the site shows again",
+  "POST /api/_cms/comments/:collection": "a comment of a visitor, which the test of the posts asks for",
   "GET /api/_cms/media": "files of the media library, which are open by their address",
   "POST /api/_cms/media": "an upload of a member",
   "POST /api/_cms/media/:id/complete": "an upload of a member",
@@ -198,17 +233,25 @@ const CONTENT_CONFIG = lines(
 
 const pageOf = (name: string) =>
   lines(
+    'import { useData } from "@hamur/adapter-html"',
+    'import { CmsComments } from "@hamur/cms/html"',
     'import { ContentRenderer, useContentPage } from "@hamur/content/html"',
     "export default function Page() {",
     `  const page = useContentPage("${name}")`,
-    '  return "<main>" + (page ? ContentRenderer({ value: page }) : "") + "</main>"',
+    '  return "<main>" + (page ? ContentRenderer({ value: page }) : "") + CmsComments(useData()) + "</main>"',
     "}",
   )
+
+const loadOf = (name: string) =>
+  lines(`export const load = async ({ fetch }) => ({ comments: await fetch("/test/comments/${name}") })`)
 
 const FILES: Record<string, string> = {
   "app/pages/index.ts": 'export default () => "home"',
   ...Object.fromEntries(
-    COLLECTIONS.filter(isOfApp).map(({ name }) => [`app/pages/${name}/[...slug].ts`, pageOf(name)]),
+    COLLECTIONS.filter(isOfApp).flatMap(({ name }) => [
+      [`app/pages/${name}/[...slug].ts`, pageOf(name)],
+      [`app/pages/${name}/[...slug].load.ts`, loadOf(name)],
+    ]),
   ),
   ...Object.fromEntries(
     COLLECTIONS.filter(({ files }) => files).map(({ name }) => [
@@ -219,18 +262,24 @@ const FILES: Record<string, string> = {
   "content.config.ts": CONTENT_CONFIG,
   "server/index.ts": lines(
     'import { defineServer } from "hamur/server"',
-    'export { cached, login, menu, query, swr, token } from "./routes.ts"',
+    'export { cached, cachedComments, comments, login, menu, query, swr, token } from "./routes.ts"',
     "export default defineServer({})",
   ),
   "server/routes.ts": lines(
     'import { createAccessToken, setUserSession } from "@hamur/auth/server"',
-    'import { useMenu } from "@hamur/cms/server"',
+    'import { useComments, useMenu } from "@hamur/cms/server"',
     'import { queryCollection } from "@hamur/content/server"',
     'import { defineHandler } from "hamur/server"',
     "const read = (event) => queryCollection(event, event.url.pathname.split('/').at(-1)).all()",
     'export const query = defineHandler({ route: "/test/query/:name", method: "GET", handler: (_, { event }) => read(event) })',
     'export const cached = defineHandler({ route: "/test/cached/:name", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => read(event) })',
     'export const swr = defineHandler({ route: "/test/swr/:name", method: "GET", handler: (_, { event }) => read(event) })',
+    "const commentsOf = (event) => {",
+    "  const collection = event.url.pathname.split('/').at(-1)",
+    "  return useComments(event, { collection, id: collection + '-key' })",
+    "}",
+    'export const comments = defineHandler({ route: "/test/comments/:name", method: "GET", handler: (_, { event }) => commentsOf(event) })',
+    'export const cachedComments = defineHandler({ route: "/test/cached-comments/:name", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => commentsOf(event) })',
     'export const menu = defineHandler({ route: "/test/menu", method: "GET", cache: { maxAge: 60 }, handler: (_, { event }) => useMenu(event, "main") })',
     'export const login = defineHandler({ route: "/test/login", method: "POST", raw: true, async handler(_, { event }) {',
     "  const { user } = await event.request.json()",
@@ -287,6 +336,10 @@ const SEED = [
   ...["ada:admin", "mel:contributor"].map((member) => {
     const [user, role] = member.split(":")
     return `insert into cms_memberships (tenant_id, user_id, role, created_at) values ('base', '${user}', '${role}', '2026-12-18T00:00:00.000Z')`
+  }),
+  ...COLLECTIONS.filter(isStored).map(({ name }) => {
+    const body = JSON.stringify(["root", {}, ["p", {}, remarkOf(name)]])
+    return `insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, status, created_at) values ('base', 'remark-${name}', '${name}', '${keyOf(name)}', 'Rae', '${body}', 'approved', '2026-12-18T00:00:00.000Z')`
   }),
 ].join(";\n")
 
@@ -382,6 +435,8 @@ describe("who may read a collection, on every way out of the CMS", () => {
     for (const { name, read, made: isMade } of COLLECTIONS)
       if (isMade) await write("POST", "collections", { name, type: "page", schema, read }, 201)
     for (const { name } of COLLECTIONS.filter(isStored)) await publish(name, keyOf(name), titleOf(name))
+    const collections = COLLECTIONS.filter(isStored).map(({ name }) => name)
+    await write("PATCH", "settings", { version: 0, comments: { collections, guests: true } }, 200)
   }, TIMEOUT)
 
   afterAll(async () => {
@@ -400,7 +455,7 @@ describe("who may read a collection, on every way out of the CMS", () => {
 
   for (const outlet of OUTLETS)
     test(outlet.route, async () => {
-      const { ask, of = () => true, shows = titleOf } = outlet
+      const { ask, of = () => true, shows = titleOf, refused = "" } = outlet
       for (const round of [1, 2])
         for (const { name, read } of COLLECTIONS.filter(of))
           for (const reader of READERS) {
@@ -412,7 +467,10 @@ describe("who may read a collection, on every way out of the CMS", () => {
             if (mayRead(read, as)) expect(answer, label).toContain(shows(name))
             else {
               const named = decodeURIComponent(asked.path)
-              const secrets = [titleOf(name), wordsOf(name), keyOf(name)].filter((secret) => !named.includes(secret))
+              const secrets = [titleOf(name), wordsOf(name), keyOf(name), remarkOf(name)].filter(
+                (secret) => !named.includes(secret),
+              )
+              expect(answer, label).toContain(refused)
               expect(
                 secrets.filter((secret) => answer.includes(secret)),
                 label,
@@ -447,6 +505,25 @@ describe("who may read a collection, on every way out of the CMS", () => {
     expect((await send("nora", page("board")(keyOf("board")))).status).toBe(404)
   })
 
+  test("a comment is taken from a reader who may read the entry alone, and refused as on an entry that is not there", async () => {
+    // Five posts, the most one sender has in a minute.
+    const posts: Array<[name: string, reader: Reader, status: number]> = [
+      ["guides", "visitor", 404],
+      ["board", "visitor", 404],
+      ["board", "nora", 404],
+      ["guides", "nora", 201],
+      ["board", "mel", 201],
+    ]
+    for (const [name, reader, status] of posts) {
+      const path = `/api/_cms/comments/${name}?entry=${keyOf(name)}`
+      const sent = await send(reader, { path, method: "POST", json: { name: reader, text: "Hello" } })
+      expect([name, reader, sent.status]).toEqual([name, reader, status])
+      expect(JSON.parse(sent.text)).toEqual(
+        status === 404 ? { message: "There is nothing here to comment on" } : { status: "pending" },
+      )
+    }
+  })
+
   test("a preview link opens its one entry to whoever holds it, and nothing else of the collection", async () => {
     await publish("board", "second", "Title-second")
     const link = async (path?: string) => {
@@ -473,13 +550,15 @@ describe("who may read a collection, on every way out of the CMS", () => {
     const name = "shows"
     await write("POST", "collections", { name, type: "page", schema }, 201)
     await publish(name, keyOf(name), titleOf(name))
-    await write("PATCH", "settings", { version: 0, feeds: [{ path: "/feed.xml", collections: ["news", name] }] }, 200)
+    const feeds = [{ path: "/feed.xml", collections: ["news", name] }]
+    await write("PATCH", "settings", { version: 1, feeds, comments: { collections: [name], guests: true } }, 200)
     const item = { label: titleOf(name), entry: `${name}/${keyOf(name)}` }
     await write("POST", "menus", { name: "main", items: [item] }, 201)
     const paths = [
       `/api/_cms/${name}`,
       `/test/cached/${name}`,
       `/test/swr/${name}`,
+      `/test/cached-comments/${name}`,
       "/test/menu",
       "/sitemap.xml",
       "/feed.xml",

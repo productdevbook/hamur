@@ -3,6 +3,7 @@ import { collectionLabel } from "../src/label.ts"
 import type { ListedCollection } from "../src/server/admin/api.ts"
 import { segment, type AdminApi } from "./api.ts"
 import { button, checkedOf, el } from "./dom.ts"
+import type { Extensions } from "./extensions.ts"
 import type { JsonSchema } from "./schema.ts"
 
 export interface CollectionsContext {
@@ -12,6 +13,8 @@ export interface CollectionsContext {
   editable: boolean
   /** On the admin deployment of a static site, whose files everyone reads. */
   separate?: boolean
+  /** The field types of the extensions, each with the schema a new field of it starts from. */
+  kinds?: Extensions["kinds"] | undefined
   /** Called with the collections the site has, once they are read. */
   listed?(collections: readonly ListedCollection[]): void
   /** How many collections were saved or deleted in this window; a list read while it changes is older than the write and is read again. */
@@ -24,8 +27,10 @@ export interface CollectionsContext {
   confirm?(question: string): boolean
 }
 
+type Kinds = ReadonlyArray<readonly [kind: string, label: string, schema: JsonSchema]>
+
 /** The kinds of field a collection takes, each with the schema a new field of it starts from. */
-const KINDS: ReadonlyArray<[kind: string, label: string, schema: JsonSchema]> = [
+const KINDS: Kinds = [
   ["text", "Text", { type: "string", maxLength: 200 }],
   ["textarea", "Long text", { type: "string", "x-hamur-cms": "textarea" }],
   ["markdown", "Rich text", { type: "array", "x-hamur-cms": "markdown" }],
@@ -53,7 +58,7 @@ const READERS_HELP = [
   "A file does not become private with the collection that shows it: a file of the media library stays open to anyone who has its address.",
 ]
 
-/** The kinds a form does not take: a visitor has no library, no entries and no time zone of the site. */
+/** The kinds of the CMS a form does not take: a visitor has no library, no entries and no time zone of the site. */
 const NOT_IN_FORMS: readonly string[] = ["markdown", "date-time", "media", "reference", "repeater", "group"]
 
 /** What a collection made here starts as. */
@@ -92,10 +97,17 @@ const textOf =
   () =>
     input.value === untouched ? stored : input.value.trim()
 
-/** The kind `schema` is edited as; one its form has no control for is edited as JSON. */
-function kindOf(schema: JsonSchema): string {
+const EXTENDED = "extension:"
+/** The kind of a field type of an extension, which may have the name of one of `KINDS`. */
+const extended = (type: unknown) => `${EXTENDED}${type}`
+/** Whether a form takes the kind; a page of the site has no script of the extensions, so none of theirs. */
+const isInForms = (kind: string) => !NOT_IN_FORMS.includes(kind) && !kind.startsWith(EXTENDED)
+
+/** The kind of `kinds` that `schema` is edited as; one its form has no control for is edited as JSON. */
+function kindOf(schema: JsonSchema, kinds: Kinds): string {
   const { type, format } = schema
   const cms = schema["x-hamur-cms"]
+  if (typeof cms === "string" && kinds.some(([kind]) => kind === extended(cms))) return extended(cms)
   if (schema.enum !== undefined) return isLines(schema.enum) && type === undefined ? "select" : "json"
   if (isRecord(cms)) return type === "string" && typeof cms.reference === "string" ? "reference" : "json"
   if (cms === "markdown") return type === "array" ? "markdown" : "json"
@@ -115,7 +127,7 @@ interface FieldsEditor {
 }
 
 /** The fields of one object, one line each: name, kind, label, whether it is required, and what its kind needs. */
-function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
+function fieldsEditor(doc: Document, schema: JsonSchema, kinds: Kinds): FieldsEditor {
   type Line = {
     element: HTMLElement
     name(): string
@@ -135,10 +147,10 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
     const label = input("Label", title)
     const labelOf = textOf(label, title)
     const kind = el(doc, "select", { "aria-label": "Kind" }) as HTMLSelectElement
-    for (const [value, text] of KINDS)
-      if (!isForm(schema) || !NOT_IN_FORMS.includes(value)) kind.append(el(doc, "option", { value }, [text]))
+    for (const [value, text] of kinds)
+      if (!isForm(schema) || isInForms(value)) kind.append(el(doc, "option", { value }, [text]))
     let base = given
-    kind.value = kindOf(given)
+    kind.value = kindOf(given, kinds)
     let required = needed
     const box = el(doc, "hamur-checkbox", { "aria-label": "Required", ...(needed ? { "data-checked": "" } : {}) }, [
       el(doc, "hamur-checkbox-indicator"),
@@ -163,7 +175,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
         })
       }
       const objectOf = (holder: JsonSchema) => {
-        const inside = fieldsEditor(doc, holder)
+        const inside = fieldsEditor(doc, holder, kinds)
         more.replaceChildren(inside.element)
         return () => {
           const value = inside.value()
@@ -199,7 +211,7 @@ function fieldsEditor(doc: Document, schema: JsonSchema): FieldsEditor {
       }
     }
     kind.addEventListener("change", () => {
-      const fresh = KINDS.find(([value]) => value === kind.value)![2]
+      const fresh = kinds.find(([value]) => value === kind.value)![2]
       base = { ...(kind.value === "json" ? base : structuredClone(fresh)) }
       detail()
     })
@@ -270,6 +282,10 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
   } = ctx
   const list = el(doc, "div")
   const notice = el(doc, "p", { class: "cms-notice", role: "status" })
+  const kinds: Kinds = [
+    ...KINDS,
+    ...(ctx.kinds ?? []).map(([type, label, schema]) => [extended(type), label, schema] as const),
+  ]
 
   const show = (collection: ListedCollection) => {
     const { name } = collection
@@ -302,7 +318,7 @@ export function collectionsPage(ctx: CollectionsContext): { element: HTMLElement
     for (const [value, text] of READERS) readers.append(el(doc, "option", { value }, [text]))
     readers.value = read
     readers.addEventListener("change", () => void (read = readers.value as typeof read))
-    const fields = fieldsEditor(doc, schema)
+    const fields = fieldsEditor(doc, schema, kinds)
     const message = el(doc, "p", { class: "cms-notice", role: "status" })
     const save = async () => {
       const value = fields.value()

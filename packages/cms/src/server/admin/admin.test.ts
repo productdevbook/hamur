@@ -262,6 +262,71 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       ])
     })
 
+    test("the comments of a site are for admins and editors, and an admin says which collections take them", async () => {
+      await db.run`delete from cms_comments`
+      for (const [id, tenant, name] of [
+        ["c1", "a", "Eve"],
+        ["c2", "a", "Bo"],
+        ["c3", "b", "Eve"],
+      ] as const)
+        await db.run`insert into cms_comments (tenant_id, id, collection, entry_id, author_name, body, created_at) values (${tenant}, ${id}, 'posts', 'hello', ${name}, '["root",{},["p",{},"Hi"]]', ${at(0)})`
+      const ask = async (user: string, path: string, init: Parameters<typeof request>[1] = {}) => {
+        const response = await api(path, { user, ...init })
+        return [response.status, await response.json()]
+      }
+      for (const user of ["cy", "dee"])
+        for (const [path, init] of [
+          ["comments", {}],
+          ["comments/c1", { method: "PATCH", json: { status: "approved" } }],
+          ["comments", { method: "DELETE", json: { status: "all" } }],
+        ] as const)
+          expect(await ask(user, path, init)).toEqual([403, FORBIDDEN])
+      expect(await ask("bob", "comments")).toMatchObject([
+        200,
+        {
+          items: [{ id: "c2", text: "Hi", status: "pending" }, { id: "c1" }],
+          room: { approved: { count: 0 }, pending: { count: 2 } },
+        },
+      ])
+      expect(await ask("bob", "comments/c1", { method: "PATCH", json: { status: "approved" } })).toEqual([
+        200,
+        { id: "c1", status: "approved" },
+      ])
+      expect(await ask("bob", "comments?status=approved&name=Eve")).toMatchObject([200, { items: [{ id: "c1" }] }])
+      expect(await ask("bob", "comments/c1", { method: "PATCH", json: { status: "done" } })).toEqual([
+        400,
+        { message: 'status must be "pending", "approved" or "spam" (got "done")' },
+      ])
+      expect((await ask("bob", "comments/c3", { method: "DELETE", json: {} }))[0]).toBe(404)
+      expect(await ask("bob", "comments/c2", { method: "DELETE", json: {} })).toMatchObject([
+        200,
+        { deleted: 1, room: { approved: { count: 1 }, pending: { count: 0 } } },
+      ])
+      expect((await ask("bob", "comments", { method: "DELETE", json: { name: "Eve" } }))[0]).toBe(400)
+      expect((await ask("bob", "comments", { method: "DELETE", json: { status: "all", name: "" } }))[0]).toBe(400)
+      expect((await ask("bob", "comments", { method: "DELETE", json: { status: "all", user: "" } }))[0]).toBe(400)
+      expect(await ask("bob", "comments?user=eve")).toMatchObject([200, { items: [] }])
+      expect(await ask("bob", "comments", { method: "DELETE", json: { status: "all", user: "eve" } })).toEqual([
+        200,
+        { deleted: 0 },
+      ])
+      expect(await ask("bob", "comments", { method: "DELETE", json: { status: "all", name: "Eve" } })).toEqual([
+        200,
+        { deleted: 1 },
+      ])
+      const left = await db.sql<{ id: string }>`select id from cms_comments order by id`
+      expect(left.map(({ id }) => id)).toEqual(["c3"])
+
+      await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values ('a', 'a', 'A', 'free', 'active', '{}', ${at(0)})`
+      const comments = { collections: ["posts"], guests: true }
+      const save = (user: string, value: unknown) =>
+        ask(user, "settings", { method: "PATCH", json: { version: 0, comments: value } })
+      expect((await save("cy", comments))[0]).toBe(403)
+      expect((await save("ada", { collections: ["gone"], guests: true }))[0]).toBe(422)
+      expect(await save("ada", comments)).toMatchObject([200, { version: 1, comments }])
+      expect(await ask("ada", "settings")).toMatchObject([200, { comments }])
+    })
+
     test("the address of the forms' mail is saved by an admin of an app with mail, and shown to no one else", async () => {
       await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at) values ('a', 'a', 'A', 'free', 'active', '{}', ${at(0)})`
       const save = async (
@@ -873,6 +938,86 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         expect(page).toContain('"timeZone":"Europe/Istanbul"')
       })
 
+      test("a site chooses a theme of the app and which extensions are on; another name is the 422, word for word", async () => {
+        await site("a")
+        const page = { path: "stock", title: "Stock", can: "Cms::settings" as const }
+        const shop = { name: "shop", fields: [], pages: [page], panels: [{ title: "Shop", can: "Cms::read" as const }] }
+        const seo = { name: "seo", fields: [], pages: [], panels: [] }
+        admin.themes = ["paper", "ink"]
+        admin.extensions = { script: "/_hamur/cms/extensions/x.js", list: [shop, seo] }
+        const patch = async (json: object) => {
+          const response = await api("settings", { method: "PATCH", json })
+          return [response.status, await response.json()]
+        }
+        const open = async (path: string, user: string): Promise<unknown[]> => {
+          const answer = await answerAdminPage(request(path, { user }), deps)
+          const text = await answer.text()
+          const state = /id="hamur-cms-admin">(.*?)<\/script>/s.exec(text)?.[1]
+          return [answer.status, state === undefined ? text : (JSON.parse(state) as AdminState).extensions]
+        }
+        try {
+          expect(await (await api("settings")).json()).toEqual({
+            version: 0,
+            feeds: [],
+            themes: ["paper", "ink"],
+            extensions: ["shop", "seo"],
+            installed: ["shop", "seo"],
+          })
+          const { script } = admin.extensions
+          expect(await open("/admin/stock", "ada")).toEqual([200, { script, list: [shop, seo] }])
+          expect(await open("/admin/stock", "dee")).toEqual([403, "You are not allowed to open Stock"])
+          expect(await open("/admin", "dee")).toEqual([200, { script, list: [{ ...shop, pages: [] }, seo] }])
+          expect(await patch({ version: 0, theme: "dark" })).toEqual([
+            422,
+            { message: 'settings.theme must be one of "paper", "ink" (got "dark")' },
+          ])
+          expect(await patch({ version: 0, extensions: ["shop", "x"] })).toEqual([
+            422,
+            { message: 'settings.extensions must list extensions of the app: shop, seo (got "x")' },
+          ])
+          expect(await patch({ version: 0, theme: "ink", extensions: ["seo"] })).toMatchObject([
+            200,
+            { version: 1, theme: "ink", extensions: ["seo"] },
+          ])
+          expect(await stored("a")).toEqual({ mailFrom: "a@a.test", theme: "ink", extensions: ["seo"] })
+          expect(await open("/admin/stock", "dee")).toEqual([200, { script, list: [seo] }])
+          expect(await patch({ version: 1, extensions: [] })).toMatchObject([200, { extensions: [] }])
+          expect(await open("/admin", "ada")).toEqual([200, undefined])
+          expect(
+            (await (await api("settings", { method: "PATCH", json: { version: 2, theme: null } })).json()).theme,
+          ).toBe(undefined)
+        } finally {
+          delete admin.themes
+          delete admin.extensions
+        }
+      })
+
+      test("a save of another theme asks for the rebuild of the static site and posts it; one of the same theme does not", async () => {
+        await site("a")
+        admin.themes = ["paper", "ink"]
+        const steps: string[] = []
+        const rebuild = { ask: async () => void steps.push("ask"), post: async () => void steps.push("post") }
+        const save = async (json: object) =>
+          (
+            await answerAdminApi(request("/admin/api/settings", { method: "PATCH", user: "ada", json }), {
+              ...deps,
+              rebuild,
+            })
+          ).status
+        try {
+          expect(await save({ version: 0, timeZone: "UTC", theme: null })).toBe(200)
+          expect(steps).toEqual([])
+          expect(await save({ version: 1, theme: "ink" })).toBe(200)
+          expect(steps).toEqual(["ask", "post"])
+          expect(await save({ version: 2, theme: "ink" })).toBe(200)
+          expect(steps).toEqual(["ask", "post"])
+          expect(await save({ version: 3, theme: null })).toBe(200)
+          expect(steps).toHaveLength(4)
+        } finally {
+          delete admin.themes
+        }
+      })
+
       test("a list checkFeeds refuses is its 422, another key 400, another role 403 and a site without a row 404; none writes", async () => {
         await site("a")
         const patch = async (json: object, user = "ada") => {
@@ -1188,6 +1333,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
           user: "ada",
           can: [...SITE_ACTIONS],
           collections: admin.collections,
+          files: ["pages"],
           noInvites: expect.stringContaining("set cms.users in hamur.config.ts"),
           blocks: [{ name: "callout", schema: {}, props: [] }],
         })

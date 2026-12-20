@@ -360,3 +360,75 @@ test("typeOfSchema writes the type of the values a schema takes", () => {
     '{ title: string; "the kind"?: "a" | 1; rows?: Array<{ n?: number }>; text?: Record<string, unknown>; story?: import("hamur/markdown").MdRoot }',
   )
 })
+
+describe("a field type of an extension", () => {
+  const types = new Map<string, unknown>([
+    ["color", "string"],
+    ["any", undefined],
+  ])
+  const field = (type: string, mark: string) => object({ tint: { type, "x-hamur-cms": mark } })
+
+  test("is taken with the type its fields have alone, and is unknown without its extension", () => {
+    expect(schemaProblem(field("string", "color"), types)).toBeUndefined()
+    expect(schemaProblem(field("number", "any"), types)).toBeUndefined()
+    expect(schemaProblem(field("number", "color"), types)).toBe(
+      'schema.properties.tint.type must be "string", the type of the field type "color" (got "number")',
+    )
+    expect(schemaProblem(field("string", "color"))).toContain("schema.properties.tint.x-hamur-cms must be ")
+  })
+
+  test("that was removed stays in the collection that has it, and is refused in another", () => {
+    const schema = field("string", "color")
+    const current = { name: "events", type: "data", singleton: false, version: 1, schema } as Parameters<
+      typeof collectionInput
+    >[2]
+    const input = { type: "data", schema: { ...schema, title: "Events" } }
+    expect(collectionInput(input, "version", current)).toMatchObject({ schema: { title: "Events" } })
+    expect(() => collectionInput(input, "name")).toThrow("schema.properties.tint.x-hamur-cms must be ")
+  })
+
+  test("that has another type by now refuses a save that changes its field, and no other save", () => {
+    const stars = { type: "string", "x-hamur-cms": "acme-rating" }
+    const rating = new Map<string, unknown>([["acme-rating", "number"]])
+    const schemaOf = (properties: JsonSchema) => object({ rows: { type: "array", items: object(properties) } })
+    const current = { name: "events", type: "data" as const, singleton: false, version: 1, schema: schemaOf({ stars }) }
+    const save = (properties: JsonSchema) =>
+      collectionInput({ schema: schemaOf(properties) }, "version", current, rating)
+    const text = { type: "string", title: "Text" }
+    expect(save({ text, stars: { "x-hamur-cms": "acme-rating", type: "string" } }).schema).toMatchObject(
+      schemaOf({ text, stars }),
+    )
+    const refusal = 'stars.type must be "number", the type of the field type "acme-rating" (got "string")'
+    expect(() => save({ stars: { ...stars, title: "Stars" } })).toThrow(refusal)
+    expect(() => save({ stars, more_stars: stars })).toThrow(refusal)
+    expect(save({ stars: { ...stars, type: "number" } }).type).toBe("data")
+  })
+
+  test("is no field of a form, whose own mark is none either", () => {
+    const formOf = (field: JsonSchema) => ({ ...object({ field }), "x-hamur-cms": "form" })
+    const current = {
+      name: "contact",
+      type: "data" as const,
+      singleton: false,
+      version: 1,
+      schema: formOf({ type: "string" }),
+    }
+    for (const before of [undefined, current]) {
+      const save = (field: JsonSchema) =>
+        collectionInput({ type: "data", schema: formOf(field) }, "version", before, types)
+      expect(() => save({ type: "string", "x-hamur-cms": "color" })).toThrow(
+        "schema.properties.field is no field of a form",
+      )
+      expect(() => save({ type: "array", items: { enum: ["a"], "x-hamur-cms": "form" } })).toThrow(
+        "schema.properties.field.items.x-hamur-cms must be ",
+      )
+    }
+  })
+
+  test("is checked by its schema, whatever the element sent", async () => {
+    const tint = { type: "string", maxLength: 7, "x-hamur-cms": "color" }
+    expect(await issuesOf(tint, "#112233")).toEqual([])
+    expect(await issuesOf(tint, "#11223344")).toHaveLength(1)
+    expect(await issuesOf(tint, { hex: 1 })).toHaveLength(1)
+  })
+})

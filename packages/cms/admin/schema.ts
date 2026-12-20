@@ -31,7 +31,7 @@ const extension = (schema: JsonSchema): unknown => schema["x-hamur-cms"]
 
 /** The field a schema renders as. */
 export function fieldOf(schema: JsonSchema): Field {
-  if (UNRENDERED.some((key) => key in schema)) return { kind: "code" }
+  if (UNRENDERED.some((key) => key in schema) || customType(schema) !== undefined) return { kind: "code" }
   const cms = extension(schema)
   if (Array.isArray(schema.enum)) return { kind: "select", options: schema.enum }
   switch (schema.type) {
@@ -72,23 +72,33 @@ export function fieldOf(schema: JsonSchema): Field {
   }
 }
 
-/** Whether a form of `schema` can give a value the schema takes: a field it shows as JSON starts with its `default` or with nothing. */
-function isFillable(schema: JsonSchema): boolean {
-  const field = fieldOf(schema)
-  if (field.kind === "code") return "default" in schema
-  if (field.kind === "group") return isGroupFillable(field)
-  return field.kind !== "repeater" || !((schema.minItems as number) > 0) || isFillable(field.item)
+/** The field type a schema names that the admin has no control for itself, `undefined` for any other schema. */
+export function customType(schema: JsonSchema): string | undefined {
+  const cms = extension(schema)
+  return typeof cms === "string" && !["textarea", "media", "markdown"].includes(cms) ? cms : undefined
 }
 
-const isGroupFillable = ({ properties, required }: Extract<Field, { kind: "group" }>): boolean => {
+/** The field types the extensions of the site render. */
+type Types = ReadonlySet<string> | undefined
+
+/** Whether a form of `schema` can give a value the schema takes: a field it shows as JSON starts with its `default` or with nothing. */
+function isFillable(schema: JsonSchema, types: Types): boolean {
+  if (types?.has(customType(schema)!)) return true
+  const field = fieldOf(schema)
+  if (field.kind === "code") return "default" in schema
+  if (field.kind === "group") return isGroupFillable(field, types)
+  return field.kind !== "repeater" || !((schema.minItems as number) > 0) || isFillable(field.item, types)
+}
+
+const isGroupFillable = ({ properties, required }: Extract<Field, { kind: "group" }>, types: Types): boolean => {
   const schemas = new Map(properties)
-  return required.every((key) => schemas.has(key) && isFillable(schemas.get(key)!))
+  return required.every((key) => schemas.has(key) && isFillable(schemas.get(key)!, types))
 }
 
 /** Whether the form of a component's `schema` can give every prop the component requires. */
-export function takesProps(schema: JsonSchema): boolean {
+export function takesProps(schema: JsonSchema, types?: Types): boolean {
   const field = fieldOf(schema)
-  if (field.kind === "group") return isGroupFillable(field)
+  if (field.kind === "group") return isGroupFillable(field, types)
   return !UNRENDERED.some((key) => key in schema) && !(Array.isArray(schema.required) && schema.required.length)
 }
 

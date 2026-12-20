@@ -1198,6 +1198,19 @@ function suite(
         expect(await read()).toEqual({ ...row, plan: "team", settings })
       })
 
+      test("useTenant leaves out a theme cms.themes does not list, and gives the stored one to an app that lists none", async () => {
+        await db.run`insert into cms_tenants (id, slug, name, plan, status, settings, created_at)
+          values (${tenant}, 'base', 'Base', 'pro', 'active', '{"theme":"dark"}', ${new Date()})`
+        const themeWith = async (themes: string[]) =>
+          (await createTenantReader({ database: () => db, themes })(createEvent(new Request("http://base.test/"))))!
+            .settings
+        expect(await themeWith([])).toEqual({ theme: "dark" })
+        expect(await themeWith(["dark"])).toEqual({ theme: "dark" })
+        expect(await themeWith(["paper"])).toEqual({})
+        await db.run`update cms_tenants set settings = '{"theme":""}' where id = ${tenant}`
+        expect(await themeWith([])).toEqual({})
+      })
+
       test("a singleton holds one entry, main, and its writes drop what read it or the settings", async () => {
         await db.run`insert into cms_collections (tenant_id, name, ${db.dialect === "mysql" ? mysqlSchema : plainSchema}, type, singleton, created_at, updated_at)
           values (${tenant}, 'header', '{}', 'data', 1, ${new Date()}, ${new Date()})`

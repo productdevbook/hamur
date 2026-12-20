@@ -64,8 +64,8 @@ interface CmsOptions {
       isolation?: "rows" | "database"
     }
   > // { free: {} }
-  extensions?: string[] // []
-  themes?: string[] // []
+  extensions?: string[] // []: files that add to the admin, see "Extensions of the admin"
+  themes?: string[] // []: the themes a site may choose, see "Themes"
   retentionDays?: number // 30: how long the revisions of an entry deleted for good are kept
 }
 ```
@@ -82,7 +82,7 @@ A key the module does not have fails with `cms.tenants is not an option` (a nest
 | `mixed.maxRows`, `search.maxBytes`, `tenancy.graceDays`, `retentionDays`, each limit of a plan | `cms.mixed.maxRows must be a positive integer (got 0)`                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `tenancy.graceDays` over 3650                                                                  | `cms.tenancy.graceDays must be at most 3650 (got 30000)`                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `plans`                                                                                        | `cms.plans must name at least one plan`                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser`; one that not everyone reads: `cms.search.collections[0] "x" has read "signedIn"; a search index is one file for every visitor` ([HAMUR_E7140](/errors/HAMUR_E7140)) |
+| `search.collections`                                                                           | `cms.search.collections[0] "x" is not a collection with store: "db"`; a data collection: `cms.search.collections[0] "x" is not a page collection; only pages have sections`; one with `expose: false`: `cms.search.collections[0] "x" is not exposed to the client (expose: false); the search index is served to the browser`; one that not everyone reads: `cms.search.collections[0] "x" has read "signedIn"; a search index is one file for every visitor` ([HAMUR_E7144](/errors/HAMUR_E7144)) |
 | any other value of the wrong type                                                              | `cms.tenancy.signup must be a boolean (got "yes")`                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Tables and app SQL
@@ -94,6 +94,18 @@ server/api/stats.ts: SQL names the CMS table cms_entries; read CMS content with 
 ```
 
 A template whose text the build cannot read, such as a table name given by `${value}`, is not checked. Scope an app's own tables with `useSiteConfig(event).tenant`.
+
+### Themes
+
+`cms.themes` lists the names of the themes the app has. A site chooses one, or none, in its settings, and [`useTenant(event)`](#usetenant) gives it as `settings.theme`: the app's layouts and styles do the rest. Each site has its own choice. A save of it revalidates `cms:<tenant>:settings`, so the cached pages of that site that read the theme are rendered again, and those of other sites stay. On a [static site](#the-admin-of-a-static-site) it posts `cms.rebuildHook`, and the theme shows once that build is live.
+
+Without `cms.themes` the settings offer no theme, and `useTenant` gives a `settings.theme` you stored yourself as it is. When the app no longer lists the theme a site chose, `useTenant` leaves `settings.theme` out, so the site looks as one that chose none. The choice stays stored: the settings show it as `paper (not in the app)`, and it holds again once the app lists the name again.
+
+### The hook `cms:extensions`
+
+A build hook, typed on `HamurHooks` when the module is installed: `"cms:extensions": (files: string[]) => void | Promise<void>`. It runs once the modules are set up, and a module adds the absolute path of each of its [extension files](#extensions-of-the-admin). Their order is the app's `cms.extensions`, then the files of the modules. A message names a file added here by its place, `cms:extensions[0] "/app/node_modules/acme-shop/extension.ts"`.
+
+@include samples/cms/extensions-module.ts
 
 ### `CmsEntry`
 
@@ -181,7 +193,7 @@ interface CmsTenant {
 
 ### Tables
 
-The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: eighteen files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims`, `0013_media_uploads`, `0014_removed_tenants`, `0015_usage_counts`, `0016_translations`, `0017_submissions_age` and `0018_collection_read`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001` to `cms:0018` and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
+The module adds `migrations/<dialect>/` of `@hamur/cms`, for the dialect of `cms.connection` (`sqlite`, `postgres` or `mysql`), in the `db:migrations:dirs` hook of `@hamur/db`, under the namespace `cms`: files numbered from `0001`, `0001_tenants`, `0002_content`, `0003_media`, `0004_site`, `0005_redirect_target`, `0006_redirect_rules`, `0007_menu_writes`, `0008_search_asks`, `0009_retries`, `0010_settings_version`, `0011_end_announced`, `0012_domain_claims`, `0013_media_uploads`, `0014_removed_tenants`, `0015_usage_counts`, `0016_translations`, `0017_submissions_age`, `0018_comments` and `0020_collection_read`, the same on every connector (`bun-sql`, `bun-sqlite`, `node-sqlite`, `d1`, `client`). They are recorded as `cms:0001`, `cms:0002` and so on, and apply before the app's own files, so an app migration may refer to a `cms_*` table, and the app's own `0001_init.sql` keeps its number.
 
 Every table but `cms_tenants` and `cms_removed_tenants`, both keyed by `id`, the tenant id, has `tenant_id`, first in its primary key and in each unique index, so a path, a slug or a media name is unique per tenant. One index has no tenant: several tenants may hold a row of one `host` in `cms_domains`, and `cms_domains_verified`, unique on `host` over the verified rows, gives it to one of them. `cms_entries` is keyed by `tenant_id`, `collection` and `id`, so two collections of one site may each hold an entry `index`.
 
@@ -191,6 +203,7 @@ Every table but `cms_tenants` and `cms_removed_tenants`, both keyed by `id`, the
 | `cms_collections`, `cms_entries`, `cms_revisions`                            | admin collections, entries (one row each) and copies of earlier versions                                                                                       |
 | `cms_media`, `cms_media_uploads`, `cms_media_usage`, `cms_menus`             | files, their signed upload URLs, where an entry uses them, menus                                                                                               |
 | `cms_redirects`, `cms_audit`, `cms_usage`, `cms_submissions`, `cms_comments` | redirects, the audit log, counters, form submissions, comments                                                                                                 |
+| `cms_comment_authors`                                                        | the accounts whose comments are shown at once, and those that were marked as spam                                                                              |
 | `cms_redirect_sets`, `cms_menu_writes`, `cms_media_writes`                   | the version of a site's redirects; the menu write and the media change not announced yet                                                                       |
 | `cms_search_asks`                                                            | the search indexes that could not be asked for yet                                                                                                             |
 | `cms_removed_tenants`                                                        | the ids of removed sites, which no signup takes again                                                                                                          |
@@ -400,7 +413,7 @@ An [output at run time](#outputs-at-run-time) counts as the path of an entry too
 
 A form is a collection made in the admin whose schema says `"x-hamur-cms": "form"` beside its `type`. Its fields are the form's, and it has messages in place of entries. "New form" at `/collections` makes one with an email address and a message. [Forms](/cms/forms) goes through it step by step.
 
-A form has the type `data`, is no singleton, takes no `read` since it holds no entries, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409.
+A form has the type `data`, is no singleton, takes no `read` since it holds no entries, has at least one field, and takes the fields a visitor can fill: text, long text, `number` and `integer`, `boolean`, `date` without a time, and an `enum` of texts, alone or as the items of an array. It takes no field type of an [extension](#extensions-of-the-admin), whose script no page of the site has. A schema with another field is a 422 with the reason. A collection of entries does not become a form, nor a form one of entries: 409.
 **On a page.** The block `CmsForm` shows a form. Add it to the app's blocks with one file, from the entry of the app's library:
 
 @include samples/cms/app/components/content/CmsForm.ts
@@ -447,6 +460,50 @@ With tenants (`cms.tenancy`, or a site of `site.tenants`) the address must be th
 **Who reads them.** The page of a form in the admin lists its messages, marks them done or spam and deletes them. That asks `Cms::collections`, which the [shipped policies](#roles-and-policies) give admins and editors. No public route reads a message. The address of the visitor is not stored.
 
 **How long they are kept.** The task `cms:purge`, every night, deletes a message 365 days after it came, and one marked as spam 30 days after. A delete in the admin is for good and leaves a row in the [audit log](#the-audit-log). A form is deleted once it holds no message. An [export](#suspend-export-and-delete-a-site) of the site holds the messages, and a delete of the site removes them. A message is no entry, so it counts in no limit of a [plan](#plans-and-usage); the post counts as a request.
+
+### Comments
+
+Visitors comment on the entries of the collections you choose. [Comments](/cms/comments) goes through it step by step; [`useComments`](#usecomments) reads them and [`CmsComments`](#cmscomments) draws them with their form.
+
+**The setting.** "Comments" on the settings page, `comments` of `PATCH settings`, is `{ collections, guests }`: the names of the collections whose entries take comments, those of the app and those made in the admin, and whether a visitor without an account may send one. No collection takes comments without it. A form has no entries and is refused, and an access token does not change the setting. Entries with the field `comments: false` are closed: their comments stay on the page and no new one is taken. Add the field to the schema of the collection, as a `boolean`, if editors are to switch it.
+
+**What waits and what is shown.** A comment is `pending` until a member approves it. It is shown at once when its sender is signed in and either may `Cms::collections`, or is trusted: it has a `name` in the file of [`cms.users`](#cmsuser-cmsusers), and the last thing a member did with its comments on this site was to approve one under that name. Marking a comment as spam ends the trust, as taking one back does, until a member approves one again; deleting what was marked does not bring it back. An account that changed its name waits again, and a comment keeps the name it was approved with. A guest's comment always waits, since anyone can write the name of someone who is trusted. Who sends a comment is the user of the session and never what the post says, and a name from `cms.users` stands in place of the one in the post. A site that takes comments from accounts alone shows a link to `auth.redirect.login` above the form.
+
+**What a comment holds.** Up to 4,000 characters: paragraphs, line breaks, `*emphasis*` and `**strong**` up to 4 deep, `[a label](https://…)` and an `http` or `https` address alone. Every link has `rel="nofollow ugc"`, and a label that reads as an address is replaced by the address the link opens. Everything else, HTML and images among it, stays the text it is. A name has up to 80 characters and a letter or a digit among them. Characters nobody sees, such as a zero-width space or one that turns the direction of the text, are taken out of both; a text keeps those that join letters and emoji.
+
+**Answers.** An answer to a comment joins its thread, which has one level: an answer to an answer stands beside it. Only a comment that is shown can be answered. A comment that has answers keeps its place when it is deleted, as "This comment was deleted" without its name and its text, and goes with the last of them.
+
+#### `POST /api/_cms/comments/<collection>?entry=<id>`
+
+Stores a comment on an entry, with `&parent=<id>` an answer. It takes `{ name?, text }` as `application/json`, `multipart/form-data` or `application/x-www-form-urlencoded`, needs no session and answers 201 `{ "status": "pending" }` or `{ "status": "approved" }`:
+
+@include samples/cms/send-comment.sh
+
+A browser that posts the form itself is answered with pages, as by a [form](#forms).
+
+| Refused                                                                                                                                                                                 | Status |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| a body that is no object, or a post that fills `_website`, a field no visitor sees                                                                                                      | 400    |
+| no session, on a site that takes comments from accounts alone, or no pass of the `basicAuth` rule of the entry's page                                                                   | 401    |
+| a request from another site, by `Sec-Fetch-Site` or `Origin`, an address the page's `ipRestriction` refuses, or a closed entry                                                          | 403    |
+| an entry the sender may not read (a draft, one in the trash, one of another site or of a collection closed to the sender), a collection without comments, or a parent that is not shown | 404    |
+| a body over 64 KB                                                                                                                                                                       | 413    |
+| another `content-type`                                                                                                                                                                  | 415    |
+| an empty or too long text or name, or another field                                                                                                                                     | 422    |
+| the sixth comment of a sender in a minute, or the 51st in a day (UTC)                                                                                                                   | 429    |
+| a comment that would wait while 3 of its sender wait on the entry, or 10 on the site                                                                                                    | 429    |
+| a suspended site, an entry that shows 2,000 comments or a site that shows 50,000                                                                                                        | 503    |
+| a comment that would wait while 200 wait on the entry, or 5,000 on the site                                                                                                             | 503    |
+
+The sender, the same comment sent twice and the origin check are as for a form. A collection that is made in the admin can be named `comments`: `GET` on this path reads its entries.
+
+**The mail.** `settings.formsTo` gets a mail for each comment that waits, with its text and without a link to open, and one when the comments of an entry or of the site reach 80 % of what it may hold and when they are full, as for a [full form](#forms). Those that wait are counted apart, so they never take the place of one that is approved, and a member or a trusted account still comments when no more may wait.
+
+**Who approves them.** `/comments` in the admin lists the comments of the site, those that wait first, filtered by status, by the name they show or by account, and approves them, marks them as spam and deletes them. It says beside each name whether it is the one of the account or was typed, by a guest or by an account without a name in `cms.users`; in the API that is `typed`, and `user` is the id of the account. That asks `Cms::collections`, which the [shipped policies](#roles-and-policies) give admins and editors.
+
+**The caches.** An answer that showed the comments of an entry has the tag `cms:<tenant>:comments:<collection>:<id>`. Approving a comment, taking it back, deleting it and a comment that is shown at once revalidate it, so the page is right at its next request.
+
+**What is stored and for how long.** A comment has the name, the id of the account and the text, and neither the address of the visitor nor an email. While it waits it also has a hash of the sender, made with the key of the app, which counts how many of one sender wait and is removed when a member judges the comment. The name, the date and the text are public once it is approved. For an account the site keeps the name that was last approved until its last comment is deleted, and, once one was marked as spam, its id alone. To delete what someone wrote, press "Show all of this account" at one of their comments, which finds them under every name, or filter `/comments` by the name of a guest, and press "Delete all shown"; a delete is for good and leaves a row in the [audit log](#the-audit-log) without the name and the text. The task `cms:purge` deletes a comment nobody approved after 365 days and one marked as spam after 30. Its answers stay below its place, as after a delete in the admin. An approved one stays as long as its entry: comments of an entry in the trash are hidden and come back with it, and are gone once it is deleted from the trash. The comments of an entry that is a file stay when the file is removed, until you delete them. An [export](#suspend-export-and-delete-a-site) of the site holds the comments, a delete of the site removes them, and no import brings them back.
 
 ### Singletons
 
@@ -592,12 +649,14 @@ The admin is mounted at `cms.admin.path` (`/admin`) on every site's own host. Ev
 | a new entry, created by its first save                                                                                                      | `/new/<collection>`              |
 | the messages of a [form](#forms)                                                                                                            | `/c/<form>`                      |
 | the collections of the app and those made here                                                                                              | `/collections`                   |
+| the [comments](#comments), for a member who may `Cms::collections`                                                                          | `/comments`                      |
 | the menus, each a tree of items                                                                                                             | `/menus`                         |
 | the redirects                                                                                                                               | `/redirects`                     |
 | the [trash](#the-history-of-an-entry): the entries in it, of every collection                                                               | `/trash`                         |
 | the [audit log](#the-audit-log), for a member who may `Cms::settings` and `Cms::users`                                                      | `/audit`                         |
 | the users: the members, the invites that wait for an answer, and a new one                                                                  | `/users`                         |
 | the settings: feeds, [time zone](#dates-and-the-time-zone), [locale fallback](#translations), [form mail](#forms) and [webhooks](#webhooks) | `/settings`                      |
+| a page of an [extension](#extensions-of-the-admin)                                                                                          | `/<its path>`                    |
 | the sites of the user, on the base host with `cms.tenancy`                                                                                  | `/sites`                         |
 | the sites made at run time, on the base host for the platform role                                                                          | `/platform`                      |
 | [the setup](#the-first-setup) of a new site, 404 once it is done                                                                            | `/setup`                         |
@@ -619,8 +678,9 @@ The form of an entry is built from the JSON Schema of its collection, as `conten
 | reference | `{ "type": "string", "x-hamur-cms": { "reference": "<collection>" } }`       | a select of the collection's entries                         |
 | repeater  | `{ "type": "array", "items": { "type": "object", "properties": { … } } }`    | a list of sub-forms, moved, removed and added                |
 | group     | `{ "type": "object", "properties": { … } }`                                  | a fieldset                                                   |
+| its own   | `{ "type": "string", "x-hamur-cms": "<field type>" }`                        | the element of an [extension](#extensions-of-the-admin)      |
 
-A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like, or another `x-hamur-cms` value) shows its value as JSON with the note `This field is edited in code`, and keeps it. A key of `data` the schema does not name is kept as it is.
+A field the form cannot render (`$ref`, `oneOf`, `anyOf`, `allOf` and the like) shows its value as JSON with the note `This field is edited in code`, and keeps it. So does one whose `x-hamur-cms` names a field type that no extension of the site has, with the note `No extension of this site has the field type "acme-color"; the value is kept as it is`. A key of `data` the schema does not name is kept as it is.
 
 The body of an entry of a `page` collection and every rich text field are edited in the block editor, which holds the Markdown AST of `hamur/markdown`. "New entry" opens it on an entry that is not there yet, filled with the defaults of the schema; its first save creates it.
 
@@ -657,7 +717,44 @@ cms: entry "posts/a" holds data nested more than 100 deep or of more than 50000 
 cms: entry "posts/a" holds a document of more than 50000 nodes and prop values; what is past them is left out
 ```
 
-`/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+`/collections` shows the collections of `content.config.ts` as they are and lets a member who may `Cms::collections` make, change and delete the site's own: the label, the type, "One entry", and each field with its name, its kind from the table above or, but for a form, a field type of an extension, its label and whether it is required. A field of another shape is edited as its JSON Schema.
+
+#### Extensions of the admin
+
+An extension adds field types, pages and panels of the settings to the admin. It is a file of the app that `cms.extensions` lists by its path from the app's root, or one a package adds through its module with [`cms:extensions`](#the-hook-cmsextensions), and it default-exports [`defineCmsExtension`](#definecmsextension):
+
+@include samples/cms/extensions/shop.ts
+
+**An extension is code of your app and is trusted as such.** It runs in the admin with the session of whoever is signed in and can do all that this person can. Nothing isolates it, and no extension is added at run time: list only code you would put in your app.
+
+The build runs each file to check it, and bundles all of them with their elements and the CSS they import into one script at `/_hamur/cms/extensions/<hash>.js`, cached as immutable. The admin loads it when it first shows something of an extension. Without an extension there is no script and no request. The build has no DOM, so the class of an element stands in a module of its own that `element` imports. An import of another kind of file, such as a picture, fails the build. `hamur dev` bundles again after a change of any of these files and reloads the admin; it restarts for a file that the definition imports at its top. A static build checks the files and bundles none, as it serves no admin.
+
+The name of a field type and the path of a page have a hyphen, such as `acme-color` and `acme-stock`, as the name of a custom element does. The CMS never gives a field type or a page of its own one (`sign-in`, a page it has, is refused), so a later version takes no name of yours. The build refuses another: `fields["color"] needs a hyphen in its name, such as "acme-color"; a name without one is the CMS's own`, and `pages[0].path "stock" needs a hyphen, such as "acme-stock"; a path without one is the CMS's own`.
+
+The elements are custom elements, which the admin defines and creates itself:
+
+- **A field type** renders each field whose schema names it in `x-hamur-cms`, in `content.config.ts` as in a collection made in the admin, where it is a kind of field too. The admin sets `field`, then `value`, and reads `value` after an `input` or `change` event that bubbles out of the element. The value has to be JSON; `undefined` leaves the key out. The server checks each save by the schema of the collection, whatever the element gave, and shows a refusal beside the field. A collection made in the admin takes the field type with the `type` of its `schema` alone. When a later version of the extension gives that `type` another value, a field that is there keeps its own until it is changed itself, so the rest of the collection still saves. A field [another member edits](#who-else-has-an-entry-open) is read-only here too: the admin keeps keys, clicks and pastes from the element and marks its inputs, also those in an open shadow root, so the element does nothing for it. The member who edits it holds it from the caret in it or its first `input` or `change` event until the value is saved.
+- **A page** is at `<admin.path>/<path>` and has a link in the navigation for each member with its right `can`, `Cms::read` by default. The server answers anyone else with 403, `You are not allowed to open Stock`.
+- **A panel** is a section of the settings page, for a member with its right `can`, `Cms::settings` by default.
+
+@include samples/cms/extensions/color-field.ts
+
+`can` decides who gets the page, not who gets its data: the script is a public file, like every script of the admin, so it must hold no secret, and the handler a page reads from checks its user itself.
+
+@include samples/cms/extensions/stock-page.ts
+
+An element that cannot be loaded or throws when it is made, set, connected or read is replaced by a message such as `The field type "acme-color" of the extension "acme-shop" failed: no such color`, and the rest of the admin goes on. A field shows its value as JSON then, and a save keeps the last value it gave. What an element throws later, in a handler or a promise of its own, goes to the browser's console.
+
+A site turns extensions on and off in its settings; every one is on until its first choice, and one the app adds after that is off until it is turned on. `GET settings` answers the names that are on as `extensions` and all of them as `installed`, beside `theme` and `themes`; `PATCH settings` takes `theme`, `null` for none, and `extensions`. Turning an extension off, or removing it from the app, changes no entry: its fields show their value as JSON and keep it, also through a save.
+
+The build fails when a file is no extension or two extensions claim one name, field type or page.
+
+| Code                               | Message                                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [HAMUR_E7136](/errors/HAMUR_E7136) | `cms.extensions[0] "./x.ts" does not default-export defineCmsExtension(…)`                                                    |
+| [HAMUR_E7137](/errors/HAMUR_E7137) | `cms.extensions[0] "./x.ts" could not be read: there is no such file`                                                         |
+| [HAMUR_E7138](/errors/HAMUR_E7138) | `cms.extensions[1] "./b.ts" is not valid: it claims the field type "acme-color", which cms.extensions[0] "./a.ts" claims too` |
+| [HAMUR_E7139](/errors/HAMUR_E7139) | `The extensions of the CMS admin could not be bundled:`, then each problem with its file and line                             |
 
 #### Who else has an entry open
 
@@ -710,77 +807,81 @@ Once the site has its row the page and `POST setup` are 404, and of two users wh
 
 The admin's API is below `<admin.path>/api/`, for a member of the request's site:
 
-| Method and path                             | Body                                                                  | Answer                                                                                                                                                                                                                 |
-| ------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET dashboard`                             | —                                                                     | `{ recent, scheduled, review, searchIndex }`                                                                                                                                                                           |
-| `POST preview`                              | `{ collection, id, path? }`                                           | `{ url }`, the page the [live preview](#live-preview) opens; turns draft mode on                                                                                                                                       |
-| `DELETE preview`                            | `{}`                                                                  | `{}`; turns draft mode off                                                                                                                                                                                             |
-| `POST markdown`                             | `{ collection, id?, markdown }`                                       | `{ body }`, the nodes of a [source](#the-admin); stores nothing                                                                                                                                                        |
-| `GET settings`                              | —                                                                     | `{ version, feeds, timeZone?, formsTo?, webhooks?, usage? }`; `timeZone` once one is set; `webhooks` for a member who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
-| `PATCH settings`                            | `{ version, feeds?, timeZone?, formsTo?, webhooks? }`, at least 1 key | as `GET settings`, without `usage`                                                                                                                                                                                     |
-| `GET trash`                                 | — (`cursor`)                                                          | `{ items, nextCursor }`, 50 a page, the last trashed first; an item of `GET c/<collection>` with `trashedAt` and `may: { restore, delete }`                                                                            |
-| `GET audit`                                 | — (`user`, `entry`, `action`, `cursor`)                               | `{ items, nextCursor }`, the [audit log](#the-audit-log)                                                                                                                                                               |
-| `GET collections`                           | —                                                                     | `{ items }`, each `{ name, type, singleton, schema, read, app, version }`                                                                                                                                              |
-| `POST collections`                          | `{ name, type, singleton?, schema, read? }`                           | 201 `{ name, version }`                                                                                                                                                                                                |
-| `PATCH collections/<name>`                  | `{ version, type?, singleton?, schema?, read? }`                      | `{ name, version, notice? }`                                                                                                                                                                                           |
-| `DELETE collections/<name>`                 | `{ version }`                                                         | `{ name }`                                                                                                                                                                                                             |
-| `GET forms/<form>`                          | — (`status`, `cursor`)                                                | `{ items, nextCursor, room }`, 50 a page, the newest first, each `{ id, at, status, data }`: the messages of a [form](#forms); `room` is `{ form, site }`, each `{ count, max }`                                       |
-| `PATCH forms/<form>/<id>`                   | `{ status }`: `"new"`, `"done"` or `"spam"`                           | `{ id, status }`                                                                                                                                                                                                       |
-| `DELETE forms/<form>/<id>`                  | `{}`                                                                  | `{ deleted }`, gone for good                                                                                                                                                                                           |
-| `DELETE forms/<form>`                       | `{ status }`, or `"all"` for every one                                | `{ deleted }`, how many are gone for good                                                                                                                                                                              |
-| `GET invites`                               | —                                                                     | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`                                                                                                                                                          |
-| `POST invites`                              | `{ email, role }`                                                     | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed                                                                                                                                                       |
-| `DELETE invites/<id>`                       | `{}`                                                                  | `{ id }`                                                                                                                                                                                                               |
-| `POST invites/accept`                       | `{ token }`, from a signed-in user, a member or not                   | `{ role }`, the role the user now has                                                                                                                                                                                  |
-| `GET members`                               | — (`cursor`)                                                          | `{ items, nextCursor, roles }`, 50 a page by id, each `{ id, name?, email?, role, joinedAt }`                                                                                                                          |
-| `PATCH members/<id>`                        | `{ role }`                                                            | `{ id, role }`                                                                                                                                                                                                         |
-| `DELETE members/<id>`                       | `{}`                                                                  | `{ id }`                                                                                                                                                                                                               |
-| `GET domains`                               | —                                                                     | `{ items }`, each `{ host, verified, primary, record?, lostAt? }`, and `noResolver?`                                                                                                                                   |
-| `POST domains`                              | `{ host }`                                                            | 201 `{ host, verified, primary, record }`                                                                                                                                                                              |
-| `POST domains/<host>/check`                 | `{}`                                                                  | `{ host, verified, primary, record?, notice? }`                                                                                                                                                                        |
-| `PATCH domains/<host>`                      | `{ primary: true }`                                                   | `{ host, verified, primary, record?, notice? }`                                                                                                                                                                        |
-| `DELETE domains/<host>`                     | `{}`                                                                  | `{ host, notice? }`                                                                                                                                                                                                    |
-| `POST setup`, on the base site              | `{ name, code?, sample? }`, from a signed-in user                     | 201 `{ url }`, the admin of the site; `sample: true` writes the sample content                                                                                                                                         |
-| `POST signup`, on the base host             | `{ name, slug }`, from any signed-in user                             | 201 `{ tenant, url, notice? }`, the [handoff](#signup) to the new site; 200 when the user has it already                                                                                                               |
-| `GET sites`, on the base host               | —, from any signed-in user                                            | `{ items }`, each `{ id, name, host, role }`, the [sites of the user](#your-sites)                                                                                                                                     |
-| `POST sites/<id>/handoff`, on the base host | `{}`, from any signed-in user                                         | `{ url }`, the link that opens the admin of a site of the user                                                                                                                                                         |
-| `GET platform`, on the base host            | — (`cursor`), from the platform role                                  | `{ items, nextCursor, plans }`, described in [The platform page](#the-platform-page)                                                                                                                                   |
-| `PATCH platform/<id>`, on the base host     | `{ plan?, status? }`, from the platform role                          | `{ id, plan, status, usage?, notice? }`                                                                                                                                                                                |
-| `GET c/<collection>`                        | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`)            | `{ items, nextCursor }`                                                                                                                                                                                                |
-| `POST c/<collection>`                       | `{ id?, path?, locale?, translationOf?, data, body? }`                | 201 `{ id, version }`                                                                                                                                                                                                  |
-| `GET c/<collection>/<id>`                   | —                                                                     | `{ entry, status, version, publishedAt, unpublishAt, trashed, page, review, may, translations? }`, described below                                                                                                     |
-| `PATCH c/<collection>/<id>`                 | `{ version, data?, body?, path? }`                                    | `{ version }`, with `state` in a collection of files and rows                                                                                                                                                          |
-| `POST c/<collection>/<id>/publish`          | `{ version, at?, until? }`                                            | `{ version, status }`                                                                                                                                                                                                  |
-| `POST c/<collection>/<id>/unpublish`        | `{ version }`                                                         | `{ version, status }`                                                                                                                                                                                                  |
-| `POST c/<collection>/<id>/schedule`         | `{ version, at?, until? }`                                            | `{ version, status }`, its [dates](#dates-and-the-time-zone) moved                                                                                                                                                     |
-| `POST c/<collection>/<id>/review`           | `{ version, review, note? }`                                          | `{ version, review }`, a [review](#review)                                                                                                                                                                             |
-| `POST c/<collection>/<id>/preview`          | `{ path? }`                                                           | `{ url }`, a [preview link](#preview-links) of 24 hours                                                                                                                                                                |
-| `POST c/<collection>/<id>/presence`         | `{ fields? }`                                                         | an event stream of `{ others, holds }`, [who else has the entry open](#who-else-has-an-entry-open); 204 where no list is kept                                                                                          |
-| `DELETE c/<collection>/<id>`                | `{ version }`                                                         | `{ version }`, to the trash                                                                                                                                                                                            |
-| `POST c/<collection>/<id>/restore`          | `{ version }`                                                         | `{ version, status }`, out of the trash                                                                                                                                                                                |
-| `POST c/<collection>/<id>/delete`           | `{ version }`                                                         | `{ id }`, gone from the trash for good                                                                                                                                                                                 |
-| `GET c/<collection>/<id>/revisions`         | — (`cursor`)                                                          | `{ items, nextCursor }`, 50 a page, each `{ version, action, revision?, edit?, status, author, at }`                                                                                                                   |
-| `GET c/<collection>/<id>/differences`       | — (`from`, `to`)                                                      | `{ from, to, items }`, each `{ label, change, before?, after? }`                                                                                                                                                       |
-| `POST c/<collection>/<id>/revisions`        | `{ version, revision }`                                               | `{ version }`, the content of `revision` as a new version                                                                                                                                                              |
-| `DELETE c/<collection>/<id>/edit`           | `{ version }`                                                         | `{ id }`, the edit of a file entry dropped                                                                                                                                                                             |
-| `GET menus`                                 | —                                                                     | `{ items }`, each `{ name, version, items }`                                                                                                                                                                           |
-| `POST menus`                                | `{ name, items }`                                                     | 201 `{ name, version }`                                                                                                                                                                                                |
-| `PATCH menus/<name>`                        | `{ version, items }`                                                  | `{ name, version }`                                                                                                                                                                                                    |
-| `DELETE menus/<name>`                       | `{ version }`                                                         | `{ name }`                                                                                                                                                                                                             |
-| `GET redirects`                             | — (`cursor`)                                                          | `{ items, nextCursor }`, 50 a page by `from`, described below                                                                                                                                                          |
-| `POST redirects`                            | `{ from, to, status? }`                                               | 201 `{ from, to, status }`                                                                                                                                                                                             |
-| `DELETE redirects`                          | `{ from }`                                                            | `{ from }`                                                                                                                                                                                                             |
-| `GET media`                                 | — (`text`, `folder`, `kind`, `trash`, `cursor`)                       | `{ items, nextCursor }`, the [media library](#the-media-library)                                                                                                                                                       |
-| `POST media`                                | `{ name, type, bytes, folder?, alt?, focal?, replaces? }`             | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
-| `GET media/folders`                         | —                                                                     | `{ folders }`                                                                                                                                                                                                          |
-| `GET media/<id>`                            | —                                                                     | the file, with `usedBy`                                                                                                                                                                                                |
-| `PATCH media/<id>`                          | `{ name?, folder?, alt?, focal? }`                                    | the file                                                                                                                                                                                                               |
-| `DELETE media/<id>`                         | `{ confirm? }`                                                        | the file, to the trash                                                                                                                                                                                                 |
-| `POST media/<id>/complete`                  | `{}`                                                                  | the file                                                                                                                                                                                                               |
-| `POST media/<id>/cancel`                    | `{}`                                                                  | `{ id }`                                                                                                                                                                                                               |
-| `POST media/<id>/replace`                   | `{ upload, version }`                                                 | the file, at its next version                                                                                                                                                                                          |
-| `POST media/<id>/restore`                   | `{}`                                                                  | the file                                                                                                                                                                                                               |
-| `POST media/<id>/delete`                    | `{ confirm? }`                                                        | `{ id }`                                                                                                                                                                                                               |
+| Method and path                             | Body                                                                | Answer                                                                                                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET dashboard`                             | —                                                                   | `{ recent, scheduled, review, searchIndex }`                                                                                                                                                                           |
+| `POST preview`                              | `{ collection, id, path? }`                                         | `{ url }`, the page the [live preview](#live-preview) opens; turns draft mode on                                                                                                                                       |
+| `DELETE preview`                            | `{}`                                                                | `{}`; turns draft mode off                                                                                                                                                                                             |
+| `POST markdown`                             | `{ collection, id?, markdown }`                                     | `{ body }`, the nodes of a [source](#the-admin); stores nothing                                                                                                                                                        |
+| `GET settings`                              | —                                                                   | `{ version, feeds, timeZone?, formsTo?, comments?, webhooks?, usage? }`; `timeZone` if set; `webhooks` for a user who may save them, with `@hamur/notifications` in `use`; `usage` as on [the plans](#plans-and-usage) |
+| `PATCH settings`                            | `{ version }` with at least 1 setting, each whole                   | as `GET settings`, without `usage`; the settings are `feeds`, `timeZone`, `localeFallback`, `formsTo`, `comments`, `theme`, `extensions` and `webhooks`                                                                |
+| `GET trash`                                 | — (`cursor`)                                                        | `{ items, nextCursor }`, 50 a page, the last trashed first; an item of `GET c/<collection>` with `trashedAt` and `may: { restore, delete }`                                                                            |
+| `GET audit`                                 | — (`user`, `entry`, `action`, `cursor`)                             | `{ items, nextCursor }`, the [audit log](#the-audit-log)                                                                                                                                                               |
+| `GET collections`                           | —                                                                   | `{ items }`, each `{ name, type, singleton, schema, read, app, version }`                                                                                                                                              |
+| `POST collections`                          | `{ name, type, singleton?, schema, read? }`                         | 201 `{ name, version }`                                                                                                                                                                                                |
+| `PATCH collections/<name>`                  | `{ version, type?, singleton?, schema?, read? }`                    | `{ name, version, notice? }`                                                                                                                                                                                           |
+| `DELETE collections/<name>`                 | `{ version }`                                                       | `{ name }`                                                                                                                                                                                                             |
+| `GET forms/<form>`                          | — (`status`, `cursor`)                                              | `{ items, nextCursor, room }`, 50 a page, the newest first, each `{ id, at, status, data }`: the messages of a [form](#forms); `room` is `{ form, site }`, each `{ count, max }`                                       |
+| `PATCH forms/<form>/<id>`                   | `{ status }`: `"new"`, `"done"` or `"spam"`                         | `{ id, status }`                                                                                                                                                                                                       |
+| `DELETE forms/<form>/<id>`                  | `{}`                                                                | `{ deleted }`, gone for good                                                                                                                                                                                           |
+| `DELETE forms/<form>`                       | `{ status }`, or `"all"` for every one                              | `{ deleted }`, how many are gone for good                                                                                                                                                                              |
+| `GET comments`                              | — (`status`, `name`, `user`, `cursor`)                              | `{ items, nextCursor, room }`, 50 [comments](#comments) a page, newest first, each `{ id, at, status, name, user?, typed, collection, entry, reply, text }`; `room` is `{ approved, pending }`, each `{ count, max }`  |
+| `PATCH comments/<id>`                       | `{ status }`: `"pending"`, `"approved"` or `"spam"`                 | `{ id, status }`                                                                                                                                                                                                       |
+| `DELETE comments/<id>`                      | `{}`                                                                | `{ deleted, room }`, gone for good                                                                                                                                                                                     |
+| `DELETE comments`                           | `{ status, name?, user? }`, the status `"all"` for each one of them | `{ deleted, left? }`, how many are gone for good, at most 900 a request; `left` is `true` when there are more                                                                                                          |
+| `GET invites`                               | —                                                                   | `{ items }`, each `{ id, email, role, invitedBy, expiresAt }`                                                                                                                                                          |
+| `POST invites`                              | `{ email, role }`                                                   | 201 `{ id, email, role, invitedBy, expiresAt }`, the link mailed                                                                                                                                                       |
+| `DELETE invites/<id>`                       | `{}`                                                                | `{ id }`                                                                                                                                                                                                               |
+| `POST invites/accept`                       | `{ token }`, from a signed-in user, a member or not                 | `{ role }`, the role the user now has                                                                                                                                                                                  |
+| `GET members`                               | — (`cursor`)                                                        | `{ items, nextCursor, roles }`, 50 a page by id, each `{ id, name?, email?, role, joinedAt }`                                                                                                                          |
+| `PATCH members/<id>`                        | `{ role }`                                                          | `{ id, role }`                                                                                                                                                                                                         |
+| `DELETE members/<id>`                       | `{}`                                                                | `{ id }`                                                                                                                                                                                                               |
+| `GET domains`                               | —                                                                   | `{ items }`, each `{ host, verified, primary, record?, lostAt? }`, and `noResolver?`                                                                                                                                   |
+| `POST domains`                              | `{ host }`                                                          | 201 `{ host, verified, primary, record }`                                                                                                                                                                              |
+| `POST domains/<host>/check`                 | `{}`                                                                | `{ host, verified, primary, record?, notice? }`                                                                                                                                                                        |
+| `PATCH domains/<host>`                      | `{ primary: true }`                                                 | `{ host, verified, primary, record?, notice? }`                                                                                                                                                                        |
+| `DELETE domains/<host>`                     | `{}`                                                                | `{ host, notice? }`                                                                                                                                                                                                    |
+| `POST setup`, on the base site              | `{ name, code?, sample? }`, from a signed-in user                   | 201 `{ url }`, the admin of the site; `sample: true` writes the sample content                                                                                                                                         |
+| `POST signup`, on the base host             | `{ name, slug }`, from any signed-in user                           | 201 `{ tenant, url, notice? }`, the [handoff](#signup) to the new site; 200 when the user has it already                                                                                                               |
+| `GET sites`, on the base host               | —, from any signed-in user                                          | `{ items }`, each `{ id, name, host, role }`, the [sites of the user](#your-sites)                                                                                                                                     |
+| `POST sites/<id>/handoff`, on the base host | `{}`, from any signed-in user                                       | `{ url }`, the link that opens the admin of a site of the user                                                                                                                                                         |
+| `GET platform`, on the base host            | — (`cursor`), from the platform role                                | `{ items, nextCursor, plans }`, described in [The platform page](#the-platform-page)                                                                                                                                   |
+| `PATCH platform/<id>`, on the base host     | `{ plan?, status? }`, from the platform role                        | `{ id, plan, status, usage?, notice? }`                                                                                                                                                                                |
+| `GET c/<collection>`                        | — (`status`, `author`, `locale`, `text`, `sort`, `cursor`)          | `{ items, nextCursor }`                                                                                                                                                                                                |
+| `POST c/<collection>`                       | `{ id?, path?, locale?, translationOf?, data, body? }`              | 201 `{ id, version }`                                                                                                                                                                                                  |
+| `GET c/<collection>/<id>`                   | —                                                                   | `{ entry, status, version, publishedAt, unpublishAt, trashed, page, review, may, translations? }`, described below                                                                                                     |
+| `PATCH c/<collection>/<id>`                 | `{ version, data?, body?, path? }`                                  | `{ version }`, with `state` in a collection of files and rows                                                                                                                                                          |
+| `POST c/<collection>/<id>/publish`          | `{ version, at?, until? }`                                          | `{ version, status }`                                                                                                                                                                                                  |
+| `POST c/<collection>/<id>/unpublish`        | `{ version }`                                                       | `{ version, status }`                                                                                                                                                                                                  |
+| `POST c/<collection>/<id>/schedule`         | `{ version, at?, until? }`                                          | `{ version, status }`, its [dates](#dates-and-the-time-zone) moved                                                                                                                                                     |
+| `POST c/<collection>/<id>/review`           | `{ version, review, note? }`                                        | `{ version, review }`, a [review](#review)                                                                                                                                                                             |
+| `POST c/<collection>/<id>/preview`          | `{ path? }`                                                         | `{ url }`, a [preview link](#preview-links) of 24 hours                                                                                                                                                                |
+| `POST c/<collection>/<id>/presence`         | `{ fields? }`                                                       | an event stream of `{ others, holds }`, [who else has the entry open](#who-else-has-an-entry-open); 204 where no list is kept                                                                                          |
+| `DELETE c/<collection>/<id>`                | `{ version }`                                                       | `{ version }`, to the trash                                                                                                                                                                                            |
+| `POST c/<collection>/<id>/restore`          | `{ version }`                                                       | `{ version, status }`, out of the trash                                                                                                                                                                                |
+| `POST c/<collection>/<id>/delete`           | `{ version }`                                                       | `{ id }`, gone from the trash for good                                                                                                                                                                                 |
+| `GET c/<collection>/<id>/revisions`         | — (`cursor`)                                                        | `{ items, nextCursor }`, 50 a page, each `{ version, action, revision?, edit?, status, author, at }`                                                                                                                   |
+| `GET c/<collection>/<id>/differences`       | — (`from`, `to`)                                                    | `{ from, to, items }`, each `{ label, change, before?, after? }`                                                                                                                                                       |
+| `POST c/<collection>/<id>/revisions`        | `{ version, revision }`                                             | `{ version }`, the content of `revision` as a new version                                                                                                                                                              |
+| `DELETE c/<collection>/<id>/edit`           | `{ version }`                                                       | `{ id }`, the edit of a file entry dropped                                                                                                                                                                             |
+| `GET menus`                                 | —                                                                   | `{ items }`, each `{ name, version, items }`                                                                                                                                                                           |
+| `POST menus`                                | `{ name, items }`                                                   | 201 `{ name, version }`                                                                                                                                                                                                |
+| `PATCH menus/<name>`                        | `{ version, items }`                                                | `{ name, version }`                                                                                                                                                                                                    |
+| `DELETE menus/<name>`                       | `{ version }`                                                       | `{ name }`                                                                                                                                                                                                             |
+| `GET redirects`                             | — (`cursor`)                                                        | `{ items, nextCursor }`, 50 a page by `from`, described below                                                                                                                                                          |
+| `POST redirects`                            | `{ from, to, status? }`                                             | 201 `{ from, to, status }`                                                                                                                                                                                             |
+| `DELETE redirects`                          | `{ from }`                                                          | `{ from }`                                                                                                                                                                                                             |
+| `GET media`                                 | — (`text`, `folder`, `kind`, `trash`, `cursor`)                     | `{ items, nextCursor }`, the [media library](#the-media-library)                                                                                                                                                       |
+| `POST media`                                | `{ name, type, bytes, folder?, alt?, focal?, replaces? }`           | 201 `{ id, uploadURL }`                                                                                                                                                                                                |
+| `GET media/folders`                         | —                                                                   | `{ folders }`                                                                                                                                                                                                          |
+| `GET media/<id>`                            | —                                                                   | the file, with `usedBy`                                                                                                                                                                                                |
+| `PATCH media/<id>`                          | `{ name?, folder?, alt?, focal? }`                                  | the file                                                                                                                                                                                                               |
+| `DELETE media/<id>`                         | `{ confirm? }`                                                      | the file, to the trash                                                                                                                                                                                                 |
+| `POST media/<id>/complete`                  | `{}`                                                                | the file                                                                                                                                                                                                               |
+| `POST media/<id>/cancel`                    | `{}`                                                                | `{ id }`                                                                                                                                                                                                               |
+| `POST media/<id>/replace`                   | `{ upload, version }`                                               | the file, at its next version                                                                                                                                                                                          |
+| `POST media/<id>/restore`                   | `{}`                                                                | the file                                                                                                                                                                                                               |
+| `POST media/<id>/delete`                    | `{ confirm? }`                                                      | `{ id }`                                                                                                                                                                                                               |
 
 Every write (`POST`, `PATCH`, `DELETE`) is checked before its body is read: one from another origin, another site's host included, answers 403 `{"message":"Cross-origin request blocked"}` (the `Sec-Fetch-Site` header, else `Origin` against the site's origin: with `app.origin` the site's own origin, scheme and port included, which for a tenant is the one of its `url`, or the tenant's host the request was sent to, under the scheme of `url`; without it the request's host; `Origin: null` never passes), and one whose `content-type` is not `application/json` answers 415 `{"message":"CMS writes take application/json"}`, so no HTML form can send one. A change of an entry carries the `version` the editor opened, and is the write batch above, whose 409 answers as it is. An unknown collection answers 404 `{"message":"no collection \"x\" on this site"}`, an unknown entry `{"message":"no entry \"a\" in collection \"posts\" on this site"}`.
 
@@ -890,7 +991,7 @@ Every write of a site leaves a row in `cms_audit`, in the batch of the write: of
 }
 ```
 
-`user` is `null` for a task such as `cms:due`, and has a name and an email where the file of `cms.users` gives them. `collection` is set for a change of a collection itself, `media` is the id of a file, and `member` the user whose role changed or who was removed. A delete of the messages of a [form](#forms) has the action `submission:delete` and the form as `collection`, and says nothing of what they held. `detail` is what the action leaves unsaid, such as:
+`user` is `null` for a task such as `cms:due`, and has a name and an email where the file of `cms.users` gives them. `collection` is set for a change of a collection itself, `media` is the id of a file, and `member` the user whose role changed or who was removed. A delete of the messages of a [form](#forms) has the action `submission:delete` and the form as `collection`, and says nothing of what they held. One of [comments](#comments) is `comment:delete`, with the entry when it was a single one. `detail` is what the action leaves unsaid, such as:
 
 | Action                | `detail`                                                                                                        |
 | --------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -1148,7 +1249,7 @@ The pages of a static build are files, so its admin is a second deployment of th
 
 A static build with `"same"` fails: `@hamur/cms on the static preset needs cms.admin.deployment "separate" and a server deployment of the same app for the admin`.
 
-The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read, after a save of a menu, and after a replace, a new alt text or focal point, a trash or a restore of a [media file](#the-media-library) that an entry names. An upload, or a change of a file no entry names, posts nothing. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
+The admin deployment `POST`s `cms.rebuildHook`, the URL that builds the site again, after a write visitors can read, after a save of a menu, after a save of another [theme](#themes), and after a replace, a new alt text or focal point, a trash or a restore of a [media file](#the-media-library) that an entry names. An upload, or a change of a file no entry names, posts nothing. The body is empty and the `content-type` is `application/json`. A publish shows once that build is live. The entry is published whatever the hook answers, and `hamur dev` posts nothing. That a rebuild is owed is kept until the hook has taken it:
 
 | The hook                                 | Then                                                                | Log line                                                                                                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1434,6 +1535,7 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | 422    | `schema.properties.a must have a type or an enum`, `schema.properties.a.type must be one of string, number, integer, boolean, object, array (got "null")`                                        |
 | 422    | `schema.properties.a.type must be "array", the Markdown AST of x-hamur-cms "markdown" (got "object")`                                                                                            |
 | 422    | `schema.properties.a.x-hamur-cms must be "textarea", "media", "markdown" or { "reference": "<collection>" } (got "x")`                                                                           |
+| 422    | `schema.properties.a.type must be "string", the type of the field type "acme-color" (got "number")`                                                                                              |
 | 422    | `schema.properties.a.format must be "date" or "date-time" (got "email")`                                                                                                                         |
 | 422    | `schema.properties.a.enum must list at least one value (got [])`, `schema.properties.a.enum lists 501 values; it takes at most 500`, `schema.properties.a.enum[3] is longer than 200 characters` |
 | 422    | `schema.required names "b", which is not in properties`, `schema.required names "a" twice`                                                                                                       |
@@ -1489,6 +1591,13 @@ The messages the sections above do not show. Each answer is `{ "message" }` with
 | 400    | `from must be a path on this site, one "/" first, at most 512 characters, without a query or fragment (got "a")`                      |
 | 404    | `no redirect from "/x" on this site`                                                                                                  |
 | 422    | `settings.timeZone must be the IANA name of a time zone, such as "Europe/Istanbul" (got "x")`                                         |
+| 422    | `settings.theme must be one of "paper", "ink" (got "dark")`                                                                           |
+| 422    | `settings.extensions must list extensions of the app: acme-shop (got "x")`                                                            |
+| 422    | `settings.comments.collections: no collection "x" with entries on this site`                                                          |
+| 422    | `settings.comments.guests must be true or false (got "x")`                                                                            |
+| 403    | `An access token does not change comments; a member does in the admin`                                                                |
+| 400    | `status must be "pending", "approved" or "spam" (got "x")`                                                                            |
+| 404    | `This comment is not there any more`                                                                                                  |
 | 400    | `settings has no key "x" this API saves`                                                                                              |
 | 409    | `An export of this site is being made; it is listed once it is done`                                                                  |
 | 400    | `a site has no key "x" this API changes`, `a delete has no key "x"; it takes withoutExport`, `withoutExport must be true (got false)` |
@@ -1551,13 +1660,54 @@ The items of the menu `name` of the request's site, `[]` without such a menu. An
 
 In a cached answer it adds the tag `cms:<tenant>:menus`, which every menu write revalidates through `cms:announce` as an entry's write does, and the tag of each collection its items name. The entries are read with `queryCollection`, so a prerender of a page whose menu names an entry of a collection with `store: "db"` fails as that query does.
 
+### `useComments`
+
+```ts
+function useComments(
+  event: HamurEvent,
+  entry: { collection: string; id: string },
+  options?: { limit?: number; cursor?: string | null },
+): Promise<CmsCommentList>
+```
+
+The approved [comments](#comments) of an entry of the request's site, with the form that sends one, as [`CmsComments`](#cmscomments) draws them:
+
+@include samples/cms/comments.ts
+
+`limit` is the threads one read gives, 1 to 50 and 20 by default, each with all of its answers; `cursor` is the `next` of the read before, for the older ones. Another `cursor` is a 400. It is `{ count: 0, items: [] }` for an entry the request may not read, as `queryCollection` answers it, for one whose page has a `basicAuth` or `ipRestriction` rule the request does not pass, and for a collection that takes no comments. No cache stores the answer for a page with such a rule.
+
+In a cached answer it adds the tag `cms:<tenant>:comments:<collection>:<id>`. The handler above is cached, so the tag joins a cached page that calls it, too. The list holds nothing of who asks, so it can be cached for everyone; for a collection that not everyone [reads](#collections-made-in-the-admin) no cache stores it, and a reader who may not read the entry gets no comment, no count and no form. In a prerender it fails with `/about was prerendered and called useComments(); a prerendered file never shows a new comment; remove prerender from its route rule or use swr`.
+
+```ts
+interface CmsCommentList {
+  count: number // shown on every page together, answers too
+  items: CmsComment[] // the newest first
+  next?: string // the cursor of the older ones
+  form?: {
+    action: string // an answer adds &parent=<id>
+    fields: FormField[]
+    signIn?: string // the sign-in page, when only accounts may comment
+  } // left out where no comment is taken
+}
+interface CmsComment {
+  id: string
+  name: string // "" for a deleted one
+  at: string
+  body: CommentNode[]
+  deleted?: true // kept as the place of its answers
+  replies?: CmsComment[] // the oldest first
+}
+type CommentNode =
+  string | [tag: "p" | "strong" | "em" | "a" | "br", attributes: Record<string, string>, ...children: CommentNode[]]
+```
+
 ### `useTenant`
 
 ```ts
 function useTenant(event: HamurEvent): Promise<Pick<CmsTenant, "id" | "plan" | "status" | "settings"> | undefined>
 ```
 
-The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site before [its setup](#the-first-setup)). The `plan` of the base site is the column's default, `free`, and [limits nothing](#plans-and-usage). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings.timeZone` is the [time zone](#dates-and-the-time-zone) of a site that chose one. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
+The `cms_tenants` row of the request's site, `undefined` for a site without one (one of `site.tenants`, or the base site before [its setup](#the-first-setup)). The `plan` of the base site is the column's default, `free`, and [limits nothing](#plans-and-usage). The id alone is `useSiteConfig(event).tenant`, which reads no database. In a cached answer it adds the tag `cms:<tenant>:settings`. `settings.timeZone` is the [time zone](#dates-and-the-time-zone) of a site that chose one, and `settings.theme` its [theme](#themes), left out when the app has `cms.themes` and does not list it. `settings` has no key `webhooks`, since a [webhook](#webhooks) holds a secret and its URL may hold a token.
 
 ### `cmsEntry`
 
@@ -1653,9 +1803,103 @@ interface CmsFormProps {
 }
 ```
 
+### `CmsComments`
+
+Draws the `comments` a page got from [`useComments`](#usecomments): a `<section class="cms-comments" id="comments">` with the number, the threads, a form to answer each, a link to the older ones (`?comments=<cursor>`) and the form. It needs no script, and draws nothing where there is no comment and none is taken. In html it is a function that returns a string:
+
+@include samples/cms/comments-page.ts
+
+In Angular it is the component `<hamur-cms-comments [comments]="…">`. The date stands as `2026-12-18` in a `<time>`. For markup of your own, draw the list yourself: `body` is a tree of few tags, so never put a text of it into HTML unescaped.
+
+### `CmsCommentsProps`
+
+```ts
+interface CmsCommentsProps {
+  comments: CmsCommentList
+}
+```
+
 ## `@hamur/cms/client`
 
-The entry has no exports, and an app imports nothing from it. The browser code of the [live preview](#live-preview) is built ahead with the admin, and the module adds its script to a page in the frame itself.
+What an [extension of the admin](#extensions-of-the-admin) imports. The browser code of the [live preview](#live-preview) is not here: it is built ahead with the admin, and the module adds its script to a page in the frame itself.
+
+### `defineCmsExtension`
+
+```ts
+function defineCmsExtension(extension: CmsExtension): CmsExtension
+```
+
+Marks the default export of a file of `cms.extensions`. The build runs the file and refuses one without the mark.
+
+### `CmsExtension`, `CmsFieldType`, `CmsExtensionPage`, `CmsExtensionPanel`
+
+```ts
+interface CmsExtension {
+  name: string // lower-case letters, digits and "-"
+  fields?: Record<string, CmsFieldType> // by the x-hamur-cms value they render, with a hyphen
+  pages?: CmsExtensionPage[]
+  panels?: CmsExtensionPanel[]
+}
+interface CmsFieldType {
+  label: string // its name among the kinds of field at /collections
+  schema?: Record<string, unknown> // of a new field of this kind, default { type: "string" }
+  element: CmsElementLoader<CmsFieldElement<any>>
+}
+interface CmsExtensionPage {
+  path: string // one segment with a hyphen, such as "acme-stock"
+  title: string
+  can?: CmsExtensionRight // "Cms::read"
+  element: CmsElementLoader<CmsPageElement>
+}
+interface CmsExtensionPanel {
+  title: string // unique in its extension
+  can?: CmsExtensionRight // "Cms::settings"
+  element: CmsElementLoader<CmsPageElement>
+}
+```
+
+What an extension adds. The `schema` of a field type takes the keywords of [a collection made in the admin](#collections-made-in-the-admin).
+
+### `CmsElementLoader`, `CmsExtensionRight`
+
+```ts
+type CmsElementLoader<E extends HTMLElement> = () => Promise<{ default: new () => E }>
+type CmsExtensionRight =
+  "Cms::read" | "Cms::media" | "Cms::menus" | "Cms::redirects" | "Cms::collections" | "Cms::users" | "Cms::settings"
+```
+
+A loader imports the module whose default export is the class of an element. The rights are those of the [policies](#roles-and-policies) that name no entry.
+
+### `CmsFieldElement`, `CmsFieldInfo`
+
+```ts
+interface CmsFieldElement<T = unknown> extends HTMLElement {
+  value: T | undefined
+  field?: CmsFieldInfo | undefined
+}
+interface CmsFieldInfo {
+  label: string // the schema's title, else the key
+  required: boolean
+  schema: Record<string, unknown>
+}
+```
+
+The element of a field type. It gets a copy of the stored value, `undefined` for an empty field, which may be older than the schema and of another shape.
+
+### `CmsPageElement`, `CmsAdminContext`
+
+```ts
+interface CmsPageElement extends HTMLElement {
+  admin?: CmsAdminContext | undefined
+}
+interface CmsAdminContext {
+  readonly base: string // the URL path of the admin, app.baseURL included
+  readonly timeZone: string | undefined // of the site; undefined is UTC
+  open(path: string): void // opens a page of the admin, such as "/media", without a reload
+}
+```
+
+The element of a page or a panel, and what the admin sets on it before it is connected.
 
 ## `@hamur/cms/cli`
 

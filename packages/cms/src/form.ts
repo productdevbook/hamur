@@ -226,7 +226,7 @@ export function formHtml(node: FormNode): string {
   let open = `<${tag}`
   for (const [name, value] of Object.entries(attributes))
     open += value === true ? ` ${name}` : ` ${name}="${escaped(value)}"`
-  if (tag === "input") return `${open}>`
+  if (tag === "input" || tag === "br") return `${open}>`
   // HTML drops a line break right after <textarea>.
   return `${open}>${tag === "textarea" ? "\n" : ""}${children.map(formHtml).join("")}</${tag}>`
 }

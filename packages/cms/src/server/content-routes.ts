@@ -1,5 +1,5 @@
 import { defineHandler, type HamurEvent, type StandardJSONSchemaV1, type StandardSchemaV1 } from "hamur/server"
-import { contentApi, formsApi } from "./site-content.ts"
+import { commentsApi, contentApi, formsApi } from "./site-content.ts"
 
 type Json = Record<string, unknown>
 
@@ -46,12 +46,12 @@ const DRAFTS = {
 }
 
 /** The path and query parameters as OpenAPI lists them; `contentApi` checks what is sent. */
-const parameters = (properties: Json): StandardSchemaV1 & StandardJSONSchemaV1 => ({
+const parameters = (properties: Json, required: string[] = []): StandardSchemaV1 & StandardJSONSchemaV1 => ({
   "~standard": {
     version: 1,
     vendor: "hamur-cms",
     validate: (value) => ({ value }),
-    jsonSchema: { input: () => object(properties, []), output: () => object(properties, []) },
+    jsonSchema: { input: () => object(properties, required), output: () => object(properties, required) },
   },
 })
 
@@ -474,6 +474,60 @@ export const cmsFormThanks = defineHandler({
   raw: true,
   meta: { hidden: true },
   handler: (_, { event }) => formsApi(event),
+})
+
+const COMMENT = object({ name: STRING, text: STRING }, ["text"])
+
+export const cmsComment = defineHandler({
+  route: "/api/_cms/comments/:collection",
+  method: "POST",
+  status: 201,
+  raw: true,
+  input: parameters(
+    {
+      ...COLLECTION,
+      entry: { ...STRING, description: "The id of the entry" },
+      parent: { ...STRING, description: "The id of the comment it answers" },
+    },
+    ["entry"],
+  ),
+  meta: {
+    tags: ["cms"],
+    summary: "Send a comment on an entry",
+    description:
+      "Stores a comment on an entry of a collection that takes comments, a reply with `parent`. Its author is the user of the session; a guest sends a `name`. It is shown once it is approved. A browser that posts the form itself, whose `Accept` has `text/html`, is answered with a page. At most 64 KB, and five a minute and fifty a day from one sender.",
+    operationId: "sendCmsComment",
+    requestBody: {
+      required: true,
+      content: {
+        "application/json": { schema: COMMENT },
+        "multipart/form-data": { schema: COMMENT },
+      },
+    },
+    responses: {
+      201: { description: "Stored", ...content(object({ status: { enum: ["pending", "approved"] } })) },
+      303: { description: "Stored; the page that says so, for a browser" },
+      400: refusal("A bad body"),
+      401: refusal("The site takes comments from accounts alone, and no one is signed in"),
+      403: refusal("A request of another site, or an entry that is closed for comments"),
+      404: refusal("The site has no such entry that takes comments, or the comment it answers is not shown"),
+      413: refusal("The body is over 64 KB"),
+      415: refusal("The body is not application/json or the fields of a form"),
+      422: { description: "The comment does not pass", ...content(INVALID) },
+      429: refusal("More than five a minute or fifty a day"),
+      503: refusal("The site is suspended, or takes no comments at the moment"),
+    },
+  },
+  handler: (_, { event }) => commentsApi(event),
+})
+
+/** The page a browser without a script is led to once its comment is stored; without `sent`, the entry of a collection named `comments`. */
+export const cmsCommentThanks = defineHandler({
+  route: "/api/_cms/comments/:collection",
+  method: "GET",
+  raw: true,
+  meta: { hidden: true },
+  handler: (_, { event }) => commentsApi(event),
 })
 
 /** Any other path below `/api/_cms/`: 404. */

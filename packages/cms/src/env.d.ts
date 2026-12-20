@@ -140,6 +140,8 @@ declare module "#hamur/cms/tenancy" {
   export const tenancy: import("./types.ts").AdminTenancy | undefined
   /** The limits of `cms.plans`, by plan. */
   export const limits: import("./server/usage.ts").PlanLimits
+  /** `cms.themes`. */
+  export const themes: readonly string[]
   /** `auth.redirect.login`: the app path of the app's sign-in page. */
   export const login: string
 }

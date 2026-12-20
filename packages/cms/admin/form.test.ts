@@ -217,7 +217,6 @@ describe("each field type of the schema", () => {
     for (const schema of [
       { anyOf: [{ type: "string" }, { type: "number" }] },
       { $ref: "#/$defs/x" },
-      { type: "string", "x-hamur-cms": "color" },
       { type: "array", items: { type: "string" } },
       { type: "object" },
       { type: "object", "x-hamur-cms": "markdown" },
