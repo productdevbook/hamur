@@ -24,7 +24,7 @@ An [export](/cms/service#export-a-site) of one site goes into another, such as a
 
 @include samples/cms/import-archive.sh
 
-Entries, media, menus, redirects and the collections made in the admin, forms among them, come back. The history, the messages of forms, members, domains and webhooks do not: invite people and set those up again. A collection that not everyone may read comes back closed, and the import stops before it writes when the new site shows that collection to more readers than the archive. The redirects from old addresses of its entries stay out, since everyone could follow them. The report counts what was left out.
+Entries, media, menus, redirects and the collections made in the admin, forms among them, come back. The history, the messages of forms, members, domains and webhooks do not: invite people and set those up again. A collection that not everyone may read comes back closed, and the import stops before it writes when the new site shows a collection, also one of `content.config.ts`, to more readers than the archive. An archive made by a development version may not say who reads the collections of `content.config.ts`; the report then names them, so check their `read` yourself. The redirects from old addresses of its entries stay out, since everyone could follow them. The report counts what was left out.
 
 ## Read the report
 

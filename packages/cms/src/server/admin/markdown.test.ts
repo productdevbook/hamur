@@ -55,6 +55,18 @@ test("a source that does not parse names its line", async () => {
   expect(await refused('One\r\n\r\nTwo :callout{:items="x"}')).toEqual([422, 'Line 3: :items="x": not JSON'])
 })
 
+test("component props whose YAML aliases make a cycle or expand to too much text are refused with their line", async () => {
+  expect(await refused("One\n\n::callout\n---\nitems: &a [*a]\n---\n::")).toEqual([
+    422,
+    "Line 5: ::callout props have the alias *a, which makes a cycle; the value must be JSON",
+  ])
+  const lines = Array.from({ length: 30 }, (_, i) => `a${i + 1}: &a${i + 1} [${`*a${i}, `.repeat(10)}]`)
+  expect(await refused(`::callout\n---\na0: &a0 [xxxxxxxxxx]\n${lines.join("\n")}\n---\n::`)).toEqual([
+    422,
+    "Line 6: ::callout props have aliases that can stand for over 1,000,000 characters",
+  ])
+})
+
 test("what the visual editor does not add is refused with its line", async () => {
   const url = "a path, or a URL of http"
   for (const [markdown, message] of [

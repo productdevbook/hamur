@@ -22,6 +22,7 @@ export function useMarkdownParser(): (source: string, options?: ParseMarkdownOpt
   const warn = (message: string): void => buildLogger("markdown").warn(message)
   return (source, options = {}) =>
     parseMarkdownWith(
+      "app",
       source,
       options,
       { remark: [], rehype: [], warn },

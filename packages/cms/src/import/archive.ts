@@ -84,7 +84,11 @@ export async function importArchive(run: ArchiveRun): Promise<number> {
   const contents = await contentsOf(files(), now, failFile)
   const refusals = new Refusals(say)
   const there = site ? await makeCollections(site, contents, run.failSite, say) : []
-  const closed = new Set([...there, ...contents.collections].filter((one) => !isOpen(one)).map(({ name }) => name))
+  tellUnknownReaders(there, contents, say)
+  const ofApp = Array.from(contents.read ?? [], ([name, read]) => ({ name, read }))
+  const closed = new Set(
+    [...there, ...contents.collections, ...ofApp].filter((one) => !isOpen(one)).map(({ name }) => name),
+  )
   const dir = await mkdtemp(join(tmpdir(), "hamur-import-"))
   try {
     const media = await bringMedia(site, files(), contents, join(dir, "file"), say)
@@ -122,13 +126,31 @@ export async function importArchive(run: ArchiveRun): Promise<number> {
 /** The readers of a collection, the fewest first; a value this version does not know is before them all. */
 const READERS = ["policy", "signedIn", "everyone"]
 
+/** Names the collections with entries of which the archive does not say who reads them; one that the policies of the site guard may have no fewer readers. */
+function tellUnknownReaders(
+  there: readonly ListedCollection[],
+  { collections, read, entries }: ArchiveContents,
+  say: (line: string) => void,
+): void {
+  const known = new Set([
+    ...collections.map(({ name }) => name),
+    ...(read?.keys() ?? []),
+    ...there.filter((own) => own.read === "policy").map(({ name }) => name),
+  ])
+  const names = [...entries.keys()].filter((name) => !known.has(name))
+  if (names.length)
+    say(
+      `who reads ${names.join(", ")} is not in the archive: check that the site does not show ${names.length === 1 ? "it" : "them"} to more readers than the old one`,
+    )
+}
+
 /**
  * Makes the collections of the archive that the site does not have; fails while nothing is written when one that entries need is missing, or
- * has more readers on the site than in the archive. Resolves to those that were there.
+ * one, also of the app, has more readers on the site than in the archive. Resolves to those that were there.
  */
 async function makeCollections(
   site: Site,
-  { collections, entries }: ArchiveContents,
+  { collections, read: readOfApp, entries }: ArchiveContents,
   failSite: (problem: string) => Error,
   say: (line: string) => void,
 ): Promise<ListedCollection[]> {
@@ -140,16 +162,22 @@ async function makeCollections(
       throw failSite(
         `has no collection named ${JSON.stringify(name)}, of which the archive has ${plural(count, "entry", "entries")}; add it to the content.config.ts of the app`,
       )
+  const refuseOpened = ({ name, app, read = "everyone" }: ListedCollection, archivedRead: string) => {
+    if (read !== archivedRead && READERS.indexOf(read) >= READERS.indexOf(archivedRead))
+      throw failSite(
+        `opens the collection ${JSON.stringify(name)} to more readers than the archive: its read is ${JSON.stringify(read)}, that of the archive ${JSON.stringify(archivedRead)}; change it in the ${app ? "content.config.ts of the app" : "admin"} and run the import again`,
+      )
+  }
+  for (const name of entries.keys()) {
+    const [own, read] = [there.get(name), readOfApp?.get(name)]
+    if (own && read !== undefined) refuseOpened(own, read)
+  }
   for (const collection of collections) {
     const own = there.get(collection.name)
     if (!own) continue
     if (own.type !== collection.type || own.singleton !== collection.singleton)
       throw failSite(`has another collection named ${JSON.stringify(collection.name)}, of the type ${own.type}`)
-    const read = own.read ?? "everyone"
-    if (read !== collection.read && READERS.indexOf(read) >= READERS.indexOf(collection.read))
-      throw failSite(
-        `opens the collection ${JSON.stringify(collection.name)} to more readers than the archive: its read is ${JSON.stringify(read)}, that of the archive ${JSON.stringify(collection.read)}; change it in the admin and run the import again`,
-      )
+    refuseOpened(own, collection.read)
     if (!Bun.deepEquals(own.schema, collection.schema))
       say(`kept: the collection ${collection.name} of the site, whose fields are others than in the archive`)
   }

@@ -237,9 +237,54 @@ test("frontmatter that is not a mapping, not closed, or cyclic fails", async () 
     "post.md:1: HAMUR_E1317 frontmatter is not closed by a --- line",
   )
   await expect(parseMarkdown("---\na: &a [*a]\n---\n", { file: "post.md" })).rejects.toThrow(
-    "post.md:1: HAMUR_E1317 frontmatter has the alias *a, which makes a cycle; the value must be JSON",
+    "post.md:2: HAMUR_E1317 frontmatter has the alias *a, which makes a cycle; the value must be JSON",
   )
   expect((await parseMarkdown("---\n---\nx\n")).frontmatter).toEqual({})
+})
+
+/** Each line is a list of ten aliases to the one before, so `levels` lines stand for ten to the power of `levels` values. */
+const bomb = (levels: number): string =>
+  [
+    "a0: &a0 [xxxxxxxxxx]",
+    ...Array.from({ length: levels }, (_, i) => `a${i + 1}: &a${i + 1} [${`*a${i}, `.repeat(10)}]`),
+  ].join("\n")
+
+test("YAML aliases that can stand for over 1,000,000 characters fail with the line, in the frontmatter and in props", async () => {
+  await expect(parseMarkdown(`---\n${bomb(30)}\n---\n`, { file: "post.md" })).rejects.toThrow(
+    "post.md:5: HAMUR_E1317 frontmatter has aliases that can stand for over 1,000,000 characters",
+  )
+  await expect(parseMarkdown(`::card\n---\n${bomb(30)}\n---\n::\n`, { file: "post.md" })).rejects.toThrow(
+    "post.md:6: HAMUR_E1323 ::card props have aliases that can stand for over 1,000,000 characters",
+  )
+  const text = `a: &a "${"x".repeat(50_000)}"\nb: [${"*a, ".repeat(500)}]`
+  await expect(parseMarkdown(`---\n${text}\n---\n`, { file: "post.md" })).rejects.toThrow(
+    "post.md:3: HAMUR_E1317 frontmatter has aliases that can stand for over 1,000,000 characters",
+  )
+})
+
+test("the components of a document share what its aliases may expand to", async () => {
+  const card = `::card\n---\n${bomb(2)}\n---\n::\n`
+  expect((await parseMarkdown(card)).ast).toHaveLength(3)
+  await expect(parseMarkdown(card.repeat(30))).rejects.toThrow(
+    "::card props have aliases that can stand for over 1,000,000 characters",
+  )
+})
+
+test("an alias that makes a cycle and props nested too deep fail with the line", async () => {
+  await expect(parseMarkdown("::card\n---\nt: 1\na: &a [*a]\n---\n::\n", { file: "post.md" })).rejects.toThrow(
+    "post.md:4: HAMUR_E1323 ::card props have the alias *a, which makes a cycle; the value must be JSON",
+  )
+  const deep = `${"[".repeat(1500)}${"]".repeat(1500)}`
+  await expect(parseMarkdown(`a\n\n::card{:items='${deep}'}\n::\n`, { file: "post.md" })).rejects.toThrow(
+    "post.md:3: HAMUR_E1322 Markdown: :items nests more than 1000 levels deep",
+  )
+})
+
+test("a document may share a value with anchors as often as it likes", async () => {
+  const yaml = `me: &me { name: Ada, links: [/a, /b] }\nbase: &base\n  x: 1\npost:\n  <<: *base\n  y: 2\nby: [${"*me, ".repeat(100)}]`
+  const { frontmatter } = await parseMarkdown(`---\n${yaml}\n---\n`)
+  expect(frontmatter.post).toEqual({ x: 1, y: 2 })
+  expect(frontmatter.by).toHaveLength(100)
 })
 
 test("parseMarkdown outside Bun throws", async () => {

@@ -176,6 +176,7 @@ async function parseWithAssets(
   }
   const highlight = markdownHighlightHook(hamur)
   const document = await parseMarkdownWith(
+    "app",
     source,
     { ...markdown, file: shown, ...(site?.url === undefined ? {} : { siteUrl: site.url }) },
     plugins,

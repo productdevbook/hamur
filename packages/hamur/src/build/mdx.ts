@@ -236,7 +236,7 @@ async function compileMdx(hamur: HamurContext, file: string, source: string, dev
       at: shown,
     })
   const page = isPage(hamur, file)
-  const { frontmatter, body } = splitFrontmatter(source, (text) => Bun.YAML.parse(text), shown)
+  const { frontmatter, body } = splitFrontmatter("app", source, (text) => Bun.YAML.parse(text), shown)
   const meta = page ? markdownPageMeta(frontmatter, shown) : undefined
   const { compile } = await mdxCompiler(rootDir, shown)
   const headings: MdHeading[] = []

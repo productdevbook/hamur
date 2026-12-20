@@ -71,14 +71,15 @@ const deps: AdminDeps = {
   exports: { store: () => store, start: async (run) => void asked.push(run) },
 }
 
+const usePolicies = (files: Record<string, string> = {}) =>
+  useCmsPolicies(
+    { database: () => db, user: deps.user, tenant: deps.tenant, files: { collections: [], files: async () => [] } },
+    files,
+  )
+
 beforeAll(async () => {
   configureAppKey(btoa("k".repeat(32)), silent)
-  await useCmsPolicies({
-    database: () => db,
-    user: deps.user,
-    tenant: deps.tenant,
-    files: { collections: [], files: async () => [] },
-  })
+  await usePolicies()
 })
 afterAll(() => {
   configureAppKey(undefined, silent)
@@ -225,6 +226,7 @@ async function seed(id: string) {
       collection: "posts",
       entry_id: "hello",
       author_name: mark,
+      sender: `sender-of-${id}`,
       body: json([mark]),
       created_at: at,
     },
@@ -261,7 +263,7 @@ const statusOf = async (id: string) =>
 const log = { warn: (line: string) => void warnings.push(line) }
 const errors: string[] = []
 const makeExports = async () => {
-  for (const run of asked.splice(0)) await runExport({ db, store, log }, run)
+  for (const run of asked.splice(0)) await runExport({ db, store, log, read: { posts: "signedIn" } }, run)
 }
 const purge = (days: number, over: { db?: Database; store?: BlobStore } = {}) =>
   purgeTenants({
@@ -564,7 +566,7 @@ function suite(
         expect(Object.keys(files).sort()).toEqual(
           ["export.json", ...tables, "entries/notes/%2E%2E/up.md", "entries/posts/hello.md", "media/m-a.png"].sort(),
         )
-        expect(files["export.json"]).toBe('{"format":1}\n')
+        expect(files["export.json"]).toBe('{"format":1,"read":{"posts":"signedIn"}}\n')
         for (const table of tables) expect([table, files[table]!.trim().split("\n")[0]]).not.toEqual([table, ""])
         const rows = (table: string) =>
           files[`tables/${table}.jsonl`]!.trim()
@@ -590,8 +592,66 @@ function suite(
         expect(files["entries/posts/hello.md"]).toContain("Words mark-of-a")
         expect(files["media/m-a.png"]).toBe(new TextDecoder().decode(PICTURE))
         const all = Object.values(files).join("\n")
-        for (const secret of ["whsec_", "hash-of-", "claim-of-", "mark-of-b", "m-b"]) expect(all).not.toContain(secret)
+        for (const secret of ["whsec_", "hash-of-", "claim-of-", "sender-of-", "mark-of-b", "m-b"])
+          expect(all).not.toContain(secret)
         expect(warnings).toEqual([])
+      })
+
+      test("the archive of the base site leaves out the audit rows that name other sites, and that of a site keeps its own", async () => {
+        await insert("cms_tenants", {
+          id: "base",
+          slug: "base",
+          name: "Base",
+          plan: "free",
+          status: "active",
+          settings: json({}),
+          created_at: NOW,
+        })
+        await insert("cms_memberships", {
+          tenant_id: "base",
+          user_id: "base-admin",
+          role: "admin",
+          created_at: NOW,
+        })
+        await insert("cms_audit", { tenant_id: "base", id: "menu", at: NOW, action: "menu", detail: json({}) })
+        await platform("a", "PATCH", { status: "suspended" })
+        await platform("a", "PATCH", { status: "active" })
+        const actions = async (tenant: string) =>
+          (await unpacked(await ask((await exported([], tenant)).url, { tenant })))
+            ["tables/cms_audit.jsonl"]!.trim()
+            .split("\n")
+            .map((line) => (JSON.parse(line) as { action: string }).action)
+            .sort()
+        expect(await actions("base")).toEqual(["menu"])
+        expect(await actions("a")).toEqual(["platform", "platform", "update"])
+      })
+
+      test("a member who may not see elsewhere all that an export holds makes none and lists none", async () => {
+        await insert("cms_memberships", { tenant_id: "a", user_id: "ed", role: "editor", created_at: NOW })
+        const refused = async (user: string, why: string) => {
+          for (const method of ["GET", "POST"])
+            expect(await call("exports", { user, method })).toEqual([
+              403,
+              { message: `An export holds all of the site, and you may not do ${why}` },
+            ])
+          expect(asked).toEqual([])
+        }
+        try {
+          await usePolicies({
+            "more.cedar": `@id("more") permit (principal is Cms::User, action == Cms::Action::"settings", resource is Cms::Tenant)
+when { resource in principal.tenant && principal.role == "editor" };
+@id("closed") forbid (principal is Cms::User, action == Cms::Action::"readDrafts", resource is Cms::Entry)
+when { resource.id == "hello" && principal.role == "admin" };`,
+          })
+          await refused("ed", "Cms::users on it")
+          await refused("a-admin", "Cms::readDrafts on each of its entries")
+          await db.run`DELETE FROM cms_entries WHERE tenant_id = 'a'`
+          await refused("a-admin", "Cms::readDrafts on each of its entries")
+          await db.run`DELETE FROM cms_revisions WHERE tenant_id = 'a'`
+          expect((await call("exports", { method: "POST" }))[0]).toBe(202)
+        } finally {
+          await usePolicies()
+        }
       })
 
       const addLarge = async (textOf: () => string) => {

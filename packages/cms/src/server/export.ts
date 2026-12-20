@@ -34,6 +34,8 @@ export interface ExportContext {
   db: Database
   store: BlobStore
   log: ExportLog
+  /** Who reads each collection of `content.config.ts`, which no table says. */
+  read?: Readonly<Record<string, string>>
   signal?: AbortSignal
 }
 
@@ -77,6 +79,10 @@ const TENANT: SiteTable = { name: "cms_tenants", key: [], json: ["settings"] }
 /** The tables whose rows of a site with a database of its own stay in the shared one, and those with rows in both. */
 const SHARED = new Set([TENANT.name, "cms_domains", "cms_memberships", "cms_invites"])
 const SPLIT = new Set(["cms_audit", "cms_usage"])
+
+/** The audit rows of the base site that name other sites, which its log shows to the platform role alone. */
+const isOfPlatform = (tenant: string, { name }: SiteTable, row: Row): boolean =>
+  tenant === BASE_TENANT && name === "cms_audit" && row.action === "platform"
 
 /** Where the rows of a table are: `db`, the shared database beside it, or both. */
 function holdersOf(db: Database, name: string): Database[] {
@@ -182,7 +188,8 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
   async function* linesOf(table: SiteTable): AsyncGenerator<Bytes, void> {
     for (const holder of holdersOf(db, table.name))
       for await (const row of rowsOf({ ...context, db: holder }, tenant, table))
-        yield encoder.encode(`${JSON.stringify(shownRow(holder.dialect, table, row))}\n`)
+        if (!isOfPlatform(tenant, table, row))
+          yield encoder.encode(`${JSON.stringify(shownRow(holder.dialect, table, row))}\n`)
   }
 
   async function* tableOf(table: SiteTable): AsyncGenerator<TarFile, void> {
@@ -238,7 +245,7 @@ async function* filesOf(context: ExportContext, run: ExportRun): AsyncGenerator<
     }
   }
 
-  const format = encoder.encode(`${JSON.stringify({ format: ARCHIVE.format })}\n`)
+  const format = encoder.encode(`${JSON.stringify({ format: ARCHIVE.format, read: context.read })}\n`)
   yield { name: ARCHIVE.file, size: format.length, body: [format] }
   yield* tableOf(TENANT)
   for (const table of SITE_TABLES) if (!table.unexported) yield* tableOf(table)

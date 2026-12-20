@@ -41,6 +41,20 @@ test("a parse error of yml, json, json5 and toml names the file, line and column
   expect(() => parseDataText("a = 1\nb = \n", "toml", "x.toml")).toThrow(/^x\.toml:2:1: /)
 })
 
+test("aliases of a yml file that make a cycle or expand to too much text name the file and line", () => {
+  expect(() => parseDataText("a: 1\nb: &b [*b]\n", "yml", "x.yml")).toThrow(
+    "x.yml:2:1: HAMUR_E5359 The data file has a syntax error: it has the alias *b, which makes a cycle",
+  )
+  const text = `a: &a "${"x".repeat(60_000)}"\nb: [${"*a, ".repeat(2000)}]\n`
+  expect(() => parseDataText(text, "yaml", "x.yaml")).toThrow(
+    "x.yaml:2:1: HAMUR_E5359 The data file has a syntax error: it has aliases that can stand for over 100,000,000 characters",
+  )
+  expect(parseDataText("a: &a { x: 1 }\nb: [*a, *a]\n", "yml", "x.yml")).toEqual({
+    a: { x: 1 },
+    b: [{ x: 1 }, { x: 1 }],
+  })
+})
+
 test("json5 and toml values parse", () => {
   expect(parseDataText("{a: 1, b: [2,],}", "json5", "x.json5")).toEqual({ a: 1, b: [2] })
   expect(parseDataText('host = "h"\n[t]\nn = 1\n', "toml", "x.toml")).toEqual({ host: "h", t: { n: 1 } })

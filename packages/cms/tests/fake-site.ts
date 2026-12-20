@@ -116,9 +116,9 @@ export function fakeSite() {
     if (pathname === "/admin/api/collections")
       return Response.json({
         items: [
-          { name: "posts", type: "page", singleton: false, schema: site.schema, read: site.read },
-          { name: "pages", type: "page", singleton: false, schema: {} },
-          { name: "facts", type: "data", singleton: false, schema: {} },
+          { name: "posts", type: "page", singleton: false, schema: site.schema, read: site.read, app: true },
+          { name: "pages", type: "page", singleton: false, schema: {}, app: true },
+          { name: "facts", type: "data", singleton: false, schema: {}, app: true },
           ...collections,
         ],
       })

@@ -5,12 +5,16 @@ export interface ArchiveParts {
   tables: Record<string, unknown[]>
   /** The bytes of each file of the library, by its name in `media/`. */
   media?: Record<string, Uint8Array<ArrayBuffer>>
-  /** What `export.json` holds; `null` for an archive without it. */
+  /** What `export.json` holds, by default that everyone reads the app's `posts`; `null` for an archive without it. */
   format?: unknown
 }
 
 /** An archive as `hamur cms export` writes one, of rows a test makes up. */
-export async function archiveOf({ tables, media = {}, format = { format: 1 } }: ArchiveParts): Promise<Blob> {
+export async function archiveOf({
+  tables,
+  media = {},
+  format = { format: 1, read: { posts: "everyone" } },
+}: ArchiveParts): Promise<Blob> {
   const fileOf = (name: string, bytes: Uint8Array<ArrayBuffer>): TarFile => ({
     name,
     size: bytes.length,

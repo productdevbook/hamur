@@ -269,6 +269,7 @@ test("an archive that is damaged, of a later format or of something else is refu
   const refused: Array<[ArchiveParts | Blob, string]> = [
     [{ ...PARTS, format: { format: 2 } }, "was made by a later version of @hamur/cms (format 2, this one reads 1)"],
     [{ ...PARTS, format: {} }, "is damaged: export.json names no format"],
+    [{ ...PARTS, format: { format: 1, read: { posts: 1 } } }, "export.json does not say who reads each collection"],
     [{ tables: { cms_media: [] } }, "is no archive of hamur cms export: it has no tables/cms_entries.jsonl"],
     [withRows("cms_entries", [1]), "is damaged: tables/cms_entries.jsonl line 1 is no row"],
     [withRows("cms_entries", [entry("a"), entry("b", { data: null })]), "tables/cms_entries.jsonl line 2 has no data"],
@@ -454,6 +455,48 @@ test("a collection that not everyone reads is made closed, and is never written 
   closed.collections.push({ ...made, read: "policy" })
   expect((await run(closed, rows("signedIn"))).code).toBe(0)
   expect(closed.collections).toEqual([{ ...made, read: "policy" }])
+})
+
+test("a collection of the app that the new site shows to more readers stops the import before it writes", async () => {
+  const slug = {
+    from_path: "/eski",
+    to_path: null,
+    status: 301,
+    source: "slug",
+    collection: "posts",
+    entry_id: "hello",
+  }
+  const parts = (read?: object): ArchiveParts => ({
+    tables: { cms_entries: [entry("hello")], cms_redirects: [slug] },
+    format: { format: 1, ...(read ? { read } : {}) },
+  })
+  for (const [own, archived] of [
+    [undefined, "policy"],
+    ["signedIn", "policy"],
+    ["everyone", "signedIn"],
+  ]) {
+    const site = fakeSite()
+    site.read = own
+    await expect(run(site, parts({ posts: archived }))).rejects.toThrow(
+      `opens the collection "posts" to more readers than the archive: its read is "${own ?? "everyone"}", that of the archive "${archived}"; change it in the content.config.ts of the app and run the import again`,
+    )
+    expect(site.calls).toEqual(["GET /admin/api/collections"])
+  }
+  const left = "no redirect from /eski: not everyone reads the collection posts of the entry it leads to"
+  const closed = fakeSite()
+  closed.read = "signedIn"
+  expect((await run(closed, parts({ posts: "signedIn" }))).lines).toContain(left)
+  expect([...closed.redirects]).toEqual([])
+  expect((await run(undefined, parts({ posts: "signedIn" }))).lines).toContain(left)
+
+  const unknown =
+    "who reads posts is not in the archive: check that the site does not show it to more readers than the old one"
+  expect((await run(fakeSite(), parts())).lines).toContain(unknown)
+  expect((await run(undefined, parts({}))).lines).toContain(unknown)
+  const guarded = fakeSite()
+  guarded.read = "policy"
+  expect((await run(guarded, parts())).lines).not.toContain(unknown)
+  expect((await run(fakeSite(), parts({ posts: "everyone" }))).lines).not.toContain(unknown)
 })
 
 test("a file an earlier run left out does not take the one whose own name looks like its second", async () => {

@@ -246,7 +246,7 @@ const UNGRANTED: Record<string, [count: number, reason: string]> = {
   "server/app-files.ts": [1, "the file entries, for the admin and the writes"],
   "server/collections.ts": [4, "counts the entries of a collection"],
   "server/draft-entries.ts": [2, "the drafts, for the admin, whose policies decide"],
-  "server/drafts.ts": [1, "the drafts the policies let the user read"],
+  "server/drafts.ts": [3, "the drafts the policies let the user read, and whether they hide any from an export"],
   "server/entries.ts": [3, "the versions and the dates of rows, and the merged rows that a granted query reads"],
   "server/entry-at.ts": [1, "whether an entry answers at a path, so no redirect hides it"],
   "server/facts.ts": [1, "the author and the status the policies ask for"],

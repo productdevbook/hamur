@@ -41,6 +41,8 @@ export interface ArchivedRedirect {
 export interface ArchiveContents {
   settings: Row
   collections: ArchivedCollection[]
+  /** Who reads each collection of the old app's `content.config.ts`; `undefined` in an archive that does not say. */
+  read: ReadonlyMap<string, string> | undefined
   media: ReadonlyMap<string, ArchivedFile>
   trashedMedia: number
   menus: Array<{ name: string; items: unknown }>
@@ -124,19 +126,28 @@ export const isLiveRow = ({ status, trashed_at, unpublish_at }: Row, now: Date):
   (status === "published" || status === "scheduled") &&
   !(typeof unpublish_at === "string" && new Date(unpublish_at) <= now)
 
-async function formatOf({ size, body }: ArchiveFile, fail: (problem: string) => Error): Promise<void> {
-  if (size > 65_536) throw fail(`is damaged: ${ARCHIVE.file} is too long`)
+/** Refuses an archive of a later format; resolves to what it says of who reads the collections of the app. */
+async function formatOf(
+  { size, body }: ArchiveFile,
+  fail: (problem: string) => Error,
+): Promise<ReadonlyMap<string, string> | undefined> {
+  if (size > 1_048_576) throw fail(`is damaged: ${ARCHIVE.file} is too long`)
   const parts: Uint8Array<ArrayBuffer>[] = []
   for await (const part of body) parts.push(part.slice())
   let format: unknown
+  let read: unknown
   try {
-    format = (JSON.parse(await new Blob(parts).text()) as { format?: unknown }).format
+    ;({ format, read } = JSON.parse(await new Blob(parts).text()) as { format?: unknown; read?: unknown })
   } catch {}
   if (!Number.isInteger(format) || Number(format) < 1) throw fail(`is damaged: ${ARCHIVE.file} names no format`)
   if (Number(format) > ARCHIVE.format)
     throw fail(
       `was made by a later version of @hamur/cms (format ${format}, this one reads ${ARCHIVE.format}); update it and run the import again`,
     )
+  if (read === undefined) return undefined
+  if (!isRecord(read) || Object.values(read).some((by) => typeof by !== "string"))
+    throw fail(`is damaged: ${ARCHIVE.file} does not say who reads each collection`)
+  return new Map(Object.entries(read) as Array<[string, string]>)
 }
 
 /** Reads an archive whole, so one that is damaged is refused before anything is written. */
@@ -148,6 +159,7 @@ export async function contentsOf(
   const text = (row: Row, key: string, at: string) => textIn(row, key, at, fail)
   let settings: Row = {}
   const collections: ArchivedCollection[] = []
+  let read: ArchiveContents["read"]
   const media = new Map<string, ArchivedFile>()
   const menus: ArchiveContents["menus"] = []
   const manual: ArchivedRedirect[] = []
@@ -253,7 +265,7 @@ export async function contentsOf(
 
   for await (const file of files) {
     if (file.name === ARCHIVE.file) {
-      await formatOf(file, fail)
+      read = await formatOf(file, fail)
       continue
     }
     const table = /^tables\/([a-z_]+)\.jsonl$/.exec(file.name)?.[1]
@@ -269,11 +281,14 @@ export async function contentsOf(
     rows.set(table, count)
   }
   if (!seen.has("cms_entries")) throw fail(`is no archive of hamur cms export: it has no ${ENTRIES_FILE}`)
+  // The app's own collection hides one of the same name made in the admin.
+  for (const collection of collections) collection.read = read?.get(collection.name) ?? collection.read
   for (const { named, source } of translations)
     if (Date.parse(changed.get(source) ?? "") > Date.parse(changed.get(named) ?? "")) outdated.add("", named)
   return {
     settings,
     collections,
+    read,
     media,
     trashedMedia,
     menus,
