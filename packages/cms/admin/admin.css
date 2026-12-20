@@ -129,7 +129,6 @@ hamur-button[hidden] {
 }
 
 .cms-field[hidden],
-.cms-here:empty,
 .cms-review:empty {
   display: none;
 }
@@ -153,9 +152,8 @@ hamur-button[hidden] {
   font-weight: 600;
 }
 
-[data-cms-field][inert],
-.cms-field[inert] {
-  opacity: 0.6;
+[data-cms-locked] {
+  opacity: 0.8;
 }
 
 .cms-hint {

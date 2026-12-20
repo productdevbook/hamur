@@ -274,6 +274,23 @@ test("with Edit in place a text is edited on the page, and its value goes into t
   })
 })
 
+test("a field another member edits is not edited in place: a click goes to its control, and nothing typed there is taken", async () => {
+  const { say, sent } = await opened()
+  await say("ready")
+  button("Edit in place").click()
+  const control = doc.querySelector('[data-cms-field="title"]') as HTMLElement
+  await say("select", { field: "title" })
+  sent()
+  control.dataset.cmsLocked = ""
+  await say("edited", { field: "title", value: "On the page" })
+  expect([field("title").value, doc.activeElement, sent()]).toEqual(["Old", field("title"), []])
+  await say("select", { field: "title" })
+  expect(sent()).toEqual([])
+  delete control.dataset.cmsLocked
+  await say("edited", { field: "title", value: "Late" })
+  expect(field("title").value).toBe("Old")
+})
+
 test("a refusal shows its message and opens no frame", async () => {
   const { frame } = await opened(409)
   expect([frame, doc.querySelector(".cms-notice")!.textContent]).toEqual([null, "No"])

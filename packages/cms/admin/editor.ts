@@ -1,3 +1,4 @@
+import { sameField } from "../src/same-field.ts"
 import type { AdminBlock, AdminCollection } from "../src/server/admin/types.ts"
 import type { AdminEntry, AdminRow } from "../src/server/admin/entries.ts"
 import type { MdRoot } from "hamur/markdown"
@@ -52,6 +53,12 @@ function pageSent(value: string, own: string, here: string): { path?: string } {
   const url = /^https?:\/\//i.test(value) && URL.canParse(value) ? new URL(value) : undefined
   return { path: url && url.origin === new URL(here).origin ? `${url.pathname}${url.search}` : value }
 }
+
+/** What a write answers of the entry it wrote. */
+type Written = { version: number; status?: string; state?: AdminEntry["state"] }
+
+/** Whether a save was refused for a field another member edits. */
+const isOfHold = ({ message }: { message: string }) => message.includes(" is being edited by ")
 
 const reviewText = ({ state, by, note }: NonNullable<AdminEntry["review"]>) => {
   const who = by && (by.name ?? by.id)
@@ -172,8 +179,7 @@ export function editorPage(ctx: EditorContext): {
         answer.message === "Forbidden" ? `You are not allowed to ${act} this entry` : answer.message,
       )
       // A field another member holds is free again soon; a reload would lose what is typed here for nothing.
-      const isHeld = answer.message.includes(" is being edited by ")
-      if (answer.status === 409 && act !== "preview" && id !== undefined && !isHeld)
+      if (answer.status === 409 && act !== "preview" && id !== undefined && !isOfHold(answer))
         notice.append(" ", button(doc, "Reload", () => ctx.open(`/${target()}`)).element)
     }
     showState()
@@ -219,6 +225,23 @@ export function editorPage(ctx: EditorContext): {
       )
       body = editorField(forms, "Body", {}, opened?.entry.body ?? undefined)
     }
+    const bodyText = () => JSON.stringify(body?.value() ?? null)
+    let savedBody = bodyText()
+    let savedData = form.value() as Record<string, unknown>
+    let savedPath = path?.value
+    /** The content of the version the form was opened with or stored last. */
+    let known = opened?.entry
+    const controlOf = (field: string) =>
+      ([...form.element.children] as HTMLElement[]).find((control) => control.dataset.cmsField === field)
+    /** Whether `field` has something that is not stored, a Markdown source that is not read or is refused included. */
+    const isEdited = (field: string) => {
+      if (path && field === "path") return path.value !== savedPath
+      const isBody = body !== undefined && field === "body"
+      const control = isBody ? body!.element : controlOf(field)
+      if (!isRead() && control?.querySelector(".cms-source")) return true
+      if (isBody) return bodyText() !== savedBody
+      return JSON.stringify((form.value() as Record<string, unknown>)[field]) !== JSON.stringify(savedData[field])
+    }
     const startHolds = () => {
       if (!ctx.fetcher || id === undefined || isLeft || opened?.trashed) return
       const held = new Map<string, HTMLElement>()
@@ -227,11 +250,9 @@ export function editorPage(ctx: EditorContext): {
         if (field.dataset.cmsField !== undefined) held.set(field.dataset.cmsField, field)
       if (body) held.set("body", body.element)
       const url = `${ctx.base}/api/${target()}/presence`
-      holds = entryHolds({ doc, fetcher: ctx.fetcher, host: element, fields: held, url })
+      holds = entryHolds({ doc, fetcher: ctx.fetcher, host: element, fields: held, isEdited, url })
       state.after(holds.element)
     }
-    const bodyText = () => JSON.stringify(body?.value() ?? null)
-    let savedBody = bodyText()
     let own = opened?.page ?? ""
     const page = el(doc, "input", { id: "cms-entry-page", type: "text", value: own }) as HTMLInputElement
 
@@ -263,6 +284,7 @@ export function editorPage(ctx: EditorContext): {
           page: () => pageSent(page.value.trim(), own, doc.baseURI),
           isBusy: () => isBusy,
           failed: (answer) => failed(answer, "preview"),
+          placed: (field) => holds?.edit(field),
         })
     leavePreview = preview?.leave
     /** Runs one write at a time, since each needs the version the one before it answers; a save asked for meanwhile follows when there is more to store. */
@@ -285,11 +307,7 @@ export function editorPage(ctx: EditorContext): {
         preview?.sync()
       }
     }
-    const write = async (
-      run: () => Promise<Answer<{ version: number; status?: string; state?: AdminEntry["state"] }>>,
-      done: string,
-      act: string,
-    ): Promise<boolean> => {
+    const write = async (run: () => Promise<Answer<Written>>, done: string, act: string): Promise<boolean> => {
       const result = await run()
       if (!result.ok) {
         failed(result, act)
@@ -318,6 +336,7 @@ export function editorPage(ctx: EditorContext): {
       const again = await api.get<AdminEntry>(target())
       if (!again.ok) return
       saved = again.data.entry.path ?? ""
+      if (known && again.data.version === version) known = { ...known, path: again.data.entry.path }
       review = again.data.review
       may = again.data.may
       translations = again.data.translations
@@ -326,20 +345,32 @@ export function editorPage(ctx: EditorContext): {
       if (page.value === own) page.value = again.data.page ?? ""
       own = again.data.page ?? ""
     }
+    /** What was sent is stored, so a field is edited once it differs from it. */
+    const keep = (sent: { data: Record<string, unknown>; path: string | undefined; body: string; all: string }) => {
+      stored = clean = sent.all
+      savedData = sent.data
+      savedBody = sent.body
+      savedPath = sent.path
+      known = { ...known!, data: sent.data, path: sent.path || null, body: JSON.parse(sent.body) as unknown }
+    }
+    const sending = () => ({
+      data: form.value() as Record<string, unknown>,
+      path: path?.value,
+      body: bodyText(),
+      all: written(),
+    })
     const create = async () => {
-      const sent = written()
-      const sentBody = bodyText()
+      const sent = sending()
       const fields = preview?.fields()
       const answer = await api.send<{ id: string; version: number }>("POST", list, {
-        data: form.value(),
-        ...(sentBody === "null" ? {} : { body: JSON.parse(sentBody) }),
-        ...(path && path.value !== "" ? { path: path.value } : {}),
+        data: sent.data,
+        ...(sent.body === "null" ? {} : { body: JSON.parse(sent.body) }),
+        ...(sent.path ? { path: sent.path } : {}),
       })
       if (!answer.ok) return failed(answer, "save")
       id = answer.data.id
       version = answer.data.version
-      stored = clean = sent
-      savedBody = sentBody
+      keep(sent)
       if (fields) preview?.saved(fields)
       heading.textContent = id
       for (const native of later) native.disabled = false
@@ -350,7 +381,43 @@ export function editorPage(ctx: EditorContext): {
       ctx.created?.(`/${target()}`)
       await readPage()
     }
-    const save = async () => {
+    /**
+     * After a save was refused for its version: the fields others stored meanwhile go into the form, and the next save is of the version they
+     * made. Nothing changes and the answer is false when one of them is edited here too.
+     */
+    const takeOthers = async (): Promise<boolean> => {
+      const again = await api.get<AdminEntry>(target())
+      if (!again.ok || again.data.trashed || again.data.version === version || !known) return false
+      const { entry: now } = again.data
+      const before = known
+      const changed = [...new Set([...Object.keys(before.data), ...Object.keys(now.data)])].filter(
+        (field) => !sameField(before.data[field], now.data[field]),
+      )
+      const isMoved = path !== undefined && (before.path ?? "") !== (now.path ?? "")
+      const hasBody = body !== undefined && !sameField(before.body, now.body)
+      if (changed.some(isEdited) || (isMoved && isEdited("path")) || (hasBody && (!body!.texts || isEdited("body"))))
+        return false
+      for (const field of changed) {
+        const control = form.put(field, now.data[field])
+        if (control) holds?.redrawn(field, control)
+      }
+      const shown = form.value() as Record<string, unknown>
+      savedData = { ...savedData, ...Object.fromEntries(changed.map((field) => [field, shown[field]])) }
+      if (hasBody) {
+        body!.texts!.replace((now.body ?? undefined) as MdRoot | undefined)
+        savedBody = bodyText()
+        holds?.redrawn("body", body!.element)
+      }
+      if (isMoved) saved = savedPath = path!.value = now.path ?? ""
+      known = now
+      ;({ version, status, review, may, translations } = again.data)
+      origin = stateText(again.data.state)
+      if (!at.isChanged()) at.set(storedDate(again.data.publishedAt))
+      if (!until.isChanged()) until.set(storedDate(again.data.unpublishAt))
+      showState()
+      return true
+    }
+    const save = async (isAgain = false): Promise<void> => {
       // The save takes the form as it is now, unless a source has text that is not read.
       if (!isRead()) await readSources()
       const refused = element.querySelector<HTMLElement>("[data-cms-refused]")
@@ -359,27 +426,22 @@ export function editorPage(ctx: EditorContext): {
         return refused.focus()
       }
       if (id === undefined) return create()
-      const sent = written()
-      const sentBody = bodyText()
+      const sent = sending()
       const fields = preview?.fields()
-      const sentPath = path?.value
-      const isSaved = await write(
-        () =>
-          api.send("PATCH", target(), {
-            version,
-            data: form.value(),
-            ...(sentPath === undefined ? {} : { path: sentPath === "" ? null : sentPath }),
-            ...(sentBody === savedBody ? {} : { body: JSON.parse(sentBody) }),
-          }),
-        "Saved",
-        "save",
-      )
+      const answer = await api.send<Written>("PATCH", target(), {
+        version,
+        data: sent.data,
+        ...(sent.path === undefined ? {} : { path: sent.path === "" ? null : sent.path }),
+        ...(sent.body === savedBody ? {} : { body: JSON.parse(sent.body) }),
+      })
+      if (!answer.ok && answer.status === 409 && !isAgain && !isOfHold(answer) && (await takeOthers()))
+        return save(true)
+      const isSaved = await write(async () => answer, "Saved", "save")
       if (isSaved) {
-        stored = clean = sent
-        savedBody = sentBody
+        keep(sent)
         holds?.saved()
       }
-      const isMoved = sentPath !== saved
+      const isMoved = sent.path !== saved
       if (isMoved || (isSaved && translations)) await readPage()
       if (isSaved && fields) preview?.saved(fields, isMoved)
     }

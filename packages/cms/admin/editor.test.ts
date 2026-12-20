@@ -952,6 +952,99 @@ test("a Save pressed while a write runs stores what was edited meanwhile, once t
   await answered()
 })
 
+describe("a save of a version another member's save has replaced", () => {
+  const STALE = "This entry changed since you opened it (version 1, now 2). Reload to see the changes."
+  const ROOT = (text: string) => ["root", {}, ["p", {}, text]]
+  /** The editor of an entry on a server that stores versions; `store` is the save of another member. */
+  async function shared() {
+    let version = 1
+    let entry = {
+      id: "hello",
+      collection: "posts",
+      locale: "",
+      path: "/hello" as string | null,
+      data: { title: "Title", summary: "Summary" } as Record<string, unknown>,
+      body: ROOT("Text") as unknown,
+    }
+    const store = (change: Partial<typeof entry>) => {
+      entry = { ...entry, ...change }
+      version++
+    }
+    const asked: string[] = []
+    const server = { read: () => {} }
+    const api = createApi("/admin", async (_url, init = {}) => {
+      asked.push(init.method ?? "GET")
+      if (init.method) {
+        const { version: from, ...change } = JSON.parse(String(init.body))
+        if (from !== version) return Response.json({ message: STALE }, { status: 409 })
+        store(change)
+        return Response.json({ version })
+      }
+      const answer = Response.json({ entry, status: "draft", version, trashed: false, page: entry.path })
+      server.read()
+      return answer
+    })
+    const properties = { title: { type: "string" }, summary: { type: "string" }, featured: { type: "boolean" } }
+    const collection = { name: "posts", type: "page" as const, schema: { type: "object", properties } }
+    const page = editorPage({ doc, api, base: "/admin", collection, id: "hello", open: () => {} })
+    doc.body.replaceChildren(page.element)
+    await page.loaded
+    asked.length = 0
+    const input = (name: string) => doc.querySelector(`[data-cms-field=${name}] input`) as HTMLInputElement
+    const type = (name: string, value: string) => {
+      input(name).value = value
+      input(name).dispatchEvent(new window.Event("input", { bubbles: true }) as never)
+    }
+    const save = async () => {
+      byText("Save").click()
+      for (let i = 0; i < 10; i++) await settle()
+      return doc.querySelector(".cms-notice")!.textContent
+    }
+    return { page, asked, store, server, input, type, save, stored: () => ({ ...entry, version }) }
+  }
+
+  test("takes the fields stored meanwhile into the form and stores those edited here beside them", async () => {
+    const { page, asked, store, input, type, save, stored } = await shared()
+    type("summary", "Mine")
+    store({ data: { title: "Theirs", summary: "Summary" }, body: ROOT("Their text"), path: "/theirs" })
+    expect(await save()).toBe("Saved")
+    expect(asked).toEqual(["PATCH", "GET", "PATCH"])
+    expect(stored()).toMatchObject({
+      version: 3,
+      path: "/theirs",
+      data: { title: "Theirs", summary: "Mine" },
+      body: ROOT("Their text"),
+    })
+    expect([input("title").value, input("summary").value]).toEqual(["Theirs", "Mine"])
+    expect(doc.querySelector(".cms-blocks")!.textContent).toContain("Their text")
+    expect(page.isDirty()).toBe(false)
+    type("title", "Again")
+    expect(await save()).toBe("Saved")
+    expect(stored()).toMatchObject({ version: 4, data: { title: "Again", summary: "Mine" } })
+  })
+
+  test("is refused when a field edited here changed too, however often it is sent, and keeps what is typed", async () => {
+    const { store, input, type, save, stored } = await shared()
+    type("summary", "Mine")
+    store({ data: { title: "Theirs", summary: "Theirs" }, path: "/theirs" })
+    for (let i = 0; i < 2; i++) {
+      expect(await save()).toBe(`${STALE} Reload`)
+      expect([input("title").value, input("summary").value]).toEqual(["Title", "Mine"])
+    }
+    expect(stored()).toMatchObject({ version: 2, data: { summary: "Theirs" } })
+  })
+
+  test("is tried once more, not again and again", async () => {
+    const { asked, store, server, type, save } = await shared()
+    type("summary", "Mine")
+    const others = () => store({ data: { title: String(Math.random()), summary: "Summary" } })
+    others()
+    server.read = others
+    expect(await save()).toBe(`${STALE} Reload`)
+    expect(asked).toEqual(["PATCH", "GET", "PATCH"])
+  })
+})
+
 test("an image with an address it refuses stops Save, which names it, until the address is one it takes", async () => {
   const sent: unknown[] = []
   const api = createApi("/admin", async (_url, init = {}) => {
