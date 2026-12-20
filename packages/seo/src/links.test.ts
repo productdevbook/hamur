@@ -765,7 +765,7 @@ describe("tests/fixtures/seo-links on the static preset", () => {
           await Bun.write(join(root, "extra/module.png"), "x")
           await writeDoorFiles(root, {
             "GET /route.png": 'export default () => new Response("x")',
-            "GET /api/wild/**": 'export default () => new Response("x")',
+            "GET /api/wild/**:rest": 'export default () => new Response("x")',
             "GET /written.txt": 'export default () => new Response("x")',
           })
         },
@@ -773,7 +773,7 @@ describe("tests/fixtures/seo-links on the static preset", () => {
       try {
         const read = (name: string) => readFile(join(fixture.root, ".hamur/reports", name), "utf8")
         const { findings } = JSON.parse(await read("link-checker.json")) as {
-          findings: Array<{ page: string; rule: string; link: string }>
+          findings: Array<Record<string, string>>
         }
         // a static output has no server, so a route the prerender did not write answers nothing
         const broken = preset === "static" ? ["/missing.png", "/route.png", "/api/wild/a.png"] : ["/missing.png"]
@@ -785,7 +785,7 @@ describe("tests/fixtures/seo-links on the static preset", () => {
             level: "error",
             link,
             message: `img src ${link} ${problem}`,
-          })) as typeof findings,
+          })),
         )
         for (const name of ["link-checker.md", "link-checker.html"])
           expect(await read(name)).toContain(`img src /missing.png ${problem}`)
