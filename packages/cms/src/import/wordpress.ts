@@ -5,13 +5,18 @@ import type { MdNode, MdProps } from "hamur/markdown"
 import { documentProblem, placeText } from "../body.ts"
 import type { ListedCollection } from "../server/admin/api.ts"
 import { MEDIA_ROUTE } from "../server/media-url.ts"
+import { decodedPath } from "../server/paths.ts"
 import type { Send } from "./download.ts"
+import { fieldOf, isMediaField, isRecord, takesField, withProps } from "./fields.ts"
+import { shortHash } from "./hash.ts"
 import { plainText } from "./html.ts"
-import { createLibrary, shortHash, type Library } from "./library.ts"
+import { createLibrary, type Library } from "./library.ts"
 import { isLive, outlineOf, type Outline, type Place } from "./outline.ts"
+import { grouped, plural, printable, summaryOf, tellFates } from "./report.ts"
 import type { Entry, Site } from "./site.ts"
 import { Tally } from "./tally.ts"
 import { textBlocks } from "./text.ts"
+import { createDraft, finishDraft } from "./writer.ts"
 import { wxrParts, type WxrItem } from "./wxr.ts"
 
 export interface ImportRun {
@@ -39,27 +44,18 @@ type Fields = Pick<ListedCollection, "name"> & {
   day(field: string, moment: string, local: string): string
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
 /** What the schema of a collection says of the fields an import writes; a dry run reads none and takes every field. */
 function fieldsOf(name: string, schema: Record<string, unknown> = {}): Fields {
   const properties = isRecord(schema.properties) ? schema.properties : {}
-  const isClosed = schema.additionalProperties === false
-  const field = (key: string) => (Object.hasOwn(properties, key) ? properties[key] : undefined)
-  const isPicture = (key: string) => {
-    const form = field(key)
-    return isRecord(form) && form["x-hamur-cms"] === "media"
-  }
-  const takes = (key: string) => !isClosed || field(key) !== undefined
+  const takes = (key: string) => takesField(schema, key)
   return {
     name,
     takes,
     picture:
-      ["image", "cover", ...Object.keys(properties)].find(isPicture) ??
-      (field("image") === undefined && takes("image") ? "image" : undefined),
+      ["image", "cover", ...Object.keys(properties)].find((key) => isMediaField(fieldOf(schema, key))) ??
+      (fieldOf(schema, "image") === undefined && takes("image") ? "image" : undefined),
     day(key, moment, local) {
-      const form = field(key)
+      const form = fieldOf(schema, key)
       if (!isRecord(form) || form.format !== "date") return moment
       return /^(?!0000)\d{4}-\d\d-\d\d /.test(local) ? local.slice(0, 10) : moment.slice(0, 10)
     },
@@ -86,15 +82,11 @@ function isSameText(stored: MdNode | undefined, written: MdNode): boolean {
   )
 }
 
-/** `text` with its control characters, and those that change the direction of a line, written out: a file that is not trusted changes nothing of the terminal. */
-export const printable = (text: string): string =>
-  text.replace(
-    /[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/g,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  )
-
-const grouped = (count: number) => String(count).replace(/\B(?=(\d{3})+$)/g, " ")
-const plural = (count: number, one: string, many: string = `${one}s`) => `${grouped(count)} ${count === 1 ? one : many}`
+/** The folder of the library for a file of the old site, by the month of its address. */
+function folderOf(host: string, path: string): string {
+  const [, month] = /\/uploads\/(?:sites\/\d+\/)?(\d{4}\/\d{2})\//.exec(decodedPath(path)) ?? []
+  return ["wordpress", host, ...(month === undefined ? [] : [month])].join("/")
+}
 
 /** The pages of WordPress are the collection `pages`, its posts `posts`. */
 export const TYPES: ReadonlyArray<readonly [string, string]> = [
@@ -132,11 +124,11 @@ export async function importWordPress(run: ImportRun): Promise<number> {
       site,
       send,
       dir,
-      host: outline.host,
+      folderOf: ({ pathname }) => folderOf(outline.host, pathname),
       left: (url, problem) => say(`left out: ${url} ${problem}`),
     })
     const report = await writeEntries({ ...run, failFile }, outline, library, fields, say)
-    tell(outline, library, report, site === undefined, say, types)
+    tell(outline, library, report, site === undefined, say)
     return report.refused || report.unmended || library.counts.left ? 1 : 0
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -207,33 +199,25 @@ async function writeEntries(
     losses: Losses,
     { idOf = library.idOf, isStored = false }: { idOf?: Library["idOf"]; isStored?: boolean } = {},
   ): Promise<MdNode[]> {
-    const out: MdNode[] = []
-    for (const node of nodes) {
-      if (typeof node === "string") {
-        out.push(node)
-        continue
-      }
-      const [tag, props, ...children] = node
-      let changed: MdProps = props
+    return withProps(nodes, async (tag, props) => {
       if (tag === "img" && typeof props.src === "string" && !isFile(props.src)) {
         const file = outline.fileOf(props.src, true)
         // A picture that is no attachment of the export has the alternative text its entry gives it, and no other.
         const id = file && (await idOf(file.url, file.alt === "" ? String(props.alt ?? "") : file.alt))
         if (!file) losses.elsewhere++
         else if (id !== undefined)
-          changed = { ...props, src: `${MEDIA_ROUTE}${id}`, alt: props.alt === "" ? file.alt : props.alt! }
-        else changed = { ...props, src: file.url }
+          return { ...props, src: `${MEDIA_ROUTE}${id}`, alt: props.alt === "" ? file.alt : props.alt! }
+        else return { ...props, src: file.url }
       }
       if (tag === "a" && typeof props.href === "string" && !isFile(props.href)) {
         const to = isStored ? undefined : outline.linkOf(props.href)
         const file = to === undefined ? outline.fileOf(props.href, false) : undefined
         const id = file && (await idOf(file.url, file.alt))
-        if (to !== undefined) changed = { ...props, href: to }
-        else if (id !== undefined) changed = { ...props, href: `${MEDIA_ROUTE}${id}` }
+        if (to !== undefined) return { ...props, href: to }
+        if (id !== undefined) return { ...props, href: `${MEDIA_ROUTE}${id}` }
       }
-      out.push([tag, changed, ...(await moved(children as MdNode[], losses, { idOf, isStored }))])
-    }
-    return out
+      return props
+    })
   }
 
   /** The fields of an entry but its featured image. */
@@ -367,21 +351,12 @@ async function writeEntries(
         body: ["root", {}, ...(await moved(text.blocks, losses))],
       }
       if (site) {
-        let made = await site.create(collection, entry)
-        if (made.problem !== undefined && made.status === 409) {
-          // An earlier try wrote it, whose answer was lost, or it is in the trash, or another entry has its path.
-          const there = await site.entry(collection, id)
-          if (there) {
-            version = await finished(there, item, place, title, named)
-            if (version === undefined) return void report.skipped++
-          } else if (made.problem.endsWith("exists already")) return void report.skipped++
-          // What visitors never read gives up a path that another entry has.
-          else if (!isLive(target)) made = await site.create(collection, { ...entry, path: null })
-        }
-        if (version === undefined) {
-          if (made.problem !== undefined) return refuse(made.problem)
-          version = made.body.version
-        }
+        const made = await createDraft(site, collection, entry, target, (there) =>
+          finished(there, item, place, title, named),
+        )
+        if (made.isThere) return void report.skipped++
+        if (made.problem !== undefined) return refuse(made.problem)
+        version = made.version
       }
       for (const kind of ["shortcodes", "blocks", "dropped", "fields"] as const) report[kind].addAll(losses[kind])
       report.elsewhere += losses.elsewhere
@@ -397,20 +372,13 @@ async function writeEntries(
       }
     }
     if (site && target.to !== "draft") {
-      const isTrash = target.to === "trash"
-      const answer = isTrash
-        ? await site.trash(collection, id, version!)
-        : await site.publish(collection, id, version!, target.at)
-      if (answer.problem !== undefined) {
-        const now = await site.entry(collection, id)
-        const isDone = isTrash ? now === undefined : now !== undefined && now.status !== "draft"
-        if (!isDone) {
-          report.refused++
-          return say(`left as a draft: ${named}: ${answer.problem}`)
-        }
+      const problem = await finishDraft(site, collection, id, version!, target)
+      if (problem !== undefined) {
+        report.refused++
+        return say(`left as a draft: ${named}: ${problem}`)
       }
       // After the publish, since a save raises the version by which a later run knows a draft no one wrote.
-      const resumed = found && !isTrash ? await site.entry(collection, id) : undefined
+      const resumed = found && target.to !== "trash" ? await site.entry(collection, id) : undefined
       if (resumed) await finished(resumed, item, place, title, named)
     }
     if (target.because) report.hidden.add(target.because, JSON.stringify(title))
@@ -433,7 +401,6 @@ async function writeEntries(
 
 /** Types WordPress keeps its own things in. */
 const INTERNAL = /^(?:wp_.*|nav_menu_item|custom_css|customize_changeset|oembed_cache|user_request)$/
-const FATES = { published: "published", scheduled: "scheduled", draft: "as drafts", trash: "in the trash" }
 
 /** The report: a line for each thing that was done, changed or left out, and the summary last. */
 function tell(
@@ -442,15 +409,8 @@ function tell(
   report: Report,
   isDry: boolean,
   say: (line: string) => void,
-  types: ReadonlyMap<string, string>,
 ): void {
-  for (const [collection, made] of report.made) {
-    const parts = Object.entries(FATES).flatMap(([fate, words]) => {
-      const count = made.names.get(fate)?.count ?? 0
-      return count ? [`${grouped(count)} ${words}`] : []
-    })
-    if (parts.length) say(`${collection}: ${parts.join(", ")}`)
-  }
+  tellFates(report.made, say)
   for (const [why, { count, first }] of report.hidden.names)
     say(
       `draft, since ${count === 1 ? "it was" : "they were"} ${why}: ${plural(count, "entry", "entries")}, first ${first}`,
@@ -485,14 +445,14 @@ function tell(
         `left out: ${grouped(count)} of the type ${type}${INTERNAL.test(type) ? "" : `; --map ${type}=<collection> imports them`}`,
       )
 
-  const made = [...new Set(types.values())].map((name) => `${grouped(report.made.get(name)!.total)} ${name}`)
-  const skipped = report.skipped + counts.there
   say(
-    [
-      `${isDry ? "would import" : "imported"} ${[...made, `${grouped(counts.made)} media`].join(", ")}`,
-      ...(skipped ? [`skipped ${grouped(skipped)} (exists)`] : []),
-      ...(report.refused ? [`${grouped(report.refused)} not imported`] : []),
-      ...(report.shortcodes.total ? [`${plural(report.shortcodes.total, "shortcode")} left as text`] : []),
-    ].join("; "),
+    summaryOf({
+      isDry,
+      collections: report.made,
+      media: counts.made,
+      skipped: report.skipped + counts.there,
+      refused: report.refused,
+      more: report.shortcodes.total ? [`${plural(report.shortcodes.total, "shortcode")} left as text`] : [],
+    }),
   )
 }

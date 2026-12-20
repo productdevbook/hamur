@@ -13,6 +13,8 @@ export interface Target {
   to: "published" | "scheduled" | "draft" | "trash"
   /** When it is or was published. */
   at?: string
+  /** When visitors no longer read it. */
+  until?: string
   /** Why what had an address for some is a draft here. */
   because?: "private" | "protected by a password"
 }
