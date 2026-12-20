@@ -317,23 +317,21 @@ test("in draft mode the request's own check decides: a member of the site reads 
   }
 })
 
-test("Cms::view, asked of a collection with read policy, is for the members of the site until a policy of the app says more", async () => {
+test("Cms::view, asked of a collection with read policy, is for the members of the site, fewer where a policy of the app says so", async () => {
   try {
-    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'contributor', ${new Date()}), ('b', 'outsider', 'admin', ${new Date()})`
-    const may = (user: string | undefined, collection: string) =>
-      allows(draftRequest(user, false), "a", "Cms::view", { collection })
-    const answers = async (collection: string) => [
-      await may("editor", collection),
-      await may("outsider", collection),
-      await may(undefined, collection),
-    ]
+    await db.run`insert into cms_memberships (tenant_id, user_id, role, created_at) values ('a', 'editor', 'editor', ${new Date()}), ('a', 'contributor', 'contributor', ${new Date()}), ('b', 'outsider', 'admin', ${new Date()})`
+    const answers = (collection: string) =>
+      Promise.all(
+        ["editor", "contributor", "outsider", undefined].map((user) =>
+          allows(draftRequest(user, false), "a", "Cms::view", { collection }),
+        ),
+      )
     await policiesOf()
-    expect(await answers("guides")).toEqual([true, false, false])
-    await policiesOf({
-      "readers.cedar": `@id("customers") permit (principal is Cms::User, action == Cms::Action::"view", resource is Cms::Tenant) when { context.collection == "guides" };`,
-    })
-    expect(await answers("guides")).toEqual([true, true, false])
-    expect(await answers("board")).toEqual([true, false, false])
+    expect(await answers("guides")).toEqual([true, true, false, false])
+    const sample = join(import.meta.dir, "../../../../apps/web/samples/cms/server/policies/guides.cedar")
+    await policiesOf({ "guides.cedar": await Bun.file(sample).text() })
+    expect(await answers("guides")).toEqual([true, false, false, false])
+    expect(await answers("board")).toEqual([true, true, false, false])
   } finally {
     await db.exec("delete from cms_memberships")
     setAuthz(undefined)

@@ -172,8 +172,13 @@ describe("a build that cannot keep a collection closed stops", () => {
     async (message, guides, options) => {
       const building = buildFixture("content-pages-html", {
         ...options,
-        prepare: (root) => files(root, guides),
-        config: { use: [content({ raw: false })] } as never,
+        prepare: async (root) => {
+          await files(root, guides)
+          await Bun.write(
+            join(root, "hamur.config.ts"),
+            `import content from "@hamur/content"\nexport default { framework: "html", use: [content()] }\n`,
+          )
+        },
       })
       await expect(building).rejects.toThrow(message)
     },
