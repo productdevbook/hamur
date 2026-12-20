@@ -347,9 +347,52 @@ const API_DRAFT_ROWS: Row[] = [
   },
 ]
 
+/** A collection only members read, which every site has under one name, so a grant of one site must open nothing on another. */
+const CLOSED_ROWS: Row[] = [
+  {
+    route: "GET /api/_cms/plans with this host's session",
+    ask: () => ({ path: API + "plans", session: "host" }),
+    shared: true,
+    shows: (s) => "Plan " + s.mark,
+  },
+  {
+    route: "GET /api/_cms/plans with this host's token",
+    ask: () => ({ path: API + "plans", bearer: "host" }),
+    shared: true,
+    shows: (s) => "Plan " + s.mark,
+  },
+  {
+    route: "GET /api/_cms/plans with the owner's token",
+    ask: () => ({ path: API + "plans", bearer: true }),
+    other: 401,
+    says: FOREIGN.token,
+    shows: (s) => "Plan " + s.mark,
+  },
+  {
+    route: "GET /api/_cms/plans with the owner's session",
+    ask: () => ({ path: API + "plans", session: "owner" }),
+    other: 401,
+    says: FOREIGN.session,
+    shows: (s) => "Plan " + s.mark,
+  },
+  {
+    route: "GET /api/_cms/plans as the owner's user signed in on this host",
+    ask: () => ({ path: API + "plans", session: "user" }),
+    says: "\n\n[]",
+    shows: (s) => "Plan " + s.mark,
+  },
+  {
+    route: "GET /api/_cms/plans without a session",
+    ask: () => ({ path: API + "plans" }),
+    shared: true,
+    shows: () => "\n\n[]",
+  },
+]
+
 const ROWS: Row[] = [
   ...API_WRITE_ROWS,
   ...API_DRAFT_ROWS,
+  ...CLOSED_ROWS,
   { route: "GET admin/api/dashboard", ask: () => ({ path: admin("dashboard") }), shared: true, shows: (s) => s.mark },
   { route: "GET admin/api/c/posts", ask: () => ({ path: admin("c/posts") }), shared: true, shows: (s) => s.mark },
   {
@@ -1377,6 +1420,9 @@ for (const [runtime, isolation] of RUNTIMES) {
         201,
       )
       await write(site, "POST", "c/" + events + "/hello/publish", { version: 1 }, 200)
+      await write(site, "POST", "collections", { name: "plans", type: "page", schema, read: "policy" }, 201)
+      await write(site, "POST", "c/plans", { id: "plan", path: "/plan", data: { title: "Plan " + site.mark } }, 201)
+      await write(site, "POST", "c/plans/plan/publish", { version: 1 }, 200)
       const form = { type: "object", "x-hamur-cms": "form", properties: { message: { type: "string" } } }
       await write(site, "POST", "collections", { name: "ask" + site.id, type: "data", schema: form }, 201)
       await write(

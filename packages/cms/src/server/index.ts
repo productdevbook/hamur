@@ -1,7 +1,7 @@
 /// <reference path="../env.d.ts" />
 import { connection } from "#hamur/cms/publish"
 import { admin, themes } from "#hamur/cms/tenancy"
-import { QueryError } from "@hamur/content/db"
+import { QueryError, readGrant } from "@hamur/content/db"
 import { queryCollection } from "@hamur/content/server"
 import { useDatabase } from "@hamur/db/server"
 import type { HamurEvent } from "hamur/server"
@@ -20,8 +20,9 @@ export type { CmsUser, CmsUsers } from "../types.ts"
 export type { CommentsQuery } from "./comment-reader.ts"
 export type { CmsEntryInput, CmsEntryWriter } from "./entry-writer.ts"
 
-/** An item may name a collection the app no longer has: its entries are gone. */
+/** An item may name a collection the app no longer has: its entries are gone. A menu is one answer for every visitor, so one that not everyone reads gives none. */
 const entries: EntryPaths = async (event, collection, ids) => {
+  if (typeof (await readGrant(event, collection, "anyone")) === "string") return []
   try {
     return await queryCollection<{ id: string; path?: string }>(event, collection as never)
       .where("id", "IN", ids)

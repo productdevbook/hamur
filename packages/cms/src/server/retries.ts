@@ -13,8 +13,11 @@ export function retryWait(failures: number): { ms: number; text: string } {
   return { ms: minutes * MINUTE, text: minutes === 1 ? "1 minute" : `${minutes} minutes` }
 }
 
-/** The `what` of a row that keeps an entry: its events not emitted yet, or its failed announce. That of a webhook is its id. */
-export type EntryRetry = "listeners" | "announce"
+/**
+ * The `what` of a row that keeps an entry: its events not emitted yet, or its failed announce; or a collection whose change of readers is
+ * not announced yet. That of a webhook is its id.
+ */
+export type EntryRetry = "listeners" | "announce" | "collection"
 
 /** A row of `cms_retries`. */
 export interface Retry {
@@ -32,7 +35,7 @@ export interface RetryKey {
   id: string
 }
 
-const OF_ENTRIES = "('listeners', 'announce')"
+const OF_ENTRIES = "('listeners', 'announce', 'collection')"
 /** The most rows of one site a sweep takes: the first of every site, then the second of every site, and so on. */
 const PER_SITE = 20
 const PER_SWEEP = 500
@@ -63,7 +66,7 @@ export async function keepRetry(db: Database, key: RetryKey, what: string, body:
   await db.run`${insertRetry(key, what, body)}`
 }
 
-/** The rows of webhooks or of entries whose wait is over, the sites in turns. */
+/** The rows of webhooks, or of entries and collections, whose wait is over, the sites in turns. */
 export function dueRetries(db: Database, of: "webhooks" | "entries"): Promise<Retry[]> {
   const due = statement(
     (bind) =>
@@ -103,7 +106,7 @@ export async function dropOldWebhooks(
   const old = await db.sql<{
     tenant_id: string
     what: string
-  }>`SELECT DISTINCT tenant_id, what FROM cms_retries WHERE created_at <= ${before} AND what NOT IN ('listeners', 'announce')`
+  }>`SELECT DISTINCT tenant_id, what FROM cms_retries WHERE created_at <= ${before} AND what NOT IN ('listeners', 'announce', 'collection')`
   for (const { tenant_id: site, what: id } of old) {
     if (Date.now() >= until) return
     const { changes } =

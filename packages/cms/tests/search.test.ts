@@ -16,8 +16,9 @@ import { createDatabase } from "../../db/src/runtime/database.ts"
 import { migrate } from "../../db/src/runtime/migrate.ts"
 import type { Database, Dialect } from "../../db/src/types.ts"
 import { searchIndex, type SearchIndex } from "../../content/src/runtime/search.ts"
-import { setDbStore } from "../../content/src/runtime/server-store.ts"
+import { setDbStore, setServerStore } from "../../content/src/runtime/server-store.ts"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import { defineMiddleware } from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
 import { createEvent, eventInternals } from "../../hamur/src/server/event.ts"
@@ -163,7 +164,11 @@ const make = (options: Partial<SearchIndexOptions> = {}) =>
     files: async (collection) => (collection === "docs" ? [guide] : []),
     tenants: async () => [],
     entries: (tenant, collection) =>
-      publishedEntries(db, { tenant, collection, now: new Date(), check }, collection === "docs" ? [guide] : undefined),
+      publishedEntries(
+        db,
+        { tenant, grant: appGrant(collection), now: new Date(), check },
+        collection === "docs" ? [guide] : undefined,
+      ),
     blob: () => createBlobStore(async () => openFs({ driver: "fs", base: dir } as never, undefined as never)),
     enqueue: async (run) => void queued.push(run),
     wait: async () => {},
@@ -264,8 +269,11 @@ async function migrationsOf(dialect: Dialect) {
   )
 }
 
-const useStore = () =>
-  setDbStore({ ...createEntryStore({ database: () => db }), searchIndex: (name) => indexes.reader(name) })
+const useStore = () => {
+  const collection = { type: "page", expose: true, store: "db" } as const
+  setServerStore(createStore({ posts: collection, docs: collection, notes: collection }))
+  setDbStore({ ...createEntryStore({ database: () => db }), searchIndex: (grant) => indexes.reader(grant) })
+}
 
 function suite(name: string, dialect: Dialect, open: () => Connector | Promise<Connector>, skip?: string) {
   describe.skipIf(skip !== undefined)(skip ? `${name} (skipped: ${skip})` : name, () => {
@@ -329,7 +337,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         )) as Array<{ id: string }>
         expect(own.map(({ id }) => id).sort()).toEqual(["open", "secret"])
         await build("a")
-        const index = await indexes.reader("posts")!(event)
+        const index = await indexes.reader(appGrant("posts"))!(event)
         expect(searchIndex(index, "sunflower", 5).map(({ id }) => id)).toEqual(["/open"])
       } finally {
         setAuthz(undefined)
@@ -441,7 +449,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
       expect(await db.sql`select entry_id from cms_deletes where tenant_id = 'made'`).toEqual([])
       expect(queued.filter(({ collection }) => collection === "events")).toEqual([])
       expect(await stateOf("made", "events")).toBeUndefined()
-      expect(indexes.reader("events")).toBeUndefined()
+      expect(indexes.reader(appGrant("events"))).toBeUndefined()
       expect((await serve().get("http://a.com/_search?in=events&q=balloons")).status).toBe(500)
       pending.length = queued.length = 0
     })
@@ -486,6 +494,7 @@ function suite(name: string, dialect: Dialect, open: () => Connector | Promise<C
         baseURL: "/",
         adminPath: "/admin",
         trailingSlash: "ignore",
+        mayRead: async () => true,
         outputAt: async (_event, path) => indexes.at(path),
       } as Parameters<typeof createRequestStep>[0])
       const { get, payload } = serve({ step })

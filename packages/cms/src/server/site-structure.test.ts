@@ -1,7 +1,13 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import { readdir } from "node:fs/promises"
 import { join } from "node:path"
-import { cachedHandler, revalidateTag } from "../../../hamur/src/server/cache.ts"
+import {
+  cachedHandler,
+  cacheTag,
+  revalidateTag,
+  setCacheBroadcast,
+  setCdnPurge,
+} from "../../../hamur/src/server/cache.ts"
 import { setServerRuntimeConfig } from "../../../hamur/src/server/config.ts"
 import { configureAppKey } from "../../../hamur/src/server/crypto/app-key.ts"
 import { createEvent } from "../../../hamur/src/server/event.ts"
@@ -23,13 +29,15 @@ import { createStore } from "../../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../../content/src/runtime/query.ts"
 import type { Database, Dialect } from "../../../db/src/types.ts"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant, isOpen } from "@hamur/content/db"
 import type { HamurEvent } from "hamur/server"
 import { createSqlFragment } from "hamur/server/internal"
 import { setAppEvents } from "../../../hamur/src/server/app-events.ts"
 import { MIGRATIONS_DIR } from "../build/migrations.ts"
 import cmsEvents from "../events.ts"
 import { saveSettings, storedSettings, type SettingsChange } from "./admin/settings.ts"
-import { settingsTag } from "./cache-tags.ts"
+import { collectionTag, menusTag, settingsTag } from "./cache-tags.ts"
+import { NO_PURGE } from "./cdn.ts"
 import {
   collectionInput,
   createCollection,
@@ -53,7 +61,9 @@ import {
   announceEntry,
   createEntry,
   publishEntry,
+  readJson,
   restoreEntry,
+  runDue,
   sweepDue,
   trashEntry,
   unpublishEntry,
@@ -176,6 +186,7 @@ function suite(
         database: () => db,
         baseURL: "/",
         adminPath: "/admin",
+        mayRead: async () => true,
         ...(files ? { files } : {}),
         ...(trailingSlash ? { trailingSlash } : {}),
       })
@@ -677,6 +688,7 @@ function suite(
             createQuery((query) => queryStore(store, collection, query, event))) as unknown as Parameters<
             typeof createOutputs
           >[0]["query"],
+          granted: async (_event, name) => appGrant(name),
           database: () => db,
           baseURL: "/",
           adminPath: "/admin",
@@ -694,6 +706,7 @@ function suite(
           database: () => db,
           baseURL: "/",
           adminPath: "/admin",
+          mayRead: async () => true,
           outputAt: at.at,
         })
         const response = (await step(event)) ?? (await at.answer(event))
@@ -750,7 +763,12 @@ function suite(
         try {
           await createEntry(writer(), "posts", { id: "a", path: "/a", data: {} })
           await saveRedirect(site(), { from: "/a", to: "/x" })
-          const step = createRequestStep({ database: () => db, baseURL: "/", adminPath: "/admin" })
+          const step = createRequestStep({
+            database: () => db,
+            baseURL: "/",
+            adminPath: "/admin",
+            mayRead: async () => true,
+          })
           const open = async (link: string) => {
             const event = createEvent(new Request(new URL(link, "https://a.test")))
             await readPreviewLink(event)
@@ -893,7 +911,12 @@ function suite(
     describe("collections of the site", () => {
       const app = ["posts", "header"]
       const editor = () => ({ db, tenant, user: "ada", app })
-      const page = { type: "page" as const, singleton: false, schema: { type: "object", properties: {} } }
+      const page = {
+        type: "page" as const,
+        singleton: false,
+        schema: { type: "object", properties: {} },
+        read: "everyone" as const,
+      }
 
       test("a create of an entry racing the delete of its collection is counted by it or refused, and leaves no row without one", async () => {
         for (let round = 0; round < 20; round++) {
@@ -1018,6 +1041,125 @@ function suite(
           ["ada", "create", 1],
           ["ada", "update", 2],
         ])
+      })
+
+      describe("who may read one", () => {
+        const down = () => Promise.reject(new Error("the cache is down"))
+        const breakCache = () =>
+          mountStorage("cache", { ...memoryDriver(), getItem: down, setItem: down, getKeys: down, removeItem: down })
+        const kept = () => db.sql<{ what: string; body: string }>`select what, body from cms_retries`
+        const due = () => db.run`update cms_retries set next_at = ${new Date(0)}, created_at = ${new Date(0)}`
+        const close = async (version = 1) =>
+          updateCollection(editor(), { name: "events", version, ...page }, version, { ...page, read: "signedIn" })
+        beforeEach(async () => {
+          await db.exec("delete from cms_retries")
+          await createCollection(editor(), "events", page)
+        })
+        afterEach(() => setCdnPurge(undefined))
+
+        test("a change drops what was cached of the collection, of the settings and of the menus, and leaves no row", async () => {
+          const reads = [collectionTag(tenant, "events"), settingsTag(tenant), menusTag(tenant)].map((tag) => {
+            let runs = 0
+            return cached(async (event) => {
+              await cacheTag(event, tag)
+              return ++runs
+            }, `/${tag}`)
+          })
+          const all = () => Promise.all(reads.map((read) => read()))
+          expect([await all(), await all()]).toEqual([
+            [1, 1, 1],
+            [1, 1, 1],
+          ])
+          expect(await close()).toEqual({ name: "events", version: 2 })
+          expect([await all(), await kept()]).toEqual([[2, 2, 2], []])
+          expect((await listCollections(db, tenant))[0]).toMatchObject({ read: "signedIn", version: 2 })
+        })
+
+        test("one that could not be announced stands, and cms:due announces it however long it takes", async () => {
+          mountStorage("data", memoryDriver())
+          breakCache()
+          expect(await close()).toEqual({ name: "events", version: 2 })
+          expect(await kept()).toEqual([{ what: "collection", body: JSON.stringify({ collection: "events" }) }])
+          await due()
+          await runDue(db, { error: () => {} })
+          expect(await kept()).toHaveLength(1)
+          mountStorage("cache", memoryDriver())
+          await runDue(db)
+          expect(await kept()).toHaveLength(1)
+          await due()
+          await runDue(db)
+          expect(await kept()).toEqual([])
+        })
+
+        test("one whose copies the CDN did not purge stands too, and cms:due purges them until that worked", async () => {
+          mountStorage("data", memoryDriver())
+          let isDown = true
+          setCdnPurge(async (_tags, _mode, fail) => {
+            if (isDown) fail(new Error("Vercel answered 500"))
+          })
+          expect(await close()).toEqual({ name: "events", version: 2 })
+          expect(await kept()).toHaveLength(1)
+          await due()
+          const lines: string[] = []
+          await runDue(db, { error: (...said: unknown[]) => void lines.push(String(said.at(-1))) })
+          expect(lines).toContain(
+            `cms: who may read the collection events of ${tenant} changed and could not be announced; tried again in 2 minutes`,
+          )
+          expect(await kept()).toHaveLength(1)
+          isDown = false
+          await due()
+          await runDue(db)
+          expect(await kept()).toEqual([])
+        })
+
+        test("one the other instances were not told of stands too, and cms:due tells them until that worked", async () => {
+          mountStorage("data", memoryDriver())
+          mountStorage("cache", memoryDriver())
+          let isDown = true
+          setCacheBroadcast(async () => !isDown)
+          try {
+            expect(await close()).toEqual({ name: "events", version: 2 })
+            expect(await kept()).toHaveLength(1)
+            isDown = false
+            await due()
+            await runDue(db)
+            expect(await kept()).toEqual([])
+          } finally {
+            setCacheBroadcast(undefined)
+          }
+        })
+
+        test("a save that keeps the readers, or that loses, leaves no row and tells the audit no reader", async () => {
+          const current = { name: "events", version: 1, ...page }
+          await updateCollection(editor(), current, 1, { ...page, type: "data" })
+          expect((await failure(close(1)))?.status).toBe(409)
+          const audit = async () =>
+            (await db.sql<{ detail: unknown }>`select detail from cms_audit order by version`).map(
+              ({ detail }) => detail,
+            )
+          expect([await kept(), await audit()]).toEqual([[], [null, null]])
+          await close(2)
+          expect(readJson(db.dialect, (await audit())[2])).toEqual({ read: "signedIn" })
+        })
+
+        test("a value this version does not know is kept by a save that names none, and is closed", async () => {
+          await db.run`update cms_collections set read_by = 'members'`
+          const [events] = await listCollections(db, tenant)
+          expect([events!.read as string, isOpen(events!)]).toEqual(["members", false])
+          await updateCollection(editor(), events!, 1, collectionInput({ singleton: true }, "version", events))
+          expect((await listCollections(db, tenant))[0]!.read as string).toBe("members")
+        })
+
+        test("the answer says so when the CDN keeps copies that nothing can purge", async () => {
+          setCdnPurge(
+            async () => false,
+            () => "no-credentials",
+          )
+          expect(await close()).toEqual({ name: "events", version: 2, notice: NO_PURGE })
+          expect(await kept()).toEqual([])
+          const now = { name: "events", version: 2, ...page, read: "signedIn" as const }
+          expect(await updateCollection(editor(), now, 2, now)).toEqual({ name: "events", version: 3 })
+        })
       })
 
       test("an entry deleted for good between the check of a write and the write lets neither the write nor its audit row through", async () => {

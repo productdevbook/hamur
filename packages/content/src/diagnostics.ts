@@ -626,8 +626,8 @@ export const DIAGNOSTICS = {
     title: "The read of a collection cannot be kept",
     message: 'content.config.ts: collection "{name}"{problem}',
     cause:
-      'A collection sets a `read` that is not `"everyone"`, `"signedIn"` or `"policy"`, one whose module is not in `use`, or one on a live collection or a collection with `store: "db"`, which take none.',
-    fix: 'Use one of the three values, and add `auth()` to `use` for `"signedIn"` or `cms()` for `"policy"`. Remove `read` from a live collection and from one with `store: "db"`.',
+      'A collection sets a `read` that is not `"everyone"`, `"signedIn"` or `"policy"`, one whose module is not in `use`, or one on a live collection, which takes none.',
+    fix: 'Use one of the three values, and add `auth()` to `use` for `"signedIn"` or `cms()` for `"policy"`. Remove `read` from a live collection.',
   },
   HAMUR_E5400: {
     title: "A closed collection would be written for every visitor",

@@ -151,12 +151,14 @@ test("defineTransformer returns what it is given, and transformers are checked",
   )
 })
 
-test("read is one of three values, and a closed one is for a collection of files or of a loader", () => {
+test("read is one of three values, for files, a loader and the database alike", () => {
   const collection = (fields: object) => checkConfig({ collections: { guides: { type: "page", ...fields } } })
   const loader = { name: "cms", load: async () => {} }
   for (const read of ["everyone", "signedIn", "policy"] as const) {
     expect(collection({ source: "x", read }).collections.guides!.read).toBe(read)
     expect(collection({ loader, read }).collections.guides!.read).toBe(read)
+    expect(collection({ store: "db", read }).collections.guides!.read).toBe(read)
+    expect(collection({ store: "db", source: "x", read }).collections.guides!.read).toBe(read)
   }
   expect(() => collection({ source: "x", read: "members" })).toThrow(
     'content.config.ts: collection "guides": read must be "everyone", "signedIn" or "policy" (got "members")',
@@ -170,11 +172,6 @@ test("read is one of three values, and a closed one is for a collection of files
   ])
     expect(() => collection({ source: "x", read })).toThrow(
       `read must be "everyone", "signedIn" or "policy" (got ${shown})`,
-    )
-  expect(collection({ store: "db", read: "everyone" }).collections.guides!.read).toBe("everyone")
-  for (const source of [undefined, "x"])
-    expect(() => collection({ store: "db", ...(source ? { source } : {}), read: "signedIn" })).toThrow(
-      'content.config.ts: collection "guides": read "signedIn" is for a collection of files or of a loader; one with store: "db" is open to everyone',
     )
 })
 

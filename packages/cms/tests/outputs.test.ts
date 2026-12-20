@@ -17,6 +17,7 @@ import { setDbStore } from "../../content/src/runtime/server-store.ts"
 import { createStore } from "../../content/src/runtime/store.ts"
 import { createQuery, queryStore } from "../../content/src/runtime/query.ts"
 import type { ContentEntry } from "@hamur/content"
+import { appGrant } from "@hamur/content/db"
 import { defineMiddleware, revalidateTag, useSiteConfig, type HamurEvent } from "hamur/server"
 import { setAppEvents } from "../../hamur/src/server/app-events.ts"
 import cmsEvents from "../src/events.ts"
@@ -185,6 +186,7 @@ function serve(
     answered,
     blocksFingerprint,
     query: (event, name) => createQuery((query) => queryStore(store, name, query, event)),
+    granted: async (_event, name) => appGrant(name),
   })
   const entriesApi = createEntriesApi({ store, collections: createCollectionReader(() => db, APP), baseURL })
   const handler = createAppHandler({

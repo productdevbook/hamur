@@ -383,12 +383,77 @@ test("a redirect to a translation leads to its page in its locale, and one that 
   expect(lines).toContain("out of date: 1 translation, which the site does not mark, first posts/merhaba")
 })
 
+test("no redirect to an entry of a collection that not everyone reads, in the archive or on the site, is written", async () => {
+  const slug = { to_path: null, status: 301, source: "slug" }
+  const guides = { name: "guides", type: "page", singleton: 0, schema: { type: "object" }, read_by: "signedIn" }
+  const parts: ArchiveParts = {
+    tables: {
+      cms_collections: [guides],
+      cms_entries: [entry("hello"), entry("secret-plan", { collection: "guides", path: "/guides/secret-plan" })],
+      cms_redirects: [
+        { ...slug, from_path: "/guides/old", collection: "guides", entry_id: "secret-plan" },
+        { ...slug, from_path: "/eski", collection: "posts", entry_id: "hello" },
+      ],
+    },
+  }
+  const left = (from: string, collection: string) =>
+    `no redirect from ${from}: not everyone reads the collection ${collection} of the entry it leads to`
+  const site = fakeSite()
+  const { code, lines } = await run(site, parts)
+  expect(code).toBe(0)
+  expect(lines).toContain(left("/guides/old", "guides"))
+  expect([...site.redirects]).toEqual([["/eski", "/posts/hello"]])
+  expect((await run(undefined, parts)).lines).toContain(left("/guides/old", "guides"))
+
+  const closed = fakeSite()
+  closed.read = "policy"
+  expect((await run(closed, parts)).lines).toContain(left("/eski", "posts"))
+  expect([...closed.redirects]).toEqual([])
+})
+
 test("a collection of an older export is made with the schema of today", async () => {
   const site = fakeSite()
   const of = (type: string) => ({ type: "object", properties: { text: { type, "x-hamur-cms": "markdown" } } })
   const schema = of("object")
   await run(site, withRows("cms_collections", [{ name: "events", type: "data", singleton: 0, schema }]))
   expect(site.collections[0]!.schema).toEqual(of("array"))
+})
+
+test("a collection that not everyone reads is made closed, and is never written into one with more readers", async () => {
+  const rows = (read_by?: string) =>
+    withRows("cms_collections", [
+      { name: "events", type: "data", singleton: 0, schema: { type: "object" }, ...(read_by ? { read_by } : {}) },
+    ])
+  const withNewFirst = (read_by: string) =>
+    withRows(
+      "cms_collections",
+      ["alpha", "events"].map((name) => ({ name, type: "data", singleton: 0, schema: { type: "object" }, read_by })),
+    )
+  const site = fakeSite()
+  await run(site, rows("signedIn"))
+  const made = { name: "events", type: "data", singleton: false, schema: { type: "object" } }
+  expect(site.collections).toEqual([{ ...made, read: "signedIn" }])
+  expect((await run(site, rows("signedIn"))).code).toBe(0)
+
+  const old = fakeSite()
+  await run(old, rows())
+  expect(old.collections).toEqual([made])
+  for (const [own, archived] of [
+    [undefined, "signedIn"],
+    ["signedIn", "policy"],
+    ["members", "members2"],
+  ]) {
+    const open = fakeSite()
+    open.collections.push({ ...made, ...(own ? { read: own } : {}) })
+    await expect(run(open, withNewFirst(archived!))).rejects.toThrow(
+      `opens the collection "events" to more readers than the archive: its read is "${own ?? "everyone"}", that of the archive "${archived}"; change it in the admin and run the import again`,
+    )
+    expect(open.calls).toEqual(["GET /admin/api/collections"])
+  }
+  const closed = fakeSite()
+  closed.collections.push({ ...made, read: "policy" })
+  expect((await run(closed, rows("signedIn"))).code).toBe(0)
+  expect(closed.collections).toEqual([{ ...made, read: "policy" }])
 })
 
 test("a file an earlier run left out does not take the one whose own name looks like its second", async () => {

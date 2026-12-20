@@ -634,15 +634,9 @@ export function storeModule(
   mixed: ReadonlySet<string> = new Set(),
 ): string {
   const collections = Object.entries(config.collections).map(([name, { type, expose = true, order, read }]) => {
-    if (rows.has(name))
-      return `  ${JSON.stringify(name)}: ${JSON.stringify({ type, expose, ...(order ? { order } : {}), store: "db" })},`
-    const meta = JSON.stringify({
-      type,
-      expose,
-      ...(order ? { order } : {}),
-      ...(isOpen({ read }) ? {} : { read }),
-      ...(mixed.has(name) ? { mixed: true } : {}),
-    }).slice(0, -1)
+    const shared = { type, expose, ...(order ? { order } : {}), ...(isOpen({ read }) ? {} : { read }) }
+    if (rows.has(name)) return `  ${JSON.stringify(name)}: ${JSON.stringify({ ...shared, store: "db" })},`
+    const meta = JSON.stringify({ ...shared, ...(mixed.has(name) ? { mixed: true } : {}) }).slice(0, -1)
     const ranges = chunks?.[name]
     if (ranges) {
       const list = ranges.map(
