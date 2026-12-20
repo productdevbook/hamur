@@ -23,9 +23,10 @@ jobs:
     if: github.repository == 'productdevbook/hamur'
     runs-on:
       - nscloud-ubuntu-24.04-amd64-16x32
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       BENCH_MACHINE: Namespace 16 vCPU / 32 GB, Linux x64
+      BUN_CHROME_PATH: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
