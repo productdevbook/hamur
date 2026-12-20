@@ -230,7 +230,7 @@ describe("an answer that a cache would keep", () => {
     const lines: string[] = []
     const late = (path: string) => {
       const event = visit("ada", path)
-      Object.assign(eventInternals(event), { answered: true, shareable: true })
+      Object.assign(eventInternals(event).answer, { answered: true, shareable: true })
       Object.defineProperty(event, "log", { value: { child: () => ({ warn: (line: string) => lines.push(line) }) } })
       return event
     }
@@ -246,7 +246,7 @@ describe("an answer that a cache would keep", () => {
   test("a prerendered page cannot read a closed collection", async () => {
     const page = createEvent(markPrerender(new Request("http://a.test/guides/a")))
     await expect(queryStore(store, "guides", {}, page)).rejects.toThrow(
-      '/guides/a was prerendered and read collection "guides", which has read "signedIn"; a prerendered file is for everyone; remove prerender from its route rule',
+      '/guides/a was prerendered and read collection "guides", which has read "signedIn"; a prerendered file is for everyone; remove prerender from its route rule, or add the path to prerender.ignore when a crawled link led to it',
     )
     expect(idsOf(await queryStore(store, "news", {}, page))).toEqual(["a"])
   })

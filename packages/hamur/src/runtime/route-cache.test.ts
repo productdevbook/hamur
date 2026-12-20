@@ -24,13 +24,14 @@ import {
   type CacheSeed,
 } from "../server/cache.ts"
 import { getCookie } from "../server/cookie.ts"
+import type { HamurEvent } from "../server/event.ts"
 import { eventHandler } from "../server/handler.ts"
 import { createEventStream } from "../server/stream.ts"
 import { fsDriver } from "../server/storage/drivers/fs.ts"
 import { memoryDriver } from "../server/storage/drivers/memory.ts"
 import { mountStorage, unmountStorage, useStorage } from "../server/storage/index.ts"
 import { createAppHandler } from "./handler.ts"
-import type { RequestStore } from "../server/context.ts"
+import { useEvent, type RequestStore } from "../server/context.ts"
 import { collectCacheTags, markPrerender } from "../shared/prerender.ts"
 import { rawRoutes, socket } from "../../../../tests/utils/route.ts"
 import { diagnostic } from "../shared/diagnostics/index.ts"
@@ -1581,4 +1582,134 @@ test("a server route under swr that leaves the cache answers each reader, privat
   expect(await get("bob")).toEqual([200, "bob", "private, no-store"])
   expect((await app({ isr: 60 }, "vercel")("ada"))[0]).toBe(500)
   expect((await app({ isr: 60 }, "netlify")("ada")).slice(1)).toEqual(["ada", "private, no-store"])
+})
+
+describe("an answer that depends on its reader is kept by no cache, whatever made its event and whatever answers", () => {
+  const READER = "reader-7"
+  const readBy = (event: HamurEvent) => {
+    leaveCache(event, "read a closed thing")
+    return getCookie(event, "user") ?? "nobody"
+  }
+  const readCached = defineCachedFunction(() => readBy(useEvent()), { maxAge: 60, getKey: () => "reader" })
+  const loading = (name: string, load: Loader<unknown>, blocking?: false): LazyRoute => {
+    const mod = { load, ...(blocking === false ? { blocking } : {}) }
+    return { ...page(name, `/${name}`), loader: async () => mod, sharedLoader: async () => mod }
+  }
+  const read: Loader<unknown> = ({ event }) => readBy(event)
+  const call =
+    (path: string): Loader<unknown> =>
+    ({ fetch }) =>
+      fetch<string>(path)
+  const PLATFORMS = { bun: { swr: 60 }, netlify: { isr: 60 }, vercel: { isr: 60 } } satisfies Record<string, RouteRule>
+
+  const app = (runtime: keyof typeof PLATFORMS, path: string, extra: RouteRule) => {
+    mountStorage("cache", memoryDriver())
+    return createAppHandler({
+      routes: [
+        loading("page", read),
+        loading("detached", read, false),
+        loading("cached", () => readCached()),
+        loading("calls", call("/api/mine")),
+        loading("calls-rewrite", call("/api/moved")),
+        loading("detached-calls", call("/api/mine"), false),
+        loading("detached-calls-rewrite", call("/api/moved"), false),
+        loading("nonce", read),
+      ],
+      adapter: {
+        render: async ({ tree, payload }) => {
+          const { component } = tree.components.at(-1)!
+          const data = Object.values(payload.data as Record<string, unknown>)[0]
+          return { body: `<p>${String(typeof component === "function" ? await component() : await data)}</p>` }
+        },
+      },
+      rootId: "r",
+      server: { logLevel: "silent" },
+      runtime: { name: runtime },
+      cdnCacheHeader: "netlify-cdn-cache-control",
+      cdnTagHeader: "netlify-cache-tag",
+      asyncContext: () => new AsyncLocalStorage<RequestStore>(),
+      serverRoutes: rawRoutes([
+        { name: "mine", path: "/api/mine", handler: async () => ({ default: eventHandler(readBy) }) as never },
+      ]),
+      serverMiddleware: [
+        {
+          name: "nonce",
+          handler: async () => ({
+            default: eventHandler((event) => {
+              if (event.url.pathname === "/nonce") event.context.nonce = "abcdefghijklmnopqrstu-_"
+            }),
+          }),
+        },
+      ],
+      serverFunctions: new Map([
+        [
+          "mine",
+          {
+            name: "mine",
+            label: "a.ts#mine",
+            method: "GET" as const,
+            load: async () => defineHandler({ method: "GET", handler: (_: unknown, { event }) => readBy(event) }),
+          },
+        ],
+      ]),
+      serverComponents: new Map([["Mine", async () => ({ default: () => readBy(useEvent()) })]]),
+      serverIslands: new Map([["Mine", async () => ({ default: () => readBy(useEvent()) })]]),
+      graphql: () => ({ path: "/graphql", serve: async (event) => new Response(readBy(event)) }),
+      routeRules: { "/api/moved": { rewrite: "/api/mine" }, [path]: { ...PLATFORMS[runtime], ...extra } },
+    })
+  }
+
+  test.each<[string, string, RouteRule]>([
+    ["a page", "/page", {}],
+    ["a load that does not block", "/detached", {}],
+    ["a cached function", "/cached", {}],
+    ["a request a load makes", "/calls", {}],
+    ["a request a load makes to a path that is rewritten", "/calls-rewrite", {}],
+    ["a request of a load that does not block", "/detached-calls", {}],
+    ["a rewritten request of a load that does not block", "/detached-calls-rewrite", {}],
+    ["a page with a nonce", "/nonce", {}],
+    ["a page that another path is rewritten to", "/start", { rewrite: "/page" }],
+    ["a server route", "/api/mine", {}],
+    ["a server route that another path is rewritten to", "/start", { rewrite: "/api/mine" }],
+    ["a GET server function", "/_hamur/fn/mine", {}],
+    ["a server-only component", "/_hamur/components/Mine", {}],
+    ["a server island", "/_hamur/islands/Mine", {}],
+    ["GraphQL by GET", "/graphql", {}],
+  ])("%s", async (_what, path, extra) => {
+    for (const runtime of ["bun", "netlify", "vercel"] as const) {
+      const handler = app(runtime, path, extra)
+      for (const user of [undefined, READER]) {
+        const response = await handler.fetch(
+          new Request(`http://localhost${path}`, {
+            headers: { accept: "text/html", ...(user ? { cookie: `user=${user}` } : {}) },
+          }),
+        )
+        const text = await response.text()
+        const { headers } = response
+        if (runtime === "vercel") expect([response.status, text.includes(READER)]).toEqual([500, false])
+        else
+          expect([
+            runtime,
+            response.status,
+            text.includes(READER),
+            headers.get("cache-control"),
+            headers.has("netlify-cdn-cache-control") || headers.has("netlify-cache-tag"),
+          ]).toEqual([runtime, 200, user === READER, "private, no-store", false])
+      }
+    }
+  })
+})
+
+test("a load that does not block and leaves the caches gives no line about a header it lost", async () => {
+  const lines: string[] = []
+  const mod = { load: typedLoad(({ event }) => leaveCache(event, "read a closed thing")), blocking: false as const }
+  const handler = createAppHandler({
+    routes: [{ ...page("late", "/late"), loader: async () => mod, sharedLoader: async () => mod }],
+    adapter: { render: async () => ({ body: "<p>x</p>" }) },
+    rootId: "r",
+    dev: true,
+    writeLine: (_level, line) => void lines.push(line),
+  })
+  await (await handler.fetch(new Request("http://localhost/late", { headers: { accept: "text/html" } }))).text()
+  expect(lines.filter((line) => line.includes("blocking = false"))).toEqual([])
 })

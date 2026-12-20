@@ -26,7 +26,7 @@ import { stripBase } from "../shared/url.ts"
 import { BUILTIN_CACHE_PROFILES, type CacheProfile } from "./cache-profile.ts"
 import { checkCacheTag, implicitTags, layoutTag, pathTag, routeTag } from "./cache-tag.ts"
 import { requestStore, withEvent } from "./context.ts"
-import { skipsCaches } from "./draft.ts"
+import { isDraftRequest, skipsCaches } from "./draft.ts"
 import { createEvent, eventInternals, eventStage, isEvent, reportError, type HamurEvent } from "./event.ts"
 import {
   eventHandler,
@@ -584,11 +584,9 @@ function outerFill(): CacheFill | undefined {
 const isDev = (import.meta as { dev?: boolean }).dev === true
 const warnedOutside = new Set<string>()
 
-const noStored = new WeakSet<HamurEvent>()
-
 /** True when `noStore` ran on this event or within a fill whose answer goes to it. */
 export function calledNoStore(event: HamurEvent): boolean {
-  return noStored.has(event)
+  return eventInternals(event).answer.noStore === true
 }
 
 /** The event, then each event it was forked or called in-process for, outermost last. */
@@ -622,23 +620,21 @@ export function markNoStore(event: HamurEvent): void {
   for (const at of [...inner, ...chain]) for (const fill of fillsOn(at)) fill.noStore = true
   const reach = chain.findLastIndex((at) => eventInternals(at).cacheFork) + 1
   for (const at of [...inner.filter((at) => eventInternals(at).cacheFork), ...chain.slice(0, reach + 1)]) {
-    noStored.add(at)
+    eventInternals(at).answer.noStore = true
     at.response.headers.set("cache-control", "private, no-store")
   }
 }
 
-const checked = new WeakSet<HamurEvent>()
-
 /** True when an authorization check ran for this event's answer, which no CDN may then keep. */
 export function answerWasChecked(event: HamurEvent): boolean {
-  return checked.has(event)
+  return eventInternals(event).answer.checked === true
 }
 
 /** An answer that depends on an authorization check is stored by no cache it is computed for; outside one its headers stay. */
 export function keepUnstored(event: HamurEvent): void {
   const chain = [...runningFor(event), ...callerChain(event)]
   for (const at of chain) {
-    checked.add(at)
+    eventInternals(at).answer.checked = true
     for (const fill of fillsOn(at)) fill.checked = true
   }
   if (chain.some((at) => eventInternals(at).cacheFork === true || fillsOn(at).length > 0)) markNoStore(event)
@@ -675,20 +671,20 @@ function inStoringFill(event: HamurEvent): boolean {
 export function bypassCache(event?: HamurEvent): void {
   const target = event ?? requestStore()?.event
   if (!target) throw new DiagnosticError(HAMUR_E2456, { call: "bypassCache()" })
-  const state = eventInternals(target)
-  if (state.cacheBypassed) return
+  const { answer } = eventInternals(target)
+  if (answer.bypassed) return
   const prerendered = callerChain(target).find((at) => isPrerender(at.request))
   if (prerendered)
     throw createError({
       status: 500,
       message: `${appPath(prerendered)} called bypassCache() and cannot be prerendered`,
     })
-  if (state.answered || inStoringFill(target)) {
+  if (answer.answered || inStoringFill(target)) {
     for (const fill of [outerFill(), ...callerChain(target).flatMap(fillsOn)])
       if (fill && !fill.tagsOnly) fill.noStore = true
     throw new DiagnosticError(HAMUR_E2486, { path: appPath(target) })
   }
-  state.cacheBypassed = true
+  answer.bypassed = true
   markNoStore(target)
 }
 
@@ -706,9 +702,9 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
     if (isPrerender(at.request))
       throw createError({
         status: 500,
-        message: `${appPath(at)} was prerendered and ${did}; a prerendered file is for everyone; remove prerender from its route rule`,
+        message: `${appPath(at)} was prerendered and ${did}; a prerendered file is for everyone; remove prerender from its route rule, or add the path to prerender.ignore when a crawled link led to it`,
       })
-    if (eventInternals(at).keptByPlatform)
+    if (eventInternals(at).answer.keptByPlatform && !isDraftRequest(at))
       throw createError({
         status: 500,
         message: `${appPath(at)} has an isr rule and ${did}; vercel keeps one answer for everyone; remove isr from its route rule`,
@@ -719,12 +715,12 @@ export function leaveCache(event: HamurEvent, did: string): boolean {
   for (const fill of fills) fill.noStore = true
   for (const fill of open) fill.left = true
   for (const at of events) {
-    noStored.add(at)
+    eventInternals(at).answer.noStore = true
     at.response.headers.set("cache-control", "private, no-store")
   }
-  const asked = chains.map((chain) => eventInternals(chain.at(-1)!))
-  if (fills.length ? !open.length : asked.some((state) => state.answered && state.shareable)) return false
-  for (const state of asked) state.cacheBypassed = true
+  const asked = chains.map((chain) => eventInternals(chain.at(-1)!).answer)
+  if (fills.length ? !open.length : asked.some((answer) => answer.answered && answer.shareable)) return false
+  for (const answer of asked) answer.bypassed = true
   return true
 }
 

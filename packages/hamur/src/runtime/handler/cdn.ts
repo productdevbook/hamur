@@ -11,8 +11,10 @@ import {
   answerTags,
   answerWasChecked,
   appPath,
+  calledNoStore,
   type CacheLife,
 } from "../../server/cache.ts"
+import { isDraftRequest } from "../../server/draft.ts"
 import { cdnTagValue, tenantCdnTag } from "../../server/cache-tag.ts"
 import { cdnMixesHosts, requestTenant } from "../../server/utils.ts"
 import { sessionHeaderUse } from "../../server/session.ts"
@@ -46,8 +48,12 @@ function sentControl(event: HamurEvent, request: Request) {
  * A CDN answers without the check, so a checked answer it could keep is personal: one under an `isr` it holds, or one a cache
  * entry gave after the request's middleware ran a check.
  */
-export const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
+const keptFromCdn = ({ cdnAnswers }: CdnContext, event: HamurEvent): boolean =>
   answerWasChecked(event) && (cdnAnswers.has(event) || answeredByCache(event) || answerTags(event) !== undefined)
+
+/** Whether a cache outside the app may keep the answer. Asked before the headers of a platform's cache are set, and once more before the answer goes out. */
+export const cdnMayKeep = (context: CdnContext, event: HamurEvent): boolean =>
+  !isDraftRequest(event) && !calledNoStore(event) && !keptFromCdn(context, event)
 
 /** `Cache-Control: public, s-maxage=…` for a cached 2xx answer that sets no cookie and has no `cache-control` of its own; `private` where a CDN may mix the hosts of an app with tenants. */
 export function cdnCacheControl(
@@ -59,7 +65,7 @@ export function cdnCacheControl(
 ): Response {
   const { runtime, cdnCacheHeader, cdnAnswers, pageAsks, withHeaders } = context
   // a renderPage answer may hold the caller's context, so no shared cache may keep it
-  if (pageAsks.has(event)) return response
+  if (pageAsks.has(event) || !cdnMayKeep(context, event)) return response
   const cdnOnly = cdnAnswers.has(event)
   if (!cdnOnly && !answeredByCache(event)) return response
   if (request.method !== "GET" && request.method !== "HEAD") return response

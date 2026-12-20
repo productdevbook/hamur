@@ -124,6 +124,7 @@ function nextRequest(event: HamurEvent, lines: readonly string[]): HamurEvent {
   })
   Object.assign(eventInternals(next), {
     ...eventInternals(event),
+    answer: {},
     memo: undefined,
     rawBody: undefined,
     bodyUse: undefined,

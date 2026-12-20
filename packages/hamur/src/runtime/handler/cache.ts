@@ -17,6 +17,7 @@ import {
 } from "../../server/cache.ts"
 import { implicitTags } from "../../server/cache-tag.ts"
 import { cacheSite } from "../../server/utils.ts"
+import { callerOf } from "../../server/telemetry/request-id.ts"
 import type { TenantResolver } from "../../server/tenant-source.ts"
 import { isrSeconds, ruleCache, type RouteRules } from "../../shared/route-rules.ts"
 import { stripBase } from "../../shared/url.ts"
@@ -67,10 +68,16 @@ export function cacheOptions(rule: RouteRule, request: Request) {
 export const keptInFunction = ({ runtime }: CacheContext, rule: RouteRule) =>
   isrSeconds(rule) === undefined || !CDN_ISR.has(runtime.name)
 
-/** Notes an `isr` answer only the CDN keeps; vercel keeps it whatever its headers say. */
-export function leaveToCdn({ cdnAnswers, runtime }: CacheContext, event: HamurEvent): void {
-  cdnAnswers.add(event)
-  if (runtime.name === "vercel") eventInternals(event).keptByPlatform = true
+/**
+ * Notes that vercel keeps the answer of a request whose own URL has `isr`, whatever answers it and whatever its headers say. An
+ * in-process call never reaches vercel's cache.
+ */
+export function noteIsr({ runtime }: CacheContext, event: HamurEvent, rule: RouteRule, request: Request): void {
+  eventInternals(event).answer.keptByPlatform =
+    runtime.name === "vercel" &&
+    isrSeconds(rule) !== undefined &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    !callerOf(request)
 }
 
 /**

@@ -4509,10 +4509,10 @@ describe("leaveCache", () => {
     const open = visitor()
     expect([leaveCache(open, DID), skipsCaches(open), calledNoStore(open)]).toEqual([true, true, true])
     const sent = visitor()
-    Object.assign(eventInternals(sent), { answered: true })
+    eventInternals(sent).answer.answered = true
     expect(leaveCache(sent, DID)).toBe(true)
     const shared = visitor()
-    Object.assign(eventInternals(shared), { answered: true, shareable: true })
+    Object.assign(eventInternals(shared).answer, { answered: true, shareable: true })
     expect([leaveCache(shared, DID), skipsCaches(shared)]).toEqual([false, false])
   })
 
@@ -4528,14 +4528,14 @@ describe("leaveCache", () => {
     const page = createEvent(markPrerender(new Request("http://localhost/guides/a")))
     const prerendered = [
       500,
-      `/guides/a was prerendered and ${DID}; a prerendered file is for everyone; remove prerender from its route rule`,
+      `/guides/a was prerendered and ${DID}; a prerendered file is for everyone; remove prerender from its route rule, or add the path to prerender.ignore when a crawled link led to it`,
     ]
     expect(caught(page)).toEqual(prerendered)
     const inner = event("/api/x")
     linkRequest(inner.request, page)
     expect(caught(inner)).toEqual(prerendered)
     const isr = event("/guides/a")
-    Object.assign(eventInternals(isr), { keptByPlatform: true })
+    eventInternals(isr).answer.keptByPlatform = true
     expect(caught(isr)).toEqual([
       500,
       `/guides/a has an isr rule and ${DID}; vercel keeps one answer for everyone; remove isr from its route rule`,
