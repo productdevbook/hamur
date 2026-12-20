@@ -518,6 +518,25 @@ describe("changes that come", () => {
     expect(texts(a)).toEqual(["x", " and more"])
   })
 
+  test("a copy whose changes came back from a database with their keys in another order is the same document", () => {
+    const turned = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(turned)
+      if (typeof value !== "object" || value === null) return value
+      return Object.fromEntries(
+        Object.entries(value)
+          .reverse()
+          .map(([key, one]) => [key, turned(one)]),
+      )
+    }
+    const [a, b] = pair("one")
+    const attrs = { kind: "kept", node: { b: { d: 1, c: 2 }, a: 1 } }
+    const { ops } = a.edit((draft) => {
+      draft.add(idAt(a, 0), [{ attrs, in: "", text: [span("x", { em: { b: 1, a: 2 }, bold: true })] }])
+    })
+    b.apply(turned(ops) as CrdtOp[])
+    expect(b.digest()).toBe(a.digest())
+  })
+
   test("one past the bounds is none, and one within them does not hold up the others", () => {
     const head = { s: "evil1", l: 1, p: 0 }
     const ranges = (count: number) => Array.from({ length: count }, () => ["0", 1, 9_999_999])
@@ -533,6 +552,7 @@ describe("changes that come", () => {
     const started = performance.now()
     a.apply([{ ...head, d: a.version, l: 60_002, k: "cut", r: ranges(10_000) }])
     expect(texts(a)).toEqual([""])
+    // real clock: one walk over the text for 10 000 ranges is the behaviour under test; a walk for each would not finish in the bound
     expect(performance.now() - started).toBeLessThan(5000)
   })
 })

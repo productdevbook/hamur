@@ -179,7 +179,11 @@ const PLACES: ReadonlySet<string> = new Set(["in", "to", "gone"])
 
 const keyOf = (l: number, s: string) => `${l}@${s}`
 const isLater = (a: { l: number; s: string }, b: { l: number; s: string }) => a.l > b.l || (a.l === b.l && a.s > b.s)
-const jsonOf = (value: unknown) => JSON.stringify(value)
+/** The keys sorted, since a database may give back the attributes of a change in another order. */
+const jsonOf = (value: unknown) =>
+  JSON.stringify(value, (_, one: unknown) =>
+    isRecord(one) ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : 1))) : one,
+  )
 const same = (a: unknown, b: unknown) => a === b || jsonOf(a) === jsonOf(b)
 const widthOf = ({ text }: Unit) => text?.length ?? 1
 const sizeOfPiece = (piece: CrdtPiece) => (typeof piece === "string" ? [...piece].length : 1)
