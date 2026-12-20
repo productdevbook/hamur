@@ -196,8 +196,8 @@ export const ru: Copy = {
   },
   foot: {
     docs: 'Документация',
-    uiDocs: 'Документация UI',
-    serverDocs: 'Документация Server',
+    uiDocs: 'Доки UI',
+    serverDocs: 'Доки Server',
     community: 'Сообщество',
     news: 'Новости',
     npmx: 'Пакеты в npmx',
